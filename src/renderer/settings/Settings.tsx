@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  SECTIONS,
+  type FieldDef,
+  type SaveReply,
+  type SectionDef,
+  type SettingsPayload,
+} from "../../core/settingsForm.ts";
+
+// The settings window (M35). Everything it shows comes from main as a `SettingsPayload`, which
+// never holds a key: a saved secret is drawn as an empty password box with "Saved — type to
+// replace". It sends only the fields the user changed; main validates and saves them.
+
+// The first-run disclosure, verbatim as approved (Sejal, 2026-11-19).
+export const DISCLOSURE =
+  "Each request sends your instruction, the window title and — unless you turn it off below — " +
+  "your clipboard's text to OpenAI.";
+
+type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "done"; reply: SaveReply };
+
+export function Settings(): JSX.Element {
+  const [payload, setPayload] = useState<SettingsPayload | null>(null);
+  // What is in each box now. Secrets start empty, always; plain values start as saved.
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  // Keys the user changed (typed into, or Remove for a secret).
+  const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  // Secrets the user asked to REMOVE, with the Remove button. Kept apart from typing: emptying a
+  // box you typed into means "never mind", not "delete my saved key".
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [save, setSave] = useState<SaveState>({ kind: "idle" });
+  const [tests, setTests] = useState<Record<string, string>>({});
+  const [restartNote, setRestartNote] = useState<string | null>(null);
+
+  const load = useCallback(async (keepTyped: boolean) => {
+    const next = await window.settings.get();
+    if (next === null) return;
+    setPayload(next);
+    if (!keepTyped) {
+      const plain: Record<string, string> = {};
+      for (const [key, field] of Object.entries(next.view)) if (!field.secret) plain[key] = field.value;
+      setTyped(plain);
+      setDirty(new Set());
+      setRemoved(new Set());
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(false);
+  }, [load]);
+
+  if (payload === null) return <main className="settings">Loading…</main>;
+
+  const change = (key: string, value: string): void => {
+    setTyped((current) => ({ ...current, [key]: value }));
+    setDirty((current) => new Set(current).add(key));
+    setRemoved((current) => {
+      const next = new Set(current);
+      next.delete(key); // typing again cancels a Remove
+      return next;
+    });
+    setSave({ kind: "idle" });
+  };
+
+  const remove = (key: string): void => {
+    setTyped((current) => ({ ...current, [key]: "" }));
+    setRemoved((current) => new Set(current).add(key));
+    setSave({ kind: "idle" });
+  };
+
+  // What Save sends: plain fields the user changed; a secret only when something was typed into
+  // it, or Remove was pressed (then ""). An empty secret box otherwise means "leave it as saved".
+  const changes = (): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const key of dirty) {
+      const value = typed[key] ?? "";
+      if (payload.view[key]?.secret === true && value.trim() === "") continue;
+      out[key] = value;
+    }
+    for (const key of removed) out[key] = "";
+    return out;
+  };
+
+  const onSave = async (): Promise<void> => {
+    setSave({ kind: "saving" });
+    const reply = await window.settings.save(changes());
+    if (reply === null) {
+      setSave({ kind: "done", reply: { ok: false, error: "Nothing was saved." } });
+      return;
+    }
+    setSave({ kind: "done", reply });
+    // Saved: show the new state, clear the secret boxes. Not saved: keep everything typed, so
+    // nothing the user pasted is lost (Sejal's B2b addition 1).
+    if (reply.ok) await load(false);
+  };
+
+  const onTest = async (section: SectionDef): Promise<void> => {
+    if (section.test === undefined) return;
+    const subset: Record<string, string> = {};
+    for (const field of section.fields) subset[field.key] = typed[field.key] ?? "";
+    setTests((current) => ({ ...current, [section.id]: "Checking…" }));
+    const reply = await window.settings.test(section.test, subset);
+    setTests((current) => ({ ...current, [section.id]: reply?.sentence ?? "The check couldn't run." }));
+  };
+
+  const onRestart = async (): Promise<void> => {
+    const reply = await window.settings.restart();
+    if (reply !== null && !reply.restarted) setRestartNote(reply.sentence);
+  };
+
+  const onClipboard = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setClipboard(on);
+    if (reply !== null) setPayload({ ...payload, includeClipboard: reply.includeClipboard });
+  };
+
+  const hasChanges = Object.keys(changes()).length > 0;
+
+  return (
+    <main className="settings">
+      {payload.firstRun ? (
+        <header className="first-run">
+          <h1>Add your OpenAI key to start.</h1>
+          <p className="disclosure">{DISCLOSURE}</p>
+        </header>
+      ) : (
+        <header>
+          <h1>Settings</h1>
+        </header>
+      )}
+
+      {SECTIONS.map((section) => (
+        <section key={section.id} className="section" aria-labelledby={`h-${section.id}`}>
+          <h2 id={`h-${section.id}`}>{section.title}</h2>
+          <p className="intro">{section.intro}</p>
+          {section.fields.map((field) => (
+            <Field
+              key={field.key}
+              field={field}
+              payload={payload}
+              value={typed[field.key] ?? ""}
+              removed={removed.has(field.key)}
+              onChange={(value) => change(field.key, value)}
+              onRemove={() => remove(field.key)}
+            />
+          ))}
+          <div className="section-actions">
+            {section.help !== undefined && (
+              <button type="button" className="link" onClick={() => void window.settings.help(section.help!)}>
+                Where do I get this?
+              </button>
+            )}
+            {section.test !== undefined && (
+              <button type="button" onClick={() => void onTest(section)}>
+                Test
+              </button>
+            )}
+            {tests[section.id] !== undefined && (
+              <span className="test-result" role="status">
+                {tests[section.id]}
+              </span>
+            )}
+          </div>
+        </section>
+      ))}
+
+      <section className="section" aria-labelledby="h-privacy">
+        <h2 id="h-privacy">Privacy</h2>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={payload.includeClipboard}
+            onChange={(e) => void onClipboard(e.target.checked)}
+          />
+          Include clipboard text in requests
+        </label>
+        <p className="intro">
+          Applies immediately. When it is off, “summarize this” and “send this” can't see what you
+          copied.
+        </p>
+      </section>
+
+      <section className="section" aria-labelledby="h-status">
+        <h2 id="h-status">Status</h2>
+        <ul className="status">
+          {payload.status.map((row) => (
+            <li key={row.label} className={`state-${row.state}`}>
+              <span className="status-label">{row.label}</span>
+              <span className="status-detail">{row.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <footer className="save-bar">
+        <button type="button" className="primary" disabled={!hasChanges || save.kind === "saving"} onClick={() => void onSave()}>
+          Save
+        </button>
+        {save.kind === "done" && !save.reply.ok && (
+          <p className="save-error" role="alert">
+            {save.reply.error}
+          </p>
+        )}
+        {save.kind === "done" && save.reply.ok && (
+          <p className="save-ok" role="status">
+            {save.reply.restart === "button" ? "Saved. Restart to apply." : "Saved. Restart the app to apply."}
+            {save.reply.restart === "button" && (
+              <button type="button" onClick={() => void onRestart()}>
+                Restart now
+              </button>
+            )}
+          </p>
+        )}
+        {restartNote !== null && <p className="save-ok">{restartNote}</p>}
+      </footer>
+    </main>
+  );
+}
+
+function Field(props: {
+  field: FieldDef;
+  payload: SettingsPayload;
+  value: string;
+  removed: boolean;
+  onChange: (value: string) => void;
+  onRemove: () => void;
+}): JSX.Element {
+  const { field, payload, value, removed, onChange, onRemove } = props;
+  const view = payload.view[field.key];
+  const fromEnv = view?.source === "env";
+  const id = `f-${field.key}`;
+  let control: JSX.Element;
+  switch (field.kind) {
+    case "secret": {
+      const set = view?.secret === true && view.set;
+      control = (
+        <span className="secret">
+          <input
+            id={id}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={value}
+            placeholder={removed ? "Will be removed when you save" : set ? "Saved — type to replace" : "Not set"}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          {set && !fromEnv && !removed && (
+            <button type="button" className="link" onClick={onRemove}>
+              Remove
+            </button>
+          )}
+        </span>
+      );
+      break;
+    }
+    case "select":
+      control = (
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+          {(field.options ?? []).map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      );
+      break;
+    case "toggle":
+      control = (
+        <input id={id} type="checkbox" checked={value === "1"} onChange={(e) => onChange(e.target.checked ? "1" : "")} />
+      );
+      break;
+    default:
+      control = <input id={id} type="text" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value)} />;
+  }
+  return (
+    <div className="field">
+      <label htmlFor={id}>{field.label}</label>
+      {control}
+      {field.hint !== undefined && <span className="hint">{field.hint}</span>}
+      {fromEnv && <span className="env-note">Set by .env (overrides this)</span>}
+    </div>
+  );
+}

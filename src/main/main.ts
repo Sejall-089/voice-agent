@@ -39,7 +39,10 @@ import { isPointInRect, PILL_COLLAPSED } from "../core/jobs/pill.ts";
 import { SqliteSettings } from "../core/settings.ts";
 import { InMemorySpeechStore } from "../core/speechStore.ts";
 import { createOnInstructionHotkey } from "./instructionHotkey.ts";
-import { ALREADY_RUNNING, claimSingleInstance } from "./singleInstance.ts";
+import { claimSingleInstance } from "./singleInstance.ts";
+import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
+import { createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
+import { createSettingsChecks } from "./settings/settingsChecks.ts";
 import { captureContext, Planner } from "../core/planner.ts";
 import { buildRegistry } from "../core/registry.ts";
 import { loadConnectorTools, type LoadedConnectors } from "../core/mcp/load.ts";
@@ -223,7 +226,10 @@ app.whenReady().then(() => {
   commandBar.setContentProtection(true);
 
   const shell = new WindowsShell(commandBar);
-  onSecondLaunch = () => shell.narrate(ALREADY_RUNNING);
+  // M35. The settings window. A second launch (the Start-menu entry, while this copy is already
+  // running) opens it — through M34 it only said "I'm already running".
+  const settingsWindow = new SettingsWindow({ outDir: join(__dirname, "..") });
+  onSecondLaunch = () => void settingsWindow.open();
 
   // M35. THE CONFIGURATION, decided once, here, before anything reads it: the app's own saved
   // settings (keys encrypted with safeStorage — Windows DPAPI), with `.env` as the developer
@@ -495,6 +501,43 @@ app.whenReady().then(() => {
   });
   const stubbed = tools.filter((tool) => tool.notSetUp !== undefined).map((tool) => tool.name);
   if (stubbed.length > 0) console.log(`[main] not set up (on the menu, refused with a setup sentence): ${stubbed.join(", ")}`);
+
+  // M35. The settings window's IPC: answered only for that window, and nothing it sends back
+  // holds a key (src/main/settings/settingsHandlers.ts). What it saves applies on the next start,
+  // except the clipboard toggle, which `captureContext` reads per instruction.
+  registerSettingsIpc(
+    createSettingsIpc(
+      {
+        store: settings,
+        box: secretBox,
+        resolve: () =>
+          resolveConfig({
+            packaged: app.isPackaged,
+            env: process.env,
+            stored: readStoredSettings(settings, secretBox).values,
+          }),
+        packaged: app.isPackaged,
+        connectorStubs: connectorTools.stubs.map((tool) => tool.name),
+        checks: createSettingsChecks(),
+        relaunch: () => {
+          app.relaunch();
+          app.exit(0);
+        },
+        openExternal: (url) => void electronShell.openExternal(url),
+        log: (line) => console.log(line),
+      },
+      (event) => settingsWindow.isSender(event),
+    ),
+  );
+  // The gear button in the bar — from the bar's own page, and nothing else.
+  ipcMain.on("commandbar:open-settings", (event) => {
+    if (event.sender === commandBar?.webContents) void settingsWindow.open();
+  });
+  // First run: nothing can be planned without an OpenAI key, so Settings opens by itself.
+  if (firstRun(config)) {
+    console.log("[main] no OpenAI key - opening Settings");
+    settingsWindow.open();
+  }
   for (const tool of tools) if (tool.name.includes("__")) connectorToolNames.add(tool.name);
   // The draft being iterated on. One per app run, in memory only — a draft is scratch state,
   // not a fact about the user, so it deliberately never reaches SQLite.

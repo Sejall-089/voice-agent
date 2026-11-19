@@ -146,7 +146,7 @@ describe("SdkMcpConnection", () => {
     const server = new FakeMcpServer({ rejectKey: true });
     const error = await reasonOf(connect(server).listTools());
     expect(error.reason).toBe("denied");
-    expect(error.message).toBe("Linear rejected my access — check LINEAR_API_KEY in .env and restart me.");
+    expect(error.message).toBe("Linear rejected my access — check the Linear key in Settings (LINEAR_API_KEY in .env from source), then restart me.");
     expect(error.message).not.toContain(SECRET);
   });
 

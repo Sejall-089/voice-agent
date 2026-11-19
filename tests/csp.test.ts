@@ -66,7 +66,7 @@ describe("injectCsp", () => {
 
   // The source pages: each has a <head> to inject into, and none keeps an inline script that
   // `script-src 'self'` would refuse (overlay.html's moved to overlay/marker.ts in M35).
-  for (const name of ["index.html", "pill.html", "overlay.html"]) {
+  for (const name of ["index.html", "pill.html", "overlay.html", "settings.html"]) {
     it(`${name} has a <head> and no inline script`, () => {
       const html = readFileSync(new URL(`../src/renderer/${name}`, import.meta.url), "utf8");
       expect(() => injectCsp(html)).not.toThrow();

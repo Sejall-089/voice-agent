@@ -21,9 +21,15 @@ export interface SecretBox {
 const plainKey = (name: string): string => `config.${name}`;
 const secretKey = (name: string): string => `secret.${name}`;
 
+// The two "Windows refused" sentences (M35, Sejal's B2b addition 1). Each starts with what happened
+// to the key, then why, then that nothing changed — shown in the settings window as they are.
 export const NO_ENCRYPTION =
-  "I can't save keys on this PC: Windows' protected storage isn't available to the app, and I " +
-  "won't store a key unencrypted. Nothing was saved.";
+  "Your key was not saved: Windows' protected storage isn't available to this app, and I won't " +
+  "store a key unencrypted. Nothing was changed.";
+
+export const KEY_NOT_SAVED =
+  "Your key was not saved: Windows refused to encrypt it. Nothing was changed. Try again, or " +
+  "restart the app and try again.";
 
 export interface StoredSettings {
   values: Record<string, string>;
@@ -68,12 +74,22 @@ export function saveSettings(
   const secretsToWrite = names.filter((name) => isSecretKey(name) && changes[name]!.trim() !== "");
   if (secretsToWrite.length > 0 && !box.available()) return { ok: false, error: NO_ENCRYPTION };
 
-  // Encrypt everything first, so a failure part-way writes nothing.
+  // Encrypt everything first, so a failure part-way writes nothing. Windows can refuse at this
+  // point even when it said encryption was available (`safeStorage.encryptString` throws) — that
+  // is a refusal too, said in a sentence, never an exception the window would show as "error".
   const writes: [string, string][] = [];
   for (const name of names) {
     const value = changes[name]!.trim();
     if (isSecretKey(name)) {
-      writes.push([secretKey(name), value === "" ? "" : box.encrypt(value)]);
+      let cipher = "";
+      if (value !== "") {
+        try {
+          cipher = box.encrypt(value);
+        } catch {
+          return { ok: false, error: KEY_NOT_SAVED };
+        }
+      }
+      writes.push([secretKey(name), cipher]);
     } else {
       writes.push([plainKey(name), value]);
     }

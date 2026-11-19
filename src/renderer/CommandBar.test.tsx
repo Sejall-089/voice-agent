@@ -44,6 +44,7 @@ function fakeApi() {
     onChimeStop: on("chimeStop"),
     submit: (text: string) => void sent.push(`submit:${JSON.stringify(text)}`),
     close: () => void sent.push("close"),
+    openSettings: () => void sent.push("openSettings"),
     notifyTyping: () => void sent.push("typing"),
     openResultLink: () => undefined,
     voiceStarted: () => undefined,
@@ -288,5 +289,17 @@ describe("the flows that read and write the box still work", () => {
     const refusal = "I tried to decide more than one thing in a single step.\n\nWhat I heard: “do two things”";
     bridge.fire("echo", refusal);
     expect(host.querySelector(".command-echo")?.textContent).toContain("What I heard: “do two things”");
+  });
+});
+
+// M35. The gear opens Settings — one message, carrying nothing — and leaves the box alone.
+describe("the settings gear", () => {
+  it("asks main to open Settings and does nothing else", () => {
+    enter("half-typed");
+    const gear = host.querySelector(".settings-gear");
+    expect(gear?.getAttribute("aria-label")).toBe("Settings");
+    act(() => (gear as HTMLButtonElement).click());
+    expect(bridge.sent).toEqual(["typing", "openSettings"]);
+    expect(box().value).toBe("half-typed");
   });
 });

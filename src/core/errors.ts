@@ -234,7 +234,7 @@ export class ScreenCaptureError extends UserFixableError {
 export function screenCaptureError(reason: ScreenCaptureReason): ScreenCaptureError {
   return new ScreenCaptureError(
     reason,
-    "I can't draw on your screen — set POINTING_ENABLED=1 in .env and restart me.",
+    "I can't draw on your screen — turn on Pointing in Settings (POINTING_ENABLED=1 in .env from source) and restart me.",
   );
 }
 
@@ -357,7 +357,7 @@ export function connectorError(
       return new ConnectorError(
         reason,
         `${app} rejected my access` +
-          (keyName ? ` — check ${keyName} in .env and restart me.` : "."),
+          (keyName ? ` — check the ${app} key in Settings (${keyName} in .env from source), then restart me.` : "."),
       );
     case "unreachable":
       return new ConnectorError(reason, `I couldn't reach ${app}${said ? `: ${said}` : "."}`);

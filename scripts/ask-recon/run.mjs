@@ -7,6 +7,7 @@
 //   node scripts/ask-recon/run.mjs pill-outside-click [png dir]   (MOUSE, CLICKS on its own windows, F24 once, ~30 s)
 //   node scripts/ask-recon/run.mjs focus-after-dialog [png dir]   (MOUSE, CLICKS, and keys into its own windows only, ~40 s)
 //   node scripts/ask-recon/run.mjs confirm-waiting-line [png dir] (MOUSE, CLICKS, its own hotkey, Enter into its own dialog, ~25 s)
+//   node scripts/ask-recon/run.mjs settings-window   (M35: HIDDEN window, no keys, no mouse, no network, ~15 s)
 //
 // !! THESE SEND REAL KEYSTROKES TO YOUR DESKTOP AND FLASH WINDOWS. !!
 //
@@ -43,7 +44,7 @@ const [name, ...args] = process.argv.slice(2);
 
 const entry = join(here, `${name}.ts`);
 if (!name || !existsSync(entry)) {
-  console.error("usage: node scripts/ask-recon/run.mjs <hotkey-during-question|dismissed-then-again|result-links|pill-collapse|pill-outside-click|focus-after-dialog|confirm-waiting-line> [args]");
+  console.error("usage: node scripts/ask-recon/run.mjs <hotkey-during-question|dismissed-then-again|result-links|pill-collapse|pill-outside-click|focus-after-dialog|confirm-waiting-line|settings-window> [args]");
   process.exit(2);
 }
 // `pill-collapse` and `pill-outside-click` load the status pill's page and preload instead of the bar's;
@@ -54,7 +55,9 @@ const buildDir = process.env.BUILD_DIR ?? join(repo, "out");
 const needed =
   name === "pill-collapse" || name === "pill-outside-click"
     ? ["preload/pill.js", "renderer/pill.html"]
-    : name === "focus-after-dialog" || name === "confirm-waiting-line"
+    : name === "settings-window"
+      ? ["preload/settings.js", "renderer/settings.html"]
+      : name === "focus-after-dialog" || name === "confirm-waiting-line"
       ? ["preload/pill.js", "renderer/pill.html", "preload/preload.js", "renderer/index.html"]
       : ["preload/preload.js", "renderer/index.html"];
 for (const built of needed) {

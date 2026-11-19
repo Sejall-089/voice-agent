@@ -59,6 +59,10 @@ const api = {
   close(): void {
     ipcRenderer.send("commandbar:close");
   },
+  // renderer → main (M35): the gear button. Opens the settings window; carries nothing.
+  openSettings(): void {
+    ipcRenderer.send("commandbar:open-settings");
+  },
 
   // --- Voice (M7). Audio is captured here in the renderer; main only orchestrates. ---
 

@@ -1,0 +1,245 @@
+import { OPENAI_DEFAULTS, isSecretKey, type Config } from "./config.ts";
+import { EFFORTS, PROVIDER_MODELS } from "./llm/modelSettings.ts";
+import type { FieldView } from "./secrets.ts";
+import { slackConfigured } from "./setup.ts";
+
+// What crosses the settings window's IPC (src/main/settings/settingsHandlers.ts ↔
+// src/preload/settings.ts). Here, in core, so the renderer can name the types without importing
+// main-process code. No field of any of these ever holds a secret's value.
+export interface SettingsPayload {
+  view: Record<string, FieldView>;
+  status: FeatureRow[];
+  firstRun: boolean;
+  packaged: boolean;
+  includeClipboard: boolean;
+}
+
+export type SaveReply = { ok: true; restart: "button" | "manual" } | { ok: false; error: string };
+export type TestReply = { sentence: string } | null;
+export type RestartReply = { restarted: true } | { restarted: false; sentence: string } | null;
+
+// What the settings window shows and what it may send (M35). Pure: the window renders these
+// definitions, and main validates every change against them before anything is saved.
+
+export type FieldKind = "secret" | "text" | "select" | "toggle";
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  kind: FieldKind;
+  hint?: string;
+  options?: readonly string[];
+}
+
+// A link the window may ask main to open. ONLY these ids exist; main holds the URLs
+// (src/main/settings/settingsHandlers.ts), so the renderer can never name an address.
+export type HelpId = "openai-keys" | "slack-apps" | "linear-keys" | "github-tokens";
+
+export type TestSection = "openai" | "slack" | "linear" | "github";
+
+export interface SectionDef {
+  id: "openai" | "slack" | "linear" | "github" | "pointing";
+  title: string;
+  intro: string;
+  fields: readonly FieldDef[];
+  help?: HelpId;
+  test?: TestSection;
+}
+
+const OPENAI_MODELS = PROVIDER_MODELS.openai.known;
+
+export const SECTIONS: readonly SectionDef[] = [
+  {
+    id: "openai",
+    title: "OpenAI (required)",
+    intro: "The app plans every instruction with OpenAI, using your own key.",
+    help: "openai-keys",
+    test: "openai",
+    fields: [
+      { key: "OPENAI_API_KEY", label: "API key", kind: "secret" },
+      {
+        key: "LLM_PLANNING_MODEL",
+        label: "Planning model",
+        kind: "select",
+        options: OPENAI_MODELS,
+        hint: `Default: ${OPENAI_DEFAULTS["LLM_PLANNING_MODEL"]}`,
+      },
+      {
+        key: "LLM_PLANNING_REASONING_EFFORT",
+        label: "Planning effort",
+        kind: "select",
+        options: EFFORTS,
+        hint: `Default: ${OPENAI_DEFAULTS["LLM_PLANNING_REASONING_EFFORT"]}`,
+      },
+      {
+        key: "LLM_TASK_MODEL",
+        label: "Task model",
+        kind: "select",
+        options: OPENAI_MODELS,
+        hint: `Default: ${OPENAI_DEFAULTS["LLM_TASK_MODEL"]}`,
+      },
+      {
+        key: "LLM_TASK_REASONING_EFFORT",
+        label: "Task effort",
+        kind: "select",
+        options: EFFORTS,
+        hint: `Default: ${OPENAI_DEFAULTS["LLM_TASK_REASONING_EFFORT"]}`,
+      },
+    ],
+  },
+  {
+    id: "slack",
+    title: "Slack",
+    intro: "Post messages you approve. A bot token posts to the channel you name; a webhook posts to the one channel it was made for.",
+    help: "slack-apps",
+    test: "slack",
+    fields: [
+      { key: "SLACK_BOT_TOKEN", label: "Bot token", kind: "secret", hint: "Starts with xoxb-" },
+      { key: "SLACK_WEBHOOK_URL", label: "Or: webhook URL", kind: "secret", hint: "Used only when there is no bot token" },
+      { key: "SLACK_WEBHOOK_CHANNEL", label: "Webhook's channel", kind: "text", hint: "For example #social — a label only" },
+    ],
+  },
+  {
+    id: "linear",
+    title: "Linear",
+    intro: "File and look up issues in one team.",
+    help: "linear-keys",
+    test: "linear",
+    fields: [
+      { key: "LINEAR_API_KEY", label: "API key", kind: "secret" },
+      { key: "LINEAR_TEAM", label: "Team", kind: "text", hint: "The team's exact name" },
+    ],
+  },
+  {
+    id: "github",
+    title: "GitHub",
+    intro: "File and look up issues in one repository.",
+    help: "github-tokens",
+    test: "github",
+    fields: [
+      { key: "GITHUB_TOKEN", label: "Token", kind: "secret", hint: "Fine-grained, Issues: read and write, one repository" },
+      { key: "GITHUB_OWNER", label: "Owner", kind: "text" },
+      { key: "GITHUB_REPO", label: "Repository", kind: "text" },
+    ],
+  },
+  {
+    id: "pointing",
+    title: "Pointing",
+    intro: "\"Where's the send button?\" reads the names of the controls in the window you were looking at and sends them to OpenAI. No screenshot is taken, and it never clicks.",
+    fields: [{ key: "POINTING_ENABLED", label: "Turn on pointing", kind: "toggle" }],
+  },
+];
+
+export const FIELD_KEYS: readonly string[] = SECTIONS.flatMap((section) => section.fields.map((f) => f.key));
+
+// One sentence per bad field. Checked in MAIN before anything is saved; the window shows the same
+// sentences. Nothing here echoes a secret's value back.
+export function validateChanges(changes: Readonly<Record<string, string>>): string[] {
+  const problems: string[] = [];
+  for (const [key, raw] of Object.entries(changes)) {
+    const value = raw.trim();
+    if (!FIELD_KEYS.includes(key)) {
+      problems.push(`"${key}" is not a setting.`);
+      continue;
+    }
+    if (value === "") continue; // clearing is always allowed
+    if (isSecretKey(key) && /\s/.test(value)) {
+      problems.push(`The ${labelOf(key)} has a space in it — paste it again without spaces.`);
+      continue;
+    }
+    switch (key) {
+      case "OPENAI_API_KEY":
+        if (!value.startsWith("sk-")) problems.push("That doesn't look like an OpenAI key — they start with sk-.");
+        break;
+      case "SLACK_BOT_TOKEN":
+        if (!value.startsWith("xoxb-")) problems.push("A Slack bot token starts with xoxb-.");
+        break;
+      case "SLACK_WEBHOOK_URL":
+        if (!value.startsWith("https://hooks.slack.com/")) {
+          problems.push("A Slack webhook URL starts with https://hooks.slack.com/.");
+        }
+        break;
+      case "LLM_PLANNING_MODEL":
+      case "LLM_TASK_MODEL":
+        if (!OPENAI_MODELS.includes(value)) problems.push(`Pick a model from the list (${OPENAI_MODELS.join(", ")}).`);
+        break;
+      case "LLM_PLANNING_REASONING_EFFORT":
+      case "LLM_TASK_REASONING_EFFORT":
+        if (!(EFFORTS as readonly string[]).includes(value)) problems.push(`Pick an effort from the list (${EFFORTS.join(", ")}).`);
+        break;
+      case "GITHUB_OWNER":
+      case "GITHUB_REPO":
+        if (!/^[A-Za-z0-9._-]+$/.test(value)) {
+          problems.push(`The GitHub ${key === "GITHUB_OWNER" ? "owner" : "repository"} is just the name, with no slashes or spaces.`);
+        }
+        break;
+      case "POINTING_ENABLED":
+        if (value !== "1") problems.push("Pointing is on or off.");
+        break;
+    }
+  }
+  return problems;
+}
+
+function labelOf(key: string): string {
+  for (const section of SECTIONS) {
+    const field = section.fields.find((f) => f.key === key);
+    if (field !== undefined) {
+      // "API key" keeps its acronym; "Bot token" reads "bot token"; "Or: webhook URL" loses the "Or:".
+      const label = field.label.replace(/^Or: /, "");
+      const spoken = /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+      return `${section.title.replace(" (required)", "")} ${spoken}`;
+    }
+  }
+  return key;
+}
+
+// The status list. One row per feature, from the resolved config and the connector menu.
+export type FeatureState = "set" | "not-set" | "off" | "source-only";
+
+export interface FeatureRow {
+  label: string;
+  state: FeatureState;
+  detail: string;
+}
+
+const has = (config: Config, key: string): boolean => (config[key]?.trim() ?? "").length > 0;
+
+export function featureStatus(
+  config: Config,
+  options: { packaged: boolean; connectorStubs: readonly string[] },
+): FeatureRow[] {
+  const stubbed = (prefix: string): boolean => options.connectorStubs.some((name) => name.startsWith(`${prefix}__`));
+  const row = (label: string, state: FeatureState, detail: string): FeatureRow => ({ label, state, detail });
+  return [
+    has(config, "OPENAI_API_KEY")
+      ? row("OpenAI", "set", "Ready.")
+      : row("OpenAI", "not-set", "Required: add your API key below."),
+    has(config, "WHISPER_EXE_PATH") && has(config, "WHISPER_MODEL_PATH")
+      ? row("Voice input and dictation", "set", "Ready.")
+      : row("Voice input and dictation", "not-set", "Speech recognition isn't installed yet. Typing works."),
+    has(config, "PIPER_EXE_PATH") && has(config, "PIPER_MODEL_PATH")
+      ? row("Spoken replies", "set", "Ready.")
+      : row("Spoken replies", "not-set", "The voice isn't installed yet. Replies are shown, not spoken."),
+    slackConfigured(config)
+      ? row("Slack", "set", "Ready.")
+      : row("Slack", "not-set", "Add a bot token or a webhook below."),
+    has(config, "LINEAR_API_KEY") && !stubbed("linear")
+      ? row("Linear", "set", "Ready.")
+      : row("Linear", "not-set", "Add an API key and a team below."),
+    has(config, "GITHUB_TOKEN") && !stubbed("github")
+      ? row("GitHub", "set", "Ready.")
+      : row("GitHub", "not-set", "Add a token, owner and repository below."),
+    has(config, "CHROME_DEBUG_URL")
+      ? row("Gmail and Notion", "set", "Using the Chrome at CHROME_DEBUG_URL.")
+      : row("Gmail and Notion", "not-set", "Need the agent's own Chrome window."),
+    options.packaged
+      ? row("Google Calendar", "source-only", "Works when running the app from source; see the README.")
+      : has(config, "GOOGLE_CLIENT_ID") && has(config, "GOOGLE_CLIENT_SECRET") && has(config, "GOOGLE_REFRESH_TOKEN")
+        ? row("Google Calendar", "set", "Ready.")
+        : row("Google Calendar", "not-set", "Run npm run calendar:connect and set the GOOGLE values in .env."),
+    config["POINTING_ENABLED"] === "1"
+      ? row("Pointing", "set", "On.")
+      : row("Pointing", "off", "Off. Turn it on below."),
+  ];
+}

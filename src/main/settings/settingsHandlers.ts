@@ -1,0 +1,187 @@
+import type { Config, Resolved } from "../../core/config.ts";
+import {
+  WEBHOOK_UNTESTED,
+  connectorOkSentence,
+  openAiCheckSentence,
+  slackCheckSentence,
+  type OpenAiCheck,
+} from "../../core/keyCheck.ts";
+import { classifyMcpFailure } from "../../core/mcp/failure.ts";
+import { CONNECTORS } from "../../core/mcp/load.ts";
+import {
+  includeClipboard,
+  saveSettings,
+  setIncludeClipboard,
+  settingsView,
+  type SecretBox,
+} from "../../core/secrets.ts";
+import type { SettingsStore } from "../../core/settings.ts";
+import {
+  featureStatus,
+  validateChanges,
+  type HelpId,
+  type SaveReply,
+  type SettingsPayload,
+  type TestSection,
+} from "../../core/settingsForm.ts";
+import type { ChannelLookup } from "../../core/types.ts";
+
+// The settings window's IPC (M35). No electron import, so all of it is tested
+// (tests/settingsHandlers.test.ts); src/main/settings/SettingsWindow.ts only registers these.
+//
+// THE RULES
+//   * Every channel answers ONLY the settings window's own webContents (`isSettingsSender`).
+//   * Nothing sent back ever contains a secret's value: the view is `settingsView` (set / not set),
+//     a Test answers with a fixed sentence, and a Test with nothing typed uses the saved key IN
+//     MAIN — it is never returned.
+//   * A help link is an id; the URL comes from the table below, never from the renderer.
+//   * Console lines name settings, never values.
+
+export const HELP_URLS: Readonly<Record<HelpId, string>> = {
+  "openai-keys": "https://platform.openai.com/api-keys",
+  "slack-apps": "https://api.slack.com/apps",
+  "linear-keys": "https://linear.app/settings/account/security",
+  "github-tokens": "https://github.com/settings/personal-access-tokens",
+};
+
+export interface SettingsChecks {
+  openai(key: string): Promise<OpenAiCheck>;
+  slack(token: string): Promise<ChannelLookup>;
+  // Opens the connector and lists its tools. Resolves when the key works; rejects otherwise.
+  connector(id: "linear" | "github", key: string): Promise<void>;
+}
+
+export interface SettingsDeps {
+  store: SettingsStore;
+  box: SecretBox;
+  // The configuration as it would resolve NOW, from the store (+ .env from source). Read on every
+  // `get`, so the window shows what was just saved.
+  resolve: () => Resolved;
+  packaged: boolean;
+  // Connector tool names that are on the menu as "not set up" in this run.
+  connectorStubs: readonly string[];
+  checks: SettingsChecks;
+  relaunch: () => void;
+  openExternal: (url: string) => void;
+  log: (line: string) => void;
+}
+
+export type IpcHandler = (event: unknown, ...args: unknown[]) => Promise<unknown>;
+
+const TEST_SECTIONS: readonly TestSection[] = ["openai", "slack", "linear", "github"];
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === "string")
+  );
+}
+
+const present = (value: string | undefined): value is string => value !== undefined && value.trim().length > 0;
+
+export function createSettingsIpc(
+  deps: SettingsDeps,
+  isSettingsSender: (event: unknown) => boolean,
+): Record<string, IpcHandler> {
+  const payload = (): SettingsPayload => {
+    const { config, source } = deps.resolve();
+    return {
+      view: settingsView(config, source),
+      status: featureStatus(config, { packaged: deps.packaged, connectorStubs: deps.connectorStubs }),
+      firstRun: firstRun(config),
+      packaged: deps.packaged,
+      includeClipboard: includeClipboard(deps.store),
+    };
+  };
+
+  const test = async (section: TestSection, typed: Record<string, string>): Promise<string> => {
+    const { config } = deps.resolve();
+    // What the user typed, else what is saved — resolved HERE, never sent back.
+    const pick = (key: string): string | undefined =>
+      present(typed[key]) ? typed[key].trim() : present(config[key]) ? config[key].trim() : undefined;
+    switch (section) {
+      case "openai": {
+        const key = pick("OPENAI_API_KEY");
+        if (key === undefined) return "Paste an API key first.";
+        return openAiCheckSentence(await deps.checks.openai(key));
+      }
+      case "slack": {
+        const token = pick("SLACK_BOT_TOKEN");
+        if (token !== undefined) return slackCheckSentence(await deps.checks.slack(token));
+        return pick("SLACK_WEBHOOK_URL") !== undefined ? WEBHOOK_UNTESTED : "Paste a bot token first.";
+      }
+      case "linear":
+      case "github": {
+        const def = CONNECTORS.find((candidate) => candidate.id === section);
+        if (def === undefined) return "That connector isn't part of this build.";
+        const key = pick(def.keyName);
+        if (key === undefined) return `Paste the ${def.label} key first.`;
+        try {
+          await deps.checks.connector(section, key);
+          return connectorOkSentence(def.label);
+        } catch (error) {
+          // "connecting": a Test only opens the connection and lists tools — nothing is ever sent,
+          // so no failure here may say "it may have gone through" (M21's phase rule).
+          return classifyMcpFailure(error, def.label, def.keyName, "connecting").message;
+        }
+      }
+    }
+  };
+
+  const guarded =
+    (name: string, handler: (...args: unknown[]) => Promise<unknown>): IpcHandler =>
+    async (event, ...args) => {
+      if (!isSettingsSender(event)) {
+        deps.log(`[settings] ignored ${name} from a window that is not Settings`);
+        return null;
+      }
+      return handler(...args);
+    };
+
+  return {
+    "settings:get": guarded("get", async () => payload()),
+
+    "settings:save": guarded("save", async (changes) => {
+      if (!isStringRecord(changes)) return { ok: false, error: "Nothing was saved." } satisfies SaveReply;
+      const problems = validateChanges(changes);
+      if (problems.length > 0) return { ok: false, error: `Nothing was saved. ${problems.join(" ")}` } satisfies SaveReply;
+      const result = saveSettings(deps.store, deps.box, changes);
+      if (!result.ok) return { ok: false, error: result.error } satisfies SaveReply;
+      deps.log(`[settings] saved: ${result.saved.join(", ")}`);
+      return { ok: true, restart: deps.packaged ? "button" : "manual" } satisfies SaveReply;
+    }),
+
+    "settings:set-clipboard": guarded("set-clipboard", async (on) => {
+      if (typeof on !== "boolean") return null;
+      setIncludeClipboard(deps.store, on);
+      deps.log(`[settings] clipboard text in requests: ${on ? "on" : "off"}`);
+      return { includeClipboard: includeClipboard(deps.store) };
+    }),
+
+    "settings:test": guarded("test", async (section, typed) => {
+      if (typeof section !== "string" || !(TEST_SECTIONS as readonly string[]).includes(section)) return null;
+      return { sentence: await test(section as TestSection, isStringRecord(typed) ? typed : {}) };
+    }),
+
+    "settings:restart": guarded("restart", async () => {
+      if (!deps.packaged) {
+        return { restarted: false, sentence: "Running from source: stop the app and start it again to apply." };
+      }
+      deps.relaunch();
+      return { restarted: true };
+    }),
+
+    "settings:help": guarded("help", async (id) => {
+      if (typeof id !== "string" || !Object.hasOwn(HELP_URLS, id)) return null;
+      deps.openExternal(HELP_URLS[id as HelpId]);
+      return null;
+    }),
+  };
+}
+
+// First run: the app cannot plan without an OpenAI key (the only required setting).
+export function firstRun(config: Config): boolean {
+  return (config["LLM_PROVIDER"] ?? "openai") === "openai" && !present(config["OPENAI_API_KEY"]);
+}

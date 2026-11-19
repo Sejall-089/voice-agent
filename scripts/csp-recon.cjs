@@ -4,8 +4,8 @@
 //   npm run build
 //   node scripts/csp-recon.cjs        (launches electron on this file; ELECTRON_RUN_AS_NODE cleared)
 //
-// Opens three HIDDEN windows — no keys, no clicks, no model calls, nothing shown — loads
-// out/renderer/{index,pill,overlay}.html with their real preloads, and reports:
+// Opens four HIDDEN windows — no keys, no clicks, no model calls, nothing shown — loads
+// out/renderer/{index,pill,settings,overlay}.html with their real preloads, and reports:
 //   1. every CSP violation Chromium logs while each page loads (expected: none);
 //   2. that each page actually ran its script (bar mounted, pill root present, marker placed);
 //   3. on the command bar: the chime file and a Blob-URL clip both load under media-src;
@@ -128,6 +128,20 @@ app.whenReady().then(async () => {
   );
   check("pill.html: page and bridge present", pillScript === true);
   await negativeControl("pill.html", pill);
+
+  // --- Settings window (M35) ---------------------------------------------------------------
+  // Its real preload, with no main-process handlers registered: `get` rejects, so the page shows
+  // "Loading…". What is checked is the policy — the page loads its own script and stylesheet and
+  // nothing is refused — plus the negative control.
+  const settings = open("settings.html", "settings.js");
+  await settings.loaded;
+  await settle(500);
+  check("settings.html: no violation while loading", settings.violations.length === 0, settings.violations.join(" | "));
+  const settingsRan = await settings.win.webContents.executeJavaScript(
+    `typeof window.settings === "object" && (document.getElementById("root")?.childElementCount ?? 0) > 0`,
+  );
+  check("settings.html: bridge present and React mounted", settingsRan === true);
+  await negativeControl("settings.html", settings);
 
   // --- Pointing overlay --------------------------------------------------------------------
   const overlay = open("overlay.html", null, "x=40&y=60&w=120&h=30&label=Send&n=1");

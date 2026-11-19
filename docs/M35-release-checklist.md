@@ -16,7 +16,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B1 repo hygiene | committed | CSP recon 15/15; mutations recorded in spec.md §9 M35 |
 | B2a config layer, "not set up" gate, clipboard toggle | committed | 3618 passed; 8 mutations, 1 survivor turned into a test |
 | Test flake (found during B2a) | fixed, committed | drive-letter case loaded modules twice; `scripts/vitest.mjs` + a case-only guard; spec §9 M35 |
-| B2b settings window | not started | plan approved |
+| B2b settings window | built, awaiting diff approval | S1–S7 ticked; H-B2b-1 and H-B2b-2 are Sejal's |
 | B3 Chrome helper | not started | |
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
 | B5 data and logs | not started | |
@@ -60,6 +60,38 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
       failed.** Sejal chose to add a CSP and stay on 33. After B1: `node scripts/csp-recon.cjs`
       on the built pages passed 15/15 (2026-11-19).
 
+### B2b (settings window): script-verified
+
+Split up front, before any B2b code (Sejal, 2026-11-20). Everything that a script or a test can
+check is here; only the look and wording of the window and the first-run flow are left to a person
+(H-B2b-1 and H-B2b-2 below).
+
+- [x] **S1** `npm test` passes, including the settings handler, form, key-check and jsdom window
+      tests. *(2026-11-20: 3696 passed, 96 skipped, 158 files.)*
+- [x] **S2** `node scripts/csp-recon.cjs` covers `settings.html`: no violation, the page renders,
+      and the negative control (inline script and eval refused) holds. *(2026-11-20: 19/19.)*
+- [x] **S3** `node scripts/ask-recon/run.mjs settings-window` (real Electron, real `safeStorage`,
+      hidden window).
+  - A saved key appears in **no** main→renderer message, not in the page's HTML, not in any input
+    value, and not in web storage.
+  - The window shows only set or not set.
+  - A typed key travels renderer→main only on the Save and Test channels.
+
+  *(2026-11-20: all S3 checks passed in a 17/17 run. Mutation: a secret's value in the view made
+  the main→renderer check fail, which the page alone could not show.)*
+- [x] **S4** The same script: the saved key is in plaintext **nowhere** under the user-data folder
+      (UTF-8 and UTF-16 searched, with a positive control that proves the search finds it). A dry
+      run of C6. *(2026-11-20: 0 of 37 files; the positive control found a planted copy.)*
+- [x] **S5** The same script: switching the clipboard toggle off in the window drops the clipboard
+      from the very next capture, with no restart; switching it on restores it. *(2026-11-20:
+      passed.)*
+- [x] **S6** The same script: when Windows refuses to encrypt, the window says the key was not
+      saved and why, the typed text stays in the field, and nothing is stored. *(2026-11-20:
+      passed, with the `NO_ENCRYPTION` sentence.)*
+- [x] **S7** Mutations run and recorded in spec.md §9 M35 (sender check, secret in the view,
+      refusal sentence not shown, toggle only on Save, help URL from the renderer). *(2026-11-20:
+      all 5 caught: 6, 3, 1, 1 and 1 failing tests.)*
+
 ### Results
 
 **Pre-B1-commit personal-data grep (2026-11-19, requested by Sejal).** A case-insensitive grep
@@ -88,6 +120,18 @@ Resume, Interview, Vikram, Rajput, `linear.app/sejal`, `throwaway_repo`, `Sejall
   from the cleaned sources.
 
 ## Human checks (Sejal)
+
+### B2b (settings window): human-only
+
+- [ ] **H-B2b-1** The settings window's look and wording: every section, label, help line, the
+      status list, the Test results, and both "key not saved" sentences read clearly to someone
+      who has never seen the app.
+- [ ] **H-B2b-2** The first-run flow. With no OpenAI key, the window opens by itself; the
+      disclosure line is readable and understood; you paste a key, Save, and Restart; and the bar
+      then works. Also, opening Settings again from the gear in the bar, and by starting the app a
+      second time.
+
+### Release
 
 - [ ] **H1** Install on a clean Windows machine or a fresh Windows Sandbox/VM: click through
       SmartScreen; the first-run screen is understandable without the README; **check for a

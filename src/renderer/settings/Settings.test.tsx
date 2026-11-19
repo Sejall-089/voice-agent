@@ -1,0 +1,256 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { FieldView } from "../../core/secrets.ts";
+import type { SaveReply, SettingsPayload } from "../../core/settingsForm.ts";
+import { DISCLOSURE, Settings } from "./Settings.tsx";
+
+// M35. The settings window's page, against a fake bridge. The real window, real IPC and real
+// safeStorage are scripts/ask-recon/settings-window.ts.
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const SENTINEL = "sk-proj-TYPED-IN-THE-WINDOW-SENTINEL";
+
+function view(overrides: Record<string, FieldView> = {}): Record<string, FieldView> {
+  const secret = (set = false): FieldView => ({ secret: true, set, source: set ? "settings" : null });
+  const plain = (value = "", source: FieldView["source"] = null): FieldView => ({ secret: false, value, source });
+  return {
+    OPENAI_API_KEY: secret(),
+    ANTHROPIC_API_KEY: secret(),
+    SLACK_BOT_TOKEN: secret(),
+    SLACK_WEBHOOK_URL: secret(),
+    LINEAR_API_KEY: secret(),
+    GITHUB_TOKEN: secret(),
+    GOOGLE_CLIENT_ID: secret(),
+    GOOGLE_CLIENT_SECRET: secret(),
+    GOOGLE_REFRESH_TOKEN: secret(),
+    SLACK_WEBHOOK_CHANNEL: plain(),
+    POINTING_ENABLED: plain(),
+    LLM_PLANNING_MODEL: plain("gpt-5-mini", "default"),
+    LLM_PLANNING_REASONING_EFFORT: plain("low", "default"),
+    LLM_TASK_MODEL: plain("gpt-5-mini", "default"),
+    LLM_TASK_REASONING_EFFORT: plain("low", "default"),
+    LINEAR_TEAM: plain(),
+    GITHUB_OWNER: plain(),
+    GITHUB_REPO: plain(),
+    ...overrides,
+  };
+}
+
+function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
+  return { view: view(), status: [], firstRun: false, packaged: true, includeClipboard: true, ...overrides };
+}
+
+function fakeBridge(initial: SettingsPayload, saveReply: SaveReply = { ok: true, restart: "button" }) {
+  const calls: unknown[][] = [];
+  let current = initial;
+  const bridge = {
+    get: () => {
+      calls.push(["get"]);
+      return Promise.resolve(current);
+    },
+    save: (changes: Record<string, string>) => {
+      calls.push(["save", changes]);
+      return Promise.resolve(saveReply);
+    },
+    setClipboard: (on: boolean) => {
+      calls.push(["setClipboard", on]);
+      current = { ...current, includeClipboard: on };
+      return Promise.resolve({ includeClipboard: on });
+    },
+    test: (section: string, typed: Record<string, string>) => {
+      calls.push(["test", section, typed]);
+      return Promise.resolve({ sentence: "OpenAI accepted the key." });
+    },
+    restart: () => {
+      calls.push(["restart"]);
+      return Promise.resolve({ restarted: true as const });
+    },
+    help: (id: string) => {
+      calls.push(["help", id]);
+      return Promise.resolve(null);
+    },
+    setNext: (next: SettingsPayload) => void (current = next),
+  };
+  return { bridge, calls };
+}
+
+let host: HTMLDivElement;
+let root: Root;
+
+async function mount(bridge: unknown): Promise<void> {
+  (window as unknown as { settings: unknown }).settings = bridge;
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  await act(async () => root.render(<Settings />));
+}
+
+beforeEach(() => undefined);
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+const input = (key: string): HTMLInputElement => {
+  const element = host.querySelector(`#f-${key}`);
+  if (!(element instanceof HTMLInputElement)) throw new Error(`no input for ${key}`);
+  return element;
+};
+
+async function type(key: string, text: string): Promise<void> {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(input(key), text);
+    input(key).dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function click(element: Element | null): Promise<void> {
+  if (element === null) throw new Error("nothing to click");
+  await act(async () => (element as HTMLElement).click());
+}
+
+const button = (label: string): HTMLButtonElement | null =>
+  [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === label) ?? null;
+
+const everythingVisible = (): string =>
+  host.innerHTML + [...host.querySelectorAll("input")].map((i) => i.value).join("|");
+
+describe("first run", () => {
+  it("shows the disclosure line, verbatim", async () => {
+    const { bridge } = fakeBridge(payload({ firstRun: true }));
+    await mount(bridge);
+    expect(host.querySelector(".first-run h1")?.textContent).toBe("Add your OpenAI key to start.");
+    expect(host.querySelector(".disclosure")?.textContent).toBe(DISCLOSURE);
+    expect(DISCLOSURE).toBe(
+      "Each request sends your instruction, the window title and — unless you turn it off below — your clipboard's text to OpenAI.",
+    );
+  });
+
+  it("is not shown once a key is set", async () => {
+    const { bridge } = fakeBridge(payload());
+    await mount(bridge);
+    expect(host.querySelector(".disclosure")).toBeNull();
+  });
+});
+
+describe("the clipboard toggle", () => {
+  it("is on by default and switches at once, through its own call, without Save", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    const toggle = host.querySelector<HTMLInputElement>(".toggle input");
+    expect(toggle?.checked).toBe(true);
+    await click(toggle);
+    expect(calls).toContainEqual(["setClipboard", false]);
+    expect(calls.some((c) => c[0] === "save")).toBe(false);
+    expect(host.querySelector<HTMLInputElement>(".toggle input")?.checked).toBe(false);
+  });
+});
+
+describe("secrets", () => {
+  it("a saved key is an empty box saying it is saved — never its value", async () => {
+    const { bridge } = fakeBridge(payload({ view: view({ OPENAI_API_KEY: { secret: true, set: true, source: "settings" } }) }));
+    await mount(bridge);
+    expect(input("OPENAI_API_KEY").type).toBe("password");
+    expect(input("OPENAI_API_KEY").value).toBe("");
+    expect(input("OPENAI_API_KEY").placeholder).toBe("Saved — type to replace");
+  });
+
+  it("after a successful save, the typed key is gone from the page", async () => {
+    const { bridge } = fakeBridge(payload());
+    await mount(bridge);
+    await type("OPENAI_API_KEY", SENTINEL);
+    expect(everythingVisible()).toContain(SENTINEL); // the precondition: it was on the page
+    bridge.setNext(payload({ view: view({ OPENAI_API_KEY: { secret: true, set: true, source: "settings" } }) }));
+    await click(button("Save"));
+    expect(everythingVisible()).not.toContain(SENTINEL);
+  });
+
+  it("shows 'Set by .env' where the value comes from .env", async () => {
+    const { bridge } = fakeBridge(payload({ view: view({ LINEAR_API_KEY: { secret: true, set: true, source: "env" } }) }));
+    await mount(bridge);
+    expect(input("LINEAR_API_KEY").closest(".field")?.textContent).toContain("Set by .env (overrides this)");
+  });
+});
+
+describe("Save", () => {
+  it("sends only what changed — no untouched select, no empty secret box", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await type("LINEAR_TEAM", "Engineering");
+    await type("OPENAI_API_KEY", "sk-new");
+    await click(button("Save"));
+    expect(calls.find((c) => c[0] === "save")).toEqual(["save", { LINEAR_TEAM: "Engineering", OPENAI_API_KEY: "sk-new" }]);
+  });
+
+  it("typing into a saved key's box and clearing it again does NOT remove the saved key", async () => {
+    const { bridge, calls } = fakeBridge(
+      payload({ view: view({ GITHUB_TOKEN: { secret: true, set: true, source: "settings" } }) }),
+    );
+    await mount(bridge);
+    await type("GITHUB_TOKEN", "oops");
+    await type("GITHUB_TOKEN", "");
+    await type("GITHUB_OWNER", "octo");
+    await click(button("Save"));
+    expect(calls.find((c) => c[0] === "save")).toEqual(["save", { GITHUB_OWNER: "octo" }]);
+  });
+
+  it("Remove sends an empty value for that key", async () => {
+    const { bridge, calls } = fakeBridge(
+      payload({ view: view({ GITHUB_TOKEN: { secret: true, set: true, source: "settings" } }) }),
+    );
+    await mount(bridge);
+    await click(input("GITHUB_TOKEN").parentElement?.querySelector("button") ?? null);
+    expect(input("GITHUB_TOKEN").placeholder).toBe("Will be removed when you save");
+    await click(button("Save"));
+    expect(calls.find((c) => c[0] === "save")).toEqual(["save", { GITHUB_TOKEN: "" }]);
+  });
+
+  it("when the key was NOT saved: shows main's sentence and keeps what was typed", async () => {
+    const sentence = "Your key was not saved: Windows refused to encrypt it. Nothing was changed. Try again, or restart the app and try again.";
+    const { bridge } = fakeBridge(payload(), { ok: false, error: sentence });
+    await mount(bridge);
+    await type("OPENAI_API_KEY", "sk-keep-me");
+    await click(button("Save"));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(sentence);
+    expect(input("OPENAI_API_KEY").value).toBe("sk-keep-me");
+  });
+
+  it("offers Restart only in the installed app", async () => {
+    const installed = fakeBridge(payload(), { ok: true, restart: "button" });
+    await mount(installed.bridge);
+    await type("LINEAR_TEAM", "Eng");
+    await click(button("Save"));
+    expect(host.textContent).toContain("Saved. Restart to apply.");
+    await click(button("Restart now"));
+    expect(installed.calls).toContainEqual(["restart"]);
+    act(() => root.unmount());
+    host.remove();
+
+    const source = fakeBridge(payload({ packaged: false }), { ok: true, restart: "manual" });
+    await mount(source.bridge);
+    await type("LINEAR_TEAM", "Eng");
+    await click(button("Save"));
+    expect(host.textContent).toContain("Saved. Restart the app to apply.");
+    expect(button("Restart now")).toBeNull();
+  });
+});
+
+describe("Test and help", () => {
+  it("Test sends that section's boxes and shows the sentence; help sends an id, never a URL", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await type("OPENAI_API_KEY", "sk-try");
+    const openai = host.querySelector('[aria-labelledby="h-openai"]');
+    await click([...(openai?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Test") ?? null);
+    const test = calls.find((c) => c[0] === "test");
+    expect(test?.[1]).toBe("openai");
+    expect((test?.[2] as Record<string, string>)["OPENAI_API_KEY"]).toBe("sk-try");
+    expect(openai?.querySelector(".test-result")?.textContent).toBe("OpenAI accepted the key.");
+    await click([...(openai?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Where do I get this?") ?? null);
+    expect(calls).toContainEqual(["help", "openai-keys"]);
+  });
+});

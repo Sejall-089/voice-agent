@@ -1,5 +1,8 @@
 # Privacy
 
+**Settings** opens by itself the first time, and afterwards from the gear in the command bar or
+by starting the app again while it is running.
+
 There is no server behind this app. It has no accounts, no telemetry and no analytics, and it
 does not phone home. You bring your own API keys. What leaves your machine goes directly from
 your PC to the services you configured, under your own account with each.
@@ -26,7 +29,9 @@ Each instruction makes a planning call. It contains:
 - **the clipboard's text, if it holds any.** The clipboard is captured when you press the
   hotkey and is included in **every** planning call, whether or not the instruction is about it,
   so the model can resolve "this". **Don't press the hotkey with a password or anything secret
-  on the clipboard.**
+  on the clipboard.** You can stop this entirely: turn off **Include clipboard text in
+  requests** in Settings. It applies to the very next instruction, with no restart. With it
+  off, "summarize this" and "send this" can't see what you copied.
 - **the title of the window** you were in;
 - **the previous turn** (your last instruction, the tool it ran and its result), when it was
   recent;

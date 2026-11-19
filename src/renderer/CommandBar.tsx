@@ -222,6 +222,16 @@ export function CommandBar(): JSX.Element {
 
   return (
     <div className="command-bar">
+      {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
+      <button
+        type="button"
+        className="settings-gear"
+        aria-label="Settings"
+        title="Settings"
+        onClick={() => window.api.openSettings()}
+      >
+        ⚙
+      </button>
       {/* What the app is waiting to be told. Above the input, because the input is its answer. */}
       {question !== null && <div className="command-question">{question}</div>}
       <textarea

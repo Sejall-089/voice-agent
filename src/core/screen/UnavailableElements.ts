@@ -36,6 +36,6 @@ export class UnavailableElements implements ElementSurface {
 function unavailable(): ElementNotFoundError {
   return new ElementNotFoundError(
     "unreadable",
-    "I can't read your windows' controls — set POINTING_ENABLED=1 in .env and restart me.",
+    "I can't read your windows' controls — turn on Pointing in Settings (POINTING_ENABLED=1 in .env from source) and restart me.",
   );
 }

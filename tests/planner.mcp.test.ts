@@ -457,7 +457,7 @@ describe("a failed middle step means later steps never run", () => {
     expect(h.shell.confirmMessages).toEqual([]);
     expect(h.sender.calls).toEqual([]);
     expect(h.shell.results.at(-1)).toContain(
-      "Linear rejected my access — check LINEAR_API_KEY in .env and restart me.",
+      "Linear rejected my access — check the Linear key in Settings (LINEAR_API_KEY in .env from source), then restart me.",
     );
   });
 

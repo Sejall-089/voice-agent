@@ -28,6 +28,8 @@ export default defineConfig({
         entry: {
           preload: resolve("src/preload/preload.ts"),
           pill: resolve("src/preload/pill.ts"),
+          // M35: the settings window's own bridge.
+          settings: resolve("src/preload/settings.ts"),
         },
       },
     },
@@ -46,6 +48,8 @@ export default defineConfig({
           overlay: resolve("src/renderer/overlay.html"),
           // M23: the status pill. Plain DOM, no React; its own preload.
           pill: resolve("src/renderer/pill.html"),
+          // M35: the settings window (first run and later).
+          settings: resolve("src/renderer/settings.html"),
         },
       },
     },

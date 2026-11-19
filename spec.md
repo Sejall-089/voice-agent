@@ -6646,6 +6646,66 @@ Post-v0:
         source files, after a fresh `electron-vite build`, after deleting `node_modules/.vite`, and
         through `npm test` — 3619 passed, 96 skipped each time. Lesson in CLAUDE.md, M35.
 
+      **B2b — the settings window.** Plan approved 2026-11-20 (Plan Mode), with Sejal's three
+      additions. The checks were split into script-verified (S1–S7) and human-only (H-B2b-1, look
+      and wording; H-B2b-2, the first-run flow) in the checklist BEFORE any code.
+      - **The window** (`src/main/settings/SettingsWindow.ts`): an ordinary framed, focusable
+        window, not on top, `sandbox: true`, navigation and new windows denied, CSP from the B1
+        plugin. It opens:
+        - by itself when no OpenAI key resolves (first run);
+        - on a second launch (through M34 that only narrated "already running");
+        - from a gear button in the command bar (`commandbar:open-settings`, checked against the
+          bar's own webContents).
+      - **The IPC** (`src/main/settings/settingsHandlers.ts`, no electron import): six channels
+        (get, save, set-clipboard, test, restart, help), each answered ONLY for the settings
+        window's webContents.
+        - Nothing sent back holds a key: the view is `settingsView` (set / source), and a Test
+          with nothing typed uses the saved key in main and answers with a fixed sentence.
+        - Help links are ids; the URLs are a table in main.
+        - Saves are validated (`core/settingsForm.ts`) before `saveSettings`.
+      - **Windows refusing a key** (addition 1): `saveSettings` refuses with `NO_ENCRYPTION` when
+        encryption is unavailable and, new, `KEY_NOT_SAVED` when `encryptString` throws. Both
+        start "Your key was not saved:", and both are shown as the window's alert. The typed
+        text stays in the box.
+      - **Test buttons** (`core/keyCheck.ts`), all read-only: OpenAI `GET /v1/models` (no
+        tokens), the Slack directory's lookup of a channel that cannot exist, and a connector's
+        `tools/list`. A webhook is never posted to; the window says it can only be tested by
+        sending.
+      - **Wording changed for an installed app:** the connector "rejected my access" and the
+        two pointing messages name Settings, with `.env` "from source". **Still saying `.env`
+        and noted for later:**
+        - the Piper path message (B7 will manage that path itself);
+        - the Calendar reconnect message (Calendar is from source only);
+        - `UnavailableChooser`'s "LLM settings in .env".
+      - **The renderer** (`src/renderer/settings/`): secret boxes are always empty password
+        inputs. Save sends only changed fields; Remove is explicit. A bug found while writing
+        it and fixed before it ran: emptying a box you had typed into would have deleted the
+        saved key.
+      - **Tests:**
+        - `settingsHandlers` (25), `keyCheck` (22: the unreachable and timeout cases use the REAL
+          fetch failure and the REAL `AbortSignal.timeout` DOMException), `settingsForm` (10) and
+          `Settings.test.tsx` (12, jsdom);
+        - +1 in `CommandBar` (the gear) and +1 page in `csp.test`.
+        - Re-justified: three connector-denied expectations, because the wording changed.
+        - 3696 passed, 96 skipped.
+      - **Mutations** (Edit, reverted with Edit), all caught:
+        - sender check dropped: 6 failed;
+        - a secret's value in the view: 3 failed, and the real-Electron recon failed too;
+        - the refusal sentence not shown: 1;
+        - the toggle not written at once: 1;
+        - help URL taken from the renderer: 1.
+      - **Real Electron:**
+        - `node scripts/csp-recon.cjs`: 19/19 with `settings.html`.
+        - `node scripts/ask-recon/run.mjs settings-window`: 17/17 (S3–S6), with the real
+          handlers, SQLite store, `safeStorage`, and a throwaway user-data folder of 37 files
+          searched in UTF-8 and UTF-16LE with a positive control. Its first run ended silently
+          after S5: destroying the only window quit Electron by default. Fixed in the script
+          (the app's own `main.ts` already overrides that).
+      - **Dev run** (the author's `.env`, no model call): startup unchanged and Settings did not
+        open (a key is set). A second launch exited with code 0, and the running app opened
+        "Voice Agent — Settings". The gear was not clicked live (it needs the bar on screen):
+        H-B2b-2.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

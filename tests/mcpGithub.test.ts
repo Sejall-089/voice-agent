@@ -911,7 +911,7 @@ describe("a GitHub that cannot be reached", () => {
     const { tool } = build({ rejectKey: true });
     const error = await refusal(tool("github__list_issues").handler({}, deps));
     expect(error.reason).toBe("denied");
-    expect(error.message).toBe("GitHub rejected my access — check GITHUB_TOKEN in .env and restart me.");
+    expect(error.message).toBe("GitHub rejected my access — check the GitHub key in Settings (GITHUB_TOKEN in .env from source), then restart me.");
   });
 
   it("reports a timeout without claiming anything about the outcome", async () => {

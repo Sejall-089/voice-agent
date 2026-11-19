@@ -1,0 +1,277 @@
+// Settings-window recon (M35, B2b checks S3–S6 in docs/M35-release-checklist.md).
+//
+//   npm run build
+//   npm run rebuild:electron            (better-sqlite3 for Electron; `npm test` flips it back)
+//   node scripts/ask-recon/run.mjs settings-window
+//
+// What it opens: ONE HIDDEN window — the real settings page with its real preload, wired to the
+// real handlers (src/main/settings/settingsHandlers.ts), the real SQLite settings store and the
+// real Electron `safeStorage`, in a THROWAWAY user-data folder under the temp dir (deleted at the
+// end). No OS keys, no mouse, no network, no model call: the page is driven with
+// executeJavaScript, and the Test buttons are never pressed (their checks are stubs that fail
+// the run if called).
+//
+// What it asserts:
+//   S3  a saved key is in NO main→renderer reply, not in the page's HTML, not in any input value
+//       and not in web storage — the window sees only set / not set. A typed key travels
+//       renderer→main only on settings:save (and settings:test, which is never pressed here).
+//   S4  the saved key is in plaintext NOWHERE under the user-data folder (UTF-8 and UTF-16LE),
+//       with a positive control proving the search finds a planted copy.
+//   S5  the clipboard toggle, switched in the page, changes the very next captureContext — off
+//       drops the clipboard, on restores it — with no restart.
+//   S6  with encryption refused (a SecretBox whose available() is false; safeStorage itself cannot
+//       be switched off), Save shows the "not saved" sentence, the typed key stays in its box, and
+//       nothing is stored.
+// Exits 0 when every check passes, 1 otherwise.
+import { app } from "electron";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { SECRET_KEYS, resolveConfig } from "../../src/core/config.ts";
+import { UnavailableGmail } from "../../src/core/gmail/UnavailableGmail.ts";
+import { createDatabase } from "../../src/core/memory/db.ts";
+import { captureContext } from "../../src/core/planner.ts";
+import { NO_ENCRYPTION, includeClipboard, readStoredSettings, type SecretBox } from "../../src/core/secrets.ts";
+import { SqliteSettings } from "../../src/core/settings.ts";
+import { SettingsWindow, registerSettingsIpc } from "../../src/main/settings/SettingsWindow.ts";
+import { createSettingsIpc, type IpcHandler, type SettingsChecks } from "../../src/main/settings/settingsHandlers.ts";
+import { MockShell } from "../../src/main/shell/MockShell.ts";
+
+const REPO = process.argv[process.argv.length - 1] as string;
+const OUT = join(REPO, "out");
+// A previous run's folder: Chromium holds a file in it until the process exits, so each run
+// clears the ones before it rather than its own.
+for (const name of readdirSync(tmpdir())) {
+  if (name.startsWith("va-settings-recon-")) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+}
+const USER_DATA = mkdtempSync(join(tmpdir(), "va-settings-recon-"));
+app.setPath("userData", USER_DATA);
+
+const SENTINEL = `sk-proj-RECON-${randomUUID()}`;
+const REFUSED_SENTINEL = `sk-proj-REFUSED-${randomUUID()}`;
+const CLIPBOARD_SENTINEL = `CLIPBOARD-RECON-${randomUUID()}`;
+
+const results: { name: string; ok: boolean }[] = [];
+const check = (name: string, ok: boolean, detail = ""): void => {
+  results.push({ name, ok });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+};
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+setTimeout(() => {
+  console.log("\nRESULT  watchdog: gave up after 60 s");
+  app.exit(3);
+}, 60_000);
+
+// Phase 1's window is destroyed before phase 2 opens one. Without this, Electron's default quits
+// the moment the last window closes — the first run of this script ended silently after S5.
+app.on("window-all-closed", () => undefined);
+
+// The Test buttons are never pressed here; if one is, that is a failure, not a network call.
+const NO_CHECKS: SettingsChecks = {
+  openai: () => Promise.reject(new Error("recon: a Test button was pressed")),
+  slack: () => Promise.reject(new Error("recon: a Test button was pressed")),
+  connector: () => Promise.reject(new Error("recon: a Test button was pressed")),
+};
+
+interface Traffic {
+  channel: string;
+  args: string;
+  reply: string;
+}
+
+// The real handlers, each wrapped to record what came in (renderer→main) and what went back.
+function recorded(handlers: Record<string, IpcHandler>, traffic: Traffic[]): Record<string, IpcHandler> {
+  return Object.fromEntries(
+    Object.entries(handlers).map(([channel, handler]) => [
+      channel,
+      async (event: unknown, ...args: unknown[]) => {
+        const reply = await handler(event, ...args);
+        traffic.push({ channel, args: JSON.stringify(args), reply: JSON.stringify(reply ?? null) });
+        return reply;
+      },
+    ]),
+  );
+}
+
+function wire(store: SqliteSettings, box: SecretBox, traffic: Traffic[]) {
+  const window = new SettingsWindow({ outDir: OUT, hidden: true });
+  const handlers = createSettingsIpc(
+    {
+      store,
+      box,
+      resolve: () =>
+        resolveConfig({ packaged: false, env: {}, stored: readStoredSettings(store, box).values }),
+      packaged: false,
+      connectorStubs: [],
+      checks: NO_CHECKS,
+      relaunch: () => undefined,
+      openExternal: () => undefined,
+      log: (line) => console.log(`        ${line}`),
+    },
+    (event) => window.isSender(event),
+  );
+  const unregister = registerSettingsIpc(recorded(handlers, traffic));
+  return { window, unregister };
+}
+
+// Drive the real page.
+async function js<T>(win: Electron.BrowserWindow, code: string): Promise<T> {
+  return (await win.webContents.executeJavaScript(code)) as T;
+}
+async function until(win: Electron.BrowserWindow, condition: string, ms = 6000): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await js<boolean>(win, `Boolean(${condition})`)) return true;
+    await wait(100);
+  }
+  return false;
+}
+const typeInto = (key: string, value: string): string => `(() => {
+  const el = document.getElementById(${JSON.stringify(`f-${key}`)});
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  set.call(el, ${JSON.stringify(value)});
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
+})()`;
+const clickButton = (label: string): string =>
+  `(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); b.click(); return Boolean(b); })()`;
+const VISIBLE =
+  `document.documentElement.outerHTML + "|" + [...document.querySelectorAll("input")].map((i) => i.value).join("|")`;
+const STORAGE = `JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })`;
+
+async function opened(window: SettingsWindow): Promise<Electron.BrowserWindow> {
+  const win = window.open();
+  await new Promise<void>((resolve) => win.webContents.once("did-finish-load", () => resolve()));
+  await until(win, `document.getElementById("f-OPENAI_API_KEY")`);
+  return win;
+}
+
+// Every file under a folder, as bytes.
+function files(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    try {
+      if (statSync(path).isDirectory()) out.push(...files(path));
+      else out.push(path);
+    } catch {
+      // a file Chromium is replacing as we look — skip it
+    }
+  }
+  return out;
+}
+function filesContaining(dir: string, needle: string): string[] {
+  const utf8 = Buffer.from(needle, "utf8");
+  const utf16 = Buffer.from(needle, "utf16le");
+  return files(dir).filter((path) => {
+    try {
+      const bytes = readFileSync(path);
+      return bytes.includes(utf8) || bytes.includes(utf16);
+    } catch {
+      return false;
+    }
+  });
+}
+
+app.whenReady().then(async () => {
+  const { safeStorage } = await import("electron");
+  const realBox: SecretBox = {
+    available: () => safeStorage.isEncryptionAvailable(),
+    encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
+    decrypt: (cipher) => safeStorage.decryptString(Buffer.from(cipher, "base64")),
+  };
+  check("precondition: Windows encryption is available to Electron", realBox.available());
+
+  // ---- Phase 1: the real box ------------------------------------------------------------------
+  const db = createDatabase(join(USER_DATA, "memory.db"));
+  const store = new SqliteSettings(db);
+  const traffic: Traffic[] = [];
+  const one = wire(store, realBox, traffic);
+  let win = await opened(one.window);
+
+  await js(win, typeInto("OPENAI_API_KEY", SENTINEL));
+  await js(win, typeInto("LINEAR_TEAM", "Recon Team"));
+  await js(win, clickButton("Save"));
+  const saved = await until(win, `document.querySelector(".save-ok, [role=alert]")`);
+  const saveText = await js<string>(win, `document.querySelector(".save-ok, [role=alert]")?.textContent ?? ""`);
+  check("Save answered", saved && saveText.startsWith("Saved."), saveText);
+  check("the key was stored, encrypted (it reads back through safeStorage)", readStoredSettings(store, realBox).values["OPENAI_API_KEY"] === SENTINEL);
+
+  // S3 — reopen the page (as a person would) and look at everything it can see.
+  win.webContents.reload();
+  await new Promise<void>((resolve) => win.webContents.once("did-finish-load", () => resolve()));
+  await until(win, `document.getElementById("f-OPENAI_API_KEY")`);
+  const visible = await js<string>(win, VISIBLE);
+  const storage = await js<string>(win, STORAGE);
+  const placeholder = await js<string>(win, `document.getElementById("f-OPENAI_API_KEY").placeholder`);
+  check("S3 page HTML and input values: the saved key appears 0 times", !visible.includes(SENTINEL));
+  check("S3 web storage: the saved key appears 0 times", !storage.includes(SENTINEL));
+  check("S3 the window shows only that it is set", placeholder === "Saved — type to replace", placeholder);
+  const repliesWithKey = traffic.filter((t) => t.reply.includes(SENTINEL)).map((t) => t.channel);
+  check("S3 main→renderer: no reply on any channel carried the key", repliesWithKey.length === 0, repliesWithKey.join(", "));
+  const argsWithKey = [...new Set(traffic.filter((t) => t.args.includes(SENTINEL)).map((t) => t.channel))];
+  check(
+    "S3 renderer→main: the typed key travelled only on settings:save",
+    argsWithKey.length === 1 && argsWithKey[0] === "settings:save",
+    argsWithKey.join(", "),
+  );
+  check("S3 the recording saw real traffic (get, save)", traffic.some((t) => t.channel === "settings:get") && traffic.some((t) => t.channel === "settings:save"));
+
+  // S5 — the clipboard toggle, switched in the page, applies to the very next capture.
+  const shell = new MockShell({ context: { selectedText: CLIPBOARD_SENTINEL, activeApp: null, activeWindowTitle: null } });
+  const capture = async () =>
+    (await captureContext(shell, new UnavailableGmail(), { includeClipboard: () => includeClipboard(store) })).context.selectedText;
+  check("S5 precondition: the toggle starts on and the clipboard is captured", (await capture()) === CLIPBOARD_SENTINEL);
+  await js(win, `document.querySelector(".toggle input").click()`);
+  await until(win, `document.querySelector(".toggle input").checked === false`);
+  check("S5 toggled OFF in the page: the next capture has no clipboard (no restart)", (await capture()) === null);
+  await js(win, `document.querySelector(".toggle input").click()`);
+  await until(win, `document.querySelector(".toggle input").checked === true`);
+  check("S5 toggled back ON: the next capture has it again", (await capture()) === CLIPBOARD_SENTINEL);
+
+  one.window.window()?.destroy();
+  one.unregister();
+  db.close();
+  await wait(500);
+
+  // S4 — the key in plaintext nowhere under the user-data folder; the search proven able to find.
+  const found = filesContaining(USER_DATA, SENTINEL);
+  check("S4 plaintext key in the user-data folder: 0 files (UTF-8 and UTF-16LE)", found.length === 0, found.join(", "));
+  const control = join(USER_DATA, "positive-control.txt");
+  writeFileSync(control, `planted ${SENTINEL}`);
+  check("S4 positive control: the same search finds a planted copy", filesContaining(USER_DATA, SENTINEL).length === 1);
+  rmSync(control);
+  console.log(`        (searched ${files(USER_DATA).length} files under the throwaway user-data folder)`);
+
+  // ---- Phase 2: Windows refuses (S6) ----------------------------------------------------------
+  const db2 = createDatabase(join(USER_DATA, "refused.db"));
+  const store2 = new SqliteSettings(db2);
+  const refusing: SecretBox = { ...realBox, available: () => false };
+  const traffic2: Traffic[] = [];
+  const two = wire(store2, refusing, traffic2);
+  win = await opened(two.window);
+  await js(win, typeInto("OPENAI_API_KEY", REFUSED_SENTINEL));
+  await js(win, clickButton("Save"));
+  await until(win, `document.querySelector("[role=alert]")`);
+  const alert = await js<string>(win, `document.querySelector("[role=alert]")?.textContent ?? ""`);
+  const kept = await js<string>(win, `document.getElementById("f-OPENAI_API_KEY").value`);
+  check("S6 the window says the key was not saved, and why", alert === NO_ENCRYPTION, alert);
+  check("S6 the typed key stays in its box", kept === REFUSED_SENTINEL);
+  const anyStored = SECRET_KEYS.filter((key) => (store2.get(`secret.${key}`) ?? "") !== "");
+  check("S6 nothing was stored", anyStored.length === 0 && store2.get("config.LINEAR_TEAM") === null, anyStored.join(", "));
+  two.window.window()?.destroy();
+  two.unregister();
+  db2.close();
+
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} passed`);
+  await wait(300);
+  try {
+    rmSync(USER_DATA, { recursive: true, force: true });
+  } catch {
+    console.log(`        (could not delete ${USER_DATA}; Chromium may still hold a file)`);
+  }
+  app.exit(failed === 0 ? 0 : 1);
+});

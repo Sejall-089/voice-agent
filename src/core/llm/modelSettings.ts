@@ -23,7 +23,8 @@ import type { LLMPurpose } from "./usage.ts";
 // A blank value (`LLM_TASK_MODEL=`) means "not set", the way every other optional .env key does.
 
 export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
-const EFFORTS: readonly ReasoningEffort[] = ["minimal", "low", "medium", "high"];
+// Exported for the settings window (M35), which offers exactly this list and nothing else.
+export const EFFORTS: readonly ReasoningEffort[] = ["minimal", "low", "medium", "high"];
 
 export interface CallSettings {
   model: string;

@@ -647,6 +647,20 @@ Pin your own with `HOTKEY` in `.env`.
 Whichever way you produce it, the instruction goes to the planner on the same path — same registry
 check, same memory resolution, same confirm gate. Nothing ever runs without your **Enter**.
 
+**Settings (M35).** The app's own settings window opens by itself on first run (when there is no
+OpenAI key). Afterwards it opens from the **gear** in the command bar, or by starting the app again
+while it is running. It holds:
+- the OpenAI key, plus the models and efforts;
+- Slack, Linear and GitHub;
+- Pointing;
+- **Include clipboard text in requests**;
+- a status list.
+
+A saved key is shown only as "Saved" and is never sent back to the window. The **Test** buttons
+check a key without using it: OpenAI's model list, Slack's channel list, a connector's tool list.
+If Windows refuses to encrypt a key, the window says the key was not saved and why. Saved
+settings apply when the app restarts; the clipboard toggle applies at once.
+
 **`.env` keys**
 
 **`.env` is read only when running from source (M35).** The installed app reads its own Settings
