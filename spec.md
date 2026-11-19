@@ -6618,6 +6618,34 @@ Post-v0:
         tools "not set up" until `LINEAR_TEAM` / `GITHUB_OWNER` / `GITHUB_REPO` are set (B1
         blanked `connectors.json`).
 
+      **The test "blip", investigated after B2a (2026-11-20) — found and fixed.** During B2a one
+      full run failed 32 tests in `tests/mcpGithub.test.ts` and two groups in
+      `tests/sendMessage.test.ts`; four later runs passed.
+      - *Reproduced:* mcpGithub alone, 30 runs from the VS Code terminal: 1 failed (run 24), with
+        "expected a ConnectorError, got ConnectorError" — `instanceof` failing on a real one.
+        sendMessage alone: 0 of 30 (its failing checks are `toBeInstanceOf` too).
+      - *Cause, seen directly:* a temporary probe in `src/core/errors.ts` (removed) recorded each
+        evaluation. In the failing run (41 of an 80-run loop) it was evaluated twice in one worker,
+        as `file:///C:/…/errors.ts` and `file:///c:/…/errors.ts`. The terminal's working directory
+        is `c:\…`; Node's real path is `C:\…`. Two module instances, two `ConnectorError` classes.
+        From an uppercase working directory: 0 failures in 80 runs.
+      - *Ruled out:* the 200 ms connection timeout in that test file (the failures were identity,
+        not time — the timeout test failed the same way); the better-sqlite3 pretest flip (run with
+        the Electron build, the suite fails 550 tests in 36 files with `NODE_MODULE_VERSION 130 vs
+        137`, every time, and mcpGithub opens no database); a stale build (no test reads `out/`).
+      - *Fix:* `scripts/vitest.mjs` starts vitest in the folder's real spelling; `npm test` and
+        `npm run eval` use it; `vitest.config.ts` refuses a working directory that differs from
+        its real path BY LETTER CASE ALONE, with the reason — symlinks, junctions and `subst`
+        drives pass (`tests/cwdGuard.ts`, 5 tests; the old "any difference" rule failed 2 of
+        them). The note is in the README and `CONTRIBUTING.md`; B8's CI runs `npm test`. Two attempts failed first, each caught by running the full suite: `root` alone
+        (vitest itself then loaded twice in the 5 jsdom files, every run), and `process.chdir`
+        inside the config (too late; all 153 files failed). Documented commands changed from
+        `npx vitest run` to `node scripts/vitest.mjs run`.
+      - *After the fix, from the same lowercase terminal:* mcpGithub 100 runs (config-root stage)
+        and 30 runs (launcher) with 0 failures; the full suite 5 times — plain, after touching
+        source files, after a fresh `electron-vite build`, after deleting `node_modules/.vite`, and
+        through `npm test` — 3619 passed, 96 skipped each time. Lesson in CLAUDE.md, M35.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

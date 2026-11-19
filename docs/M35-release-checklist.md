@@ -14,14 +14,15 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | Item | State | Note |
 |---|---|---|
 | B1 repo hygiene | committed | CSP recon 15/15; mutations recorded in spec.md §9 M35 |
-| B2a config layer, "not set up" gate, clipboard toggle | built, awaiting diff approval | 3618 passed; 8 mutations, 1 survivor turned into a test |
+| B2a config layer, "not set up" gate, clipboard toggle | committed | 3618 passed; 8 mutations, 1 survivor turned into a test |
+| Test flake (found during B2a) | fixed, committed | drive-letter case loaded modules twice; `scripts/vitest.mjs` + a case-only guard; spec §9 M35 |
 | B2b settings window | not started | plan approved |
 | B3 Chrome helper | not started | |
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
 | B5 data and logs | not started | |
 | B6 smoke test | not started | |
 | B7 installer and first-run download | not started | |
-| B8 CI | not started | |
+| B8 CI | not started | must run `npm test` (through `scripts/vitest.mjs`), never a bare `npx vitest` |
 | B9 docs | not started | |
 | B10 demo script | not started | |
 

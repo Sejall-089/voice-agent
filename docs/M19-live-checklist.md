@@ -223,7 +223,7 @@ The worked example added to the `plan` tool's description exists to move this. W
 is unmeasured.
 
 - [ ] Run the opt-in eval (4 model calls):
-      `M19_PLAN_EVAL=1 npx vitest run tests/eval/planChoice.eval.test.ts`
+      `M19_PLAN_EVAL=1 node scripts/vitest.mjs run tests/eval/planChoice.eval.test.ts`
       Record the table. Three phrasings should produce the three-step chain; "find the login
       issue in Linear" must stay **one** tool.
 - [ ] If a phrasing produced one tool or chat instead of a plan, write down the phrase and what

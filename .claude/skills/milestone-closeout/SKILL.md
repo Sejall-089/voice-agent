@@ -44,7 +44,7 @@ order to do them in; it does not replace those rules.
    1. Break the rule with the **Edit tool** — never `sed` or a heredoc, which can silently
       match nothing.
    2. Confirm the break landed: `git diff --stat` shows that file.
-   3. Run the focused files: `npx vitest run <files>`.
+   3. Run the focused files: `node scripts/vitest.mjs run <files>`.
    4. Record which test failed. **If none did, the mutation survived**: that rule has no test.
    5. Revert: `git checkout -- <file>`. Confirm `git diff --stat` no longer shows it.
 

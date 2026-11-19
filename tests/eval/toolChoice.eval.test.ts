@@ -177,7 +177,7 @@ describe.skipIf(!CONFIGURED)("which tool the REAL model picks (M18 §7)", () => 
 // so running the 10-phrase eval above never quietly becomes 45 calls:
 //
 //     M18_TOOL_CHOICE_EVAL=1 M18_SELECTION_EVAL=1 \
-//       M18_SELECTION_FILE=<path to a text file> npx vitest run tests/eval/toolChoice.eval.test.ts -t "selected text"
+//       M18_SELECTION_FILE=<path to a text file> node scripts/vitest.mjs run tests/eval/toolChoice.eval.test.ts -t "selected text"
 //
 // THE ASSERTION IS DELIBERATELY ONLY ON THE CONTROL. With a selection present this is a
 // MEASUREMENT of a known bug, reported as picks out of 3; a red test for each would say nothing
@@ -249,7 +249,7 @@ const SELECTION_GATE = realModelGate({
   plannedCalls: SELECTIONS.reduce((sum, selection) => sum + selection.runs * SELECTION_PHRASES.length, 0),
   selected: SELECTED && process.env["M18_SELECTION_EVAL"] === "1",
   howToRun:
-    'M18_TOOL_CHOICE_EVAL=1 M18_SELECTION_EVAL=1 M18_SELECTION_FILE=<path> REAL_MODEL=1 npx vitest run tests/eval/toolChoice.eval.test.ts -t "selected text"',
+    'M18_TOOL_CHOICE_EVAL=1 M18_SELECTION_EVAL=1 M18_SELECTION_FILE=<path> REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/toolChoice.eval.test.ts -t "selected text"',
 });
 const SELECTION_OPTED_IN = SELECTION_GATE.real;
 const selectionClient = SELECTION_OPTED_IN ? SELECTION_GATE.client() : null;

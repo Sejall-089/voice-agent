@@ -20,7 +20,7 @@ import type { ToolChoice } from "../../src/core/types.ts";
 //
 // OPT-IN BY ITS OWN FLAG — a key being present is not permission to spend it:
 //
-//     M23_STATUS_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/jobStatus.eval.test.ts
+//     M23_STATUS_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/jobStatus.eval.test.ts
 //
 // COST: 20 phrasings x TRIALS (default 3) = 60 `chooseTool` calls, plus the SDK's own retries.
 //
@@ -137,7 +137,7 @@ const GATE = realModelGate({
   name: "jobStatus routing eval",
   plannedCalls: CASES.length * TRIALS,
   selected: SELECTED,
-  howToRun: "M23_STATUS_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/jobStatus.eval.test.ts",
+  howToRun: "M23_STATUS_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/jobStatus.eval.test.ts",
 });
 const CONFIGURED = GATE.real;
 

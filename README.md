@@ -1059,7 +1059,7 @@ evals that measure the real model (tool choice, plan choice, jobStatus routing, 
 the recon scripts that call one are **dry by default**: each prints how many real calls it
 would make and roughly what they would cost, then calls nothing. To run one for real, give its
 own flag **and** `REAL_MODEL=1` on the command line, e.g.
-`M23_STATUS_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/jobStatus.eval.test.ts`.
+`M23_STATUS_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/jobStatus.eval.test.ts`.
 
 - **A hard cap of 60 real calls per run**, counted across every test file in the run. An eval
   that plans more than the cap is refused before its first call. `REAL_MODEL_MAX_CALLS=<n>`
@@ -1084,7 +1084,13 @@ Step 5 — the same task uses the CORRECTED value      ✅ opened https://new.ex
 Step 6 — recall reveals it        🧠 target:dashboard → https://new… (confidence 0.80, v2, today)
 ```
 
-`npm test` runs everything (3482 tests across 144 files, plus 96 opt-in checks that skip themselves — the real-model evals and one real-Piper check): the planner, each tool, the memory engine, the risk gates,
+**Run tests with `npm test`, or `node scripts/vitest.mjs run <file>` for one file — not a bare
+`npx vitest`.** On Windows a terminal can start in `c:\…` while the folder's real spelling is
+`C:\…`, and vitest started from the other spelling occasionally loads a module twice, so
+`instanceof` checks fail at random (M35). The launcher starts vitest in the real spelling, and a
+bare `npx vitest` from a mis-cased folder stops with a message saying so.
+
+`npm test` runs everything (3624 tests across 154 files, plus 96 opt-in checks that skip themselves — the real-model evals and one real-Piper check): the planner, each tool, the memory engine, the risk gates,
 the LLM-provider factory, the voice state machine, the dictation state machine, the Gmail reply
 flow, the Notion page-writing flow, the calendar tools, and both eval suites. All headless against `MockShell`, a
 `MockInputInjector` standing in for real `SendInput`, fake Gmail/Notion tabs, a fake calendar and a fake Google token endpoint, and jsdom

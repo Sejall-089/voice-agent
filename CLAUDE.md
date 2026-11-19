@@ -275,6 +275,21 @@ patterns behind them — each cost a real debugging session.
   that is empty. When a live report quotes a step's wording, read the tool name from the action
   log before reasoning about what ran.
 
+### M35
+
+- **"Expected an X, got X" means two copies of one module — on Windows, check the drive-letter
+  case (M35).** A full run failed 32 GitHub-connector tests and two `sendMessage` groups, then
+  passed on the next run with no change. The failure text read `expected a ConnectorError, got
+  ConnectorError`: a timeout was the obvious suspect and was wrong. A probe in `errors.ts` showed it
+  evaluated twice in one worker, as `file:///C:/…` and `file:///c:/…` — VS Code's terminal starts in
+  `c:\…`, Node's real path says `C:\…`. About 1 run in 35 from the lowercase shell, 0 in 80 from
+  an uppercase one. **Run tests with `npm test` or `node scripts/vitest.mjs run <file>`**, which
+  start vitest in the real spelling; `vitest.config.ts` refuses a mis-spelled working directory with
+  the reason. Two fixes that looked right made it worse and were caught only because the full suite
+  was run after each: setting `root` alone broke the jsdom files (vitest itself loaded twice), and
+  changing directory inside the config broke every file. A flaky `instanceof` is a module-identity
+  question before it is a timing one — and a one-off that "didn't reproduce" four times was 1 in 35.
+
 ## Scope added mid-milestone
 
 If something is added to a milestone's plan AFTER its build order is written, **fold it into the

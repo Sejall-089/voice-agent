@@ -19,7 +19,7 @@ import { FORMAT_SYSTEM, isMessage } from "../../src/core/tools/sendMessage.ts";
 //
 // OPT-IN BY ITS OWN FLAG:
 //
-//     M21_FORMATTER_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/sendFormatter.eval.test.ts
+//     M21_FORMATTER_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/sendFormatter.eval.test.ts
 //
 // COST: 5 inputs, 14 `complete` calls in all. Each case passes at 4 of 5 (or 2 of 3).
 //
@@ -69,7 +69,7 @@ const GATE = realModelGate({
   name: "send formatter eval",
   plannedCalls: CASES.reduce((sum, testCase) => sum + testCase.trials, 0),
   selected: SELECTED,
-  howToRun: "M21_FORMATTER_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/sendFormatter.eval.test.ts",
+  howToRun: "M21_FORMATTER_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/sendFormatter.eval.test.ts",
 });
 const ENABLED = GATE.real;
 const llm = ENABLED ? GATE.client() : null;

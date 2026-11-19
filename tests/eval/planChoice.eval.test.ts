@@ -25,7 +25,7 @@ import { LONG_TRACE, SHORT_BUG, UNRELATED_TEXT } from "../fixtures/planChoice/cl
 // OPT-IN BY ITS OWN FLAG, for the reason tests/eval/toolChoice.eval.test.ts learned the
 // expensive way: a key being present is not permission to spend it.
 //
-//     M19_PLAN_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/planChoice.eval.test.ts
+//     M19_PLAN_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/planChoice.eval.test.ts
 //
 // (Without REAL_MODEL=1 it is a dry run: the call count and an estimated cost, and no call.)
 //
@@ -437,7 +437,7 @@ const GATE = realModelGate({
   name: `plan-choice eval (M19_PLAN_SET=${process.env["M19_PLAN_SET"] ?? "all"})`,
   plannedCalls: RUNS.length,
   selected: SELECTED,
-  howToRun: "M19_PLAN_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/planChoice.eval.test.ts",
+  howToRun: "M19_PLAN_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/planChoice.eval.test.ts",
 });
 const CONFIGURED = GATE.real;
 const llm = CONFIGURED ? GATE.client() : null;

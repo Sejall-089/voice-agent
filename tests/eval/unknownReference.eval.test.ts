@@ -27,7 +27,7 @@ import type { ActionLogEntry, CapturedContext, ToolChoice } from "../../src/core
 //
 // OPT-IN BY ITS OWN FLAG — a key being present is not permission to spend it:
 //
-//     M21_REFERENCE_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/unknownReference.eval.test.ts
+//     M21_REFERENCE_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/unknownReference.eval.test.ts
 //
 // EVERY CASE IS RUN SEVERAL TIMES (CLAUDE.md: one trial is an anecdote) and passes at 4 of 5.
 // THE CONTEXT IS WRITTEN OUT PER CASE, clipboard included. That is not tidiness: the first
@@ -235,7 +235,7 @@ const GATE = realModelGate({
   name: "unknown-reference eval",
   plannedCalls: CASES.length * TRIALS,
   selected: SELECTED,
-  howToRun: "M21_REFERENCE_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/unknownReference.eval.test.ts",
+  howToRun: "M21_REFERENCE_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/unknownReference.eval.test.ts",
 });
 const ENABLED = GATE.real;
 const llm = ENABLED ? GATE.client() : null;

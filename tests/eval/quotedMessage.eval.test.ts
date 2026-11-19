@@ -21,7 +21,7 @@ import type { CapturedContext, ToolChoice } from "../../src/core/types.ts";
 //
 // OPT-IN BY ITS OWN FLAG:
 //
-//     M21_QUOTED_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/quotedMessage.eval.test.ts
+//     M21_QUOTED_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/quotedMessage.eval.test.ts
 //
 // THE CONTEXT IS WRITTEN OUT PER CASE, clipboard included (CLAUDE.md: what the model was shown
 // is part of the result). Each case is run EVAL_TRIALS times (default 5) and passes at 4 of 5.
@@ -130,7 +130,7 @@ const GATE = realModelGate({
   name: "quoted-message eval",
   plannedCalls: CASES.length * TRIALS,
   selected: SELECTED,
-  howToRun: "M21_QUOTED_EVAL=1 REAL_MODEL=1 npx vitest run tests/eval/quotedMessage.eval.test.ts",
+  howToRun: "M21_QUOTED_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/quotedMessage.eval.test.ts",
 });
 const ENABLED = GATE.real;
 const llm = ENABLED ? GATE.client() : null;
