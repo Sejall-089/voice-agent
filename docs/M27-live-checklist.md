@@ -206,7 +206,7 @@ investigation that found it, read-only, produced the same row and pill sequences
    "done"). Cause, investigated read-only first with the real manager, runner, planner and pill:
    a cancel takes effect only at the next step, so a last step finishes and the job is done —
    legitimately; and every cancelled job was hidden (M23), so one that had already done step 1 of
-   2 never showed its message. **Fixed in M27** (commit c698d04): "Finished before it could be
+   2 never showed its message. **Fixed in M27**: "Finished before it could be
    cancelled — <result>" on the done row; a job cancelled after a step ran shown in "didn't
    finish" with its own message. **Re-watched:** 5.1, 5.3 and 5.5 ticked 2026-10-23.
 2. **Plan choice — NOT FIXED IN M27, under investigation.** "'create a linear issue and send to

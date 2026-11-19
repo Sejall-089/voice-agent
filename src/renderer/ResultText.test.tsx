@@ -13,8 +13,8 @@ import { ResultText } from "./ResultText.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const GITHUB = "https://github.com/Sejall-089/throwaway_repo/issues/3";
-const LINEAR = "https://linear.app/sejal/issue/SEJ-7/login-button-does-nothing";
+const GITHUB = "https://github.com/example-user/example-repo/issues/3";
+const LINEAR = "https://linear.app/example/issue/EX-7/login-button-does-nothing";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -52,12 +52,12 @@ describe("which results get a link", () => {
   });
 
   it("links the Linear issue URL", () => {
-    const links = show(`Created SEJ-7: Login button does nothing\n${LINEAR}`);
+    const links = show(`Created EX-7: Login button does nothing\n${LINEAR}`);
     expect(links.map((a) => a.textContent)).toEqual([LINEAR]);
   });
 
   it("links each URL in a multi-line list", () => {
-    const urls = [7, 8, 9].map((n) => `https://github.com/Sejall-089/throwaway_repo/issues/${n}`);
+    const urls = [7, 8, 9].map((n) => `https://github.com/example-user/example-repo/issues/${n}`);
     const links = show(urls.map((url, i) => `#${7 + i}: an issue (open)\n${url}`).join("\n"));
     expect(links.map((a) => a.getAttribute("href"))).toEqual(urls);
   });
@@ -69,14 +69,14 @@ describe("which results get a link", () => {
   });
 
   it.each([
-    ["github.com.evil.com", "https://github.com.evil.com/Sejall-089/x/issues/3"],
+    ["github.com.evil.com", "https://github.com.evil.com/example-user/x/issues/3"],
     ["evil.com/github.com", "evil.com/github.com"],
     ["https://evil.com/github.com", "https://evil.com/github.com/x"],
-    ["http://github.com", "http://github.com/Sejall-089/x/issues/3"],
+    ["http://github.com", "http://github.com/example-user/x/issues/3"],
     ["javascript:", "javascript:alert(document.cookie)"],
     ["file:", "file:///C:/Windows/System32/calc.exe"],
     ["data:", "data:text/html,<b>hi</b>"],
-    ["https://user@github.com", "https://user@github.com/Sejall-089/x"],
+    ["https://user@github.com", "https://user@github.com/example-user/x"],
   ])("does NOT link %s — it stays plain text", (_label, url) => {
     const text = `Created #3: a title\n${url}`;
     expect(show(text)).toEqual([]);

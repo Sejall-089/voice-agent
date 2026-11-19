@@ -170,6 +170,23 @@ two-tracker choice and the failure wording are NOT yet run live (§9):**
   (the open-ended loop below is unchanged), scheduling, answering a confirm by voice, a tray
   icon, and any pill control beyond open-the-dialog / cancel / mute.
 
+**Added after v0 (M35) — the public beta, asked for: release work, no new tools.** See §9's M35
+for the decisions and the build order. In scope, and nothing else:
+- **A settings window** (first run and later): keys entered in the app and stored with Electron
+  `safeStorage`; `.env` is read only when the app is not packaged (a developer override). This
+  is a fourth window, asked for; the list of windows below is amended accordingly.
+- **A "Launch Chrome for the agent" action**: the app starts Chrome with a dedicated profile
+  under its own data folder and `--remote-debugging-port=0`, reads the port from
+  `DevToolsActivePort`, and never passes `--remote-allow-origins`. Starting Chrome happens only
+  when the user presses that button, never as a side effect of an instruction.
+- **A fixed "not set up" sentence** for each optional feature that is not configured, decided by
+  code before any model call or dialog.
+- **Local data and logs**: a file log, an export with secrets redacted, and "delete all my data".
+- **A `--smoke-test` mode**, an NSIS installer, and a first-run download of the speech models and
+  the Piper runtime, each checked against a pinned SHA-256.
+- **Still out** for the beta: code signing, auto-update, a Calendar connect button (Calendar stays
+  run-from-source only), Mac/Linux, telemetry, accounts.
+
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
   live-verified. It was out of v0 deliberately — voice is a second way to produce the
@@ -244,6 +261,8 @@ two-tracker choice and the failure wording are NOT yet run live (§9):**
   more, and it was asked for: the status pill.** It cannot take focus either, but it does take
   clicks — to open a waiting confirm's dialog, cancel a job, or mute the chime — and that is
   the whole of what it may do. Anything beyond those two windows and the bar is still out.
+  **M35 adds the settings window, asked for** (see "Added after v0 (M35)" above); anything
+  beyond those three windows and the bar is still out.
 - Auth systems, accounts, cloud sync.
 
 If a task seems to require anything in the OUT list, stop and flag it.
@@ -1143,7 +1162,7 @@ A plan sometimes filed an issue titled "Bug report", with no description, and wi
 reads the email or text the user pointed at — recorded on `gpt-5` at default effort (1 of 6) and
 `gpt-5-mini` at low (1 of 3), always with no email signal and an empty clipboard. The preview
 shows the model's own words for each step ("File the bug in Linear"), so nothing on screen said
-nothing was read; the dialog's "(no description)" was approved once live (SEJ-7, M19).
+nothing was read; the dialog's "(no description)" was approved once live (EX-7, M19).
 
 `checkUnreadContent` (`core/chain.ts`, pure) refuses before anything is narrated, asked,
 admitted or run, when **all four** hold:
@@ -3922,7 +3941,7 @@ Post-v0:
       part of the tick.** A person ran sections 0, 1 and 2 of `docs/M20-live-checklist.md`:
       the console listed all six connector tools and an older Linear instruction still worked;
       the reads worked (list, an issue by number, not-found); and the first real create showed
-      its confirm dialog first, named `Sejall-089/throwaway_repo`, and answered `Created #3:
+      its confirm dialog first, named `example-user/example-repo`, and answered `Created #3:
       M20 live test` with a working link. **The form handoff did not fire, and the create
       result matched the `{id, url}` the server's source describes.**
       **Section 3, the Gmail → GitHub → Slack chain, has since been run** (three runs,
@@ -4025,25 +4044,25 @@ Post-v0:
       instead of refusing.** **Code-complete and PARTLY run live (2026-10-10 and 2026-10-11).**
       **Closed Oct 11 2026 after the live pass; unwatched checklist items listed in
       docs/M21-live-checklist.md.** That checklist says which items a person watched (15) and
-      which nobody has (14). 1704 tests green and 66 skipped at `22f9efb`
+      which nobody has (14). 1704 tests green and 66 skipped
       (the skips are the opt-in real-model evals).
 
       **What it closes.** M19 and M20 both found a chain creating a real issue at step 2 and
-      only then discovering, at step 3, that it did not know the Slack channel — SEJ-7, SEJ-8,
+      only then discovering, at step 3, that it did not know the Slack channel — EX-7, EX-8,
       GitHub #4, and #5 when the channel was taught and the email filed again. That gap is
       closed **for references that resolve from memory**:
-      - `sendMessage`'s channel check runs **before** its dialog, not after Send (`7233b96`).
+      - `sendMessage`'s channel check runs **before** its dialog, not after Send.
       - Tools declare `referenceArgs`; the planner resolves only those, so a message body is
-        never rewritten by memory (`a113949`). One rule decides "does this name something we
-        know": `checkReference` (`453314f`).
+        never rewritten by memory. One rule decides "does this name something we
+        know": `checkReference`.
       - `runChain` pre-flights every step's references after `validatePlan` and **before step
-        1** — nothing read, created, announced or asked when one is unknown (`6429979`).
-      - An unknown `sendMessage` channel makes the app **ask** (`OSShell.askUser`, `b61b90e`;
-        the pre-flight ask, `ce269a0`) and remember the answer, then run. At most two
+        1** — nothing read, created, announced or asked when one is unknown.
+      - An unknown `sendMessage` channel makes the app **ask** (`OSShell.askUser`;
+        the pre-flight ask) and remember the answer, then run. At most two
         questions per chain; no answer leaves the user at the old refusal.
-      - Confirm button labels are per tool (`22f9efb`); issue links in the result bar are
-        clickable (`bd57ea1`); a lone send formats **before** the dialog and sends exactly
-        what was shown (`3320860`, `69b39cb`).
+      - Confirm button labels are per tool; issue links in the result bar are
+        clickable; a lone send formats **before** the dialog and sends exactly
+        what was shown.
 
       **Six live findings, each with its cause and its fix.** All were found by a person at
       the keyboard, after the tests were green.
@@ -4055,9 +4074,8 @@ Post-v0:
          channel?". The planner shows a prose reply as an ordinary result, so the instruction
          hotkey — correctly — opened a fresh bar over it. It was reported as the hotkey
          guard failing; the guard was never involved. *Fix:* that one kind of row is not shown
-         to the next planning call (`6cd26e4`), and the prompt gained a narrow rule: an
-         unrecognised "my…/the…" name goes into the plan as said and is never asked about
-         (`f942693`). Measured with the refusal deliberately shown, 5 trials per cell
+         to the next planning call, and the prompt gained a narrow rule: an
+         unrecognised "my…/the…" name goes into the plan as said and is never asked about. Measured with the refusal deliberately shown, 5 trials per cell
          (`tests/eval/unknownReference.eval.test.ts`):
 
          | Case | Before | After |
@@ -4074,12 +4092,11 @@ Post-v0:
          with "the bugs channel" taught as `#help`, the dialog said `#help` and the message
          landed in `#social`. *Fix:* the confirm, result and failure texts name only where
          the webhook really posts — its own channel when `SLACK_WEBHOOK_CHANNEL` says what
-         that is, otherwise just "your Slack webhook" — and show the asked channel as a note
-         (`836dae3`).
+         that is, otherwise just "your Slack webhook" — and show the asked channel as a note.
       3. **`SLACK_WEBHOOK_CHANNEL=#social` did nothing.** *Cause:* in `.env` an unquoted value
          starting with `#` is a comment, so it parsed as blank — on advice this repo gave.
          *Fix:* the quoted form is documented in `.env.example` and the README, and startup
-         warns when the variable is present but blank (`cc688da`).
+         warns when the variable is present but blank.
       4. **Slack received the formatter's own question.** A lone "send these notes to the bugs
          channel" with nothing useful to send posted "Please paste the rough notes you want
          formatted for the #bugs channel." — twice. *Cause:* the formatter ran in the handler,
@@ -4091,7 +4108,7 @@ Post-v0:
          It has no side effects by construction: it is handed `PrepareDeps` — five keys
          (`context`, `instruction`, `llm`, a read-only `memory`, `chained`; `instruction` was
          added by the regression fix below) and no sender or shell. The handler never calls
-         the model (`3320860`, `69b39cb`).
+         the model.
          **This fix caused a regression, found live the next day (2026-10-11):** `send
          "helluuu" to social channel` was refused with "what I was given to send wasn't
          notes". *Cause:* the fix formatted everything, including a message the user had
@@ -4109,13 +4126,13 @@ Post-v0:
          which happens in the confirm summary, before the dialog — and a connect timeout and
          a call timeout were worded alike. *Fix:* failures are phase-aware, decided by where
          the error is caught: connecting → "nothing was sent, safe to try again"; calling →
-         the old warning (`2cb4a74`). Budgets: 30 s to connect, 20 s for `tools/list` and
-         every call (`f9f9144`); worst case before a dialog, 50 s. "Connecting to
+         the old warning. Budgets: 30 s to connect, 20 s for `tools/list` and
+         every call; worst case before a dialog, 50 s. "Connecting to
          <Connector>…" shows on the status line meanwhile. **A failed call is still never
          retried.**
       6. **Result links were plain text** (M20's Finding 1). *Fix:* `https` links to exactly
          `github.com` or `linear.app` are drawn as links; main re-validates before opening,
-         and the bar's own window cannot be navigated (`bd57ea1`).
+         and the bar's own window cannot be navigated.
 
       **KNOWN GAPS — not fixed in M21, stated plainly.**
       - **A channel that comes from a `{stepN}` placeholder cannot be pre-checked.** It does
@@ -4398,7 +4415,7 @@ Post-v0:
       | `getLast()` stops skipping detached rows | 2 |
       | an "attached" permit honoured after a detach | **survived** — the check was unreachable (a job holding that permit cannot be detached, which is tested), so the line was removed rather than left as a rule nothing can exercise |
 
-      **Also after the build — the pill's event log** (8c5ba4f, 2026-10-14): one console line
+      **Also after the build — the pill's event log** (2026-10-14): one console line
       per pill event, with its reason, after a live report nothing had recorded; and each job
       state's time in the pill, with `seen_at` saved with the job (§5c, "How long a job stays").
 
@@ -4454,7 +4471,7 @@ Post-v0:
       | *fixes after the build:* the keyboard after a detached dialog | 3 (restore regardless; after every dialog; caret not moved) |
       | `predev` and the stamp | 3 (skip whenever locked; any error is a lock; always clear) |
       | an attached job killed mid-step | 3 (in-memory flip, SQLite flip, flip regardless) |
-      | the parallel wrapper and the cap wording | 9, then 2 more for 76ad0c3 (always generic: 4; always cap: 5) |
+      | the parallel wrapper and the cap wording | 9, then 2 more (always generic: 4; always cap: 5) |
       | the "confirmation waiting" line | 2 (never clear: 7; clear everything: 4) |
 
       Single-test rules, worth knowing: the status-run filter, the snapshot, the SQLite reload
@@ -4483,10 +4500,10 @@ Post-v0:
       `checkUnreadContent` refusal path.
 
       **Findings.** (1) A stale "There's a confirmation waiting" line after a detached dialog
-      closed in an open bar — **fixed in 515b0a6**, re-watched: pass. (2) A long spoken result
+      closed in an open bar — **fixed**, re-watched: pass. (2) A long spoken result
       ends early — **open limit below, out of M23**. (3) The wrapper, live: the wrapper both
       times in 2 trials of 3, then a 4-step plan in the third; nothing ran, nothing was dropped;
-      **76ad0c3** now gives the wrapper-twice case the over-cap sentence. **The retry text did
+      now gives the wrapper-twice case the over-cap sentence. **The retry text did
       not move gpt-5-mini low in 2 of 3 — revisit only with an eval; not changed.** (4) Three
       checklist wordings (2.8, 2.9, 4.2) were wrong, and are corrected.
 
@@ -4764,10 +4781,10 @@ Post-v0:
       end of this entry. Each fix comes from an M23 rule built when a done job lasted 8 s. One
       commit per fix, in this order: C (the label), A (Dismiss keeps the list open, plus "Dismiss
       all"), B (an outside click closes the list); added during the milestone and committed
-      separately: the Cancelling row (d5b90e0), and a live finding's follow-up — a Cancel that
-      came too late, and a job cancelled after a step ran (c698d04).
+      separately: the Cancelling row, and a live finding's follow-up — a Cancel that
+      came too late, and a job cancelled after a step ran.
 
-      **Fix C — the label shows every group present (M26 finding 3).** Committed (6aa77f4). The rule is in §5c,
+      **Fix C — the label shows every group present (M26 finding 3).** Committed. The rule is in §5c,
       "The status pill": every group in priority order ("1 running · 2 done"), colour and pulse
       from the top group, the collapsed pill widened to fit up to `PILL_LABEL_MAX_WIDTH` (348
       px), past it the top groups and "+N more" (jobs left off). `core/jobs/pill.ts` builds the
@@ -4803,8 +4820,7 @@ Post-v0:
       counts at exactly 348, and triple-digit counts as "123 need you · 456 didn't finish · +889
       more" at 313.
 
-      **Fix A — Dismiss no longer closes the list; "Dismiss all" (M26 finding 1).** Committed
-      (6d5029d). The
+      **Fix A — Dismiss no longer closes the list; "Dismiss all" (M26 finding 1).** Committed. The
       rule is in §5c, "The status pill": Dismiss, Cancel and Dismiss all leave the list open while
       anything is listed, and it closes when the last row goes; Review… and Resume still close it.
       `PillController.onAction` collapses only for those two; the closing on the last row is the
@@ -4859,7 +4875,7 @@ Post-v0:
       not notice (no layout), so `render.test.ts` now reads `pill.html`'s stylesheet and pins
       sticky, `top: -8px` and the opaque background; it failed on the same mutation.
 
-      **A cancelled job shows Cancelling (found while building fix A).** Committed (d5b90e0).
+      **A cancelled job shows Cancelling (found while building fix A).** Committed.
       Read through the
       real manager and controller: after Cancel on a job mid-step, its row still said "Running —
       Step 1 of 2 · summarize", the label "1 running", and Cancel was offered again; a second
@@ -4876,8 +4892,7 @@ Post-v0:
       a waiting job cancels at once and is never drawn as Cancelling. Mutations (Edit, reverted):
       the field dropped from the view — 3 failed; the second Cancel kept — 3 failed.
 
-      **Fix B — a press outside the pill closes the open list (M26 finding 2).** Committed
-      (718f09e). The rule
+      **Fix B — a press outside the pill closes the open list (M26 finding 2).** Committed. The rule
       and its measurements are in §5c, "The status pill". Recon FIRST, on a prototype
       (`scripts/pill-outside-click-recon.cjs`): no problem found — every click seen, 32 ms median
       reaction at 50 ms, no measurable CPU, 1.5 s start-up, inside/outside agreeing with
@@ -4984,15 +4999,15 @@ Post-v0:
       | Dismiss all: ended rows only (A) | include interrupted | 2 |
       | Dismiss all cancels nothing (A) | cancel running rows | **would have survived**; test now asks `isCancelRequested`, then 1 |
       | Header pinned (A, the move) | `position: static` | the recon (FAIL); jsdom suite blind — stylesheet test added, then 1 |
-      | Cancelling row (d5b90e0) | field dropped / second Cancel kept | 3 / 3 |
+      | Cancelling row | field dropped / second Cancel kept | 3 / 3 |
       | Outside press closes, inside does not (B) | inside as outside | 1 |
       | Watch only while open (B) | keep polling after close | 3 |
       | Helper failure is said (B) | swallowed silently | 2 |
       | First read after watching is not a press (B) | discard removed | **survived** while in the C# string; rule moved to `judgeSample`, then 5 |
-      | Too-late wording (c698d04) | wording dropped | 2 |
-      | Cancelled after a step ran is shown (c698d04) | all cancelled hidden | 9 |
-      | Cancelled before any step stays hidden (c698d04) | shown | 12 |
-      | Restore rule, both stores (c698d04) | in-memory clause dropped | 1 |
+      | Too-late wording | wording dropped | 2 |
+      | Cancelled after a step ran is shown | all cancelled hidden | 9 |
+      | Cancelled before any step stays hidden | shown | 12 |
+      | Restore rule, both stores | in-memory clause dropped | 1 |
 
       **Live, by a person (10 of 26 ticked, 2026-10-23):** the label with mixed states (1.1,
       1.2); dismissing several jobs in a row (2.1); Dismiss all beside the chime toggle, and with
@@ -5010,7 +5025,7 @@ Post-v0:
       all with a stopped-partway row (5.4).
 
       **Findings.** (1) Found during M27 and fixed in it: a Cancel during a job's last step ended
-      it "done" with no word, and a job cancelled after a step ran vanished — fixed in c698d04,
+      it "done" with no word, and a job cancelled after a step ran vanished — fixed,
       re-watched (5.1, 5.3, 5.5). (2) **Not fixed in M27, under investigation:** "'create a linear
       issue and send to fun' with clipboard text selected planned three steps, including
       'Summarize the selected clipboard text', which the instruction did not ask for. Under
@@ -5165,17 +5180,16 @@ Post-v0:
          - **Related.** The same family as M27's finding (an extra step before a create), with
            a tool the eval never saw there.
       2. **With nothing copied, the request for the text was the model's prose** (`no_tool`,
-         row 647). It offered to re-log SEJ-21, taken from the previous turn: `getLast()` skips
-         detached rows, and the last attached one was row 642, a cancelled post naming SEJ-21.
+         row 647). It offered to re-log EX-21, taken from the previous turn: `getLast()` skips
+         detached rows, and the last attached one was row 642, a cancelled post naming EX-21.
          No state waited for an answer: M21's lesson, live.
 
 - [x] **M29 — `rewrite` leaves the clipboard alone inside a chain; code-written plan preview
       lines.** **Closed 2026-10-23, after a live run by a person (9 of 9 boxes ticked —
       `docs/M29-live-checklist.md`), with two carried-over findings still open (M27's
       plan-choice finding and M28's prose question; the live record is at the end of this
-      entry).** Both fixes come from M28's live finding 1. Fix 1 was committed as `bd3abc9`.
-      Fix 2, option A of the M28 investigation (code-written preview lines), was committed as
-      `41ed34d`.
+      entry).** Both fixes come from M28's live finding 1. Both were committed:
+      fix 1, and fix 2, option A of the M28 investigation (code-written preview lines).
 
       **Fix 1: `rewrite` never touches the clipboard inside a chain.**
 
@@ -5377,8 +5391,8 @@ Post-v0:
       2026-10-23, on replay, test and scripted evidence; no box ticked by a person (0 of 6 —
       `docs/M30-live-checklist.md`). The refusal has not been seen against a real model plan: 0
       of 12 scripted live trials produced an unasked step (the close-out record is at the end of
-      this entry).** For M27's plan-choice finding. Committed as `5e40d4d` (the build and the
-      review pass) and `d8b1bac` (the scripted live results). No model calls in the build.
+      this entry).** For M27's plan-choice finding. The build and the
+      review pass were committed first, then the scripted live results. No model calls in the build.
 
       **The investigation** (read-only, before any code). Every plan on record with a summarize
       or rewrite step before a create: **30 the person did not ask for** (16 of the 77 recorded
@@ -5494,7 +5508,7 @@ Post-v0:
       condensing inside the create is measured on the console, not judged). M28's prose question
       with nothing waiting is not touched.
 
-      **Scripted live run (2026-10-23, `d8b1bac`).** The real planner through the real call site,
+      **Scripted live run (2026-10-23).** The real planner through the real call site,
       real planning calls (gpt-5-mini, low), the long clipboard, every connector faked (Linear
       over `FakeMcpServer`, GitHub unavailable, Slack `FakeSender`, an in-memory log, `fetch`
       limited to `api.openai.com`), Cancel at every dialog. 17 real planning calls, est. ~$0.024.
@@ -5538,8 +5552,8 @@ Post-v0:
 - [x] **M31 — refuse a create plan that drops a requested send.** **Closed 2026-10-23, after a
       live run by a person (2 of 2 boxes ticked — `docs/M31-live-checklist.md`), with named gaps
       and six open findings (the close-out record is at the end of this entry).** For M30's open
-      finding. Code and tests committed as `3f3a861`; the scripted results and checklist as
-      `da35b0e`; the human results as `bcb60a2`.
+      finding. Code and tests, the scripted results and checklist, and the human results were committed
+      separately.
 
       **Recon (live model, faked connectors, 12 calls).** The M30 harness, copied, now saving each
       raw answer's kind and arguments; "create a linear issue and send to fun", M28's long
@@ -5692,11 +5706,11 @@ Post-v0:
       framed prose; the date and time together; Escape with the pill list open.** **Closed
       2026-10-30, after a live run by a person (6 of 6 boxes ticked — `docs/M32-live-checklist.md`),
       with fixes A and B unproven live and seven open findings (the close-out record is at the end
-      of this entry).** Four code commits (`cee6da6`, `7f73d3e`, `ffff188`, `8c2afb6`), the
-      scripted results and checklist (`4db4c6c`) and the human results (`03944ee`). Tests ran
+      of this entry).** Four code commits, the
+      scripted results and checklist and the human results. Tests ran
       with the scratch SQLite build throughout: the dev app held the real one.
 
-      **1. A second instruction-hotkey press during voice capture** (`cee6da6`; §5b, "State, and
+      **1. A second instruction-hotkey press during voice capture** (§5b, "State, and
       the hotkeys"). Ignored and logged while the bar's `VoiceSession` is recording, stopped or
       transcribing; idle (typing) still starts over. Tests (`tests/instructionHotkey.test.ts`,
       +5): an async stateful fake voice in each busy state (no detach, no `showInput`, no run,
@@ -5711,7 +5725,7 @@ Post-v0:
       | Ignore a press during capture | guard removed | 4 (and 4 again after the polling fix) |
       | Every busy state counts | only "recording" | 3 (and 3 again) |
 
-      **2. A stale previous turn, and the model's prose framed** (`7f73d3e`; §5b, "The previous
+      **2. A stale previous turn, and the model's prose framed** (§5b, "The previous
       turn's age, and a reply in the model's own words").
       - **Why the prose reply happened (finding 6 of M31).** Row 666's rewrite reached the model
         through the previous turn and, very likely, the clipboard; no screen text is captured.
@@ -5768,7 +5782,7 @@ Post-v0:
         refused by its own reference check. That is a harness artefact: its memory holds only
         `#fun`, where the app's holds `social channel` = `#social`. Nothing ran.
 
-      **3. The date and time together** (`ffff188`; §5c, "`tellTime`"). `what: "both"`, one
+      **3. The date and time together** (§5c, "`tellTime`"). `what: "both"`, one
       description sentence, and *"It's Friday, 23 October, 5:41 PM."*. Tests (`tests/tellTime.test.ts`,
       +8): literal answers for both in two zones, ASCII, the other two answers unchanged, assembly
       from hostile ICU parts, the schema, the planner, the spoken form. Mutation: "both" handled as
@@ -5784,7 +5798,7 @@ Post-v0:
 
       No control regressed, so the prompt change stands.
 
-      **4. Escape with the pill list open** (`8c2afb6`; no behaviour change). Tests: with the bar
+      **4. Escape with the pill list open** (no behaviour change). Tests: with the bar
       hidden by another route the app holds no Escape (`WindowsShell.capture.test.ts`, +1), and
       `escapeAttached()` before and after a job's first step leaves an open list open
       (`pill.collapse.test.ts`, +2). The dictation-hotkey collapse already had its test
@@ -5877,19 +5891,19 @@ Post-v0:
       live run by a person (3 of 4 boxes ticked; H4, optional, not run — `docs/M33-live-checklist.md`),
       with eight open findings (the close-out record is at the end of this entry).** For M32's open
       finding 1. Commits:
-      - `bdcebcf`: `prepare` settles the saved value; no behaviour change.
-      - `6fb3a63`: the harness, `scripts/m33-live.ts`, committed this time.
-      - `984fdc2`: the confirm and its tests.
-      - `f813f52`: the scripted results and checklist.
-      - `31aa8d0`: the "#" said as "hash" in the spoken dialog (follow-up, below).
-      - `3b12fd1`: the checklist for the real app.
-      - `8144e81`: "social" and "#social" as the same channel (follow-up 2, below). **It
+      - `prepare` settles the saved value; no behaviour change.
+      - the harness, `scripts/m33-live.ts`, committed this time.
+      - the confirm and its tests.
+      - the scripted results and checklist.
+      - the "#" said as "hash" in the spoken dialog (follow-up, below).
+      - the checklist for the real app.
+      - "social" and "#social" as the same channel (follow-up 2, below). **It
         supersedes the weaker-form decision recorded in sections 2 and 3:** #social → social no
         longer reaches a dialog.
-      - `4c24b5b`: the human results.
+      - the human results.
       - The close-out docs: this entry's last commit.
 
-      **1. Settled in `prepare`** (`bdcebcf`). `remember`'s canonical subject, trimmed value and
+      **1. Settled in `prepare`**. `remember`'s canonical subject, trimmed value and
       bot-mode channel check moved from its handler into `prepare`. The handler writes exactly
       what `prepare` returned.
       - `PrepareDeps` gained `senderMode: "bot"`, present only when the sender is a bot. That
@@ -5930,7 +5944,7 @@ Post-v0:
       The hazard did not reproduce in 12 trials. The confirm was built as planned: M32's trial
       and row 323 are the evidence.
 
-      **2. The confirm** (`984fdc2`; §5b, "A fact that replaces a different value"; §6's tier
+      **2. The confirm** (§5b, "A fact that replaces a different value"; §6's tier
       row). `remember`'s tier is `{ tiers: ["reversible", "dangerous"], resolve }`:
       - `dangerous` when an active fact with exactly the normalized subject holds a value other
         than the settled one;
@@ -6018,11 +6032,11 @@ Post-v0:
       - Approve: *Updated "team": #social → social (v2).*, with v1 inactive and v2 active.
 
       **Sound.** `scripts/m30-say-refusal.ts --remember-change` speaks the dialog as the app does.
-      At `f813f52` it said "Change what I remember for team from social to social?". That was
+      Before the follow-up it said "Change what I remember for team from social to social?". That was
       finding 2, fixed in the follow-up below. It now says "Change what I remember for team from
       hash social to social?". Both runs used `--no-play` only.
 
-      **3. Follow-up: the "#" spoken** (`31aa8d0`; §6, "`speakConfirm`"; no model calls). The
+      **3. Follow-up: the "#" spoken** (§6, "`speakConfirm`"; no model calls). The
       speech cleaner drops every "#", for every tool, on purpose ("design team", not "hash design
       team"). Changing it would have changed every other tool's speech, so the fix is per tool:
       - **The new field.** `Tool.speakConfirm` gives the words to say in place of the dialog's.
@@ -6134,7 +6148,7 @@ Post-v0:
       1. **Row 323 was an unwanted overwrite.** A statement that was not a correction replaced the
          stored name and stood for four days, until row 435. The confirm now asks before that.
       2. ~~**The spoken dialog loses the "#".** The weaker-form case is heard as "from social to
-         social".~~ **Fixed in `31aa8d0`:** said as "from hash social to social"; the written
+         social".~~ **Fixed:** said as "from hash social to social"; the written
          dialog is unchanged. Hearing it is H3 of the checklist.
       3. **First writes are never asked about.** 5 of 27 correction trials wrote a junk new fact
          (`channel:fun` = social, `channel` = #social).
@@ -6243,15 +6257,15 @@ Post-v0:
       live run by a person (2 of 3 boxes ticked; H3 not run, skipped by Sejal —
       `docs/M34-live-checklist.md`), with seven open findings (the close-out record is at the end
       of this entry).** For M33's open findings 1, 2, 4 and 7. Commits:
-      - `f405bd0`: the typed/spoken marker, and the "#" tests (E2, E3).
-      - `87180ef`: `PrepareDeps.memory` gains `query`; one `writeJudgement` for `remember`. No
+      - the typed/spoken marker, and the "#" tests (E2, E3).
+      - `PrepareDeps.memory` gains `query`; one `writeJudgement` for `remember`. No
         behaviour change.
-      - `f07677e`: rule B.
-      - `562c524`: rule D.
-      - `6d10502`: the harness cases and the first-write dry run.
-      - `a0e04b4`: the scripted verification and checklist.
-      - `1ae4ca8`: the human results; `e3c9369` corrected it (H3 had been ticked by mistake).
-      - `573c609`: the `target:` prefix rule pinned (close-out, below).
+      - rule B.
+      - rule D.
+      - the harness cases and the first-write dry run.
+      - the scripted verification and checklist.
+      - the human results; a later commit corrected it (H3 had been ticked by mistake).
+      - the `target:` prefix rule pinned (close-out, below).
       - The close-out docs: this entry's last commit.
 
       **1. The investigation: where the "#" goes missing** (read-only, a copy of the real log; no
@@ -6277,7 +6291,7 @@ Post-v0:
         struck through, and the code comment in `remember.ts` corrected.
       - **The log did not record typed vs spoken** (finding 7). Built below.
 
-      **2. Commit 1: the marker** (`f405bd0`; §5c, "Action log"). `jobs.input` = `typed` |
+      **2. Commit 1: the marker** (§5c, "Action log"). `jobs.input` = `typed` |
       `spoken`, NULL before M34; rows join by `job_id`; the planner is never told. E2: the bar
       keeps "remember the team is #social" typed key by key, microphone idle and recording. E3:
       `WhisperCppTranscriber` keeps the "#" in " Remember the team is #social." from a stand-in CLI
@@ -6297,13 +6311,13 @@ Post-v0:
       | Typed/spoken is recorded | the two swapped | 4 |
       | The marker reaches the database | written as NULL | 2 |
 
-      **3. Commit 2** (`87180ef`): `PrepareDeps.memory` is `resolve` + `query`, both reads.
+      **3. Commit 2**: `PrepareDeps.memory` is `resolve` + `query`, both reads.
       `remember`'s tier and handler ask one `writeJudgement`. **Deviation:** `prepare`'s own use of
       it landed with rule B in commit 3, because the repo's `noUnusedLocals` rejects a judgement
       computed and not used. **Re-justified:** `sendMessage.test.ts`'s exact-keys pin now expects
       `query` and `resolve`, and still no `write`.
 
-      **4. Rule B** (`f07677e`; §5b, "A first write nobody named"). **Decision at the build:** the
+      **4. Rule B** (§5b, "A first write nobody named"). **Decision at the build:** the
       rule as written refused row 14, demoTasks #4 and story step 2 (`target:dashboard`: "target"
       is the app's own prefix). Stopped and asked; Sejal chose to set one leading `target:` aside.
       - **Replay** (`tests/fixtures/rememberCalls/replay.ts`, now 34 calls: 17 action-log rows
@@ -6350,7 +6364,7 @@ Post-v0:
       | A first write is judged by its exact subject | judged with `resolve` | 1 |
       | `name` and `tone` are exempt | exemption removed | 3 |
 
-      **5. Rule D** (`562c524`; §5b). Tests (`tests/remember.longValue.test.ts`, 11): row 591's shape
+      **5. Rule D** (§5b). Tests (`tests/remember.longValue.test.ts`, 11): row 591's shape
       (1,481 characters, 25 lines of neutral filler) refused under "Samurai is this."; 500 saved,
       501 refused; `\n`, `\r\n` and `\r` inside a short value refused; a line break only at the
       ends trimmed away; a replacement refused before its dialog; a long same-value refresh
@@ -6364,7 +6378,7 @@ Post-v0:
       All 11 of M34's mutations were caught the first time, each made and undone with the Edit
       tool and the tree checked for markers after.
 
-      **6. The harness and dry run** (`6d10502`). `scripts/m33-live.ts` gains the cases
+      **6. The harness and dry run**. `scripts/m33-live.ts` gains the cases
       `team-empty`, `dashboard-empty` and `samurai-long` (row 591's shape on the clipboard), a
       per-case clipboard, `newFacts` per record, and `--first-writes`. The five fake checks
       passed before any call. Dry run, no model: `channel:fun` and `channel` refused by B with
@@ -6393,7 +6407,7 @@ Post-v0:
       **Build record (2026-10-30).** `npm test` (plain; no electron process held the SQLite
       binary): **3549 passed across 147 files, 96 skipped**. Both typechecks clean.
 
-      **8. The `target:` prefix, pinned at close-out** (`573c609`). The build's decision had two
+      **8. The `target:` prefix, pinned at close-out**. The build's decision had two
       tests (`target:dashboard` passes, `target:target` is refused) and no mutation row. Six tests
       were added to `tests/remember.firstWrite.test.ts` (32 → 38):
       - `target:dashboard` from "remember my dashboard is <url>" passes;
@@ -6412,8 +6426,8 @@ Post-v0:
         further detail.
       - **H2** (passed): typed "remember the team is #social" with #social stored; Sejal reported
         it passed, with no further detail.
-      - **H3: not run**, skipped by Sejal by choice (expected to pass). It was ticked by mistake in
-        `1ae4ca8` and unticked in `e3c9369`.
+      - **H3: not run**, skipped by Sejal by choice (expected to pass). It was ticked by mistake and then
+        unticked.
 
       **10. The log check** (a read-only copy of her real `memory.db`, taken at close-out; the real
       file was not written):
@@ -6480,6 +6494,74 @@ Post-v0:
       *Also noted, not an M34 finding:* live, a misheard "Samurai is this." planned `rewrite` (C4,
       2 of 3) with tone "samurai". In the app, that rewrites and replaces the clipboard
       (`reversible`, unnarrated). It belongs with the clipboard findings (M28, M32).
+
+- [ ] **M35 — public beta release (no new features).** **In progress.** Take the app as it
+      stands at M34 and make it safe and easy for a stranger to install, run and trust, then
+      publish. No new tools, no connector work, no planner changes; anything that looks like a
+      feature goes to `docs/post-release-ideas.md`. Checklist: `docs/M35-release-checklist.md`.
+      **M34's seven open findings are not M35's work.** They become the M36 candidates and the
+      README's "known gaps".
+
+      **Fixed decisions.** MIT licence. Windows 10/11 only. Users bring their own keys; no
+      backend, no telemetry. Unsigned installer (SmartScreen explained, SHA-256 in the release
+      notes); code signing and auto-update deferred.
+
+      **Phase A recon (2026-11-19), and what was decided from it:**
+      - *Secrets:* gitleaks 8.21.2 over all 213 commits and the tree: no real secret; the five
+        history hits are fake test tokens (`xoxb-test-…`). Nothing secret was ever committed.
+      - *Personal data in history* (UIA captures with real Notepad tab and chat titles, a
+        correspondent's name, the Linear workspace slug, the author's repo): **option (c)** —
+        clean the tree, strip commit-hash references from the docs, and publish a NEW public
+        repo from one squashed commit; this repo stays private with its history.
+      - *Voice:* the author's Piper is the pip `piper-tts` (GPL-3.0, needs Python) and the amy
+        voice's dataset licence cannot be traced. Strangers get **Piper 1.2.0 + `en_US-ljspeech-
+        medium`** (public domain), downloaded on first run against a pinned SHA-256. If 1.2.0
+        fails `tts-recon` on UTF-8, TTS ships off by default and Limits says so.
+      - *Electron:* **stays on 33.4.11 for beta.1** (out of support since 2025-04). Condition
+        checked: all three windows load local files only (the dev URL only when not packaged),
+        no `<webview>`/`<iframe>`, contextIsolation on and nodeIntegration off everywhere. The
+        check found **no CSP**; one was added in B1 (below). The upgrade is the first item in
+        `docs/post-release-ideas.md`, and Limits names the unsupported version.
+      - *"Not set up":* a fixed sentence per unconfigured feature, decided by code before any
+        model call or dialog. This also stops `sendMessage` with no Slack reaching a confirm and
+        failing after Send.
+      - *Model defaults:* `gpt-5-mini` at `low` for planning and tasks. C4 runs a side-by-side of
+        mini vs `gpt-5` on compose cases; the task default is decided from it. The settings
+        window is OpenAI-only; Anthropic stays a `.env` option.
+      - *Calendar:* **no B4 for beta.1.** Code kept; documented as run-from-source only (the
+        packaged app does not read `.env`). A connect button is a post-release idea.
+      - *Chrome:* app-launched, profile under the app's data folder, `--remote-debugging-port=0`
+        + `DevToolsActivePort`, never `--remote-allow-origins`, loopback check, residual risk in
+        SECURITY.md.
+
+      **Build order** (one commit each, each held for the author's diff approval, no push):
+      B1 hygiene → B2 settings and config (Plan Mode first) → B3 Chrome helper → B5 data and
+      logs → B6 smoke test → B7 installer and first-run download → B8 CI → B9 docs → B10 demo
+      script. Then Phase C (scripted, results in the checklist) and Phase D (the author's).
+
+      **B1 — repo hygiene.**
+      - Fixtures made generic: Notepad tab names and two Claude chat titles in
+        `tests/fixtures/uia/`, machine paths in `vscode.json` and `explorer-m15.json`; the
+        Linear slug and issue key (`linear.app/example`, `EX-n`) and the GitHub repo
+        (`example-user/example-repo`) in tests, scripts and docs; a correspondent's name in
+        `docs/context/`. The author's own name stays.
+      - Commit-hash references stripped from every doc (none would resolve in the public repo).
+      - `connectors.json` names no team, owner or repo (it named the author's, so a stranger's
+        GitHub token would have filed issues there). Settings are present and blank, so the
+        tools that need one are not offered until set; `tests/mcpConfig.test.ts` pins that.
+      - The renderer CSP (`src/main/csp.ts`), injected into every built page by a build-only
+        plugin; `overlay.html`'s inline script moved to `overlay/marker.ts`.
+        `scripts/csp-recon.cjs` loads the built pages in a real Electron: no violation, every
+        page runs, the chime and a Blob-URL clip load, and an injected inline script and an
+        eval are refused on every page (15/15). Mutations: `media-src` without `blob:` (the
+        recon failed 2 checks; the unit test did not, so it now pins `blob:`); injection
+        removed (6 failed).
+      - `.gitleaks.toml`: the default rules plus one allowlisted shape, the tests' fake
+        `xoxb-test-…-SECRET-n` tokens. History and tree then scan clean; a planted real-shaped
+        Slack token in the tree is still reported (the negative control).
+      - Spotify dropped from `.env.example` (nothing reads it since M18).
+      - LICENSE (MIT), NOTICE, SECURITY.md, PRIVACY.md, `docs/post-release-ideas.md`, and the
+        checklist with its C and H sections written up front.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
@@ -6693,7 +6775,7 @@ marked as such in the checklist):
   a read result, the wording of five failures, and a rejected key. Every fixture in
   `tests/fixtures/linear/` is transcribed from it (sanitised: workspace, team and user names and
   UUIDs replaced; structure untouched). The **create** result shape was captured once, by hand,
-  during recon — the only real issue anything automated-adjacent has made (`SEJ-5`).
+  during recon — the only real issue anything automated-adjacent has made (`EX-5`).
 - `scripts/linear-live-check.ts` — the **real adapter** over the real transport, driving only the
   tools whose pinned tier is `safe`. Passed 2026-10-07: both reads resolved to `safe` under the
   live hints, the code-fixed `limit` and `fields` were accepted by the live schema (the drift
@@ -6751,7 +6833,7 @@ added to close it.
 - Whether the model writes a sensible **title** from a spoken sentence.
 - Whether `app.getAppPath()` finds `connectors.json` under `npm run dev`.
 - Every rendered thing: the plan preview, the `Step 2 of 3:` dialogs, whether the long-text
-  dialog actually scrolls for a person, how a result with a URL and an identifier like `SEJ-5`
+  dialog actually scrolls for a person, how a result with a URL and an identifier like `EX-5`
   **sounds**.
 - The first-call latency of a lazily opened connection.
 - A real create through the adapter. Deliberately never automated.
@@ -6798,7 +6880,7 @@ added to close it.
    tell the social channel", with a bug email open, was planned as two steps — create, then
    send — and the create's description was written by the model ("Filed from the desktop
    assistant. User instruction provided: …"). The confirm gate fired and was approved, so a real
-   issue (SEJ-7) was created with no email in it; step 2 then refused on an unknown channel. The
+   issue (EX-7) was created with no email in it; step 2 then refused on an unknown channel. The
    same words a minute later came back as chat asking for the details. Cause: the planner sees
    only the clipboard — `WindowsShell.getContext()` returns null for the window title and app —
    so "this bug" pointed at nothing, and no wording said that content the user is pointing at
@@ -7017,12 +7099,12 @@ of it. None of it is started.
 - **A chain stops AFTER the issue is created when the Slack channel is unknown, orphaning the
   issue.** `sendMessage` refuses an unresolved channel ("the social channel" with no fact for
   it) in its own handler — at step 3, by which time step 2 has already created a real issue
-  nobody was told about (SEJ-7 and SEJ-8 in live testing). Everything structurally knowable is
+  nobody was told about (EX-7 and EX-8 in live testing). Everything structurally knowable is
   meant to be settled before a plan is narrated (§5b); whether a channel reference resolves is
   knowable then, and is not checked. Not designed: it needs a way for a tool to pre-flight its
   arguments at plan-validation time without that becoming a second gate.
   **Seen again, 2026-10-10 (M20), with GitHub:** "the bugs channel" was unknown, so the chain
-  created issue #4 in `Sejall-089/throwaway_repo` and stopped at step 3; teaching the channel
+  created issue #4 in `example-user/example-repo` and stopped at step 3; teaching the channel
   and re-running filed the same email again as #5. Still not designed
   (`docs/M20-live-checklist.md`, Finding 3). One detail from reading the code then, not from
   a run: the refusal was in `sendMessage`'s handler, which runs AFTER that step's confirm gate
@@ -7083,7 +7165,7 @@ of it. None of it is started.
   `WindowsShell.confirm()` hard-codes `buttons: ["Send", "Cancel"]`, which was accurate while
   the only `dangerous` tools sent something (Slack, Gmail). It now also fronts
   `linear__create_issue` and calendar events with guests, where "Send" describes nothing — and
-  it was the button pressed to approve SEJ-7. Name it after the action ("Create issue", "Send
+  it was the button pressed to approve EX-7. Name it after the action ("Create issue", "Send
   message"). Not designed: the label has to come from the tool, so it needs a way to reach
   `shell.confirm()` (today it takes one string), with "Cancel" staying the default button.
   **Done 2026-10-10 (M21), not live-tested.** `confirm(message, { approveLabel })`; a tool

@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
+import { injectCsp } from "./src/main/csp.ts";
 
 // Build targets map to spec.md §3's directory layout:
 //   main    -> src/main/main.ts
@@ -48,6 +49,16 @@ export default defineConfig({
         },
       },
     },
-    plugins: [react()],
+    // M35: every built page carries the renderer Content-Security-Policy (src/main/csp.ts).
+    // `apply: "build"` — the dev server's React-refresh preamble is an inline script the policy
+    // would block, and the dev server is never what a user runs.
+    plugins: [
+      react(),
+      {
+        name: "voice-agent-csp",
+        apply: "build",
+        transformIndexHtml: { order: "post", handler: (html: string) => injectCsp(html) },
+      },
+    ],
   },
 });

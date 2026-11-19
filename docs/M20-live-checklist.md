@@ -48,7 +48,7 @@ as plain node.)
 
 ## 1. Reads (nothing is created)
 
-Needs at least one issue in the repo. **Recon listed 0 issues in `throwaway_repo` on every
+Needs at least one issue in the repo. **Recon listed 0 issues in `example-repo` on every
 run** — if you created two by hand, check they are in the repo the token is scoped to.
 
 - [x] **"what's open on GitHub"** → up to 5 issues, newest first, each `#N: title (open)` with
@@ -141,7 +141,7 @@ checklist stood at 11 ticked, 16 open; with "Live results 3" it stands at **15 t
   app builds, GitHub sends none — opened the right issue, and the not-found reply had no URL
   and no ID in it.
 - **Section 2.** The confirm dialog appeared before the create and named
-  `Sejall-089/throwaway_repo`. Approving gave **`Created #3: M20 live test`** with a link that
+  `example-user/example-repo`. Approving gave **`Created #3: M20 live test`** with a link that
   works. That is outcome **(a)**.
   - **The form handoff did NOT fire.** Outcome (b) did not happen, so the reading of the
     server's source — that it is sent only to a client advertising the
@@ -212,7 +212,7 @@ read-only token, and the console line for an unrecognised failure).
 
 **Known, cosmetic, not fixed:** the approve button on the create dialog says "Send".
 
-**Left behind:** issue #3, "M20 live test", in `Sejall-089/throwaway_repo`. GitHub's MCP server
+**Left behind:** issue #3, "M20 live test", in `example-user/example-repo`. GitHub's MCP server
 cannot delete it. (Live results 3 left three more — the full list is at the end of this file.)
 
 ### Live results 2 — section 4, one box, by hand (recorded 2026-10-10)
@@ -262,7 +262,7 @@ Reported by the person who ran it. Three runs of the chain. 4 boxes ticked (firs
 - **The plan preview showed three steps** — read the email, create a GitHub issue, notify the
   channel — **and picked GitHub, not Linear.** Both things the box warns about did not happen:
   the model did not choose `linear__create_issue`, and it did not skip the read.
-- **The step 2 dialog** named `Sejall-089/throwaway_repo`, showed the **whole email** as the
+- **The step 2 dialog** named `example-user/example-repo`, showed the **whole email** as the
   body, and was fully visible. **Finding 2 did not recur with an email open**: the body was
   the email, not the instruction.
 - **The step 3 dialog shows exactly what is then posted** (run 3). It read:
@@ -270,7 +270,7 @@ Reported by the person who ran it. Three runs of the chain. 4 boxes ticked (firs
   ```
   Step 3 of 3: Send to #social?
   Filed a bug on GitHub: Created #6: Bug report from email
-  https://github.com/Sejall-089/throwaway_repo/issues/6
+  https://github.com/example-user/example-repo/issues/6
   ```
 
   It was approved, and Slack `#social` received a message for #6 with the same text and link.
@@ -307,7 +307,7 @@ instruction again after teaching the channel created #5, so the same email is no
 
 - **It is on M19's follow-up list already**, in the same shape: *"A chain stops AFTER the
   issue is created when the Slack channel is unknown, orphaning the issue"* (`spec.md` §9;
-  there it left SEJ-7 and SEJ-8 in Linear). That entry says it is not designed. This is the
+  there it left EX-7 and EX-8 in Linear). That entry says it is not designed. This is the
   first time it has been seen with GitHub; nothing about it is specific to either connector.
 - **Where the check is today** (read from the code, not changed): an unresolved reference is
   found only when its own step runs, never when the plan is checked.
@@ -330,6 +330,6 @@ still cannot write a specific issue title"). The body is the email; the title is
 
 ### Leftover throwaway issues
 
-In `Sejall-089/throwaway_repo`: **#3, #4, #5, #6.** (#1 and #2 are the fixture issues the
+In `example-user/example-repo`: **#3, #4, #5, #6.** (#1 and #2 are the fixture issues the
 tests' captures were taken from — keep those.) GitHub's MCP server cannot delete an issue, and
 this app cannot close one; close them by hand.

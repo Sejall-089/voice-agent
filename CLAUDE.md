@@ -7,12 +7,14 @@ truth for scope, stack, and decisions.
 - **Use Plan Mode for anything structural** (new module, interface change, data model
   edit). Propose the plan, wait for approval, then implement.
 - **Build milestone by milestone** (spec.md §9 — every milestone there is ticked through
-  M34, which closed on 2026-10-30 with seven open findings recorded in its entry, the M35
-  candidates: memory housekeeping ("forget", stored junk, bare channel facts), the
-  unknown-channel gap, paraphrased first writes refused, "Samurai is this."-shaped writes rule B
-  cannot see, Win+H voice typing marked `typed`, the missing "#" (cause still unknown), and the
-  older queue. The next one is whatever is agreed and added to that list). Do not jump ahead. Each
-  milestone must run and be committable before starting the next.
+  M34. **M35, the public beta release, is in progress** (started 2026-11-19): release work
+  only, no new tools, no planner changes, anything feature-shaped goes to
+  `docs/post-release-ideas.md`; checklist `docs/M35-release-checklist.md`. M34's seven open
+  findings are now the M36 candidates: memory housekeeping ("forget", stored junk, bare channel
+  facts), the unknown-channel gap, paraphrased first writes refused, "Samurai is this."-shaped
+  writes rule B cannot see, Win+H voice typing marked `typed`, the missing "#" (cause still
+  unknown), and the older queue). Do not jump ahead. Each milestone must run and be committable
+  before starting the next.
 - **Respect the scope guardrails** (spec.md §2, which is the list — this is a summary of it).
   If a task seems to need anything still OUT of scope (auto-clicking or any vision-driven
   clicking, a Mac/Linux shell, an open-ended agent loop where the model sees each result and

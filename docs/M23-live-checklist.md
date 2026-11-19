@@ -112,7 +112,7 @@ An instruction you do not detach must behave exactly as it did through M22.
       only: 0 posts each, jobs `cancelled`.)*
 - [x] **2.5** **Half-typed text in the bar**: open the bar, type "remind me to", click the pill,
       Review…, answer the dialog, then keep typing without clicking. **Expect:** your keys land
-      after "remind me to"; nothing was selected or lost. *(2026-10-22, after 6705b69.)*
+      after "remind me to"; nothing was selected or lost. *(2026-10-22.)*
 - [ ] **2.6** **In another app**: with a job waiting, click into Notepad, then the pill,
       Review…, answer. **Expect:** the bar does not open or take focus. *Known limit:* you have
       to click back into Notepad — Windows leaves the foreground on the pill (§9 open limit).
@@ -134,7 +134,7 @@ An instruction you do not detach must behave exactly as it did through M22.
       draft a reply", detached). **Expect:** it waits with **Resume**; clicking Resume while you
       are typing in the bar says *"Finish what's open in the bar first, then resume this."*
       *(Script-verified only, with `openApp`.)*
-- [x] **2.11** **Re-watch of finding 1** (fixed in 515b0a6): with a detached dialog up and the
+- [x] **2.11** **Re-watch of finding 1** (fixed): with a detached dialog up and the
       bar open, press the hotkey ("There's a confirmation waiting…"), then cancel the dialog.
       **Expect:** the line is gone; what you typed is still there. *(2026-10-22.)*
 
@@ -221,7 +221,7 @@ Kill the app from its terminal (Ctrl+C or close the window), then `npm run dev` 
       ("multi_tool_use.parallel")"*. *(2026-10-22, run by a person through
       `wrapper-trials.mjs` — the real model, recording-only tools, not the app — 3 trials, 6
       calls: trials 1 and 2 the wrapper twice; trial 3 the wrapper, then a 4-step plan. Nothing
-      ran. The retry text did not move gpt-5-mini low in 2 of 3. Since 76ad0c3 the wrapper twice
+      ran. The retry text did not move gpt-5-mini low in 2 of 3. Since the wrapper twice
       also gets the over-cap sentence.)*
 - [ ] **9.2** A plan that runs after the wrapper retry, showing the "I planned N steps" note.
       Not run: no runnable plan came back from the real model. Tests only.
@@ -258,8 +258,7 @@ Kill the app from its terminal (Ctrl+C or close the window), then `npm run dev` 
 1. **A stale "There's a confirmation waiting" line** (2026-10-22, live). With a detached dialog
    up and the bar open, the hotkey was blocked and the bar said so; after the dialog was
    cancelled the line stayed, with nothing waiting. Cause: a status line was only ever replaced,
-   never taken down, and closing a dialog in a bar it never hid replaced nothing. **Fixed in
-   515b0a6**, with `scripts/ask-recon/confirm-waiting-line.ts` (failed before, passes after).
+   never taken down, and closing a dialog in a bar it never hid replaced nothing. **Fixed**, with `scripts/ask-recon/confirm-waiting-line.ts` (failed before, passes after).
    **Re-watched: pass** (2.11). The "Thinking…" seen alongside it was a real run: the typed
    instruction had been submitted after the cancel.
 2. **A spoken result longer than 15 s** (2026-10-22, found by the scripted run, reproduced
@@ -268,7 +267,7 @@ Kill the app from its terminal (Ctrl+C or close the window), then `npm run dev` 
    chime 733 ms before it ended; logged `playback did not report back: The recorder didn't
    respond.`). Pre-dates M23. **Not fixed: out of M23**, recorded in §9 as an open limit.
 3. **The parallel wrapper, live** (2026-10-22, 9.1): the wrapper both times in 2 trials of 3,
-   then a 4-step plan in the third. **Changed in 76ad0c3:** the wrapper twice now gets the
+   then a 4-step plan in the third. **Changed:** the wrapper twice now gets the
    over-cap sentence. Not re-watched in the app.
 4. **Three checklist wordings were wrong** (found by the scripted run; fixed in this file): 2.8
    described a cancel the pill cannot take while its own dialog is up; 2.9 said "2 needs you"

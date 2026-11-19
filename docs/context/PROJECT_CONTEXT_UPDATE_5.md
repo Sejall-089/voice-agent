@@ -8,9 +8,7 @@ found and fixed, and the milestone is now done.
 ## Status
 
 M13 is complete. Three tools live and working: `readSchedule`, `createEvent`,
-`moveEvent`. Full suite green at 345/345. Three commits landed the build
-(`4e5e62e`, `b8dea76`, `18bdb48`), two more fixed live-testing bugs
-(`ac49678`, `4b52f75`).
+`moveEvent`. Full suite green at 345/345. Three commits landed the build, two more fixed live-testing bugs.
 
 ## What got built (recap from the Plan Mode confirmation)
 

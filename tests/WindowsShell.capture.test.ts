@@ -1020,7 +1020,7 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
 
     // Step 2's result: the bar is visible again and — this is the precondition the bug needs —
     // NOT focused, so no blur will ever hide it.
-    shell.showResult("Created SEJ-9: Login broken");
+    shell.showResult("Created EX-9: Login broken");
     expect(window.isVisible()).toBe(true);
     expect(window.isFocused()).toBe(false);
 
@@ -1595,8 +1595,8 @@ describe("WindowsShell.askUser", () => {
 // text other people wrote, so whatever arrives on this channel is checked again from scratch,
 // and anything that fails is dropped with NO side effect — nothing opened, nothing shown.
 describe("WindowsShell — opening a result link", () => {
-  const GITHUB = "https://github.com/Sejall-089/throwaway_repo/issues/3";
-  const LINEAR = "https://linear.app/sejal/issue/SEJ-7/login-button-does-nothing";
+  const GITHUB = "https://github.com/example-user/example-repo/issues/3";
+  const LINEAR = "https://linear.app/example/issue/EX-7/login-button-does-nothing";
   const fromRenderer = (payload: unknown): void => {
     ipcMain.emit("commandbar:open-link", {}, payload);
   };
@@ -1610,14 +1610,14 @@ describe("WindowsShell — opening a result link", () => {
   });
 
   it.each([
-    ["an allowed host as a subdomain label of another", "https://github.com.evil.com/Sejall-089/x/issues/3"],
+    ["an allowed host as a subdomain label of another", "https://github.com.evil.com/example-user/x/issues/3"],
     ["an allowed host in another host's path", "https://evil.com/github.com/x"],
     ["no scheme at all", "evil.com/github.com"],
-    ["http", "http://github.com/Sejall-089/x/issues/3"],
+    ["http", "http://github.com/example-user/x/issues/3"],
     ["javascript:", "javascript:alert(document.cookie)"],
     ["file:", "file:///C:/Windows/System32/calc.exe"],
     ["data:", "data:text/html,<script>alert(1)</script>"],
-    ["a username", "https://user@github.com/Sejall-089/x"],
+    ["a username", "https://user@github.com/example-user/x"],
     ["a username and password", "https://user:secret@github.com/x"],
     ["the real host used as a username", "https://github.com@evil.com/x"],
     ["a subdomain of an allowed host", "https://gist.github.com/x"],
@@ -1682,7 +1682,7 @@ describe("WindowsShell — the bar cannot be navigated", () => {
     expect(handler).not.toBeNull();
 
     for (const url of [
-      "https://github.com/Sejall-089/throwaway_repo/issues/3", // even an allowed one
+      "https://github.com/example-user/example-repo/issues/3", // even an allowed one
       "https://evil.com/",
       "about:blank",
       "file:///C:/x",
@@ -1693,7 +1693,7 @@ describe("WindowsShell — the bar cannot be navigated", () => {
   });
 
   it.each([
-    "https://github.com/Sejall-089/throwaway_repo/issues/3",
+    "https://github.com/example-user/example-repo/issues/3",
     "https://evil.com/",
     "file:///C:/Windows/System32/calc.exe",
     "http://localhost:5173/other.html",

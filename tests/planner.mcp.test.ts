@@ -553,7 +553,7 @@ describe("a failed middle step means later steps never run", () => {
   });
 });
 
-// Live testing orphaned SEJ-7 and SEJ-8 exactly this way: the issue was created at step 2, the
+// Live testing orphaned EX-7 and EX-8 exactly this way: the issue was created at step 2, the
 // channel turned out to be unknown at step 3, and nobody was told about the issue. Whether a
 // reference resolves is knowable before step 1 — so it is asked then.
 describe("an unknown channel stops the plan before it starts", () => {

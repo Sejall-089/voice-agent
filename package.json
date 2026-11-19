@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "description": "Voice-Action Agent (v0) — instruction + context + memory → one concrete action",
   "private": true,
+  "license": "MIT",
   "main": "out/main/main.js",
   "scripts": {
     "dev": "electron-vite dev",

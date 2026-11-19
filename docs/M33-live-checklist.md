@@ -173,7 +173,7 @@ facts are still new facts, and no counted hazard was a same-name value.)*
   - Cancel still writing (24);
   - the same value counted as a change (2);
   - the cap removed (1).
-- **The dialog as spoken** (follow-up, `31aa8d0`), through the planner, heard and written.
+- **The dialog as spoken** (follow-up), through the planner, heard and written.
   - The value pairs, through the planner: #social → help, help → #social, #social → #fun, and
     values with no "#". The same-name pair's wording ("from hash social to social", which H3
     plays) is pinned at the function, since it no longer reaches a dialog.

@@ -412,7 +412,7 @@ launch. Under investigation. What is known so far, all **script-verified**:
 
 - **Not reproduced.** `scripts/typing-fidelity-probe.ts` typed that exact sentence through the
   real injector into Notepad and read the document back after every sentence: **0 mismatches in
-  200** on the working tree (`-File`, request ids) and **0 in 200** on commit `3d7e36d`
+  200** on the working tree (`-File`, request ids) and **0 in 200**
   (`-Command -`), run from a separate git worktree. So it is neither shown to be a regression
   from the host change nor shown to be older.
 - **The encoding is byte-exact.** `scripts/type-roundtrip-probe.ts` followed the sentence

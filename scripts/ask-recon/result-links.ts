@@ -26,16 +26,16 @@ import { WindowsShell } from "../../src/main/shell/WindowsShell.ts";
 import type { LocalAction } from "../../src/main/shell/OSShell.ts";
 
 const REPO = process.argv[process.argv.length - 1] as string;
-const GITHUB = "https://github.com/Sejall-089/throwaway_repo/issues/3";
-const LINEAR = "https://linear.app/sejal/issue/SEJ-7/login-button-does-nothing";
+const GITHUB = "https://github.com/example-user/example-repo/issues/3";
+const LINEAR = "https://linear.app/example/issue/EX-7/login-button-does-nothing";
 const RESULT = [
   "Created #3: <b>not bold</b> M20 live test",
   GITHUB,
-  "SEJ-7: Login button does nothing (Todo)",
+  "EX-7: Login button does nothing (Todo)",
   LINEAR,
   "not links, any of these:",
-  "https://github.com.evil.com/Sejall-089/x/issues/3",
-  "http://github.com/Sejall-089/x/issues/3",
+  "https://github.com.evil.com/example-user/x/issues/3",
+  "http://github.com/example-user/x/issues/3",
   "https://user@github.com/x",
   "javascript:alert(1)",
 ].join("\n");

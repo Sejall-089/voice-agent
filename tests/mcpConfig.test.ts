@@ -142,21 +142,35 @@ describe("the committed connectors.json", () => {
   const text = readFileSync(new URL("../connectors.json", import.meta.url), "utf8");
 
   // Against EVERY definition the build ships (M20 — this read `[linearConnector]` while there
-  // was only one, and would have called a second connector's entry unknown). An empty `notes`
-  // is the assertion that matters: every entry in the file has a definition, every tool it
-  // lists is pinned, and every setting a listed tool requires is present.
-  it("parses cleanly and enables each connector's three tools", () => {
+  // was only one, and would have called a second connector's entry unknown). An empty PARSE
+  // `notes` is the first assertion that matters: every entry in the file has a definition and
+  // every tool it lists is pinned.
+  //
+  // M35: the committed file is the one a stranger gets, so it names NO team, owner or repo (it
+  // used to name the author's, and a stranger's GitHub token would have filed issues there).
+  // Every setting is present and blank, so the tools that require one are not offered until it
+  // is filled in — and the selection notes say exactly which, by name.
+  it("parses cleanly, lists each connector's three tools, and names no workspace", () => {
     const parsed = parseConnectorsConfig(text);
     expect(parsed.notes).toEqual([]);
+    expect(parsed.connectors["linear"]?.tools).toEqual(["create_issue", "search_issues", "get_issue"]);
+    expect(parsed.connectors["github"]?.tools).toEqual(["create_issue", "list_issues", "get_issue"]);
+    // The precondition of what follows: the settings are there, and every one is blank.
+    expect(parsed.connectors["linear"]?.settings).toEqual({ defaultTeam: "" });
+    expect(parsed.connectors["github"]?.settings).toEqual({ owner: "", repo: "" });
+
     const selection = selectConnectors(parsed, CONNECTORS, withKey);
-    expect(selection.notes).toEqual([]);
+    expect(selection.notes).toEqual([
+      'Linear: "create_issue" needs settings.defaultTeam in connectors.json - not offered',
+      'GitHub: "create_issue" needs settings.owner, settings.repo in connectors.json - not offered',
+      'GitHub: "list_issues" needs settings.owner, settings.repo in connectors.json - not offered',
+      'GitHub: "get_issue" needs settings.owner, settings.repo in connectors.json - not offered',
+      "GitHub is enabled but exposes no tools",
+    ]);
     const enabled = Object.fromEntries(
       selection.selected.map((entry) => [entry.def.id, entry.tools.map((tool) => tool.name)]),
     );
-    expect(enabled).toEqual({
-      linear: ["create_issue", "search_issues", "get_issue"],
-      github: ["create_issue", "list_issues", "get_issue"],
-    });
+    expect(enabled).toEqual({ linear: ["search_issues", "get_issue"] });
   });
 
   it("holds no secret", () => {

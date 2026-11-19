@@ -12,20 +12,20 @@ import {
 //
 // Every URL here is a literal. Nothing asks the code under test to produce its own input.
 
-const GITHUB = "https://github.com/Sejall-089/throwaway_repo/issues/3";
-const LINEAR = "https://linear.app/sejal/issue/SEJ-7/login-button-does-nothing";
+const GITHUB = "https://github.com/example-user/example-repo/issues/3";
+const LINEAR = "https://linear.app/example/issue/EX-7/login-button-does-nothing";
 
 // Things that look like, contain, or sit near an allowed host — and are not one.
 const NOT_LINKS: [label: string, url: string][] = [
-  ["an allowed host as a SUBDOMAIN LABEL of another", "https://github.com.evil.com/Sejall-089/x/issues/3"],
-  ["an allowed host in the PATH of another", "https://evil.com/github.com/Sejall-089/x/issues/3"],
+  ["an allowed host as a SUBDOMAIN LABEL of another", "https://github.com.evil.com/example-user/x/issues/3"],
+  ["an allowed host in the PATH of another", "https://evil.com/github.com/example-user/x/issues/3"],
   ["a bare host and path with no scheme", "evil.com/github.com"],
-  ["http, not https", "http://github.com/Sejall-089/x/issues/3"],
+  ["http, not https", "http://github.com/example-user/x/issues/3"],
   ["a javascript: URL", "javascript:alert(document.cookie)"],
   ["a file: URL", "file:///C:/Windows/System32/calc.exe"],
   ["a data: URL", "data:text/html,<script>alert(1)</script>"],
-  ["a username in front of the host", "https://user@github.com/Sejall-089/x/issues/3"],
-  ["a username and password", "https://user:secret@github.com/Sejall-089/x"],
+  ["a username in front of the host", "https://user@github.com/example-user/x/issues/3"],
+  ["a username and password", "https://user:secret@github.com/example-user/x"],
   ["the real host as a USERNAME for another", "https://github.com@evil.com/x"],
   ["a subdomain of an allowed host", "https://gist.github.com/someone/abc"],
   ["a non-default port", "https://github.com:8443/x"],
@@ -87,8 +87,8 @@ describe("splitResultLinks", () => {
   });
 
   it("turns the Linear create result's second line into a link", () => {
-    expect(splitResultLinks(`Created SEJ-7: Login button does nothing\n${LINEAR}`)).toEqual([
-      text("Created SEJ-7: Login button does nothing\n"),
+    expect(splitResultLinks(`Created EX-7: Login button does nothing\n${LINEAR}`)).toEqual([
+      text("Created EX-7: Login button does nothing\n"),
       link(LINEAR),
     ]);
   });
@@ -105,19 +105,19 @@ describe("splitResultLinks", () => {
   it("links every URL in a multi-line list", () => {
     const list = [
       "#7: An older issue (open)",
-      "https://github.com/Sejall-089/throwaway_repo/issues/7",
+      "https://github.com/example-user/example-repo/issues/7",
       "#8: Bug from email (open)",
-      "https://github.com/Sejall-089/throwaway_repo/issues/8",
-      "SEJ-9: A Linear one (Todo)",
-      "https://linear.app/sejal/issue/SEJ-9/a-linear-one",
+      "https://github.com/example-user/example-repo/issues/8",
+      "EX-9: A Linear one (Todo)",
+      "https://linear.app/example/issue/EX-9/a-linear-one",
     ].join("\n");
 
     const parts = splitResultLinks(list);
 
     expect(parts.filter((part) => part.kind === "link")).toEqual([
-      link("https://github.com/Sejall-089/throwaway_repo/issues/7"),
-      link("https://github.com/Sejall-089/throwaway_repo/issues/8"),
-      link("https://linear.app/sejal/issue/SEJ-9/a-linear-one"),
+      link("https://github.com/example-user/example-repo/issues/7"),
+      link("https://github.com/example-user/example-repo/issues/8"),
+      link("https://linear.app/example/issue/EX-9/a-linear-one"),
     ]);
     expect(rejoined(list)).toBe(list);
   });

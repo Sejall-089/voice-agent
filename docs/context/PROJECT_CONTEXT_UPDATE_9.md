@@ -72,9 +72,9 @@ for them. Linear's search turned out to be fuzzy (found by the live check). Deta
 
 M19 is closed. Nothing is owed to ship it; these are what is left around it.
 
-1. **Clean up Linear by hand** (its MCP server has no delete tool): SEJ-5 (recon), SEJ-6
-   ("test"), SEJ-7 (the empty issue), SEJ-8 and SEJ-11 (created, Slack step never sent), and
-   whichever of SEJ-9, SEJ-10, SEJ-12 are unwanted copies of the test bug.
+1. **Clean up Linear by hand** (its MCP server has no delete tool): EX-5 (recon), EX-6
+   ("test"), EX-7 (the empty issue), EX-8 and EX-11 (created, Slack step never sent), and
+   whichever of EX-9, EX-10, EX-12 are unwanted copies of the test bug.
 2. **50 checklist boxes are open on purpose** — not run live, covered by tests only. If a
    future session has an hour at the keyboard, the ones worth the time are the decline and
    failure cases, a genuinely long email, and the injected-instruction email (section 5).
@@ -96,12 +96,12 @@ M19 is closed. Nothing is owed to ship it; these are what is left around it.
    is parented to the bar window, the bar is hidden for the dialog's lifetime and restored
    after, and nothing may show the bar or arm Escape while a confirm is pending.
    `scripts/confirm-zorder-recon.cjs` measures the z-order. Confirmed visible by a person.
-2. **A plan skipped `readEmail` and filed an issue with an invented description** (SEJ-7).
-   Wording fix in the planner prompt and two tool descriptions (commit `8baaa58`). Not
+2. **A plan skipped `readEmail` and filed an issue with an invented description** (EX-7).
+   Wording fix in the planner prompt and two tool descriptions. Not
    enough on its own —
 3. **with unrelated clipboard text the model filed the clipboard as the bug** (0 of 3 in the
    eval), and the live run was refused only because it also wrote the tool name as
-   `functions.linear__create_issue`. Two fixes (commit `e4eab73`): the planner is told "An
+   `functions.linear__create_issue`. Two fixes: the planner is told "An
    email is open in Gmail." when a new read-only `GmailSurface.hasOpenEmail()` says so —
    never the subject or sender — and a leading `functions.` is forgiven when, and only
    when, the remainder is exactly a name on the menu. Eval after: 15 of 15, including

@@ -46,7 +46,7 @@ Empty the clipboard first. In a terminal: `cmd /c "echo off | clip"` (the app re
 clipboard as nothing selected). Then type **"log this as an issue and let #bugs know"**.
 
 - [x] **1.1** *(2026-10-23. Nothing was filed. The app showed a reply asking for the text and
-      offering to re-log SEJ-21. Action log row 647: `no_tool`, so that reply was the model's
+      offering to re-log EX-21. Action log row 647: `no_tool`, so that reply was the model's
       prose — finding 2.)* **Expect: no Linear issue is filed, and no create dialog offers one with no
       description, a made-up one, or the characters `{selected_text}`.** Any of these is a
       pass:
@@ -157,7 +157,7 @@ no code was changed for either.
 
 2. **With nothing copied, the request for the text was the model's prose, not an app question.**
    Box 1.1, row 647: `no_tool`, no result stored. The reply asked for the text and offered to
-   re-log SEJ-21. The SEJ-21 came from the previous turn the model was shown: `getLast()` skips
+   re-log EX-21. The EX-21 came from the previous turn the model was shown: `getLast()` skips
    detached rows, and the last attached one was row 642, the cancelled post "New issue filed:
-   Created SEJ-21…". Nothing in the app was waiting for an answer: it was M21's case of model
+   Created EX-21…". Nothing in the app was waiting for an answer: it was M21's case of model
    prose looking like a prompt. Nothing was filed, which is what the box checks. Not fixed.

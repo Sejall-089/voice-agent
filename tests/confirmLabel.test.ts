@@ -12,7 +12,7 @@ import { FakeLLM } from "./FakeLLM.ts";
 
 // The confirm dialog's approve button used to say "Send" on every confirm — accurate while the
 // only `dangerous` tools sent something, and wrong the day one of them CREATED an issue (it was
-// the button pressed to approve SEJ-7). Each tool now names its own action.
+// the button pressed to approve EX-7). Each tool now names its own action.
 //
 // THE LABEL IS A FIXED STRING IN THE TOOL'S CODE. It is the one piece of the dialog that is a
 // command rather than a description, so it is the one piece nothing outside the code may write:

@@ -18,8 +18,7 @@ requires `shell.confirm()`). SQLite-backed memory with fact versioning and corre
 `(input, ToolDeps)`, tested headlessly against fake implementations of each external surface
 (`GmailSurface`, `NotionSurface`, `InputInjector`, etc.) — nothing in `/core` imports electron.
 
-## M10 — Gmail reply (commit `44b18a3`, shipped; follow-up fixes on top, latest commit
-current as of this doc)
+## M10 — Gmail reply (shipped; follow-up fixes on top)
 
 Three tools gated behind `CHROME_DEBUG_URL`: `draftReply` (caution), `reviseDraft` (caution),
 `sendReply` (dangerous, behind the confirm gate). DOM/accessibility-tree automation via a
@@ -50,10 +49,10 @@ vision-based; full auto-click stays deferred, not abandoned, as a later generali
   `gmailScript.ts`'s `readOpenEmail`, via the `name` attribute or text-content fallback on the
   same `span[email]` element) and the user's own stored name (new `storedName()` in
   `replySupport.ts`, reading memory subject `"name"`) both flow into `compose.ts`, so a reply
-  can open "Hello Vikram Rajput," and sign off "Sejal" instead of a neutral fallback.
+  can open "Hello Alex Morgan," and sign off "Sejal" instead of a neutral fallback.
   Confirmed working end-to-end on a real thread.
 
-## M11 — Notion (commit `1f9778f`, shipped)
+## M11 — Notion (shipped)
 
 **Key design decisions from Plan Mode:**
 - `compose.ts` stayed *split*, not generalized — measured the actual coupling first and found
@@ -89,7 +88,7 @@ rediscovering:**
   verifies success by reading the page back afterward, rather than trusting that the input
   calls worked — because Notion can report success on an operation that did nothing.
 
-## M12 — System-wide dictation (commit `56ffd50`, shipped; two live-testing rounds of fixes
+## M12 — System-wide dictation (shipped; two live-testing rounds of fixes
 on top)
 
 **What this is, in one sentence:** hold nothing, tap a hotkey to start, speak, press Enter to

@@ -5,8 +5,10 @@ philosophy, and design principles — those are still accurate and don't go
 stale. Everything else is a dated log; later files supersede earlier ones
 for *status*, not for reasoning or philosophy.
 
-**Current status (as of 2026-10-30): M0-M34 shipped; M34 closed 2026-10-30 after a live run by a
-person, with seven open findings (see M34 below).**
+**Current status (as of 2026-11-19): M0-M34 shipped; M34 closed 2026-10-30 after a live run by a
+person, with seven open findings (see M34 below), now the M36 candidates. M35, the public beta
+release (no new features), is in progress: `spec.md` §9's M35 and
+`docs/M35-release-checklist.md`.**
 There is no context file past `PROJECT_CONTEXT_UPDATE_9.md`, which is current **through M19
 only**. For M20 to M34 the status lives in `spec.md` (§9's entry for each, and §6e / §6f / §5c /
 §4d for the design) and in each milestone's live checklist:

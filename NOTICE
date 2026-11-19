@@ -1,0 +1,53 @@
+Voice-Action Agent
+Copyright (c) 2026 Sejal Gupta. Licensed under the MIT License (see LICENSE).
+
+This product includes or downloads third-party software and data, each under its own licence.
+None of it is relicensed by this project.
+
+BUNDLED IN THE INSTALLER
+------------------------
+
+Electron (MIT) and Chromium, with Chromium's own third-party components.
+  The installer ships Electron's LICENSE and Chromium's LICENSES.chromium.html beside the app.
+
+npm packages used at runtime (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, Unlicense).
+  Among them: openai (Apache-2.0), @anthropic-ai/sdk (MIT), @modelcontextprotocol/sdk (MIT),
+  better-sqlite3 (MIT), ws (MIT), ajv (MIT), dotenv (BSD-2-Clause), react and react-dom (MIT).
+  The full list, with each licence's text, is THIRD_PARTY_LICENSES.txt in the install folder,
+  generated from the exact packages at build time. No Apache-2.0 package used ships a NOTICE
+  file of its own.
+
+SQLite (public domain), compiled into better-sqlite3.
+
+whisper.cpp and ggml (MIT), Copyright (c) 2023-2026 The ggml authors.
+  https://github.com/ggml-org/whisper.cpp
+  The installer ships the whisper-cli binary and the libraries it needs.
+
+DOWNLOADED ON FIRST RUN (never redistributed by this project)
+--------------------------------------------------------------
+
+Each file is fetched from its upstream location and checked against a pinned SHA-256 before
+it is used.
+
+OpenAI Whisper model weights, ggml conversion "base.en" (MIT), Copyright (c) 2022 OpenAI.
+  https://huggingface.co/ggerganov/whisper.cpp
+
+Piper text-to-speech, release 1.2.0 for Windows (MIT), Copyright (c) Michael Hansen.
+  https://github.com/rhasspy/piper
+  That release includes:
+    - espeak-ng, licensed GPL-3.0-or-later. Source: https://github.com/espeak-ng/espeak-ng
+      It runs as part of a separate program (piper.exe) that this app starts; it is not linked
+      into this app, and this app's MIT licence does not apply to it.
+    - piper-phonemize (MIT) and ONNX Runtime (MIT).
+
+Piper voice "en_US-ljspeech-medium". Trained on the LJ Speech dataset, public domain.
+  https://huggingface.co/rhasspy/piper-voices
+  https://keithito.com/LJ-Speech-Dataset/
+
+YOUR OWN CONFIGURATION
+----------------------
+
+If you point the app at a different speech binary or voice (for example the pip package
+piper-tts, which is GPL-3.0-or-later, or another voice), that software is yours to obtain under
+its own licence. Check the voice's model card: several Piper voices are non-commercial
+(CC BY-NC-SA) or research-only.

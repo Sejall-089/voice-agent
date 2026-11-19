@@ -291,7 +291,7 @@ export function isUnknownReferenceRefusal(
 // an issue titled "Bug report" with no description, and reads nothing. Recorded on gpt-5 at its
 // default effort and on gpt-5-mini at low. The plan preview shows the model's own words for each
 // step ("File the bug in Linear"), so nothing on screen says nothing was read; the confirm
-// dialog does say "(no description)", and a person approved exactly this live (SEJ-7, M19).
+// dialog does say "(no description)", and a person approved exactly this live (EX-7, M19).
 //
 // THE RULE — refuse only when ALL FOUR hold (the planner calls this before anything is narrated,
 // asked, admitted or run, on every path: a plan, a one-step plan, a lone call):

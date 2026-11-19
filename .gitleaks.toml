@@ -1,0 +1,13 @@
+# gitleaks configuration (M35). The default rules, plus ONE allowlisted shape: the fake Slack bot
+# tokens the tests use, which are all `xoxb-test-...-SECRET-<digits>`. A real Slack token never
+# contains "-test-" or "SECRET", so this cannot hide one. Nothing else is allowlisted.
+#
+#   gitleaks git .    (history)        gitleaks dir .    (working tree)
+title = "voice-agent"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake Slack tokens in tests/*.test.ts"
+regexes = ['''^xoxb-test-[A-Z-]*SECRET-\d+$''']

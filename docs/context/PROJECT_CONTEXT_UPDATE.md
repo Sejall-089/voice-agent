@@ -10,7 +10,7 @@ Anthropic path still untested live (deferred, not urgent).
 
 Voice input is built and hardened (multiple real bugs found via live testing +
 fixed, each verified by reverting the fix and confirming the test fails red
-first). Latest commit: `7af6594` region, most recent fix `c4857fa`.
+first).
 
 ## What changed since the original context file
 

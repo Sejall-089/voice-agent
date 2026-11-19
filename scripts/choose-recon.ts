@@ -124,7 +124,7 @@ const CASES: Case[] = [
     id: "spatial",
     tree: "notepad",
     target: "the leftmost tab",
-    want: "Stop Scrolling.txt. Unmodified.",
+    want: "Weekend plans.txt. Unmodified.",
     note: "needs the code-computed position, the thing M15 had backwards",
   },
 
