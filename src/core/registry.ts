@@ -1,4 +1,5 @@
 import type { Tool, ToolSchema } from "./types.ts";
+import { notSetUpTool } from "./setup.ts";
 import { summarizeTool } from "./tools/summarize.ts";
 import { rewriteTool } from "./tools/rewrite.ts";
 import { openTargetTool } from "./tools/openTarget.ts";
@@ -122,28 +123,48 @@ export interface RegistryOptions {
   connectors?: readonly Tool[];
   // Optional (defaults to not offered) — whether this run has job records (M23).
   jobs?: boolean;
+  // M35. A feature that is NOT configured, with its fixed "not set up" sentence (core/setup.ts).
+  // Its tools go on the menu as themselves, carrying the sentence, and the planner refuses any
+  // plan naming one before anything runs (core/chain.ts, `checkNotSetUp`). A feature passed as
+  // `true` above is never stubbed, and with this option absent the menu is exactly what it was.
+  // `slack` swaps `sendMessage` for its stub (it was always on the menu, configured or not).
+  notSetUp?: Partial<Record<"gmail" | "notion" | "calendar" | "pointing" | "slack", string>>;
+  // M35. Connector tools whose connector is NOT configured, already stubbed (core/mcp/load.ts).
+  connectorStubs?: readonly Tool[];
 }
 
 // The menu for one app run.
 //
-// When Chrome isn't configured a browser-backed tool is not merely refused — it is never shown
-// to the model at all. A capability the app cannot exercise should not be on the menu it is
-// asked to choose from: that removes a whole class of wrong answers instead of catching them
-// later, and it keeps the miss log honest (a request on a machine without Chrome is a real
-// miss worth seeing, not a tool that "failed").
+// Until M35 an unconfigured capability was never shown to the model at all, to remove a class of
+// wrong answers and keep the miss log honest. M35 keeps the second half of that and changes the
+// first: an unconfigured feature is now shown, as a stub that refuses with a sentence saying what
+// to set up (`notSetUp` above). The refusal is not a miss, so the miss log stays honest; and the
+// generic "I don't have a tool for that" it replaces was untrue. Speech stays unoffered when it
+// is not configured: not speaking is a supported state, not a missing setup.
 export function buildRegistry(options: RegistryOptions): Tool[] {
-  const tools = [...registry];
+  const missing = options.notSetUp ?? {};
+  const stubs = (group: readonly Tool[], sentence: string | undefined): Tool[] =>
+    sentence === undefined ? [] : group.map((tool) => notSetUpTool(tool, sentence));
+  const slack = missing.slack;
+  const tools =
+    slack === undefined
+      ? [...registry]
+      : registry.map((tool) => (tool.name === sendMessageTool.name ? notSetUpTool(tool, slack) : tool));
   if (options.gmail) tools.push(...gmailTools);
+  else tools.push(...stubs(gmailTools, missing.gmail));
   if (options.notion === true) tools.push(...notionTools);
+  else tools.push(...stubs(notionTools, missing.notion));
   if (options.calendar === true) tools.push(...calendarTools);
+  else tools.push(...stubs(calendarTools, missing.calendar));
   if (options.speech === true) tools.push(...speechTools);
   if (options.pointing === true) tools.push(...pointingTools);
+  else tools.push(...stubs(pointingTools, missing.pointing));
   if (options.jobs === true) tools.push(...jobTools);
   // A connector tool is namespaced (`linear__create_issue`), so it cannot share a name with a
   // hand-built one by accident. If one ever did, the HAND-BUILT TOOL WINS and the other is left
   // off: the planner resolves a name with `find`, and which of two same-named tools ran must
-  // never depend on the order they were pushed in.
-  for (const tool of options.connectors ?? []) {
+  // never depend on the order they were pushed in. A real connector tool wins over a stub.
+  for (const tool of [...(options.connectors ?? []), ...(options.connectorStubs ?? [])]) {
     if (!tools.some((existing) => existing.name === tool.name)) tools.push(tool);
   }
   return tools;

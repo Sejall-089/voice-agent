@@ -30,6 +30,11 @@ export const CONFIRM_WAITING =
 export const CHAIN_RUNNING =
   "I'm partway through the last instruction — give me a moment.";
 
+// M35. The bar opened with no voice set up: it is a typed bar, and says so once per opening.
+// Before M35 that was a console line only, so an installed app's hotkey opened a bar that simply
+// never listened, with nothing saying why.
+export const VOICE_NOT_SET_UP = "Type your instruction — voice isn't set up yet.";
+
 export interface InstructionHotkeyShell {
   isConfirmPending(): boolean;
   // A question is open in the bar, waiting for a typed answer (`OSShell.askUser`).
@@ -230,6 +235,8 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
 
       const typed = shell.showInput(); // resolves on Enter/Escape with whatever was typed
       void voice?.begin(); // ...and it is already listening
+      // M35: no voice at all — say so in the bar, after it opened (showInput resets the line).
+      if (voice === null) shell.narrate(VOICE_NOT_SET_UP);
 
       const text = await typed;
       // Nothing typed means you dictated, and Enter was the "stop talking" gesture. If you

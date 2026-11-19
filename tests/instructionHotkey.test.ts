@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   CHAIN_RUNNING,
   CONFIRM_WAITING,
+  VOICE_NOT_SET_UP,
   createOnInstructionHotkey,
 } from "../src/main/instructionHotkey.ts";
 import { Planner } from "../src/core/planner.ts";
@@ -33,6 +34,8 @@ function harness(
     chaining?: boolean;
     // A question is open in the bar, waiting for a typed answer (`shell.askUser`).
     askPending?: boolean;
+    // M35. No voice set up: the session is null, as main.ts passes it with no transcriber.
+    noVoice?: boolean;
   } = {},
 ) {
   const events: string[] = [];
@@ -89,7 +92,7 @@ function harness(
   const onHotkey = createOnInstructionHotkey({
     shell,
     dictation,
-    voice,
+    voice: options.noVoice === true ? null : voice,
     speech,
     chain: { isRunning: () => chaining },
     runInstruction: (instruction: string) => {
@@ -235,6 +238,30 @@ describe("the instruction hotkey otherwise", () => {
     await settle();
 
     expect(events.indexOf("clearPointer")).toBeLessThan(events.indexOf("showInput"));
+  });
+
+  // M35. Before this, an installed app's hotkey opened a bar that never listened, and only the
+  // console said why.
+  it("with no voice set up, says so in the bar after it opens — and still runs what was typed", async () => {
+    const { onHotkey, events } = harness({ noVoice: true, typed: "what time is it" });
+
+    onHotkey();
+    await settle();
+
+    expect(events).toContain(`narrate:${VOICE_NOT_SET_UP}`);
+    expect(events.indexOf(`narrate:${VOICE_NOT_SET_UP}`)).toBeGreaterThan(events.indexOf("showInput"));
+    expect(events).not.toContain("mic");
+    expect(events).toContain("run:what time is it");
+  });
+
+  it("with voice set up, never says it is not (the control)", async () => {
+    const { onHotkey, events } = harness();
+
+    onHotkey();
+    await settle();
+
+    expect(events).toContain("mic");
+    expect(events.some((event) => event.includes(VOICE_NOT_SET_UP))).toBe(false);
   });
 
   it("stays out of the way while dictation is running", async () => {

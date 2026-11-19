@@ -765,6 +765,26 @@ export function checkDroppedSends(
     : { ok: false, reason: DROPPED_SEND };
 }
 
+// A plan naming a feature that is not set up (M35, core/setup.ts). Judged FIRST — before every
+// other pre-flight check, any question, admission, narration, `prepare` or step — because no
+// other answer is useful until the feature exists: "you asked for a send" about a Slack that is
+// not configured would send someone after the wrong problem. The planning call has happened (it
+// is how the app knows which feature was meant); nothing after it does.
+//
+// The reason is each distinct sentence, in plan order, so "file this in Linear and tell Slack"
+// with neither set up names both.
+export function checkNotSetUp(
+  steps: readonly PlannedStep[],
+  tools: readonly Pick<Tool, "name" | "notSetUp">[],
+): PlanCheck {
+  const sentences: string[] = [];
+  for (const step of steps) {
+    const sentence = tools.find((tool) => tool.name === step.tool)?.notSetUp;
+    if (sentence !== undefined && !sentences.includes(sentence)) sentences.push(sentence);
+  }
+  return sentences.length === 0 ? { ok: true } : { ok: false, reason: sentences.join(" ") };
+}
+
 // Kept out of the next planning call's previous turn, like the refusals above.
 export function isDroppedSendRefusal(entry: Pick<ActionLogEntry, "status" | "tool" | "result">): boolean {
   return entry.status === "refused" && entry.tool === null && entry.result === DROPPED_SEND;

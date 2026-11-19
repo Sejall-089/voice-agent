@@ -1,15 +1,20 @@
-import "dotenv/config";
+import "./loadEnv.ts"; // FIRST: `.env`, from source only (M35)
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import {
   app,
   BrowserWindow,
+  dialog,
   globalShortcut,
   ipcMain,
+  safeStorage,
   screen,
   session,
   shell as electronShell,
 } from "electron";
+import { resolveConfig, type Config } from "../core/config.ts";
+import { includeClipboard, readStoredSettings, type SecretBox } from "../core/secrets.ts";
+import { notSetUpSentence, slackConfigured, type Feature } from "../core/setup.ts";
 import { WindowsShell } from "./shell/WindowsShell.ts";
 import {
   BUILT_IN_CATALOG,
@@ -37,7 +42,8 @@ import { createOnInstructionHotkey } from "./instructionHotkey.ts";
 import { ALREADY_RUNNING, claimSingleInstance } from "./singleInstance.ts";
 import { captureContext, Planner } from "../core/planner.ts";
 import { buildRegistry } from "../core/registry.ts";
-import { loadConnectorTools } from "../core/mcp/load.ts";
+import { loadConnectorTools, type LoadedConnectors } from "../core/mcp/load.ts";
+import type { ConnectorDef } from "../core/mcp/types.ts";
 import { bearerHttpTransport } from "../core/mcp/transport.ts";
 import { SdkMcpConnection } from "../core/mcp/SdkConnection.ts";
 import { createLLMClient, modelSettingsFor } from "../core/llm/factory.ts";
@@ -70,7 +76,6 @@ import type {
   CalendarSurface,
   GmailSurface,
   NotionSurface,
-  Tool,
   Transcriber,
 } from "../core/types.ts";
 
@@ -220,6 +225,27 @@ app.whenReady().then(() => {
   const shell = new WindowsShell(commandBar);
   onSecondLaunch = () => shell.narrate(ALREADY_RUNNING);
 
+  // M35. THE CONFIGURATION, decided once, here, before anything reads it: the app's own saved
+  // settings (keys encrypted with safeStorage — Windows DPAPI), with `.env` as the developer
+  // override when running from source (src/main/loadEnv.ts, core/config.ts). Everything below
+  // reads `config`, never process.env. The database is opened first because settings live in it.
+  //
+  // ONE database, three things in it: memory and the action log (SqliteMemory), the job
+  // records, and the app's settings (M23). `createDatabase` also adds the columns M23 gave
+  // `action_log` to a database from before it — guarded, additive, tested in tests/jobStore.test.ts.
+  const db = createDatabase(join(app.getPath("userData"), "memory.db"));
+  const settings = new SqliteSettings(db);
+  const secretBox: SecretBox = {
+    available: () => safeStorage.isEncryptionAvailable(),
+    encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
+    decrypt: (cipher) => safeStorage.decryptString(Buffer.from(cipher, "base64")),
+  };
+  const stored = readStoredSettings(settings, secretBox);
+  for (const name of stored.unreadable) {
+    console.warn(`[main] a saved ${name} could not be decrypted on this PC - enter it again in Settings`);
+  }
+  const { config } = resolveConfig({ packaged: app.isPackaged, env: process.env, stored: stored.values });
+
   // M18. APPS_EXTRA is read HERE, in composition — /core never touches process.env — and
   // handed to the shell as a built catalog. The shell already works without this (its default
   // launcher covers the built-ins), so this call only WIDENS what can be opened.
@@ -229,7 +255,7 @@ app.whenReady().then(() => {
   // precisely so the decision of what to do with them is not buried in a parser. The parsing
   // and every rejection message are tested in tests/appLaunch.test.ts; what is left here is
   // three lines of wiring, which is all that belongs in this file (CLAUDE.md).
-  const extraApps = parseExtraApps(process.env["APPS_EXTRA"]);
+  const extraApps = parseExtraApps(config["APPS_EXTRA"]);
   for (const problem of extraApps.problems) console.log(`[main] ${problem}`);
   if (extraApps.entries.length > 0) {
     console.log(
@@ -272,25 +298,26 @@ app.whenReady().then(() => {
   // (core/llm/modelSettings.ts) — never on the first instruction. Caught HERE and the app exits:
   // left uncaught, the throw was an unhandled rejection inside whenReady and the process stayed
   // alive with no window and no hotkey, which looks like a hang rather than a refusal.
+  //
+  // M35: also SHOWN, in a dialog — an installed app has no console, so a console line alone was
+  // an app that silently never started.
   let llm: ReturnType<typeof createLLMClient>;
   try {
     llm = createLLMClient(
-      undefined,
+      config["LLM_PROVIDER"],
       createUsageLog(priceText, (line) => console.log(`[llm] ${line}`)),
+      config,
     );
   } catch (error) {
-    console.error(`[main] cannot start: ${error instanceof Error ? error.message : String(error)}`);
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`[main] cannot start: ${reason}`);
+    dialog.showErrorBox("Voice Agent can't start", reason);
     app.exit(1);
     return;
   }
-  const modelSettings = modelSettingsFor(process.env["LLM_PROVIDER"]);
+  const modelSettings = modelSettingsFor(config["LLM_PROVIDER"], config);
   if (modelSettings !== null) console.log(`[main] ${describeModelSettings(modelSettings)}`);
-  // ONE database, three things in it: memory and the action log (SqliteMemory), the job
-  // records, and the app's settings (M23). `createDatabase` also adds the columns M23 gave
-  // `action_log` to a database from before it — guarded, additive, tested in tests/jobStore.test.ts.
-  const db = createDatabase(join(app.getPath("userData"), "memory.db"));
   const memory = new SqliteMemory(db);
-  const settings = new SqliteSettings(db);
 
   // M23. Every instruction is a job. The manager is built here, before anything can submit
   // one, and the first thing it does is relabel whatever was still live when the app last
@@ -321,10 +348,10 @@ app.whenReady().then(() => {
   // for. Which mode, and the startup lines, are decided and worded in core/senders/slackMode.ts
   // (tested there); the lines name variables only, never a value. ONE directory serves the bot
   // sender now and, from M22 prompt 4, the planner's checks before a dialog — one cached list.
-  const slackMode = selectSlackMode(process.env);
+  const slackMode = selectSlackMode(config);
   for (const warning of slackMode.warnings) console.warn(`[main] ${slackModeWarningText(warning)}`);
   console.log(
-    `[main] ${slackModeLine(slackMode, (process.env["SLACK_WEBHOOK_URL"]?.trim() ?? "").length > 0)}`,
+    `[main] ${slackModeLine(slackMode, (config["SLACK_WEBHOOK_URL"]?.trim() ?? "").length > 0)}`,
   );
   const slackDirectory =
     slackMode.mode === "bot"
@@ -343,25 +370,25 @@ app.whenReady().then(() => {
         })
       : null;
   const sender = slackBotSender ?? new SlackSender(
-    process.env["SLACK_WEBHOOK_URL"],
-    process.env["SLACK_WEBHOOK_CHANNEL"],
+    config["SLACK_WEBHOOK_URL"],
+    config["SLACK_WEBHOOK_CHANNEL"],
   );
   // Once, at startup: a label that is present but blank was almost certainly an unquoted
   // `#social`, which dotenv read as a comment. The wording and the rule are tested where they
   // live (core/senders/SlackSender.ts); this is only the print.
-  const channelWarning = webhookChannelWarning(process.env["SLACK_WEBHOOK_CHANNEL"]);
+  const channelWarning = webhookChannelWarning(config["SLACK_WEBHOOK_CHANNEL"]);
   if (channelWarning !== null) console.warn(`[main] ${channelWarning}`);
   // M10/M11: browser-backed tools are only on the menu when there is a Chrome to drive. A
   // capability the app cannot exercise is never offered to the model in the first place. Both
   // currently gate on the same CHROME_DEBUG_URL — one debug Chrome, two app surfaces in it.
-  const gmail = createGmail();
-  const notion = createNotion();
+  const gmail = createGmail(config);
+  const notion = createNotion(config);
   // M13: same idea, a different gate — not a browser to drive but a connected Google account.
   // The check is synchronous and offline (is there a refresh token?), so nothing on the network
   // decides what the model is offered.
-  const calendar = createCalendar();
+  const calendar = createCalendar(config);
   // M14: same gate shape again — a capability the app cannot exercise is never offered.
-  const synthesizer = createSynthesizer();
+  const synthesizer = createSynthesizer(config);
   speechEngine = synthesizer;
   // M16. POINTING is now its own opt-in, separate from VISION.
   //
@@ -370,7 +397,7 @@ app.whenReady().then(() => {
   // smaller disclosure, but it is still reading the contents of whatever the user was last
   // looking at, so it keeps a flag of its own rather than inheriting one — the same reasoning
   // that gave vision a flag instead of keying off an API key that was already present.
-  const pointing = process.env["POINTING_ENABLED"] === "1";
+  const pointing = config["POINTING_ENABLED"] === "1";
   // Snapshot taken by the instruction hotkey before the bar takes focus (M16.9); null until
   // then, which the host reads as "whatever is in the foreground".
   let pointTarget: number | null = null;
@@ -427,6 +454,18 @@ app.whenReady().then(() => {
   }
   // Filled in just below, once the menu exists: the namespaced (`app__tool`) names.
   const connectorToolNames = new Set<string>();
+  // M35. Each feature that is not set up stays on the menu with its fixed sentence (core/setup.ts);
+  // the planner refuses a plan naming it before anything runs. A configured feature is unchanged.
+  const notSetUp = (feature: Feature): string => notSetUpSentence(feature, app.isPackaged);
+  const connectorTools = createConnectorTools(
+    createConnectingNotice({
+      attachedTool: () => jobs.attachedTool(),
+      isConnectorTool: (name) => connectorToolNames.has(name),
+      narrate: (line) => shell.narrate(line),
+    }),
+    config,
+    (def) => notSetUp(def.id as Feature),
+  );
   const tools = buildRegistry({
     gmail: gmail !== null,
     notion: notion !== null,
@@ -442,16 +481,20 @@ app.whenReady().then(() => {
     // M23: only when the job that HAS THE BAR is the one on a connector tool. A connection is
     // shared, and its "Connecting…" line is said by the connection, not by a job — so without
     // this a detached job opening Linear would write into the bar the user is typing in.
-    connectors: createConnectorTools(
-      createConnectingNotice({
-        attachedTool: () => jobs.attachedTool(),
-        isConnectorTool: (name) => connectorToolNames.has(name),
-        narrate: (line) => shell.narrate(line),
-      }),
-    ),
+    connectors: connectorTools.tools,
+    connectorStubs: connectorTools.stubs,
     // M23. There are job records to report on, so `jobStatus` is on the menu.
     jobs: true,
+    notSetUp: {
+      ...(gmail === null ? { gmail: notSetUp("gmail") } : {}),
+      ...(notion === null ? { notion: notSetUp("notion") } : {}),
+      ...(calendar === null ? { calendar: notSetUp("calendar") } : {}),
+      ...(pointing ? {} : { pointing: notSetUp("pointing") }),
+      ...(slackConfigured(config) ? {} : { slack: notSetUp("slack") }),
+    },
   });
+  const stubbed = tools.filter((tool) => tool.notSetUp !== undefined).map((tool) => tool.name);
+  if (stubbed.length > 0) console.log(`[main] not set up (on the menu, refused with a setup sentence): ${stubbed.join(", ")}`);
   for (const tool of tools) if (tool.name.includes("__")) connectorToolNames.add(tool.name);
   // The draft being iterated on. One per app run, in memory only — a draft is scratch state,
   // not a fact about the user, so it deliberately never reaches SQLite.
@@ -515,7 +558,8 @@ app.whenReady().then(() => {
     shell,
     log: memory,
     speech: speechStore,
-    capture: () => captureContext(shell, gmailForContext),
+    // M35: the clipboard toggle, read per instruction, so switching it applies at once.
+    capture: () => captureContext(shell, gmailForContext, { includeClipboard: () => includeClipboard(settings) }),
     buildPlanner,
   });
 
@@ -528,7 +572,7 @@ app.whenReady().then(() => {
   // M8: voice is only wired up when it can actually work. No transcriber means the bar
   // never opens the microphone and Enter on an empty bar does nothing — exactly as before
   // voice existed.
-  const transcriber = createTranscriber();
+  const transcriber = createTranscriber(config);
   const voice = transcriber ? new VoiceSession(shell, transcriber) : null;
 
   // M12: dictation needs the same transcriber voice does — no whisper, no dictation either,
@@ -576,7 +620,7 @@ app.whenReady().then(() => {
     detach: startingSomethingElse,
     runInstruction,
   });
-  const hotkey = registerHotkey(shell, onHotkey);
+  const hotkey = registerHotkey(shell, onHotkey, config);
 
   // The dictation hotkey: only registered when dictation can actually work (transcriber +
   // injector both present), mirroring the instruction hotkey's own construction above.
@@ -602,7 +646,7 @@ app.whenReady().then(() => {
         // And a leftover marker is noise on top of the window about to be typed into (M15).
         shell.clearPointer();
         onDictate();
-      })
+      }, config)
     : null;
 
   // Typing, or dismissing the bar, silently discards the recording. Both are "I did not
@@ -738,8 +782,9 @@ app.whenReady().then(() => {
 function registerHotkey(
   shell: WindowsShell,
   onTrigger: () => void,
+  config: Config,
 ): string | null {
-  const configured = process.env["HOTKEY"];
+  const configured = config["HOTKEY"];
   const candidates = configured ? [configured] : HOTKEYS;
 
   for (const combo of candidates) {
@@ -766,8 +811,9 @@ function registerHotkey(
 function registerDictateHotkey(
   shell: WindowsShell,
   onTrigger: () => void,
+  config: Config,
 ): string | null {
-  const configured = process.env["DICTATE_HOTKEY"];
+  const configured = config["DICTATE_HOTKEY"];
   const candidates = configured ? [configured] : DICTATE_HOTKEYS;
 
   for (const combo of candidates) {
@@ -791,9 +837,9 @@ function registerDictateHotkey(
 // Secrets and paths are read HERE, in composition — /core never touches process.env.
 // Missing config is not fatal: the app still runs typed commands, and the first voice
 // attempt explains exactly what to set.
-function createTranscriber(): Transcriber | null {
-  const exePath = process.env["WHISPER_EXE_PATH"];
-  const modelPath = process.env["WHISPER_MODEL_PATH"];
+function createTranscriber(config: Config): Transcriber | null {
+  const exePath = config["WHISPER_EXE_PATH"];
+  const modelPath = config["WHISPER_MODEL_PATH"];
   if (!exePath || !modelPath) {
     console.log(
       "[main] voice disabled - WHISPER_EXE_PATH / WHISPER_MODEL_PATH not set",
@@ -803,7 +849,7 @@ function createTranscriber(): Transcriber | null {
   return new WhisperCppTranscriber({
     exePath,
     modelPath,
-    language: process.env["WHISPER_LANGUAGE"] ?? "en",
+    language: config["WHISPER_LANGUAGE"] ?? "en",
   });
 }
 
@@ -811,23 +857,23 @@ function createTranscriber(): Transcriber | null {
 // missing one disables one capability rather than breaking the app. Unset means the app simply
 // does not speak — no session is built, the `elaborate` tool is never offered, and every
 // `speak` action the planner emits is accepted and discarded.
-function createSynthesizer(): PiperSynthesizer | null {
-  const exePath = process.env["PIPER_EXE_PATH"];
-  const modelPath = process.env["PIPER_MODEL_PATH"];
+function createSynthesizer(config: Config): PiperSynthesizer | null {
+  const exePath = config["PIPER_EXE_PATH"];
+  const modelPath = config["PIPER_MODEL_PATH"];
   if (!exePath || !modelPath) {
     console.log(
       "[main] voice output disabled - PIPER_EXE_PATH / PIPER_MODEL_PATH not set",
     );
     return null;
   }
-  const dataDir = process.env["PIPER_DATA_DIR"];
+  const dataDir = config["PIPER_DATA_DIR"];
   return new PiperSynthesizer({
     exePath,
     modelPath,
     ...(dataDir ? { dataDir } : {}),
     // The archived v1.2.0 build spells the flags differently from the maintained one. Recon's
     // `--help` dump says which this install takes.
-    legacyFlags: process.env["PIPER_LEGACY_FLAGS"] === "1",
+    legacyFlags: config["PIPER_LEGACY_FLAGS"] === "1",
   });
 }
 
@@ -836,8 +882,8 @@ function createSynthesizer(): PiperSynthesizer | null {
 // disables one capability rather than breaking the app. Chrome has to be started with
 // --remote-debugging-port AND a dedicated --user-data-dir (Chrome 136+ refuses the port on the
 // default profile), which is why this is opt-in rather than assumed.
-function createGmail(): GmailSurface | null {
-  const baseUrl = process.env["CHROME_DEBUG_URL"];
+function createGmail(config: Config): GmailSurface | null {
+  const baseUrl = config["CHROME_DEBUG_URL"];
   if (!baseUrl) {
     console.log("[main] Gmail reply tools disabled - CHROME_DEBUG_URL not set");
     return null;
@@ -846,8 +892,8 @@ function createGmail(): GmailSurface | null {
 }
 
 // Same CHROME_DEBUG_URL as Gmail (M11): one debug Chrome, a second app surface in it.
-function createNotion(): NotionSurface | null {
-  const baseUrl = process.env["CHROME_DEBUG_URL"];
+function createNotion(config: Config): NotionSurface | null {
+  const baseUrl = config["CHROME_DEBUG_URL"];
   if (!baseUrl) {
     console.log("[main] Notion tools disabled - CHROME_DEBUG_URL not set");
     return null;
@@ -858,10 +904,10 @@ function createNotion(): NotionSurface | null {
 // M13. All three are read HERE, in composition — /core never touches process.env, and the
 // refresh token is a secret that is never logged (spec §10). Missing credentials disable one
 // capability rather than breaking the app: the tools are simply not on the menu.
-function createCalendar(): CalendarSurface | null {
-  const clientId = process.env["GOOGLE_CLIENT_ID"];
-  const clientSecret = process.env["GOOGLE_CLIENT_SECRET"];
-  const refreshToken = process.env["GOOGLE_REFRESH_TOKEN"];
+function createCalendar(config: Config): CalendarSurface | null {
+  const clientId = config["GOOGLE_CLIENT_ID"];
+  const clientSecret = config["GOOGLE_CLIENT_SECRET"];
+  const refreshToken = config["GOOGLE_REFRESH_TOKEN"];
 
   if (!clientId || !clientSecret || !refreshToken) {
     console.log(
@@ -885,7 +931,11 @@ function createCalendar(): CalendarSurface | null {
 // neither the key nor the Authorization header is ever logged (spec section 10). Everything
 // that decides anything is in core/mcp/ and tested there - since M20 that includes the
 // transport itself (core/mcp/transport.ts). What is left here is the file read (CLAUDE.md).
-function createConnectorTools(onConnecting: (line: string) => void): Tool[] {
+function createConnectorTools(
+  onConnecting: (line: string) => void,
+  config: Config,
+  notSetUp: (def: ConnectorDef) => string,
+): LoadedConnectors {
   let configText: string | null = null;
   try {
     configText = readFileSync(join(app.getAppPath(), "connectors.json"), "utf8");
@@ -895,7 +945,11 @@ function createConnectorTools(onConnecting: (line: string) => void): Tool[] {
 
   const loaded = loadConnectorTools({
     configText,
-    readKey: (keyName) => process.env[keyName],
+    readKey: (keyName) => config[keyName],
+    // M35: the team / owner / repo from Settings (or .env from source) fill connectors.json's
+    // blanks; a listed tool that still cannot be offered comes back as a not-set-up stub.
+    config,
+    notSetUp,
     // Console only. The one thing sent here is a server's text for a failure its connector did
     // not recognise - never a key, and never anything the user is shown or told.
     log: (line) => console.log(`[main] ${line}`),
@@ -912,7 +966,7 @@ function createConnectorTools(onConnecting: (line: string) => void): Tool[] {
   if (loaded.tools.length > 0) {
     console.log(`[main] connector tools: ${loaded.tools.map((tool) => tool.name).join(", ")}`);
   }
-  return loaded.tools;
+  return loaded;
 }
 
 // A couple of starter facts so a live "open my dashboard" / "rewrite in my tone" can be

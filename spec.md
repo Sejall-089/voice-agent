@@ -287,7 +287,7 @@ If a task seems to require anything in the OUT list, stop and flag it.
 | Screen capture (M15)| **`desktopCapturer`** (electron), with `setContentProtection` on our own windows | Measured, not assumed — `scripts/screen-recon.mjs` runs under electron and answers eight questions before any of it was designed around. What it found: `thumbnailSize` is honoured EXACTLY in both directions (asking for the display's native pixel size returns exactly that; asking in DIP returns exactly that); `source.display_id` carries the same identifier as `Display.id`, so the source↔display join is real; one capture of a 1920x1080 display takes ~310ms and is 170 KB as PNG / 115 KB as JPEG(q80); `nativeImage.resize()` to a 1568 long edge costs 14ms and preserves the aspect ratio exactly. **The load-bearing finding is Q3**: `setContentProtection(true)` (Windows' `WDA_EXCLUDEFROMCAPTURE`) excludes one of our own windows from our OWN `desktopCapturer` call — measured at 98.4% of a probe window captured unprotected against 0.0% protected, taking effect on the very next frame with no lag. That is what makes LAZY capture viable: the screenshot is taken inside the `pointAt` handler, while the command bar is sitting open in front of whatever is being asked about, and the bar is simply not in the picture. Without it the fallback was to capture at hotkey-press time into planner-owned scratch state, which would photograph the screen on every instruction including the ones that never look at it. `Graphics.CopyFromScreen` over the existing PowerShell host was the alternative considered; a native addon was not, for the reason this repo has now refused one three times. |
 | ~~Vision model (M15)~~ — **REMOVED at M16.10** | n/a | Grounding no longer uses a vision model at all. M15 sent a downscaled screenshot to Anthropic (or OpenAI) behind a `VisionLocator` interface and took a bounding box back; live testing found it returning the WRONG CONTROL on dense native chrome, so M16 replaced it with UI Automation, which supplies exact rectangles, and the planner's own `LLMClient`, which picks one BY NUMBER. `VISION_ENABLED` / `VISION_PROVIDER` / `VISION_MODEL`, `ModelVisionLocator`, both provider adapters, the frame-size policy and `ScreenSurface.capture()` are all deleted. See §6d and the M15 write-up for the measurements that decided it. |
 | Connectors (M19)   | **MCP**, via the official `@modelcontextprotocol/sdk` (pinned `1.32.1`, the v1 line) over **Streamable HTTP**; **`ajv`** (2020 build) for argument validation | Measured before it was designed around: the SDK's client runs in Electron 33's **main process** (`process.type === "browser"`, Node 20.18) and under Node 24 with identical output, in both its ESM and CJS builds; 91 packages, no native modules, so no third rebuild. The SDK's own `InMemoryTransport.createLinkedPair()` links the real `Client` to a real `Server` in one process, which is what makes every M19 test headless without faking the protocol. **Only the HTTP transport is built**, with the key as a bearer header: Linear's server is hosted, so stdio would mean spawning `npx` on Windows for something nothing needs yet. API key rather than OAuth: Linear accepts either, its OAuth scope is the same coarse `read write`, and a key in `.env` needs no browser flow and no token store. Linear's schemas are JSON Schema **draft 2020-12**, hence Ajv's 2020 build; `ajv` was already present transitively and is declared directly because `core/mcp/adapter.ts` imports it. The SDK also ships server-side packages (express, hono) this app never loads. |
-| Config / secrets   | `.env` (dotenv), never committed         | `LLM_PROVIDER`, `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` (whichever matches), `SLACK_WEBHOOK_URL`, and (M7, optional) `WHISPER_EXE_PATH`, `WHISPER_MODEL_PATH`, `WHISPER_LANGUAGE`, and (M10/M11, optional) `CHROME_DEBUG_URL` — one debug Chrome, both Gmail and Notion tools gate on it, and (M12, optional) `DICTATE_HOTKEY` — dictation itself needs no new secret, only the whisper config it already shares with voice, and (M14, optional) `PIPER_EXE_PATH`, `PIPER_MODEL_PATH` — unset means the app simply does not speak, the same way unset whisper paths mean it does not listen, and (M16, optional) `POINTING_ENABLED`. **`POINTING_ENABLED` is the one gate in this app that is an explicit opt-in rather than inferred configuration**, and the asymmetry is deliberate: every other capability answers "is there a thing to talk to?" from a value set for no other purpose (a debug Chrome URL, a refresh token, a piper binary path), but the credential vision would otherwise key off — `ANTHROPIC_API_KEY` — is usually already there because the planner is using it. Reading its presence as permission would silently turn "I configured an LLM" into "I consented to the app reading my windows", which are not the same decision. Unset means the tool is never on the menu, no reader process is started, and no window is ever read. (Through M15 this gate was `VISION_ENABLED` and authorised a screenshot; M16 replaced the grounding, so nothing is captured any more.) |
+| Config / secrets   | **M35: the app's own settings** (keys encrypted with Electron `safeStorage`) **in the installed app; `.env` (dotenv), never committed, from source only**, as a per-key override (`core/config.ts`, `src/main/loadEnv.ts`). Everything below names the variables, which are also the settings' keys. | `LLM_PROVIDER`, `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` (whichever matches), `SLACK_WEBHOOK_URL`, and (M7, optional) `WHISPER_EXE_PATH`, `WHISPER_MODEL_PATH`, `WHISPER_LANGUAGE`, and (M10/M11, optional) `CHROME_DEBUG_URL` — one debug Chrome, both Gmail and Notion tools gate on it, and (M12, optional) `DICTATE_HOTKEY` — dictation itself needs no new secret, only the whisper config it already shares with voice, and (M14, optional) `PIPER_EXE_PATH`, `PIPER_MODEL_PATH` — unset means the app simply does not speak, the same way unset whisper paths mean it does not listen, and (M16, optional) `POINTING_ENABLED`. **`POINTING_ENABLED` is the one gate in this app that is an explicit opt-in rather than inferred configuration**, and the asymmetry is deliberate: every other capability answers "is there a thing to talk to?" from a value set for no other purpose (a debug Chrome URL, a refresh token, a piper binary path), but the credential vision would otherwise key off — `ANTHROPIC_API_KEY` — is usually already there because the planner is using it. Reading its presence as permission would silently turn "I configured an LLM" into "I consented to the app reading my windows", which are not the same decision. Unset means the tool is never on the menu, no reader process is started, and no window is ever read. (Through M15 this gate was `VISION_ENABLED` and authorised a screenshot; M16 replaced the grounding, so nothing is captured any more.) |
 
 Target OS for v0: **Windows**. Everything OS-specific lives behind the `OSShell`
 interface (§4) so a Mac/Linux shell can be added later without touching the core.
@@ -431,7 +431,10 @@ gate, `tests/eval/realModel.ts` (test infrastructure; nothing under `src/` impor
 ## 3e. Model and reasoning effort per kind of call (added 2026-10-15)
 
 Selectable in `.env`, **with today's values as the defaults** — nothing changes unless a
-variable is set (`core/llm/modelSettings.ts`):
+variable is set (`core/llm/modelSettings.ts`). **M35 adds release defaults one layer up**
+(`core/config.ts`, `OPENAI_DEFAULTS`): with the openai provider and a variable unset, the app
+resolves it to `gpt-5-mini` / `low` before `modelSettings.ts` ever sees it. The table below is
+`modelSettings.ts`'s own default, still what a client built directly (a test, a script) gets:
 
 | Variable | Applies to | Default |
 |---|---|---|
@@ -459,6 +462,11 @@ variable is set (`core/llm/modelSettings.ts`):
   positives, "pause", and one plan written out as text). Every miss was loud — nothing ran —
   and none dropped a step or changed an argument silently. Choosing a setting is the user's call.
 - **Decision (cost), as of 2026-10-15: planning on `gpt-5-mini` at `low`, tasks on `gpt-5` at `low`, in the user's `.env`; rollback by deleting those `.env` lines.**
+- **Release defaults (M35, approved 2026-11-19): `gpt-5-mini` at `low` for planning AND tasks**,
+  in `core/config.ts`, for everyone with the openai provider and nothing set. The task default is
+  provisional until M35's C4 side-by-side (mini vs gpt-5 on compose cases), which the author reads
+  to decide it. A `.env` (from source) or a saved setting overrides either. Visible to the author:
+  with no `LLM_TASK_MODEL` in `.env`, her task calls moved from gpt-5 to gpt-5-mini.
 ---
 
 ## 4. The OSShell interface (the portability contract)
@@ -6562,6 +6570,53 @@ Post-v0:
       - Spotify dropped from `.env.example` (nothing reads it since M18).
       - LICENSE (MIT), NOTICE, SECURITY.md, PRIVACY.md, `docs/post-release-ideas.md`, and the
         checklist with its C and H sections written up front.
+
+      **B2a — the config layer and two gates (no UI).** Plan approved 2026-11-19 (Plan Mode).
+      - **One config source** (`core/config.ts`, pure). Installed: the app's own settings, then
+        the release defaults; `.env` is never read (`src/main/loadEnv.ts` loads it only when not
+        packaged, as the FIRST import so `INPUT_HOST_DEBUG` still works). From source: a
+        non-blank `.env` value wins per key, then settings, then defaults; a blank line never
+        masks a saved value but still passes through when nothing else sets the key (the M21/M22
+        "present but blank" warnings). `main.ts` reads `config`, never `process.env`. The
+        factory takes the key from the config it is given, `?? ""`, so an installed app never
+        falls back to a key in the Windows environment.
+      - **Keys at rest** (`core/secrets.ts`): the existing `settings` table, `secret.<NAME>` =
+        safeStorage (DPAPI) ciphertext. No plaintext fallback: with encryption unavailable a save
+        is refused. A key that will not decrypt reads as unset, named at startup.
+        `settingsView` is everything the renderer may see: a secret is `{ set, source }`.
+      - **New optional settings** `LINEAR_TEAM`, `GITHUB_OWNER`, `GITHUB_REPO` fill
+        `connectors.json`'s committed-blank `defaultTeam` / `owner` / `repo`.
+      - **"Not set up"** (`core/setup.ts`). An unconfigured Gmail, Notion, Calendar, Pointing,
+        Slack, Linear or GitHub stays on the menu AS ITSELF (same name, description, schema;
+        `prepare` dropped), carrying one fixed sentence. `checkNotSetUp` (core/chain.ts) runs
+        first in `dispose` (lone calls, right after the registry lookup) and in `runChain` (right
+        after `validatePlan`), refusing through the existing `refuseLone` / `refusePlan`: status
+        `refused`, never `logMiss`. Those two call sites are the only planner change; no prompt
+        text changed. With every feature configured the menu is the same objects as before.
+        Speech is not stubbed (not speaking is a supported state). Calendar's sentence says
+        "installed app: from source only".
+      - **Voice off:** the bar says "Type your instruction — voice isn't set up yet." once per
+        opening (`instructionHotkey.ts`); dictation stays unregistered.
+      - **The clipboard toggle** (Sejal's addition): `privacy.includeClipboard`, default on.
+        `captureContext` — the one capture point — drops `selectedText` when it is off, asked per
+        instruction (applies at once). No other planner or prompt change.
+      - Missing-key wording points at Settings; a startup failure is also shown in a dialog.
+      - **Tests:** `config` (12), `secrets` (11), `notSetUp` (22), `clipboardToggle` (5, against
+        the REAL `OpenAILLMClient` with the SDK mocked: the clipboard's text is in no request when
+        off, and is when on), `instructionHotkey` +2, `modelSettings` +1. Re-justified: 7
+        `modelSettings` tests now pass the key in the env they hand the factory (the rule
+        changed); 2 `jobs.hotkey` presses run with `voice: null` and now end with the voice line.
+        3618 passed, 96 skipped.
+      - **Mutations** (Edit, reverted with Edit): gate removed from `dispose` (2 failed), from
+        `runChain` (2), stub description changed (2), toggle ignored (3), env read when packaged
+        (1), plaintext fallback (1), factory falling back to `process.env` (1), voice line
+        dropped (3). **One survived**: the env-wins check in the settings loop applied when
+        packaged — an installed app with the same variable in the Windows environment dropped the
+        saved key. `config.test.ts` gained the case; it now fails under that mutation.
+      - **Dev run** (the author's `.env`, no model call): planning and tasks `gpt-5-mini`/low;
+        Slack bot mode, pointing, dictation and hotkeys as before; Linear create and all GitHub
+        tools "not set up" until `LINEAR_TEAM` / `GITHUB_OWNER` / `GITHUB_REPO` are set (B1
+        blanked `connectors.json`).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

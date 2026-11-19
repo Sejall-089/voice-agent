@@ -65,7 +65,9 @@ export class AnthropicLLMClient implements LLMClient {
 
   private getClient(): Anthropic {
     if (!this.apiKey) {
-      throw new Error("ANTHROPIC_API_KEY is missing — add it to your .env file.");
+      throw new Error(
+        "No Anthropic API key is set — ANTHROPIC_API_KEY in .env (Anthropic is available when running from source).",
+      );
     }
     if (!this.client) {
       this.client = new Anthropic({ apiKey: this.apiKey });

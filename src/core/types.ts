@@ -864,6 +864,11 @@ export interface Tool extends ToolSchema {
   // jobs, never listed as a job, never counted in its own answer. `jobStatus` is the one.
   statusOnly?: boolean;
   handler: ToolHandler;
+  // M35. Set when this tool's feature is not configured: the one fixed sentence that says what to
+  // set up. The tool stays on the menu as itself (core/setup.ts), and the planner refuses any plan
+  // naming it with this sentence before anything else happens (core/chain.ts, `checkNotSetUp`).
+  // Absent on every configured tool.
+  notSetUp?: string;
   // Whether the planner should run this tool's args through memory's reference resolution.
   // Defaults to true. Memory-WRITING tools set this false: their args are literals to store
   // ("the team" is the subject to write, not a reference to look up), so resolving them would

@@ -4,6 +4,7 @@ import {
   CHAIN_RUNNING,
   CONFIRM_WAITING,
   createOnInstructionHotkey,
+  VOICE_NOT_SET_UP,
 } from "../src/main/instructionHotkey.ts";
 import type { Tool } from "../src/core/types.ts";
 import { deferred, jobWorld, plan, settle, tool } from "./jobWorld.ts";
@@ -66,6 +67,7 @@ function hotkey(w: World) {
       snapshotPointTarget: () => Promise.resolve(),
     },
     dictation: null,
+    // No voice: since M35 the opened bar says so (`VOICE_NOT_SET_UP`), last in each event list.
     voice: null,
     speech: { speak: (text) => events.push(`speak:${text}`), stop: () => events.push("bargeIn") },
     chain: { isRunning: () => w.manager.attachedBlocks() },
@@ -90,7 +92,7 @@ describe("the instruction hotkey and running jobs", () => {
     const { events, press } = hotkey(w);
     press();
     await settle();
-    expect(events).toEqual(["detach", "bargeIn", "clearPointer", "showInput"]);
+    expect(events).toEqual(["detach", "bargeIn", "clearPointer", "showInput", `narrate:${VOICE_NOT_SET_UP}`]);
 
     hold.resolve();
     await first;
@@ -111,7 +113,7 @@ describe("the instruction hotkey and running jobs", () => {
     const { events, press } = hotkey(w);
     press();
     await settle();
-    expect(events).toEqual(["detach", "bargeIn", "clearPointer", "showInput"]);
+    expect(events).toEqual(["detach", "bargeIn", "clearPointer", "showInput", `narrate:${VOICE_NOT_SET_UP}`]);
     expect(w.manager.get("job1")).toMatchObject({ attached: false, background: true, state: "running" });
 
     hold.resolve();

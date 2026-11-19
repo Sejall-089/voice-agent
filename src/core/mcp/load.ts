@@ -1,8 +1,11 @@
+import { withConnectorSettings, type Config } from "../config.ts";
+import { notSetUpTool } from "../setup.ts";
 import type { Tool } from "../types.ts";
 import { buildConnectorTools } from "./adapter.ts";
 import { parseConnectorsConfig, selectConnectors } from "./config.ts";
 import { githubConnector } from "./connectors/github.ts";
 import { linearConnector } from "./connectors/linear.ts";
+import { UnavailableConnection } from "./SdkConnection.ts";
 import type { ConnectorDef, McpConnection } from "./types.ts";
 
 // Every connector this build knows how to talk to. THE LIST IS THE CLOSED WORLD: a connector
@@ -25,10 +28,22 @@ export interface LoadOptions {
   // from `notes` below, which are startup lines. Omitted → those lines are dropped.
   log?: (line: string) => void;
   definitions?: readonly ConnectorDef[];
+  // M35. The app's config (core/config.ts): a non-blank LINEAR_TEAM / GITHUB_OWNER / GITHUB_REPO
+  // fills connectors.json's per-user settings, which the committed file leaves blank. Omitted →
+  // the file's settings as they are.
+  config?: Config;
+  // M35. The "not set up" sentence for a connector (core/setup.ts). When given, every tool
+  // connectors.json lists for an ENABLED connector that cannot be offered — no key, or a setting
+  // it requires is blank — is returned as a stub in `stubs`. Omitted → no stubs, as before M35.
+  notSetUp?: (def: ConnectorDef) => string;
 }
 
 export interface LoadedConnectors {
   tools: Tool[];
+  // M35. Listed tools that could not be offered, each carrying its connector's sentence. Same
+  // name, description and schema as the real tool, built by the same adapter. Empty unless
+  // `notSetUp` was given.
+  stubs: Tool[];
   // Lines for main.ts to log: what was switched off and why, and what was ignored. Never
   // contains a key — only the NAME of the variable one was expected in.
   notes: string[];
@@ -42,11 +57,12 @@ export function loadConnectorTools(options: LoadOptions): LoadedConnectors {
   const hasKey = (keyName: string): boolean =>
     (options.readKey(keyName) ?? "").trim().length > 0;
 
-  const { selected, notes } = selectConnectors(
-    parseConnectorsConfig(options.configText),
-    definitions,
-    hasKey,
-  );
+  const parsed = parseConnectorsConfig(options.configText);
+  const config =
+    options.config === undefined
+      ? parsed
+      : { ...parsed, connectors: withConnectorSettings(parsed.connectors, options.config) };
+  const { selected, notes } = selectConnectors(config, definitions, hasKey);
 
   const tools: Tool[] = [];
   for (const entry of selected) {
@@ -61,5 +77,25 @@ export function loadConnectorTools(options: LoadOptions): LoadedConnectors {
       tools.push(tool);
     }
   }
-  return { tools, notes };
+
+  const stubs: Tool[] = [];
+  if (options.notSetUp !== undefined) {
+    for (const def of definitions) {
+      const entry = config.connectors[def.id];
+      if (entry === undefined || !entry.enabled) continue; // switched off: not a missing setup
+      const listed = def.tools.filter(
+        (tool) => entry.tools.includes(tool.name) && !tools.some((t) => t.name === `${def.id}__${tool.name}`),
+      );
+      if (listed.length === 0) continue;
+      const sentence = options.notSetUp(def);
+      // The SAME adapter builds them, over a connection that can only refuse, so a stub reads to
+      // the model exactly as the real tool would once the connector is set up.
+      const built = buildConnectorTools(
+        { def, tools: listed, settings: entry.settings },
+        new UnavailableConnection(def.label),
+      );
+      for (const tool of built) stubs.push(notSetUpTool(tool, sentence));
+    }
+  }
+  return { tools, stubs, notes };
 }

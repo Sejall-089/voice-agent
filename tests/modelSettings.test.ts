@@ -64,6 +64,10 @@ const ANTHROPIC_ANSWER = {
 
 const TASK_PURPOSES: LLMPurpose[] = ["summarize", "rewrite", "format", "compose", "compose-note", "point", "complete"];
 
+// M35: the factory takes the key from the env it is GIVEN (core/llm/factory.ts) — in the app
+// that is the resolved config, and process.env holds no key. Every env below carries one.
+const KEYS = { OPENAI_API_KEY: "sk-test", ANTHROPIC_API_KEY: "sk-ant-test" };
+
 beforeEach(() => {
   openaiCreate.mockReset().mockResolvedValue(OPENAI_ANSWER);
   anthropicCreate.mockReset().mockResolvedValue(ANTHROPIC_ANSWER);
@@ -89,7 +93,7 @@ const openaiFields = (): Record<string, unknown>[] =>
 
 describe("with nothing set, every request is what it was", () => {
   it("OpenAI: gpt-5, no effort field at all, caps 8192 and 4096", async () => {
-    const client = createLLMClient("openai", undefined, {});
+    const client = createLLMClient("openai", undefined, { ...KEYS });
     await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.chooseTool("x", CONTEXT, TOOLS, null, "retry");
     for (const purpose of TASK_PURPOSES) await client.complete("s", "u", purpose);
@@ -109,6 +113,7 @@ describe("with nothing set, every request is what it was", () => {
 
   it("blank values in .env are 'not set', not an error", async () => {
     const client = createLLMClient("openai", undefined, {
+      ...KEYS,
       LLM_PLANNING_MODEL: "",
       LLM_PLANNING_REASONING_EFFORT: "  ",
       LLM_TASK_MODEL: "",
@@ -123,13 +128,28 @@ describe("with nothing set, every request is what it was", () => {
   });
 
   it("Anthropic: claude-sonnet-4-6, caps 8192 and 4096", async () => {
-    const client = createLLMClient("anthropic", undefined, {});
+    const client = createLLMClient("anthropic", undefined, { ...KEYS });
     await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.complete("s", "u", "summarize");
     expect(anthropicCreate.mock.calls.map((call) => [call[0].model, call[0].max_tokens])).toEqual([
       ["claude-sonnet-4-6", 8192],
       ["claude-sonnet-4-6", 4096],
     ]);
+  });
+
+  // M35. process.env HAS a key here (beforeEach stubs one), and the env handed in does not. The
+  // factory must not fall back to process.env: in the installed app that would quietly use a key
+  // from the Windows environment that the app's own settings never named. Under the pre-M35
+  // factory (which passed `undefined`, triggering the clients' process.env default) this call
+  // succeeded — so this case can tell the two apart.
+  it("takes the key ONLY from the env it is given, never from process.env (M35)", async () => {
+    expect(process.env["OPENAI_API_KEY"]).toBe("sk-test"); // the precondition
+    const openai = createLLMClient("openai", undefined, {});
+    await expect(openai.chooseTool("x", CONTEXT, TOOLS, null)).rejects.toThrow(/No OpenAI API key is set/);
+    const anthropic = createLLMClient("anthropic", undefined, {});
+    await expect(anthropic.chooseTool("x", CONTEXT, TOOLS, null)).rejects.toThrow(/No Anthropic API key is set/);
+    expect(openaiCreate).not.toHaveBeenCalled();
+    expect(anthropicCreate).not.toHaveBeenCalled();
   });
 
   it("a client built with no settings at all behaves the same (tests and scripts that build one directly)", async () => {
@@ -145,6 +165,7 @@ describe("with nothing set, every request is what it was", () => {
 describe("an override reaches its own calls and no others", () => {
   it("planning settings change planning and the retry — and no complete() call", async () => {
     const client = createLLMClient("openai", undefined, {
+      ...KEYS,
       LLM_PLANNING_MODEL: "gpt-5-mini",
       LLM_PLANNING_REASONING_EFFORT: "minimal",
     });
@@ -161,6 +182,7 @@ describe("an override reaches its own calls and no others", () => {
 
   it("task settings change every complete() purpose — and no chooseTool call", async () => {
     const client = createLLMClient("openai", undefined, {
+      ...KEYS,
       LLM_TASK_MODEL: "gpt-5-mini",
       LLM_TASK_REASONING_EFFORT: "low",
     });
@@ -177,6 +199,7 @@ describe("an override reaches its own calls and no others", () => {
 
   it("an effort alone keeps the model, and a model alone sends no effort", async () => {
     const client = createLLMClient("openai", undefined, {
+      ...KEYS,
       LLM_PLANNING_REASONING_EFFORT: "low",
       LLM_TASK_MODEL: "gpt-5-mini",
     });
@@ -191,6 +214,7 @@ describe("an override reaches its own calls and no others", () => {
   it("the usage log names the model that actually answered", async () => {
     const seen: string[] = [];
     const client = createLLMClient("openai", (usage) => seen.push(`${usage.purpose} ${usage.model}`), {
+      ...KEYS,
       LLM_PLANNING_MODEL: "gpt-5-mini",
     });
     await client.chooseTool("x", CONTEXT, TOOLS, null);

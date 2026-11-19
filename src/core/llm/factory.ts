@@ -18,11 +18,15 @@ export function createLLMClient(
   onUsage?: UsageSink,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): LLMClient {
+  // The key comes from `env` too (M35): in the installed app that is the resolved config
+  // (core/config.ts). `?? ""`, NOT the bare value: `undefined` would trigger the clients'
+  // `process.env` default and quietly pick up a key from the Windows environment that the
+  // installed app's settings never named. "" reads as "no key" and says so.
   if (provider === "anthropic") {
-    return new AnthropicLLMClient(undefined, onUsage, readModelSettings("anthropic", env));
+    return new AnthropicLLMClient(env["ANTHROPIC_API_KEY"] ?? "", onUsage, readModelSettings("anthropic", env));
   }
   if (provider === "openai") {
-    return new OpenAILLMClient(undefined, onUsage, readModelSettings("openai", env));
+    return new OpenAILLMClient(env["OPENAI_API_KEY"] ?? "", onUsage, readModelSettings("openai", env));
   }
 
   throw new Error(

@@ -649,12 +649,22 @@ check, same memory resolution, same confirm gate. Nothing ever runs without your
 
 **`.env` keys**
 
+**`.env` is read only when running from source (M35).** The installed app reads its own Settings
+(keys encrypted with Windows' per-user protection) and never a `.env`. From source, a non-blank
+`.env` value overrides the same setting, key by key; a blank line never masks a saved one.
+
+An optional feature that is **not set up** stays on the menu, and asking for it gets one fixed
+sentence saying what to set up ("Slack isn't set up yet. Open Settings… and add a Slack bot token
+or a webhook."). That happens before any further model call or dialog, and a chain naming it runs
+no step. Before M35 such a request got "I don't have a tool for that", and a send with no Slack
+failed only after you pressed Send.
+
 | Key | Needed for |
 |---|---|
-| `LLM_PROVIDER` | Which client `createLLMClient()` builds — `anthropic` or `openai`. Required; an unset or unrecognized value fails loudly at startup rather than guessing. |
+| `LLM_PROVIDER` | Which client `createLLMClient()` builds — `anthropic` or `openai`. Unset means `openai` (M35); an unrecognized value stops the app at startup with a dialog naming it. Anthropic is from-source only. |
 | `ANTHROPIC_API_KEY` | Only if `LLM_PROVIDER=anthropic` |
 | `OPENAI_API_KEY` | Only if `LLM_PROVIDER=openai` |
-| `LLM_PLANNING_MODEL` · `LLM_PLANNING_REASONING_EFFORT` | Optional. The model and reasoning effort for **planning** — choosing the tool or plan, and the one retry. Blank: the provider's default model (`gpt-5`) with no effort sent, exactly as before. Models: `gpt-5`, `gpt-5-mini` (openai), `claude-sonnet-4-6` (anthropic); efforts `minimal`, `low`, `medium`, `high` (openai only). An unknown value stops the app at startup, naming the variable. See spec.md §3e. |
+| `LLM_PLANNING_MODEL` · `LLM_PLANNING_REASONING_EFFORT` | Optional. The model and reasoning effort for **planning** — choosing the tool or plan, and the one retry. Blank, with openai: **`gpt-5-mini` at `low`** (the M35 release default, for planning and tasks alike; the task default is provisional until M35's C4 comparison). Set `LLM_TASK_MODEL=gpt-5` to keep tasks on gpt-5. Models: `gpt-5`, `gpt-5-mini` (openai), `claude-sonnet-4-6` (anthropic); efforts `minimal`, `low`, `medium`, `high` (openai only). An unknown value stops the app at startup, naming the variable. See spec.md §3e. |
 | `LLM_TASK_MODEL` · `LLM_TASK_REASONING_EFFORT` | Optional. The same, for every call **inside** a tool — summarize, rewrite, the Slack formatter, email and Notion composing, `pointAt`'s chooser. The output caps do not change with either. The console prints `[main] models: …` at startup with what is in effect. |
 | `SLACK_BOT_TOKEN` | Optional (M22). A Slack **bot token**, written with quotes: `SLACK_BOT_TOKEN="xoxb-…"`. When set, messages go to **the channel you name** (bot mode) and the webhook below is ignored. See "Setting up Slack" below. A **secret**: never logged, never in an error. |
 | `SLACK_WEBHOOK_URL` | Task 5 (`sendMessage`) in **webhook mode** — when `SLACK_BOT_TOKEN` is not set |
@@ -664,8 +674,10 @@ check, same memory resolution, same confirm gate. Nothing ever runs without your
 | `DICTATE_HOTKEY` | Optional. Pins the **dictation** combo (M12) — separate from `HOTKEY` above. Needs `WHISPER_*` set too, or there's no transcriber to dictate with. |
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GOOGLE_REFRESH_TOKEN` | Tasks 12-14 (M13). All three, or the calendar tools aren't offered at all. The refresh token comes from `npm run calendar:connect` — it's a **secret**, and the app never logs it or puts it in an error. |
 | `CHROME_DEBUG_URL` | Tasks 8-11 (the Gmail reply tools **and** the Notion tool — one debug Chrome, both). Optional — leave it blank and none of those four tools are ever offered at all. |
-| `LINEAR_API_KEY` | Optional (M19). The Linear connector's key; blank, and the Linear tools are never offered. A **secret**. See "Setting up Linear". |
-| `GITHUB_TOKEN` | Optional (M20). A fine-grained token with **Issues: Read and write** on one repository, named in `connectors.json`; blank, and the GitHub tools are never offered. A **secret**. See "Setting up GitHub". |
+| `LINEAR_API_KEY` | Optional (M19). The Linear connector's key; blank, and the Linear tools say they are not set up. A **secret**. See "Setting up Linear". |
+| `GITHUB_TOKEN` | Optional (M20). A fine-grained token with **Issues: Read and write** on one repository, named by `GITHUB_OWNER` / `GITHUB_REPO`; blank, and the GitHub tools say they are not set up. A **secret**. See "Setting up GitHub". |
+| `LINEAR_TEAM` | Optional (M35). The Linear team new issues go to. Fills `connectors.json`'s `defaultTeam`, which is committed blank; without it `linear__create_issue` says it is not set up. |
+| `GITHUB_OWNER` · `GITHUB_REPO` | Optional (M35). The one repository the GitHub tools may touch. Fill `connectors.json`'s `owner` / `repo`, which are committed blank. |
 
 **Two things about `.env` that cost a debugging session (M21):**
 
@@ -985,27 +997,21 @@ On startup you'll see one of:
    ```
    LINEAR_API_KEY=lin_api_…
    ```
-3. Open `connectors.json` in the repo root and set `defaultTeam` to the **exact name** of the
-   Linear team new issues should go to. The model doesn't choose the team — it has no way to
+3. Set `LINEAR_TEAM` to the **exact name** of the Linear team new issues should go to (in
+   `.env` from source, or in Settings). The model doesn't choose the team — it has no way to
    know what teams you have — so this is where it comes from, and the confirm dialog names it.
-   ```json
-   {
-     "connectors": {
-       "linear": {
-         "enabled": true,
-         "tools": ["create_issue", "search_issues", "get_issue"],
-         "settings": { "defaultTeam": "Engineering" }
-       }
-     }
-   }
    ```
-   Remove a name from `tools` to switch that tool off; set `enabled` to `false` to switch
-   Linear off entirely. The file holds no secrets and is committed.
+   LINEAR_TEAM=Engineering
+   ```
+   It fills `defaultTeam` in `connectors.json` (repo root), which is committed blank (M35). That
+   file decides which tools exist: remove a name from `tools` to switch that tool off, or set
+   `enabled` to `false` to switch Linear off entirely. It holds no secrets.
 4. Restart. You should see:
    ```
    [main] connector tools: linear__create_issue, linear__search_issues, linear__get_issue
    ```
-   or, with no key, `[main] Linear tools disabled - LINEAR_API_KEY not set`.
+   or, with no key, `[main] Linear tools disabled - LINEAR_API_KEY not set`, and the tools stay on
+   the menu saying Linear isn't set up (M35).
 
 ### Setting up GitHub (optional, M20)
 
@@ -1017,8 +1023,9 @@ On startup you'll see one of:
    ```
    GITHUB_TOKEN=github_pat_…
    ```
-3. In `connectors.json`, name that repository. This is the only repository the app will read
-   from or create in:
+3. Name that repository with `GITHUB_OWNER` and `GITHUB_REPO` (in `.env` from source, or in
+   Settings). This is the only repository the app will read from or create in. They fill
+   `owner` / `repo` in `connectors.json`, which is committed blank (M35); the file's shape is:
    ```json
    "github": {
      "enabled": true,

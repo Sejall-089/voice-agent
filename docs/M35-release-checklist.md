@@ -13,8 +13,9 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 
 | Item | State | Note |
 |---|---|---|
-| B1 repo hygiene | built, awaiting diff approval | CSP recon 15/15; mutations recorded in spec.md §9 M35 |
-| B2 settings and config | not started | Plan Mode first |
+| B1 repo hygiene | committed | CSP recon 15/15; mutations recorded in spec.md §9 M35 |
+| B2a config layer, "not set up" gate, clipboard toggle | built, awaiting diff approval | 3618 passed; 8 mutations, 1 survivor turned into a test |
+| B2b settings window | not started | plan approved |
 | B3 Chrome helper | not started | |
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
 | B5 data and logs | not started | |

@@ -24,6 +24,7 @@ import {
   canonicalToolName,
   channelKnowledge,
   checkDroppedSends,
+  checkNotSetUp,
   checkUnaskedSteps,
   checkUnfilledBlanks,
   checkUnreadContent,
@@ -143,15 +144,24 @@ export interface Captured {
 // The Gmail check is concurrent and deadlined, because this precedes every planning call and
 // must not be able to slow one down or fail it: a check that is slow, broken or unconfigured
 // contributes nothing, and the context is then exactly what the shell captured.
+//
+// M35: THE CLIPBOARD TOGGLE ("Include clipboard text in requests", core/secrets.ts). When it is
+// off, the clipboard's text is dropped HERE, at the one place every instruction's context is
+// taken, so nothing downstream — the planning prompt, `prepare`, any tool, a later step — ever
+// holds it. Asked per instruction, so switching it takes effect at once. Omitted → included, as
+// before M35 (the `Planner.run` fallback below and every test that does not ask).
 export async function captureContext(
   shell: Pick<OSShell, "getContext">,
   gmail: Pick<GmailSurface, "hasOpenEmail">,
+  options: { includeClipboard?: () => boolean } = {},
 ): Promise<Captured> {
   const asked = Date.now();
-  const [captured, hint] = await Promise.all([
+  const [shellContext, hint] = await Promise.all([
     shell.getContext(),
     emailOpenHint(gmail).then((open) => ({ open, ms: Date.now() - asked })),
   ]);
+  const include = options.includeClipboard?.() ?? true;
+  const captured = include ? shellContext : { ...shellContext, selectedText: null };
   return {
     context: hint.open ? { ...captured, emailOpen: true } : captured,
     // What the model was told, for the console (M19). A live run filed the clipboard as the bug
@@ -407,11 +417,16 @@ export class Planner {
       return { ...(await this.refuse(instruction)), proposed: { tool: choice.name } };
     }
 
+    // A feature that is not set up (M35, core/chain.ts `checkNotSetUp`). First, before every other
+    // check below and before anything is asked, prepared or run.
+    const lone = [{ tool: name, arguments: choice.input, describe: "" }];
+    const setUp = checkNotSetUp(lone, this.registry);
+    if (!setUp.ok) return await this.refuseLone(instruction, choice.name, setUp.reason);
+
     // A lone create carrying only a made-up title when the user pointed at something (core/
     // chain.ts, `checkUnreadContent`), or any lone call with a blank nothing fills
     // (`checkUnfilledBlanks`, M28). Before anything is asked or admitted — and after the
     // multi-call retry above, so they judge whichever answer came back.
-    const lone = [{ tool: name, arguments: choice.input, describe: "" }];
     const blanks = checkUnfilledBlanks(instruction, context, lone);
     if (!blanks.ok) return await this.refuseLone(instruction, choice.name, blanks.reason);
     const unread = checkUnreadContent(instruction, context, lone, this.registry);
@@ -786,6 +801,13 @@ export class Planner {
     const check = validatePlan(steps, toToolSchemas(this.registry));
     if (!check.ok) {
       return await this.refusePlan(instruction, proposed, check.reason);
+    }
+
+    // A feature that is not set up (M35, core/chain.ts `checkNotSetUp`). Right after validation
+    // and before every other check: no step of this plan runs.
+    const setUp = checkNotSetUp(steps, this.registry);
+    if (!setUp.ok) {
+      return await this.refusePlan(instruction, proposed, setUp.reason);
     }
 
     // A blank the model wrote that nothing will fill — "{selected_text}" (core/chain.ts,

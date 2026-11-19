@@ -87,7 +87,9 @@ export class OpenAILLMClient implements LLMClient {
 
   private getClient(): OpenAI {
     if (!this.apiKey) {
-      throw new Error("OPENAI_API_KEY is missing — add it to your .env file.");
+      throw new Error(
+        "No OpenAI API key is set — add it in Settings (or OPENAI_API_KEY in .env when running from source).",
+      );
     }
     if (!this.client) {
       this.client = new OpenAI({ apiKey: this.apiKey });
