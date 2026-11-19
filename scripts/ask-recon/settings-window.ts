@@ -104,6 +104,7 @@ function wire(store: SqliteSettings, box: SecretBox, traffic: Traffic[]) {
       resolve: () =>
         resolveConfig({ packaged: false, env: {}, stored: readStoredSettings(store, box).values }),
       packaged: false,
+      canRestart: false,
       connectorStubs: [],
       checks: NO_CHECKS,
       relaunch: () => undefined,

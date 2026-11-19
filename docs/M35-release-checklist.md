@@ -92,6 +92,16 @@ check is here; only the look and wording of the window and the first-run flow ar
       refusal sentence not shown, toggle only on Save, help URL from the renderer). *(2026-11-20:
       all 5 caught: 6, 3, 1, 1 and 1 failing tests.)*
 
+- [x] **S8** "Save and restart" (follow-up, 2026-11-20), the decisions it makes. *(Passed: 4
+      window tests and 2 handler tests.)*
+  - It saves, then restarts.
+  - It never restarts after a refused save; the "not saved" sentence and the typed key stay.
+  - It is not offered under `npm run dev`, which cannot relaunch itself.
+  - The relaunch is `relaunch` + `quit`, so the app's helper processes are released.
+
+  Mutations: restarting after a refused save (1 failed); allowing a relaunch under the dev server
+  (1 failed). Whether a new copy really comes back up is human-only: H-B2b-3.
+
 ### Results
 
 **Pre-B1-commit personal-data grep (2026-11-19, requested by Sejal).** A case-insensitive grep
@@ -130,6 +140,10 @@ Resume, Interview, Vikram, Rajput, `linear.app/sejal`, `throwaway_repo`, `Sejall
       disclosure line is readable and understood; you paste a key, Save, and Restart; and the bar
       then works. Also, opening Settings again from the gear in the bar, and by starting the app a
       second time.
+
+- [ ] **H-B2b-3** "Save and restart" really restarts. Run the app with the throwaway command below
+      (not `npm run dev`), change a setting, press **Save and restart**, and see the app come back
+      with the new setting in effect. No leftover window or second copy should remain.
 
 ### Release
 

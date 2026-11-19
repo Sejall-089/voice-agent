@@ -6706,6 +6706,17 @@ Post-v0:
         "Voice Agent — Settings". The gear was not clicked live (it needs the bar on screen):
         H-B2b-2.
 
+      **B2b follow-up 1 — "Save and restart"** (2026-11-20).
+      - The button saves and then relaunches. It never restarts after a refused save.
+      - It is not offered under `npm run dev`, because `canRelaunch` is false with a dev-server
+        URL: electron-vite owns that process, and a relaunched copy would lose its pages.
+      - The relaunch is now `app.relaunch()` + `app.quit()`, not `app.exit(0)`. `exit` skips
+        will-quit, so the PowerShell hosts, the warm Piper process and the overlay would have
+        outlived the restart.
+      - Tests: 4 window, 2 handler. Mutations caught: restart after a refused save, and relaunch
+        allowed under the dev server.
+      - Human-only: H-B2b-3, a real relaunch.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

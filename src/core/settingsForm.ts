@@ -11,6 +11,8 @@ export interface SettingsPayload {
   status: FeatureRow[];
   firstRun: boolean;
   packaged: boolean;
+  // Whether this run can relaunch itself ("Save and restart"). False only under the dev server.
+  canRestart: boolean;
   includeClipboard: boolean;
 }
 

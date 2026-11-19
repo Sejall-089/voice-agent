@@ -41,7 +41,7 @@ import { InMemorySpeechStore } from "../core/speechStore.ts";
 import { createOnInstructionHotkey } from "./instructionHotkey.ts";
 import { claimSingleInstance } from "./singleInstance.ts";
 import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
-import { createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
+import { canRelaunch, createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
 import { createSettingsChecks } from "./settings/settingsChecks.ts";
 import { captureContext, Planner } from "../core/planner.ts";
 import { buildRegistry } from "../core/registry.ts";
@@ -517,11 +517,15 @@ app.whenReady().then(() => {
             stored: readStoredSettings(settings, secretBox).values,
           }),
         packaged: app.isPackaged,
+        canRestart: canRelaunch({ packaged: app.isPackaged, devServerUrl: process.env["ELECTRON_RENDERER_URL"] }),
         connectorStubs: connectorTools.stubs.map((tool) => tool.name),
         checks: createSettingsChecks(),
+        // relaunch + QUIT, not exit: `app.exit` skips will-quit, which is where the PowerShell hosts,
+        // the warm Piper process and the overlay are released — they would have outlived the restart.
+        // The new copy starts once this one has exited, after its single-instance lock is gone.
         relaunch: () => {
           app.relaunch();
-          app.exit(0);
+          app.quit();
         },
         openExternal: (url) => void electronShell.openExternal(url),
         log: (line) => console.log(line),

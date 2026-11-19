@@ -659,7 +659,8 @@ while it is running. It holds:
 A saved key is shown only as "Saved" and is never sent back to the window. The **Test** buttons
 check a key without using it: OpenAI's model list, Slack's channel list, a connector's tool list.
 If Windows refuses to encrypt a key, the window says the key was not saved and why. Saved
-settings apply when the app restarts; the clipboard toggle applies at once.
+settings apply when the app restarts, so **Save and restart** does both in one press. The
+clipboard toggle applies at once.
 
 **`.env` keys**
 

@@ -40,7 +40,7 @@ function view(overrides: Record<string, FieldView> = {}): Record<string, FieldVi
 }
 
 function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
-  return { view: view(), status: [], firstRun: false, packaged: true, includeClipboard: true, ...overrides };
+  return { view: view(), status: [], firstRun: false, packaged: true, canRestart: true, includeClipboard: true, ...overrides };
 }
 
 function fakeBridge(initial: SettingsPayload, saveReply: SaveReply = { ok: true, restart: "button" }) {
@@ -230,12 +230,50 @@ describe("Save", () => {
     act(() => root.unmount());
     host.remove();
 
-    const source = fakeBridge(payload({ packaged: false }), { ok: true, restart: "manual" });
+    const source = fakeBridge(payload({ packaged: false, canRestart: false }), { ok: true, restart: "manual" });
     await mount(source.bridge);
     await type("LINEAR_TEAM", "Eng");
     await click(button("Save"));
     expect(host.textContent).toContain("Saved. Restart the app to apply.");
     expect(button("Restart now")).toBeNull();
+  });
+});
+
+// M35 follow-up: "Save and restart". It restarts only after a save that went through.
+describe("Save and restart", () => {
+  it("saves, then asks main to restart", async () => {
+    const { bridge, calls } = fakeBridge(payload(), { ok: true, restart: "button" });
+    await mount(bridge);
+    await type("LINEAR_TEAM", "Eng");
+    await click(button("Save and restart"));
+    const order = calls.map((c) => c[0]).filter((name) => name === "save" || name === "restart");
+    expect(order).toEqual(["save", "restart"]);
+  });
+
+  it("does NOT restart when the key was not saved — the sentence and the typed key stay", async () => {
+    const sentence = "Your key was not saved: Windows refused to encrypt it. Nothing was changed. Try again, or restart the app and try again.";
+    const { bridge, calls } = fakeBridge(payload(), { ok: false, error: sentence });
+    await mount(bridge);
+    await type("OPENAI_API_KEY", "sk-keep-me");
+    await click(button("Save and restart"));
+    expect(calls.some((c) => c[0] === "restart")).toBe(false);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(sentence);
+    expect(input("OPENAI_API_KEY").value).toBe("sk-keep-me");
+  });
+
+  it("is not offered when this run cannot restart itself (the dev server)", async () => {
+    const { bridge } = fakeBridge(payload({ canRestart: false }));
+    await mount(bridge);
+    expect(button("Save and restart")).toBeNull();
+    expect(button("Save")).not.toBeNull();
+  });
+
+  it("is disabled until something has changed, like Save", async () => {
+    const { bridge } = fakeBridge(payload());
+    await mount(bridge);
+    expect(button("Save and restart")?.disabled).toBe(true);
+    await type("LINEAR_TEAM", "Eng");
+    expect(button("Save and restart")?.disabled).toBe(false);
   });
 });
 

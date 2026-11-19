@@ -14,7 +14,7 @@ import {
 import { InMemorySettings } from "../src/core/settings.ts";
 import type { SettingsPayload } from "../src/core/settingsForm.ts";
 import type { ChannelLookup } from "../src/core/types.ts";
-import { HELP_URLS, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
+import { DEV_SERVER_RESTART, HELP_URLS, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 
 // M35. The settings window's IPC (src/main/settings/settingsHandlers.ts). The real window, real
@@ -35,7 +35,7 @@ function box(mode: "ok" | "unavailable" | "throws" = "ok"): SecretBox {
   };
 }
 
-function world(options: { mode?: "ok" | "unavailable" | "throws"; packaged?: boolean; env?: Record<string, string> } = {}) {
+function world(options: { mode?: "ok" | "unavailable" | "throws"; packaged?: boolean; canRestart?: boolean; env?: Record<string, string> } = {}) {
   const store = new InMemorySettings();
   const secretBox = box(options.mode);
   const calls: string[] = [];
@@ -70,6 +70,7 @@ function world(options: { mode?: "ok" | "unavailable" | "throws"; packaged?: boo
           stored: readStoredSettings(store, secretBox).values,
         }),
       packaged: options.packaged ?? true,
+      canRestart: options.canRestart ?? true,
       connectorStubs: [],
       checks,
       relaunch: () => void (relaunched += 1),
@@ -181,8 +182,8 @@ describe("settings:save when Windows will not store the key (Sejal's addition 1)
     expect(await w.call("settings:save", "OPENAI_API_KEY=x")).toEqual({ ok: false, error: "Nothing was saved." });
   });
 
-  it("from source, tells the window to say 'restart the app' rather than offer a button", async () => {
-    const w = world({ packaged: false });
+  it("under the dev server, tells the window to say 'restart the app' rather than offer a button", async () => {
+    const w = world({ packaged: false, canRestart: false });
     expect(await w.call("settings:save", { LINEAR_TEAM: "Eng" })).toEqual({ ok: true, restart: "manual" });
   });
 });
@@ -262,15 +263,21 @@ describe("settings:help and settings:restart", () => {
     expect(Object.values(HELP_URLS).every((url) => url.startsWith("https://"))).toBe(true);
   });
 
-  it("restarts only the installed app; from source it says what to do", async () => {
+  it("restarts when this run can; under the dev server it says what to do and does not", async () => {
     const packaged = world();
     expect(await packaged.call("settings:restart")).toEqual({ restarted: true });
     expect(packaged.relaunched()).toBe(1);
-    const source = world({ packaged: false });
-    expect(await source.call("settings:restart")).toEqual({
-      restarted: false,
-      sentence: "Running from source: stop the app and start it again to apply.",
-    });
-    expect(source.relaunched()).toBe(0);
+    const devServer = world({ packaged: false, canRestart: false });
+    expect(await devServer.call("settings:restart")).toEqual({ restarted: false, sentence: DEV_SERVER_RESTART });
+    expect(devServer.relaunched()).toBe(0);
+    expect(((await devServer.call("settings:get")) as SettingsPayload).canRestart).toBe(false);
+  });
+
+  it("canRelaunch: the installed app and a plain `electron .` can; the dev server cannot", () => {
+    expect(canRelaunch({ packaged: true, devServerUrl: undefined })).toBe(true);
+    expect(canRelaunch({ packaged: true, devServerUrl: "http://localhost:5173" })).toBe(true);
+    expect(canRelaunch({ packaged: false, devServerUrl: undefined })).toBe(true);
+    expect(canRelaunch({ packaged: false, devServerUrl: "  " })).toBe(true);
+    expect(canRelaunch({ packaged: false, devServerUrl: "http://localhost:5173" })).toBe(false);
   });
 });

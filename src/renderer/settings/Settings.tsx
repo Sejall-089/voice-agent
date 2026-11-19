@@ -80,7 +80,10 @@ export function Settings(): JSX.Element {
     return out;
   };
 
-  const onSave = async (): Promise<void> => {
+  // `andRestart`: the "Save and restart" button. It restarts ONLY after a save that succeeded — a
+  // refused key ("Your key was not saved: …") stays on screen with what was typed, and nothing
+  // restarts. The clipboard toggle never needs this: it applies at once.
+  const onSave = async (andRestart = false): Promise<void> => {
     setSave({ kind: "saving" });
     const reply = await window.settings.save(changes());
     if (reply === null) {
@@ -90,7 +93,9 @@ export function Settings(): JSX.Element {
     setSave({ kind: "done", reply });
     // Saved: show the new state, clear the secret boxes. Not saved: keep everything typed, so
     // nothing the user pasted is lost (Sejal's B2b addition 1).
-    if (reply.ok) await load(false);
+    if (!reply.ok) return;
+    await load(false);
+    if (andRestart) await onRestart();
   };
 
   const onTest = async (section: SectionDef): Promise<void> => {
@@ -191,7 +196,22 @@ export function Settings(): JSX.Element {
       </section>
 
       <footer className="save-bar">
-        <button type="button" className="primary" disabled={!hasChanges || save.kind === "saving"} onClick={() => void onSave()}>
+        {payload.canRestart && (
+          <button
+            type="button"
+            className="primary"
+            disabled={!hasChanges || save.kind === "saving"}
+            onClick={() => void onSave(true)}
+          >
+            Save and restart
+          </button>
+        )}
+        <button
+          type="button"
+          className={payload.canRestart ? "" : "primary"}
+          disabled={!hasChanges || save.kind === "saving"}
+          onClick={() => void onSave()}
+        >
           Save
         </button>
         {save.kind === "done" && !save.reply.ok && (

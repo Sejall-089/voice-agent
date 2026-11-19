@@ -58,6 +58,9 @@ export interface SettingsDeps {
   // `get`, so the window shows what was just saved.
   resolve: () => Resolved;
   packaged: boolean;
+  // Whether `relaunch` can work in this run (`canRelaunch` below). "Save and restart" is offered
+  // only when it can.
+  canRestart: boolean;
   // Connector tool names that are on the menu as "not set up" in this run.
   connectorStubs: readonly string[];
   checks: SettingsChecks;
@@ -92,6 +95,7 @@ export function createSettingsIpc(
       status: featureStatus(config, { packaged: deps.packaged, connectorStubs: deps.connectorStubs }),
       firstRun: firstRun(config),
       packaged: deps.packaged,
+      canRestart: deps.canRestart,
       includeClipboard: includeClipboard(deps.store),
     };
   };
@@ -150,7 +154,7 @@ export function createSettingsIpc(
       const result = saveSettings(deps.store, deps.box, changes);
       if (!result.ok) return { ok: false, error: result.error } satisfies SaveReply;
       deps.log(`[settings] saved: ${result.saved.join(", ")}`);
-      return { ok: true, restart: deps.packaged ? "button" : "manual" } satisfies SaveReply;
+      return { ok: true, restart: deps.canRestart ? "button" : "manual" } satisfies SaveReply;
     }),
 
     "settings:set-clipboard": guarded("set-clipboard", async (on) => {
@@ -166,8 +170,8 @@ export function createSettingsIpc(
     }),
 
     "settings:restart": guarded("restart", async () => {
-      if (!deps.packaged) {
-        return { restarted: false, sentence: "Running from source: stop the app and start it again to apply." };
+      if (!deps.canRestart) {
+        return { restarted: false, sentence: DEV_SERVER_RESTART };
       }
       deps.relaunch();
       return { restarted: true };
@@ -180,6 +184,15 @@ export function createSettingsIpc(
     }),
   };
 }
+
+// Can this run relaunch itself? The installed app can, and so can a build started from source with
+// `electron .`. Under `npm run dev` it cannot: electron-vite owns that process, and a relaunched
+// copy would be cut off from the dev server it loads its pages from.
+export function canRelaunch(options: { packaged: boolean; devServerUrl: string | undefined }): boolean {
+  return options.packaged || (options.devServerUrl ?? "").trim() === "";
+}
+
+export const DEV_SERVER_RESTART = "Running under the dev server: stop npm run dev and start it again to apply.";
 
 // First run: the app cannot plan without an OpenAI key (the only required setting).
 export function firstRun(config: Config): boolean {
