@@ -21,7 +21,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
 | B5 data and logs | committed | S12–S14 ticked; H5a, H5b passed, H5c not run (covered by tests); uninstall half of H5 waits for B7 |
 | B6 smoke test | committed | S15–S17 ticked; the packaged run passed in B7 (S20) |
-| B7 installer and first-run download | built, awaiting diff approval | S18–S22 ticked; H-B7-1/2/3 are Sejal's |
+| B7 installer and first-run download | committed | S18–S22 ticked; H1, H2, H-B7-1, H-B7-3 are one sitting as a second Windows user; H-B7-2 covered by tests |
 | B8 CI | not started | must run `npm test` (through `scripts/vitest.mjs`), never a bare `npx vitest` |
 | B9 docs | not started | |
 | B10 demo script | not started | |
@@ -334,20 +334,150 @@ check is here; only the look and wording of the window and the first-run flow ar
   - the wipe deleting `speech` (1);
   - `--data-dir` passed in 1.2.0 mode (1).
 
-### B7: human-only (Sejal reports in chat)
+### The clean-machine sitting: H1, H2, H-B7-1, H-B7-3 (Sejal, one sitting; report in chat)
 
-- [ ] **H-B7-1** The real download on your network.
-  - Steps:
-    1. Settings → Voice → **Download voice files (about 240 MB)**.
-    2. Watch the progress bar move, and note roughly how long it took.
-    3. Restart.
-    4. Give one spoken instruction.
-  - Optional: press Cancel once midway and check that Retry starts again cleanly.
-- [ ] **H-B7-2** The VC++ message on a clean machine or Windows Sandbox (part of H1). After the
-  download, the window should say the Visual C++ Redistributable (x64) is missing, with
-  Microsoft's link. Install it and press **Check again**: it should say "Voice is ready".
-- [ ] **H-B7-3** Hear the ljspeech voice once (any reply spoken aloud): it is clear and says
-  the words.
+**Setup: a second Windows user on this PC** (Sejal's decision, 2026-11-20). Windows Sandbox and
+Hyper-V aren't available: this PC runs Windows Home (`CoreSingleLanguage`, build 26300), and both
+need Pro, Enterprise or Education. A separate Windows user has its own app data folders and its
+own saved key, so the test never touches your real app data. What it shares with your account:
+- the programs installed for the whole PC, including the **Microsoft Visual C++ runtime**
+  (v14.50). This is why the VC++ message (H-B7-2) can't appear here; see H-B7-2 below.
+- Windows Defender and policy settings;
+- the microphone.
+
+**Before you start (about 5 minutes):**
+1. In your own account, open Settings → Accounts → **Other users** → **Add account**.
+2. Choose "I don't have this person's sign-in information", then "Add a user without a Microsoft
+   account".
+3. Name it `VA Test` and give it a password.
+4. Still in your own account, copy `dist\Voice-Agent-Setup-1.0.0-beta.1.exe` from the project
+   folder into `C:\Users\Public\Downloads`. Every user on this PC can read that folder.
+5. Start → your picture → **VA Test** to switch to it. The first sign-in takes a minute while
+   Windows sets the account up. Your own session stays open in the background; that's fine.
+
+**The sitting.** Do these in order, signed in as `VA Test`. Note anything that surprised or
+confused you.
+
+1. **Get the installer.** Open File Explorer, go to `C:\Users\Public\Downloads`, and copy
+   `Voice-Agent-Setup-1.0.0-beta.1.exe` into your own **Downloads** folder.
+2. **Make it look downloaded.** A copied file has no "came from the internet" mark, so
+   SmartScreen would not appear. Open PowerShell (Start → type `PowerShell` → Enter) and run:
+
+   ```powershell
+   cd $env:USERPROFILE\Downloads
+   Set-Content -Path .\Voice-Agent-Setup-1.0.0-beta.1.exe -Stream Zone.Identifier -Value "[ZoneTransfer]","ZoneId=3"
+   ```
+3. **Check the hash.** In the same window, run:
+
+   ```powershell
+   (Get-FileHash .\Voice-Agent-Setup-1.0.0-beta.1.exe -Algorithm SHA256).Hash
+   ```
+
+   It must equal the **publishable SHA-256** recorded below this list (upper or lower case
+   doesn't matter). If it doesn't, stop and tell me.
+4. **Install (H1).** Double-click the installer in Downloads.
+   - Expect "Windows protected your PC". Press **More info**, then **Run anyway**.
+   - Expect no administrator prompt.
+   - Finish the installer.
+5. **Smoke test (H1).** Before opening the app, run in PowerShell:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\Voice Agent\Voice Agent.exe" --smoke-test="$env:USERPROFILE\Desktop\smoke-1.txt"; $LASTEXITCODE
+   ```
+
+   - Expect `0`.
+   - The file on the desktop should say PASSED with 2 warnings (voice not installed yet).
+   - Keep the file.
+6. **First run (H1).** Open **Voice Agent** from the Start menu. Settings opens by itself.
+   **Without reading the README**:
+   - is it clear what to do?
+   - is it clear where to get a key, and what the clipboard line means?
+
+   Then paste your OpenAI key and press **Save and restart**.
+7. **Typed instruction and hotkey (H2).**
+   - Press **Ctrl+Shift+Space**. The bar should open.
+   - Type `what time is it?` and press Enter. Expect an answer.
+   - If the bar doesn't open, try `Ctrl+Alt+Space`, then `Ctrl+Alt+M`, then
+     `Alt+Shift+Space`, and note which one worked.
+8. **Voice download (H-B7-1).**
+   - Open Settings with the gear in the bar → **Voice** → **Download voice files (about 240 MB)**.
+   - Watch the bar move, and note roughly how long it took.
+   - Optional: press **Cancel** once midway, then **Retry**.
+9. **Voice ready.** Because this PC already has the VC++ runtime, it should go straight to
+   "Voice is ready. Restart to turn it on." If it says the Visual C++ Redistributable is
+   missing instead, tell me: that would be a surprise worth knowing about. Press **Restart now**.
+10. **Microphone permission (H2).** Open Windows Settings → Privacy & security → **Microphone**.
+    "Microphone access" and "Let desktop apps access your microphone" must be **on**. This is set
+    per Windows user, so `VA Test` starts with its own setting. Windows asks no question for
+    desktop apps; it just blocks them when this is off. If it was off, say what the app showed
+    before you turned it on.
+11. **First spoken instruction (H2, H-B7-3).**
+    - Press **Ctrl+Shift+Space** and say "what time is it".
+    - Expect your words in the bar, the answer, and the answer **spoken aloud**.
+    - H-B7-3: is the voice clear, and does it say the words?
+12. **Dictation hotkey (H2).**
+    - Open Notepad and click into it.
+    - Press **Ctrl+M** (or the next one that works: `Ctrl+Shift+Alt+D`, `Ctrl+Alt+D`, `Ctrl+Alt+J`).
+    - Say a sentence, then press Enter. Expect it typed into Notepad.
+13. **Smoke test again.** Same command as step 5, with `smoke-2.txt`. Expect whisper and Piper
+    to PASS now.
+14. **Optional, H5's uninstall half.**
+    - Windows Settings → Apps → **Voice Agent** → Uninstall.
+    - Expect `%LOCALAPPDATA%\Programs\Voice Agent` gone, and `%APPDATA%\voice-agent` still
+      there (with `speech\`).
+15. **Clean up.**
+    1. Sign out of `VA Test`.
+    2. Back in your own account: Settings → Accounts → **Other users** → `VA Test` → **Remove**
+       → "Delete account and data". This also removes its saved key and app data.
+    3. Delete `C:\Users\Public\Downloads\Voice-Agent-Setup-1.0.0-beta.1.exe`.
+
+**The publishable SHA-256** (step 3 compares against this):
+
+```
+310D120AF23ABA604F9CE21CCF209B4430B86E46F58BAF3F2ED4D13C8C26EC22
+```
+
+- Built 2026-11-20 by a full `npm run release` with the app closed: typecheck, then `npm test`
+  (3950 passed, 96 skipped), build, SQLite for Electron, licences (137 packages), electron-builder.
+- The file is `dist\Voice-Agent-Setup-1.0.0-beta.1.exe`, 87,635,466 bytes. Its `.sha256` file
+  says the same.
+- The hash was re-checked with `Get-FileHash`, and this build's `win-unpacked --smoke-test` gave
+  PASSED (2 warnings: voice not installed), exit 0.
+- Any rebuild changes the hash. If the installer is rebuilt before the sitting, this line must
+  be updated with it.
+
+**Report in chat:**
+- steps 3–13: pass or fail, each with anything odd;
+- which hotkeys worked;
+- the download time;
+- whether the voice was clear;
+- `smoke-1.txt` and `smoke-2.txt`, if anything in them was not PASS.
+
+- [ ] **H1** Clean install: SmartScreen click-through (step 4), smoke test (5), first-run screen
+      understandable without the README (6).
+- [ ] **H2** Real hotkeys (7, 12), microphone permission (10), first voice instruction end to
+      end (11).
+- [ ] **H-B7-1** The real download on a real network, with the progress bar (8).
+- [x] **H-B7-2** *Covered by tests, not run on a clean machine (Sejal's decision, 2026-11-20).*
+  - *This PC has the VC++ runtime installed machine-wide, so a second Windows user can't show the
+    message.*
+  - *What covers it, all using the failure shape measured on this machine: a copy of whisper-cli
+    without its DLLs exits `0xC0000135` (STATUS_DLL_NOT_FOUND):*
+    - *`tests/VoiceDownloader.test.ts` → "the Visual C++ runtime (detect and guide) > the files
+      install, nothing is turned on, and the window says what to install; Check again turns it
+      on";*
+    - *`src/renderer/settings/Settings.test.tsx` → "Voice (optional) > the VC++ runtime missing:
+      the sentence, Microsoft's link by its fixed id, and Check again";*
+    - *`tests/settingsHandlers.test.ts` → "the voice channels > the VC++ link is a fixed id that
+      opens Microsoft's own download";*
+    - *`tests/smoke.test.ts` → "judgeBinary — what running `--help` said > 0xC0000135, as measured
+      (3221225781) or as a signed int, is the missing Visual C++ runtime, said plainly" and
+      "runSmoke > the missing Visual C++ runtime (the measured exit code), on the binary that has
+      it";*
+    - *the B6 real run: `--smoke-test` with a DLL-less whisper-cli copy FAILED, exit 1, naming the
+      Visual C++ Redistributable (S16).*
+  - *Running it on a clean Windows in a VirtualBox VM is in `docs/post-release-ideas.md`.*
+- [ ] **H-B7-3** The ljspeech voice heard once, clear (11).
 
 ### Results
 
@@ -452,14 +582,8 @@ What to expect:
 
 ### Release
 
-- [ ] **H1** Install on a clean Windows machine or a fresh Windows Sandbox/VM: click through
-      SmartScreen; the first-run screen is understandable without the README; **check for a
-      missing VC++ runtime** (whisper-cli, Piper).
-  - B6: on that machine, run `"Voice Agent.exe" --smoke-test="%TEMP%\smoke.txt"` before
-    anything else, and keep the file. It names a missing VC++ runtime and each policy that
-    could block the app.
-- [ ] **H2** Microphone permission prompt, the real hotkeys, and a first voice instruction end
-      to end.
+- **H1, H2** are in the clean-machine sitting above (a second Windows user), with H-B7-1 and
+  H-B7-3, all in one sitting. H-B7-2 is covered by tests.
 - [x] **H3** The agent's Chrome with real Gmail and Notion. In Settings, press **Launch Chrome for
       the agent** (with the throwaway command, or your normal run without `CHROME_DEBUG_URL`).
       Then:

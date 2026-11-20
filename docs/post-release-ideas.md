@@ -51,3 +51,12 @@ priority.
    request was sent; nothing recorded which. **If it recurs, the `[main] error:` line now names
    the cause** (commit eb397c7): status, code, type, param, the cause chain, and where it was
    thrown, never the message. B5's file log will keep that line after a restart.
+8. **Run H-B7-2 on a truly clean Windows, in a VirtualBox VM.** The beta's clean-machine sitting
+   used a second Windows user, because this PC runs Windows Home (no Windows Sandbox, no Hyper-V).
+   That user shares the PC's Visual C++ runtime, so the "VC++ missing" message, its Microsoft
+   link and **Check again** were never seen on a real machine without it. They are covered by
+   tests built on the measured `0xC0000135` (checklist H-B7-2). How to run it:
+   - Install VirtualBox. Virtualization is on in this PC's firmware.
+   - Use the free Windows 11 Enterprise evaluation ISO: create the VM with type Windows 11, tick
+     Enable Audio Input, and share `dist` read-only.
+   - Do the sitting there. Step 9 should then show the VC++ message.
