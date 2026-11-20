@@ -1,4 +1,5 @@
 import { pickTab, type TabCandidate } from "../browser/tabs.ts";
+import type { ChromeEndpoint } from "../browser/chromeEndpoint.ts";
 import type { CdpSession, PageTarget } from "../browser/CdpClient.ts";
 import {
   notionAgent,
@@ -62,16 +63,18 @@ async function narrowToVisible(candidates: TabCandidate[]): Promise<TabCandidate
 }
 
 export interface ChromeNotionOptions {
-  baseUrl: string; // e.g. http://127.0.0.1:9222
+  // Where Chrome is listening, asked on every use (M35, core/browser/chromeEndpoint.ts): the
+  // agent's own Chrome, whose port changes each launch, or CHROME_DEBUG_URL from .env.
+  endpoint: ChromeEndpoint;
   timeoutMs?: number;
 }
 
 export class ChromeNotion implements NotionSurface {
-  private readonly baseUrl: string;
+  private readonly endpoint: ChromeEndpoint;
   private readonly timeoutMs: number | undefined;
 
   constructor(options: ChromeNotionOptions) {
-    this.baseUrl = options.baseUrl;
+    this.endpoint = options.endpoint;
     this.timeoutMs = options.timeoutMs;
   }
 
@@ -136,9 +139,11 @@ export class ChromeNotion implements NotionSurface {
   private async withTab<T>(
     work: (session: CdpSession, target: PageTarget) => Promise<T>,
   ): Promise<T> {
+    // A closed agent Chrome is a UserFixableError here ("The agent's Chrome isn't open…").
+    const baseUrl = await this.endpoint.url();
     return pickTab(
       {
-        baseUrl: this.baseUrl,
+        baseUrl,
         timeoutMs: this.timeoutMs,
         hostMatch: (url) => NOTION_HOSTS.some((host) => url.includes(host)),
         qualifies: (session) => this.run<boolean>(session, "hasEditablePage"),

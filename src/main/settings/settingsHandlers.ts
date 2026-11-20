@@ -25,6 +25,7 @@ import {
   type TestSection,
 } from "../../core/settingsForm.ts";
 import type { ChannelLookup } from "../../core/types.ts";
+import { CHROME_VERIFIED, chromeCheckSentence, chromeVerified, type ChromeCheck } from "../../core/browser/chromeHelper.ts";
 
 // The settings window's IPC (M35). No electron import, so all of it is tested
 // (tests/settingsHandlers.test.ts); src/main/settings/SettingsWindow.ts only registers these.
@@ -64,6 +65,10 @@ export interface SettingsDeps {
   // Connector tool names that are on the menu as "not set up" in this run.
   connectorStubs: readonly string[];
   checks: SettingsChecks;
+  // M35 (B3). The agent's Chrome: launch it, or check the one that is open. `chromeActive`: Gmail and
+  // Notion are on THIS run's menu already (so a passing check needs no restart).
+  chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> };
+  chromeActive: boolean;
   relaunch: () => void;
   openExternal: (url: string) => void;
   log: (line: string) => void;
@@ -92,11 +97,37 @@ export function createSettingsIpc(
     const { config, source } = deps.resolve();
     return {
       view: settingsView(config, source),
-      status: featureStatus(config, { packaged: deps.packaged, connectorStubs: deps.connectorStubs }),
+      status: featureStatus(config, {
+        packaged: deps.packaged,
+        connectorStubs: deps.connectorStubs,
+        chromeVerified: chromeVerified(deps.store),
+      }),
       firstRun: firstRun(config),
       packaged: deps.packaged,
       canRestart: deps.canRestart,
       includeClipboard: includeClipboard(deps.store),
+      chrome: {
+        active: deps.chromeActive,
+        fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
+        verified: chromeVerified(deps.store),
+      },
+    };
+  };
+
+  // Launch or check. `chrome.verified` is written ONLY when the check passed — the agent's Chrome
+  // holds the port, answering, loopback only — and never cleared by a failure (a closed Chrome is not
+  // a reason to take Gmail off the menu; using it then says "open it"). Google refusing sign-in is
+  // still a pass (the connection is fine, and Notion works): the sentence says so. The log line names
+  // the outcome only — never a tab's address (the refusal page's carries the account's email).
+  const chromeAnswer = async (check: ChromeCheck): Promise<{ ok: boolean; sentence: string; restartToApply: boolean }> => {
+    const ok = check.kind === "ok";
+    if (ok) deps.store.set(CHROME_VERIFIED, "1");
+    deps.log(`[settings] agent Chrome: ${check.kind}${check.kind === "ok" && check.signInBlocked ? " (Google refused sign-in)" : ""}`);
+    const restartToApply = ok && !deps.chromeActive;
+    return {
+      ok,
+      sentence: restartToApply ? `${chromeCheckSentence(check)} Restart to turn on Gmail and Notion.` : chromeCheckSentence(check),
+      restartToApply,
     };
   };
 
@@ -168,6 +199,10 @@ export function createSettingsIpc(
       if (typeof section !== "string" || !(TEST_SECTIONS as readonly string[]).includes(section)) return null;
       return { sentence: await test(section as TestSection, isStringRecord(typed) ? typed : {}) };
     }),
+
+    "settings:chrome-launch": guarded("chrome-launch", async () => chromeAnswer(await deps.chrome.launch())),
+
+    "settings:chrome-check": guarded("chrome-check", async () => chromeAnswer(await deps.chrome.check())),
 
     "settings:restart": guarded("restart", async () => {
       if (!deps.canRestart) {

@@ -14,6 +14,7 @@ import {
 import { InMemorySettings } from "../src/core/settings.ts";
 import type { SettingsPayload } from "../src/core/settingsForm.ts";
 import type { ChannelLookup } from "../src/core/types.ts";
+import { CHROME_VERIFIED, chromeCheckSentence, type ChromeCheck } from "../src/core/browser/chromeHelper.ts";
 import { DEV_SERVER_RESTART, HELP_URLS, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 
@@ -35,7 +36,16 @@ function box(mode: "ok" | "unavailable" | "throws" = "ok"): SecretBox {
   };
 }
 
-function world(options: { mode?: "ok" | "unavailable" | "throws"; packaged?: boolean; canRestart?: boolean; env?: Record<string, string> } = {}) {
+function world(
+  options: {
+    mode?: "ok" | "unavailable" | "throws";
+    packaged?: boolean;
+    canRestart?: boolean;
+    env?: Record<string, string>;
+    chrome?: ChromeCheck;
+    chromeActive?: boolean;
+  } = {},
+) {
   const store = new InMemorySettings();
   const secretBox = box(options.mode);
   const calls: string[] = [];
@@ -73,6 +83,17 @@ function world(options: { mode?: "ok" | "unavailable" | "throws"; packaged?: boo
       canRestart: options.canRestart ?? true,
       connectorStubs: [],
       checks,
+      chrome: {
+        launch: () => {
+          calls.push("chrome:launch");
+          return Promise.resolve(options.chrome ?? { kind: "ok", port: 57519, signInBlocked: false });
+        },
+        check: () => {
+          calls.push("chrome:check");
+          return Promise.resolve(options.chrome ?? { kind: "ok", port: 57519, signInBlocked: false });
+        },
+      },
+      chromeActive: options.chromeActive ?? false,
       relaunch: () => void (relaunched += 1),
       openExternal: (url) => void opened.push(url),
       log: (line) => void logged.push(line),
@@ -94,19 +115,24 @@ describe("every channel answers the settings window only", () => {
     ["settings:test", ["openai", { OPENAI_API_KEY: SENTINEL }]],
     ["settings:restart", []],
     ["settings:help", ["openai-keys"]],
+    ["settings:chrome-launch", []],
+    ["settings:chrome-check", []],
   ])("%s from another window does nothing", async (channel, args) => {
     const w = world();
     expect(await w.ipc[channel]!(OTHER_WINDOW, ...args)).toBeNull();
     expect(secretRows(w.store)).toEqual([null, null, null, null]);
     expect(includeClipboard(w.store)).toBe(true);
+    expect(w.store.get(CHROME_VERIFIED)).toBeNull();
     expect(w.calls).toEqual([]);
     expect(w.opened).toEqual([]);
     expect(w.relaunched()).toBe(0);
     expect(w.logged.at(-1)).toMatch(/ignored .* from a window that is not Settings/);
   });
 
-  it("lists exactly these six channels", () => {
+  it("lists exactly these eight channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
+      "settings:chrome-check",
+      "settings:chrome-launch",
       "settings:get",
       "settings:help",
       "settings:restart",
@@ -279,5 +305,67 @@ describe("settings:help and settings:restart", () => {
     expect(canRelaunch({ packaged: false, devServerUrl: undefined })).toBe(true);
     expect(canRelaunch({ packaged: false, devServerUrl: "  " })).toBe(true);
     expect(canRelaunch({ packaged: false, devServerUrl: "http://localhost:5173" })).toBe(false);
+  });
+});
+
+// M35 (B3). The agent's Chrome. `chrome.verified` — which puts Gmail and Notion on the next run's
+// menu — is written ONLY by a check that passed.
+describe("settings:chrome-launch and settings:chrome-check", () => {
+  it("a passing launch records the pass, and says to restart when Gmail is not on this run's menu", async () => {
+    const w = world({ chromeActive: false });
+    const reply = await w.call("settings:chrome-launch");
+    expect(w.calls).toEqual(["chrome:launch"]);
+    expect(w.store.get(CHROME_VERIFIED)).toBe("1");
+    expect(reply).toEqual({
+      ok: true,
+      sentence: `${chromeCheckSentence({ kind: "ok", port: 57519, signInBlocked: false })} Restart to turn on Gmail and Notion.`,
+      restartToApply: true,
+    });
+    expect(((await w.call("settings:get")) as SettingsPayload).chrome).toEqual({ active: false, fromEnv: false, verified: true });
+  });
+
+  it("needs no restart when Gmail and Notion are already on this run's menu", async () => {
+    const w = world({ chromeActive: true });
+    expect(await w.call("settings:chrome-check")).toEqual({
+      ok: true,
+      sentence: chromeCheckSentence({ kind: "ok", port: 57519, signInBlocked: false }),
+      restartToApply: false,
+    });
+  });
+
+  it.each<ChromeCheck>([
+    { kind: "not-found" },
+    { kind: "not-started" },
+    { kind: "not-running" },
+    { kind: "exposed", port: 9222 },
+  ])("a failing result ($kind) records nothing and says why", async (check) => {
+    const w = world({ chrome: check });
+    const reply = await w.call("settings:chrome-launch");
+    expect(w.store.get(CHROME_VERIFIED)).toBeNull();
+    expect(reply).toEqual({ ok: false, sentence: chromeCheckSentence(check), restartToApply: false });
+  });
+
+  it("a failure later never clears an earlier pass (a closed Chrome is not a reason to drop Gmail)", async () => {
+    const w = world();
+    await w.call("settings:chrome-launch");
+    const later = world({ chrome: { kind: "not-running" } });
+    later.store.set(CHROME_VERIFIED, "1");
+    await later.call("settings:chrome-check");
+    expect(later.store.get(CHROME_VERIFIED)).toBe("1");
+  });
+
+  it("Google refused sign-in: still a pass (the connection works), and the window and log say so", async () => {
+    const check: ChromeCheck = { kind: "ok", port: 57519, signInBlocked: true };
+    const w = world({ chrome: check, chromeActive: true });
+    const reply = await w.call("settings:chrome-check");
+    expect(w.store.get(CHROME_VERIFIED)).toBe("1");
+    expect(reply).toEqual({ ok: true, sentence: chromeCheckSentence(check), restartToApply: false });
+    expect((reply as { sentence: string }).sentence).toContain("Google refused");
+    expect(w.logged).toContain("[settings] agent Chrome: ok (Google refused sign-in)");
+  });
+
+  it("from source with CHROME_DEBUG_URL, the window is told so", async () => {
+    const w = world({ packaged: false, env: { CHROME_DEBUG_URL: "http://127.0.0.1:9222" }, chromeActive: true });
+    expect(((await w.call("settings:get")) as SettingsPayload).chrome.fromEnv).toBe(true);
   });
 });

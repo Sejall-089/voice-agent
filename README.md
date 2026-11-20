@@ -690,7 +690,7 @@ failed only after you pressed Send.
 | `HOTKEY` | Optional. Pins the instruction-bar combo instead of letting the app pick the first free one. |
 | `DICTATE_HOTKEY` | Optional. Pins the **dictation** combo (M12) — separate from `HOTKEY` above. Needs `WHISPER_*` set too, or there's no transcriber to dictate with. |
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GOOGLE_REFRESH_TOKEN` | Tasks 12-14 (M13). All three, or the calendar tools aren't offered at all. The refresh token comes from `npm run calendar:connect` — it's a **secret**, and the app never logs it or puts it in an error. |
-| `CHROME_DEBUG_URL` | Tasks 8-11 (the Gmail reply tools **and** the Notion tool — one debug Chrome, both). Optional — leave it blank and none of those four tools are ever offered at all. |
+| `CHROME_DEBUG_URL` | From source only (M35): a Chrome you started yourself, for the Gmail and Notion tools. It overrides the agent's own Chrome, which the installed app starts from Settings ("Launch Chrome for the agent"). Blank: those tools use the agent's Chrome once its check has passed, and otherwise say they aren't set up. |
 | `LINEAR_API_KEY` | Optional (M19). The Linear connector's key; blank, and the Linear tools say they are not set up. A **secret**. See "Setting up Linear". |
 | `GITHUB_TOKEN` | Optional (M20). A fine-grained token with **Issues: Read and write** on one repository, named by `GITHUB_OWNER` / `GITHUB_REPO`; blank, and the GitHub tools say they are not set up. A **secret**. See "Setting up GitHub". |
 | `LINEAR_TEAM` | Optional (M35). The Linear team new issues go to. Fills `connectors.json`'s `defaultTeam`, which is committed blank; without it `linear__create_issue` says it is not set up. |
@@ -807,26 +807,38 @@ showing nothing, and the attempt is recorded in the action log.
 DOM-based, not screenshot-based: the app finds the real **Reply** button by its role and
 accessible name, and refuses if it can't identify it. No pixel clicking anywhere.
 
-1. **Start Chrome with remote debugging and its own profile.** Since Chrome 136 the debugging
-   port is refused on your default profile, so the second flag isn't optional:
+1. **Open Settings** (the gear in the command bar) and press **Launch Chrome for the agent**
+   (M35). The app starts a separate Chrome for itself:
+   - with its own profile, in the app's data folder (never your everyday one);
+   - on a debugging port the app picks at random each launch, listening on this PC only, and
+     used only after the app has confirmed that the program on it is that Chrome;
+   - never with `--remote-allow-origins`, so no web page can use the port.
+
+   It checks all of that before turning Gmail on, and asks you to restart once.
+2. **Sign in to Gmail in that window.** Use a **throwaway/test account first** — task 10 really
+   does send email. While that window is open, any program on this PC can control it (see
+   SECURITY.md), so sign in only to accounts you're comfortable an assistant using, and close it
+   when you're done. If it's closed when you ask for something, the app says so; launch it again
+   from Settings, with no restart.
+3. **From source only, the old way still works:**
 
    ```
    chrome.exe --remote-debugging-port=9222 --user-data-dir="%LOCALAPPDATA%\voice-agent-chrome"
    ```
 
-2. **Sign in to Gmail in that window.** Use a **throwaway/test account first** — task 10 really
-   does send email.
-3. **Set `CHROME_DEBUG_URL=http://127.0.0.1:9222`** in `.env`. Leave it blank and the three
-   Gmail tools are never even offered to the model — a capability the app can't exercise
-   shouldn't be on the menu it chooses from.
+   Then set `CHROME_DEBUG_URL=http://127.0.0.1:9222` in `.env`. If set, it wins over the agent's
+   Chrome.
+
+Until that check has passed (or `CHROME_DEBUG_URL` is set), the Gmail tools say they aren't set up
+and point to the button.
 
 Scoped to **Gmail in Chrome, English UI**, with one message open. Anything else — another app,
 another language, no message open, two matching Gmail tabs — is an honest refusal, never a guess.
 
 ### Setting up the Notion tool (optional)
 
-Same debug Chrome as Gmail above — no second setup, just a Notion tab open in it. Set
-`CHROME_DEBUG_URL` once and both work.
+Same agent Chrome as Gmail above — no second setup, just sign in to Notion in that window (the
+launcher opens a Notion tab too). One launch turns both on.
 
 Notion's page content carries no ARIA roles at all (unlike Gmail), so the app targets the last
 block on the page by structure (`data-block-id`, document order) instead. It also can't act

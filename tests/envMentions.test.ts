@@ -12,7 +12,6 @@ type Decision =
   | "dev-only" // can only be seen when running from source (or only in the console)
   | "settings-first" // names Settings; .env appears only as the from-source alternative
   | "from-source-only" // Google Calendar, which the installed app does not offer (B4 skipped)
-  | "B3" // the Chrome helper replaces CHROME_DEBUG_URL
   | "B7" // the installer manages the Piper path itself
   | "B9 + post-release"; // no hotkey setting in the installed app: a Limits line now, a setting later
 
@@ -28,8 +27,6 @@ const DECISIONS: [string, string, Decision][] = [
   ["src/core/errors.ts", "I can't draw on your screen — turn on Pointing in Settings", "settings-first"],
   ["src/core/errors.ts", "check PIPER_EXE_PATH in .env", "B7"],
   ["src/core/errors.ts", "key in Settings (${keyName} in .env from source)", "settings-first"],
-  ["src/core/gmail/UnavailableGmail.ts", "Set CHROME_DEBUG_URL in .env", "B3"],
-  ["src/core/notion/UnavailableNotion.ts", "Set CHROME_DEBUG_URL in .env", "B3"],
   ["src/core/llm/anthropic.ts", "Anthropic is available when running from source", "dev-only"],
   ["src/core/llm/factory.ts", "LLM_PROVIDER must be set", "dev-only"],
   ["src/core/llm/openai.ts", "add it in Settings (or OPENAI_API_KEY in .env", "settings-first"],
@@ -38,6 +35,9 @@ const DECISIONS: [string, string, Decision][] = [
   ["src/core/settingsForm.ts", "Run npm run calendar:connect and set the GOOGLE values in .env", "from-source-only"],
   ["src/core/setup.ts", "Run npm run calendar:connect and put the three GOOGLE values in .env", "from-source-only"],
   ["src/main/main.ts", "--ignore-env: no .env", "dev-only"],
+  // B3: CHROME_DEBUG_URL is set only in .env, so these show only when running from source with it.
+  ["src/main/main.ts", "Gmail and Notion use CHROME_DEBUG_URL (.env)", "dev-only"],
+  ["src/core/settingsForm.ts", "Using the Chrome at CHROME_DEBUG_URL (.env)", "dev-only"],
   ["src/main/main.ts", "Set HOTKEY in .env", "B9 + post-release"],
   ["src/main/main.ts", "Set DICTATE_HOTKEY in .env", "B9 + post-release"],
   ["src/renderer/settings/Settings.tsx", "Set by .env (overrides this)", "dev-only"],
@@ -68,6 +68,7 @@ describe("every .env mention in src/ has a decision (C7)", () => {
     const texts = mentions().map((m) => m.text).join("\n");
     expect(texts).not.toContain("LLM settings in .env");
     expect(texts).not.toContain("SLACK_WEBHOOK_URL is not set in .env");
+    expect(texts).not.toContain("Set CHROME_DEBUG_URL in .env"); // B3: the Chrome fallbacks name Settings
   });
 
   it("does not count process.env or a comment as a mention", () => {

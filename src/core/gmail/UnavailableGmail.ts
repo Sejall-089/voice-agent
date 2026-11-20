@@ -1,9 +1,9 @@
 import type { EmailMessage, GmailSurface } from "../types.ts";
 
+// M35 (B3): Settings starts the agent's Chrome; the manual flags and .env are from-source only.
 const REASON =
-  "I can't reach Chrome. Set CHROME_DEBUG_URL in .env and start Chrome with " +
-  '--remote-debugging-port=9222 --user-data-dir="%LOCALAPPDATA%\\voice-agent-chrome", ' +
-  "then sign in to Gmail there.";
+  "I can't reach the agent's Chrome. Open Settings (the gear in the command bar), press Launch " +
+  "Chrome for the agent, and sign in to Gmail there.";
 
 // The default `GmailSurface` (M10) — the exact counterpart of `UnavailableSender`.
 //

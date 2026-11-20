@@ -176,9 +176,11 @@ for the decisions and the build order. In scope, and nothing else:
   `safeStorage`; `.env` is read only when the app is not packaged (a developer override). This
   is a fourth window, asked for; the list of windows below is amended accordingly.
 - **A "Launch Chrome for the agent" action**: the app starts Chrome with a dedicated profile
-  under its own data folder and `--remote-debugging-port=0`, reads the port from
-  `DevToolsActivePort`, and never passes `--remote-allow-origins`. Starting Chrome happens only
-  when the user presses that button, never as a side effect of an instruction.
+  under its own data folder, on a debugging port the app picks at random and passes as a number
+  (never `0`: see B3's H3 revision), and never passes `--remote-allow-origins`. Before using the
+  port it checks that the port listens on loopback only and that the process holding it is the
+  Chrome with that profile. Starting Chrome happens only when the user presses that button, never
+  as a side effect of an instruction.
 - **A fixed "not set up" sentence** for each optional feature that is not configured, decided by
   code before any model call or dialog.
 - **Local data and logs**: a file log, an export with secrets redacted, and "delete all my data".
@@ -6538,9 +6540,13 @@ Post-v0:
         window is OpenAI-only; Anthropic stays a `.env` option.
       - *Calendar:* **no B4 for beta.1.** Code kept; documented as run-from-source only (the
         packaged app does not read `.env`). A connect button is a post-release idea.
-      - *Chrome:* app-launched, profile under the app's data folder, `--remote-debugging-port=0`
-        + `DevToolsActivePort`, never `--remote-allow-origins`, loopback check, residual risk in
-        SECURITY.md.
+      - *Chrome:* app-launched, profile under the app's data folder, never
+        `--remote-allow-origins`, loopback check, residual risk in SECURITY.md. The port: first
+        `--remote-debugging-port=0` + `DevToolsActivePort`; **revised 2026-11-20 (H3, approved
+        by the author)** to a random port the app picks itself and saves, plus a check that the
+        listener is the Chrome with the agent's profile, with a retry if another program took
+        the port. Port 0 made Chrome report `navigator.webdriver = true` and Google refused
+        sign-in (B3 record below).
 
       **Build order** (one commit each, each held for the author's diff approval, no push):
       B1 hygiene → B2 settings and config (Plan Mode first) → B3 Chrome helper → B5 data and
@@ -6743,6 +6749,140 @@ Post-v0:
       **Fixed now:** the pointing chooser names the OpenAI key in Settings, and the Slack sender's
       fallback (`NO_WEBHOOK`) names Settings. One test expectation was re-justified for the new
       wording, and now also asserts that nothing is fetched.
+
+      **B3 — the Chrome helper, "Launch Chrome for the agent"** (plan approved 2026-11-20, Plan
+      Mode). The launch shape decided in Phase A (A6). Recon first: a real Chrome 157 started with
+      port 0, on this machine, showed:
+      - `DevToolsActivePort` = `57519\n/devtools/browser/<uuid>`, LF, with no trailing newline;
+      - a netstat row whose FOREIGN column reads `0.0.0.0:0` even for a loopback-only listener, so
+        only the local column counts.
+
+      The fixtures are transcribed from that run.
+      - **Where Chrome is** (`core/browser/chromeEndpoint.ts`): `ChromeGmail` / `ChromeNotion` take
+        an `endpoint` instead of a fixed `baseUrl`, and ask it on EVERY use.
+        - `fixedEndpoint` is `CHROME_DEBUG_URL`, from source, as before.
+        - `agentEndpoint` reads `<userData>/chrome-profile/DevToolsActivePort` and requires
+          `/json/version` to answer. Otherwise it is a refusal (`CHROME_NOT_RUNNING`), so a closed
+          or crashed Chrome needs no restart.
+      - **Launching** (`core/browser/chromeHelper.ts`, IO in `main/chrome/ChromeLauncher.ts`):
+        - `chrome.exe` is found in the per-machine, per-user or x86 Program Files.
+        - It runs with exactly `--user-data-dir=<userData>\chrome-profile
+          --remote-debugging-port=0 --no-first-run --no-default-browser-check`, plus the Gmail and
+          Notion URLs. It is detached, because it's the user's window.
+        - It waits up to 15 s for the port to answer, then `loopbackOnly(netstat)`. A port
+          reachable beyond loopback is refused.
+      - **The menu:** `chromeSource` picks `CHROME_DEBUG_URL`, else the agent's Chrome once
+        `chrome.verified`, else none. `chrome.verified` is written ONLY by a passing Launch or
+        Check, never cleared by a failure, and the first pass asks for one restart.
+      - **Settings:** a "Gmail and Notion (the agent's Chrome)" section, with the risk in one
+        line, Launch and Check buttons, the sentence, and Restart. Two more sender-checked
+        channels, for eight in all. Launched only from the button, never as a side effect (§2).
+      - **The two B3 rows of C7a closed:** the Gmail and Notion fallbacks name Settings.
+      - **Tests:** `chromeHelper` (27), `settingsHandlers` +7, window +3. Gmail/Notion fallback
+        tests re-justified. 3753 passed, 96 skipped.
+      - **Mutations, all caught:**
+        - `--remote-allow-origins=*`: also run against the real Chrome, where the recon failed 3
+          checks and a `mail.google.com` page opened the debugging socket;
+        - port 9222;
+        - `0.0.0.0` accepted;
+        - verified on failure;
+        - stale port trusted.
+      - **Real Chrome:**
+        - `npx vite-node scripts/chrome-helper-recon.ts`: 9/9. Negative controls: a page at
+          `mail.google.com` and one at `127.0.0.1` are refused. The first run's
+          `accounts.google.com` page timed out instead, held by Chrome's local-network rule, so
+          the strict check uses a `127.0.0.1` page.
+        - `settings-window` phase 3: the real button starts a real Chrome and records the pass
+          (22/22).
+      - **Dev run** with the author's `.env`: "Gmail and Notion use CHROME_DEBUG_URL (.env)", as
+        before.
+
+      **B3 revision after H3 (2026-11-20, approved by the author).** The port-0 parts above
+      (`DevToolsActivePort`, "port 0" in the args) are superseded by this.
+      - **The finding.** In the helper's Chrome, Google refused sign-in ("Couldn't sign you in —
+        This browser or app may not be secure"). Measured on Chrome 157 from a page served on
+        `127.0.0.1`, with nothing attached over CDP:
+        - `navigator.webdriver` is **true** with `--remote-debugging-port=0` (4 of 4);
+        - it is **false** with a fixed port (9222, 9333) or no port (6 of 6).
+
+        The app attached to nothing before use: 0 connections on the port, every tab
+        `attached=false`. The author's hand runs on fresh profiles: a fixed port 9333 signed in;
+        the helper's port-0 flags were refused. Chrome writes no `DevToolsActivePort` for a port
+        it is given.
+      - **The launch now:**
+        - The app binds port 0 on loopback to get a free port from the OS, releases it, saves it
+          (`chrome.port`), and starts Chrome with `--remote-debugging-port=<that number>`.
+        - `chromeArgs` refuses 0 or anything below 1024.
+        - If another program got the port first, the Chrome just started is stopped by its own
+          pid (measured: the listener pid IS the spawned pid), and a new port is tried, up to 3.
+        - A Launch while the agent's Chrome is open reuses its port.
+      - **Before any use of the port** (`inspectPort`):
+        - exactly one process listens there, on loopback only;
+        - its real command line is the browser process (`chrome.exe`, no `--type=`) with
+          `--user-data-dir=<the agent's profile>`, compared as a whole argument after Windows-style
+          splitting. Node quotes the whole argument when the path has a space, a shell quotes the
+          value, and both are measured;
+        - `/json/version` answers.
+
+        The confirmed pid + browser id is remembered, so each Gmail/Notion use reads no command
+        line until Chrome restarts. `ChromeLauncher` is now one per run, shared by Settings and
+        the endpoint.
+      - **"Google blocked sign-in."** A Launch or Check reads the tab addresses from `/json/list`
+        (HTTP, no page attached). It matches only the origin + path
+        `https://accounts.google.com/v3/signin/rejected`, ignoring the query, which carries the
+        account's email and session values. The real address is never stored, logged or written
+        into a test; tests use a synthetic one. It is still a pass (the connection works), with
+        its own sentence. The log line says "(Google refused sign-in)" only.
+      - **Tests:** `chromeHelper` 54. The fixtures are transcribed from real Chrome 157 command
+        lines and `/json/version`, with user folders anonymised. The fake world is written from
+        the measured behaviour. `settingsHandlers` +1. The real IO's failure shapes are tested
+        against a closed port. Suite: 3781 passed, 96 skipped.
+      - **Mutations, all caught:**
+        - port 0 allowed (4 tests);
+        - `--type=` children accepted (1);
+        - memory trusted by pid alone (1);
+        - the refusal page matched by path text (1);
+        - the losing Chrome not stopped (2);
+        - two processes on the port accepted (1);
+        - the identity check skipped (8).
+
+        A first version of the identity check stripped quotes before matching, so a folder that
+        is only a prefix of ours matched when the path has a space. Its own test caught it before
+        any run.
+      - **Real Chrome:** `chrome-helper-recon` 14/14, with a profile path containing a space. New
+        checks:
+        - **W**: `navigator.webdriver === false`, read with nothing attached. It is seen red:
+          with `--enable-automation` added it read `true` and the recon failed;
+        - the listener's real command line is the agent's Chrome;
+        - a second Launch keeps the port;
+        - **impostor**: a program on the saved port answering like Chrome is not used.
+
+        `settings-window` 22/22.
+
+      **H3 follow-up: a failed run now logs its cause (2026-11-20, its own commit).** With the
+      port fix, sign-in worked. Then "reply to this mail saying thanks" failed three times with
+      `RUN_FAILED`, each 49–100 ms after it started. The action log has three `error` rows with no
+      tool, and the jobs rows say `failed`, `steps_run 0`. That fits an OpenAI error the SDK does
+      not retry, on an open connection, or a throw before the request was sent. The only cause
+      recorded was the error's class, on a console that "Save and restart" had closed, so it could
+      not be named.
+      - `[main] error:` now carries `describeFailure(error)`:
+        - the class;
+        - an API error's status, code, type and param;
+        - the cause chain (class and system `code`);
+        - the first stack frame outside `node_modules`, as `function (file:line)` with the base
+          name only.
+      - Still never the message: the real SDK's 401 quotes part of the key, which a test asserts.
+        Every value must be a short identifier or it is dropped.
+      - Tests use the real `OpenAI.APIError.generate` / `APIConnectionError` classes. Mutations
+        caught: printing the message (8 tests); dropping the fields (4).
+      - The three class-only console expectations were re-justified to "class prefix, no message".
+
+      **H3 result (Sejal, 2026-11-20): passed on Gmail** with the fixed-port launcher. Sign-in
+      worked, Check said Connected, and "reply to this mail saying thanks" produced a real draft.
+      Notion was not re-tested live this round. The three failed runs never recurred; they are an
+      unexplained one-off in docs/post-release-ideas.md. Plain `npm test`: 3788 passed, 96
+      skipped.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -154,7 +154,9 @@ describe("addToPage (M11)", () => {
     const outcome = await planner.run("add a note");
 
     expect(outcome.status).toBe("error");
-    expect(outcome.result).toMatch(/CHROME_DEBUG_URL/);
+    // M35 (B3): the fallback names Settings' Launch button, not .env (an installed app has none).
+    expect(outcome.result).toMatch(/Open Settings .* Launch Chrome for the agent/);
+    expect(outcome.result).not.toMatch(/\.env|CHROME_DEBUG_URL/);
   });
 
   it("is not even offered to the model when Chrome isn't configured", () => {

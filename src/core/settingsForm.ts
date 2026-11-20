@@ -14,11 +14,17 @@ export interface SettingsPayload {
   // Whether this run can relaunch itself ("Save and restart"). False only under the dev server.
   canRestart: boolean;
   includeClipboard: boolean;
+  // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
+  // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
+  chrome: { active: boolean; fromEnv: boolean; verified: boolean };
 }
 
 export type SaveReply = { ok: true; restart: "button" | "manual" } | { ok: false; error: string };
 export type TestReply = { sentence: string } | null;
 export type RestartReply = { restarted: true } | { restarted: false; sentence: string } | null;
+// A Launch or Check of the agent's Chrome. `restartToApply`: the check passed but Gmail and Notion
+// are not on this run's menu yet (the menu is built at startup).
+export type ChromeReply = { ok: boolean; sentence: string; restartToApply: boolean } | null;
 
 // What the settings window shows and what it may send (M35). Pure: the window renders these
 // definitions, and main validates every change against them before anything is saved.
@@ -209,7 +215,7 @@ const has = (config: Config, key: string): boolean => (config[key]?.trim() ?? ""
 
 export function featureStatus(
   config: Config,
-  options: { packaged: boolean; connectorStubs: readonly string[] },
+  options: { packaged: boolean; connectorStubs: readonly string[]; chromeVerified?: boolean },
 ): FeatureRow[] {
   const stubbed = (prefix: string): boolean => options.connectorStubs.some((name) => name.startsWith(`${prefix}__`));
   const row = (label: string, state: FeatureState, detail: string): FeatureRow => ({ label, state, detail });
@@ -233,8 +239,10 @@ export function featureStatus(
       ? row("GitHub", "set", "Ready.")
       : row("GitHub", "not-set", "Add a token, owner and repository below."),
     has(config, "CHROME_DEBUG_URL")
-      ? row("Gmail and Notion", "set", "Using the Chrome at CHROME_DEBUG_URL.")
-      : row("Gmail and Notion", "not-set", "Need the agent's own Chrome window."),
+      ? row("Gmail and Notion", "set", "Using the Chrome at CHROME_DEBUG_URL (.env).")
+      : options.chromeVerified === true
+        ? row("Gmail and Notion", "set", "Ready (the agent's Chrome).")
+        : row("Gmail and Notion", "not-set", "Launch Chrome for the agent below."),
     options.packaged
       ? row("Google Calendar", "source-only", "Works when running the app from source; see the README.")
       : has(config, "GOOGLE_CLIENT_ID") && has(config, "GOOGLE_CLIENT_SECRET") && has(config, "GOOGLE_REFRESH_TOKEN")

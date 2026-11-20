@@ -1,5 +1,6 @@
 import { CdpSession } from "../browser/CdpClient.ts";
 import { pickTab } from "../browser/tabs.ts";
+import type { ChromeEndpoint } from "../browser/chromeEndpoint.ts";
 import {
   gmailAgent,
   type GmailOp,
@@ -21,16 +22,18 @@ const COMPOSE_WAIT_MS = 5_000;
 const POLL_MS = 150;
 
 export interface ChromeGmailOptions {
-  baseUrl: string; // e.g. http://127.0.0.1:9222
+  // Where Chrome is listening, asked on every use (M35, core/browser/chromeEndpoint.ts): the
+  // agent's own Chrome, whose port changes each launch, or CHROME_DEBUG_URL from .env.
+  endpoint: ChromeEndpoint;
   timeoutMs?: number;
 }
 
 export class ChromeGmail implements GmailSurface {
-  private readonly baseUrl: string;
+  private readonly endpoint: ChromeEndpoint;
   private readonly timeoutMs: number | undefined;
 
   constructor(options: ChromeGmailOptions) {
-    this.baseUrl = options.baseUrl;
+    this.endpoint = options.endpoint;
     this.timeoutMs = options.timeoutMs;
   }
 
@@ -113,9 +116,11 @@ export class ChromeGmail implements GmailSurface {
     predicate: Extract<GmailOp, "hasOpenMessage" | "hasComposeBox">,
     work: (session: CdpSession) => Promise<T>,
   ): Promise<T> {
+    // A closed agent Chrome is a UserFixableError here ("The agent's Chrome isn't open…").
+    const baseUrl = await this.endpoint.url();
     return pickTab(
       {
-        baseUrl: this.baseUrl,
+        baseUrl,
         timeoutMs: this.timeoutMs,
         hostMatch: (url) => url.includes(GMAIL_URL),
         qualifies: (session) => this.run<boolean>(session, predicate),

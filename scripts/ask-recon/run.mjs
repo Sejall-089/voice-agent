@@ -7,7 +7,7 @@
 //   node scripts/ask-recon/run.mjs pill-outside-click [png dir]   (MOUSE, CLICKS on its own windows, F24 once, ~30 s)
 //   node scripts/ask-recon/run.mjs focus-after-dialog [png dir]   (MOUSE, CLICKS, and keys into its own windows only, ~40 s)
 //   node scripts/ask-recon/run.mjs confirm-waiting-line [png dir] (MOUSE, CLICKS, its own hotkey, Enter into its own dialog, ~25 s)
-//   node scripts/ask-recon/run.mjs settings-window   (M35: HIDDEN window, no keys, no mouse, no network, ~15 s)
+//   node scripts/ask-recon/run.mjs settings-window   (M35: HIDDEN settings window, no keys or mouse; phase 3 opens a VISIBLE Chrome briefly, ~30 s)
 //
 // !! THESE SEND REAL KEYSTROKES TO YOUR DESKTOP AND FLASH WINDOWS. !!
 //

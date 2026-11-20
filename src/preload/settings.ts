@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
+  ChromeReply,
   HelpId,
   RestartReply,
   SaveReply,
@@ -8,7 +9,7 @@ import type {
   TestSection,
 } from "../core/settingsForm.ts";
 
-// The settings window's bridge (M35) — six calls and nothing else. Every one is answered only for
+// The settings window's bridge (M35) — eight calls and nothing else. Every one is answered only for
 // this window (src/main/settings/settingsHandlers.ts checks the sender), and nothing that comes
 // back holds a secret's value: a saved key is "set", never shown.
 const settings = {
@@ -27,6 +28,14 @@ const settings = {
   // it and never sends it back).
   test(section: TestSection, typed: Record<string, string>): Promise<TestReply> {
     return ipcRenderer.invoke("settings:test", section, typed);
+  },
+  // M35 (B3): start the agent's own Chrome (a dedicated profile, a random loopback port), or check
+  // the one that is open. Only from this window's buttons; never as a side effect.
+  chromeLaunch(): Promise<ChromeReply> {
+    return ipcRenderer.invoke("settings:chrome-launch");
+  },
+  chromeCheck(): Promise<ChromeReply> {
+    return ipcRenderer.invoke("settings:chrome-check");
   },
   restart(): Promise<RestartReply> {
     return ipcRenderer.invoke("settings:restart");

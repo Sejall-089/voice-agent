@@ -37,9 +37,17 @@ that Chrome is running:
   profile for exactly this reason. The port is reachable from your own machine only (loopback),
   not from the network, and web pages cannot use it.
 - The app limits this as far as it can. Chrome gets its own profile folder inside the app's data
-  folder, not your everyday one. The port is chosen at random each launch, not the well-known
-  9222. The app never passes `--remote-allow-origins`, so no web page can connect. The
-  connection check confirms the port listens on loopback only.
+  folder, not your everyday one. The app picks the port at random each launch, not the
+  well-known 9222. The app never passes `--remote-allow-origins`, so no web page can connect.
+  Before using the port, the app confirms that it listens on loopback only and that the program
+  holding it is the Chrome started with the agent's profile. If the port is reachable from
+  beyond this PC, or another program is on it, the app refuses to use it.
+- **Measured, not just configured.** `scripts/chrome-helper-recon.ts` starts a real Chrome this
+  way and confirms:
+  - a page inside it (`mail.google.com`, and a page served from `127.0.0.1`) is refused when it
+    tries to open the debugging socket;
+  - the same script run with `--remote-allow-origins=*` added shows the page getting in, which is
+    exactly what the launch shape prevents.
 - **What you should do:** sign in to that Chrome only with accounts you are comfortable an
   assistant using. Use a test account first, because replies really are sent. Close that Chrome
   when you are not using it. Don't use it for everyday browsing.

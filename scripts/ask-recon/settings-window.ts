@@ -22,6 +22,11 @@
 //   S6  with encryption refused (a SecretBox whose available() is false; safeStorage itself cannot
 //       be switched off), Save shows the "not saved" sentence, the typed key stays in its box, and
 //       nothing is stored.
+//   B3  (phase 3) the page's own "Launch Chrome for the agent" button, through the real IPC and the
+//       real ChromeLauncher, starts a REAL Chrome (profile inside the throwaway folder): the window
+//       shows "Connected…", the pass is recorded, and the next start would use the agent's Chrome.
+//       !! PHASE 3 OPENS A VISIBLE CHROME WINDOW FOR A FEW SECONDS !! (signed in to nothing; the
+//       script then stops only that Chrome).
 // Exits 0 when every check passes, 1 otherwise.
 import { app } from "electron";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -37,6 +42,9 @@ import { SqliteSettings } from "../../src/core/settings.ts";
 import { SettingsWindow, registerSettingsIpc } from "../../src/main/settings/SettingsWindow.ts";
 import { createSettingsIpc, type IpcHandler, type SettingsChecks } from "../../src/main/settings/settingsHandlers.ts";
 import { MockShell } from "../../src/main/shell/MockShell.ts";
+import { execFileSync } from "node:child_process";
+import { chromeProfileDir, chromeSource, chromeVerified, type ChromeCheck } from "../../src/core/browser/chromeHelper.ts";
+import { ChromeLauncher } from "../../src/main/chrome/ChromeLauncher.ts";
 
 const REPO = process.argv[process.argv.length - 1] as string;
 const OUT = join(REPO, "out");
@@ -95,7 +103,18 @@ function recorded(handlers: Record<string, IpcHandler>, traffic: Traffic[]): Rec
   );
 }
 
-function wire(store: SqliteSettings, box: SecretBox, traffic: Traffic[]) {
+// Phases 1 and 2 never press the Chrome buttons; if one is pressed there, that is a failure.
+const NO_CHROME = {
+  launch: () => Promise.reject(new Error("recon: a Chrome button was pressed")),
+  check: () => Promise.reject(new Error("recon: a Chrome button was pressed")),
+};
+
+function wire(
+  store: SqliteSettings,
+  box: SecretBox,
+  traffic: Traffic[],
+  chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> } = NO_CHROME,
+) {
   const window = new SettingsWindow({ outDir: OUT, hidden: true });
   const handlers = createSettingsIpc(
     {
@@ -107,6 +126,8 @@ function wire(store: SqliteSettings, box: SecretBox, traffic: Traffic[]) {
       canRestart: false,
       connectorStubs: [],
       checks: NO_CHECKS,
+      chrome,
+      chromeActive: false,
       relaunch: () => undefined,
       openExternal: () => undefined,
       log: (line) => console.log(`        ${line}`),
@@ -265,6 +286,42 @@ app.whenReady().then(async () => {
   two.window.window()?.destroy();
   two.unregister();
   db2.close();
+
+  // ---- Phase 3 (B3): the real "Launch Chrome for the agent" button ---------------------------
+  // The page's own button → the real IPC → the real ChromeLauncher → a REAL Chrome, with its
+  // profile inside this throwaway data folder. !! This opens a visible Chrome window briefly. !!
+  const db3 = createDatabase(join(USER_DATA, "chrome.db"));
+  const store3 = new SqliteSettings(db3);
+  const profile = chromeProfileDir(USER_DATA);
+  const three = wire(store3, realBox, [], new ChromeLauncher(profile, store3));
+  win = await opened(three.window);
+  check("B3 precondition: nothing verified yet, so Gmail and Notion would be 'not set up'", chromeSource({}, chromeVerified(store3)) === null);
+  await js(win, clickButton("Launch Chrome for the agent"));
+  await until(win, `/Connected|couldn't|didn't|isn't|won't/.test(document.querySelector('[aria-labelledby="h-chrome"] .test-result')?.textContent ?? "")`, 25_000);
+  const said = await js<string>(win, `document.querySelector('[aria-labelledby="h-chrome"] .test-result')?.textContent ?? ""`);
+  check("B3 the window shows the launcher's sentence", said.startsWith("Connected to the agent's Chrome."), said);
+  check("B3 the pass was recorded (chrome.verified)", chromeVerified(store3));
+  check("B3 the next start would use the agent's Chrome", chromeSource({}, chromeVerified(store3))?.kind === "agent");
+  const restartOffered = await js<boolean>(win, `[...document.querySelectorAll('[aria-labelledby="h-chrome"] button')].some((b) => b.textContent.trim() === "Restart now")`);
+  check("B3 no Restart button here (this run cannot relaunch: canRestart is false)", restartOffered === false);
+  three.window.window()?.destroy();
+  three.unregister();
+  db3.close();
+  // Stop ONLY the Chrome started for this profile.
+  const ours = execFileSync("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    `(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${profile.replace(/'/g, "''")}*' -and $_.CommandLine -notlike '*--type=*' }).ProcessId`,
+  ]).toString().trim();
+  for (const pid of ours.split(/\s+/).filter(Boolean)) {
+    try {
+      execFileSync("taskkill", ["/PID", pid, "/T", "/F"], { stdio: "ignore" });
+    } catch {
+      // already gone
+    }
+  }
+  await wait(1000);
 
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);

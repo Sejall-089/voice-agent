@@ -30,6 +30,11 @@ export function Settings(): JSX.Element {
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [tests, setTests] = useState<Record<string, string>>({});
   const [restartNote, setRestartNote] = useState<string | null>(null);
+  const [chrome, setChrome] = useState<{ busy: boolean; sentence: string | null; restartToApply: boolean }>({
+    busy: false,
+    sentence: null,
+    restartToApply: false,
+  });
 
   const load = useCallback(async (keepTyped: boolean) => {
     const next = await window.settings.get();
@@ -112,6 +117,17 @@ export function Settings(): JSX.Element {
     if (reply !== null && !reply.restarted) setRestartNote(reply.sentence);
   };
 
+  const onChrome = async (launch: boolean): Promise<void> => {
+    setChrome({ busy: true, sentence: launch ? "Starting Chrome…" : "Checking…", restartToApply: false });
+    const reply = launch ? await window.settings.chromeLaunch() : await window.settings.chromeCheck();
+    setChrome({
+      busy: false,
+      sentence: reply?.sentence ?? "The check couldn't run.",
+      restartToApply: reply?.restartToApply === true,
+    });
+    if (reply?.ok === true) await load(true);
+  };
+
   const onClipboard = async (on: boolean): Promise<void> => {
     const reply = await window.settings.setClipboard(on);
     if (reply !== null) setPayload({ ...payload, includeClipboard: reply.includeClipboard });
@@ -166,6 +182,36 @@ export function Settings(): JSX.Element {
           </div>
         </section>
       ))}
+
+      <section className="section" aria-labelledby="h-chrome">
+        <h2 id="h-chrome">Gmail and Notion (the agent's Chrome)</h2>
+        <p className="intro">
+          The app drives Gmail and Notion in a separate Chrome window of its own. While that window is
+          open, any program on this PC can control it, so sign in there only to accounts you are
+          comfortable with, and close it when you are not using it.
+        </p>
+        {payload.chrome.fromEnv && (
+          <p className="env-note">Running from source with CHROME_DEBUG_URL set: that Chrome is used instead.</p>
+        )}
+        <div className="section-actions">
+          <button type="button" disabled={chrome.busy} onClick={() => void onChrome(true)}>
+            Launch Chrome for the agent
+          </button>
+          <button type="button" disabled={chrome.busy} onClick={() => void onChrome(false)}>
+            Check connection
+          </button>
+          {chrome.sentence !== null && (
+            <span className="test-result" role="status">
+              {chrome.sentence}
+            </span>
+          )}
+          {chrome.restartToApply && payload.canRestart && (
+            <button type="button" onClick={() => void onRestart()}>
+              Restart now
+            </button>
+          )}
+        </div>
+      </section>
 
       <section className="section" aria-labelledby="h-privacy">
         <h2 id="h-privacy">Privacy</h2>

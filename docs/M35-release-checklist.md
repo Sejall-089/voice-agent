@@ -16,8 +16,8 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B1 repo hygiene | committed | CSP recon 15/15; mutations recorded in spec.md §9 M35 |
 | B2a config layer, "not set up" gate, clipboard toggle | committed | 3618 passed; 8 mutations, 1 survivor turned into a test |
 | Test flake (found during B2a) | fixed, committed | drive-letter case loaded modules twice; `scripts/vitest.mjs` + a case-only guard; spec §9 M35 |
-| B2b settings window | built, awaiting diff approval | S1–S7 ticked; H-B2b-1 and H-B2b-2 are Sejal's |
-| B3 Chrome helper | not started | |
+| B2b settings window | committed | S1–S7 ticked; H-B2b-1/2/3 passed (Sejal, 2026-11-20); wording notes (a)(b) fixed in a polish commit, (c) → B7 |
+| B3 Chrome helper | committed, with the H3 port revision | S9–S11 ticked (re-run after the revision); H3 passed on Gmail (Sejal, 2026-11-20), Notion not re-tested live |
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
 | B5 data and logs | not started | |
 | B6 smoke test | not started | |
@@ -67,7 +67,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
         | `core/errors.ts` | Calendar reconnect: "paste the token into .env" | from source only (Calendar is not in the installed app) |
         | `core/settingsForm.ts`, `core/setup.ts` | Calendar not set up: "set the GOOGLE values in .env" | from source only (the installed app shows "from source only" instead) |
         | `core/errors.ts` | "check PIPER_EXE_PATH in .env" | **B7** (the installer manages the Piper path) |
-        | `core/gmail/UnavailableGmail.ts`, `core/notion/UnavailableNotion.ts` | "Set CHROME_DEBUG_URL in .env" | **B3** (the Chrome helper replaces it) |
+        | ~~`core/gmail/UnavailableGmail.ts`, `core/notion/UnavailableNotion.ts`~~ | ~~"Set CHROME_DEBUG_URL in .env"~~ | **Done in B3:** both now say "Open Settings … Launch Chrome for the agent". Two new dev-only mentions came with B3: the `[main]` line and the status row for `CHROME_DEBUG_URL (.env)`. Still 17. |
         | `main/main.ts` (×2) | No free hotkey: "Set HOTKEY / DICTATE_HOTKEY in .env" | **B9** Limits line now; a hotkey setting in post-release ideas. The installed app has no way to choose a hotkey. |
         | `core/errors.ts`, `core/screen/UnavailableElements.ts` (pointing) | "turn on Pointing in Settings (POINTING_ENABLED=1 in .env from source)" | names Settings first |
         | `core/errors.ts` (connector denied) | "check the X key in Settings (… in .env from source)" | names Settings first |
@@ -129,6 +129,55 @@ check is here; only the look and wording of the window and the first-run flow ar
 
   Mutations: restarting after a refused save (1 failed); allowing a relaunch under the dev server
   (1 failed). Whether a new copy really comes back up is human-only: H-B2b-3.
+
+### B3 (the agent's Chrome): script-verified
+
+- [x] **S9** Tests (2026-11-20):
+  - `tests/chromeHelper.test.ts` (27): the port file and netstat fixtures are transcribed from a
+    real Chrome 157 on this machine; the launch args; `loopbackOnly`, which judges only the local
+    column; the launch/check sequence; the sentences.
+  - `settingsHandlers` (+7): `chrome.verified` is written only on a pass and never cleared by a
+    failure; both channels are sender-checked.
+  - Window (+3).
+  - Gmail/Notion fallback tests re-justified: the messages now name Settings.
+  - 3753 passed and 96 skipped in all (`npm test`).
+- [x] **S10** `npx vite-node scripts/chrome-helper-recon.ts`, against a real Chrome with a
+      throwaway profile: 9/9 (2026-11-20).
+  - The launcher's check passes, on a random port (not 9222).
+  - netstat shows loopback only.
+  - The command line has port 0 and no `--remote-allow-origins`.
+  - A page at `mail.google.com` and a page at `127.0.0.1` are both refused the debugging socket.
+    The first run's public page (`accounts.google.com`) timed out rather than being refused, held
+    by Chrome's local-network rule, so the strict check uses a `127.0.0.1` page.
+  - Node, with no Origin, gets in (the positive control).
+  - After Chrome is stopped, the app says it isn't open.
+  - Also `node scripts/ask-recon/run.mjs settings-window`, phase 3 (22/22). The page's own
+    **Launch Chrome for the agent** button, through the real IPC and launcher, started a real
+    Chrome, showed "Connected…", and recorded the pass. The next start would use the agent's
+    Chrome.
+- **S9–S11 re-run after the H3 port revision (2026-11-20).** The port-0 lines above are
+  history; spec §9 B3 has the revision record.
+  - **S9:** `chromeHelper` 54 tests, `settingsHandlers` +1. Full suite: 3781 passed, 96 skipped.
+    It ran against a scratch Node build of SQLite, because the throwaway first-run app was open
+    and locking the repo's copy. Plain `npm test`, with the app closed and the logging commit in:
+    3788 passed, 96 skipped.
+  - **S10:** `chrome-helper-recon` 14/14, with a profile path containing a space:
+    - the app's own port, saved, never 0;
+    - the listener's real command line is the agent's Chrome;
+    - **W** `navigator.webdriver === false`, nothing attached;
+    - a second Launch keeps the port;
+    - **impostor** refused.
+
+    `settings-window` 22/22.
+  - **S11:** seven unit mutations, all caught (listed in spec). **W** seen red against real
+    Chrome with `--enable-automation` added.
+- [x] **S11** Mutations, all caught:
+  - `--remote-allow-origins=*`: 1 test failed. Also run against the **real Chrome**: the recon
+    failed 3 checks, and a `mail.google.com` page got in.
+  - Fixed port 9222: 1.
+  - `loopbackOnly` accepting `0.0.0.0`: 2.
+  - `verified` written on failure: 4.
+  - A stale port trusted: 2.
 
 ### Results
 
@@ -202,17 +251,28 @@ What to expect:
   - *"Voice Agent — Settings" opened by itself.*
 - *The real `%APPDATA%\voice-agent\memory.db*` files' timestamps were unchanged before and after.*
 
-- [ ] **H-B2b-1** The settings window's look and wording: every section, label, help line, the
+- [x] **H-B2b-1** The settings window's look and wording: every section, label, help line, the
       status list, the Test results, and both "key not saved" sentences read clearly to someone
       who has never seen the app.
-- [ ] **H-B2b-2** The first-run flow. With no OpenAI key, the window opens by itself; the
+  - *Sejal, 2026-11-20: passed, with three wording notes.*
+    - *(a) The Google Calendar status line tells the installed app's user to run
+      `npm run calendar:connect` and edit `.env`, which a stranger can't do. In the installed app
+      it should say Calendar isn't available in this version.*
+    - *(b) The four model and effort dropdowns are jargon for a new user. Collapse them into an
+      "Advanced" section, closed by default.*
+    - *(c) The voice status line ("Speech recognition isn't installed yet") is fine for now, but
+      must be reworded with the B7 first-run download.*
+  - *(a) and (b) are fixed in their own polish commit; (c) goes to B7.*
+- [x] **H-B2b-2** The first-run flow. With no OpenAI key, the window opens by itself; the
       disclosure line is readable and understood; you paste a key, Save, and Restart; and the bar
       then works. Also, opening Settings again from the gear in the bar, and by starting the app a
       second time.
+  - *Sejal, 2026-11-20: passed (first-run flow, the gear, a second launch opening Settings).*
 
-- [ ] **H-B2b-3** "Save and restart" really restarts. Run the app with the throwaway command above
+- [x] **H-B2b-3** "Save and restart" really restarts. Run the app with the throwaway command above
       (not `npm run dev`), change a setting, press **Save and restart**, and see the app come back
       with the new setting in effect. No leftover window or second copy should remain.
+  - *Sejal, 2026-11-20: passed.*
 
 ### Release
 
@@ -221,8 +281,41 @@ What to expect:
       missing VC++ runtime** (whisper-cli, Piper).
 - [ ] **H2** Microphone permission prompt, the real hotkeys, and a first voice instruction end
       to end.
-- [ ] **H3** Chrome helper with real Gmail and Notion: launch, connectivity check, one reply
-      draft.
+- [x] **H3** The agent's Chrome with real Gmail and Notion. In Settings, press **Launch Chrome for
+      the agent** (with the throwaway command, or your normal run without `CHROME_DEBUG_URL`).
+      Then:
+  - a Chrome window opens with Gmail and Notion tabs;
+  - the check says Connected, and you restart;
+  - you sign in;
+  - one Gmail reply draft (`draftReply`, not sent) and one Notion add work;
+  - close that Chrome and ask again: the app says it isn't open.
+
+  **Open: blocked 2026-11-20.** Google refused sign-in in the helper's Chrome ("Couldn't sign you
+  in — This browser or app may not be secure"). Measured on Chrome 157, from a page served on
+  127.0.0.1 with nothing attached over CDP: `navigator.webdriver` is **true with
+  `--remote-debugging-port=0`** (4 of 4 runs) and **false with a fixed port (9222, 9333) or no
+  port** (6 of 6). The app attaches to nothing before use: 0 connections on the port and every
+  tab `attached=false` after the real launcher ran.
+
+  Sejal's hand runs on fresh profiles: **B (fixed port 9333) signed in; C (port 0) was
+  refused.** The fix, approved: the app picks the port itself, never 0. The recon now fails if
+  `navigator.webdriver` is ever true. A Check says when Google's refusal page is open, matched on
+  origin + path only, never storing its address. **Built; H3 resumes on it.** Start from a fresh
+  throwaway folder, or a profile that already saw the refusal may keep its cookies.
+
+  **2026-11-20, second H3 run:**
+  - Sign-in works, and Check says Connected.
+  - "Reply to this mail saying thanks" failed 3 times with the fixed "something went wrong
+    before anything was done", each 49–100 ms after it started, with no tool run.
+  - The cause was not recorded anywhere, so the console line now names it (spec §9, H3
+    follow-up).
+  - Sejal retries with the terminal visible.
+
+  *Sejal, 2026-11-20: **passed on Gmail** with the fixed-port launcher. Sign-in worked, Check
+  connection said Connected, and "reply to this mail saying thanks" produced a real draft.
+  **Notion was not re-tested live this round.** The earlier failed attempt (three rows, 0 steps)
+  never recurred, and its cause is unknown. It is recorded in docs/post-release-ideas.md as an
+  unexplained one-off; the console line now names the cause if it recurs.*
 - [ ] **H4** ~~Calendar setup path as a stranger would do it.~~ **Not applicable for beta.1**:
       Calendar is run-from-source only (B4 skipped). Instead: confirm the README says so plainly.
 - [ ] **H5** Uninstall leaves nothing surprising, and "delete all my data" really clears it.

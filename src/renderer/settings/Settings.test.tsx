@@ -40,10 +40,27 @@ function view(overrides: Record<string, FieldView> = {}): Record<string, FieldVi
 }
 
 function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
-  return { view: view(), status: [], firstRun: false, packaged: true, canRestart: true, includeClipboard: true, ...overrides };
+  return {
+    view: view(),
+    status: [],
+    firstRun: false,
+    packaged: true,
+    canRestart: true,
+    includeClipboard: true,
+    chrome: { active: false, fromEnv: false, verified: false },
+    ...overrides,
+  };
 }
 
-function fakeBridge(initial: SettingsPayload, saveReply: SaveReply = { ok: true, restart: "button" }) {
+function fakeBridge(
+  initial: SettingsPayload,
+  saveReply: SaveReply = { ok: true, restart: "button" },
+  chromeReply: { ok: boolean; sentence: string; restartToApply: boolean } = {
+    ok: true,
+    sentence: "Connected to the agent's Chrome. Sign in to Gmail and Notion in that window. Restart to turn on Gmail and Notion.",
+    restartToApply: true,
+  },
+) {
   const calls: unknown[][] = [];
   let current = initial;
   const bridge = {
@@ -71,6 +88,14 @@ function fakeBridge(initial: SettingsPayload, saveReply: SaveReply = { ok: true,
     help: (id: string) => {
       calls.push(["help", id]);
       return Promise.resolve(null);
+    },
+    chromeLaunch: () => {
+      calls.push(["chromeLaunch"]);
+      return Promise.resolve(chromeReply);
+    },
+    chromeCheck: () => {
+      calls.push(["chromeCheck"]);
+      return Promise.resolve(chromeReply);
     },
     setNext: (next: SettingsPayload) => void (current = next),
   };
@@ -290,5 +315,40 @@ describe("Test and help", () => {
     expect(openai?.querySelector(".test-result")?.textContent).toBe("OpenAI accepted the key.");
     await click([...(openai?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Where do I get this?") ?? null);
     expect(calls).toContainEqual(["help", "openai-keys"]);
+  });
+});
+
+// M35 (B3). The agent's Chrome section: the window only asks main to launch or check, and shows
+// what main said. It never starts anything itself and never names a port or a path.
+describe("the agent's Chrome", () => {
+  const section = () => host.querySelector('[aria-labelledby="h-chrome"]');
+  const sectionButton = (label: string) =>
+    [...(section()?.querySelectorAll("button") ?? [])].find((b) => b.textContent?.trim() === label) ?? null;
+
+  it("Launch asks main to launch, shows its sentence, and offers Restart when Gmail is not on yet", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await click(sectionButton("Launch Chrome for the agent"));
+    expect(calls).toContainEqual(["chromeLaunch"]);
+    expect(section()?.querySelector(".test-result")?.textContent).toMatch(/^Connected to the agent's Chrome\./);
+    await click(sectionButton("Restart now"));
+    expect(calls).toContainEqual(["restart"]);
+  });
+
+  it("a failed check shows its sentence and offers no restart", async () => {
+    const sentence = "The agent's Chrome isn't open. Press Launch Chrome for the agent.";
+    const { bridge, calls } = fakeBridge(payload(), undefined, { ok: false, sentence, restartToApply: false });
+    await mount(bridge);
+    await click(sectionButton("Check connection"));
+    expect(calls).toContainEqual(["chromeCheck"]);
+    expect(section()?.querySelector(".test-result")?.textContent).toBe(sentence);
+    expect(sectionButton("Restart now")).toBeNull();
+  });
+
+  it("names the risk, and says when .env's CHROME_DEBUG_URL is used instead", async () => {
+    const { bridge } = fakeBridge(payload({ chrome: { active: true, fromEnv: true, verified: false } }));
+    await mount(bridge);
+    expect(section()?.textContent).toContain("any program on this PC can control it");
+    expect(section()?.textContent).toContain("CHROME_DEBUG_URL set: that Chrome is used instead");
   });
 });

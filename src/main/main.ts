@@ -13,6 +13,8 @@ import {
   shell as electronShell,
 } from "electron";
 import { resolveConfig, type Config } from "../core/config.ts";
+import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
+import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
 import { includeClipboard, readStoredSettings, type SecretBox } from "../core/secrets.ts";
 import { notSetUpSentence, slackConfigured, type Feature } from "../core/setup.ts";
 import { WindowsShell } from "./shell/WindowsShell.ts";
@@ -44,6 +46,7 @@ import { parseLaunchOptions } from "./launchOptions.ts";
 import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
 import { canRelaunch, createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
 import { createSettingsChecks } from "./settings/settingsChecks.ts";
+import { ChromeLauncher } from "./chrome/ChromeLauncher.ts";
 import { captureContext, Planner } from "../core/planner.ts";
 import { buildRegistry } from "../core/registry.ts";
 import { loadConnectorTools, type LoadedConnectors } from "../core/mcp/load.ts";
@@ -400,8 +403,13 @@ app.whenReady().then(() => {
   // M10/M11: browser-backed tools are only on the menu when there is a Chrome to drive. A
   // capability the app cannot exercise is never offered to the model in the first place. Both
   // currently gate on the same CHROME_DEBUG_URL — one debug Chrome, two app surfaces in it.
-  const gmail = createGmail(config);
-  const notion = createNotion(config);
+  const chromeProfile = chromeProfileDir(app.getPath("userData"));
+  // One launcher for the whole run: the Settings buttons and every Gmail/Notion use share what it
+  // has confirmed about the agent's Chrome.
+  const chromeLauncher = new ChromeLauncher(chromeProfile, settings);
+  const chromeEndpoint = createChromeEndpoint(config, chromeVerified(settings), chromeLauncher);
+  const gmail = createGmail(chromeEndpoint);
+  const notion = createNotion(chromeEndpoint);
   // M13: same idea, a different gate — not a browser to drive but a connected Google account.
   // The check is synchronous and offline (is there a refresh token?), so nothing on the network
   // decides what the model is offered.
@@ -533,6 +541,10 @@ app.whenReady().then(() => {
         canRestart: canRelaunch({ packaged: app.isPackaged, devServerUrl: process.env["ELECTRON_RENDERER_URL"] }),
         connectorStubs: connectorTools.stubs.map((tool) => tool.name),
         checks: createSettingsChecks(),
+        // M35 (B3): launched only from the Settings button — never as a side effect of an
+        // instruction (spec §2).
+        chrome: chromeLauncher,
+        chromeActive: chromeEndpoint !== null,
         // relaunch + QUIT, not exit: `app.exit` skips will-quit, which is where the PowerShell hosts,
         // the warm Piper process and the overlay are released — they would have outlived the restart.
         // The new copy starts once this one has exited, after its single-instance lock is gone.
@@ -938,27 +950,31 @@ function createSynthesizer(config: Config): PiperSynthesizer | null {
 }
 
 
-// Same shape as createTranscriber: config is read HERE, in composition, and a missing value
-// disables one capability rather than breaking the app. Chrome has to be started with
-// --remote-debugging-port AND a dedicated --user-data-dir (Chrome 136+ refuses the port on the
-// default profile), which is why this is opt-in rather than assumed.
-function createGmail(config: Config): GmailSurface | null {
-  const baseUrl = config["CHROME_DEBUG_URL"];
-  if (!baseUrl) {
-    console.log("[main] Gmail reply tools disabled - CHROME_DEBUG_URL not set");
+// M35 (B3): which Chrome Gmail and Notion drive — CHROME_DEBUG_URL from .env (from source), else
+// the agent's own Chrome once Settings has launched it and its check passed, else none (they stay
+// "not set up"). The decision is core/browser/chromeHelper.ts's `chromeSource`; with the agent's
+// Chrome, whether it is open is asked on every use (core/browser/chromeEndpoint.ts).
+function createChromeEndpoint(config: Config, verified: boolean, launcher: ChromeLauncher): ChromeEndpoint | null {
+  const source = chromeSource(config, verified);
+  if (source === null) {
+    console.log("[main] Gmail and Notion tools not set up - launch Chrome for the agent in Settings");
     return null;
   }
-  return new ChromeGmail({ baseUrl });
+  if (source.kind === "env") {
+    console.log("[main] Gmail and Notion use CHROME_DEBUG_URL (.env)");
+    return fixedEndpoint(source.url);
+  }
+  console.log("[main] Gmail and Notion use the agent's Chrome");
+  return agentEndpoint(() => launcher.locate());
 }
 
-// Same CHROME_DEBUG_URL as Gmail (M11): one debug Chrome, a second app surface in it.
-function createNotion(config: Config): NotionSurface | null {
-  const baseUrl = config["CHROME_DEBUG_URL"];
-  if (!baseUrl) {
-    console.log("[main] Notion tools disabled - CHROME_DEBUG_URL not set");
-    return null;
-  }
-  return new ChromeNotion({ baseUrl });
+function createGmail(endpoint: ChromeEndpoint | null): GmailSurface | null {
+  return endpoint === null ? null : new ChromeGmail({ endpoint });
+}
+
+// The same Chrome as Gmail (M11): one browser, a second app surface in it.
+function createNotion(endpoint: ChromeEndpoint | null): NotionSurface | null {
+  return endpoint === null ? null : new ChromeNotion({ endpoint });
 }
 
 // M13. All three are read HERE, in composition — /core never touches process.env, and the
