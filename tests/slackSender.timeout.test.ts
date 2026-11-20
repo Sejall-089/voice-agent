@@ -95,10 +95,13 @@ describe("SlackSender: the existing results are unchanged", () => {
     for (const forbidden of FORBIDDEN) expect(JSON.stringify(result)).not.toContain(forbidden);
   });
 
-  it("no webhook configured: unchanged", async () => {
-    expect(await new SlackSender(undefined).send("#help", "hi")).toEqual({
+  // M35: the wording names Settings (the installed app has no .env). Still sends nothing.
+  it("no webhook configured: refuses, sending nothing", async () => {
+    const fetchFn = vi.fn();
+    expect(await new SlackSender(undefined, undefined, { fetchFn }).send("#help", "hi")).toEqual({
       ok: false,
-      error: "SLACK_WEBHOOK_URL is not set in .env.",
+      error: "Slack isn't set up. Add a bot token or a webhook in Settings.",
     });
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });

@@ -16,9 +16,13 @@ priority.
 3. **Chrome over a pipe instead of a port** (`--remote-debugging-pipe`). With no TCP listener at
    all, only the app could control the agent's Chrome. It needs a pipe transport in `CdpClient`,
    and ties Chrome's lifetime to the app's.
-4. **Code signing and auto-update.** Both were deferred for the beta. Signing removes the
+4. **A hotkey setting in Settings.** The installed app picks the first free combination from a
+   fixed list. If every one is taken, it has no hotkey and only the console says so ("Set HOTKEY
+   in .env"), which an installed app cannot do. The beta's README Limits says this (B9). Found by
+   the C7a `.env` listing, 2026-11-20.
+5. **Code signing and auto-update.** Both were deferred for the beta. Signing removes the
    SmartScreen warning.
-5. **The M34 open findings, as the M36 candidates:**
+6. **The M34 open findings, as the M36 candidates:**
    - memory housekeeping ("forget", stored junk, bare channel facts);
    - the unknown-channel gap;
    - paraphrased first writes refused;

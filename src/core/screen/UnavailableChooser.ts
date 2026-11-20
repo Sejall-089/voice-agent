@@ -16,7 +16,7 @@ export class UnavailableChooser implements ElementChooser {
       new ElementNotFoundError(
         "unreadable",
         "I can read your windows' controls but I have no model to ask about them — check the " +
-          "LLM settings in .env and restart me.",
+          "OpenAI key in Settings and restart me.",
       ),
     );
   }

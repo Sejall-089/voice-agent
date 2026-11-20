@@ -6728,6 +6728,22 @@ Post-v0:
       rebuilt, every feature "not set up", Settings opened by itself, and the real `memory.db`
       timestamps unchanged. Mutation (switches honoured when packaged) caught.
 
+      **B2b follow-up 3 — every `.env` mention, listed and decided** (2026-11-20, checklist C7a).
+      `scripts/env-mentions.mjs` lists each string in `src/` that mentions `.env` (17).
+      `tests/envMentions.test.ts` holds a decision for each and fails on a new or stale one; a
+      planted mention was caught by file and line. The decisions:
+      - **settings-first** (5): names Settings, with `.env` only as the from-source alternative.
+      - **dev-only** (5).
+      - **from source only** (3): Calendar.
+      - **B3** (2): `CHROME_DEBUG_URL`.
+      - **B7** (1): the Piper path.
+      - **B9 + post-release** (2): no free hotkey. The installed app cannot choose one; this is a
+        Limits line now and a hotkey setting later.
+
+      **Fixed now:** the pointing chooser names the OpenAI key in Settings, and the Slack sender's
+      fallback (`NO_WEBHOOK`) names Settings. One test expectation was re-justified for the new
+      wording, and now also asserts that nothing is fetched.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

@@ -18,6 +18,9 @@ export interface SlackSenderOptions {
   fetchFn?: typeof globalThis.fetch;
 }
 
+// No webhook (M35 wording): names Settings, since the installed app has no .env.
+export const NO_WEBHOOK = "Slack isn't set up. Add a bot token or a webhook in Settings.";
+
 export class SlackSender implements MessageSender {
   readonly postsTo: string | null;
   private readonly requestTimeoutMs: number;
@@ -35,8 +38,10 @@ export class SlackSender implements MessageSender {
   }
 
   async send(channel: string, text: string): Promise<SendResult> {
+    // Since M35 a send with no Slack set up is refused by the planner before this is reached
+    // (core/setup.ts); this is the second line of defence, worded for the installed app too.
     if (!this.webhookUrl) {
-      return { ok: false, error: "SLACK_WEBHOOK_URL is not set in .env." };
+      return { ok: false, error: NO_WEBHOOK };
     }
 
     // One post, cut off after `requestTimeoutMs`, never retried. A timeout ends in the same fixed

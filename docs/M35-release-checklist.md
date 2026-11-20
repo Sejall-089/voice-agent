@@ -54,6 +54,34 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 - [ ] **C7** Links and commands: every command in the README and quickstart is run or
       statically checked, and every doc link resolves. That includes the claims in PRIVACY.md
       and SECURITY.md (written in B1 for the release state), each checked against the build.
+  - [ ] **C7a** Every user-facing string mentioning `.env` is listed by a script and has a
+        decision (added 2026-11-20). `node scripts/env-mentions.mjs` prints them, and
+        `tests/envMentions.test.ts` fails on any mention without a decision, or any decision
+        that no longer matches. Re-run at C7 time; the box is ticked only when every row below
+        that names a later item has been done.
+
+        Listing as of 2026-11-20 (17 mentions):
+
+        | Where | What it says | Decision |
+        |---|---|---|
+        | `core/errors.ts` | Calendar reconnect: "paste the token into .env" | from source only (Calendar is not in the installed app) |
+        | `core/settingsForm.ts`, `core/setup.ts` | Calendar not set up: "set the GOOGLE values in .env" | from source only (the installed app shows "from source only" instead) |
+        | `core/errors.ts` | "check PIPER_EXE_PATH in .env" | **B7** (the installer manages the Piper path) |
+        | `core/gmail/UnavailableGmail.ts`, `core/notion/UnavailableNotion.ts` | "Set CHROME_DEBUG_URL in .env" | **B3** (the Chrome helper replaces it) |
+        | `main/main.ts` (×2) | No free hotkey: "Set HOTKEY / DICTATE_HOTKEY in .env" | **B9** Limits line now; a hotkey setting in post-release ideas. The installed app has no way to choose a hotkey. |
+        | `core/errors.ts`, `core/screen/UnavailableElements.ts` (pointing) | "turn on Pointing in Settings (POINTING_ENABLED=1 in .env from source)" | names Settings first |
+        | `core/errors.ts` (connector denied) | "check the X key in Settings (… in .env from source)" | names Settings first |
+        | `core/llm/openai.ts` | "add it in Settings (or OPENAI_API_KEY in .env when running from source)" | names Settings first |
+        | `core/llm/anthropic.ts` | Anthropic key in .env | dev-only (Anthropic is from source only) |
+        | `core/llm/factory.ts` | "LLM_PROVIDER must be set … in your .env file" | dev-only (only a bad `.env` value reaches it) |
+        | `core/senders/SlackSender.ts` | `SLACK_WEBHOOK_CHANNEL` blank warning | dev-only (console; the `#` problem exists only in `.env`) |
+        | `main/main.ts` | `--ignore-env` console line | dev-only |
+        | `renderer/settings/Settings.tsx` | "Set by .env (overrides this)" | dev-only (shown only when the value comes from `.env`) |
+
+        **Fixed now** (not in the list): the pointing chooser said "check the LLM settings in .env"
+        and now says "check the OpenAI key in Settings". The Slack sender's fallback said
+        "SLACK_WEBHOOK_URL is not set in .env." and now says "Slack isn't set up. Add a bot token
+        or a webhook in Settings."
 - [x] **Pre-B1: Electron 33 condition** (decision 3). Remote content: none; all three windows
       load local files, the dev URL only when not packaged. No `<webview>` or `<iframe>`.
       contextIsolation on and nodeIntegration off everywhere. **CSP: missing, so the check
