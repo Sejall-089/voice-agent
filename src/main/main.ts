@@ -483,7 +483,9 @@ app.whenReady().then(() => {
   const connectorToolNames = new Set<string>();
   // M35. Each feature that is not set up stays on the menu with its fixed sentence (core/setup.ts);
   // the planner refuses a plan naming it before anything runs. A configured feature is unchanged.
-  const notSetUp = (feature: Feature): string => notSetUpSentence(feature, app.isPackaged);
+  // `resolveAsInstalled`, not `app.isPackaged`: the question is "does this run read .env?". With
+  // --ignore-env it does not, so advice to edit .env would be advice the run cannot take (H-B2b-1).
+  const notSetUp = (feature: Feature): string => notSetUpSentence(feature, resolveAsInstalled);
   const connectorTools = createConnectorTools(
     createConnectingNotice({
       attachedTool: () => jobs.attachedTool(),
@@ -537,7 +539,9 @@ app.whenReady().then(() => {
             env: process.env,
             stored: readStoredSettings(settings, secretBox).values,
           }),
-        packaged: app.isPackaged,
+        // As for `notSetUp` above: the status list tells a run that ignores .env what an installed
+        // app's user would be told. Restarting is a different question and keeps `app.isPackaged`.
+        packaged: resolveAsInstalled,
         canRestart: canRelaunch({ packaged: app.isPackaged, devServerUrl: process.env["ELECTRON_RENDERER_URL"] }),
         connectorStubs: connectorTools.stubs.map((tool) => tool.name),
         checks: createSettingsChecks(),

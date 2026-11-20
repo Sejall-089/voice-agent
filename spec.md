@@ -6884,6 +6884,28 @@ Post-v0:
       unexplained one-off in docs/post-release-ideas.md. Plain `npm test`: 3788 passed, 96
       skipped.
 
+      **H-B2b-1 wording polish (Sejal's notes, 2026-11-20; its own commit).**
+      - **(a) Calendar.** The installed app's status row and "not set up" sentence now say
+        "Google Calendar isn't available in this version of the app", with no npm, `.env` or
+        source.
+        - The window and the sentences now decide installed-or-not by `resolveAsInstalled`
+          ("does this run read .env?") instead of `app.isPackaged`.
+        - So an `--ignore-env` run shows what the installed app shows. That is how the
+          throwaway run had shown the `.env` line.
+        - Restarting still uses `app.isPackaged`.
+        - Tests: no installed-mode row or sentence matches npm, `.env`, "from source" or README.
+      - **(b) Advanced.** `FieldDef.advanced` marks the four model and effort selects. The
+        window draws them in a native `<details>` "Advanced", closed by default, with one line
+        ("Which OpenAI models the app uses. The defaults suit most people.").
+        - They save as before (tested).
+        - The real window (`settings-window`, 24/24) shows the panel closed. A closed
+          `<details>` in Electron 33 still gives its contents a layout box (measured: height
+          33), so the recon uses `checkVisibility()`: false closed, true after opening, which
+          is also its positive control.
+      - **(c)** The voice line is reworded with B7's first-run download.
+      - Mutations caught: panel open by default (2 tests); the installed Calendar row (1) and
+        sentence (2) mentioning npm. `npm test`: 3794 passed, 96 skipped.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

@@ -38,9 +38,16 @@ describe("the sentences", () => {
     expect(notSetUpSentence("slack", true)).toBe(SLACK);
   });
 
-  it("say Calendar is from-source only in the installed app, and how to connect it from source", () => {
-    expect(notSetUpSentence("calendar", true)).toMatch(/installed app.*from source/);
+  it("say Calendar isn't available in the installed app (no npm, no .env), and how to connect it from source", () => {
+    // H-B2b-1: a stranger with the installed app can neither run npm nor edit .env.
+    expect(notSetUpSentence("calendar", true)).toBe("Google Calendar isn't available in this version of the app.");
     expect(notSetUpSentence("calendar", false)).toMatch(/npm run calendar:connect/);
+  });
+
+  it("in the installed app, no sentence tells the user to run npm, edit .env or build from source", () => {
+    for (const feature of ["gmail", "notion", "slack", "linear", "github", "calendar", "pointing"] as const) {
+      expect(notSetUpSentence(feature, true), feature).not.toMatch(/npm|\.env|from source|README/i);
+    }
   });
 
   it("never quote anything a model, server or user wrote — no argument reaches them", () => {

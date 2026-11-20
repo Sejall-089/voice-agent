@@ -201,3 +201,17 @@ button.link {
   gap: 10px;
   align-items: center;
 }
+
+/* H-B2b-1: the model and effort choices, closed by default. */
+.advanced {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.advanced > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.advanced[open] > summary {
+  margin-bottom: 8px;
+}

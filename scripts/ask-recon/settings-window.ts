@@ -241,6 +241,35 @@ app.whenReady().then(async () => {
   );
   check("S3 the recording saw real traffic (get, save)", traffic.some((t) => t.channel === "settings:get") && traffic.some((t) => t.channel === "settings:save"));
 
+  // H-B2b-1 (b): the model and effort choices sit under "Advanced", CLOSED, in the real window —
+  // and closed means not rendered to the eye (a real layout box of zero size), not just a flag.
+  const PROBE = `(() => {
+      const panels = document.querySelectorAll("details.advanced");
+      const panel = panels[0];
+      const select = document.getElementById("f-LLM_PLANNING_MODEL");
+      const rect = select ? select.getBoundingClientRect() : null;
+      return {
+        panels: panels.length,
+        open: panel ? panel.open : true,
+        summary: panel ? panel.querySelector("summary").textContent : "",
+        selects: panel ? panel.querySelectorAll("select").length : 0,
+        rects: select ? select.getClientRects().length : -1,
+        height: rect ? rect.height : -1,
+        checkVisibility: select && select.checkVisibility ? select.checkVisibility() : null,
+      };
+    })()`;
+  type Probe = { panels: number; open: boolean; summary: string; selects: number; rects: number; height: number; checkVisibility: boolean | null };
+  const advClosed = await js<Probe>(win, PROBE);
+  await js(win, `document.querySelector("details.advanced summary").click()`);
+  const advOpened = await js<Probe>(win, PROBE);
+  console.log(`        closed ${JSON.stringify(advClosed)}\n        opened ${JSON.stringify(advOpened)}`);
+  check(
+    "H-B2b-1 the model and effort choices are under a closed 'Advanced', not visible until opened",
+    advClosed.panels === 1 && !advClosed.open && advClosed.summary === "Advanced" && advClosed.selects === 4 && advClosed.checkVisibility === false,
+    JSON.stringify(advClosed),
+  );
+  check("H-B2b-1 positive control: opening 'Advanced' shows them", advOpened.open && advOpened.checkVisibility === true && advOpened.height > 0, JSON.stringify(advOpened));
+
   // S5 — the clipboard toggle, switched in the page, applies to the very next capture.
   const shell = new MockShell({ context: { selectedText: CLIPBOARD_SENTINEL, activeApp: null, activeWindowTitle: null } });
   const capture = async () =>

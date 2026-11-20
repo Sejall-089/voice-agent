@@ -201,6 +201,43 @@ describe("secrets", () => {
   });
 });
 
+// H-B2b-1: the four model and effort dropdowns were jargon to a new user.
+describe("Advanced", () => {
+  const advancedKeys = ["LLM_PLANNING_MODEL", "LLM_PLANNING_REASONING_EFFORT", "LLM_TASK_MODEL", "LLM_TASK_REASONING_EFFORT"];
+
+  it("holds the four model and effort choices, closed by default; the API key stays outside it", async () => {
+    const { bridge } = fakeBridge(payload());
+    await mount(bridge);
+    const panels = [...host.querySelectorAll("details.advanced")];
+    expect(panels).toHaveLength(1);
+    const panel = panels[0] as HTMLDetailsElement;
+    expect(panel.open).toBe(false);
+    expect(panel.querySelector("summary")?.textContent).toBe("Advanced");
+    expect(panel.closest('[aria-labelledby="h-openai"]')).not.toBeNull();
+    for (const key of advancedKeys) expect(panel.querySelector(`#f-${key}`), key).not.toBeNull();
+    expect(panel.querySelectorAll("select")).toHaveLength(4);
+    expect(panel.querySelector("#f-OPENAI_API_KEY")).toBeNull();
+    expect(host.querySelector("#f-OPENAI_API_KEY")).not.toBeNull();
+    // Nothing else lives outside the panel as a select in the OpenAI section.
+    const openai = host.querySelector('[aria-labelledby="h-openai"]')!;
+    expect([...openai.querySelectorAll("select")].every((select) => panel.contains(select))).toBe(true);
+  });
+
+  it("a choice made inside it is saved like any other", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await click(host.querySelector("details.advanced summary"));
+    expect((host.querySelector("details.advanced") as HTMLDetailsElement).open).toBe(true);
+    const select = host.querySelector("#f-LLM_TASK_MODEL") as HTMLSelectElement;
+    await act(async () => {
+      select.value = "gpt-5";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button("Save"));
+    expect(calls.find((c) => c[0] === "save")).toEqual(["save", { LLM_TASK_MODEL: "gpt-5" }]);
+  });
+});
+
 describe("Save", () => {
   it("sends only what changed — no untouched select, no empty secret box", async () => {
     const { bridge, calls } = fakeBridge(payload());

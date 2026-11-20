@@ -37,6 +37,9 @@ export interface FieldDef {
   kind: FieldKind;
   hint?: string;
   options?: readonly string[];
+  // Shown under the section's "Advanced" heading, closed by default (H-B2b-1: the model and effort
+  // choices are jargon to a new user, and the defaults suit most people).
+  advanced?: true;
 }
 
 // A link the window may ask main to open. ONLY these ids exist; main holds the URLs
@@ -67,6 +70,7 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "OPENAI_API_KEY", label: "API key", kind: "secret" },
       {
         key: "LLM_PLANNING_MODEL",
+        advanced: true,
         label: "Planning model",
         kind: "select",
         options: OPENAI_MODELS,
@@ -74,6 +78,7 @@ export const SECTIONS: readonly SectionDef[] = [
       },
       {
         key: "LLM_PLANNING_REASONING_EFFORT",
+        advanced: true,
         label: "Planning effort",
         kind: "select",
         options: EFFORTS,
@@ -81,6 +86,7 @@ export const SECTIONS: readonly SectionDef[] = [
       },
       {
         key: "LLM_TASK_MODEL",
+        advanced: true,
         label: "Task model",
         kind: "select",
         options: OPENAI_MODELS,
@@ -88,6 +94,7 @@ export const SECTIONS: readonly SectionDef[] = [
       },
       {
         key: "LLM_TASK_REASONING_EFFORT",
+        advanced: true,
         label: "Task effort",
         kind: "select",
         options: EFFORTS,
@@ -244,7 +251,7 @@ export function featureStatus(
         ? row("Gmail and Notion", "set", "Ready (the agent's Chrome).")
         : row("Gmail and Notion", "not-set", "Launch Chrome for the agent below."),
     options.packaged
-      ? row("Google Calendar", "source-only", "Works when running the app from source; see the README.")
+      ? row("Google Calendar", "source-only", "Not available in this version of the app.")
       : has(config, "GOOGLE_CLIENT_ID") && has(config, "GOOGLE_CLIENT_SECRET") && has(config, "GOOGLE_REFRESH_TOKEN")
         ? row("Google Calendar", "set", "Ready.")
         : row("Google Calendar", "not-set", "Run npm run calendar:connect and set the GOOGLE values in .env."),

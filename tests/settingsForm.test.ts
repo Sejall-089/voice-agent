@@ -17,6 +17,11 @@ describe("the fields", () => {
     }
   });
 
+  it("put exactly the four model and effort choices under Advanced (H-B2b-1)", () => {
+    const advanced = SECTIONS.flatMap((s) => s.fields.filter((f) => f.advanced === true).map((f) => f.key));
+    expect(advanced).toEqual(["LLM_PLANNING_MODEL", "LLM_PLANNING_REASONING_EFFORT", "LLM_TASK_MODEL", "LLM_TASK_REASONING_EFFORT"]);
+  });
+
   it("offer exactly the models and efforts the app accepts", () => {
     const openai = SECTIONS.find((s) => s.id === "openai")!;
     expect(openai.fields.find((f) => f.key === "LLM_TASK_MODEL")?.options).toEqual(["gpt-5", "gpt-5-mini"]);
@@ -111,6 +116,40 @@ describe("featureStatus", () => {
       POINTING_ENABLED: "1",
     };
     expect(Object.values(rows(config, false)).every((state) => state === "set")).toBe(true);
+  });
+
+  // H-B2b-1: the installed app's user was told to run `npm run calendar:connect` and edit .env.
+  it("installed: Calendar says it isn't available in this version, and NO row tells the user to use npm, .env or source", () => {
+    const fresh = featureStatus({}, { packaged: true, connectorStubs: [] });
+    expect(fresh.find((r) => r.label === "Google Calendar")).toEqual({
+      label: "Google Calendar",
+      state: "source-only",
+      detail: "Not available in this version of the app.",
+    });
+    // Everything an installed app can be configured with — CHROME_DEBUG_URL is from-source only,
+    // and the installed app's config never has it (core/config.ts).
+    const configured = featureStatus(
+      {
+        OPENAI_API_KEY: "sk-x",
+        WHISPER_EXE_PATH: "w",
+        WHISPER_MODEL_PATH: "m",
+        PIPER_EXE_PATH: "p",
+        PIPER_MODEL_PATH: "v",
+        SLACK_BOT_TOKEN: "xoxb-x",
+        LINEAR_API_KEY: "k",
+        GITHUB_TOKEN: "t",
+        POINTING_ENABLED: "1",
+      },
+      { packaged: true, connectorStubs: [], chromeVerified: true },
+    );
+    for (const row of [...fresh, ...configured]) {
+      expect(row.detail, row.label).not.toMatch(/npm|\.env|from source|README/i);
+    }
+  });
+
+  it("from source, the Calendar row still says how to connect it", () => {
+    const row = featureStatus({}, { packaged: false, connectorStubs: [] }).find((r) => r.label === "Google Calendar");
+    expect(row?.detail).toMatch(/npm run calendar:connect/);
   });
 
   it("a connector with its key but a tool still stubbed (no team / repo) is not set up", () => {

@@ -152,17 +152,41 @@ export function Settings(): JSX.Element {
         <section key={section.id} className="section" aria-labelledby={`h-${section.id}`}>
           <h2 id={`h-${section.id}`}>{section.title}</h2>
           <p className="intro">{section.intro}</p>
-          {section.fields.map((field) => (
-            <Field
-              key={field.key}
-              field={field}
-              payload={payload}
-              value={typed[field.key] ?? ""}
-              removed={removed.has(field.key)}
-              onChange={(value) => change(field.key, value)}
-              onRemove={() => remove(field.key)}
-            />
-          ))}
+          {section.fields
+            .filter((field) => field.advanced !== true)
+            .map((field) => (
+              <Field
+                key={field.key}
+                field={field}
+                payload={payload}
+                value={typed[field.key] ?? ""}
+                removed={removed.has(field.key)}
+                onChange={(value) => change(field.key, value)}
+                onRemove={() => remove(field.key)}
+              />
+            ))}
+          {/* H-B2b-1: model and effort choices are jargon to a new user, so they sit under
+              "Advanced", closed by default. A native <details>: keyboard and screen readers get
+              the open/closed state for free, and the fields inside still save as before. */}
+          {section.fields.some((field) => field.advanced === true) && (
+            <details className="advanced">
+              <summary>Advanced</summary>
+              <p className="intro">Which OpenAI models the app uses. The defaults suit most people.</p>
+              {section.fields
+                .filter((field) => field.advanced === true)
+                .map((field) => (
+                  <Field
+                    key={field.key}
+                    field={field}
+                    payload={payload}
+                    value={typed[field.key] ?? ""}
+                    removed={removed.has(field.key)}
+                    onChange={(value) => change(field.key, value)}
+                    onRemove={() => remove(field.key)}
+                  />
+                ))}
+            </details>
+          )}
           <div className="section-actions">
             {section.help !== undefined && (
               <button type="button" className="link" onClick={() => void window.settings.help(section.help!)}>

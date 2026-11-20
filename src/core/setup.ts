@@ -33,7 +33,7 @@ export function notSetUpSentence(feature: Feature, packaged: boolean): string {
       return `GitHub isn't set up yet. ${OPEN} and add a GitHub token and the repository.`;
     case "calendar":
       return packaged
-        ? "Google Calendar isn't available in the installed app yet. It works when you run the app from source; the README explains how."
+        ? "Google Calendar isn't available in this version of the app."
         : "Google Calendar isn't set up. Run npm run calendar:connect and put the three GOOGLE values in .env, then restart.";
     case "pointing":
       return `Pointing is off. ${OPEN}, turn on Pointing, and restart the app.`;

@@ -650,11 +650,12 @@ check, same memory resolution, same confirm gate. Nothing ever runs without your
 **Settings (M35).** The app's own settings window opens by itself on first run (when there is no
 OpenAI key). Afterwards it opens from the **gear** in the command bar, or by starting the app again
 while it is running. It holds:
-- the OpenAI key, plus the models and efforts;
+- the OpenAI key, with the models and efforts under **Advanced** (closed by default);
 - Slack, Linear and GitHub;
 - Pointing;
 - **Include clipboard text in requests**;
-- a status list.
+- a status list. In the installed app (and a run with `--ignore-env`) it says Google Calendar isn't
+  available in this version; it never tells you to run npm or edit `.env`.
 
 A saved key is shown only as "Saved" and is never sent back to the window. The **Test** buttons
 check a key without using it: OpenAI's model list, Slack's channel list, a connector's tool list.

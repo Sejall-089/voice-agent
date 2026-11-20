@@ -263,6 +263,12 @@ What to expect:
     - *(c) The voice status line ("Speech recognition isn't installed yet") is fine for now, but
       must be reworded with the B7 first-run download.*
   - *(a) and (b) are fixed in their own polish commit; (c) goes to B7.*
+  - **Polish, script-verified:**
+    - unit tests for (a) and (b);
+    - `settings-window` recon 24/24: the real window draws "Advanced" closed, and its dropdowns
+      are not visible (`checkVisibility()` false) until it is opened.
+
+    The look of the panel is yours to confirm in passing.
 - [x] **H-B2b-2** The first-run flow. With no OpenAI key, the window opens by itself; the
       disclosure line is readable and understood; you paste a key, Save, and Restart; and the bar
       then works. Also, opening Settings again from the gear in the bar, and by starting the app a
