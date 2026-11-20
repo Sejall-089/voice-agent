@@ -671,6 +671,38 @@ while it is running. It holds:
 - `chrome-profile\`: the agent's Chrome;
 - the rest is Electron's own.
 
+**Checking an install: `--smoke-test`.** It checks the install without opening any window, then
+exits:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Voice Agent\Voice Agent.exe" --smoke-test="$env:TEMP\smoke.txt"; $LASTEXITCODE
+# from source:  npx electron . --smoke-test="$env:TEMP\smoke.txt"
+```
+
+The installed path is the default per-user NSIS location and is settled in B7. Each check is
+PASS, WARN or FAIL, with a plain reason:
+- the app's files;
+- a new database (the native SQLite module);
+- Windows key storage;
+- your saved settings, read-only, counts only;
+- whisper-cli and Piper, run with `--help`. A missing Visual C++ runtime is named.
+- the two PowerShell helpers: started, then stopped. Nothing is typed or clicked.
+- policies, each by name:
+  - Group Policy execution policy;
+  - Constrained Language Mode;
+  - AppLocker;
+  - Smart App Control;
+  - Defender attack surface reduction rules.
+
+The report goes to the file (default: `smoke-test.txt` in the data folder) with your user folder,
+email addresses and keys masked. The exit code is:
+- `0`: passed (warnings allowed);
+- `1`: a check failed;
+- `2`: the check itself broke.
+
+It doesn't take the single-instance lock, so it can run beside a running copy, which it doesn't
+touch.
+
 A saved key is shown only as "Saved" and is never sent back to the window. The **Test** buttons
 check a key without using it: OpenAI's model list, Slack's channel list, a connector's tool list.
 If Windows refuses to encrypt a key, the window says the key was not saved and why. Saved

@@ -6972,6 +6972,61 @@ Post-v0:
       - **Real window:** `settings-window` phase 4 passes; 33/33 in all. **Real app:** a
         throwaway folder started, stopped, marked and started again. The new log's second line
         named every target deleted.
+      - **Human:** H5a (export read as a stranger) and H5b (delete with the agent's Chrome open)
+        passed. H5c (a hand-opened Chrome holding the profile) was not run by choice; it is
+        covered by `wipe.test.ts` and `chromeHelper.test.ts`'s stopAgentChrome tests. The
+        uninstall half of H5 waits for B7.
+
+      **B6 — `--smoke-test[=<file>]`.**
+      - **What it does:** checks an install with no window and exits.
+        - 0: passed, warnings allowed.
+        - 1: a check failed.
+        - 2: the smoke test itself broke, or a 120 s watchdog fired.
+        - The report is written to the file (default `<userData>\smoke-test.txt`, because an
+          installed GUI app has no console) and printed. Every line goes through the export
+          masks.
+        - Unlike `--data-dir`, it also works in the installed app.
+      - **What it skips:** it branches in main.ts BEFORE the single-instance lock, the B5 wipe
+        and the file log, so it can run beside a running copy and never touches it. The user's
+        `memory.db` is opened READ-ONLY.
+      - **Recon first,** on this machine:
+        - `whisper-cli --help` and `piper --help` exit 0;
+        - a whisper-cli copy without its DLLs exits `0xC0000135` (3221225781) with no output,
+          the shape a missing VC++ runtime gives;
+        - a missing exe gives ENOENT;
+        - the read-only policy probe takes ~2 s as a normal user. Its output is the test
+          fixture.
+      - **The nine checks** (`main/smoke/runSmoke.ts`, every effect injected; decisions in
+        `smokeReport.ts`):
+        - **App files:** the `out/` main, preload and renderer files, plus `connectors.json` and
+          `llm-prices.json`, read through their real parsers.
+        - **Database:** a new SQLite file is created, written, read back and removed. This
+          catches a native module built for the wrong runtime.
+        - **Key storage:** a `safeStorage` round trip.
+        - **Settings:** read-only, counts only. Keys saved on another PC or user are a warning.
+        - **whisper and Piper:** each configured exe and its model (Piper's `.onnx.json` too) is
+          checked, and the exe is run with `--help`. Not configured is a WARNING; broken is a
+          FAIL; the VC++ case is named.
+        - **The PowerShell typing helper and window reader:** started, asked for the foreground
+          window (nothing is done with it), and disposed, with a 15 s limit.
+        - **Policies,** each by name, a warning on its own:
+          - Group Policy execution policy at Restricted/AllSigned (MachinePolicy/UserPolicy
+            only, since those override `-ExecutionPolicy Bypass`);
+          - Constrained Language Mode, or Add-Type refused;
+          - enforced AppLocker collections;
+          - Smart App Control on (evaluation mode is a note);
+          - Defender ASR rules that can stop unsigned helpers or scripts, in block or warn mode;
+          - Defender real-time protection, as a note.
+      - **Tests:** `smoke.test.ts` (27). `npm test`: 3892 passed, 96 skipped.
+      - **Mutations, all caught:**
+        - the DLL code (2);
+        - execution policy at any scope (1);
+        - one-item arrays dropped (1);
+        - a missing exe only warning (1).
+      - **Real runs from source:** all 9 PASS, exit 0, in 5 s, with no process or temp folder
+        left. With a DLL-less whisper copy: FAILED, exit 1, naming the Visual C++ runtime.
+      - **Still to come:** the packaged run is Phase C, after B7, and B7's first-run download
+        changes where whisper and Piper resolve from.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

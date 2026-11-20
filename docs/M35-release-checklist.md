@@ -20,7 +20,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B3 Chrome helper | committed, with the H3 port revision | S9–S11 ticked (re-run after the revision); H3 passed on Gmail (Sejal, 2026-11-20), Notion not re-tested live |
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
 | B5 data and logs | committed | S12–S14 ticked; H5a, H5b passed, H5c not run (covered by tests); uninstall half of H5 waits for B7 |
-| B6 smoke test | not started | |
+| B6 smoke test | built, awaiting diff approval | S15–S17 ticked; the packaged run is C-phase, after B7 |
 | B7 installer and first-run download | not started | |
 | B8 CI | not started | must run `npm test` (through `scripts/vitest.mjs`), never a bare `npx vitest` |
 | B9 docs | not started | |
@@ -225,6 +225,42 @@ check is here; only the look and wording of the window and the first-run flow ar
   - `stopAgentChrome` trusting a remembered pid (1);
   - the result printed outside the mark (1).
 
+### B6 (smoke test): script-verified
+
+- [x] **S15** Tests (2026-11-20): `tests/smoke.test.ts` (27). Full suite: 3892 passed, 96
+  skipped. It ran against the scratch SQLite build, because the throwaway app was open.
+  - Every outcome shape was MEASURED first:
+    - `whisper-cli --help` and `piper --help` exit 0;
+    - a whisper-cli copy without its DLLs exits `0xC0000135` (STATUS_DLL_NOT_FOUND);
+    - a missing exe gives ENOENT;
+    - the policy probe's real output as a normal user is the fixture.
+  - Covered:
+    - each policy risk by name, and PowerShell unwrapping a one-item array;
+    - the report masks (user folder, email, key);
+    - the exit codes;
+    - the order of the nine checks;
+    - voice not installed is a WARNING;
+    - configured-but-broken binaries, and the Visual C++ case;
+    - a native module built for the wrong runtime fails Database by its cause, and the rest
+      still run;
+    - a helper that is refused, or hangs 15 s;
+    - a policy risk alone does not fail the run;
+    - no key value is ever in the report.
+- [x] **S16** Real runs from source, `electron . --data-dir=<temp> --smoke-test=<file>`, no
+  window:
+  - **All 9 PASS, exit 0, in 5 s.** The two PowerShell helpers started and stopped, with no
+    orphan process or temp folder left. Defender real-time protection is listed as a note.
+  - **The same with `WHISPER_EXE_PATH` pointing at a whisper-cli copy without its DLLs:**
+    FAILED, exit 1, with "it can't start because a DLL it needs is missing. Most often that is
+    the Microsoft Visual C++ Redistributable (x64)…".
+  - It must be run with `ELECTRON_RUN_AS_NODE` cleared (the sandbox sets it). Otherwise
+    Electron runs as plain Node and fails before the smoke test starts.
+- [x] **S17** Mutations, all caught:
+  - the DLL-missing code not recognised (2 tests);
+  - execution policy counted at any scope (1);
+  - one-item arrays dropped (1);
+  - a missing program only warning (1).
+
 ### Results
 
 **Pre-B1-commit personal-data grep (2026-11-19, requested by Sejal).** A case-insensitive grep
@@ -331,6 +367,9 @@ What to expect:
 - [ ] **H1** Install on a clean Windows machine or a fresh Windows Sandbox/VM: click through
       SmartScreen; the first-run screen is understandable without the README; **check for a
       missing VC++ runtime** (whisper-cli, Piper).
+  - B6: on that machine, run `"Voice Agent.exe" --smoke-test="%TEMP%\smoke.txt"` before
+    anything else, and keep the file. It names a missing VC++ runtime and each policy that
+    could block the app.
 - [ ] **H2** Microphone permission prompt, the real hotkeys, and a first voice instruction end
       to end.
 - [x] **H3** The agent's Chrome with real Gmail and Notion. In Settings, press **Launch Chrome for

@@ -48,6 +48,8 @@ import { parseLaunchOptions } from "./launchOptions.ts";
 import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
 import { createFileLog, logUnhandledRejections, teeConsole } from "./log/fileLog.ts";
 import { markWipe, runPendingWipe, wipeSentence } from "./data/wipe.ts";
+import { parseSmokeArg } from "./smoke/smokeReport.ts";
+import { runSmokeMode } from "./smoke/smokeMode.ts";
 import { canRelaunch, createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
 import { createSettingsChecks } from "./settings/settingsChecks.ts";
 import { ChromeLauncher } from "./chrome/ChromeLauncher.ts";
@@ -227,8 +229,16 @@ if (launch.ignoreEnv) console.log("[main] --ignore-env: no .env, settings resolv
 // Settings resolve as the installed app's do when installed, or when asked to (--ignore-env).
 const resolveAsInstalled = app.isPackaged || launch.ignoreEnv;
 
+// M35 (B6). `--smoke-test[=<file>]`: check the install and exit, INSTEAD of starting the app
+// (src/main/smoke/). No window, no hotkey, no single-instance lock — so it can run beside a running
+// copy, which it must not disturb — and therefore none of what follows: no wipe, no file log.
+const smoke = parseSmokeArg(process.argv);
+
 let onSecondLaunch: (() => void) | null = null;
-const isPrimaryInstance = claimSingleInstance(app, () => onSecondLaunch?.());
+const isPrimaryInstance = smoke !== null ? false : claimSingleInstance(app, () => onSecondLaunch?.());
+if (smoke !== null) {
+  void app.whenReady().then(() => runSmokeMode({ resultPath: smoke.resultPath, resolveAsInstalled }));
+}
 
 // M35 (B5). "Delete all my data", second half: if the last run marked the folder, delete the app's
 // data NOW — before the log or the database opens anything in it (src/main/data/wipe.ts). Only the
