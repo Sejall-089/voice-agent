@@ -21,6 +21,10 @@ affected.
 `npm test` rebuilds the SQLite binary for Node first, so close the app if it is running from
 source (`npm run dev`); the running app holds that file open.
 
+To see the app as a new user would — a fresh data folder, no `.env` — without touching your own
+settings, use the throwaway first-run command in `docs/M35-release-checklist.md` (`--data-dir` and
+`--ignore-env`, which work only when running from source).
+
 No test calls a real model. The opt-in evals in `tests/eval/` stay dry unless you set
 `REAL_MODEL=1`, which spends your own API credits (spec.md §3d).
 

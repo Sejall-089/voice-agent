@@ -133,6 +133,47 @@ Resume, Interview, Vikram, Rajput, `linear.app/sejal`, `throwaway_repo`, `Sejall
 
 ### B2b (settings window): human-only
 
+**To see the first-run flow without touching your real settings,** run this from the repo folder
+in PowerShell:
+
+```powershell
+Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+npm run build
+node scripts/predev.mjs
+Remove-Item -Recurse -Force "$env:TEMP\va-first-run" -ErrorAction SilentlyContinue
+npx electron . --data-dir="$env:TEMP\va-first-run" --ignore-env
+```
+
+What each line does:
+
+1. Clears a variable some shells set, which would start Electron as plain Node.
+2. Builds the app.
+3. Rebuilds SQLite for Electron. `npm test` switches it to the Node build, and the app won't
+   start on that. This step skips itself when the binary is already the Electron build and in use.
+4. Empties the throwaway folder, so each run is a true first run.
+5. Starts the app:
+   - **`--data-dir`** keeps everything it saves (memory, settings, keys) in that folder, not in
+     `%APPDATA%\voice-agent`.
+   - **`--ignore-env`** makes it read no `.env` and resolve settings as the installed app does.
+   - Both switches work only when running from source; the installed app ignores them.
+
+What to expect:
+
+- The console shows `[main] data folder: …\va-first-run (--data-dir)`, `[main] --ignore-env: …`
+  and `[main] no OpenAI key - opening Settings`. Then the Settings window opens.
+- **Save and restart** relaunches it with the same switches, so it stays in the throwaway folder.
+- Close it from the terminal with Ctrl+C.
+- If `npm run dev` is also running, close it first: both would want the same hotkey.
+
+*Tested 2026-11-20:*
+
+- *`npm test`, then these lines:*
+  - *SQLite was rebuilt for Electron;*
+  - *the app started in the throwaway folder and ignored `.env`;*
+  - *every optional feature showed "not set up";*
+  - *"Voice Agent — Settings" opened by itself.*
+- *The real `%APPDATA%\voice-agent\memory.db*` files' timestamps were unchanged before and after.*
+
 - [ ] **H-B2b-1** The settings window's look and wording: every section, label, help line, the
       status list, the Test results, and both "key not saved" sentences read clearly to someone
       who has never seen the app.
@@ -141,7 +182,7 @@ Resume, Interview, Vikram, Rajput, `linear.app/sejal`, `throwaway_repo`, `Sejall
       then works. Also, opening Settings again from the gear in the bar, and by starting the app a
       second time.
 
-- [ ] **H-B2b-3** "Save and restart" really restarts. Run the app with the throwaway command below
+- [ ] **H-B2b-3** "Save and restart" really restarts. Run the app with the throwaway command above
       (not `npm run dev`), change a setting, press **Save and restart**, and see the app come back
       with the new setting in effect. No leftover window or second copy should remain.
 

@@ -666,7 +666,9 @@ clipboard toggle applies at once.
 
 **`.env` is read only when running from source (M35).** The installed app reads its own Settings
 (keys encrypted with Windows' per-user protection) and never a `.env`. From source, a non-blank
-`.env` value overrides the same setting, key by key; a blank line never masks a saved one.
+`.env` value overrides the same setting, key by key; a blank line never masks a saved one. To see
+the first-run flow from source without your own settings, start it with
+`--data-dir=<folder> --ignore-env` (the full command is in `docs/M35-release-checklist.md`).
 
 An optional feature that is **not set up** stays on the menu, and asking for it gets one fixed
 sentence saying what to set up ("Slack isn't set up yet. Open Settings… and add a Slack bot token

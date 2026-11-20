@@ -6717,6 +6717,17 @@ Post-v0:
         allowed under the dev server.
       - Human-only: H-B2b-3, a real relaunch.
 
+      **B2b follow-up 2 — a throwaway first-run launch** (2026-11-20). Two from-source switches,
+      parsed in `src/main/launchOptions.ts` (5 tests) and ignored by the installed app:
+      - `--data-dir=<folder>`: `app.setPath("userData")` BEFORE the single-instance lock, so the
+        run is its own instance and the real data folder is untouched;
+      - `--ignore-env`: no `.env` (`loadEnv.ts`), and settings resolve as installed.
+
+      The PowerShell command is in the checklist. It includes `node scripts/predev.mjs`, the
+      SQLite rebuild `npm test` makes necessary. Tested: `npm test`, then the command → SQLite
+      rebuilt, every feature "not set up", Settings opened by itself, and the real `memory.db`
+      timestamps unchanged. Mutation (switches honoured when packaged) caught.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

@@ -40,6 +40,7 @@ import { SqliteSettings } from "../core/settings.ts";
 import { InMemorySpeechStore } from "../core/speechStore.ts";
 import { createOnInstructionHotkey } from "./instructionHotkey.ts";
 import { claimSingleInstance } from "./singleInstance.ts";
+import { parseLaunchOptions } from "./launchOptions.ts";
 import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
 import { canRelaunch, createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
 import { createSettingsChecks } from "./settings/settingsChecks.ts";
@@ -207,6 +208,18 @@ app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 // M23. One running instance: a second launch quits before it builds anything, and the first
 // says it is already here. Claimed at module scope, before `whenReady`, so a second copy never
 // opens the database the first is using. The decision is in singleInstance.ts and tested there.
+// M35. `--data-dir` / `--ignore-env`, from source only (src/main/launchOptions.ts). The folder is
+// set BEFORE the single-instance lock, which lives in it — so a throwaway run is its own instance
+// and leaves the real app, and the real data, alone.
+const launch = parseLaunchOptions(process.argv, app.isPackaged);
+if (launch.dataDir !== null) {
+  app.setPath("userData", launch.dataDir);
+  console.log(`[main] data folder: ${launch.dataDir} (--data-dir)`);
+}
+if (launch.ignoreEnv) console.log("[main] --ignore-env: no .env, settings resolved as in the installed app");
+// Settings resolve as the installed app's do when installed, or when asked to (--ignore-env).
+const resolveAsInstalled = app.isPackaged || launch.ignoreEnv;
+
 let onSecondLaunch: (() => void) | null = null;
 const isPrimaryInstance = claimSingleInstance(app, () => onSecondLaunch?.());
 
@@ -250,7 +263,7 @@ app.whenReady().then(() => {
   for (const name of stored.unreadable) {
     console.warn(`[main] a saved ${name} could not be decrypted on this PC - enter it again in Settings`);
   }
-  const { config } = resolveConfig({ packaged: app.isPackaged, env: process.env, stored: stored.values });
+  const { config } = resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: stored.values });
 
   // M18. APPS_EXTRA is read HERE, in composition — /core never touches process.env — and
   // handed to the shell as a built catalog. The shell already works without this (its default
@@ -512,7 +525,7 @@ app.whenReady().then(() => {
         box: secretBox,
         resolve: () =>
           resolveConfig({
-            packaged: app.isPackaged,
+            packaged: resolveAsInstalled,
             env: process.env,
             stored: readStoredSettings(settings, secretBox).values,
           }),
