@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { VOICE_ACTIVE, VOICE_READY, type VoiceState } from "../../core/speech/voiceState.ts";
 import {
   SECTIONS,
   type FieldDef,
@@ -231,6 +232,8 @@ export function Settings(): JSX.Element {
         </section>
       ))}
 
+      <VoiceSection initial={payload.voice.state} sizeLabel={payload.voice.sizeLabel} canRestart={payload.canRestart} />
+
       <section className="section" aria-labelledby="h-chrome">
         <h2 id="h-chrome">Gmail and Notion (the agent's Chrome)</h2>
         <p className="intro">
@@ -432,5 +435,99 @@ function Field(props: {
       {field.hint !== undefined && <span className="hint">{field.hint}</span>}
       {fromEnv && <span className="env-note">Set by .env (overrides this)</span>}
     </div>
+  );
+}
+
+// M35 (B7). The optional voice download. Main does everything — the URLs, the checksums, the
+// unzip, the install; this section only asks and shows. It polls while something is happening,
+// so every channel stays a request with a reply.
+const megabytes = (bytes: number): string => `${Math.round(bytes / 1_000_000)} MB`;
+
+export function VoiceSection(props: { initial: VoiceState; sizeLabel: string; canRestart: boolean }): JSX.Element {
+  const [voice, setVoice] = useState<VoiceState>(props.initial);
+  const busy = voice.state === "downloading" || voice.state === "installing";
+
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => {
+      void window.settings.voiceStatus().then((next) => {
+        if (next !== null) setVoice(next);
+      });
+    }, 500);
+    return () => clearInterval(timer);
+  }, [busy]);
+
+  const act = async (call: () => Promise<VoiceState | null>): Promise<void> => {
+    const next = await call();
+    if (next !== null) setVoice(next);
+  };
+
+  return (
+    <section className="section" aria-labelledby="h-voice">
+      <h2 id="h-voice">Voice (optional)</h2>
+      <p className="intro">
+        Speak instructions and hear replies. The voice files are downloaded once, from GitHub and Hugging
+        Face ({props.sizeLabel}), checked against their expected checksums and kept on this PC. Typing
+        works without them.
+      </p>
+      {voice.state === "not-installed" && (
+        <div className="section-actions">
+          <button type="button" onClick={() => void act(() => window.settings.voiceStart())}>
+            Download voice files ({props.sizeLabel})
+          </button>
+        </div>
+      )}
+      {voice.state === "downloading" && (
+        <div className="voice-progress">
+          <progress value={voice.received} max={voice.total} aria-label="Voice download progress" />
+          <span role="status">
+            Downloading {voice.label}: {megabytes(voice.received)} of {megabytes(voice.total)}
+          </span>
+          <div className="section-actions">
+            <button type="button" onClick={() => void act(() => window.settings.voiceCancel())}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {voice.state === "installing" && <p role="status">Checking and installing the voice files…</p>}
+      {voice.state === "failed" && (
+        <div className="section-actions">
+          <span className="test-result" role="status">
+            {voice.sentence}
+          </span>
+          {voice.canRetry && (
+            <button type="button" onClick={() => void act(() => window.settings.voiceStart())}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+      {voice.state === "needs-vc-runtime" && (
+        <div className="section-actions">
+          <span className="test-result" role="status">
+            {voice.sentence}
+          </span>
+          <button type="button" className="link" onClick={() => void window.settings.help("vc-redist")}>
+            Get the Visual C++ Redistributable (Microsoft)
+          </button>
+          <button type="button" onClick={() => void act(() => window.settings.voiceCheck())}>
+            Check again
+          </button>
+        </div>
+      )}
+      {voice.state === "installed" && (
+        <div className="section-actions">
+          <span className="test-result" role="status">
+            {voice.restartToApply ? VOICE_READY : VOICE_ACTIVE}
+          </span>
+          {voice.restartToApply && props.canRestart && (
+            <button type="button" onClick={() => void window.settings.restart()}>
+              Restart now
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

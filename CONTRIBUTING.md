@@ -28,6 +28,38 @@ settings, use the throwaway first-run command in `docs/M35-release-checklist.md`
 No test calls a real model. The opt-in evals in `tests/eval/` stay dry unless you set
 `REAL_MODEL=1`, which spends your own API credits (spec.md §3d).
 
+## Building the installer
+
+```
+npm run release
+```
+
+`scripts/release.mjs` does it in order and stops at the first failure:
+1. typecheck;
+2. `npm test`;
+3. build;
+4. the native SQLite module for Electron;
+5. electron-builder (NSIS, per-user, unsigned);
+6. `dist\Voice-Agent-Setup-<version>.exe.sha256`, printed with the `Get-FileHash` line for the
+   release notes.
+
+Close the app first, because a running copy holds the SQLite file. `--skip-tests` is for local
+iteration only; it says so in its output, and a release is never made with it.
+
+**One-time setup on a new build machine.** electron-builder fetches `winCodeSign-2.6.0.7z` even
+for unsigned builds (it uses `rcedit` from it). Extracting it fails without Developer Mode or
+administrator rights, because two macOS `.dylib` entries in it are symbolic links. electron-builder
+then retries it forever. Extract it once yourself; the two macOS errors are expected and harmless
+on Windows:
+
+```powershell
+$cache = "$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign"
+& node_modules\7zip-bin\win\x64\7za.exe x -y (Get-ChildItem $cache -Filter *.7z)[0].FullName "-o$cache\winCodeSign-2.6.0"
+```
+
+Check the result without installing it:
+`dist\win-unpacked\Voice Agent.exe --smoke-test="$env:TEMP\smoke.txt"` should exit 0.
+
 ## Before you open a pull request
 
 - `npm run typecheck` and `npm test` pass.

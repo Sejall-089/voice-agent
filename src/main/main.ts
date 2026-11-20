@@ -49,6 +49,7 @@ import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.t
 import { createFileLog, logUnhandledRejections, teeConsole } from "./log/fileLog.ts";
 import { markWipe, runPendingWipe, wipeSentence } from "./data/wipe.ts";
 import { parseSmokeArg } from "./smoke/smokeReport.ts";
+import { VoiceDownloader, readSpeechDefaults } from "./speech/VoiceDownloader.ts";
 import { runSmokeMode } from "./smoke/smokeMode.ts";
 import { canRelaunch, createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
 import { createSettingsChecks } from "./settings/settingsChecks.ts";
@@ -301,7 +302,9 @@ app.whenReady().then(() => {
   for (const name of stored.unreadable) {
     console.warn(`[main] a saved ${name} could not be decrypted on this PC - enter it again in Settings`);
   }
-  const { config } = resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: stored.values });
+  // M35 (B7): the downloaded voice pack's paths, the LOWEST layer — settings and .env still win.
+  const speechPack = readSpeechDefaults(userDataFolder);
+  const { config } = resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: stored.values, defaults: speechPack });
   // M35 (B5): the keys this run holds are masked in the log by value, not only by shape.
   fileLog.setKnownSecrets(SECRET_KEYS.map((key) => config[key] ?? "").filter((value) => value.trim() !== ""));
 
@@ -565,6 +568,7 @@ app.whenReady().then(() => {
   // M35. The settings window's IPC: answered only for that window, and nothing it sends back
   // holds a key (src/main/settings/settingsHandlers.ts). What it saves applies on the next start,
   // except the clipboard toggle, which `captureContext` reads per instruction.
+  const voiceDownloader = new VoiceDownloader({ userData: userDataFolder, activeAtStartup: Object.keys(speechPack).length > 0 });
   registerSettingsIpc(
     createSettingsIpc(
       {
@@ -575,6 +579,7 @@ app.whenReady().then(() => {
             packaged: resolveAsInstalled,
             env: process.env,
             stored: readStoredSettings(settings, secretBox).values,
+            defaults: speechPack,
           }),
         // As for `notSetUp` above: the status list tells a run that ignores .env what an installed
         // app's user would be told. Restarting is a different question and keeps `app.isPackaged`.
@@ -645,6 +650,8 @@ app.whenReady().then(() => {
           quit: () => app.quit(),
           now: () => new Date(),
         },
+        // M35 (B7): the optional voice download, into <userData>\speech.
+        voice: voiceDownloader,
       },
       (event) => settingsWindow.isSender(event),
     ),

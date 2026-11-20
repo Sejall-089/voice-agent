@@ -361,7 +361,11 @@ export class PiperSynthesizer implements SpeechSynthesizer {
         ? ["--model", modelPath, "--output_file", wavPath]
         : ["-m", modelPath, "-f", wavPath]),
     ];
-    if (dataDir !== undefined) args.push("--data-dir", dataDir);
+    // NEVER in 1.2.0 mode (M35, B7): that build has no `--data-dir` — its own --help lists none —
+    // and exits 0xC0000409 on a flag it does not know (tts-recon Q7). It finds its espeak-ng data
+    // beside piper.exe by itself. A PIPER_DATA_DIR left over from the maintained build must not
+    // silence every utterance.
+    if (dataDir !== undefined && legacyFlags !== true) args.push("--data-dir", dataDir);
 
     return new Promise<void>((resolve, reject) => {
       const child = spawn(exePath, args, {

@@ -9,9 +9,10 @@ import type {
   SettingsPayload,
   TestReply,
   TestSection,
+  VoiceReply,
 } from "../core/settingsForm.ts";
 
-// The settings window's bridge (M35) — eleven calls and nothing else. Every one is answered only for
+// The settings window's bridge (M35) — fifteen calls and nothing else. Every one is answered only for
 // this window (src/main/settings/settingsHandlers.ts checks the sender), and nothing that comes
 // back holds a secret's value: a saved key is "set", never shown.
 const settings = {
@@ -58,6 +59,19 @@ const settings = {
   // Main asks for the confirm in a NATIVE dialog; the page can only ask main to ask.
   deleteAll(): Promise<DeleteReply> {
     return ipcRenderer.invoke("settings:delete-all");
+  },
+  // M35 (B7). The optional voice download. Main holds the URLs and the paths; the page polls.
+  voiceStart(): Promise<VoiceReply> {
+    return ipcRenderer.invoke("settings:voice-start");
+  },
+  voiceStatus(): Promise<VoiceReply> {
+    return ipcRenderer.invoke("settings:voice-status");
+  },
+  voiceCancel(): Promise<VoiceReply> {
+    return ipcRenderer.invoke("settings:voice-cancel");
+  },
+  voiceCheck(): Promise<VoiceReply> {
+    return ipcRenderer.invoke("settings:voice-check");
   },
 };
 

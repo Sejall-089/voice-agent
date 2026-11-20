@@ -39,6 +39,14 @@ const flag = (...names) => {
   return null;
 };
 
+// legacy-strict (M35, B7): behave like the REAL archived 1.2.0 build on its flags. The allowed list
+// is that build's own --help, verbatim (tts-recon, 2026-11-20); any other flag exits 0xC0000409
+// with nothing on stderr — what the real one did for "a flag this build may not accept".
+if (process.env.FAKE_PIPER_MODE === "legacy-strict") {
+  const LEGACY_FLAGS = new Set(["-h", "--help", "-m", "--model", "-c", "--config", "-f", "--output_file", "-d", "--output_dir", "--output_raw", "-s", "--speaker", "--noise_scale", "--length_scale", "--noise_w", "--sentence_silence", "--espeak_data", "--tashkeel_model", "--json-input", "--debug", "-q", "--quiet"]);
+  if (argv.some((arg) => arg.startsWith("-") && !LEGACY_FLAGS.has(arg))) process.exit(0xc0000409);
+}
+
 const outFile = flag("-f", "--output_file", "--output-file");
 const outDir = flag("-d", "--output-dir", "--output_dir");
 const mode = process.env.FAKE_PIPER_MODE ?? "ok";

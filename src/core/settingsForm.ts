@@ -1,6 +1,7 @@
 import { OPENAI_DEFAULTS, isSecretKey, type Config } from "./config.ts";
 import { EFFORTS, PROVIDER_MODELS } from "./llm/modelSettings.ts";
 import type { FieldView } from "./secrets.ts";
+import type { VoiceState } from "./speech/voiceState.ts";
 import { slackConfigured } from "./setup.ts";
 
 // What crosses the settings window's IPC (src/main/settings/settingsHandlers.ts ↔
@@ -20,12 +21,15 @@ export interface SettingsPayload {
   // M35 (B5). Where the app keeps its data, and — once, right after "Delete all my data" — the
   // sentence saying what was deleted (null otherwise).
   data: { folder: string; wiped: string | null };
+  // M35 (B7). The optional voice download: where it stands, and the size the button says.
+  voice: { state: VoiceState; sizeLabel: string };
 }
 
 // M35 (B5). Export log / Delete all my data. A sentence, nothing else: never a path chosen by main
 // beyond the file's own name.
 export type ExportReply = { saved: boolean; sentence: string } | null;
 export type DeleteReply = { started: boolean; sentence: string } | null;
+export type VoiceReply = VoiceState | null;
 
 export type SaveReply = { ok: true; restart: "button" | "manual" } | { ok: false; error: string };
 export type TestReply = { sentence: string } | null;
@@ -52,7 +56,7 @@ export interface FieldDef {
 
 // A link the window may ask main to open. ONLY these ids exist; main holds the URLs
 // (src/main/settings/settingsHandlers.ts), so the renderer can never name an address.
-export type HelpId = "openai-keys" | "slack-apps" | "linear-keys" | "github-tokens";
+export type HelpId = "openai-keys" | "slack-apps" | "linear-keys" | "github-tokens" | "vc-redist";
 
 export type TestSection = "openai" | "slack" | "linear" | "github";
 
@@ -240,10 +244,10 @@ export function featureStatus(
       : row("OpenAI", "not-set", "Required: add your API key below."),
     has(config, "WHISPER_EXE_PATH") && has(config, "WHISPER_MODEL_PATH")
       ? row("Voice input and dictation", "set", "Ready.")
-      : row("Voice input and dictation", "not-set", "Speech recognition isn't installed yet. Typing works."),
+      : row("Voice input and dictation", "not-set", "Not downloaded yet: use Download voice files below. Typing works without it."),
     has(config, "PIPER_EXE_PATH") && has(config, "PIPER_MODEL_PATH")
       ? row("Spoken replies", "set", "Ready.")
-      : row("Spoken replies", "not-set", "The voice isn't installed yet. Replies are shown, not spoken."),
+      : row("Spoken replies", "not-set", "Not downloaded yet: use Download voice files below. Replies are shown, not spoken."),
     slackConfigured(config)
       ? row("Slack", "set", "Ready.")
       : row("Slack", "not-set", "Add a bot token or a webhook below."),

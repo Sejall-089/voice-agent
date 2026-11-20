@@ -21,6 +21,7 @@ import {
   validateChanges,
   type DeleteReply,
   type ExportReply,
+  type VoiceReply,
   type HelpId,
   type SaveReply,
   type SettingsPayload,
@@ -29,6 +30,7 @@ import {
 import type { ChannelLookup } from "../../core/types.ts";
 import { CHROME_VERIFIED, chromeCheckSentence, chromeVerified, type ChromeCheck } from "../../core/browser/chromeHelper.ts";
 import { buildExport } from "../../core/logRedact.ts";
+import { packSizeLabel, type VoiceState } from "../../core/speech/voicePack.ts";
 import { win32 } from "node:path";
 import { describeFailure } from "../runInstruction.ts";
 
@@ -48,6 +50,9 @@ export const HELP_URLS: Readonly<Record<HelpId, string>> = {
   "slack-apps": "https://api.slack.com/apps",
   "linear-keys": "https://linear.app/settings/account/security",
   "github-tokens": "https://github.com/settings/personal-access-tokens",
+  // M35 (B7): Microsoft's own download of the Visual C++ Redistributable (x64), for a PC where the
+  // voice programs exit 0xC0000135. We redistribute nothing of Microsoft's.
+  "vc-redist": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
 };
 
 export interface SettingsChecks {
@@ -80,6 +85,9 @@ export interface SettingsDeps {
   // M35 (B5). The data folder, the log, and "Delete all my data". Every effect is injected, so the
   // order and the refusals are tested here; main supplies the real dialogs, files and Chrome.
   data: DataDeps;
+  // M35 (B7). The optional voice download (src/main/speech/VoiceDownloader.ts). `start` resolves
+  // when the download is over; the page does not wait for it - it polls `status`.
+  voice: { status(): VoiceState; start(): Promise<VoiceState>; cancel(): void; checkAgain(): Promise<VoiceState> };
 }
 
 export interface DataDeps {
@@ -110,7 +118,8 @@ export const DELETE_CONFIRM = {
   message: "Delete all your data?",
   detail:
     "This deletes your memory, the action log, your saved keys and settings, the logs, and the agent's Chrome profile, " +
-    "which signs that Chrome out of Gmail and Notion. The app closes the agent's Chrome and restarts. This can't be undone.",
+    "which signs that Chrome out of Gmail and Notion. The app closes the agent's Chrome and restarts. This can't be undone. " +
+    "Downloaded voice files are kept, in the speech folder inside your data folder.",
   confirm: "Delete everything",
   cancel: "Cancel",
 } as const;
@@ -174,6 +183,7 @@ export function createSettingsIpc(
         verified: chromeVerified(deps.store),
       },
       data: { folder: deps.data.folder, wiped: takeWiped() },
+      voice: { state: deps.voice.status(), sizeLabel: packSizeLabel() },
     };
   };
 
@@ -328,6 +338,28 @@ export function createSettingsIpc(
       }
       deps.data.quit();
       return { started: true, sentence: DELETE_DEV_SERVER } satisfies DeleteReply;
+    }),
+
+    // M35 (B7). The voice download: start (the page then polls status), cancel, and - after the
+    // user installed the VC++ runtime - check the programs again. No URL or path crosses here.
+    "settings:voice-start": guarded("voice-start", async () => {
+      deps.log("[settings] voice download: started");
+      void deps.voice.start().then((final) => deps.log(`[settings] voice download: ${final.state}`));
+      return deps.voice.status() satisfies VoiceReply;
+    }),
+
+    "settings:voice-status": guarded("voice-status", async () => deps.voice.status() satisfies VoiceReply),
+
+    "settings:voice-cancel": guarded("voice-cancel", async () => {
+      deps.voice.cancel();
+      deps.log("[settings] voice download: cancel asked");
+      return deps.voice.status() satisfies VoiceReply;
+    }),
+
+    "settings:voice-check": guarded("voice-check", async () => {
+      const state = await deps.voice.checkAgain();
+      deps.log(`[settings] voice check again: ${state.state}`);
+      return state satisfies VoiceReply;
     }),
 
     "settings:help": guarded("help", async (id) => {

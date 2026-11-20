@@ -64,6 +64,12 @@ that Chrome is running:
   exact action. Read the dialog before you press it.
 - **Unsigned installer.** Beta builds are not code-signed, so Windows SmartScreen will warn
   you. Check the SHA-256 in the release notes before running it.
+- **The voice download.** Each file is pinned in the app's code by URL (a fixed release tag or
+  commit) and SHA-256. The hash is checked BEFORE anything is unpacked or run; a mismatch deletes
+  the file. Every zip entry is checked before extraction, and an entry that would land outside its
+  folder (`..`, an absolute path, a drive letter) or is a link is refused. The pack is built in a
+  separate folder and moved into place only once complete, so a half-installed pack is never
+  used. The downloaded programs (whisper-cli, Piper) are not code-signed either.
 - **Electron version.** The beta runs on Electron 33, which is past its upstream support window.
   Every window loads only local files, with context isolation and a strict Content-Security-Policy
   (no remote scripts, no inline scripts, no eval). Upgrading Electron is the first post-release

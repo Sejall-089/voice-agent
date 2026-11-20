@@ -40,6 +40,23 @@ describe("without the marker", () => {
   });
 });
 
+// M35 (B7): the downloaded voice files are KEPT (Sejal, 2026-11-20) — and the sentence says where.
+describe("the voice files", () => {
+  it("survive a wipe, and the sentence says they were kept and where", () => {
+    mkdirSync(join(userData, "speech", "voices"), { recursive: true });
+    writeFileSync(join(userData, "speech", "installed.json"), "{}");
+    writeFileSync(join(userData, "speech", "voices", "en_US-ljspeech-medium.onnx"), "voice");
+    markWipe(userData, fs);
+    const result = runPendingWipe(userData, fs)!;
+    expect(result.kept).toEqual(["speech"]);
+    expect(existsSync(join(userData, "speech", "voices", "en_US-ljspeech-medium.onnx"))).toBe(true);
+    expect(existsSync(join(userData, "memory.db"))).toBe(false);
+    expect(wipeSentence(result)).toBe(
+      "Your data was deleted. The downloaded voice files were kept, in the speech folder inside your data folder.",
+    );
+  });
+});
+
 describe("with the marker", () => {
   it("deletes the app's data — database, logs, the agent's Chrome profile — and keeps Electron's files", () => {
     markWipe(userData, fs);
@@ -48,6 +65,7 @@ describe("with the marker", () => {
     expect(result).toEqual({
       deleted: ["memory.db", "memory.db-wal", "memory.db-shm", "logs", "chrome-profile"],
       failed: [],
+      kept: [],
     });
     expect(readdirSync(userData).sort()).toEqual(["Local State", "Preferences"]);
     expect(wipeSentence(result!)).toBe("Your data was deleted.");
@@ -64,7 +82,7 @@ describe("with the marker", () => {
     rmSync(join(userData, "chrome-profile"), { recursive: true });
     rmSync(join(userData, "memory.db-shm"));
     markWipe(userData, fs);
-    expect(runPendingWipe(userData, fs)).toEqual({ deleted: ["memory.db", "memory.db-wal", "logs"], failed: [] });
+    expect(runPendingWipe(userData, fs)).toEqual({ deleted: ["memory.db", "memory.db-wal", "logs"], failed: [], kept: [] });
   });
 
   it("Chrome let go late: retried, and deleted on a later try", () => {
@@ -121,7 +139,7 @@ describe("with the marker", () => {
   });
 
   it("the database not deleted is said plainly — the keys are in it", () => {
-    const sentence = wipeSentence({ deleted: ["logs"], failed: [{ name: "memory.db", code: "EBUSY" }, { name: "memory.db-wal", code: "EBUSY" }] });
+    const sentence = wipeSentence({ deleted: ["logs"], failed: [{ name: "memory.db", code: "EBUSY" }, { name: "memory.db-wal", code: "EBUSY" }], kept: [] });
     expect(sentence).toBe(
       "Not everything was deleted: the memory database (with your saved keys) could not be removed, because another program had it open. " +
         "Close other programs using it (the agent's Chrome, another copy of this app) and press Delete all my data again.",

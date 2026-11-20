@@ -13,6 +13,7 @@ import {
 } from "../src/core/secrets.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
 import type { SettingsPayload } from "../src/core/settingsForm.ts";
+import type { VoiceState } from "../src/core/speech/voicePack.ts";
 import type { ChannelLookup } from "../src/core/types.ts";
 import { CHROME_VERIFIED, chromeCheckSentence, type ChromeCheck } from "../src/core/browser/chromeHelper.ts";
 import { DEV_SERVER_RESTART, HELP_URLS, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
@@ -52,6 +53,8 @@ function world(
     writeThrows?: boolean;
     wiped?: string | null;
     stopThrows?: boolean;
+    // M35 (B7)
+    voice?: VoiceState;
   } = {},
 ) {
   const store = new InMemorySettings();
@@ -60,6 +63,7 @@ function world(
   const opened: string[] = [];
   const logged: string[] = [];
   const written: { path: string; text: string }[] = [];
+  let voiceState: VoiceState = options.voice ?? { state: "not-installed" };
   let relaunched = 0;
   const checks = {
     openai: (key: string): Promise<OpenAiCheck> => {
@@ -143,6 +147,19 @@ function world(
         quit: () => void calls.push("quit"),
         now: () => new Date(2026, 10, 20, 14, 5),
       },
+      voice: {
+        status: () => voiceState,
+        start: () => {
+          calls.push("voice:start");
+          voiceState = { state: "downloading", label: "the voice (ljspeech)", received: 0, total: 242_172_243 };
+          return Promise.resolve({ state: "installed", restartToApply: true });
+        },
+        cancel: () => void calls.push("voice:cancel"),
+        checkAgain: () => {
+          calls.push("voice:check");
+          return Promise.resolve({ state: "installed", restartToApply: true });
+        },
+      },
     },
     (event) => (event as { sender?: unknown }).sender === SETTINGS_WINDOW.sender,
   );
@@ -166,6 +183,10 @@ describe("every channel answers the settings window only", () => {
     ["settings:open-data-folder", []],
     ["settings:export-log", [{ includeContent: true }]],
     ["settings:delete-all", []],
+    ["settings:voice-start", []],
+    ["settings:voice-status", []],
+    ["settings:voice-cancel", []],
+    ["settings:voice-check", []],
   ])("%s from another window does nothing", async (channel, args) => {
     const w = world({ confirm: true, logs: [`2026 INFO [main] ok: ⁣${SENTINEL}`] });
     expect(await w.ipc[channel]!(OTHER_WINDOW, ...args)).toBeNull();
@@ -179,7 +200,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.logged.at(-1)).toMatch(/ignored .* from a window that is not Settings/);
   });
 
-  it("lists exactly these eleven channels", () => {
+  it("lists exactly these fifteen channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -192,6 +213,10 @@ describe("every channel answers the settings window only", () => {
       "settings:save",
       "settings:set-clipboard",
       "settings:test",
+      "settings:voice-cancel",
+      "settings:voice-check",
+      "settings:voice-start",
+      "settings:voice-status",
     ]);
   });
 });
@@ -556,5 +581,40 @@ describe("after a wipe, the sentence is shown once", () => {
       wiped: "Your data was deleted.",
     });
     expect(((await w.call("settings:get")) as SettingsPayload).data.wiped).toBeNull();
+  });
+});
+
+// M35 (B7). The optional voice download. The page starts it and polls; main holds every URL and
+// path. The real downloader is tests/VoiceDownloader.test.ts.
+describe("the voice channels", () => {
+  it("the payload says where the voice stands and the size the button says", async () => {
+    const payload = (await world().call("settings:get")) as SettingsPayload;
+    expect(payload.voice).toEqual({ state: { state: "not-installed" }, sizeLabel: "about 240 MB" });
+  });
+
+  it("start returns at once (the page polls), and status then shows the progress", async () => {
+    const w = world();
+    expect(await w.call("settings:voice-start", "https://evil.example/x.zip")).toMatchObject({ state: "downloading" });
+    expect(w.calls).toEqual(["voice:start"]);
+    expect(await w.call("settings:voice-status")).toEqual({ state: "downloading", label: "the voice (ljspeech)", received: 0, total: 242_172_243 });
+    expect(w.logged).toContain("[settings] voice download: started");
+  });
+
+  it("cancel and check again reach the downloader; nothing the page sends is used", async () => {
+    const w = world({ voice: { state: "needs-vc-runtime", sentence: "x" } });
+    await w.call("settings:voice-cancel", "C:\\Windows");
+    expect(await w.call("settings:voice-check", { path: "C:\\x" })).toEqual({ state: "installed", restartToApply: true });
+    expect(w.calls).toEqual(["voice:cancel", "voice:check"]);
+  });
+
+  it("the VC++ link is a fixed id that opens Microsoft's own download", async () => {
+    const w = world();
+    await w.call("settings:help", "vc-redist");
+    expect(w.opened).toEqual(["https://aka.ms/vs/17/release/vc_redist.x64.exe"]);
+  });
+
+  it("the delete confirm says the voice files are kept, and where", async () => {
+    const { DELETE_CONFIRM } = await import("../src/main/settings/settingsHandlers.ts");
+    expect(DELETE_CONFIRM.detail).toContain("Downloaded voice files are kept, in the speech folder inside your data folder.");
   });
 });

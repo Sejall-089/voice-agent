@@ -19,15 +19,15 @@ npm packages used at runtime (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 
 
 SQLite (public domain), compiled into better-sqlite3.
 
-whisper.cpp and ggml (MIT), Copyright (c) 2023-2026 The ggml authors.
+DOWNLOADED ONLY IF YOU ASK (Settings > Voice > Download voice files; never redistributed by this
+project)
+-----------------------------------------------------------------------------------------------
+
+Each file is fetched from its upstream location (GitHub and Hugging Face) and checked against a
+pinned SHA-256 before anything in it is unpacked or run.
+
+whisper.cpp and ggml, release 1.9.2 for Windows (MIT), Copyright (c) 2023-2026 The ggml authors.
   https://github.com/ggml-org/whisper.cpp
-  The installer ships the whisper-cli binary and the libraries it needs.
-
-DOWNLOADED ON FIRST RUN (never redistributed by this project)
---------------------------------------------------------------
-
-Each file is fetched from its upstream location and checked against a pinned SHA-256 before
-it is used.
 
 OpenAI Whisper model weights, ggml conversion "base.en" (MIT), Copyright (c) 2022 OpenAI.
   https://huggingface.co/ggerganov/whisper.cpp

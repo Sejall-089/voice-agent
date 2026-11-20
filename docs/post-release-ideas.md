@@ -23,7 +23,12 @@ priority.
    in .env"), which an installed app cannot do. The beta's README Limits says this (B9). Found by
    the C7a `.env` listing, 2026-11-20.
 5. **Code signing and auto-update.** Both were deferred for the beta. Signing removes the
-   SmartScreen warning.
+   SmartScreen warning. The downloaded whisper-cli and Piper are unsigned too.
+   - **An app icon:** the beta uses Electron's default.
+   - **electron-builder 26**, pinned in B7 at 25.1.8, a long-settled release for Electron 33.
+     npm warns that its build-time tree pulls in old `tar@6` / `glob@10`, which never ship in the
+     app. On a new build machine it also needs the one-time `winCodeSign` extraction
+     (CONTRIBUTING); 26 may not.
 6. **The M34 open findings, as the M36 candidates:**
    - memory housekeeping ("forget", stored junk, bare channel facts);
    - the unknown-channel gap;

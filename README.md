@@ -618,7 +618,48 @@ a person: `spec.md` §9, M23.
 
 ---
 
-## Running it
+## Installing the beta (Windows 10/11)
+
+1. Download `Voice-Agent-Setup-1.0.0-beta.1.exe` and its `.sha256` file from the release.
+2. **Check it is the file that was published.** In PowerShell, in the download folder:
+
+   ```powershell
+   (Get-FileHash .\Voice-Agent-Setup-1.0.0-beta.1.exe -Algorithm SHA256).Hash
+   ```
+
+   This must match the hash in the release notes and in the `.sha256` file; uppercase versus
+   lowercase does not matter.
+3. **SmartScreen.** The beta is not code-signed, so Windows shows "Windows protected your PC".
+   Press **More info**, then **Run anyway**.
+4. It installs for you only, with no administrator rights, into
+   `%LOCALAPPDATA%\Programs\Voice Agent`. The app opens Settings on first start and asks for
+   your OpenAI key.
+5. **Voice is optional.** In Settings → **Voice**, press **Download voice files (about 240
+   MB)**.
+   - What it fetches: whisper.cpp 1.9.2 and its `base.en` model, Piper 1.2.0 and the ljspeech
+     voice, from GitHub and Hugging Face.
+   - Each file is checked against a pinned SHA-256 before anything is unpacked or run.
+   - The window shows progress, and **Cancel** or **Retry** if needed. A stalled connection
+     fails after 30 seconds with no data; a slow one is allowed to finish.
+   - If Windows lacks the **Microsoft Visual C++ Redistributable (x64)**, the window says so and
+     links Microsoft's download. Install it, then press **Check again**.
+   - Then restart.
+
+To check an install, run `"Voice Agent.exe" --smoke-test` (see *Checking an install* below).
+Uninstalling (Settings → Apps) leaves your data folder. Settings → **Delete all my data** removes
+it, except the downloaded voice files.
+
+**Beta limits:**
+- Windows only.
+- Unsigned, so SmartScreen warns.
+- Electron 33, which is past its upstream support.
+- No hotkey setting: if every built-in combination is taken, there is no hotkey.
+- Gmail and Notion need the agent's Chrome.
+- Google Calendar is from source only.
+- It may not work on locked-down corporate PCs, because of execution policy, AppLocker or
+  Defender. The smoke test names which.
+
+## Running it (from source)
 
 ```bash
 npm install
@@ -954,6 +995,10 @@ other people's calendars; reads all-day events but won't write one.
 
 Transcription is **local** — audio never leaves the machine and there's no STT API key.
 
+**The installed app downloads everything itself** (Settings → Voice, above). The paths below
+are for running from source. A `.env` value still wins over the downloaded pack, which fills
+only what is left unset.
+
 1. **Binary** — download a prebuilt Windows release from
    [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases), unzip it, and point
    `WHISPER_EXE_PATH` at `whisper-cli.exe`.
@@ -988,8 +1033,10 @@ app simply stays quiet; nothing else changes.
 3. **Nothing else.** No permission prompt — playback goes through the same renderer window that
    already owns the microphone.
 
-Both paths absolute. `PIPER_DATA_DIR` and `PIPER_LEGACY_FLAGS=1` are available if you need them
-(the archived build spells its flags `--model`/`--output_file` rather than `-m`/`-f`).
+Both paths absolute. `PIPER_DATA_DIR` and `PIPER_LEGACY_FLAGS=1` are available if you need them.
+The archived build spells its flags `--model`/`--output_file` rather than `-m`/`-f`, has no
+`--data-dir`, and finds its espeak data beside `piper.exe`, so `PIPER_DATA_DIR` is ignored in
+that mode. The installed app's voice download is exactly that build, with the ljspeech voice.
 
 Two keys worth knowing while it's talking: **Escape** silences it, and either hotkey interrupts
 it *and* starts listening for a new instruction.

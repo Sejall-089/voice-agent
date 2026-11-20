@@ -12,6 +12,10 @@ your PC to the services you configured, under your own account with each.
 - **Speech to text.** Your voice is transcribed locally by whisper.cpp. Audio is written to a
   temporary file for one transcription and deleted right after, including when it fails.
 - **Text to speech.** Spoken replies are made locally by Piper. No audio leaves the machine.
+- **The voice files** (only if you press *Download voice files* in Settings): about 240 MB, fetched
+  once from GitHub (whisper.cpp, Piper) and Hugging Face (the models). Those two sites see your
+  IP address and what is downloaded, as for any download; nothing about you or your data is sent.
+  The files live in the `speech` folder inside the app's data folder.
 - **Memory.** Facts you teach it ("remember the team is #social") are stored in a local SQLite
   database, `memory.db`, in the app's data folder (`%APPDATA%\voice-agent`).
 - **The action log.** Each instruction, the tool it ran, its arguments and the result are kept in
@@ -97,6 +101,10 @@ Settings then opens as on a first run and says what was deleted. If something co
 deleted, it says that instead: for example, when the agent's Chrome was still open because it
 was started by hand.
 
-What remains is Electron's own housekeeping (caches, `Local State`, `Preferences`), which holds
-none of your data. To remove every trace, delete `%APPDATA%\voice-agent` yourself after
+**The downloaded voice files are kept** (the `speech` folder in the data folder): they hold
+nothing personal, and deleting them would mean downloading 240 MB again. The confirm and the
+sentence afterwards both say so. Delete the folder by hand if you want it gone.
+
+What else remains is Electron's own housekeeping (caches, `Local State`, `Preferences`), which
+holds none of your data. To remove every trace, delete `%APPDATA%\voice-agent` yourself after
 uninstalling.

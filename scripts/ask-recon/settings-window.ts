@@ -35,6 +35,14 @@
 //       the key. Delete all my data, confirm injected (the native dialog can't be driven), writes the
 //       marker and asks to restart; the next start's wipe (run here) deletes the app's files, keeps
 //       Electron's, and the next window shows "Your data was deleted."
+//   B7  (phase 5, hidden window) the page's own "Download voice files" button drives the REAL
+//       VoiceDownloader through the real IPC, under ELECTRON'S Node, against a LOCAL server serving
+//       the five REAL downloaded files — so the real pins, the real hashes, the real tar and the real
+//       whisper-cli / piper `--help` run, with no internet: the progress bar rises, the pack
+//       installs, and its paths resolve. Then the faults again under Electron's own fetch: a STALL
+//       and a CUT, each failing with its sentence and leaving nothing half-installed.
+//       Needs VOICE_PACK_DIR = a folder holding the five files (scripts/voice-gate-recon.ts' input);
+//       without it phase 5 is SKIPPED, and says so.
 // Exits 0 when every check passes, 1 otherwise.
 import { app } from "electron";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -60,6 +68,9 @@ import { content } from "../../src/core/logRedact.ts";
 import { createFileLog } from "../../src/main/log/fileLog.ts";
 import { WIPE_MARKER, markWipe, runPendingWipe, wipeSentence } from "../../src/main/data/wipe.ts";
 import type { DataDeps } from "../../src/main/settings/settingsHandlers.ts";
+import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { VOICE_PACK } from "../../src/core/speech/voicePack.ts";
+import { VoiceDownloader, readSpeechDefaults } from "../../src/main/speech/VoiceDownloader.ts";
 
 const REPO = process.argv[process.argv.length - 1] as string;
 const OUT = join(REPO, "out");
@@ -83,9 +94,9 @@ const check = (name: string, ok: boolean, detail = ""): void => {
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 setTimeout(() => {
-  console.log("\nRESULT  watchdog: gave up after 60 s");
+  console.log("\nRESULT  watchdog: gave up after 180 s");
   app.exit(3);
-}, 60_000);
+}, 180_000);
 
 // Phase 1's window is destroyed before phase 2 opens one. Without this, Electron's default quits
 // the moment the last window closes — the first run of this script ended silently after S5.
@@ -145,6 +156,14 @@ const NO_DATA: DataDeps = {
   now: () => new Date(),
 };
 
+// Phases 1-4 never press a voice button; if one is pressed there, that is a failure.
+const NO_VOICE = {
+  status: () => ({ state: "not-installed" }) as const,
+  start: () => Promise.reject(new Error("recon: a voice button was pressed")),
+  cancel: refuse,
+  checkAgain: () => Promise.reject(new Error("recon: a voice button was pressed")),
+};
+
 function wire(
   store: SqliteSettings,
   box: SecretBox,
@@ -152,6 +171,7 @@ function wire(
   chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> } = NO_CHROME,
   data: DataDeps = NO_DATA,
   restart: { canRestart: boolean; relaunch: () => void } = { canRestart: false, relaunch: () => undefined },
+  voice: Parameters<typeof createSettingsIpc>[0]["voice"] = NO_VOICE,
 ) {
   const window = new SettingsWindow({ outDir: OUT, hidden: true });
   const handlers = createSettingsIpc(
@@ -170,6 +190,7 @@ function wire(
       openExternal: () => undefined,
       log: (line) => console.log(`        ${line}`),
       data,
+      voice,
     },
     (event) => window.isSender(event),
   );
@@ -509,6 +530,99 @@ app.whenReady().then(async () => {
   five.window.window()?.destroy();
   five.unregister();
   db5.close();
+
+  // ---- Phase 5 (B7): the voice download, through the page, under Electron -------------------
+  const packFiles = process.env["VOICE_PACK_DIR"];
+  if (packFiles === undefined || packFiles.trim() === "") {
+    console.log("SKIP  B7 phase 5: set VOICE_PACK_DIR to the folder holding the five downloaded voice files");
+  } else {
+    // A local server with the REAL files at the REAL names; per-path faults for the second half.
+    const fault = new Map<string, "stall" | "cut">();
+    const server = createHttpServer((req: IncomingMessage, res: ServerResponse) => {
+      const name = decodeURIComponent((req.url ?? "/").slice(1));
+      const asset = VOICE_PACK.find((candidate) => candidate.fileName === name);
+      if (asset === undefined) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      const body = readFileSync(join(packFiles, name));
+      res.writeHead(200, { "content-length": String(body.length) });
+      const mode = fault.get(name);
+      if (mode === undefined) {
+        // In 4 MB slices so the page sees progress move.
+        let at = 0;
+        const next = (): void => {
+          if (res.destroyed) return;
+          if (at >= body.length) return void res.end();
+          res.write(body.subarray(at, at + 4_000_000));
+          at += 4_000_000;
+          setTimeout(next, 5);
+        };
+        next();
+        return;
+      }
+      res.write(body.subarray(0, 1024));
+      if (mode === "cut") setTimeout(() => req.socket.destroy(), 50);
+      // stall: sends nothing more, ever
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const localPack = VOICE_PACK.map((asset) => ({ ...asset, url: `${base}/${encodeURIComponent(asset.fileName)}` }));
+
+    const voiceData = join(USER_DATA, "phase5");
+    mkdirSync(voiceData, { recursive: true });
+    const downloader = new VoiceDownloader({ userData: voiceData, pack: localPack });
+    const db6 = createDatabase(join(voiceData, "memory.db"));
+    const six = wire(new SqliteSettings(db6), realBox, [], NO_CHROME, NO_DATA, { canRestart: false, relaunch: () => undefined }, downloader);
+    win = await opened(six.window);
+    await js(win, clickButton("Download voice files (about 240 MB)"));
+    const seen: number[] = [];
+    const end = Date.now() + 90_000;
+    let finalText = "";
+    while (Date.now() < end) {
+      const reading = await js<{ value: number | null; text: string }>(
+        win,
+        `(() => { const s = document.querySelector('[aria-labelledby="h-voice"]'); const p = s?.querySelector("progress"); return { value: p ? p.value : null, text: s?.textContent ?? "" }; })()`,
+      );
+      if (reading.value !== null) seen.push(reading.value);
+      finalText = reading.text;
+      if (/Voice is ready|Nothing was installed|can't start/.test(reading.text)) break;
+      await wait(150);
+    }
+    const rising = seen.length >= 3 && seen.every((value, i) => i === 0 || value >= seen[i - 1]!) && seen[seen.length - 1]! > seen[0]!;
+    check("B7 the page's progress bar rose during the download (polled from the real downloader)", rising, `${seen.length} readings, ${Math.round((seen[0] ?? 0) / 1e6)} -> ${Math.round((seen[seen.length - 1] ?? 0) / 1e6)} MB`);
+    check("B7 the real pack installed: real hashes matched, tar unpacked, whisper-cli and piper started", finalText.includes("Voice is ready. Restart to turn it on."), finalText.slice(-120));
+    const defaults = readSpeechDefaults(voiceData);
+    check(
+      "B7 after the install, the app's config would resolve the pack's five settings (no PIPER_DATA_DIR)",
+      Object.keys(defaults).sort().join(",") === "PIPER_EXE_PATH,PIPER_LEGACY_FLAGS,PIPER_MODEL_PATH,WHISPER_EXE_PATH,WHISPER_MODEL_PATH",
+      Object.keys(defaults).join(","),
+    );
+    check("B7 only the pack remains (no staging, no downloads)", readdirSync(voiceData).filter((name) => name.startsWith("speech")).join(",") === "speech", readdirSync(voiceData).join(","));
+    six.window.window()?.destroy();
+    six.unregister();
+    db6.close();
+
+    // The faults, under ELECTRON'S fetch (the tests ran them under Node 24).
+    for (const [mode, expected] of [["stall", /stopped receiving data/], ["cut", /connection was cut/]] as const) {
+      const faultData = join(USER_DATA, `phase5-${mode}`);
+      mkdirSync(faultData, { recursive: true });
+      fault.clear();
+      fault.set("whisper-bin-x64.zip", mode);
+      const faulty = new VoiceDownloader({ userData: faultData, pack: localPack, stallMs: 2_000 });
+      const state = await faulty.start();
+      const sentence = state.state === "failed" ? state.sentence : JSON.stringify(state);
+      const left = readdirSync(faultData);
+      check(
+        `B7 under Electron: a ${mode.toUpperCase()} fails with its own sentence, and nothing is half-installed`,
+        expected.test(sentence) && !left.includes("speech") && !left.includes("speech.staging") && !existsSync(join(faultData, "speech.download", "whisper-bin-x64.zip.part")),
+        `${sentence.slice(0, 90)} | left: ${left.join(",")}`,
+      );
+    }
+    server.closeAllConnections();
+    server.close();
+  }
 
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);

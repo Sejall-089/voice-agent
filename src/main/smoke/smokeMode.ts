@@ -12,6 +12,7 @@ import { WindowsElements } from "../uia/WindowsElements.ts";
 import { WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
 import { describeFailure } from "../runInstruction.ts";
 import { runSmoke, type SmokeDeps } from "./runSmoke.ts";
+import { readSpeechDefaults } from "../speech/VoiceDownloader.ts";
 import { exitCodeFor, formatReport, POLICY_PROBE } from "./smokeReport.ts";
 
 // `--smoke-test` (M35, B6): the real effects behind src/main/smoke/runSmoke.ts. main.ts calls
@@ -68,8 +69,10 @@ export function realSmokeDeps(options: { resolveAsInstalled: boolean }): SmokeDe
     },
     readSettings: () => {
       const path = join(userData, "memory.db");
+      // The downloaded voice pack's paths too (B7), exactly as the app resolves them.
+      const defaults = readSpeechDefaults(userData);
       const resolve = (stored: Record<string, string>) =>
-        resolveConfig({ packaged: options.resolveAsInstalled, env: process.env, stored }).config;
+        resolveConfig({ packaged: options.resolveAsInstalled, env: process.env, stored, defaults }).config;
       // No database yet (a first run): the configuration is still what the app would use — from
       // source, .env; installed, the release defaults.
       if (!existsSync(path)) return { config: resolve({}), unreadable: [], saved: false };

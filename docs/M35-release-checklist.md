@@ -20,8 +20,8 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B3 Chrome helper | committed, with the H3 port revision | S9–S11 ticked (re-run after the revision); H3 passed on Gmail (Sejal, 2026-11-20), Notion not re-tested live |
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
 | B5 data and logs | committed | S12–S14 ticked; H5a, H5b passed, H5c not run (covered by tests); uninstall half of H5 waits for B7 |
-| B6 smoke test | built, awaiting diff approval | S15–S17 ticked; the packaged run is C-phase, after B7 |
-| B7 installer and first-run download | not started | |
+| B6 smoke test | committed | S15–S17 ticked; the packaged run passed in B7 (S20) |
+| B7 installer and first-run download | built, awaiting diff approval | S18–S22 ticked; H-B7-1/2/3 are Sejal's |
 | B8 CI | not started | must run `npm test` (through `scripts/vitest.mjs`), never a bare `npx vitest` |
 | B9 docs | not started | |
 | B10 demo script | not started | |
@@ -261,6 +261,94 @@ check is here; only the look and wording of the window and the first-run flow ar
   - one-item arrays dropped (1);
   - a missing program only warning (1).
 
+### B7 (installer and voice download): script-verified
+
+- [x] **S18** Recon (2026-11-20).
+  - **The five pins** were downloaded once and hashed:
+    - whisper.cpp **v1.9.2** (the newest stable release that still has a Windows zip);
+    - `ggml-base.en.bin`;
+    - Piper **1.2.0**;
+    - the ljspeech `.onnx` and `.onnx.json`.
+
+    242 MB in all. Both Hugging Face hashes equal Hugging Face's own published ones.
+  - **The Piper UTF-8 gate PASSED**, decided without ears: `scripts/voice-gate-recon.ts` uses
+    the app's own `PiperSynthesizer` (1.2.0 mode) and `WhisperCppTranscriber`.
+    - An accented sentence sounded like its ASCII twin.
+    - Its codepage-garbled twin came back as "Atilder, copyright, circumflex…".
+    - The same run proved whisper 1.9.2 works with the app's flags.
+  - **1.2.0 has no `--data-dir`.** That was a latent bug in legacy mode, now fixed and tested.
+  - **Fetch failures measured under Electron's own Node:** `ENOTFOUND`, `UND_ERR_SOCKET`
+    "terminated", `AbortError`, 404.
+  - **`tar -tvf`'s format measured**, with crafted zips. bsdtar refuses `..` only AFTER
+    extracting the entries before it, so our check comes first.
+  - **`voice-pack-recon --tampered`** against the real Hugging Face URL: a wrong pin fails, the
+    file is deleted, and nothing is installed.
+- [x] **S19** Tests. `npm test` (scratch SQLite: your throwaway app was open): 3950 passed, 96
+  skipped.
+  - `voicePack` (21): pins, zip entries, manifest, the config layer, the measured fetch shapes,
+    the sentences.
+  - `VoiceDownloader` (16), against a local server and the real `tar`:
+    - slow (finishes) vs stall (fails);
+    - cut, then a Retry that resumes;
+    - 404;
+    - a wrong hash (deleted, never unzipped or run);
+    - cancel;
+    - disk;
+    - four crafted zips (`..`, absolute, drive letter, symlink);
+    - VC++ detect-and-guide plus Check again;
+    - an existing pack left intact.
+  - Piper +2: no `--data-dir` in 1.2.0 mode, against a stand-in now as strict as the real
+    build's own `--help`.
+  - Wipe +1 (voice files kept, and the sentence says where); handlers +9; window +5.
+- [x] **S20** The installer.
+  - `npm run release` (iterated with `--skip-tests` while your app held the SQLite file) built
+    `Voice-Agent-Setup-1.0.0-beta.1.exe`, 87.6 MB, plus its `.sha256`.
+  - `dist\win-unpacked\Voice Agent.exe --smoke-test` **passed, exit 0**: files in the asar,
+    the native SQLite unpacked, key storage, both PowerShell helpers. Its two warnings are
+    voice not installed.
+  - The asar holds only `out/main`, `out/preload`, `out/renderer`, `connectors.json`,
+    `llm-prices.json` and `package.json`, plus the production `node_modules`. No `.env`, no
+    recon output, no `out/ask-recon`, no maps, none of our tests, scripts or docs.
+  - gitleaks: nothing in our files. 16 third-party false positives (SQLite source, OpenAI SDK
+    docs, dotenv README, zod tests).
+  - None of your personal strings.
+  - `LICENSE.txt`, `NOTICE.txt` and `THIRD_PARTY_LICENSES.txt` (137 packages, all permissive)
+    sit beside the exe.
+  - **The final build must be a full `npm run release` with the app closed** (C-phase/H8).
+- [x] **S21** `settings-window` recon 39/39, with phase 5 new, in a real Electron:
+  - the page's own Download button drove the real downloader;
+  - the real files came from a local server, with the real pins, `tar`, whisper-cli and piper;
+  - the progress bar rose across 18 readings (0 → 223 MB);
+  - "Voice is ready. Restart to turn it on.";
+  - the paths resolve, with no `PIPER_DATA_DIR`;
+  - only the pack remains;
+  - a STALL and a CUT under Electron's own fetch each failed with their sentence, leaving
+    nothing half-installed.
+- [x] **S22** Mutations, all caught:
+  - hash compare skipped (1);
+  - zip guard skipped (4);
+  - staging left behind (4);
+  - a total-time limit instead of a stall limit (1);
+  - VC++ not recognised (1);
+  - the pack outranking settings (1);
+  - the wipe deleting `speech` (1);
+  - `--data-dir` passed in 1.2.0 mode (1).
+
+### B7: human-only (Sejal reports in chat)
+
+- [ ] **H-B7-1** The real download on your network.
+  - Steps:
+    1. Settings → Voice → **Download voice files (about 240 MB)**.
+    2. Watch the progress bar move, and note roughly how long it took.
+    3. Restart.
+    4. Give one spoken instruction.
+  - Optional: press Cancel once midway and check that Retry starts again cleanly.
+- [ ] **H-B7-2** The VC++ message on a clean machine or Windows Sandbox (part of H1). After the
+  download, the window should say the Visual C++ Redistributable (x64) is missing, with
+  Microsoft's link. Install it and press **Check again**: it should say "Voice is ready".
+- [ ] **H-B7-3** Hear the ljspeech voice once (any reply spoken aloud): it is clear and says
+  the words.
+
 ### Results
 
 **Pre-B1-commit personal-data grep (2026-11-19, requested by Sejal).** A case-insensitive grep
@@ -410,6 +498,8 @@ What to expect:
 - [ ] **H4** ~~Calendar setup path as a stranger would do it.~~ **Not applicable for beta.1**:
       Calendar is run-from-source only (B4 skipped). Instead: confirm the README says so plainly.
 - [ ] **H5** Uninstall leaves nothing surprising, and "delete all my data" really clears it.
+  - B7: uninstall from Settings → Apps. Expect `%LOCALAPPDATA%\Programs\Voice Agent` gone, and
+    `%APPDATA%\voice-agent` kept (including `speech\` if voice was downloaded).
   - In Settings → *Your data*, press **Delete all my data…** with the agent's Chrome open.
   - Read the native confirm's wording.
   - Press **Delete everything**: the app closes that Chrome and restarts into first-run Settings

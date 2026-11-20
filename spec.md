@@ -7026,7 +7026,126 @@ Post-v0:
       - **Real runs from source:** all 9 PASS, exit 0, in 5 s, with no process or temp folder
         left. With a DLL-less whisper copy: FAILED, exit 1, naming the Visual C++ runtime.
       - **Still to come:** the packaged run is Phase C, after B7, and B7's first-run download
-        changes where whisper and Piper resolve from.
+        changes where whisper and Piper resolve from. (B7 did both: the packaged smoke test
+        passed, and the smoke test resolves the downloaded pack.)
+
+      **B7 — the installer and the optional voice download** (plan approved 2026-11-20).
+      Sejal's decisions:
+      - VC++: detect and guide.
+      - Everything voice is downloaded; the installer is just the app.
+      - An optional button, offered on first run.
+      - Delete keeps the voice files, and says so and where.
+
+      Her additions:
+      - fail on a 30 s stall, never on total time;
+      - SHA-256 before anything is unzipped or run;
+      - entry-path validation;
+      - an atomic install;
+      - scripted fault tests against a local server;
+      - Piper only through `PIPER_EXE_PATH` and `PIPER_MODEL_PATH`, with no `--data-dir` in 1.2.0
+        mode.
+
+      - **Recon pinned five real assets** (242 MB):
+        - whisper.cpp **v1.9.2** `whisper-bin-x64.zip`. v1.9.4 and v1.9.5 attach no Windows zip;
+          only their prerelease "b" builds do.
+        - `ggml-base.en.bin` (Hugging Face `ggerganov/whisper.cpp` @ `5359861c`).
+        - Piper **1.2.0** (`2023.11.14-2`).
+        - `en_US-ljspeech-medium.onnx` and `.onnx.json` (`rhasspy/piper-voices` @ `42301ec5`).
+
+        Both Hugging Face hashes equal the ones Hugging Face publishes. GitHub's servers were
+        very slow here (22.5 MB in 5.4 min; Hugging Face took seconds).
+      - **The tts-recon gate PASSED, decided without ears** (`scripts/voice-gate-recon.ts`). The
+        app's own `PiperSynthesizer` (1.2.0 mode) and `WhisperCppTranscriber` (v1.9.2, the
+        app's flags) were each given a sentence three ways:
+
+        | version | length | whisper heard |
+        |---|---|---|
+        | accented | 4031 ms | the right words |
+        | ASCII | 3509 ms | the right words |
+        | codepage-garbled | 6911 ms | "…calf Atilder, copyright, a circumflexa…" |
+
+        So 1.2.0 reads UTF-8, and spoken replies are in the pack.
+      - **A latent bug found and fixed:** in 1.2.0 mode `PiperSynthesizer` passed `--data-dir`,
+        which that build lacks (it exits `0xC0000409` on an unknown flag). Legacy mode now never
+        passes it, and the pack never sets `PIPER_DATA_DIR`. The test stand-in's
+        `legacy-strict` mode is the real build's `--help`, so the test can fail.
+      - **`core/speech/voicePack.ts` (pure):**
+        - the pins;
+        - `unsafeZipEntry`: `tar -tf` names plus `tar -tvf` types (measured), refusing `..` out,
+          absolute paths, drive letters and links;
+        - the manifest and `speechDefaults`: five settings, only from a valid `installed.json`
+          whose programs started;
+        - the disk-space math;
+        - the fetch-failure classifier, from shapes measured under Electron's own Node
+          (identical to Node 24's);
+        - the fixed sentences, which always say "Nothing was installed.".
+
+        `voiceState.ts` holds the window's type and sentences, because a renderer can't import
+        `node:path`; the first build failed on exactly that.
+      - **`resolveConfig` gains a lowest-precedence `defaults` layer.** Settings and, from
+        source, `.env` win; a blank never masks a default.
+      - **`main/speech/VoiceDownloader.ts`**, in order:
+        1. Each file is streamed to `speech.download\<file>.part` with a stall timer re-armed
+           per chunk.
+        2. SHA-256 is checked first. A mismatch deletes the file; a match renames it.
+        3. The pack is built in `speech.staging`: zips checked, then extracted by the system
+           `tar.exe` (by full path); models hard-linked.
+        4. whisper-cli and piper run `--help` there.
+        5. `installed.json` is written last.
+        6. The staging folder is renamed to `speech`; the old pack is swapped out, and restored
+           on failure.
+
+        - **On failure:** the `.part` and the staging folder go; verified downloads stay, so
+          Retry resumes.
+        - **On cancel:** everything goes.
+        - **VC++** (`0xC0000135`): the pack is installed with `startsOk: false`; nothing turns
+          on until **Check again** passes.
+      - **Settings "Voice (optional)":**
+        - Download (about 240 MB), a `<progress>` with "x of y MB", Cancel and Retry;
+        - the VC++ sentence, Microsoft's link (fixed help id `vc-redist`) and Check again;
+        - "Voice is ready. Restart to turn it on." with Restart.
+        - The page polls `settings:voice-status` every 500 ms. There are four new
+          sender-checked channels, fifteen in all.
+        - H-B2b-1 (c): the voice status lines are reworded.
+        - B5's confirm and post-delete sentence say the voice files are kept, and where.
+      - **The installer** (`electron-builder` 25.1.8, `electron-builder.yml`):
+        - NSIS, per-user, no admin, data folder kept on uninstall;
+        - `files` is only `out/main`, `out/preload`, `out/renderer`, the two data files and
+          `package.json`, with explicit exclusions;
+        - `asarUnpack: **/*.node`; `npmRebuild: false`;
+        - `LICENSE.txt`, `NOTICE.txt` and `THIRD_PARTY_LICENSES.txt` beside the exe, the last
+          from `scripts/third-party-licenses.mjs` (137 packages, all permissive, none with an
+          Apache NOTICE).
+        - `npm run release` (`scripts/release.mjs`): typecheck → test → build → SQLite for
+          Electron (`predev.mjs`) → licences → electron-builder → `.sha256`, printed with the
+          `Get-FileHash` line.
+        - Version `1.0.0-beta.1`.
+        - **One-time machine setup:** electron-builder's `winCodeSign` archive holds two macOS
+          symlinks that can't be created without Developer Mode, so electron-builder retried
+          forever. Extracting it once by hand fixes that (CONTRIBUTING).
+      - **NOTICE corrected:** whisper.cpp is downloaded, not bundled.
+      - **Tests: 58 new.** `npm test` (scratch SQLite): 3950 passed, 96 skipped.
+      - **Mutations, all caught:**
+        - hash skipped (1);
+        - zip guard skipped (4);
+        - staging left behind (4);
+        - a total-time limit (1);
+        - VC++ not recognised (1);
+        - the pack outranking settings (1);
+        - the wipe deleting `speech` (1);
+        - `--data-dir` in 1.2.0 mode (1).
+      - **Real-thing checks:**
+        - `voice-pack-recon --tampered` (real URL): refused, nothing installed.
+        - `settings-window` 39/39. Phase 5 is the page's Download button driving the real
+          downloader under Electron, with the real pins, `tar` and binaries served locally:
+          the progress rose, it installed, and the paths resolve. A stall and a cut under
+          Electron's fetch each failed cleanly.
+        - The built installer is 87.6 MB. `win-unpacked --smoke-test` exits 0.
+        - The asar holds only our intended files; gitleaks finds nothing in them; none of the
+          author's personal strings.
+      - **Human:** H-B7-1 (the real download on the author's network), H-B7-2 (the VC++
+        message on a clean machine), H-B7-3 (hear ljspeech once).
+      - **The final build** is a full `npm run release` with the app closed.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

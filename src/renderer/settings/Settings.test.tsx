@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { FieldView } from "../../core/secrets.ts";
@@ -49,6 +49,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     includeClipboard: true,
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
+    voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
     ...overrides,
   };
 }
@@ -109,6 +110,24 @@ function fakeBridge(
     deleteAll: (...args: unknown[]) => {
       calls.push(["deleteAll", ...args]);
       return Promise.resolve({ started: false, sentence: "Nothing was deleted." });
+    },
+    // M35 (B7): a scripted download — each status poll returns the next state.
+    voiceSteps: [] as unknown[],
+    voiceStart: (...args: unknown[]) => {
+      calls.push(["voiceStart", ...args]);
+      return Promise.resolve(bridge.voiceSteps.shift() ?? null);
+    },
+    voiceStatus: () => {
+      calls.push(["voiceStatus"]);
+      return Promise.resolve(bridge.voiceSteps.length > 1 ? bridge.voiceSteps.shift() : (bridge.voiceSteps[0] ?? null));
+    },
+    voiceCancel: () => {
+      calls.push(["voiceCancel"]);
+      return Promise.resolve({ state: "failed", sentence: "Download cancelled. Nothing was installed.", canRetry: true });
+    },
+    voiceCheck: () => {
+      calls.push(["voiceCheck"]);
+      return Promise.resolve({ state: "installed", restartToApply: true });
     },
     setNext: (next: SettingsPayload) => void (current = next),
   };
@@ -263,6 +282,75 @@ describe("Your data", () => {
     const { bridge } = fakeBridge(payload());
     await mount(bridge);
     expect(host.querySelector(".wiped")).toBeNull();
+  });
+});
+
+// M35 (B7). The Voice section: it only asks and shows; main downloads, checks and installs.
+describe("Voice (optional)", () => {
+  const voiceSection = (): Element => host.querySelector('[aria-labelledby="h-voice"]')!;
+
+  it("offers the download with its size, and sends nothing but the request", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    expect(voiceSection().textContent).toContain("Typing works without them.");
+    bridge.voiceSteps.push({ state: "downloading", label: "the voice (ljspeech)", received: 0, total: 242_000_000 });
+    await click(button("Download voice files (about 240 MB)"));
+    expect(calls.filter((c) => c[0] === "voiceStart")).toEqual([["voiceStart"]]);
+    expect(voiceSection().querySelector("progress")).not.toBeNull();
+  });
+
+  it("while downloading: a progress bar with x of y MB that moves as main reports, and Cancel", async () => {
+    vi.useFakeTimers();
+    try {
+      const { bridge, calls } = fakeBridge(
+        payload({ voice: { state: { state: "downloading", label: "the voice (ljspeech)", received: 10_000_000, total: 242_000_000 }, sizeLabel: "about 240 MB" } }),
+      );
+      bridge.voiceSteps.push({ state: "downloading", label: "the voice (ljspeech)", received: 121_000_000, total: 242_000_000 });
+      await mount(bridge);
+      expect(voiceSection().textContent).toContain("Downloading the voice (ljspeech): 10 MB of 242 MB");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+      expect(calls.some((c) => c[0] === "voiceStatus")).toBe(true);
+      expect((voiceSection().querySelector("progress") as HTMLProgressElement).value).toBe(121_000_000);
+      expect(voiceSection().textContent).toContain("121 MB of 242 MB");
+      await click(button("Cancel"));
+      expect(voiceSection().textContent).toContain("Download cancelled. Nothing was installed.");
+      expect(button("Retry")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a failure shows main's sentence and Retry", async () => {
+    const sentence = "The download of the voice (ljspeech) didn't match its expected checksum, so it was deleted. Nothing was installed. Press Retry.";
+    const { bridge, calls } = fakeBridge(payload({ voice: { state: { state: "failed", sentence, canRetry: true }, sizeLabel: "about 240 MB" } }));
+    await mount(bridge);
+    expect(voiceSection().textContent).toContain(sentence);
+    await click(button("Retry"));
+    expect(calls.some((c) => c[0] === "voiceStart")).toBe(true);
+  });
+
+  it("the VC++ runtime missing: the sentence, Microsoft's link by its fixed id, and Check again", async () => {
+    const { bridge, calls } = fakeBridge(payload({ voice: { state: { state: "needs-vc-runtime", sentence: "…missing the Microsoft Visual C++ Redistributable (x64)…" }, sizeLabel: "about 240 MB" } }));
+    await mount(bridge);
+    await click(button("Get the Visual C++ Redistributable (Microsoft)"));
+    expect(calls.find((c) => c[0] === "help")).toEqual(["help", "vc-redist"]);
+    await click(button("Check again"));
+    expect(voiceSection().textContent).toContain("Voice is ready. Restart to turn it on.");
+  });
+
+  it("installed: ready-to-restart with Restart, or simply on", async () => {
+    const { bridge, calls } = fakeBridge(payload({ voice: { state: { state: "installed", restartToApply: true }, sizeLabel: "about 240 MB" } }));
+    await mount(bridge);
+    await click(button("Restart now"));
+    expect(calls.some((c) => c[0] === "restart")).toBe(true);
+    act(() => root.unmount());
+    host.remove();
+    const on = fakeBridge(payload({ voice: { state: { state: "installed", restartToApply: false }, sizeLabel: "about 240 MB" } }));
+    await mount(on.bridge);
+    expect(voiceSection().textContent).toContain("Voice is installed and on.");
+    expect(button("Restart now")).toBeNull();
   });
 });
 

@@ -319,6 +319,34 @@ describe("PiperSynthesizer — legacy build (per-spawn fallback)", () => {
     expect(tempWavs().length).toBe(before);
   });
 
+  // M35 (B7). 1.2.0 has no `--data-dir` and dies on any flag it does not know (measured: exit
+  // 0xC0000409, no stderr). The stand-in's legacy-strict mode is that build's own --help list, so
+  // a PIPER_DATA_DIR reaching the command line in 1.2.0 mode would fail this — it must not.
+  it("never passes --data-dir in 1.2.0 mode, even with a data dir set (the archived build dies on it)", async () => {
+    const strict = new PiperSynthesizer({
+      exePath: process.execPath,
+      argsPrefix: [SCRIPT],
+      modelPath: "en_US-ljspeech-medium.onnx",
+      timeoutMs: 5_000,
+      legacyFlags: true,
+      dataDir: "C:\\left\\over\\from\\the\\maintained\\build",
+      env: { FAKE_PIPER_MODE: "legacy-strict" },
+    });
+    expect(isUsableWav(await strict.synthesize("Hello there."))).toBe(true);
+  });
+
+  it("the stand-in's legacy-strict mode really refuses an unknown flag (so the test above can fail)", async () => {
+    const strict = new PiperSynthesizer({
+      exePath: process.execPath,
+      argsPrefix: [SCRIPT, "--data-dir", "x"],
+      modelPath: "m.onnx",
+      timeoutMs: 5_000,
+      legacyFlags: true,
+      env: { FAKE_PIPER_MODE: "legacy-strict" },
+    });
+    expect(await strict.synthesize("Hello.").catch((e: unknown) => e)).toBeInstanceOf(SpeechEngineError);
+  });
+
   it("surfaces the engine's own last line on a non-zero exit", async () => {
     const error = await legacyPiper("fail").synthesize("Anything.").catch((e: unknown) => e);
 

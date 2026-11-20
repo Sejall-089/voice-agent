@@ -37,7 +37,12 @@ export interface WipeFs {
 export interface WipeResult {
   deleted: string[];
   failed: { name: string; code: string }[];
+  // M35 (B7): what was deliberately left - the downloaded voice files, which hold nothing personal.
+  kept: string[];
 }
+
+// Not a target, on purpose (Sejal, 2026-11-20): 240 MB of voice files, nothing personal in them.
+export const KEPT = "speech";
 
 export function markWipe(userData: string, fs: WipeFs): void {
   fs.writeFileSync(join(userData, WIPE_MARKER), new Date().toISOString());
@@ -60,7 +65,7 @@ export function runPendingWipe(
 ): WipeResult | null {
   if (!wipePending(userData, fs)) return null;
   const tries = options.tries ?? 10;
-  const result: WipeResult = { deleted: [], failed: [] };
+  const result: WipeResult = { deleted: [], failed: [], kept: fs.existsSync(join(userData, KEPT)) ? [KEPT] : [] };
   for (const target of WIPE_TARGETS) {
     const path = join(userData, target.name);
     if (!fs.existsSync(path)) continue;
@@ -96,6 +101,13 @@ function errorCode(error: unknown): string {
 
 // What Settings says after a wipe. Fixed text; the only variable part is which of OUR targets.
 export function wipeSentence(result: WipeResult): string {
+  const kept = result.kept.includes(KEPT) ? ` ${VOICE_KEPT}` : "";
+  return `${wipedSentence(result)}${kept}`;
+}
+
+export const VOICE_KEPT = "The downloaded voice files were kept, in the speech folder inside your data folder.";
+
+function wipedSentence(result: WipeResult): string {
   if (result.failed.length === 0) return "Your data was deleted.";
   const names = new Set(result.failed.map((failure) => failure.name));
   if (names.size === 1 && names.has("chrome-profile")) {

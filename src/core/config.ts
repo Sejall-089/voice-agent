@@ -70,6 +70,10 @@ export interface ResolveInput {
   env: Config;
   // Plain settings, by key; absent = not saved.
   stored: Readonly<Record<string, string>>;
+  // M35 (B7). The LOWEST layer: values the app supplies itself — today, the downloaded voice pack's
+  // paths (core/speech/voicePack.ts `speechDefaults`). Filled only where nothing above set a
+  // non-blank value, so the settings and, from source, a developer's .env always win.
+  defaults?: Readonly<Record<string, string>>;
 }
 
 export interface Resolved {
@@ -80,7 +84,7 @@ export interface Resolved {
 const present = (value: string | undefined): value is string =>
   value !== undefined && value.trim().length > 0;
 
-export function resolveConfig({ packaged, env, stored }: ResolveInput): Resolved {
+export function resolveConfig({ packaged, env, stored, defaults = {} }: ResolveInput): Resolved {
   const config: Record<string, string | undefined> = {};
   const source: Record<string, ConfigSource> = {};
 
@@ -112,6 +116,12 @@ export function resolveConfig({ packaged, env, stored }: ResolveInput): Resolved
       config[key] = value;
       source[key] = "default";
     }
+  }
+
+  for (const [key, value] of Object.entries(defaults)) {
+    if (present(config[key]) || !present(value)) continue;
+    config[key] = value;
+    source[key] = "default";
   }
 
   return { config, source };
