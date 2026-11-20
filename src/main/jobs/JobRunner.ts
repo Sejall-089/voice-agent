@@ -1,3 +1,4 @@
+import { content } from "../../core/logRedact.ts";
 import { InMemoryChainState } from "../../core/chainState.ts";
 import type { ChainState } from "../../core/chainState.ts";
 import type { JobGate } from "../../core/jobs/gate.ts";
@@ -78,9 +79,11 @@ export function createJobRunner(
     // press, click or submission that put it there. The instruction is cut to 40 characters.
     if (change.type === "detached") {
       const job = change.job;
+      // M35 (B5): the instruction excerpt is the user's words, so it comes LAST, marked as content
+      // (core/logRedact.ts) — an exported log keeps the state and step and leaves the words out.
       console.log(
-        `[main] job ${job.id} detached by ${change.trigger} ("${job.instruction.slice(0, 40)}", ` +
-          `${job.state}, step ${job.step}/${job.total})`,
+        `[main] job ${job.id} detached by ${change.trigger} (${job.state}, step ${job.step}/${job.total}): ` +
+          content(`"${job.instruction.slice(0, 40)}"`),
       );
       deps.shell.showThinking(false);
     }

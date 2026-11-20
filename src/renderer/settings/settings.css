@@ -215,3 +215,18 @@ button.link {
 .advanced[open] > summary {
   margin-bottom: 8px;
 }
+
+/* M35 (B5): "Your data". */
+.folder {
+  word-break: break-all;
+}
+.wiped {
+  border-left: 3px solid var(--ok);
+  background: var(--field);
+  padding: 8px 12px;
+  margin: 0 0 12px;
+}
+button.danger {
+  color: var(--error);
+  border-color: var(--error);
+}

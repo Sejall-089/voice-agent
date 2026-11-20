@@ -17,7 +17,15 @@ export interface SettingsPayload {
   // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
   // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };
+  // M35 (B5). Where the app keeps its data, and — once, right after "Delete all my data" — the
+  // sentence saying what was deleted (null otherwise).
+  data: { folder: string; wiped: string | null };
 }
+
+// M35 (B5). Export log / Delete all my data. A sentence, nothing else: never a path chosen by main
+// beyond the file's own name.
+export type ExportReply = { saved: boolean; sentence: string } | null;
+export type DeleteReply = { started: boolean; sentence: string } | null;
 
 export type SaveReply = { ok: true; restart: "button" | "manual" } | { ok: false; error: string };
 export type TestReply = { sentence: string } | null;

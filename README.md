@@ -654,8 +654,22 @@ while it is running. It holds:
 - Slack, Linear and GitHub;
 - Pointing;
 - **Include clipboard text in requests**;
+- **Your data**:
+  - where the data folder is, with **Open data folder**;
+  - **Export log** for bug reports. Keys, emails and your user folder are masked, and what your
+    instructions returned is left out unless you tick the box.
+  - **Delete all my data**: a native confirm, then a restart that deletes the memory database
+    (keys included), the logs and the agent's Chrome profile, before anything opens. PRIVACY.md
+    has the details.
 - a status list. In the installed app (and a run with `--ignore-env`) it says Google Calendar isn't
   available in this version; it never tells you to run npm or edit `.env`.
+
+**The data folder** is `%APPDATA%\voice-agent` (or the `--data-dir` folder):
+- `memory.db`: memory, the action log, jobs, settings and the encrypted keys;
+- `logs\voice-agent.log`, plus `voice-agent.1.log`: everything the app prints, timestamped, with
+  keys masked before writing; 1 MB each at most;
+- `chrome-profile\`: the agent's Chrome;
+- the rest is Electron's own.
 
 A saved key is shown only as "Saved" and is never sent back to the window. The **Test** buttons
 check a key without using it: OpenAI's model list, Slack's channel list, a connector's tool list.

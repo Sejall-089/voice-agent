@@ -421,6 +421,9 @@ describe("runInstruction prints what the model sent when it was refused", () => 
   });
 
   // D. The question a live failure could not answer afterwards: was the hint in the prompt?
+  // M35 (B5): the result after ": " is the user's content, so it carries the content mark (U+2063,
+  // invisible in a terminal) — an exported log leaves it out (core/logRedact.ts). Everything
+  // before it is unchanged.
   it("puts what the model was told on the [main] line", async () => {
     const lines = await run({
       status: "cancelled",
@@ -430,7 +433,7 @@ describe("runInstruction prints what the model sent when it was refused", () => 
       planning: { emailHint: true, emailCheckMs: 8, clipboardChars: 1050 },
     });
     expect(lines).toEqual([
-      "[main] cancelled (chain 0/2) [email hint: sent, check 8ms; clipboard: 1050 chars]: ",
+      "[main] cancelled (chain 0/2) [email hint: sent, check 8ms; clipboard: 1050 chars]: ⁣",
     ]);
   });
 
@@ -442,7 +445,7 @@ describe("runInstruction prints what the model sent when it was refused", () => 
       planning: { emailHint: false, emailCheckMs: 800, clipboardChars: 0 },
     });
     expect(lines).toEqual([
-      "[main] ok [email hint: not sent, check 800ms; clipboard: 0 chars]: SUMMARY",
+      "[main] ok [email hint: not sent, check 800ms; clipboard: 0 chars]: ⁣SUMMARY",
     ]);
   });
 
@@ -464,7 +467,7 @@ describe("runInstruction prints what the model sent when it was refused", () => 
       "[main] cancelled (chain 1/3) " +
         '[plan: rewrite "reword the text you copied" > linear__create_issue "create a Linear issue" > ' +
         'sendMessage "post a message to Slack"] ' +
-        "[email hint: not sent, check 0ms; clipboard: 1188 chars]: ",
+        "[email hint: not sent, check 0ms; clipboard: 1188 chars]: ⁣",
     ]);
   });
 
@@ -486,7 +489,7 @@ describe("runInstruction prints what the model sent when it was refused", () => 
       "[main] cancelled (chain 0/2) " +
         '[plan: linear__create_issue "create a Linear issue" > sendMessage "post a message to Slack"] ' +
         "[description: differs from clipboard] " +
-        "[email hint: not sent, check 0ms; clipboard: 1188 chars]: ",
+        "[email hint: not sent, check 0ms; clipboard: 1188 chars]: ⁣",
     ]);
   });
 
@@ -497,12 +500,12 @@ describe("runInstruction prints what the model sent when it was refused", () => 
       result: "Created",
       descriptions: ["equals clipboard", "from an earlier step"],
     });
-    expect(lines).toEqual(["[main] ok [description: equals clipboard, from an earlier step]: Created"]);
+    expect(lines).toEqual(["[main] ok [description: equals clipboard, from an earlier step]: ⁣Created"]);
   });
 
   it("prints neither for an ordinary outcome", async () => {
     const lines = await run({ status: "ok", tool: "summarize", result: "SUMMARY" });
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toBe("[main] ok: SUMMARY");
+    expect(lines[0]).toBe("[main] ok: ⁣SUMMARY");
   });
 });

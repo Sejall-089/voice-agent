@@ -17,6 +17,7 @@ import {
   runChromeCheck,
   savedPort,
   signInRejected,
+  stopAgentChrome,
   type ChromeCheck,
   type ChromeContext,
   type ChromeIo,
@@ -549,6 +550,51 @@ describe("runChromeCheck", () => {
       expect(sentence).not.toMatch(/\.env|--|CHROME_DEBUG_URL|https?:/);
     }
     expect(chromeCheckSentence({ kind: "ok", port: 1, signInBlocked: true })).toContain("Google refused");
+  });
+});
+
+// M35 (B5). Before "Delete all my data" removes the profile, the agent's Chrome is stopped — ONLY
+// one the launcher has just confirmed, and only by the pid it confirmed.
+describe("stopAgentChrome", () => {
+  it("the agent's Chrome on the saved port: stopped by its confirmed pid, and forgotten", async () => {
+    const { io, calls } = fakeIo({ world: running(49731) });
+    const store = new InMemorySettings();
+    store.set(CHROME_PORT, "49731");
+    const memo: ChromeMemo = { confirmed: null };
+    expect(await stopAgentChrome(context(io, store, memo))).toBe("stopped");
+    expect(calls.killed).toEqual([777]);
+    expect(memo.confirmed).toBeNull();
+  });
+
+  it("someone else on the saved port: nothing is stopped", async () => {
+    const { io, calls } = fakeIo({ world: running(49731, { cmd: '"C:\\tools\\listener.exe" --port 49731' }) });
+    const store = new InMemorySettings();
+    store.set(CHROME_PORT, "49731");
+    expect(await stopAgentChrome(context(io, store))).toBe("not-ours");
+    expect(calls.killed).toEqual([]);
+  });
+
+  it("a REMEMBERED pid is not enough: the port must hold it now", async () => {
+    // Memory says pid 777 was ours, but now a stranger (pid 4242) holds the port.
+    const world: Partial<World> = {
+      listeners: [{ port: 49731, host: "127.0.0.1", pid: 4242 }],
+      processes: new Map([[4242, '"C:\\tools\\listener.exe"']]),
+      browsers: new Map([[49731, "browser-old"]]),
+    };
+    const { io, calls } = fakeIo({ world });
+    const store = new InMemorySettings();
+    store.set(CHROME_PORT, "49731");
+    expect(await stopAgentChrome(context(io, store, { confirmed: { pid: 777, id: "browser-old" } }))).toBe("not-ours");
+    expect(calls.killed).toEqual([]);
+  });
+
+  it("nothing saved, or nothing on the port: nothing to stop", async () => {
+    const { io, calls } = fakeIo({});
+    expect(await stopAgentChrome(context(io))).toBe("not-running");
+    const store = new InMemorySettings();
+    store.set(CHROME_PORT, "49731");
+    expect(await stopAgentChrome(context(io, store))).toBe("not-running");
+    expect(calls.killed).toEqual([]);
   });
 });
 

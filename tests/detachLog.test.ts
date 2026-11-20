@@ -50,8 +50,9 @@ describe("the detach log line (JobRunner)", () => {
     expect(w.manager.detachAttached("outside-click")).toBe(true);
 
     expect(detachLines(lines)).toEqual([
-      // Exactly 40 characters of the instruction — which here end in a space.
-      '[main] job job1 detached by outside-click ("summarize this quarterly report for the ", running, step 1/1)',
+      // Exactly 40 characters of the instruction — which here end in a space. M35 (B5): the excerpt
+      // comes last, behind the content mark, so an exported log keeps the state and drops the words.
+      '[main] job job1 detached by outside-click (running, step 1/1): ⁣"summarize this quarterly report for the "',
     ]);
     gate.resolve("done");
     await running;

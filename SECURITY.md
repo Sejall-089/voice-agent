@@ -55,7 +55,10 @@ that Chrome is running:
 ## Other things to know
 
 - **Keys** are stored on your machine only, encrypted with Windows' per-user protection
-  (Electron `safeStorage`). They are never logged and never put in an error message.
+  (Electron `safeStorage`). They are never logged and never put in an error message. As a second
+  line of defence, the app's log file masks anything shaped like a key or token, and this run's
+  own key values, before it writes a line. An exported log masks them again, along with email
+  addresses and your Windows user folder (see PRIVACY.md).
 - **Prompt injection.** An email, a web page or a clipboard can contain text written to steer the
   model. That is why sending, filing and creating always stop at a confirm dialog that shows the
   exact action. Read the dialog before you press it.

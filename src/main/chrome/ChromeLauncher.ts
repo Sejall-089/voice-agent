@@ -8,6 +8,7 @@ import {
   findChrome,
   locateAgentChrome,
   runChromeCheck,
+  stopAgentChrome,
   type ChromeCheck,
   type ChromeContext,
   type ChromeIo,
@@ -106,5 +107,9 @@ export class ChromeLauncher {
 
   locate(): Promise<ChromeLocation> {
     return locateAgentChrome(this.context);
+  }
+
+  stop(): Promise<"stopped" | "not-running" | "not-ours"> {
+    return stopAgentChrome(this.context);
   }
 }

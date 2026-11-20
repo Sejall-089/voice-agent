@@ -200,7 +200,7 @@ describe("Escape after the instruction has started a step", () => {
     w.escape();
     await w.advance(10);
     expect(w.manager.get("job1")).toMatchObject({ state: "running", attached: false, background: true });
-    expect(w.logs.some((line) => /job job1 detached by escape \("do the long task", running, step 1\/1\)/.test(line))).toBe(true);
+    expect(w.logs.some((line) => /job job1 detached by escape \(running, step 1\/1\): \u2063"do the long task"/.test(line))).toBe(true);
 
     w.release("Long task done.");
     await w.advance(100);

@@ -1,6 +1,8 @@
 import "./loadEnv.ts"; // FIRST: `.env`, from source only (M35)
 import { join } from "node:path";
+import * as nodeFs from "node:fs";
 import { readFileSync } from "node:fs";
+import { release } from "node:os";
 import {
   app,
   BrowserWindow,
@@ -12,7 +14,7 @@ import {
   session,
   shell as electronShell,
 } from "electron";
-import { resolveConfig, type Config } from "../core/config.ts";
+import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
 import { includeClipboard, readStoredSettings, type SecretBox } from "../core/secrets.ts";
@@ -44,6 +46,8 @@ import { createOnInstructionHotkey } from "./instructionHotkey.ts";
 import { claimSingleInstance } from "./singleInstance.ts";
 import { parseLaunchOptions } from "./launchOptions.ts";
 import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
+import { createFileLog, logUnhandledRejections, teeConsole } from "./log/fileLog.ts";
+import { markWipe, runPendingWipe, wipeSentence } from "./data/wipe.ts";
 import { canRelaunch, createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
 import { createSettingsChecks } from "./settings/settingsChecks.ts";
 import { ChromeLauncher } from "./chrome/ChromeLauncher.ts";
@@ -226,6 +230,27 @@ const resolveAsInstalled = app.isPackaged || launch.ignoreEnv;
 let onSecondLaunch: (() => void) | null = null;
 const isPrimaryInstance = claimSingleInstance(app, () => onSecondLaunch?.());
 
+// M35 (B5). "Delete all my data", second half: if the last run marked the folder, delete the app's
+// data NOW — before the log or the database opens anything in it (src/main/data/wipe.ts). Only the
+// primary instance: a second launch must never wipe the folder the running copy is using.
+// Synchronous, with a real wait between tries while Windows releases a just-stopped Chrome's files.
+const userDataFolder = app.getPath("userData");
+const wipeResult = isPrimaryInstance
+  ? runPendingWipe(userDataFolder, nodeFs, { pause: (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) })
+  : null;
+// The file log (src/main/log/fileLog.ts): from here on every console line is also written to
+// <userData>/logs/voice-agent.log, keys masked. Only the primary instance writes it.
+const fileLog = createFileLog({ userData: userDataFolder, fs: nodeFs, warn: console.warn.bind(console) });
+if (isPrimaryInstance) {
+  teeConsole(fileLog);
+  logUnhandledRejections(process, (line) => console.error(line));
+  console.log(`[main] Voice Agent ${app.getVersion()} starting${launch.dataDir !== null ? " (--data-dir)" : ""}`);
+  if (wipeResult !== null) {
+    const failed = wipeResult.failed.map((failure) => `${failure.name} (${failure.code})`).join(", ");
+    console.log(`[main] delete all my data: deleted ${wipeResult.deleted.join(", ") || "nothing"}${failed ? `; NOT deleted: ${failed}` : ""}`);
+  }
+}
+
 app.whenReady().then(() => {
   if (!isPrimaryInstance) return;
   commandBar = createCommandBar();
@@ -267,6 +292,8 @@ app.whenReady().then(() => {
     console.warn(`[main] a saved ${name} could not be decrypted on this PC - enter it again in Settings`);
   }
   const { config } = resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: stored.values });
+  // M35 (B5): the keys this run holds are masked in the log by value, not only by shape.
+  fileLog.setKnownSecrets(SECRET_KEYS.map((key) => config[key] ?? "").filter((value) => value.trim() !== ""));
 
   // M18. APPS_EXTRA is read HERE, in composition — /core never touches process.env — and
   // handed to the shell as a built catalog. The shell already works without this (its default
@@ -558,6 +585,56 @@ app.whenReady().then(() => {
         },
         openExternal: (url) => void electronShell.openExternal(url),
         log: (line) => console.log(line),
+        // M35 (B5). The real dialogs, files and Chrome behind "Your data"; every decision and the
+        // order are in settingsHandlers.ts and tested there.
+        data: {
+          folder: userDataFolder,
+          wiped: wipeResult === null ? null : wipeSentence(wipeResult),
+          openFolder: () => void electronShell.openPath(userDataFolder),
+          readLogs: () => fileLog.read(),
+          knownSecrets: () => fileLog.knownSecrets(),
+          exportHeader: () => ({
+            App: `Voice Agent ${app.getVersion()}`,
+            Electron: process.versions.electron ?? "?",
+            Chrome: process.versions.chrome ?? "?",
+            Windows: release(),
+            Exported: new Date().toISOString(),
+          }),
+          chooseSavePath: async (defaultName) => {
+            const options = {
+              title: "Export log",
+              defaultPath: join(app.getPath("documents"), defaultName),
+              filters: [{ name: "Text", extensions: ["txt"] }],
+            };
+            const parent = settingsWindow.window();
+            const answer = parent === null ? await dialog.showSaveDialog(options) : await dialog.showSaveDialog(parent, options);
+            return answer.canceled || answer.filePath === undefined || answer.filePath === "" ? null : answer.filePath;
+          },
+          writeFile: (path, text) => nodeFs.writeFileSync(path, text, "utf8"),
+          confirmDelete: async (text) => {
+            const options = {
+              type: "warning" as const,
+              title: text.title,
+              message: text.message,
+              detail: text.detail,
+              buttons: [text.confirm, text.cancel],
+              defaultId: 1,
+              cancelId: 1,
+              noLink: true,
+            };
+            const parent = settingsWindow.window();
+            const answer = parent === null ? await dialog.showMessageBox(options) : await dialog.showMessageBox(parent, options);
+            return answer.response === 0;
+          },
+          stopAgentChrome: () => chromeLauncher.stop(),
+          clearWebData: async () => {
+            await session.defaultSession.clearStorageData();
+            await session.defaultSession.clearCache();
+          },
+          markWipe: () => markWipe(userDataFolder, nodeFs),
+          quit: () => app.quit(),
+          now: () => new Date(),
+        },
       },
       (event) => settingsWindow.isSender(event),
     ),

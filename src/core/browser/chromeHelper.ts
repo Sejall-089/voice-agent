@@ -241,6 +241,23 @@ export async function locateAgentChrome(context: ChromeContext): Promise<ChromeL
   return state === "exposed" ? { kind: "exposed" } : { kind: "not-running" };
 }
 
+// Stop the agent's Chrome (M35, B5: before "Delete all my data" removes its profile). ONLY a
+// browser `inspectPort` has just confirmed — the process on the saved port whose command line is the
+// agent's profile — and only by the pid it confirmed. Anything else on the port, or nothing, is left
+// alone; a Chrome of that profile opened by hand without a port cannot be confirmed, so it is not
+// stopped, and the wipe then says its profile could not be deleted.
+export async function stopAgentChrome(context: ChromeContext): Promise<"stopped" | "not-running" | "not-ours"> {
+  const port = savedPort(context.store);
+  if (port === null) return "not-running";
+  const state = await inspectPort(context.io, context.profileDir, port, context.memo);
+  if ((state === "ours" || state === "exposed") && context.memo.confirmed !== null) {
+    await context.io.kill(context.memo.confirmed.pid);
+    context.memo.confirmed = null;
+    return "stopped";
+  }
+  return state === "none" ? "not-running" : "not-ours";
+}
+
 async function connected(io: ChromeIo, port: number): Promise<ChromeCheck> {
   return { kind: "ok", port, signInBlocked: signInRejected(await io.pageUrls(port)) };
 }

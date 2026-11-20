@@ -1,3 +1,4 @@
+import { content } from "../core/logRedact.ts";
 import type { ActionLog, PlannerOutcome } from "../core/types.ts";
 
 // THE planner call site, extracted so it is one named thing rather than a closure inside
@@ -136,14 +137,18 @@ export function createRunInstruction(
         : "";
       // M32. A `no_tool` answer says which it was: the model's prose, or the fixed refusal.
       const reply = outcome.reply ? ` [reply: ${outcome.reply}]` : "";
-      console.log(`[main] ${outcome.status}${chain}${plan}${description}${reply}${told}: ${outcome.result ?? ""}`);
+      // M35 (B5). The result is the user's content — a summary, a draft, the model's prose — so it is
+      // marked (`content`): an exported log leaves it out unless the user asks (core/logRedact.ts).
+      // Everything before it is the app's own words: status, tool names, phrases, counts.
+      console.log(`[main] ${outcome.status}${chain}${plan}${description}${reply}${told}: ${content(outcome.result ?? "")}`);
       // M19. When the model's answer was refused before anything ran, print what it actually
       // sent. The message on screen quotes one tool name; diagnosing the "functions." prefix
       // took the action log and a guess, because the plan itself had been thrown away. Console
       // only, and in full — the action log gets the tool names and nothing else.
       // Describes included, on purpose (M29): this records what the model sent, and nothing ran.
       if (outcome.proposed?.plan !== undefined) {
-        console.log(`[main] refused plan, as sent: ${JSON.stringify(outcome.proposed.plan)}`);
+        // The plan's arguments and describes are the model's words about the user's content.
+        console.log(`[main] refused plan, as sent: ${content(JSON.stringify(outcome.proposed.plan))}`);
       }
       if (outcome.proposed?.calls !== undefined) {
         // Names only: a multi-call answer's arguments are never decoded (core/llm/openai.ts).

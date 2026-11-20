@@ -17,7 +17,16 @@ your PC to the services you configured, under your own account with each.
 - **The action log.** Each instruction, the tool it ran, its arguments and the result are kept in
   the same database, so you can see what the app did. Results can include text it read, such as
   an email summary.
-- **Logs.** Diagnostic logs stay in the app's data folder.
+- **Logs.** The app writes a diagnostic log to `logs\voice-agent.log` in its data folder (at most
+  two files of 1 MB each; the older one is replaced). It holds what the app decided and did, and
+  the results it showed you, much like the action log. Keys and tokens are masked before anything
+  is written. Nothing leaves your machine unless you export it (below).
+- **Exporting the log** (Settings → *Your data* → **Export log**) saves a copy you choose where to
+  put, for example to attach to a bug report. In the copy, keys and tokens, email addresses and
+  your Windows user folder are always masked. **By default it also leaves out what your
+  instructions returned and what the model wrote** (results, the model's replies, plans it
+  proposed, instruction excerpts); a box, off by default, includes them. Read the file before you
+  share it.
 - **Keys.** They are stored in the app's data folder, encrypted with Windows' per-user
   protection. A developer running from source can use a `.env` file instead.
 
@@ -73,6 +82,21 @@ The risk tiers and confirm gates that bound all of this are described in
 ## Deleting your data
 
 Uninstalling removes the app. Your data folder stays, so a reinstall keeps your memory. To
-remove it, use **Delete all my data** in the app's settings. That clears the memory database,
-the action log, the logs, the stored keys and the agent's Chrome profile. Or delete
-`%APPDATA%\voice-agent` yourself.
+remove it, use **Delete all my data** in Settings → *Your data*. After a confirm, the app:
+
+1. closes the agent's Chrome, if it can confirm that Chrome is its own;
+2. clears its web storage;
+3. restarts.
+
+On that start, before anything else opens, it deletes:
+- the memory database: memory, the action log, jobs, your settings and your saved keys;
+- the logs;
+- the agent's Chrome profile, which signs that Chrome out of Gmail and Notion.
+
+Settings then opens as on a first run and says what was deleted. If something couldn't be
+deleted, it says that instead: for example, when the agent's Chrome was still open because it
+was started by hand.
+
+What remains is Electron's own housekeeping (caches, `Local State`, `Preferences`), which holds
+none of your data. To remove every trace, delete `%APPDATA%\voice-agent` yourself after
+uninstalling.

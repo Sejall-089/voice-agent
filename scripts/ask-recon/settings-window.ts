@@ -27,6 +27,14 @@
 //       shows "Connected…", the pass is recorded, and the next start would use the agent's Chrome.
 //       !! PHASE 3 OPENS A VISIBLE CHROME WINDOW FOR A FEW SECONDS !! (signed in to nothing; the
 //       script then stops only that Chrome).
+//   B5  (phase 4, hidden window again) "Your data", through the real IPC with the REAL file log,
+//       the REAL SQLite file and a folder laid out like the app's: the page's Export log button
+//       writes a file in which a planted key (by shape and by value), an email address, the real
+//       user folder and SENTINEL content are all absent — and with the box ticked, the content is
+//       there while the masks still hold (this is also checklist C5). The log on disk never held
+//       the key. Delete all my data, confirm injected (the native dialog can't be driven), writes the
+//       marker and asks to restart; the next start's wipe (run here) deletes the app's files, keeps
+//       Electron's, and the next window shows "Your data was deleted."
 // Exits 0 when every check passes, 1 otherwise.
 import { app } from "electron";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -45,6 +53,13 @@ import { MockShell } from "../../src/main/shell/MockShell.ts";
 import { execFileSync } from "node:child_process";
 import { chromeProfileDir, chromeSource, chromeVerified, type ChromeCheck } from "../../src/core/browser/chromeHelper.ts";
 import { ChromeLauncher } from "../../src/main/chrome/ChromeLauncher.ts";
+import * as nodeFs from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { content } from "../../src/core/logRedact.ts";
+import { createFileLog } from "../../src/main/log/fileLog.ts";
+import { WIPE_MARKER, markWipe, runPendingWipe, wipeSentence } from "../../src/main/data/wipe.ts";
+import type { DataDeps } from "../../src/main/settings/settingsHandlers.ts";
 
 const REPO = process.argv[process.argv.length - 1] as string;
 const OUT = join(REPO, "out");
@@ -109,11 +124,34 @@ const NO_CHROME = {
   check: () => Promise.reject(new Error("recon: a Chrome button was pressed")),
 };
 
+// Phases 1–3 never press a "Your data" button; if one is pressed there, that is a failure.
+const refuse = (): never => {
+  throw new Error("recon: a Your data button was pressed");
+};
+const NO_DATA: DataDeps = {
+  folder: "(recon)",
+  wiped: null,
+  openFolder: refuse,
+  readLogs: refuse,
+  knownSecrets: () => [],
+  exportHeader: () => ({}),
+  chooseSavePath: refuse,
+  writeFile: refuse,
+  confirmDelete: refuse,
+  stopAgentChrome: refuse,
+  clearWebData: refuse,
+  markWipe: refuse,
+  quit: refuse,
+  now: () => new Date(),
+};
+
 function wire(
   store: SqliteSettings,
   box: SecretBox,
   traffic: Traffic[],
   chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> } = NO_CHROME,
+  data: DataDeps = NO_DATA,
+  restart: { canRestart: boolean; relaunch: () => void } = { canRestart: false, relaunch: () => undefined },
 ) {
   const window = new SettingsWindow({ outDir: OUT, hidden: true });
   const handlers = createSettingsIpc(
@@ -123,14 +161,15 @@ function wire(
       resolve: () =>
         resolveConfig({ packaged: false, env: {}, stored: readStoredSettings(store, box).values }),
       packaged: false,
-      canRestart: false,
+      canRestart: restart.canRestart,
       connectorStubs: [],
       checks: NO_CHECKS,
       chrome,
       chromeActive: false,
-      relaunch: () => undefined,
+      relaunch: restart.relaunch,
       openExternal: () => undefined,
       log: (line) => console.log(`        ${line}`),
+      data,
     },
     (event) => window.isSender(event),
   );
@@ -351,6 +390,125 @@ app.whenReady().then(async () => {
     }
   }
   await wait(1000);
+
+  // ---- Phase 4 (B5): "Your data" — Export log and Delete all my data -------------------------
+  // A folder laid out like the app's data folder: the real SQLite file, the real file log, a
+  // Chrome profile and Electron's own housekeeping file.
+  const data4 = join(USER_DATA, "phase4");
+  mkdirSync(join(data4, "chrome-profile", "Default"), { recursive: true });
+  writeFileSync(join(data4, "chrome-profile", "Default", "Cookies"), "cookies");
+  writeFileSync(join(data4, "Local State"), "{}");
+  const db4 = createDatabase(join(data4, "memory.db"));
+  const store4 = new SqliteSettings(db4);
+  store4.set("privacy.includeClipboard", "1");
+  const log4 = createFileLog({ userData: data4, fs: nodeFs });
+  const PLANTED_KEY = `sk-proj-LOGRECON${randomUUID().replace(/-/g, "")}`;
+  const KNOWN_VALUE = `plainvalue-${randomUUID()}`;
+  const EMAIL = "someone.recon@example.com";
+  const CONTENT_SENTINEL = `CONTENT-RECON-${randomUUID()}`;
+  log4.setKnownSecrets([KNOWN_VALUE]);
+  log4.write("INFO", "[main] Voice Agent recon starting");
+  log4.write("INFO", `[main] data folder: ${data4} (--data-dir)`);
+  log4.write("INFO", `[x] a key that should never have been printed: ${PLANTED_KEY} and ${KNOWN_VALUE}`);
+  log4.write("INFO", `[settings] something about ${EMAIL}`);
+  log4.write("INFO", `[main] ok [email hint: sent, check 8ms; clipboard: 0 chars]: ${content(CONTENT_SENTINEL)}`);
+  const onDisk = readFileSync(join(data4, "logs", "voice-agent.log"), "utf8");
+  check("B5 the log on disk: the planted key (by shape and by value) was masked before it was written", !onDisk.includes(PLANTED_KEY) && !onDisk.includes(KNOWN_VALUE) && onDisk.includes(CONTENT_SENTINEL));
+
+  let exports = 0;
+  const effects: string[] = [];
+  const data: DataDeps = {
+    folder: data4,
+    wiped: null,
+    openFolder: () => void effects.push("open-folder"),
+    readLogs: () => log4.read(),
+    knownSecrets: () => log4.knownSecrets(),
+    exportHeader: () => ({ App: "Voice Agent recon", Windows: "recon" }),
+    // The native save dialog can't be driven; the path it would return is injected — OUTSIDE the
+    // data folder, as a user's Documents would be.
+    chooseSavePath: () => Promise.resolve(join(USER_DATA, `export-${++exports}.txt`)),
+    writeFile: (path, text) => nodeFs.writeFileSync(path, text, "utf8"),
+    confirmDelete: (text) => {
+      effects.push(`confirm:${text.confirm}`);
+      return Promise.resolve(true);
+    },
+    stopAgentChrome: () => {
+      effects.push("stop-chrome");
+      return Promise.resolve("not-running");
+    },
+    clearWebData: () => {
+      effects.push("clear-web");
+      return Promise.resolve();
+    },
+    markWipe: () => {
+      effects.push("mark");
+      markWipe(data4, nodeFs);
+    },
+    quit: () => void effects.push("quit"),
+    now: () => new Date(2026, 10, 20, 14, 5),
+  };
+  const traffic4: Traffic[] = [];
+  const four = wire(store4, realBox, traffic4, NO_CHROME, data, {
+    canRestart: true,
+    relaunch: () => void effects.push("relaunch"),
+  });
+  win = await opened(four.window);
+  const dataText = await js<string>(win, `document.querySelector('[aria-labelledby="h-data"]')?.textContent ?? ""`);
+  check("B5 the window shows where the data is", dataText.includes(data4), dataText.slice(0, 120));
+
+  const exportAndRead = async (n: number): Promise<string> => {
+    await js(win, clickButton("Export log…"));
+    await until(win, `/Saved the log as/.test(document.querySelector('[aria-labelledby="h-data"]')?.textContent ?? "")`, 5000);
+    const path = join(USER_DATA, `export-${n}.txt`);
+    return existsSync(path) ? readFileSync(path, "utf8") : "";
+  };
+  const first = await exportAndRead(1);
+  const home = homedir();
+  check(
+    "B5 Export (box off): no key by shape or value, no email, no user folder, no content — and the app's own words kept",
+    first.length > 0 &&
+      !first.includes(PLANTED_KEY) &&
+      !first.includes(KNOWN_VALUE) &&
+      !first.includes(EMAIL) &&
+      !first.toLowerCase().includes(home.toLowerCase()) &&
+      !first.includes(CONTENT_SENTINEL) &&
+      first.includes("[main] ok [email hint: sent, check 8ms; clipboard: 0 chars]: [content not exported]") &&
+      first.includes("%USERPROFILE%"),
+    first.split("\r\n").slice(-5).join(" | ").slice(0, 300),
+  );
+  await js(win, `(() => { const box = document.querySelector('[aria-labelledby="h-data"] input[type="checkbox"]'); box.click(); return box.checked; })()`);
+  const second = await exportAndRead(2);
+  check(
+    "B5 Export (box ticked): the content is there, and the key, email and user folder are still masked",
+    second.includes(CONTENT_SENTINEL) && !second.includes(PLANTED_KEY) && !second.includes(EMAIL) && !second.toLowerCase().includes(home.toLowerCase()),
+  );
+  const exportArgs = traffic4.filter((t) => t.channel === "settings:export-log").map((t) => t.args);
+  check("B5 the page sent only the box's state, never a path", JSON.stringify(exportArgs) === JSON.stringify(['[{"includeContent":false}]', '[{"includeContent":true}]']), exportArgs.join(" "));
+
+  await js(win, clickButton("Delete all my data…"));
+  await until(win, `/Deleting your data/.test(document.querySelector('[aria-labelledby="h-data"]')?.textContent ?? "")`, 5000);
+  check(
+    "B5 Delete: confirm (native, injected here) → stop the agent's Chrome → clear → mark → restart, in that order",
+    JSON.stringify(effects) === JSON.stringify(["confirm:Delete everything", "stop-chrome", "clear-web", "mark", "relaunch"]),
+    effects.join(" > "),
+  );
+  check("B5 the marker is written; nothing is deleted yet (that is the next start's job)", existsSync(join(data4, WIPE_MARKER)) && existsSync(join(data4, "memory.db")));
+  four.window.window()?.destroy();
+  four.unregister();
+  db4.close();
+
+  // The next start: the wipe runs first, then Settings opens.
+  const wiped = runPendingWipe(data4, nodeFs, { pause: (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) });
+  const left = readdirSync(data4).sort();
+  check("B5 the next start deleted the app's data and kept Electron's file", wiped !== null && wiped.failed.length === 0 && JSON.stringify(left) === JSON.stringify(["Local State"]), `${JSON.stringify(wiped)} left ${left.join(", ")}`);
+  const db5 = createDatabase(join(USER_DATA, "phase4-after.db"));
+  const five = wire(new SqliteSettings(db5), realBox, [], NO_CHROME, { ...data, wiped: wiped === null ? null : wipeSentence(wiped) });
+  win = await opened(five.window);
+  const wipedSaid = await js<string>(win, `document.querySelector(".wiped")?.textContent ?? ""`);
+  check("B5 the next window says so", wipedSaid === "Your data was deleted.", wipedSaid);
+  five.window.window()?.destroy();
+  five.unregister();
+  db5.close();
 
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);

@@ -35,11 +35,18 @@ export function Settings(): JSX.Element {
     sentence: null,
     restartToApply: false,
   });
+  // M35 (B5). "Your data": the export checkbox (off by default), each button's last sentence, and
+  // the after-a-wipe sentence, kept here because main sends it only once.
+  const [includeContent, setIncludeContent] = useState(false);
+  const [exportNote, setExportNote] = useState<string | null>(null);
+  const [deleteNote, setDeleteNote] = useState<string | null>(null);
+  const [wipedNote, setWipedNote] = useState<string | null>(null);
 
   const load = useCallback(async (keepTyped: boolean) => {
     const next = await window.settings.get();
     if (next === null) return;
     setPayload(next);
+    if (next.data.wiped !== null) setWipedNote(next.data.wiped);
     if (!keepTyped) {
       const plain: Record<string, string> = {};
       for (const [key, field] of Object.entries(next.view)) if (!field.secret) plain[key] = field.value;
@@ -133,6 +140,17 @@ export function Settings(): JSX.Element {
     if (reply !== null) setPayload({ ...payload, includeClipboard: reply.includeClipboard });
   };
 
+  const onExport = async (): Promise<void> => {
+    setExportNote("Exporting…");
+    const reply = await window.settings.exportLog(includeContent);
+    setExportNote(reply?.sentence ?? "The log couldn't be exported.");
+  };
+
+  const onDeleteAll = async (): Promise<void> => {
+    const reply = await window.settings.deleteAll();
+    setDeleteNote(reply?.sentence ?? null);
+  };
+
   const hasChanges = Object.keys(changes()).length > 0;
 
   return (
@@ -146,6 +164,12 @@ export function Settings(): JSX.Element {
         <header>
           <h1>Settings</h1>
         </header>
+      )}
+
+      {wipedNote !== null && (
+        <p className="wiped" role="status">
+          {wipedNote}
+        </p>
       )}
 
       {SECTIONS.map((section) => (
@@ -251,6 +275,47 @@ export function Settings(): JSX.Element {
           Applies immediately. When it is off, “summarize this” and “send this” can't see what you
           copied.
         </p>
+      </section>
+
+      <section className="section" aria-labelledby="h-data">
+        <h2 id="h-data">Your data</h2>
+        <p className="intro">
+          Everything the app keeps — memory, the action log, your saved keys, the logs and the agent's
+          Chrome profile — is on this PC, in <code className="folder">{payload.data.folder}</code>
+        </p>
+        <div className="section-actions">
+          <button type="button" onClick={() => void window.settings.openDataFolder()}>
+            Open data folder
+          </button>
+        </div>
+        <p className="intro">
+          Export the log to attach to a bug report. Keys, email addresses and your Windows user folder
+          are always masked.
+        </p>
+        <label className="toggle">
+          <input type="checkbox" checked={includeContent} onChange={(e) => setIncludeContent(e.target.checked)} />
+          Include what my instructions returned and what the model wrote (may contain personal text)
+        </label>
+        <div className="section-actions">
+          <button type="button" onClick={() => void onExport()}>
+            Export log…
+          </button>
+          {exportNote !== null && (
+            <span className="test-result" role="status">
+              {exportNote}
+            </span>
+          )}
+        </div>
+        <div className="section-actions">
+          <button type="button" className="danger" onClick={() => void onDeleteAll()}>
+            Delete all my data…
+          </button>
+          {deleteNote !== null && (
+            <span className="test-result" role="status">
+              {deleteNote}
+            </span>
+          )}
+        </div>
       </section>
 
       <section className="section" aria-labelledby="h-status">

@@ -44,6 +44,14 @@ function world(
     env?: Record<string, string>;
     chrome?: ChromeCheck;
     chromeActive?: boolean;
+    // M35 (B5)
+    confirm?: boolean;
+    savePath?: string | null;
+    logs?: string[];
+    knownSecrets?: string[];
+    writeThrows?: boolean;
+    wiped?: string | null;
+    stopThrows?: boolean;
   } = {},
 ) {
   const store = new InMemorySettings();
@@ -51,6 +59,7 @@ function world(
   const calls: string[] = [];
   const opened: string[] = [];
   const logged: string[] = [];
+  const written: { path: string; text: string }[] = [];
   let relaunched = 0;
   const checks = {
     openai: (key: string): Promise<OpenAiCheck> => {
@@ -94,14 +103,51 @@ function world(
         },
       },
       chromeActive: options.chromeActive ?? false,
-      relaunch: () => void (relaunched += 1),
+      relaunch: () => {
+        relaunched += 1;
+        calls.push("relaunch");
+      },
       openExternal: (url) => void opened.push(url),
       log: (line) => void logged.push(line),
+      data: {
+        folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent",
+        wiped: options.wiped ?? null,
+        openFolder: () => void calls.push("data:open-folder"),
+        readLogs: () => options.logs ?? [],
+        knownSecrets: () => options.knownSecrets ?? [],
+        exportHeader: () => ({ App: "Voice Agent 1.0.0-test" }),
+        chooseSavePath: (defaultName) => {
+          calls.push(`data:choose:${defaultName}`);
+          return Promise.resolve(options.savePath === undefined ? "C:\\Users\\me\\Documents\\export.txt" : options.savePath);
+        },
+        writeFile: (path, text) => {
+          if (options.writeThrows === true) {
+            // The real fs error for a folder the user may not write to.
+            throw Object.assign(new Error(`EACCES: permission denied, open '${path}'`), { code: "EACCES", syscall: "open" });
+          }
+          written.push({ path, text });
+        },
+        confirmDelete: (text) => {
+          calls.push(`data:confirm:${text.confirm}/${text.cancel}`);
+          return Promise.resolve(options.confirm ?? false);
+        },
+        stopAgentChrome: () => {
+          calls.push("data:stop-chrome");
+          return options.stopThrows === true ? Promise.reject(new TypeError("fetch failed")) : Promise.resolve("stopped");
+        },
+        clearWebData: () => {
+          calls.push("data:clear-web");
+          return Promise.resolve();
+        },
+        markWipe: () => void calls.push("data:mark"),
+        quit: () => void calls.push("quit"),
+        now: () => new Date(2026, 10, 20, 14, 5),
+      },
     },
     (event) => (event as { sender?: unknown }).sender === SETTINGS_WINDOW.sender,
   );
   const call = (channel: string, ...args: unknown[]) => ipc[channel]!(SETTINGS_WINDOW, ...args);
-  return { store, ipc, call, calls, opened, logged, relaunched: () => relaunched };
+  return { store, ipc, call, calls, opened, logged, written, relaunched: () => relaunched };
 }
 
 const secretRows = (store: InMemorySettings): (string | null)[] =>
@@ -117,8 +163,11 @@ describe("every channel answers the settings window only", () => {
     ["settings:help", ["openai-keys"]],
     ["settings:chrome-launch", []],
     ["settings:chrome-check", []],
+    ["settings:open-data-folder", []],
+    ["settings:export-log", [{ includeContent: true }]],
+    ["settings:delete-all", []],
   ])("%s from another window does nothing", async (channel, args) => {
-    const w = world();
+    const w = world({ confirm: true, logs: [`2026 INFO [main] ok: ⁣${SENTINEL}`] });
     expect(await w.ipc[channel]!(OTHER_WINDOW, ...args)).toBeNull();
     expect(secretRows(w.store)).toEqual([null, null, null, null]);
     expect(includeClipboard(w.store)).toBe(true);
@@ -126,15 +175,19 @@ describe("every channel answers the settings window only", () => {
     expect(w.calls).toEqual([]);
     expect(w.opened).toEqual([]);
     expect(w.relaunched()).toBe(0);
+    expect(w.written).toEqual([]);
     expect(w.logged.at(-1)).toMatch(/ignored .* from a window that is not Settings/);
   });
 
-  it("lists exactly these eight channels", () => {
+  it("lists exactly these eleven channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
+      "settings:delete-all",
+      "settings:export-log",
       "settings:get",
       "settings:help",
+      "settings:open-data-folder",
       "settings:restart",
       "settings:save",
       "settings:set-clipboard",
@@ -367,5 +420,141 @@ describe("settings:chrome-launch and settings:chrome-check", () => {
   it("from source with CHROME_DEBUG_URL, the window is told so", async () => {
     const w = world({ packaged: false, env: { CHROME_DEBUG_URL: "http://127.0.0.1:9222" }, chromeActive: true });
     expect(((await w.call("settings:get")) as SettingsPayload).chrome.fromEnv).toBe(true);
+  });
+});
+
+// M35 (B5). "Your data": the folder, Export log, Delete all my data. Every effect is a fake that
+// records its call, so the ORDER and the refusals are what is tested here; the real dialogs, files
+// and Chrome are scripts/ask-recon/settings-window.ts (phase 4).
+describe("settings:open-data-folder", () => {
+  it("opens main's folder; the page names nothing", async () => {
+    const w = world();
+    expect(await w.call("settings:open-data-folder", "C:\\Windows")).toBeNull();
+    expect(w.calls).toEqual(["data:open-folder"]);
+  });
+});
+
+describe("settings:export-log", () => {
+  const CONTENT = "Dear Jo, the quarterly numbers are attached";
+  const LOGS = [
+    `2026-11-20T10:00:00.000Z INFO [main] ok [email hint: sent, check 8ms; clipboard: 0 chars]: \u2063${CONTENT}`,
+    "2026-11-20T10:00:01.000Z INFO [main] data folder: C:\\Users\\Jo Doe\\AppData\\Local\\Temp\\x (--data-dir)",
+    "2026-11-20T10:00:02.000Z INFO [settings] saved for jo.doe@example.com with sk-proj-ABCDEFGHIJKLMNOPQRSTUV",
+  ];
+
+  it("cancelled: nothing written, and it says so", async () => {
+    const w = world({ savePath: null, logs: LOGS });
+    expect(await w.call("settings:export-log", { includeContent: false })).toEqual({ saved: false, sentence: "Not saved." });
+    expect(w.written).toEqual([]);
+  });
+
+  it("offers a dated file name, and names only the file in its answer", async () => {
+    const w = world({ logs: LOGS });
+    expect(await w.call("settings:export-log", { includeContent: false })).toEqual({
+      saved: true,
+      sentence: "Saved the log as export.txt.",
+    });
+    expect(w.calls).toEqual(["data:choose:voice-agent-log-20261120-1405.txt"]);
+  });
+
+  it("by default: content left out; key, email and user folder masked; the app's own words kept", async () => {
+    const w = world({ logs: LOGS });
+    await w.call("settings:export-log", { includeContent: false });
+    const text = w.written[0]!.text;
+    expect(text).not.toContain(CONTENT);
+    expect(text).not.toContain("sk-proj-ABCDEFGHIJKLMNOPQRSTUV");
+    expect(text).not.toContain("jo.doe@example.com");
+    expect(text).not.toContain("Jo Doe");
+    expect(text).toContain("[main] ok [email hint: sent, check 8ms; clipboard: 0 chars]: [content not exported]");
+    expect(text).toContain("Content: left out");
+    expect(text).toContain("App: Voice Agent 1.0.0-test");
+    expect(w.logged).toContain("[settings] exported the log (content left out)");
+  });
+
+  it("includeContent only when it is exactly true — and the masks still apply", async () => {
+    for (const odd of [{ includeContent: "true" }, { includeContent: 1 }, "includeContent", null, undefined]) {
+      const w = world({ logs: LOGS });
+      await w.call("settings:export-log", odd);
+      expect(w.written[0]!.text, JSON.stringify(odd)).not.toContain(CONTENT);
+    }
+    const w = world({ logs: LOGS });
+    await w.call("settings:export-log", { includeContent: true });
+    const text = w.written[0]!.text;
+    expect(text).toContain(CONTENT);
+    expect(text).not.toContain("\u2063");
+    expect(text).not.toContain("sk-proj-ABCDEFGHIJKLMNOPQRSTUV");
+    expect(text).not.toContain("jo.doe@example.com");
+    expect(text).toContain("Content: INCLUDED");
+  });
+
+  it("masks this run's own keys by value, whatever their shape", async () => {
+    const w = world({ logs: ["x INFO [main] the token is plainvalue-12345"], knownSecrets: ["plainvalue-12345"] });
+    await w.call("settings:export-log", { includeContent: false });
+    expect(w.written[0]!.text).not.toContain("plainvalue-12345");
+  });
+
+  it("a folder it can't write to: a plain sentence, and the cause in the log (never the path's text in the sentence)", async () => {
+    const w = world({ logs: LOGS, writeThrows: true });
+    expect(await w.call("settings:export-log", {})).toEqual({
+      saved: false,
+      sentence: "The log couldn't be saved there. Choose another folder and try again.",
+    });
+    expect(w.logged.at(-1)).toMatch(/^\[settings\] export log failed: Error \(code EACCES/);
+  });
+});
+
+describe("settings:delete-all", () => {
+  it("asks main for a NATIVE confirm with the fixed wording; Cancel deletes nothing and stops nothing", async () => {
+    const w = world({ confirm: false });
+    expect(await w.call("settings:delete-all")).toEqual({ started: false, sentence: "Nothing was deleted." });
+    expect(w.calls).toEqual(["data:confirm:Delete everything/Cancel"]);
+    expect(w.relaunched()).toBe(0);
+  });
+
+  it("confirmed: stop the agent's Chrome, clear web storage, mark, THEN restart — in that order", async () => {
+    const w = world({ confirm: true });
+    expect(await w.call("settings:delete-all")).toEqual({ started: true, sentence: "Deleting your data and restarting…" });
+    expect(w.calls).toEqual([
+      "data:confirm:Delete everything/Cancel",
+      "data:stop-chrome",
+      "data:clear-web",
+      "data:mark",
+      "relaunch",
+    ]);
+  });
+
+  it("a step that fails is logged and the rest still runs (the wipe then says what it could not delete)", async () => {
+    const w = world({ confirm: true, stopThrows: true });
+    await w.call("settings:delete-all");
+    expect(w.calls).toEqual(["data:confirm:Delete everything/Cancel", "data:stop-chrome", "data:clear-web", "data:mark", "relaunch"]);
+    const line = w.logged.find((entry) => entry.startsWith("[settings] agent Chrome before the wipe:"));
+    expect(line).toMatch(/^\[settings\] agent Chrome before the wipe: TypeError( |$)/);
+    expect(line).not.toContain("fetch failed"); // the cause, never the message (describeFailure)
+  });
+
+  it("under the dev server: marks and quits instead of relaunching, and says so", async () => {
+    const w = world({ confirm: true, canRestart: false });
+    const reply = (await w.call("settings:delete-all")) as { sentence: string };
+    expect(w.calls.slice(-2)).toEqual(["data:mark", "quit"]);
+    expect(w.relaunched()).toBe(0);
+    expect(reply.sentence).toMatch(/next starts.*npm run dev/);
+  });
+
+  it("the confirm's wording names everything it deletes, and the Chrome sign-out", async () => {
+    const { DELETE_CONFIRM } = await import("../src/main/settings/settingsHandlers.ts");
+    for (const thing of ["memory", "action log", "saved keys", "logs", "Chrome profile", "signs that Chrome out", "can't be undone"]) {
+      expect(DELETE_CONFIRM.detail).toContain(thing);
+    }
+  });
+});
+
+describe("after a wipe, the sentence is shown once", () => {
+  it("the first payload carries it; later ones do not", async () => {
+    const w = world({ wiped: "Your data was deleted." });
+    expect(((await w.call("settings:get")) as SettingsPayload).data).toEqual({
+      folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent",
+      wiped: "Your data was deleted.",
+    });
+    expect(((await w.call("settings:get")) as SettingsPayload).data.wiped).toBeNull();
   });
 });

@@ -48,6 +48,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     canRestart: true,
     includeClipboard: true,
     chrome: { active: false, fromEnv: false, verified: false },
+    data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     ...overrides,
   };
 }
@@ -96,6 +97,18 @@ function fakeBridge(
     chromeCheck: () => {
       calls.push(["chromeCheck"]);
       return Promise.resolve(chromeReply);
+    },
+    openDataFolder: (...args: unknown[]) => {
+      calls.push(["openDataFolder", ...args]);
+      return Promise.resolve(null);
+    },
+    exportLog: (...args: unknown[]) => {
+      calls.push(["exportLog", ...args]);
+      return Promise.resolve({ saved: true, sentence: "Saved the log as voice-agent-log-20261120-1405.txt." });
+    },
+    deleteAll: (...args: unknown[]) => {
+      calls.push(["deleteAll", ...args]);
+      return Promise.resolve({ started: false, sentence: "Nothing was deleted." });
     },
     setNext: (next: SettingsPayload) => void (current = next),
   };
@@ -198,6 +211,58 @@ describe("secrets", () => {
     const { bridge } = fakeBridge(payload({ view: view({ LINEAR_API_KEY: { secret: true, set: true, source: "env" } }) }));
     await mount(bridge);
     expect(input("LINEAR_API_KEY").closest(".field")?.textContent).toContain("Set by .env (overrides this)");
+  });
+});
+
+// M35 (B5). "Your data". The page asks; main does — the folder, the dialogs and the masking are
+// main's (tests/settingsHandlers.test.ts). Here: what the page shows and exactly what it sends.
+describe("Your data", () => {
+  const dataSection = (): Element => host.querySelector('[aria-labelledby="h-data"]')!;
+
+  it("shows where the data is, and opening it sends nothing but the request", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    expect(dataSection().textContent).toContain("C:\\Users\\me\\AppData\\Roaming\\voice-agent");
+    await click(button("Open data folder"));
+    expect(calls.find((c) => c[0] === "openDataFolder")).toEqual(["openDataFolder"]);
+  });
+
+  it("Export: the content box is OFF by default, its state is what is sent, and main's sentence is shown", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    const box = dataSection().querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await click(button("Export log…"));
+    expect(calls.filter((c) => c[0] === "exportLog")).toEqual([["exportLog", false]]);
+    expect(dataSection().textContent).toContain("Saved the log as voice-agent-log-20261120-1405.txt.");
+    await click(box);
+    await click(button("Export log…"));
+    expect(calls.filter((c) => c[0] === "exportLog").at(-1)).toEqual(["exportLog", true]);
+  });
+
+  it("Delete asks main (which shows the native confirm) and shows its answer; the page confirms nothing itself", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await click(button("Delete all my data…"));
+    expect(calls.filter((c) => c[0] === "deleteAll")).toEqual([["deleteAll"]]);
+    expect(dataSection().textContent).toContain("Nothing was deleted.");
+    expect(host.querySelector("dialog, [role=dialog], [role=alertdialog]")).toBeNull();
+  });
+
+  it("after a wipe: main's sentence at the top, kept even after a later reload clears it", async () => {
+    const { bridge } = fakeBridge(payload({ firstRun: true, data: { folder: "C:\\x", wiped: "Your data was deleted." } }));
+    await mount(bridge);
+    expect(host.querySelector(".wiped")?.textContent).toBe("Your data was deleted.");
+    bridge.setNext(payload({ firstRun: true, data: { folder: "C:\\x", wiped: null } }));
+    await type("OPENAI_API_KEY", "sk-new");
+    await click(button("Save"));
+    expect(host.querySelector(".wiped")?.textContent).toBe("Your data was deleted.");
+  });
+
+  it("no wipe: no sentence", async () => {
+    const { bridge } = fakeBridge(payload());
+    await mount(bridge);
+    expect(host.querySelector(".wiped")).toBeNull();
   });
 });
 

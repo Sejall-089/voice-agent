@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   ChromeReply,
+  DeleteReply,
+  ExportReply,
   HelpId,
   RestartReply,
   SaveReply,
@@ -9,7 +11,7 @@ import type {
   TestSection,
 } from "../core/settingsForm.ts";
 
-// The settings window's bridge (M35) — eight calls and nothing else. Every one is answered only for
+// The settings window's bridge (M35) — eleven calls and nothing else. Every one is answered only for
 // this window (src/main/settings/settingsHandlers.ts checks the sender), and nothing that comes
 // back holds a secret's value: a saved key is "set", never shown.
 const settings = {
@@ -43,6 +45,19 @@ const settings = {
   // An id from a fixed list; main holds the URLs.
   help(id: HelpId): Promise<null> {
     return ipcRenderer.invoke("settings:help", id);
+  },
+  // M35 (B5). The data folder is main's to open; the page names no path.
+  openDataFolder(): Promise<null> {
+    return ipcRenderer.invoke("settings:open-data-folder");
+  },
+  // Main shows the save dialog and masks the log (core/logRedact.ts). `includeContent` adds what
+  // instructions returned and what the model wrote.
+  exportLog(includeContent: boolean): Promise<ExportReply> {
+    return ipcRenderer.invoke("settings:export-log", { includeContent });
+  },
+  // Main asks for the confirm in a NATIVE dialog; the page can only ask main to ask.
+  deleteAll(): Promise<DeleteReply> {
+    return ipcRenderer.invoke("settings:delete-all");
   },
 };
 

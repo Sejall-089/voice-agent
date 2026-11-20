@@ -19,7 +19,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B2b settings window | committed | S1–S7 ticked; H-B2b-1/2/3 passed (Sejal, 2026-11-20); wording notes (a)(b) fixed in a polish commit, (c) → B7 |
 | B3 Chrome helper | committed, with the H3 port revision | S9–S11 ticked (re-run after the revision); H3 passed on Gmail (Sejal, 2026-11-20), Notion not re-tested live |
 | B4 Calendar | **skipped for beta.1** | run-from-source only; button in post-release-ideas |
-| B5 data and logs | not started | |
+| B5 data and logs | committed | S12–S14 ticked; H5a, H5b passed, H5c not run (covered by tests); uninstall half of H5 waits for B7 |
 | B6 smoke test | not started | |
 | B7 installer and first-run download | not started | |
 | B8 CI | not started | must run `npm test` (through `scripts/vitest.mjs`), never a bare `npx vitest` |
@@ -49,6 +49,13 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
     summary). Both outputs go in this file for Sejal to read; she decides the task default.
 - [ ] **C5** Export-log redaction: plant fake keys and an email-like string, export, and confirm
       they are masked.
+  - Built into `settings-window` phase 4 (B5, 2026-11-20). It plants a key, by shape and by
+    value, an email, the real user folder and SENTINEL content, then presses the real Export
+    button:
+    - all masked;
+    - content left out, then present with the box ticked.
+
+    Re-run it here in Phase C against the release build.
 - [ ] **C6** Settings storage: confirm no key appears in plaintext anywhere in the user-data
       folder.
 - [ ] **C7** Links and commands: every command in the README and quickstart is run or
@@ -178,6 +185,45 @@ check is here; only the look and wording of the window and the first-run flow ar
   - `loopbackOnly` accepting `0.0.0.0`: 2.
   - `verified` written on failure: 4.
   - A stale port trusted: 2.
+
+### B5 (data and logs): script-verified
+
+- [x] **S12** Tests (2026-11-20). `npm test`: 3865 passed, 96 skipped.
+  - `logRedact` (29). Every key and token shape; this run's own values; emails; user-folder
+    variants (`\`, `/`, `file:///`, JSON-escaped); the content mark. Lines from the **real
+    producers** (`createRunInstruction`, the JobRunner detach line) are exported with SENTINEL
+    content, so content printed outside the mark would fail.
+  - `fileLog` (9). The tee; keys masked before writing; rotation; a failed write (the real fs
+    error shape) dropped with one warning; unhandled rejections logged with the cause only.
+  - `wipe` (8). Uses the real EPERM shape measured on a running Chrome's profile (part deleted,
+    then a throw); a retry when Chrome lets go late; the sentences.
+  - `settingsHandlers` (+16). The three channels are sender-checked; export cancel, masking, the
+    box exactly `true`, a folder it can't write; delete order, cancel, and a failing step logged
+    while the rest runs; the wipe sentence is shown once.
+  - `stopAgentChrome` (+4): only a pid confirmed now, never a remembered one.
+  - Window (+5).
+  - The pinned outcome and detach lines were re-justified for the mark and the reorder.
+- [x] **S13** `node scripts/ask-recon/run.mjs settings-window`: 33/33, with phase 4 new.
+  - In a real Electron with the real SQLite file and the real file log: the log on disk never
+    held the planted key.
+  - The page's Export button wrote a file with no key (by shape or value), email, user folder
+    or content. With the box ticked, the content was there and the masks held.
+  - The page sent only the box's state.
+  - Delete ran confirm → stop Chrome → clear → mark → restart. The next start's wipe deleted
+    the app's files and kept Electron's, and the next window said "Your data was deleted."
+  - Also the **real app's startup order**, in a throwaway folder: start, stop, plant the
+    marker, start again. The new log's second line was `delete all my data: deleted memory.db,
+    memory.db-wal, memory.db-shm, logs, chrome-profile`, so the wipe ran before the log and
+    the database.
+- [x] **S14** Mutations, all caught (Edit tool, each reverted):
+  - the export ignoring the mark (8 tests);
+  - email masking off (4);
+  - user-folder masking off (5);
+  - the file log writing unmasked (1);
+  - the wipe deleting a non-target (2);
+  - delete without the confirm (1);
+  - `stopAgentChrome` trusting a remembered pid (1);
+  - the result printed outside the mark (1).
 
 ### Results
 
@@ -325,6 +371,33 @@ What to expect:
 - [ ] **H4** ~~Calendar setup path as a stranger would do it.~~ **Not applicable for beta.1**:
       Calendar is run-from-source only (B4 skipped). Instead: confirm the README says so plainly.
 - [ ] **H5** Uninstall leaves nothing surprising, and "delete all my data" really clears it.
+  - In Settings → *Your data*, press **Delete all my data…** with the agent's Chrome open.
+  - Read the native confirm's wording.
+  - Press **Delete everything**: the app closes that Chrome and restarts into first-run Settings
+    saying "Your data was deleted."
+  - Check the data folder holds only Electron's housekeeping.
+  - Also try it once with a Chrome of that profile opened by hand: the sentence should name the
+    profile.
+  - And export a log once: read the file as a stranger receiving it would.
+
+  *Sejal, 2026-11-20:*
+  - ***H5a** (export log, default options, read as a stranger): **passed**. No email, name or
+    instruction text was found.*
+  - ***H5b** (Delete all my data with the agent's Chrome open): **passed**. The confirm was
+    clear, the app restarted, Settings said "Your data was deleted.", and the agent's Chrome
+    closed.*
+  - ***H5c** (delete while a hand-opened Chrome holds the profile): **not run, by choice;
+    covered by tests**:*
+    - *`tests/wipe.test.ts`:*
+      - *"a Chrome that is STILL open: everything else deleted, the profile reported, in plain
+        words": the real EPERM shape measured on a running Chrome's profile, and the sentence
+        naming the profile;*
+      - *"Chrome let go late: retried, and deleted on a later try".*
+    - *`tests/chromeHelper.test.ts` → stopAgentChrome, which shows a Chrome that isn't
+      confirmed as the agent's is never stopped:*
+      - *"someone else on the saved port: nothing is stopped";*
+      - *"a REMEMBERED pid is not enough: the port must hold it now".*
+  - ***Still open:** the uninstall half of H5 needs B7's installer.*
 - [ ] **H6** README read-through for tone, accuracy and claims Sejal can stand behind.
 - [ ] **H7** Record the demo video and GIFs.
 - [ ] **H8** Final diff review, then **push to a new public repository from one squashed

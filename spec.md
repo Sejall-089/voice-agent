@@ -6906,6 +6906,73 @@ Post-v0:
       - Mutations caught: panel open by default (2 tests); the installed Calendar row (1) and
         sentence (2) mentioning npm. `npm test`: 3794 passed, 96 skipped.
 
+      **B5 — local data and logs** (plan approved 2026-11-20, Plan Mode). Sejal's two decisions:
+      - **Export:** content is left out by default, with a box to include it.
+      - **Delete:** restart and wipe.
+
+      What was built:
+      - **Redaction** (`core/logRedact.ts`, pure).
+        - `redactSecrets` covers key and token shapes (OpenAI/Anthropic `sk-`, Slack `xox?-`,
+          GitHub `gh?_`/`github_pat_`, Linear `lin_api_`, Slack webhook URLs, `Bearer`, Google
+          `GOCSPX-`/`1//`/`AIza`) plus this run's own key values (8+ characters). It runs at
+          write time and again at export.
+        - `exportLine` also masks emails (`[email]`) and the Windows user folder
+          (`%USERPROFILE%`, any slash, `file:///`, JSON-escaped). It drops everything after the
+          first **content mark** (U+2063, set by the code that prints the line) as
+          `[content not exported]`, unless the box is ticked.
+        - `buildExport` writes a header saying what was masked and whether content is in.
+      - **Content marked at its producers.**
+        - The outcome line's result.
+        - The refused-plan JSON.
+        - The detach line, whose 40-character instruction excerpt moved to the end, behind the
+          mark, so the state and step stay in an export.
+
+        `outcome.reply` turned out to be a category ("model prose" / "fixed refusal"), not
+        prose, so it was left where it was.
+      - **The file log** (`main/log/fileLog.ts`).
+        - It tees `console.log/info/warn/error` to `<userData>\logs\voice-agent.log`,
+          timestamped and levelled, with keys masked before the write.
+        - It rotates at 1 MB to `voice-agent.1.log` (two files).
+        - A failed write is dropped, with one warning naming the cause.
+        - Unhandled promise rejections become `[main] unhandled: <describeFailure>`.
+          `uncaughtException` is untouched: a listener would change Electron's crash behaviour.
+      - **Delete all my data** (`main/data/wipe.ts` + handlers).
+        - The page asks; main shows a NATIVE confirm with fixed text.
+        - On confirm: `stopAgentChrome` (only a pid `inspectPort` confirms NOW, never a
+          remembered one) → clear web storage and cache → write `wipe-pending` → relaunch (quit
+          under the dev server).
+        - The next start runs `runPendingWipe` right after the single-instance lock, primary
+          instance only, before the file log or the database. It deletes `memory.db` with
+          `-wal`/`-shm` (keys included), `logs\` and `chrome-profile\`, keeping Electron's
+          housekeeping. It retries "in use" up to 10 × 200 ms. It removes the marker whatever
+          happened.
+        - The fixed sentence is shown once in Settings.
+        - Recon before the fixture: `rmSync` on a running Chrome's profile throws `EPERM`
+          (syscall `rm`) after deleting part of it (34 of 41 entries left); once that Chrome is
+          stopped, the delete succeeds on the second try (~540 ms).
+      - **Settings "Your data".** The folder and **Open data folder**; **Export log…** with the box
+        off by default; **Delete all my data…**. Three more sender-checked channels, eleven in
+        all. No path ever comes from the page.
+      - **Tests: 71 new.** `npm test`: 3865 passed, 96 skipped.
+        - `logRedact` 29, including lines made by the real producers;
+        - `fileLog` 9;
+        - `wipe` 8;
+        - `settingsHandlers` +16;
+        - `chromeHelper` +4;
+        - window +5.
+      - **Mutations, all caught:**
+        - mark ignored (8);
+        - emails (4);
+        - user folder (5);
+        - unmasked write (1);
+        - a non-target deleted (2);
+        - no confirm (1);
+        - a remembered pid trusted (1);
+        - the result outside the mark (1).
+      - **Real window:** `settings-window` phase 4 passes; 33/33 in all. **Real app:** a
+        throwaway folder started, stopped, marked and started again. The new log's second line
+        named every target deleted.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

@@ -19,6 +19,8 @@ import type { SettingsStore } from "../../core/settings.ts";
 import {
   featureStatus,
   validateChanges,
+  type DeleteReply,
+  type ExportReply,
   type HelpId,
   type SaveReply,
   type SettingsPayload,
@@ -26,6 +28,9 @@ import {
 } from "../../core/settingsForm.ts";
 import type { ChannelLookup } from "../../core/types.ts";
 import { CHROME_VERIFIED, chromeCheckSentence, chromeVerified, type ChromeCheck } from "../../core/browser/chromeHelper.ts";
+import { buildExport } from "../../core/logRedact.ts";
+import { win32 } from "node:path";
+import { describeFailure } from "../runInstruction.ts";
 
 // The settings window's IPC (M35). No electron import, so all of it is tested
 // (tests/settingsHandlers.test.ts); src/main/settings/SettingsWindow.ts only registers these.
@@ -72,6 +77,55 @@ export interface SettingsDeps {
   relaunch: () => void;
   openExternal: (url: string) => void;
   log: (line: string) => void;
+  // M35 (B5). The data folder, the log, and "Delete all my data". Every effect is injected, so the
+  // order and the refusals are tested here; main supplies the real dialogs, files and Chrome.
+  data: DataDeps;
+}
+
+export interface DataDeps {
+  folder: string;
+  // The sentence from the wipe this start ran (src/main/data/wipe.ts), or null. Shown once.
+  wiped: string | null;
+  openFolder(): void;
+  // The log files' text, oldest first, and the exact key values this run holds (masked on export).
+  readLogs(): string[];
+  knownSecrets(): readonly string[];
+  exportHeader(): Record<string, string>;
+  // A native save dialog; null when cancelled. `defaultName` is a file name, never a folder.
+  chooseSavePath(defaultName: string): Promise<string | null>;
+  writeFile(path: string, text: string): void;
+  // A NATIVE confirm with the fixed text below — the page can ask for it, never answer it.
+  confirmDelete(text: typeof DELETE_CONFIRM): Promise<boolean>;
+  // Stops the agent's Chrome only if it is confirmed as the agent's own (core/browser/chromeHelper.ts).
+  stopAgentChrome(): Promise<string>;
+  clearWebData(): Promise<void>;
+  markWipe(): void;
+  // Used instead of `relaunch` when this run cannot relaunch itself (the dev server).
+  quit(): void;
+  now(): Date;
+}
+
+export const DELETE_CONFIRM = {
+  title: "Delete all your data?",
+  message: "Delete all your data?",
+  detail:
+    "This deletes your memory, the action log, your saved keys and settings, the logs, and the agent's Chrome profile, " +
+    "which signs that Chrome out of Gmail and Notion. The app closes the agent's Chrome and restarts. This can't be undone.",
+  confirm: "Delete everything",
+  cancel: "Cancel",
+} as const;
+
+export const EXPORT_CANCELLED = "Not saved.";
+export const EXPORT_FAILED = "The log couldn't be saved there. Choose another folder and try again.";
+export const DELETE_CANCELLED = "Nothing was deleted.";
+export const DELETE_STARTED = "Deleting your data and restarting…";
+export const DELETE_DEV_SERVER =
+  "Your data will be deleted when the app next starts. Running under the dev server: start npm run dev again.";
+
+// `voice-agent-log-20261120-1405.txt`, in local time.
+export function exportFileName(date: Date): string {
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `voice-agent-log-${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}-${two(date.getHours())}${two(date.getMinutes())}.txt`;
 }
 
 export type IpcHandler = (event: unknown, ...args: unknown[]) => Promise<unknown>;
@@ -93,6 +147,14 @@ export function createSettingsIpc(
   deps: SettingsDeps,
   isSettingsSender: (event: unknown) => boolean,
 ): Record<string, IpcHandler> {
+  // Shown once: the first window that asks after a wipe gets the sentence, and nobody after it.
+  let wiped = deps.data.wiped;
+  const takeWiped = (): string | null => {
+    const sentence = wiped;
+    wiped = null;
+    return sentence;
+  };
+
   const payload = (): SettingsPayload => {
     const { config, source } = deps.resolve();
     return {
@@ -111,6 +173,7 @@ export function createSettingsIpc(
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
         verified: chromeVerified(deps.store),
       },
+      data: { folder: deps.data.folder, wiped: takeWiped() },
     };
   };
 
@@ -210,6 +273,61 @@ export function createSettingsIpc(
       }
       deps.relaunch();
       return { restarted: true };
+    }),
+
+    // M35 (B5). The folder is main's; the page names nothing.
+    "settings:open-data-folder": guarded("open-data-folder", async () => {
+      deps.data.openFolder();
+      return null;
+    }),
+
+    // The log, as it may leave the machine (core/logRedact.ts): keys, tokens, email addresses and the
+    // user folder masked; the content parts left out unless `includeContent` is exactly true.
+    "settings:export-log": guarded("export-log", async (options) => {
+      const includeContent =
+        typeof options === "object" && options !== null && (options as Record<string, unknown>)["includeContent"] === true;
+      const path = await deps.data.chooseSavePath(exportFileName(deps.data.now()));
+      if (path === null) return { saved: false, sentence: EXPORT_CANCELLED } satisfies ExportReply;
+      const text = buildExport(deps.data.readLogs(), {
+        includeContent,
+        knownSecrets: deps.data.knownSecrets(),
+        header: deps.data.exportHeader(),
+      });
+      try {
+        deps.data.writeFile(path, text);
+      } catch (error) {
+        deps.log(`[settings] export log failed: ${describeFailure(error)}`);
+        return { saved: false, sentence: EXPORT_FAILED } satisfies ExportReply;
+      }
+      deps.log(`[settings] exported the log (${includeContent ? "content included" : "content left out"})`);
+      return { saved: true, sentence: `Saved the log as ${win32.basename(path)}.` } satisfies ExportReply;
+    }),
+
+    // Confirm (native, fixed text) → stop the agent's Chrome → clear web storage → mark → restart.
+    // The deleting itself happens at the next start, before anything opens (src/main/data/wipe.ts).
+    // A step that fails is logged and the rest goes on: the wipe then SAYS what it could not delete.
+    "settings:delete-all": guarded("delete-all", async () => {
+      if (!(await deps.data.confirmDelete(DELETE_CONFIRM))) {
+        return { started: false, sentence: DELETE_CANCELLED } satisfies DeleteReply;
+      }
+      deps.log("[settings] delete all my data: confirmed");
+      try {
+        deps.log(`[settings] agent Chrome before the wipe: ${await deps.data.stopAgentChrome()}`);
+      } catch (error) {
+        deps.log(`[settings] agent Chrome before the wipe: ${describeFailure(error)}`);
+      }
+      try {
+        await deps.data.clearWebData();
+      } catch (error) {
+        deps.log(`[settings] clearing web storage failed: ${describeFailure(error)}`);
+      }
+      deps.data.markWipe();
+      if (deps.canRestart) {
+        deps.relaunch();
+        return { started: true, sentence: DELETE_STARTED } satisfies DeleteReply;
+      }
+      deps.data.quit();
+      return { started: true, sentence: DELETE_DEV_SERVER } satisfies DeleteReply;
     }),
 
     "settings:help": guarded("help", async (id) => {
