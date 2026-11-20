@@ -77,7 +77,10 @@ describe("a run that throws leaves one action-log row", () => {
 
     // Everything else exactly as before.
     expect(s.results).toEqual([RUN_FAILED]);
-    expect(lines).toEqual(["[main] error: APIConnectionError"]);
+    // M35: the class, then only the safe structured cause (runInstruction.failure.test.ts).
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^\[main\] error: APIConnectionError( |$)/);
+    for (const forbidden of FORBIDDEN) expect(lines[0]).not.toContain(forbidden);
     expect(s.thinking).toEqual([true, false]);
   });
 
@@ -116,7 +119,9 @@ describe("a run that throws leaves one action-log row", () => {
 
     expect(s.results).toEqual([RUN_FAILED]);
     expect(s.thinking).toEqual([true, false]);
-    expect(lines).toEqual(["[main] error: APIConnectionError", "[main] error: the action log could not record it"]);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^\[main\] error: APIConnectionError( |$)/);
+    expect(lines[1]).toBe("[main] error: the action log could not record it");
     for (const line of lines) for (const forbidden of [...FORBIDDEN, "SQLITE_BUSY"]) expect(line).not.toContain(forbidden);
   });
 

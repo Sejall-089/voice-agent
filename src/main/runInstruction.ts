@@ -24,6 +24,60 @@ function errorClass(error: unknown): string {
   return typeof error;
 }
 
+// A short identifier from an error's own fields, or null. Only word-ish characters, so nothing
+// with spaces, quotes or a URL in it is ever printed.
+function token(value: unknown): string | null {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value !== "string") return null;
+  return /^[\w.[\]:-]{1,80}$/.test(value) ? value : null;
+}
+
+// Where it was thrown: the first stack frame outside node_modules and Node's internals, as
+// `function (file:line)` with the file's BASE NAME only (no folders: they hold the user's name).
+function thrownAt(error: Error): string | null {
+  for (const line of (error.stack ?? "").split("\n").slice(1)) {
+    const match = /^\s*at (?:async )?(?:(\S+) \()?(.+?):(\d+):\d+\)?\s*$/.exec(line);
+    if (match === null) continue;
+    const path = match[2]!;
+    if (/node_modules|^node:|^internal\//.test(path)) continue;
+    const file = path.split(/[\\/]/).pop() ?? "";
+    const fn = token(match[1]);
+    return `${fn === null ? "" : `${fn} `}(${token(file) ?? "?"}:${match[3]})`;
+  }
+  return null;
+}
+
+// The failure, for the console, without its message (M35, H3 live finding: a run failed three
+// times in ~50 ms and nothing recorded why — the class name alone, on a console a relaunch had
+// closed). The MESSAGE is still never printed: the real SDK's 401 quotes part of the key
+// ("Incorrect API key provided: sk-proj-****abcd"), and a parse error quotes the text it choked
+// on. What IS printed is structured and short:
+//   - the class;
+//   - an API error's status, code, type and param (the real OpenAI SDK sets these from the
+//     server's error body: `400, context_length_exceeded, invalid_request_error, messages`);
+//   - the cause chain (an `APIConnectionError` wraps `TypeError: fetch failed`, which wraps the
+//     system error): each cause's class and system `code` (`ENOTFOUND`, `ECONNRESET`);
+//   - where it was thrown (see `thrownAt`).
+// Every value passes `token`, so anything that is not a short identifier is dropped, not printed.
+export function describeFailure(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error;
+  const record = error as unknown as Record<string, unknown>;
+  const fields = (["status", "code", "type", "param"] as const)
+    .map((key) => {
+      const value = token(record[key]);
+      return value === null ? null : `${key} ${value}`;
+    })
+    .filter((field): field is string => field !== null);
+  let cause: unknown = record["cause"];
+  for (let depth = 0; depth < 3 && cause instanceof Error; depth++) {
+    const code = token((cause as unknown as Record<string, unknown>)["code"]);
+    fields.push(`cause ${errorClass(cause)}${code === null ? "" : ` ${code}`}`);
+    cause = (cause as unknown as Record<string, unknown>)["cause"];
+  }
+  const at = thrownAt(error);
+  return `${errorClass(error)}${fields.length > 0 ? ` (${fields.join(", ")})` : ""}${at === null ? "" : ` at ${at}`}`;
+}
+
 export interface PlannerLike {
   run(instruction: string): Promise<PlannerOutcome>;
 }
@@ -102,8 +156,9 @@ export function createRunInstruction(
       // A run that THREW never reached its own reporting — found live (M22): an offline model call
       // in `decide` left only an UnhandledPromiseRejectionWarning in the console and nothing in
       // the bar. The hotkey runs this fire-and-forget, so a rejection here is lost. Say so, in
-      // fixed words, and name only the error's class on the console.
-      console.error(`[main] error: ${errorClass(error)}`);
+      // fixed words. The console gets the class and the safe structured cause (`describeFailure`,
+      // M35), never the error's message.
+      console.error(`[main] error: ${describeFailure(error)}`);
       shell.showResult(RUN_FAILED);
       // And a row in the action log (M23-pre), shaped like `refuseIncomplete`'s: no tool, no
       // arguments, the instruction as every row records it, and the FIXED text as the result —

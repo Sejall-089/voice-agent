@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RUN_FAILED, createRunInstruction } from "../src/main/runInstruction.ts";
+import OpenAI from "openai";
+import { RUN_FAILED, createRunInstruction, describeFailure } from "../src/main/runInstruction.ts";
 import type { PlannerOutcome } from "../src/core/types.ts";
 
 // M22 prompt 11, live finding: with the model unreachable, `Planner.decide` threw an OpenAI
@@ -62,7 +63,9 @@ describe("a run that throws is reported, not lost", () => {
     expect(RUN_FAILED).toBe(
       "I couldn't finish that: something went wrong before anything was done. Check your connection and try again.",
     );
-    expect(lines).toEqual([`[main] error: ${cls}`]);
+    // M35: the class, then only the safe structured cause (see describeFailure below).
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(new RegExp(`^\\[main\\] error: ${cls}( |$)`));
     // The indicator still goes off.
     expect(s.thinking).toEqual([true, false]);
     // Nothing of the error's own text anywhere.
@@ -80,5 +83,89 @@ describe("a run that throws is reported, not lost", () => {
     await createRunInstruction({ run: () => Promise.resolve(outcome) }, s)("summarize");
     expect(s.results).toEqual([]);
     expect(lines.some((line) => line.startsWith("[main] error:"))).toBe(false);
+  });
+});
+
+// M35, H3 live finding: "reply to this mail saying thanks" failed three times in 49-100 ms, and the
+// only record was the class name on a console the relaunch had closed. The console line now carries
+// the cause — WITHOUT the message. These use the REAL OpenAI SDK error classes (OpenAI.APIError
+// .generate is what the SDK itself calls on an HTTP error), because the fields printed are the ones
+// the real classes set, and the real 401 message quotes part of the key.
+describe("describeFailure — the cause, never the message", () => {
+  const KEY_FRAGMENT = "sk-proj-****abcd";
+  const PROMPT_TEXT = "Dear Sejal, our BIG SALE";
+  const apiError = (status: number, error: Record<string, unknown>): Error =>
+    OpenAI.APIError.generate(status, { error }, undefined, new Headers());
+
+  it("a 400 from OpenAI: status, code, type and param", () => {
+    const line = describeFailure(
+      apiError(400, {
+        message: `This model's maximum context length is 400000 tokens. ${PROMPT_TEXT}`,
+        type: "invalid_request_error",
+        param: "messages",
+        code: "context_length_exceeded",
+      }),
+    );
+    expect(line).toMatch(/^BadRequestError \(status 400, code context_length_exceeded, type invalid_request_error, param messages\)/);
+    expect(line).not.toContain(PROMPT_TEXT);
+    expect(line).not.toContain("maximum context");
+  });
+
+  it("a 401 from OpenAI: the code, and NOT the message that quotes part of the key", () => {
+    const error = apiError(401, {
+      message: `Incorrect API key provided: ${KEY_FRAGMENT}. You can find your API key at https://platform.openai.com/account/api-keys.`,
+      type: "invalid_request_error",
+      param: null,
+      code: "invalid_api_key",
+    });
+    expect(error.message).toContain(KEY_FRAGMENT); // the real SDK's message really does
+    const line = describeFailure(error);
+    expect(line).toMatch(/^AuthenticationError \(status 401, code invalid_api_key, type invalid_request_error\)/);
+    expect(line).not.toContain("sk-");
+    expect(line).not.toContain("https://");
+  });
+
+  it("no connection: the cause chain down to the system code", () => {
+    const system = Object.assign(new Error("getaddrinfo ENOTFOUND api.openai.com"), { code: "ENOTFOUND" });
+    const error = new OpenAI.APIConnectionError({ cause: Object.assign(new TypeError("fetch failed"), { cause: system }) });
+    const line = describeFailure(error);
+    expect(line).toMatch(/^APIConnectionError \(cause TypeError, cause Error ENOTFOUND\)/);
+    expect(line).not.toContain("api.openai.com");
+    expect(line).not.toContain("fetch failed");
+  });
+
+  it("a bug in our own code: where it was thrown, as function (file:line), base name only", () => {
+    let thrown: unknown;
+    try {
+      (null as unknown as { x: number }).x;
+    } catch (error) {
+      thrown = error;
+    }
+    const line = describeFailure(thrown);
+    expect(line).toMatch(/^TypeError at .*\(runInstruction\.failure\.test\.ts:\d+\)$/);
+    expect(line).not.toMatch(/Cannot read|null/);
+    expect(line).not.toMatch(/[\\/]/); // no folders: they carry the user's name
+  });
+
+  it("a field that is not a short identifier is dropped, not printed", () => {
+    const error = Object.assign(new Error("x"), { code: `has spaces ${PROMPT_TEXT}`, status: "https://evil.example/" });
+    const line = describeFailure(error);
+    expect(line).not.toContain(PROMPT_TEXT);
+    expect(line).not.toContain("evil");
+    expect(line).toMatch(/^Error( at |$)/);
+  });
+
+  it("a thrown non-Error is named by its type", () => {
+    expect(describeFailure(`raw ${TOKEN}`)).toBe("string");
+    expect(describeFailure(undefined)).toBe("undefined");
+  });
+
+  it("is what the console line carries", async () => {
+    const lines = captureConsole();
+    const error = apiError(400, { message: PROMPT_TEXT, type: "invalid_request_error", param: "tools[3]", code: "invalid_value" });
+    await createRunInstruction({ run: () => Promise.reject(error) }, shell())("reply to this mail saying thanks");
+    expect(lines).toEqual([`[main] error: ${describeFailure(error)}`]);
+    expect(lines[0]).toContain("param tools[3]");
+    expect(lines[0]).not.toContain(PROMPT_TEXT);
   });
 });
