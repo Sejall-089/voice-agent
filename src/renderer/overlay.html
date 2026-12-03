@@ -41,7 +41,8 @@
         /* Belt and braces with setIgnoreMouseEvents: nothing here is a click target. */
         pointer-events: none;
         user-select: none;
-        font: 600 13px/1.4 "Segoe UI", system-ui, sans-serif;
+        /* The shared font (theme.css, imported by overlay/marker.ts). */
+        font: 700 13px/1.4 var(--font);
       }
 
       #marker {
@@ -75,11 +76,14 @@
         }
       }
 
+      /* B7b: a rounded bubble, like the rest of the app. The colour stays the marker's magenta, so
+         the label and the box it names read as one thing. */
       #label {
         position: absolute;
         max-width: 320px;
-        padding: 5px 10px;
-        border-radius: 6px;
+        padding: 6px 13px;
+        border-radius: 999px;
+        border: 2px solid rgba(255, 255, 255, 0.9);
         background: var(--marker);
         color: #fff;
         white-space: nowrap;

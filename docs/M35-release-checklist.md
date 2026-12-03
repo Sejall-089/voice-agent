@@ -22,6 +22,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B5 data and logs | committed | S12–S14 ticked; H5a, H5b passed, H5c not run (covered by tests); uninstall half of H5 waits for B7 |
 | B6 smoke test | committed | S15–S17 ticked; the packaged run passed in B7 (S20) |
 | B7 installer and first-run download | committed | S18–S22 ticked; H1, H2, H-B7-1, H-B7-3 are one sitting as a second Windows user; H-B7-2 covered by tests |
+| B7b look and feel | committed (not pushed) | S23–S28 ticked; H-B7b waits for Sejal |
 | B8 CI | not started | must run `npm test` (through `scripts/vitest.mjs`), never a bare `npx vitest` |
 | B9 docs | not started | |
 | B10 demo script | not started | |
@@ -334,6 +335,54 @@ check is here; only the look and wording of the window and the first-run flow ar
   - the wipe deleting `speech` (1);
   - `--data-dir` passed in 1.2.0 mode (1).
 
+### B7b (look and feel): script-verified
+
+Asked for 2026-12-04, after a comparison with HeyClicky: a playful restyle of the windows that
+already exist. No new window and no change to any window's size, position, focus or show/hide.
+Decisions are in spec.md §9 M35, "B7b".
+
+- [x] **S23** `scripts/look-recon.cjs` (new), on the built pages, in light and dark: **21/21**
+      (2026-12-04).
+  - The bundled Nunito font is the one in use in the bar, the pill, Settings and the pointer
+    label.
+  - Light mode draws light surfaces and dark mode dark ones (luminance 1.00 / 0.13).
+  - Listening shows the 24-bar waveform.
+  - The result's bullets are drawn as a list of 3 with 1 bold run, and its GitHub link as a link.
+  - No page reports a CSP violation.
+  - Claude looked at all 20 screenshots. The first pass found four faults, all fixed and
+    re-checked: the placeholder wrapping onto two lines (the keys moved to a hint line), the
+    dark result box nearly invisible, the Settings save bar see-through, and the pill's
+    needs-you dot keeping a blue ring.
+- [x] **S24** Existing window recons re-run on the new build (2026-12-04):
+  - `csp-recon` 19/19;
+  - `pill-label-recon`: no label cut at any width (the font is wider; the pill re-measures once
+    the font loads);
+  - `bar-wrap-recon`: still wraps, grows to four lines, scrolls only vertically.
+- [x] **S25** Tests: `npm test` 3992 passed, 96 skipped; `npm run typecheck` clean.
+- [x] **S26** Mutations, each caught (tests that failed):
+  - a result's text parsed as HTML (3);
+  - links and bold dropped inside a list item (2);
+  - an unclosed `**` made bold (2);
+  - one bullet line on its own made a list (3);
+  - the waveform level taken from the plain average (1);
+  - the key hint left up while thinking (1);
+  - the pill's pinned header made see-through (1);
+  - dark `--surface-solid` made see-through (1).
+- [x] **S27** The icon: `scripts/make-icon.cjs` writes `build/icon.ico` (7 sizes, 16–256). An
+      unpacked electron-builder build (to a scratch folder) gave `Voice Agent.exe` the new icon,
+      read back from the exe.
+- [x] **S28** `pill-render-recon` and `pill-dismiss-all-recon` on the new build (2026-12-04,
+      run once Sejal said to go ahead; both move the real mouse and click):
+  - real clicks reached main as `action(job-review, review)`, `mute(true)` and `expand(true)`,
+    and the pill never took focus;
+  - "Dismiss all" was visible and clickable with the list at its top and scrolled to its
+    bottom, and pressing it sent `dismiss-all`;
+  - the pinned header stayed opaque over scrolled rows (screenshot).
+  - The screenshot showed one more fault, now fixed and re-run: the list still had Windows'
+    wide grey scrollbar. It now has the slim themed one Settings uses.
+  - The collapsed label read "…· 2…" there because that recon fixes the window's size;
+    `pill-label-recon` (S24) covers the real sizing.
+
 ### The clean-machine sitting: H1, H2, H-B7-1, H-B7-3 (Sejal, one sitting; report in chat)
 
 **Setup: a second Windows user on this PC** (Sejal's decision, 2026-11-20). Windows Sandbox and
@@ -579,6 +628,19 @@ What to expect:
       (not `npm run dev`), change a setting, press **Save and restart**, and see the app come back
       with the new setting in effect. No leftover window or second copy should remain.
   - *Sejal, 2026-11-20: passed.*
+
+### B7b (look and feel): human-only
+
+- [ ] **H-B7b** The new look, live. Run the dev app (`npm run dev`) and use it once in Windows
+      **light** mode and once in **dark** mode (Settings → Personalisation → Colours). Check:
+  - the bar pops in when the hotkey opens it, and reads well in both modes;
+  - speak one instruction: the waveform **moves with your voice** and goes flat when you stop;
+  - "thinking…" shows the bouncing dots;
+  - ask for a summary of something with several points: the bullets read as a list;
+  - one `dangerous` action (a Slack send, say) up to the confirm, then Cancel: **the confirm
+    dialog's text is unchanged**;
+  - the pill (put a job in the background) and Settings look right in both modes;
+  - with Windows' "Animation effects" off, nothing bounces or pops.
 
 ### Release
 

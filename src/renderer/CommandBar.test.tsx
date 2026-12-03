@@ -198,7 +198,7 @@ describe("the flows that read and write the box still work", () => {
     expect(host.querySelector(".command-question")?.textContent).toBe("Which channel is the bugs channel?");
     // A half-typed instruction must not become the answer.
     expect(box().value).toBe("");
-    expect(box().placeholder).toContain("Type your answer");
+    expect(box().placeholder).toContain("type your answer");
 
     const before = bridge.sent.length;
     enter("#bugs");
@@ -227,7 +227,7 @@ describe("the flows that read and write the box still work", () => {
     bridge.fire("ask", null);
     expect(host.querySelector(".command-question")).toBeNull();
     expect(box().value).toBe("");
-    expect(box().placeholder).toContain("Speak, or type");
+    expect(box().placeholder).toContain("ask me anything");
   });
 
   it("RESET (the bar was hidden) clears the box", () => {
@@ -245,7 +245,7 @@ describe("the flows that read and write the box still work", () => {
   it("DICTATION DISPLAY: what was heard is shown in its own line, in full, and the box stays empty", () => {
     const heard = "create an issue on github for body format and send these notes to fun channel";
     bridge.fire("voiceState", "idle", heard);
-    expect(host.querySelector(".voice-heard")?.textContent).toBe(`Heard: “${heard}”`);
+    expect(host.querySelector(".voice-heard")?.textContent).toBe(`heard: “${heard}”`);
     expect(box().value).toBe("");
   });
 
@@ -301,5 +301,31 @@ describe("the settings gear", () => {
     act(() => (gear as HTMLButtonElement).click());
     expect(bridge.sent).toEqual(["typing", "openSettings"]);
     expect(box().value).toBe("half-typed");
+  });
+});
+
+// B7b. The keys moved out of the placeholder (where they wrapped onto a second line) into a hint
+// line under the box. It must say the right keys for what the box is for, and get out of the way
+// of anything the bar has to show below the box.
+describe("the key hint (B7b)", () => {
+  const hint = (): string | null => host.querySelector(".bar-hint")?.textContent ?? null;
+
+  it("says how to run and cancel when the bar opens empty", () => {
+    expect(hint()).toBe("enter to run · esc to cancel");
+  });
+
+  it("says how to ANSWER while a question is up", () => {
+    bridge.fire("ask", "Which channel?");
+    expect(hint()).toBe("enter to answer · esc to cancel");
+  });
+
+  it.each([
+    ["listening", () => bridge.fire("voiceState", "recording")],
+    ["thinking", () => bridge.fire("thinking", true)],
+    ["a narration", () => bridge.fire("status", "Opening the reply box…")],
+    ["a result", () => bridge.fire("echo", "Sent.")],
+  ])("is gone while the bar shows %s", (_label, show) => {
+    act(() => show());
+    expect(hint()).toBeNull();
   });
 });

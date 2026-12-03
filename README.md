@@ -238,7 +238,7 @@ answer:" so it's clear what it belongs to. Before M25 the short answer in betwee
 say there was nothing more to read.
 
 **Escape means never mind, for a running instruction too (M25).** Press Escape while the bar
-says "Thinking…" and the instruction is cancelled — nothing runs, nothing comes back to the bar,
+says "thinking…" and the instruction is cancelled — nothing runs, nothing comes back to the bar,
 nothing is said. If it had already started doing something, it moves to the status pill instead,
 where it finishes quietly and can still be cancelled. Escape while your spoken instruction is
 still being transcribed throws it away.
@@ -679,6 +679,18 @@ decide whether to speak or type after the bar is up.
 | Wait **90 s** | Mic released, audio kept — **Enter** still runs it, however long you leave it |
 
 **Workflow:** select text → **Ctrl+C** → **Ctrl+Shift+Space** → speak or type.
+
+**How it looks (M35, B7b).**
+- Every window (the bar, the status pill, Settings and the pointer's label) shares one rounded,
+  blue-accented look, and follows Windows' light or dark mode.
+- While it listens, a live waveform moves with your voice; while it works, three dots bounce.
+- Answers with several points show as a list, with **bold** where the answer has it. Links the
+  app hands back stay clickable inside the list.
+- The bar pops in when it opens. With Windows' "Animation effects" off, nothing animates.
+- The font is Nunito, bundled with the app (SIL Open Font License). Nothing is downloaded to
+  draw it.
+- The app has its own icon (`build/icon.svg`; `npx electron scripts/make-icon.cjs` rebuilds the
+  `.ico`).
 
 Global shortcuts are first-come-first-served across the whole OS (`Ctrl+Alt+Space` is claimed by
 the Microsoft IME on some installs), so the app takes the first free combo from
@@ -1600,7 +1612,7 @@ it in the miss backlog as a missing capability. Both wrong, and invisible. The b
 and truncation is its own outcome (`{ kind: "incomplete" }`) that surfaces the real reason and
 stays out of the build-next backlog.
 
-While the planner works, the bar shows **Thinking…** — a 6–13 s wait that shows work reads
+While the planner works, the bar shows **thinking…** with three bouncing dots — a 6–13 s wait that shows work reads
 very differently from one that looks frozen. It makes nothing faster; it makes the time legible.
 
 **Baseline latency is the model, not the app.** Measured end-to-end: `chooseTool` 3.4–8.8 s,

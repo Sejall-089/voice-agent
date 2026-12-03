@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- The Voice Agent mark (M35, B7b): a friendly speech bubble with a face, in the app's bubble
+       blue. scripts/make-icon.cjs renders this into build/icon.ico for the installer and exe. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b9bff"/>
+      <stop offset="1" stop-color="#1b5fe6"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="60" fill="url(#bg)"/>
+  <path d="M128 52c-46 0-82 30-82 68 0 21 11 40 29 52l-7 30 32-17c9 2 18 3 28 3 46 0 82-30 82-68s-36-68-82-68Z" fill="#ffffff"/>
+  <circle cx="102" cy="116" r="11" fill="#1b5fe6"/>
+  <circle cx="154" cy="116" r="11" fill="#1b5fe6"/>
+  <path d="M106 146c12 11 32 11 44 0" stroke="#1b5fe6" stroke-width="9" stroke-linecap="round" fill="none"/>
+</svg>

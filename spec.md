@@ -186,6 +186,9 @@ for the decisions and the build order. In scope, and nothing else:
 - **Local data and logs**: a file log, an export with secrets redacted, and "delete all my data".
 - **A `--smoke-test` mode**, an NSIS installer, and a first-run download of the speech models and
   the Piper runtime, each checked against a pinned SHA-256.
+- **A look-and-feel pass (B7b, asked for 2026-12-04)** over the windows that already exist: one
+  shared theme that follows light and dark, a bundled font, a voice waveform, lists and bold in
+  results, and an app icon. No window added, and none changes size or behaviour.
 - **Still out** for the beta: code signing, auto-update, a Calendar connect button (Calendar stays
   run-from-source only), Mac/Linux, telemetry, accounts.
 
@@ -6550,8 +6553,8 @@ Post-v0:
 
       **Build order** (one commit each, each held for the author's diff approval, no push):
       B1 hygiene → B2 settings and config (Plan Mode first) → B3 Chrome helper → B5 data and
-      logs → B6 smoke test → B7 installer and first-run download → B8 CI → B9 docs → B10 demo
-      script. Then Phase C (scripted, results in the checklist) and Phase D (the author's).
+      logs → B6 smoke test → B7 installer and first-run download → B7b look and feel (added
+      2026-12-04) → B8 CI → B9 docs → B10 demo script. Then Phase C (scripted, results in the checklist) and Phase D (the author's).
 
       **B1 — repo hygiene.**
       - Fixtures made generic: Notepad tab names and two Claude chat titles in
@@ -7146,6 +7149,60 @@ Post-v0:
       - **Human:** H-B7-1 (the real download on the author's network), H-B7-2 (the VC++
         message on a clean machine), H-B7-3 (hear ljspeech once).
       - **The final build** is a full `npm run release` with the app closed.
+
+      **B7b — look and feel** (asked for and plan approved 2026-12-04, after a comparison with
+      HeyClicky; inserted before B8). A playful restyle of the windows that already exist. It is
+      not a feature: no window is added, and no window's size, position, focus, always-on-top or
+      show/hide behaviour changes, so what M16–M25 measured about windows still holds. No IPC,
+      preload, planner, tool or core wording changes.
+      - **One theme for every window** (`src/renderer/theme.css`): colour, radius, shadow, font and
+        easing tokens, light and dark from `prefers-color-scheme`. Before this each window had
+        its own palette and the bar was dark-only. Each page's own stylesheet turns its
+        animations off under `prefers-reduced-motion`.
+      - **The font is bundled:** `@fontsource-variable/nunito` 5.3.0 (SIL OFL 1.1), a runtime
+        dependency so `third-party-licenses.mjs` lists it. Nothing is fetched (`font-src 'self'`).
+        It loads after the first paint and is wider than the Segoe UI fallback. So the **pill
+        measures its labels again on every font load** (`pill/main.ts`), and the pointer's label
+        is placed again once fonts are ready (`overlay/marker.ts`); otherwise a label measured in
+        the fallback would be cut once Nunito arrived.
+      - **Playful wording only where nothing is at stake:** the bar's own placeholder, key hint
+        and state labels ("listening…", "thinking…", "writing down what you said…", "heard:").
+        Narration, questions, results, errors, confirm dialogs, pill labels and every word in
+        Settings keep their wording. The keys moved from the placeholder (where they wrapped onto
+        a second line) to a hint line under the box, shown only while nothing else is below it.
+      - **Voice waveform:** `MicRecorder.level()` reads the level of the frames it already
+        receives (`audio/level.ts`: RMS, never the plain average, which is ~0 for speech), and
+        `Waveform.tsx` draws 24 bars from it. It never opens the microphone itself. Thinking and
+        transcribing show three bouncing dots. A decorative "buddy" bubble beside the box takes
+        the state's colour.
+      - **The bar pops in** (`popIn`, transform only, on `commandbar:show`). Never opacity: that
+        message arrives just after the window is shown, and a frame drawn before it must not
+        flash.
+      - **Formatted results** (`core/resultFormat.ts`, data not markup): two or more `-`/`•`/`*`
+        lines become a list, two or more `1.`/`1)` lines a numbered list (numbers kept), and
+        `**text**` becomes bold only when closed. One such line alone stays text. A result with
+        none of these is one text block, exactly as before. The spoken line is untouched.
+      - **App icon:** `build/icon.svg` → `build/icon.ico` by `scripts/make-icon.cjs` (Electron
+        draws it; no new dependency). electron-builder picks it up from `buildResources`.
+      - The pill keeps every size (main sizes its window from what the page measures) and has no
+        drop shadow, because its window is exactly its size and would clip one.
+      - **Tests: 40 new** (formatting, the rendered lists, levels, the key hint, opaque
+        `--surface-solid`). The pill header test was re-justified, not just re-run: it asserted
+        the old literal colour, and now asserts the header takes `--surface-solid` and that this
+        token is opaque in both themes. `npm test`: 3992 passed, 96 skipped.
+      - **Mutations, all caught:** HTML parsing (3), lost links in list items (2), unclosed bold
+        (2), a one-line list (3), the average instead of RMS (1), the hint while thinking (1), a
+        see-through pill header (1), a see-through `--surface-solid` (1).
+      - **Real-thing checks:** `look-recon` (new) 21/21 in light and dark, with all 20 screenshots
+        looked at; the first pass found four faults, all fixed. `csp-recon` 19/19,
+        `pill-label-recon` with no label cut, and `bar-wrap-recon` unchanged. The packaged exe
+        carries the icon. `pill-render-recon` and `pill-dismiss-all-recon` pass with real clicks;
+        their screenshot found the pill list's default grey scrollbar, now themed.
+      - **Human:** H-B7b (light and dark, the waveform with a real voice, the confirm dialog
+        unchanged).
+      - **Left for after the release** (they need §2 changed): a top-centre island in place of
+        the bar, a buddy that follows the cursor, captions, a chat window
+        (`docs/post-release-ideas.md`).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

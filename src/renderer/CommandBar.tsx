@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MicRecorder } from "./audio/recorder.ts";
 import { SpeechPlayer } from "./audio/player.ts";
 import { ChimePlayer } from "./audio/chime.ts";
 import chimeUrl from "./assets/needs-you.wav";
 import { ResultText } from "./ResultText.tsx";
+import { Waveform } from "./Waveform.tsx";
+import { Dots, GearIcon, StopIcon } from "./icons.tsx";
 
 type VoiceState = "idle" | "recording" | "stopped" | "transcribing";
 
@@ -20,6 +22,7 @@ export function CommandBar(): JSX.Element {
   // Enter submits whatever is there, an empty line included. Main owns when it ends.
   const [question, setQuestion] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   // One recorder for the window's lifetime — the mic is opened and released per recording.
   // useRef(null) + lazy init, not useRef(new MicRecorder()): the latter constructs a
   // throwaway recorder on every single render.
@@ -32,6 +35,8 @@ export function CommandBar(): JSX.Element {
   // not share the speech player's.
   const chimeRef = useRef<ChimePlayer | null>(null);
   const chime = (chimeRef.current ??= new ChimePlayer(chimeUrl));
+  // What the waveform reads. Stable for the window's lifetime, like the recorder it reads.
+  const readLevel = useCallback(() => recorder.level(), [recorder]);
   // One "I started typing" signal per bar opening, not one per keystroke.
   const typedRef = useRef(false);
   // Read inside IPC callbacks, which close over the first render's state otherwise.
@@ -52,6 +57,7 @@ export function CommandBar(): JSX.Element {
       setStatus(null);
       setQuestion(null);
       typedRef.current = false;
+      popIn(barRef.current);
       focusInput();
     });
     const offAsk = window.api.onAsk((value) => {
@@ -221,7 +227,7 @@ export function CommandBar(): JSX.Element {
   };
 
   return (
-    <div className="command-bar">
+    <div className="command-bar" ref={barRef}>
       {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
       <button
         type="button"
@@ -230,38 +236,46 @@ export function CommandBar(): JSX.Element {
         title="Settings"
         onClick={() => window.api.openSettings()}
       >
-        ⚙
+        <GearIcon />
       </button>
       {/* What the app is waiting to be told. Above the input, because the input is its answer. */}
       {question !== null && <div className="command-question">{question}</div>}
-      <textarea
-        ref={inputRef}
-        className="command-input"
-        rows={1}
-        placeholder={
-          question !== null
-            ? "Type your answer…  (Enter to answer · Esc to cancel)"
-            : "Speak, or type…  (Enter to run · Esc to cancel)"
-        }
-        value={text}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        autoFocus
-      />
+      <div className="command-row">
+        {/* B7b: the app's face. Decorative; its colour and motion follow what the bar is doing. */}
+        <span className={`buddy buddy-${mood(voice, thinking && question === null)}`} aria-hidden="true" />
+        <textarea
+          ref={inputRef}
+          className="command-input"
+          rows={1}
+          placeholder={question !== null ? "type your answer…" : "ask me anything, or just talk…"}
+          value={text}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          autoFocus
+        />
+      </div>
+
+      {/* B7b: the keys, under the box rather than in its placeholder (where they wrapped onto a
+          second line). Only while nothing else is shown below the box. */}
+      {voice === "idle" && !thinking && status === null && echo === null && heard === null && (
+        <div className="bar-hint">
+          {question !== null ? "enter to answer · esc to cancel" : "enter to run · esc to cancel"}
+        </div>
+      )}
 
       {/* The "it is listening right now" cue, and what to do about it. */}
       {voice === "recording" && (
         <div className="voice-indicator recording">
-          <span className="voice-dot" />
-          Listening…{" "}
-          <span className="voice-hint">Enter to run · type to cancel · Esc to close</span>
+          <Waveform read={readLevel} />
+          listening…{" "}
+          <span className="voice-hint">enter to run · type to cancel · esc to close</span>
         </div>
       )}
       {voice === "stopped" && (
         <div className="voice-indicator stopped">
-          <span className="voice-dot" />
-          Stopped at 90s.{" "}
-          <span className="voice-hint">Enter to run what you said · Esc to discard</span>
+          <StopIcon />
+          stopped at 90 seconds.{" "}
+          <span className="voice-hint">enter to run what you said · esc to discard</span>
         </div>
       )}
       {/* The planner is working. 6-13s of it is the model, and an empty bar during that
@@ -269,8 +283,8 @@ export function CommandBar(): JSX.Element {
       {/* ...but not while it is waiting on a question: then it is the USER it is waiting for. */}
       {thinking && question === null && (
         <div className="voice-indicator thinking">
-          <span className="voice-dot" />
-          Thinking…
+          <Dots />
+          thinking…
         </div>
       )}
       {/* What the app is about to do inside another app, said before it does it. There is no
@@ -278,12 +292,12 @@ export function CommandBar(): JSX.Element {
       {status !== null && <div className="command-status">{status}</div>}
       {voice === "transcribing" && (
         <div className="voice-indicator transcribing">
-          <span className="voice-dot" />
-          Transcribing…
+          <Dots />
+          writing down what you said…
         </div>
       )}
 
-      {heard !== null && <div className="voice-heard">Heard: “{heard}”</div>}
+      {heard !== null && <div className="voice-heard">heard: “{heard}”</div>}
       {/* The result. Plain text, except that the issue links this app itself hands back are
           drawn as links — see ResultText for which, and for what a click does. */}
       {echo !== null && (
@@ -293,6 +307,24 @@ export function CommandBar(): JSX.Element {
       )}
     </div>
   );
+}
+
+// What the buddy looks like: listening, working (thinking or transcribing) or at rest.
+function mood(voice: VoiceState, thinking: boolean): "listening" | "working" | "idle" {
+  if (voice === "recording") return "listening";
+  if (thinking || voice === "transcribing") return "working";
+  return "idle";
+}
+
+// The bar's entrance (B7b): a short pop each time it opens for a new instruction. Restarting a CSS
+// animation needs the class off, a layout read, and the class back on. Transform only, never
+// opacity: the message that triggers it arrives just after the window is shown, and a frame drawn
+// before it must not flash from invisible to visible.
+function popIn(bar: HTMLDivElement | null): void {
+  if (bar === null) return;
+  bar.classList.remove("pop");
+  void bar.offsetWidth;
+  bar.classList.add("pop");
 }
 
 // An instruction is one line. Any run of line breaks becomes a single space, so two pasted

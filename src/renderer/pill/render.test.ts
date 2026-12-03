@@ -173,10 +173,22 @@ describe("renderPill", () => {
       expect(style.position).toBe("sticky");
       expect(style.top).toBe("-8px");
       // Opaque: rows scrolling under it showed through at --surface's 0.96 (recon screenshot).
-      expect(style.backgroundColor).toBe("rgb(24, 24, 27)");
+      // B7b moved the colour into theme.css, so this is now two facts: the header takes
+      // --surface-solid (not the see-through --surface), and --surface-solid is opaque in both
+      // light and dark (next test). jsdom does not resolve var(), so the rule itself is read.
+      const rule = /\n\s*\.header \{([^}]*)\}/.exec(sheet.textContent)?.[1] ?? "";
+      expect(rule).toMatch(/\bbackground: var\(--surface-solid\);/);
     } finally {
       sheet.remove();
     }
+  });
+
+  it("--surface-solid, the pinned header's colour, is opaque in light AND dark (theme.css)", () => {
+    const theme = readFileSync("src/renderer/theme.css", "utf8");
+    const values = [...theme.matchAll(/--surface-solid:\s*([^;]+);/g)].map((match) => match[1]?.trim());
+    // One for light, one for dark. A colour with no alpha channel at all.
+    expect(values).toHaveLength(2);
+    for (const value of values) expect(value).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
   it("shows a notice when there is one, and nothing when there is not", () => {

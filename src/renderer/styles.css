@@ -1,6 +1,5 @@
-:root {
-  color-scheme: dark;
-}
+/* The command bar. Colours, shapes and type come from theme.css (M35, B7b), which follows Windows'
+   light or dark mode. */
 
 html,
 body {
@@ -8,7 +7,7 @@ body {
   padding: 0;
   background: transparent;
   overflow: hidden;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
 }
 
 #root {
@@ -25,45 +24,125 @@ body {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background: rgba(28, 28, 32, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
-  padding: 14px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
   -webkit-app-region: drag;
   position: relative;
+}
+
+/* B7b: the entrance, restarted by CommandBar's popIn() each time the bar opens. */
+.command-bar.pop {
+  animation: bar-pop 260ms var(--ease-pop);
+}
+
+@keyframes bar-pop {
+  from {
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
 }
 
 /* M35: the gear in the bar's top-right corner, which opens Settings. Clickable inside a draggable
    bar only because it opts out of the drag region. */
 .settings-gear {
   position: absolute;
-  top: 6px;
-  right: 8px;
-  padding: 2px 6px;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: 0;
+  border-radius: var(--radius-pill);
   background: none;
-  color: rgba(255, 255, 255, 0.45);
-  font-size: 15px;
-  line-height: 1;
+  color: var(--faint);
   cursor: pointer;
+  transition:
+    color 150ms ease,
+    background 150ms ease,
+    transform 300ms var(--ease-pop);
   -webkit-app-region: no-drag;
 }
 
 .settings-gear:hover,
 .settings-gear:focus-visible {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--accent);
+  background: var(--accent-soft);
+  transform: rotate(45deg);
+  outline: none;
+}
+
+/* The buddy and the text box, side by side. */
+.command-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-right: 32px;
+}
+
+/* B7b: the app's face, a soft blue bubble. Its colour and motion follow what the bar is doing. */
+.buddy {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 14%, transparent 15%),
+    radial-gradient(circle at 50% 55%, var(--accent) 0 58%, var(--accent-strong) 100%);
+  box-shadow: 0 3px 10px var(--accent-soft);
+  transition: filter 200ms ease;
+}
+
+.buddy-listening {
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 14%, transparent 15%),
+    radial-gradient(circle at 50% 55%, var(--listening) 0 58%, var(--listening) 100%);
+  animation: buddy-breathe 1.1s ease-in-out infinite;
+}
+
+.buddy-working {
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 14%, transparent 15%),
+    radial-gradient(circle at 50% 55%, var(--thinking) 0 58%, var(--thinking) 100%);
+  animation: buddy-bob 0.9s ease-in-out infinite;
+}
+
+@keyframes buddy-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes buddy-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 .command-input {
-  padding-right: 28px;
+  flex: 1 1 auto;
+  min-width: 0;
   width: 100%;
   box-sizing: border-box;
   background: transparent;
   border: none;
   outline: none;
-  color: #f4f4f6;
+  color: var(--ink);
   font-size: 20px;
+  font-weight: 600;
   line-height: 1.4;
   -webkit-app-region: no-drag;
   /* A textarea, so a long instruction wraps instead of scrolling sideways out of view. It
@@ -82,7 +161,17 @@ body {
 }
 
 .command-input::placeholder {
-  color: rgba(244, 244, 246, 0.4);
+  color: var(--faint);
+  font-weight: 500;
+}
+
+/* B7b: the keys, under the box (CommandBar). Lined up with the text, past the buddy. */
+.bar-hint {
+  margin: 6px 0 0 38px;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 600;
+  -webkit-app-region: no-drag;
 }
 
 /* The recording cue. Deliberately loud: a toggle you forget you left on is the failure
@@ -90,60 +179,99 @@ body {
 .voice-indicator {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.01em;
+  -webkit-app-region: no-drag;
 }
 
 .voice-indicator.recording {
-  color: #ff6b6b;
+  color: var(--listening);
+  background: color-mix(in srgb, var(--listening) 12%, transparent);
 }
 
 .voice-indicator.stopped {
-  color: #9ad0ff;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .voice-indicator.thinking {
-  color: #b9a3ff;
+  color: var(--thinking);
+  background: color-mix(in srgb, var(--thinking) 12%, transparent);
 }
 
 .voice-indicator.transcribing {
-  color: #ffd479;
-}
-
-.voice-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: voice-pulse 1.1s ease-in-out infinite;
+  color: var(--transcribing);
+  background: color-mix(in srgb, var(--transcribing) 14%, transparent);
 }
 
 .voice-hint {
-  color: rgba(244, 244, 246, 0.45);
-  font-weight: 400;
+  color: var(--muted);
+  font-weight: 500;
   font-size: 13px;
 }
 
-@keyframes voice-pulse {
+/* B7b: the live waveform while listening (Waveform.tsx). Each bar is scaled from its full height
+   by the level the recorder measured. */
+.waveform {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+}
+
+.waveform-bar {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: center;
+  transition: transform 90ms linear;
+}
+
+/* B7b: three dots that bounce in turn, for thinking and transcribing. */
+.dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot-bounce 1s ease-in-out infinite;
+}
+
+.dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes dot-bounce {
   0%,
+  60%,
   100% {
-    opacity: 1;
-    transform: scale(1);
+    transform: translateY(0);
+    opacity: 0.45;
   }
-  50% {
-    opacity: 0.35;
-    transform: scale(0.75);
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
   }
 }
 
 .voice-heard {
   margin-top: 10px;
-  color: rgba(244, 244, 246, 0.6);
+  color: var(--muted);
   font-size: 14px;
   font-style: italic;
   word-break: break-word;
@@ -154,34 +282,70 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  color: #9ad0ff;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--ink);
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
   overflow-y: auto;
   -webkit-app-region: no-drag;
+  animation: echo-in 220ms var(--ease-out);
+}
+
+@keyframes echo-in {
+  from {
+    transform: translateY(4px);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* B7b: lists and bold in a result (core/resultFormat.ts, drawn by ResultText). The list sits in
+   pre-wrap text, so its own whitespace is reset. */
+.result-list {
+  margin: 4px 0;
+  padding-left: 22px;
+  white-space: normal;
+}
+
+.result-list li {
+  margin: 3px 0;
+  white-space: pre-wrap;
+}
+
+.result-list li::marker {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.result-bold {
+  font-weight: 800;
 }
 
 /* A link in a result (M21): an issue URL this app handed back. Underlined so it reads as a link
    in a block of otherwise plain text, and with a visible focus ring — it can be reached with
    Tab and opened with Enter. */
 .result-link {
-  color: #c9e6ff;
+  color: var(--link);
   text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
   border-radius: 3px;
   -webkit-app-region: no-drag;
 }
 
 .result-link:hover {
-  color: #ffffff;
+  color: var(--accent-strong);
 }
 
 .result-link:focus-visible {
-  outline: 2px solid #9ad0ff;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -190,16 +354,20 @@ body {
 }
 
 .command-echo::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--line);
   border-radius: 4px;
 }
 
 /* A question the app is waiting on (askUser). Sits above the input it is answered in, and is
    the brightest text in the bar: nothing else moves until it is answered. */
 .command-question {
-  margin-bottom: 10px;
-  color: #ffe9a8;
+  margin: 0 32px 12px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--amber-bg);
+  color: var(--question);
   font-size: 15px;
+  font-weight: 700;
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
@@ -210,10 +378,27 @@ body {
    Deliberately quieter than .command-echo — it is a heads-up, not the answer. */
 .command-status {
   margin-top: 10px;
-  color: #cbb8f0;
+  color: var(--narration);
   font-size: 13px;
+  font-weight: 600;
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
   -webkit-app-region: no-drag;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .command-bar.pop,
+  .buddy,
+  .dots span,
+  .command-echo,
+  .settings-gear {
+    animation: none;
+    transition: none;
+  }
+
+  .settings-gear:hover,
+  .settings-gear:focus-visible {
+    transform: none;
+  }
 }

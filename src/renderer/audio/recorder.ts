@@ -1,4 +1,5 @@
 import { downsampleTo16k, encodeWav, TARGET_SAMPLE_RATE } from "./wav.ts";
+import { levelOf } from "./level.ts";
 
 // Microphone capture, renderer-side (M7). The command-bar window already exists and has
 // Web Audio, so raw PCM is available with no ffmpeg and no native audio module — we take
@@ -20,9 +21,15 @@ export class MicRecorder {
   private processor: ScriptProcessorNode | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
   private chunks: Float32Array[] = [];
+  private lastLevel = 0;
 
   isRecording(): boolean {
     return this.stream !== null;
+  }
+
+  // How loud the latest frame was, 0..1, for the waveform (B7b). 0 when nothing is recording.
+  level(): number {
+    return this.stream === null ? 0 : this.lastLevel;
   }
 
   async start(): Promise<void> {
@@ -40,7 +47,9 @@ export class MicRecorder {
 
     this.processor.onaudioprocess = (event): void => {
       // The event buffer is reused by the browser — copy, don't retain.
-      this.chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+      const frame = new Float32Array(event.inputBuffer.getChannelData(0));
+      this.chunks.push(frame);
+      this.lastLevel = levelOf(frame);
     };
 
     this.source.connect(this.processor);
@@ -86,6 +95,7 @@ export class MicRecorder {
       this.context = null;
     }
     this.chunks = [];
+    this.lastLevel = 0;
   }
 }
 

@@ -1,0 +1,102 @@
+/* The shared look (M35, B7b): one set of colours, shapes, type and motion for every window the
+   app draws: the command bar, the status pill, the settings window and the pointer's label.
+
+   Before B7b each window carried its own palette, so the four never read as one app. Each page
+   now imports this file first and builds on these tokens.
+
+   Light and dark follow Windows (`prefers-color-scheme`). Motion follows Windows' "Animation
+   effects": every stylesheet that animates turns its animations off under
+   `prefers-reduced-motion: reduce`.
+
+   The font is Nunito (SIL OFL 1.1), bundled from @fontsource-variable/nunito, so nothing is
+   fetched at run time (the renderer CSP allows `font-src 'self'` only). Segoe UI is the
+   fallback while it loads. */
+
+@import "@fontsource-variable/nunito/wght.css";
+
+:root {
+  color-scheme: light dark;
+
+  --font: "Nunito Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+  /* The bubble blue: the app's one accent. */
+  --accent: #2f7bff;
+  --accent-strong: #1b5fe6;
+  --accent-soft: rgba(47, 123, 255, 0.13);
+  --on-accent: #ffffff;
+
+  /* Floating surfaces (bar, pill) are slightly see-through; --surface-solid is for anything
+     that must hide what scrolls under it. */
+  --surface: rgba(255, 255, 255, 0.95);
+  --surface-solid: #ffffff;
+  --surface-raised: #f2f5fb;
+  --ink: #171a21;
+  --muted: #5a6172;
+  --faint: #8b91a1;
+  --line: rgba(23, 38, 77, 0.11);
+  --shadow: 0 20px 50px rgba(23, 45, 100, 0.22), 0 2px 8px rgba(23, 45, 100, 0.1);
+  --shadow-small: 0 6px 18px rgba(23, 45, 100, 0.18);
+
+  /* What the bar is doing. */
+  --listening: #ff4d6d;
+  --thinking: #7c5cff;
+  --transcribing: #e58a00;
+  /* A question the app is waiting on, and narration of what it is about to do. */
+  --question: #a85b00;
+  --narration: #6247c7;
+  --link: #1b5fe6;
+
+  /* Job states (the pill). */
+  --running: #2f7bff;
+  --amber: #e58a00;
+  --amber-bg: #fff3dd;
+  --failed: #e5484d;
+  --failed-ink: #c22f35;
+  --done: #23a55a;
+  --ok: #1a7f37;
+  --error: #c22f35;
+
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 9px;
+  --radius-pill: 999px;
+
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #5b9bff;
+    --accent-strong: #7fb1ff;
+    --accent-soft: rgba(91, 155, 255, 0.18);
+    --on-accent: #0b1220;
+
+    --surface: rgba(30, 32, 40, 0.95);
+    --surface-solid: #1e2028;
+    --surface-raised: #2e323f;
+    --ink: #f2f3f7;
+    --muted: #a6abba;
+    --faint: #7c8293;
+    --line: rgba(255, 255, 255, 0.1);
+    --shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shadow-small: 0 6px 18px rgba(0, 0, 0, 0.45);
+
+    --listening: #ff6b85;
+    --thinking: #a993ff;
+    --transcribing: #ffc85c;
+    --question: #ffd98a;
+    --narration: #cbbcff;
+    --link: #8fbcff;
+
+    --running: #5b9bff;
+    --amber: #f5a524;
+    --amber-bg: #4a3200;
+    --failed: #ff6369;
+    --failed-ink: #ffa3a6;
+    --done: #3dd68c;
+    --ok: #6fdc8c;
+    --error: #ff8a80;
+  }
+}

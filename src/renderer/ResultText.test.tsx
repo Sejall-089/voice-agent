@@ -143,3 +143,45 @@ describe("using a link", () => {
     expect(openResultLink).not.toHaveBeenCalled();
   });
 });
+
+// B7b: lists and bold, drawn from data (core/resultFormat.ts), never from markup.
+describe("lists and bold", () => {
+  it("draws two or more '- ' lines as a bulleted list, with the text before it kept", () => {
+    show("Here is what changed:\n- the bar is rounder\n- it follows dark mode");
+
+    const items = [...host.querySelectorAll("ul.result-list > li")].map((li) => li.textContent);
+    expect(items).toEqual(["the bar is rounder", "it follows dark mode"]);
+    expect(host.textContent).toBe("Here is what changed:the bar is rounderit follows dark mode");
+  });
+
+  it("keeps a numbered list's own numbers", () => {
+    show("3. third\n4. fourth");
+    const items = [...host.querySelectorAll("ol.result-list > li")];
+    expect(items.map((li) => li.getAttribute("value"))).toEqual(["3", "4"]);
+    expect(items.map((li) => li.textContent)).toEqual(["third", "fourth"]);
+  });
+
+  it("draws **text** in bold, as a <strong>, and leaves an unclosed ** as written", () => {
+    show("this is **important** and this is **not closed");
+    expect([...host.querySelectorAll("strong")].map((b) => b.textContent)).toEqual(["important"]);
+    expect(host.textContent).toBe("this is important and this is **not closed");
+  });
+
+  it("still links an allowed URL inside a list item, and the click still goes to main", () => {
+    show(`Open issues:\n- login is broken ${GITHUB}\n- **slow** search ${LINEAR}`);
+    const links = [...host.querySelectorAll("li a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([GITHUB, LINEAR]);
+
+    act(() => {
+      links[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    expect(openResultLink.mock.calls).toEqual([[LINEAR]]);
+  });
+
+  it("draws markup inside a list item or bold run as text, never as elements", () => {
+    show("- <img src=x onerror=alert(1)>\n- **<b>bold</b>**");
+    expect(host.querySelector("img")).toBeNull();
+    expect(host.querySelector("b")).toBeNull();
+    expect(host.querySelector("strong")?.textContent).toBe("<b>bold</b>");
+  });
+});

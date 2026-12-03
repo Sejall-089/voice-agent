@@ -24,7 +24,6 @@ priority.
    the C7a `.env` listing, 2026-11-20.
 5. **Code signing and auto-update.** Both were deferred for the beta. Signing removes the
    SmartScreen warning. The downloaded whisper-cli and Piper are unsigned too.
-   - **An app icon:** the beta uses Electron's default.
    - **electron-builder 26**, pinned in B7 at 25.1.8, a long-settled release for Electron 33.
      npm warns that its build-time tree pulls in old `tar@6` / `glob@10`, which never ship in the
      app. On a new build machine it also needs the one-time `winCodeSign` extraction
@@ -101,6 +100,9 @@ priority.
      user's own Chrome, Edge, Brave or Arc. The agent's Chrome here drives Gmail and Notion only.
    - **Suggested next steps.** HeyClicky shows next-step buttons after an answer and a few
      suggestions each morning. Needs §2 (new UI, and possibly scheduling).
-   - **Interface polish.** Dark and light following the system everywhere (today only the
-     settings window has dark CSS), the interface in more than English (HeyClicky: 18
-     languages), and clearer listening / thinking / speaking states.
+   - **Interface in more than English** (HeyClicky: 18 languages). Light and dark everywhere,
+     a waveform and clearer states shipped in M35 B7b.
+   - **HeyClicky's interaction design**, left out of B7b because each needs §2 changed (new
+     window behaviour), and the focus and z-order recons re-run:
+     - a small "island" anchored at the top centre of the screen in place of the floating bar;
+     - a buddy bubble that follows the cursor and points as it talks.

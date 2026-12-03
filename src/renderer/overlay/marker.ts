@@ -6,6 +6,8 @@
 // same-document navigation, Chromium never reloads, and this would never re-run. See
 // overlay.html and tests/overlayParams.test.ts.
 
+import "../theme.css";
+
 const params = new URLSearchParams(location.search);
 const x = Number(params.get("x"));
 const y = Number(params.get("y"));
@@ -47,4 +49,7 @@ if ([x, y, w, h].every(Number.isFinite) && marker !== null && chip !== null) {
   // does what the marker is for is worse than no hint. The marker dismisses itself instead, and
   // until then it is click-through and harmless.
   place(chip, 8);
+  // B7b: placed again once the bundled font (theme.css) has loaded. It is wider than the
+  // fallback the first placement measured, and could otherwise run off the screen's edge.
+  void document.fonts.ready.then(() => place(chip, 8));
 }

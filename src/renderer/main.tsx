@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { CommandBar } from "./CommandBar.tsx";
+import "./theme.css";
 import "./styles.css";
 
 const container = document.getElementById("root");

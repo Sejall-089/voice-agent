@@ -1,0 +1,327 @@
+// How the app LOOKS (M35, B7b): every window the app draws, in each state that matters, in Windows'
+// light and dark mode, saved as screenshots for a person to look at.
+//
+//   npm run build
+//   npx electron scripts/look-recon.cjs [build dir, default "out"] <png dir>
+//
+// (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
+//
+// IT SHOWS WINDOWS for about twenty seconds: the command bar in the middle of the screen, the
+// status pill at the bottom right, the settings window and a pointer marker. They never take
+// focus. No key is pressed, the mouse is not touched, no microphone is opened, and nothing is
+// submitted, sent or saved: main is a fake here that only answers what the pages ask for.
+//
+// WHY THIS EXISTS. B7b changed what every window looks like, and nothing a test runs can see a
+// colour, a font or a shadow: jsdom draws nothing. CLAUDE.md: a log proves what the app decided,
+// not what the user saw. So this draws the BUILT pages, with their real preloads and CSP, and
+// keeps the pictures. It also checks four things a picture would only suggest:
+//   - the bundled font is the one in use (not the Segoe UI fallback);
+//   - light mode draws light surfaces and dark mode dark ones, in each window;
+//   - no page reports a Content-Security-Policy violation (the font and theme.css are new files);
+//   - the result's bullets are drawn as a list and its link as a link.
+//
+// The waveform here is flat: it moves only with a real voice, which is H-B7b's to check.
+
+const { app, BrowserWindow, ipcMain, nativeTheme, screen } = require("electron");
+const { existsSync, mkdirSync, writeFileSync } = require("node:fs");
+const { join, resolve } = require("node:path");
+
+const buildDir = resolve(process.argv[2] ?? "out");
+const pngDir = process.argv[3] ? resolve(process.argv[3]) : null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const GITHUB = "https://github.com/example-user/example-repo/issues/3";
+const RESULT = [
+  "Here's the short version:",
+  "- the **login button** does nothing on Safari",
+  "- search is slow for teams over 50 people",
+  "- the export is fixed",
+  `Filed as ${GITHUB}`,
+].join("\n");
+
+// src/main/pill/PillWindow.ts, PILL_WINDOW_OPTIONS (as in scripts/pill-render-recon.cjs).
+const PILL_WINDOW_OPTIONS = {
+  show: false,
+  frame: false,
+  transparent: true,
+  resizable: false,
+  movable: false,
+  minimizable: false,
+  maximizable: false,
+  fullscreenable: false,
+  focusable: false,
+  skipTaskbar: true,
+  hasShadow: false,
+  alwaysOnTop: true,
+};
+
+const PILL_RUNNING = { mode: "running", label: "1 running", pulse: false, expanded: false, muted: false, notice: null, items: [] };
+const PILL_NEEDS_YOU = { ...PILL_RUNNING, mode: "needs-you", label: "1 needs you" };
+const PILL_EXPANDED = {
+  mode: "needs-you",
+  label: "1 needs you",
+  pulse: false,
+  expanded: true,
+  muted: false,
+  notice: null,
+  items: [
+    { id: "job-review", title: "post the summary to #bugs", state: "needs-you", detail: "Needs your OK — Step 2 of 2 · sendMessage", actions: ["review", "cancel"] },
+    { id: "job-failed", title: "file this bug in Linear", state: "failed", detail: "Linear said no.", actions: ["dismiss"] },
+    { id: "job-running", title: "summarize these notes", state: "running", detail: "Running — summarize", actions: ["cancel"] },
+  ],
+};
+
+// The shape of src/core/settingsForm.ts's SettingsPayload, as src/renderer/settings/Settings.test.tsx
+// builds it.
+const secret = (set = false) => ({ secret: true, set, source: set ? "settings" : null });
+const plain = (value = "", source = null) => ({ secret: false, value, source });
+const SETTINGS = {
+  view: {
+    OPENAI_API_KEY: secret(true),
+    ANTHROPIC_API_KEY: secret(),
+    SLACK_BOT_TOKEN: secret(),
+    SLACK_WEBHOOK_URL: secret(true),
+    LINEAR_API_KEY: secret(),
+    GITHUB_TOKEN: secret(),
+    GOOGLE_CLIENT_ID: secret(),
+    GOOGLE_CLIENT_SECRET: secret(),
+    GOOGLE_REFRESH_TOKEN: secret(),
+    SLACK_WEBHOOK_CHANNEL: plain("#social", "settings"),
+    POINTING_ENABLED: plain(),
+    LLM_PLANNING_MODEL: plain("gpt-5-mini", "default"),
+    LLM_PLANNING_REASONING_EFFORT: plain("low", "default"),
+    LLM_TASK_MODEL: plain("gpt-5-mini", "default"),
+    LLM_TASK_REASONING_EFFORT: plain("low", "default"),
+    LINEAR_TEAM: plain(),
+    GITHUB_OWNER: plain(),
+    GITHUB_REPO: plain(),
+  },
+  status: [
+    { label: "Language model", state: "set", detail: "OpenAI" },
+    { label: "Slack", state: "set", detail: "webhook" },
+    { label: "Linear", state: "not-set", detail: "no key" },
+    { label: "Google Calendar", state: "source-only", detail: "run from source" },
+  ],
+  firstRun: true,
+  packaged: true,
+  canRestart: true,
+  includeClipboard: true,
+  chrome: { active: false, fromEnv: false, verified: false },
+  data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
+  voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
+};
+
+const checks = [];
+const check = (label, ok, detail = "") => checks.push([label, ok, detail]);
+const cspViolations = [];
+
+function watchConsole(win, name) {
+  win.webContents.on("console-message", (_event, _level, message) => {
+    if (/Content Security Policy/i.test(message)) cspViolations.push(`${name}: ${message}`);
+  });
+}
+
+async function shot(win, name) {
+  if (pngDir === null) return;
+  const image = await win.webContents.capturePage();
+  writeFileSync(join(pngDir, `${name}.png`), image.toPNG());
+}
+
+// The luminance (0..1) of an element's computed background colour.
+const LUMINANCE = `(selector) => {
+  const value = getComputedStyle(document.querySelector(selector)).backgroundColor;
+  const [r, g, b] = value.match(/[\\d.]+/g).map(Number);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}`;
+
+async function surface(win, selector) {
+  return win.webContents.executeJavaScript(`(${LUMINANCE})(${JSON.stringify(selector)})`);
+}
+
+async function usesNunito(win, selector) {
+  return win.webContents.executeJavaScript(`(async () => {
+    await document.fonts.ready;
+    const family = getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontFamily;
+    return family.startsWith('"Nunito Variable"') && document.fonts.check('16px "Nunito Variable"');
+  })()`);
+}
+
+function lightOrDark(theme, value) {
+  return theme === "light" ? value > 0.6 : value < 0.35;
+}
+
+async function commandBar(theme) {
+  const preload = join(buildDir, "preload", "preload.js");
+  const { workArea } = screen.getPrimaryDisplay();
+  const win = new BrowserWindow({
+    width: 640,
+    height: 640,
+    x: Math.round(workArea.x + (workArea.width - 640) / 2),
+    y: Math.round(workArea.y + (workArea.height - 640) / 2),
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  watchConsole(win, `bar-${theme}`);
+  await win.loadFile(join(buildDir, "renderer", "index.html"));
+  win.showInactive();
+  const send = (...args) => win.webContents.send(...args);
+
+  send("commandbar:show");
+  await sleep(500);
+  await shot(win, `${theme}-bar-1-idle`);
+  check(`${theme}: the bar draws in Nunito`, await usesNunito(win, ".command-input"));
+  const bar = await surface(win, ".command-bar");
+  check(`${theme}: the bar's surface is ${theme}`, lightOrDark(theme, bar), bar.toFixed(2));
+
+  send("voice:state", "recording");
+  await sleep(400);
+  await shot(win, `${theme}-bar-2-listening`);
+  check(`${theme}: listening shows the waveform`, await win.webContents.executeJavaScript("document.querySelectorAll('.voice-indicator.recording .waveform-bar').length === 24"));
+
+  send("voice:state", "idle", "summarize these notes and file the login one");
+  send("commandbar:thinking", true);
+  await sleep(400);
+  await shot(win, `${theme}-bar-3-thinking`);
+
+  send("commandbar:thinking", false);
+  send("commandbar:status", "Reading the open email and drafting a reply…");
+  send("commandbar:echo", RESULT);
+  await sleep(500);
+  await shot(win, `${theme}-bar-4-result`);
+  const drawn = await win.webContents.executeJavaScript(
+    "({ items: document.querySelectorAll('.command-echo ul.result-list > li').length, bold: document.querySelectorAll('.command-echo strong').length, links: [...document.querySelectorAll('.command-echo a')].map((a) => a.getAttribute('href')) })",
+  );
+  check(`${theme}: the result's bullets are a list of 3, with 1 bold run`, drawn.items === 3 && drawn.bold === 1, JSON.stringify(drawn));
+  check(`${theme}: the result's link is drawn as a link`, JSON.stringify(drawn.links) === JSON.stringify([GITHUB]));
+
+  send("commandbar:reset");
+  send("commandbar:ask", "Which channel is the bugs channel?");
+  await sleep(400);
+  await shot(win, `${theme}-bar-5-question`);
+
+  win.destroy();
+}
+
+async function pill(theme) {
+  const preload = join(buildDir, "preload", "pill.js");
+  const { workArea } = screen.getPrimaryDisplay();
+  const place = (win, width, height) =>
+    win.setBounds({ x: workArea.x + workArea.width - width - 16, y: workArea.y + workArea.height - height - 16, width, height });
+  const win = new BrowserWindow({
+    ...PILL_WINDOW_OPTIONS,
+    width: 232,
+    height: 44,
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
+  });
+  watchConsole(win, `pill-${theme}`);
+  await win.loadFile(join(buildDir, "renderer", "pill.html"));
+  win.showInactive();
+
+  place(win, 232, 44);
+  win.webContents.send("pill:view", PILL_RUNNING);
+  await sleep(400);
+  await shot(win, `${theme}-pill-1-running`);
+  check(`${theme}: the pill draws in Nunito`, await usesNunito(win, ".label"));
+  const summary = await surface(win, ".summary");
+  check(`${theme}: the pill's surface is ${theme}`, lightOrDark(theme, summary), summary.toFixed(2));
+
+  win.webContents.send("pill:view", PILL_NEEDS_YOU);
+  await sleep(400);
+  await shot(win, `${theme}-pill-2-needs-you`);
+
+  place(win, 348, 348);
+  win.webContents.send("pill:view", PILL_EXPANDED);
+  await sleep(400);
+  await shot(win, `${theme}-pill-3-list`);
+  win.destroy();
+}
+
+async function settings(theme) {
+  const preload = join(buildDir, "preload", "settings.js");
+  const win = new BrowserWindow({
+    width: 560,
+    height: 760,
+    show: false,
+    focusable: false,
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
+  });
+  watchConsole(win, `settings-${theme}`);
+  await win.loadFile(join(buildDir, "renderer", "settings.html"));
+  win.showInactive();
+  await sleep(700);
+  await shot(win, `${theme}-settings-1-top`);
+  check(`${theme}: settings draws in Nunito`, await usesNunito(win, "h1"));
+  const section = await surface(win, ".section");
+  check(`${theme}: a settings card is ${theme}`, lightOrDark(theme, section), section.toFixed(2));
+  await win.webContents.executeJavaScript("window.scrollTo(0, 700)");
+  await sleep(300);
+  await shot(win, `${theme}-settings-2-further`);
+  win.destroy();
+}
+
+async function overlay(theme) {
+  const win = new BrowserWindow({
+    width: 520,
+    height: 220,
+    show: false,
+    frame: false,
+    transparent: true,
+    focusable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false },
+  });
+  watchConsole(win, `overlay-${theme}`);
+  await win.loadFile(join(buildDir, "renderer", "overlay.html"), {
+    search: "x=180&y=110&w=120&h=36&label=The%20Send%20button",
+  });
+  win.showInactive();
+  await sleep(600);
+  await shot(win, `${theme}-overlay`);
+  check(`${theme}: the pointer's label draws in Nunito`, await usesNunito(win, "#label"));
+  win.destroy();
+}
+
+// Each window is closed before the next opens, and Electron quits when the last one closes.
+app.on("window-all-closed", () => undefined);
+
+app.whenReady().then(async () => {
+  for (const file of ["preload/preload.js", "preload/pill.js", "preload/settings.js", "renderer/index.html"]) {
+    if (!existsSync(join(buildDir, file))) {
+      console.log(`[look] no build at ${buildDir} (missing ${file}) - run npm run build`);
+      app.exit(1);
+      return;
+    }
+  }
+  if (pngDir !== null) mkdirSync(pngDir, { recursive: true });
+
+  // The settings page asks for its state; everything else it might ask gets "nothing".
+  ipcMain.handle("settings:get", () => SETTINGS);
+  for (const channel of ["settings:voice-status", "settings:voice-check", "settings:chrome-check"]) {
+    ipcMain.handle(channel, () => null);
+  }
+  for (const channel of ["commandbar:submit", "commandbar:typing", "commandbar:close", "pill:height", "pill:label-widths", "pill:hover"]) {
+    ipcMain.on(channel, () => undefined);
+  }
+
+  for (const theme of ["light", "dark"]) {
+    nativeTheme.themeSource = theme;
+    await commandBar(theme);
+    await pill(theme);
+    await settings(theme);
+    await overlay(theme);
+  }
+
+  check("no page reported a Content-Security-Policy violation", cspViolations.length === 0, cspViolations.join(" | "));
+
+  for (const [label, ok, detail] of checks) console.log(`[look] ${ok ? "PASS" : "FAIL"}  ${label}${detail ? `  (${detail})` : ""}`);
+  const failed = checks.filter(([, ok]) => !ok).length;
+  console.log(`[look] ${checks.length - failed}/${checks.length} passed${pngDir ? `; screenshots in ${pngDir}` : ""}`);
+  app.exit(failed === 0 ? 0 : 1);
+});
