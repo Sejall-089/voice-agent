@@ -60,3 +60,47 @@ priority.
    - Use the free Windows 11 Enterprise evaluation ISO: create the VM with type Windows 11, tick
      Enable Audio Input, and share `dist` read-only.
    - Do the sitting there. Step 9 should then show the VC++ message.
+9. **Gaps against HeyClicky (heyclicky.com, compared 2026-12-04).** These are features HeyClicky
+   already ships, as its site and changelog (to 1.1.7) describe them, that nothing above covers.
+   Gaps already listed above are left out: screen Q&A, "forget", a third connector, the Calendar
+   button, the hotkey setting, auto-update and signing. Gaps that spec.md §2 rules out are left
+   out too: auto-clicking, open-ended agents, routines, answering a confirm by voice, Mac, and
+   accounts. **"Needs §2"** below marks an item that would need the scope changed first. Rough
+   priority, highest first:
+   - **Web search.** There is no search tool, so "what is X?" or "look up Y" has nowhere to go.
+     HeyClicky sends queries to Exa, Brave, Google and Wikipedia.
+   - **Spoken-language detection.** Voice uses one fixed `WHISPER_LANGUAGE`. HeyClicky detects
+     the language (133 of them) and follows a switch mid-sentence.
+   - **Reading whole files, PDFs and web pages.** Today the app reads the clipboard, the window
+     title, and the open Gmail message or Notion page.
+   - **Launch at login.** There is no `setLoginItemSettings` call in `src/`.
+   - **Onboarding.** First run opens the settings window. HeyClicky has a short interactive tour,
+     starter examples, "ideas to try" if the tour is skipped, and a way to replay it.
+   - **Faster voice answers.** HeyClicky answers about 2 s after the key is released, over
+     realtime cloud voice. Local whisper.cpp and Piper are slower; any change here must keep the
+     local-only option, because that is the privacy advantage.
+   - **Voice settings.** A choice of Piper voices, a speed control (HeyClicky: 0.5x to 1.5x), and
+     captions on screen while the app talks. Captions need §2 (a new window or a change to the
+     result window).
+   - **Better dictation.** A custom-word dictionary, hands-free mode (HeyClicky: double-tap), and
+     "change what it typed", which revises the text it just typed, in place.
+   - **Follow-up questions.** A follow-up keeps the previous answer and screen in context.
+     HeyClicky keeps a chat history. Needs §2 if it means a chat window.
+   - **Learning preferences without being told.** HeyClicky picks up "shorter", "yes or no
+     first" and "simpler words" from how you react. Here only an explicit `remember` writes a
+     fact, which is deliberate after M33/M34, so this needs its own design.
+   - **Drawing more than one mark, and step-by-step walkthroughs.** `pointAt` draws one marker,
+     which disappears. HeyClicky draws arrows, circles, lines and highlights that follow the
+     page as it scrolls, and walks through up to 15 steps. Needs §2 for anything beyond the
+     single-highlight overlay.
+   - **Adding connectors from the app.** HeyClicky has 100+ apps, more than one account per
+     app ("Work", "Personal"), and MCP servers the user adds. `connectors.json` deliberately
+     cannot add a connector, and there is no OAuth or "connect an app" screen. Each new
+     connector is still a cost question to ask about (§2).
+   - **Working on any website.** HeyClicky has a browser extension that works on any site in the
+     user's own Chrome, Edge, Brave or Arc. The agent's Chrome here drives Gmail and Notion only.
+   - **Suggested next steps.** HeyClicky shows next-step buttons after an answer and a few
+     suggestions each morning. Needs §2 (new UI, and possibly scheduling).
+   - **Interface polish.** Dark and light following the system everywhere (today only the
+     settings window has dark CSS), the interface in more than English (HeyClicky: 18
+     languages), and clearer listening / thinking / speaking states.
