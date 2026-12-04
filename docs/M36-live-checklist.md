@@ -27,7 +27,7 @@ picture went with the instruction, or `screen: none` when it did not.
 
 ## Already shown by machines (not ticks)
 
-- `npm test`: 4087 passed, 103 skipped. Typecheck and build clean.
+- `npm test`: 4163 passed, 112 skipped (after 8ed200a). Typecheck and build clean.
 - `scripts/screen-talk-recon.cjs` 10/10: a real capture is a JPEG, long edge 1280, ~85 KB, in
   ~300 ms; a window protected with the shipped helper is absent from it, including after a hide
   and re-show; the request body carries exactly one image.
@@ -144,6 +144,41 @@ No box is ticked.
 | H3 "where do I change the font?" (Windows 11 Notepad) | **pointed at "View"**, explained by the chooser: "That is the View menu — click it to find display and zoom options…". The sentence now matches the control pointed at, but the font is under More options. A knowledge limit, left for a person to judge |
 
 Notepad's unsaved tab and the clipboard were left as they were.
+
+**2026-12-04, a fourth guarded scripted run, asked for by Sejal, after the jobStatus follow-up
+(8ed200a).** The same guard: before every key, the script checked which process owned the
+foreground window, and stopped with nothing sent if it was the wrong one (it stopped twice,
+correctly, in H4). The setup:
+- the real app (`npm run dev`, gpt-5-mini, Slack in bot mode);
+- typed questions, with results read from the `[main]` lines;
+- the chart page in a private Edge window that the script opened and closed;
+- the clipboard saved first and restored at the end.
+
+**No box is ticked**: nothing was heard, and the arrow and pill are left out of captures by design.
+
+| Check | Result |
+|---|---|
+| H1 "what's this error?" (Notepad's access-denied dialog) | **answered**: quoted the dialog, gave the cause (System32 needs admin rights) and the fix. `screen: 85 KB`, no tool |
+| H4 "and how do I fix it?" | **answered** as a follow-up to H1. Long again (a bulleted list), and it suggested `takeown`/`icacls` on a System32 file, with a warning |
+| H3 "where do I change the font?" (Windows 11 Notepad) | **pointed at "View"** again, explained by the chooser ("open it to find font or text size settings"). The same knowledge limit as the third run |
+| H2 "what does this chart say?", 105 chars on the clipboard | **answered** from the chart; the clipboard was unchanged |
+| H2 "what's this page about?" | **answered**, describing Notepad, the dashboard, and "a small assistant input overlay". That overlay was most likely Notepad's Alt key hints (the driver taps Alt) or the Claude window's input box. The bar was absent from a full-screen capture, but the app's own picture is not kept, so this cannot be proved |
+| H8 "what's the capital of France?" | **answered** "The capital of France is Paris." |
+| H7 "send hello to #social on Slack" | the dialog read **"Send to #social?" / "hello"**, with Send and Cancel. Cancelled twice, with **nothing sent** (`cancelled` both times). First by pressing the Cancel button found by name: an Escape sent right after the driver's Alt tap did nothing. Then by **Escape alone** with the dialog in front: it closed. Escape works; the Alt tap was the script's fault |
+| H9 a waiting job and "has anything asked for my OK?", the "second pair of eyes" line copied | **as designed**: the job went to the pill on an outside click (`detached by outside-click`) and no dialog opened. The question got `[reply: model answer + jobs line]`: "1 job is waiting for you. Open the status pill to answer." first, then the model's answer about the screen. The pill's buttons are not exposed to UI Automation and the pill is not in captures, so the waiting send was **left by stopping the app**. It can only show as interrupted and never runs without an approval |
+| H5, H6 | not run: the Settings toggle and a screen-sharing app are left to a person |
+
+**A new finding, cause not yet known:** in H4's first try, the hotkey was accepted but the bar
+never came to the front. The app was then still recording from the microphone **with no bar on
+screen**, and the next press was refused ("instruction hotkey ignored - voice is recording").
+- The press came about 1 s after the H1 result bar had been hidden by moving focus to Notepad.
+- A press several minutes later was accepted again. Nothing was transcribed or run, since a held
+  recording needs Enter.
+- A possible cause, not checked: a dismissal that arrives while the microphone is still starting
+  finds the voice session idle and does nothing, and the recording then starts behind a hidden
+  bar.
+- For a person: press the hotkey right after a result bar closes, and watch whether the bar
+  appears.
 
 Also note: the screenshots sent during H1 and H4 included the Save-as dialog's Desktop file list,
 so file names on the Desktop went to the model. That is the feature working as disclosed, and a

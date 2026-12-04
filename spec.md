@@ -7473,6 +7473,16 @@ Post-v0:
             - the lead after the text (2);
             - speak without the lead helper (2);
             - log the model text only (1).
+        - **A fourth guarded scripted run (2026-12-04, no ticks; table in the checklist).**
+          - H1, H2 (chart and page, clipboard unchanged), H4 and H8 were answered.
+          - H3 pointed at "View" again.
+          - H7's Slack dialog showed the exact text and was cancelled with nothing sent.
+          - H9 behaved as designed: `model answer + jobs line`, with the waiting-job sentence
+            first.
+          - **New finding, cause unknown:** one hotkey press right after a result bar closed
+            left the microphone recording with no bar on screen. The next press was refused
+            ("voice is recording"). A press minutes later worked, and nothing ran. Queued for a
+            look, not fixed.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.
