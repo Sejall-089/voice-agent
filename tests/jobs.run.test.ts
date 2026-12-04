@@ -561,3 +561,64 @@ describe("jobStatus through the planner", () => {
     await long;
   });
 });
+
+// M36 follow-up (core/jobs/answerLead.ts). A typed answer to an approval question, while a
+// detached job really is waiting at a confirm: the job template's sentence goes first, shown and
+// spoken, and the model's own text follows whole. Through the REAL JobManager as the reader, so
+// "waiting" here is a job that genuinely paused at the gate, not a hand-made summary.
+describe("a waiting job leads a typed answer about approvals", () => {
+  const MODEL_TEXT = "Nothing explicitly asks for your OK in the copied notes.";
+  const ONE_WAITING = "1 job is waiting for you. Open the status pill to answer.";
+
+  async function world(options: { pause: boolean }) {
+    const spies: Spies = { handled: [] };
+    const hold = deferred();
+    const w = jobWorld({
+      script: {
+        "read then send": plan({ tool: "readThing" }, { tool: "sendThing", arguments: { text: "hello" } }),
+        "has anything asked for my OK": { kind: "none", text: MODEL_TEXT },
+        "what's the capital of France": { kind: "none", text: "Paris." },
+      },
+      tools: tools(spies, { hold: hold.promise, world: { value: "#team" } }),
+      shell: { holdConfirm: true },
+    });
+    if (options.pause) {
+      void w.run("read then send");
+      await settle();
+      w.manager.detachAttached("hotkey");
+      hold.resolve();
+      await settle();
+    }
+    return w;
+  }
+
+  it("puts the waiting sentence first, keeps the answer whole, speaks the sentence first and logs what was shown", async () => {
+    const w = await world({ pause: true });
+    // The precondition: a job really is waiting at its confirm.
+    expect(w.manager.get("job1")).toMatchObject({ state: "needs-you", waitingFor: "confirm" });
+
+    // (The runner returns nothing; `reply` is pinned in tests/previousTurnAndProse.test.ts.)
+    await w.run("has anything asked for my OK");
+    const shown = `${ONE_WAITING}\n\n${MODEL_TEXT}`;
+    expect(w.shell.results.at(-1)).toBe(shown);
+    expect(w.shell.spoken.at(-1)?.startsWith(`${ONE_WAITING} Nothing explicitly`)).toBe(true);
+    expect(w.log.entries.at(-1)).toMatchObject({ status: "answered", result: shown });
+  });
+
+  it("adds nothing when no job is waiting", async () => {
+    const w = await world({ pause: false });
+    expect(w.manager.list()).toEqual([]);
+    await w.run("has anything asked for my OK");
+    expect(w.shell.results).toEqual([MODEL_TEXT]);
+    expect(w.shell.spoken).toEqual([MODEL_TEXT]);
+    expect(w.log.entries.at(-1)).toMatchObject({ status: "answered", result: MODEL_TEXT });
+  });
+
+  it("adds nothing to a question with no approval or job words, even while a job waits", async () => {
+    const w = await world({ pause: true });
+    expect(w.manager.get("job1")?.state).toBe("needs-you");
+    await w.run("what's the capital of France");
+    expect(w.shell.results.at(-1)).toBe("Paris.");
+    expect(w.shell.spoken.at(-1)).toBe("Paris.");
+  });
+});

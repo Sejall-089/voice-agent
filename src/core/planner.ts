@@ -15,7 +15,8 @@ import { MULTIPLE_TOOL_CALLS, parallelWrapperCalls, withPlanRetry } from "./llm/
 import { OPEN_GATE } from "./jobs/gate.ts";
 import type { GateAnswer, JobGate } from "./jobs/gate.ts";
 import { CANCELLED_BEFORE_START, CANCELLED_BY_YOU, EXPIRED } from "./jobs/messages.ts";
-import { toSpokenConfirm, toSpokenNarration, toSpokenResult } from "./speech.ts";
+import { jobsLead } from "./jobs/answerLead.ts";
+import { toSpokenConfirm, toSpokenNarration, toSpokenResult, toSpokenWithLead } from "./speech.ts";
 import { emailOpenHint } from "./contextHints.ts";
 import { EARLIER_TURNS_FETCH, selectEarlierTurns } from "./recentTurns.ts";
 import {
@@ -1280,18 +1281,30 @@ export class Planner {
   //
   // Logged as `answered` with the answer as its result — not `logMiss`: the miss list is the
   // backlog of tools worth building, and an answered question is not a missing tool.
+  //
+  // M36 follow-up (core/jobs/answerLead.ts): while a job waits for the user and the question uses
+  // approval or job words, the job template's own sentence goes FIRST — shown and spoken — so a
+  // model answer about the clipboard can never be heard as "nothing needs you". The model's text
+  // is kept whole, after it. The log records what was shown.
   private async answer(instruction: string, text: string): Promise<PlannerOutcome> {
+    const lead = jobsLead(instruction, this.jobs?.list() ?? []);
+    const shown = lead === null ? text : `${lead}\n\n${text}`;
     this.log.logAction({
       ts: new Date().toISOString(),
       instruction,
       tool: null,
       arguments: null,
-      result: text,
+      result: shown,
       status: "answered",
     });
-    this.shell.showResult(text);
-    await this.say(toSpokenResult(text));
-    return { status: "answered", tool: null, result: text, reply: "model answer" };
+    this.shell.showResult(shown);
+    await this.say(lead === null ? toSpokenResult(text) : toSpokenWithLead(`${lead} `, text));
+    return {
+      status: "answered",
+      tool: null,
+      result: shown,
+      reply: lead === null ? "model answer" : "model answer + jobs line",
+    };
   }
 
   // The model answered with several tool calls at once, twice. Nothing was decided that this

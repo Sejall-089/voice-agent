@@ -11,6 +11,8 @@ import { MockShell } from "../src/main/shell/MockShell.ts";
 import type {
   ActionLogEntry,
   CapturedContext,
+  JobsReader,
+  JobSummary,
   LLMClient,
   Memory,
   Tool,
@@ -87,7 +89,11 @@ function tools(): Tool[] {
   ];
 }
 
-function harness(answers: ToolChoice[], seeded: ActionLogEntry[] = [], options: { memory?: Memory; clock?: () => number } = {}) {
+function harness(
+  answers: ToolChoice[],
+  seeded: ActionLogEntry[] = [],
+  options: { memory?: Memory; clock?: () => number; jobs?: JobsReader } = {},
+) {
   const llm = new SequenceLLM(answers);
   const shell = new MockShell({ context: CONTEXT, confirms: [false, false] });
   const log = new InMemoryActionLog();
@@ -101,7 +107,7 @@ function harness(answers: ToolChoice[], seeded: ActionLogEntry[] = [], options: 
     undefined, undefined, undefined, undefined, undefined,
     undefined, undefined, undefined, undefined,
     () => Promise.resolve(),
-    undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, options.jobs,
     options.clock ?? (() => NOW),
   );
   return { llm, shell, log, planner };
@@ -192,6 +198,10 @@ describe("A. a previous turn older than ten minutes is not sent", () => {
 // words used to be shown behind "Nothing ran. The model said: " and logged as a miss; it is now
 // the ANSWER. Re-justified rather than re-run (CLAUDE.md): each test below asserts the new rule's
 // outcome AND something the old rule would have failed (no lead, no miss, status `answered`).
+//
+// Re-justified again for the M36 follow-up (a waiting job leads an approval answer): every test in
+// this block builds its planner with NO jobs reader, so the lead cannot fire and they still pin
+// the plain answer. The block after this one gives the planner a reader with a waiting job.
 describe("B. a reply with words is the answer (M36)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -299,5 +309,51 @@ describe("the M30 and M31 refusals are untouched", () => {
     const outcome = await h.planner.run("create an issue");
     expect(outcome).toMatchObject({ status: "refused", result: UNASKED_STEP });
     expect(outcome.reply).toBeUndefined();
+  });
+});
+
+// M36 follow-up (core/jobs/answerLead.ts). The `reply` the [main] line prints, and the outcome
+// itself, with a reader whose one job waits at a confirm. The real JobManager as the reader is in
+// tests/jobs.run.test.ts; here the reader is a plain list so the outcome can be read.
+describe("B2. a waiting job leads an answer about approvals", () => {
+  const WAITING: JobsReader = {
+    list: (): readonly JobSummary[] => [
+      { id: "j1", instruction: "send these notes to the team", state: "needs-you", waitingFor: "confirm", tool: "tellThing" },
+    ],
+  };
+  const LEAD = "1 job is waiting for you. Open the status pill to answer.";
+  const TEXT = "Nothing explicitly asks for your OK in the copied notes.";
+
+  it("leads with the waiting sentence, and the outcome says so", async () => {
+    const h = harness([{ kind: "none", text: TEXT }], [], { jobs: WAITING });
+    const outcome = await h.planner.run("has anything asked for my OK");
+    expect(outcome).toMatchObject({
+      status: "answered",
+      tool: null,
+      reply: "model answer + jobs line",
+      result: `${LEAD}\n\n${TEXT}`,
+    });
+    expect(h.shell.spoken[0]).toBe(`${LEAD} ${TEXT}`);
+    expect(h.log.misses).toEqual([]);
+  });
+
+  it("the same reader and an unrelated question: the plain answer", async () => {
+    const h = harness([{ kind: "none", text: "That dialog says the file is read-only." }], [], { jobs: WAITING });
+    const outcome = await h.planner.run("what's this error?");
+    expect(outcome).toMatchObject({ reply: "model answer", result: "That dialog says the file is read-only." });
+  });
+
+  it("the [main] line says the jobs line was added", async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      lines.push(String(line));
+    });
+    try {
+      const h = harness([{ kind: "none", text: TEXT }], [], { jobs: WAITING });
+      await createRunInstruction({ run: (text: string) => h.planner.run(text) }, { showThinking: () => undefined, showResult: () => undefined })("is anything waiting for my approval");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(lines.filter((line) => line.startsWith("[main]"))[0]).toContain("[reply: model answer + jobs line]");
   });
 });

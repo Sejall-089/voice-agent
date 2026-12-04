@@ -88,6 +88,15 @@ picture went with the instruction, or `screen: none` when it did not.
       capital of France?"**.
       Expect: "Paris", shown and spoken. Before M36 this was refused.
 
+- [ ] **H9. A waiting job and an approval question** (added after the jobStatus follow-up).
+      1. Ask **"send hello to #social on Slack"**, and click outside the bar before the dialog
+         opens, so the job waits (the pill turns amber).
+      2. Copy the line *"Release notes draft needs a second pair of eyes before Friday."*
+      3. Ask **"has anything asked for my OK?"**.
+      Expect: either the jobs answer, or a typed answer that begins **"1 job is waiting for you.
+      Open the status pill to answer."**, shown and spoken first. Never only an answer about
+      the copied line. Afterwards, cancel the waiting send from the pill.
+
 ## Results
 
 **2026-12-04, a scripted attempt by Claude, stopped before H1.** It drove the desktop with

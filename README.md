@@ -636,7 +636,9 @@ hotkey again, it carries on in the background while you say the next thing.
 - **A wait nobody answers expires after 30 minutes** — "expired, not run". The step is never
   run on its own.
 - **Ask "are my agents done yet?"** and it tells you: what is waiting for you, what is still
-  running, what finished or failed.
+  running, what finished or failed. Sometimes a question about approvals or your jobs gets a
+  typed answer instead. If a job is waiting for you at that moment, the answer starts with
+  "1 job is waiting for you…", so it never seems to say nothing needs you.
 - **Three jobs run at once**; a fourth queues.
 - **Closing the app does not resume anything.** Whatever was still going is marked
   *interrupted* next time, and says whether its step may have gone through. The pill shows it if

@@ -1091,8 +1091,10 @@ export interface PlannerOutcome {
   // M32. For a `no_tool` answer: whether what was shown was the model's own prose (after the
   // fixed lead) or the app's fixed refusal. For the `[main]` line only — the log row holds no text.
   // M36: a reply with words is now an answer ("model answer", status `answered`); "model prose"
-  // is no longer produced and stays only so older log lines read the same.
-  reply?: "model prose" | "model answer" | "fixed refusal";
+  // is no longer produced and stays only so older log lines read the same. "model answer + jobs
+  // line": the same answer led by the job template's sentence, because a job was waiting and the
+  // question was about approvals (core/jobs/answerLead.ts).
+  reply?: "model prose" | "model answer" | "model answer + jobs line" | "fixed refusal";
   // What the model actually sent, when what it sent was REFUSED before anything ran (M19) — a
   // plan that failed validation, or a single call naming a tool that is not on the menu.
   //

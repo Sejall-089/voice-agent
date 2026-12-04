@@ -7443,9 +7443,39 @@ Post-v0:
           approval is not the app's record. That run scored 60 of 69: "approve" fell to 0/3, and
           the control "what do you remember about my agents" moved from `recall` to `jobStatus`
           3/3.
-        - **Still open**: a question about approvals with request-like text on the clipboard can
-          be answered from the clipboard. The answer is the model's words about visible text,
-          not a claim about the app's jobs, but it is not the jobs answer.
+        - **Then reduced to a check in code, asked for by Sejal (2026-12-04).** No more prompt
+          edits: two tries traded one phrasing for another (M28). The case that matters is a job
+          that IS waiting. The pill is then amber and has chimed, and a typed answer could say
+          the opposite.
+          - **The rule** (`core/jobs/answerLead.ts`, called from `Planner.answer`). The job
+            template's own sentence goes first when all three hold:
+            - the model answered in words;
+            - a job is in `needs-you`;
+            - the instruction has an approval or job word.
+          - **What the user gets.** For example, "1 job is waiting for you. Open the status pill
+            to answer.", shown and spoken, then the model's text, kept whole.
+            - It is spoken through `toSpokenWithLead`, so the sentence is always heard.
+            - It is logged `answered` with the shown text.
+            - The `[main]` line says `[reply: model answer + jobs line]`.
+          - **The words:** approve/approval, confirm/confirmation, "my OK", waiting, pending,
+            stuck, "need(s) me/my", job, agent, task, background. Whole words only; bare "ok"
+            and "wait" are not on the list.
+          - **The cost of a misfire** is one true sentence, and only while something really
+            waits. No model call and no prompt change, so no eval was run.
+          - **Tests:** 16 pure tests in `tests/answerLead.test.ts`, 3 through the real JobManager
+            in `tests/jobs.run.test.ts`, and 3 for the outcome and `[main]` line in
+            `tests/previousTurnAndProse.test.ts` (its older answer tests were re-justified:
+            they build no jobs reader).
+          - **Mutation pass, all caught:**
+            - fire on any live job (2 tests failed);
+            - drop the word check (8);
+            - substring matching (2);
+            - the lead after the text (2);
+            - speak without the lead helper (2);
+            - log the model text only (1).
+        - **The limit that remains:** when nothing is waiting, an approval question with
+          request-like text on the clipboard can still be answered from the clipboard. It then
+          contradicts nothing the app holds, and the pill shows nothing waiting.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
