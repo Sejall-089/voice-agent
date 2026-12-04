@@ -5,13 +5,13 @@ philosophy, and design principles — those are still accurate and don't go
 stale. Everything else is a dated log; later files supersede earlier ones
 for *status*, not for reasoning or philosophy.
 
-**Current status (as of 2026-12-04): M0-M34 shipped; M34 closed 2026-10-30 after a live run by a
-person, with seven open findings (see M34 below), queued behind Phase 1. M35, the public beta
-release, is paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots
-sent with an instruction, plain answers, arrow pointing, follow-ups), is built and waiting for a
-live run: `spec.md` §9's M36 and `docs/M36-live-checklist.md`.**
+**Current status (as of 2026-12-05): M0-M34 and M36 shipped; M35, the public beta release, is
+paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
+instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
+a person, with named gaps (see M36 below). M37 (realtime voice, captions) is next and needs its
+own plan. M34's seven open findings stay queued behind Phase 1.**
 There is no context file past `PROJECT_CONTEXT_UPDATE_9.md`, which is current **through M19
-only**. For M20 to M34 the status lives in `spec.md` (§9's entry for each, and §6e / §6f / §5c /
+only**. For M20 to M36 the status lives in `spec.md` (§9's entry for each, and §6e / §6f / §5c /
 §4d for the design) and in each milestone's live checklist:
 
 - **M20 - GitHub issues, the second connector.** `docs/M20-live-checklist.md`: 15 boxes
@@ -245,6 +245,25 @@ only**. For M20 to M34 the status lives in `spec.md` (§9's entry for each, and 
 
   `npm test`: 3555 across 147 files, 96 skipped (plain `npm test`; nothing held the SQLite binary).
 
+- **M35 - the public beta release.** Paused after B7b (2026-12-04), when Sejal chose to start
+  M36 first. B8-B10 and H-B7b are still owed: `docs/M35-release-checklist.md`.
+- **M36 - screen talk (Phase 1 of the HeyClicky direction).** Closed 2026-12-05 after a live run
+  by a person, with named gaps. `docs/M36-live-checklist.md`: 7 ticked of 13 (H3, H4b, H5, H5b,
+  H5c, H6, H10), 6 open, all run by guarded scripts on the real app (H1, H2, H4, H7, H8, H9).
+  - **What it does:** a screenshot of the display under the pointer goes with each instruction
+    unless "Let it see my screen when I ask" is off; a question with no tool is answered;
+    "where" questions point with an arrow; follow-ups see recent turns.
+  - **Five live findings fixed and re-watched:** a follow-up lost to an unchanged clipboard; the
+    gear left a recording bar over Settings; with the screen off, an answer from the clipboard
+    as if it were the screen, then the clipboard quoted (now withheld from screen questions); the
+    hotkey could not reach an unfocused recording bar.
+  - **Open limits:** follow-up answers are long; calls take 4-10 s (M37's baseline); an
+    approval question with nothing waiting can be answered from the clipboard; an earlier
+    turn's result can still carry copied text.
+
+  `npm test`: 4226 across 180 files, 125 skipped (a scratch node build of SQLite, since the dev
+  app held the real one).
+
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.
 
@@ -261,7 +280,7 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
 2. `PROJECT_CONTEXT_UPDATE_9.md` — status through M19
-3. `spec.md` §9 (M20, M21, M22, M23, M24, M25, M26, M27, M28, M29, M30, M31, M32, M33, M34) and the fifteen checklists above — status since
+3. `spec.md` §9 (M20 to M36) and the checklists above — status since
 4. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
    through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus
    `future_scope_post_m14.md`

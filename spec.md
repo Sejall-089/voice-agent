@@ -7230,8 +7230,10 @@ Post-v0:
         the bar, a buddy that follows the cursor, captions, a chat window
         (`docs/post-release-ideas.md`).
 
-- [ ] **M36 — screen talk (Phase 1 of the HeyClicky direction).** **Built 2026-12-04; waiting
-      for Sejal's live run** (`docs/M36-live-checklist.md`). Asked for after the comparison with
+- [x] **M36 — screen talk (Phase 1 of the HeyClicky direction).** **Built 2026-12-04; closed
+      2026-12-05 after Sejal's live run, with named gaps: 7 of 13 boxes ticked; the other six
+      were run by guarded scripts only** (`docs/M36-live-checklist.md`). The close-out record is
+      at the end of this entry. Asked for after the comparison with
       HeyClicky, with leave to change any rule; the §2 changes are in "Added after v0 (M36)".
       Press the hotkey anywhere and ask "what's this error?" or "where do I change the font?":
       the app looks at the screen, answers in a sentence or two (shown and spoken), and for
@@ -7680,6 +7682,69 @@ Post-v0:
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.
+
+      **Close-out record (2026-12-05).** Closed at Sejal's request after her live run.
+      - **Tests:** the full suite, with the dev app running, so SQLite came from a scratch node
+        build (the documented workaround): **4226 passed across 180 files, 125 skipped** (one
+        file skipped whole: the opt-in real-model evals). That compares with 4087 / 103 at M36's
+        build and 3992 / 96 at B7b. Typecheck clean; the build completes.
+      - **Eval:** no new eval at close-out. Each paid run during M36 was approved with its plan,
+        and its numbers are recorded with its fix above.
+      - **Mutation pass:** run per rule as each was added, with the Edit tool. Every mutation
+        was caught in the end. Two survived first and got a stronger test, which was then proven
+        by repeating the mutation:
+        - "remember the clipboard only after a tool" (the clipboard-unchanged flag);
+        - `window.hide()` in place of `hide()` (the gear).
+
+        | Rule | Mutations | Caught |
+        |---|---|---|
+        | The build (answers, capture, follow-ups, `say`, arrow, protection, chooser image, age limit) | 11 | all |
+        | The chooser's SAY; the screen-question rewrite guard | 6 | all |
+        | Evals on the app's models | 1 | 2 tests |
+        | The jobs line before an approval answer (`answerLead`) | 6 | all |
+        | The hotkey refocuses an unfocused recording bar | 6 | all |
+        | The clipboard-unchanged flag | 7 | all, one after a rewritten test |
+        | The gear ends a capture | 6 | all, one after a stronger test |
+        | With the screen off, the request says so | 6 | all |
+        | With the screen off, a screen question goes without the clipboard | 6 | all |
+      - **Live, by Sejal (7 of 13 boxes ticked):**
+        - H3 (pointed at Settings in Windows 11 Notepad);
+        - H4b (a follow-up with old copied text, on the fixed build);
+        - H5, H5b and H5c (the screen setting off);
+        - H6 (the bar, pill and arrow absent from a screen share);
+        - H10 (the hotkey back into a listening bar).
+      - **Open, covered by guarded scripted runs on the real app only** (not watched by a
+        person):
+        - H1, the error dialog;
+        - H2, the chart and page, with the clipboard unchanged;
+        - H4, the follow-up after H1. Sejal's own H4 failed and was fixed; the re-watch, H4b,
+          is ticked;
+        - H7, the Slack dialog, cancelled;
+        - H8, a plain question;
+        - H9, a waiting job before an approval answer.
+      - **Findings, all from the live and scripted runs:**
+        - Fixed and re-watched by a person:
+          - a follow-up lost to an unchanged clipboard (H4b);
+          - the gear left a recording bar over Settings (seen in H4b's run);
+          - the screen off, answered from the clipboard (H5b);
+          - the clipboard quoted with the screen off (H5c);
+          - the hotkey could not reach an unfocused recording bar (H10).
+        - Fixed, re-run only by script:
+          - `say` written before the controls were read;
+          - "what does this chart say?" rewriting the clipboard.
+      - **Open limits:**
+        - **Follow-up answers are long** (lists, not 1–3 sentences).
+        - **Calls take about 4–10 s.** That is M37's baseline.
+        - **Where the font is.** The scripted runs pointed at "View", Sejal's at "Settings";
+          the font is under More options or Settings.
+        - **The approval question with nothing waiting** (above).
+        - **Earlier turns can carry copied text.** An earlier turn's result can contain it
+          while the clipboard is withheld.
+        - **Old eval scores.** The gated evals' older scores are from gpt-5 wherever the `.env`
+          named no model.
+      - **Next:** M37 (realtime voice, captions) is the next Phase 1 slice, and needs its own
+        plan. M35's B8–B10 and H-B7b stay paused, and M34's seven findings stay queued behind
+        Phase 1.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

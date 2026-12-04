@@ -8,10 +8,10 @@ truth for scope, stack, and decisions.
   edit). Propose the plan, wait for approval, then implement.
 - **Build milestone by milestone** (spec.md §9 — every milestone there is ticked through
   M34. **M35, the public beta release, is paused after B7b** (B8–B10 and H-B7b still owed;
-  checklist `docs/M35-release-checklist.md`). **M36, screen talk, is built and waiting for
-  Sejal's live run** (`docs/M36-live-checklist.md`, started 2026-12-04): the first slice of
-  the HeyClicky direction, with M37 (realtime voice, captions) and M38 (a top-centre island,
-  chat history) planned after it. M34's seven open findings stay queued behind that: memory
+  checklist `docs/M35-release-checklist.md`). **M36, screen talk, closed 2026-12-05** with
+  named gaps (`docs/M36-live-checklist.md`: 7 of 13 ticked, six run by script only): the first
+  slice of the HeyClicky direction. **M37 (realtime voice, captions) is next** and needs its
+  own plan, then M38 (a top-centre island, chat history). M34's seven open findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do
@@ -326,6 +326,17 @@ patterns behind them — each cost a real debugging session.
   the reply text was recorded it read "Nothing explicitly asks for your OK…" about the
   clipboard's standup notes. The cause was the context, not the rule, and the next prompt edit
   (aimed at the rule) made it worse and broke a control.
+- **If something must not appear in an answer, do not send it to the model. A prompt cannot
+  promise it (M36).** With the screen setting off, the request said so, and the answer said "I
+  can't see your screen", then read out the clipboard anyway. In the eval the model still did
+  that 6 times in 9. Only withholding the clipboard from screen questions, in code, made it 6
+  of 6 clean. The model cannot quote what it never had. This is "the LLM proposes, the planner
+  disposes" applied to what goes IN, not only to what comes out.
+- **A test's setup can end the state the bug lives in (M36).** M35's gear test typed into the
+  bar first, and typing stops a capture, so the test never clicked the gear on a *recording*
+  bar. Live, that recording bar sat on top of Settings with the microphone open. When a fix
+  depends on a state (recording, focused, waiting), set the state up directly. Then assert it
+  still holds at the moment of the action under test.
 
 ## Scope added mid-milestone
 

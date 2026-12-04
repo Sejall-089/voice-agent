@@ -601,13 +601,16 @@ changed is that a coordinate can no longer come from a guess.
 **The tier is about reading the window, not the marker.** `clearPointer()` un-draws the
 highlight completely, which would make it `reversible` — but the control names have already gone
 to a model by the time that runs, and the tier has to describe the worse half. Hence `caution`,
-and hence the narration — which says the true, smaller thing now: nothing is photographed, so it
-no longer claims to be "looking at your screen".
+and hence the narration — which says the true, smaller thing now: `pointAt` photographs nothing,
+so it no longer claims to be "looking at your screen". (Since M36 the instruction itself may
+carry a picture, taken at the hotkey and disclosed by its own setting; §4h.)
 
-**No screenshot exists in this pipeline at all.** M15's privacy posture was built around a
-picture of the screen leaving the machine. M16 sends control *names*, as text. That capability —
+**No screenshot locates anything.** M15's privacy posture was built around a picture of the
+screen leaving the machine. M16 sends control *names*, as text, and M15's capability —
 `ScreenSurface.capture()`, the vision locator, the frame-size policy — is deleted from the tree,
-not merely unused.
+not merely unused. *Since M36 a picture does go with each instruction again (§4h)*, and the
+chooser sees it to understand the question; the rectangle still comes only from UI Automation,
+and a coordinate never comes from a model.
 
 **Two pixel spaces are live, native and DIP, and the mapping is derived, never stored.**
 `display.width / display.nativeWidth` spans them, the same shape M15's
@@ -760,6 +763,38 @@ flowchart LR
 - **Restart:** live jobs become `interrupted` and are never resumed; a write-ahead marker around
   each handler decides between "may or may not have gone through" and "nothing was sent".
 
+## 4h. Screen talk — a picture with the question, answers without a tool (M36)
+
+Pressing the hotkey starts a capture of the display under the pointer (after the hotkey's
+guards, before the bar shows, never awaited there). `captureContext` awaits it, bounded at
+1.5 s, and a failure is just "no screenshot". Nothing about the frame is stored or logged
+beyond its byte count.
+
+```mermaid
+flowchart LR
+    Hotkey["Hotkey"] --> Grab["ScreenGrabber<br/>display under the pointer<br/>JPEG, long edge 1280"]
+    Grab --> Slot["ScreenshotSlot<br/>one frame, one instruction"]
+    Slot --> Ctx["captureContext<br/>(seeScreen off: screenOff, no frame)"]
+    Ctx --> Run["Planner.run<br/>screen question + screen off:<br/>clipboard withheld"]
+    Run --> Decide["decide()<br/>text + image to the model"]
+    Decide -->|tool| Tools["the usual gates"]
+    Decide -->|no tool, text| Answer["answer()<br/>shown, spoken, logged answered"]
+```
+
+- **The setting** ("Let it see my screen when I ask", `privacy.seeScreen`) is read per
+  instruction. Off: no capture, the request says the screen is off, and a question that names
+  the screen goes without the clipboard (`core/screenQuestion.ts`), so the answer cannot quote it.
+- **Our own windows stay out of the picture**: `keepOutOfCaptures` (`main/contentProtection.ts`)
+  sets content protection again on every show, because Electron 33 drops it when set before a
+  window's first show.
+- **Answers:** a reply with no tool and non-empty text is an answer, not a miss. An empty reply
+  is still the refusal, and an action still needs a tool. A question about the screen never runs
+  the one tool that overwrites the clipboard (`rewritesForAScreenQuestion`).
+- **Follow-ups** (`core/recentTurns.ts`): up to three recent turns from the last 10 minutes; the
+  request says when the clipboard has not changed since the previous one.
+- **Pointing** (§4e) is unchanged in where it points; the chooser now also sees the picture and
+  the user's own words, and writes the spoken explanation for the control it picked.
+
 ## 5. Memory data model
 
 Two tables. `facts` carries the epistemic metadata (confidence, version, active) so
@@ -860,7 +895,8 @@ itself — and it's the seam where this app plugs into the larger personal-OS en
   document order. Expect each new app to need its own recon pass, not a copy-paste.
 - Mac and Linux shells behind the same `OSShell` + `VoiceShell` interfaces.
 - ~~Screenshot-driven interaction with any app.~~ **Half of it built in M15, regrounded in M16**
-  — the app points, the user clicks (§4e), and it no longer even takes a screenshot to do it. The
+  — the app points, the user clicks (§4e), and no screenshot decides where (M36's picture helps
+  the model understand the question, never locate the control; §4h). The
   other half, auto-clicking what is found, is not a next step on this path: it is the thing
   pointing is the alternative to. Auto-click would need a fail-closed design for "the model
   picked the wrong candidate", which pointing sidesteps entirely by keeping a person as the

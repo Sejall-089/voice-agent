@@ -268,7 +268,7 @@ See `spec.md` §2, §3, §4d, and §6's `speakResult`.
 
 ---
 
-## Talk about your screen (M36 — built, not yet run live)
+## Talk about your screen (M36 — closed 5 Dec 2026, with named gaps)
 
 Press the hotkey anywhere and ask about what you're looking at:
 
@@ -1290,6 +1290,23 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 ---
 
 ## Status — what's proved, and what isn't
+
+**M36 (talk about your screen) is closed (5 Dec 2026), after a live run by a person: 7 of 13
+boxes ticked.** These were watched:
+- pointing at Notepad's font settings;
+- a follow-up that kept to the question rather than the old copied text;
+- the screen setting turned off, three ways: nothing described, "I can't see your screen", and
+  the copied text left out of the answer;
+- the bar, pill and arrow left out of a screen share;
+- the hotkey getting back into a listening bar.
+
+Six are open and were run only by guarded scripts against the real app: the error dialog, the
+chart and page, a follow-up after the error, the Slack dialog (cancelled), a plain question, and
+a waiting job before an approval question. Five live findings were fixed and re-watched.
+
+Still open: follow-up answers are long, and a call takes 4–10 s, which is M37's to fix (realtime
+voice). **4226 tests green across 180 files, 125 skipped.** See `docs/M36-live-checklist.md` and
+`spec.md` §9 (M36).
 
 **M34 (stop junk first writes; record typed vs spoken) is closed (30 Oct 2026), after a live
 run by a person: two of three boxes ticked.** The refusal was heard through the real speech

@@ -1,7 +1,12 @@
 # M36 — live verification checklist
 
-> **NOT RUN YET.** A ticked box means **a person at the keyboard saw or heard it**. No test, eval
-> or script earns a tick here. An open box means *not seen by a person*, not *failing*.
+> **CLOSED 2026-12-05, after Sejal's live run: 7 of 13 boxes ticked** (H3, H4b, H5, H5b, H5c,
+> H6, H10). The six still open were run by guarded scripts on the real app, not watched by a
+> person: H1, H2, H4 (Sejal's own H4 failed and was fixed; its re-watch, H4b, is ticked), H7, H8
+> and H9. The close-out record is in `spec.md` §9, M36.
+>
+> A ticked box means **a person at the keyboard saw or heard it**. No test, eval or script earns
+> a tick here. An open box means *not seen by a person*, not *failing*.
 >
 > M36 lets the app see the screen and answer questions about it. `spec.md` §2 ("Added after v0
 > (M36)") and §9 (M36) have the design.
