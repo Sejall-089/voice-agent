@@ -7560,7 +7560,19 @@ Post-v0:
             - every control stayed 3/3: "rewrite this more formally" after the font turn,
               "capital of France", and **"rewrite this more politely" right after summarizing
               the same unchanged clipboard**, the case the flag was most likely to break.
-          - **Live:** the checklist's H4b is owed to Sejal.
+          - **Live:** the checklist's H4b is owed to Sejal. Her first run (2026-12-05) went
+            right on both steps, but it ran on a build started before the fix, so it is not
+            counted.
+        - **Sejal's live results (2026-12-05): H6 and H10 ticked.**
+        - **New finding: the gear does not stop a recording (H5).**
+          - **The cause.** The hotkey opens the bar listening, and the gear only opens
+            Settings. A recording bar is pinned against blur, so it stays always on top over
+            Settings, with the microphone live, until the 90 s cap. Nothing is sent without
+            Enter.
+          - **Why no test caught it.** M35's gear test typed into the box first, which stops the
+            capture, so it never clicked the gear on a recording bar.
+          - **Status:** not fixed yet. The workaround is to type a letter before clicking the
+            gear.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

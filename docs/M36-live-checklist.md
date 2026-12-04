@@ -74,7 +74,7 @@ picture went with the instruction, or `screen: none` when it did not.
       Expect: `[main]` shows `screen: none`, and the answer does not describe the dialog (it may
       say it cannot see the screen). Turn the setting back on afterwards.
 
-- [ ] **H6. The app's own windows are not in the picture.** Start a screen share or a recording
+- [x] **H6. The app's own windows are not in the picture.** Start a screen share or a recording
       that shows the whole screen (Teams, Zoom, Xbox Game Bar's capture, or OBS's display
       capture). Open the command bar, let the pill show a job, and run H3 so the arrow shows.
       Expect: none of the three is visible in the shared or recorded picture, while you can see
@@ -151,6 +151,30 @@ scripted runs passed.
      ("the other value would be true").
   5. **Control:** press the hotkey and say **"rewrite this more formally"**. Expect it to rewrite
      the copied line, so the copied text is still used when asked for.
+
+**Sejal's results, 2026-12-05 (from her words, her action log rows 710-713 and her terminal):**
+
+| Check | What happened |
+|---|---|
+| H6 | "Worked right": the bar, the arrow and the pill were not in the shared or recorded picture. **Ticked.** |
+| H10 | "Worked right". Her terminal shows `instruction hotkey refocused the recording bar`. **Ticked.** |
+| H4b | Both steps went right: "what are the other options" got Notepad's settings and font options (row 712), and "rewrite this more formally" rewrote the copied line (713). **Not ticked:** her app was started at 23:55 and its build does not contain the fix (`e8553ca`, 01:23). It was the old code, which also got this right about 1 time in 3, so it says nothing about the fix. Run it again after restarting the app. |
+| H5 | **Not reached: the bar stayed on top of Settings.** See the finding below. |
+
+**Finding: the gear does not stop a recording, so the bar covers Settings and keeps listening.**
+- **What happened:**
+  - The hotkey opens the bar *and starts listening*.
+  - The gear (`CommandBar.tsx`) only asks main to open Settings (`commandbar:open-settings`). It
+    does not stop the capture.
+  - A recording bar is pinned against blur (`WindowsShell.pinnedAgainstBlur`). So when Settings
+    takes focus, the bar stays up, always on top, over it, with the microphone still live.
+  - Her terminal shows the sequence: `instruction hotkey accepted`, then the gear, then
+    `instruction hotkey refocused the recording bar` on the next press.
+  - Nothing was sent: held audio goes only on Enter. The 90 s cap ends the recording.
+- **Why no test caught it:** the M35 gear test types into the box first. That stops the capture,
+  so the bar was never recording when the gear was clicked.
+- **Workaround until it is fixed:** after pressing the hotkey, type one letter in the box (typing
+  stops the listening), then click the gear. The bar should then hide behind Settings.
 
 **H5 and H6, in plainer steps:**
 - **H5. Screen off.**
@@ -268,7 +292,7 @@ pinned down. The trap after it is.
 without resetting anything. The guarded script, rerun on the fixed app, logged "instruction
 hotkey refocused the recording bar", and the bar was in front.
 
-- [ ] **H10. Back into a listening bar** (added with the fix).
+- [x] **H10. Back into a listening bar** (added with the fix).
       1. Press the hotkey; the bar opens and listens.
       2. Click into another window. The bar stays up, still listening.
       3. Press the hotkey again.
