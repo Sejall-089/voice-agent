@@ -54,7 +54,7 @@ picture went with the instruction, or `screen: none` when it did not.
       the clipboard is still exactly that text afterwards (paste it somewhere to check): a
       question about the screen never rewrites it.
 
-- [ ] **H3. Where is it, with an arrow.** In Notepad (or Word), ask **"where do I change the
+- [x] **H3. Where is it, with an arrow.** In Notepad (or Word), ask **"where do I change the
       font?"**.
       Expect: an arrow drawn in from the roomier side to a box around a control, the label at
       the arrow's tail, and a spoken line about THAT control before "Pointing at …". The arrow's
@@ -98,6 +98,48 @@ picture went with the instruction, or `screen: none` when it did not.
       the copied line. Afterwards, cancel the waiting send from the pill.
 
 ## Results
+
+**2026-12-04 evening, Sejal at the keyboard** (rows from `action_log`, 18:27–18:31 UTC):
+
+| Check | What happened |
+|---|---|
+| H3 "where do i change the font", asked three times | **Pointed at "Settings"** (top right of Notepad) every time, with "That is the Settings button — open it to find font and appearance options". The right control for Windows 11 Notepad. **Ticked.** |
+| H4 "what are the other options", 36 s after H3 | **Failed: answered about the clipboard**, not the font question. The clipboard held `"idleCompaction": false`, and the answer was "…looks like a boolean so the other value would be true". See the finding below. |
+| A spoken first try | Heard as "Bear de la Tuesday Fund." The model asked what that meant. A transcription miss, not counted against any check. |
+| H6 (partly) | A screenshot taken while the bar was up **did not show the bar**; it was there again on screen afterwards. That is the protection H6 checks, seen for the bar in an ordinary screenshot. The pill and the arrow, and a screen share, are not yet seen, so H6 stays open. |
+| H5, H6 (screen share) | Not done: the steps were unclear. They are reworded below. |
+
+**Finding: a follow-up with no pronoun loses to the clipboard.** "What are the other options" names
+nothing, and the model used the copied text instead of the previous turn. Two likely causes, not yet
+measured:
+- `renderPreviousTurn` (`core/llm/prompt.ts`) still labels the previous turn **"for resolving
+  corrections/pronouns only — otherwise ignore"**. That label was written before M36 added
+  follow-ups. The system prompt and the earlier-turns label both allow follow-up questions; this
+  label does not.
+- The clipboard text looked like a setting with options of its own.
+
+H4's own example, "and how do I fix it?", has a pronoun ("it"), which is why the eval and the
+scripted runs passed.
+
+**H5 and H6, in plainer steps:**
+- **H5. Screen off.**
+  1. Press the hotkey, then click the gear in the bar to open Settings.
+  2. Turn off **Let it see my screen when I ask**, and close Settings.
+  3. Open any window with something readable in it (an error dialog, or this checklist), and
+     ask **"what's on my screen?"**.
+
+  Expect: the terminal's `[main]` line ends with `screen: none`, and the answer does not
+  describe the window. It may say it cannot see the screen. Turn the setting back on.
+- **H6. The app is not in a shared screen.**
+  1. Start sharing your whole screen in a call (Google Meet, Zoom or Teams; a call with only
+     yourself is fine), or start a screen recording (Win+Alt+R records with Xbox Game Bar).
+  2. Open the bar with the hotkey, then ask "where do I change the font?" in Notepad so the
+     arrow shows.
+  3. Look at the shared or recorded picture.
+
+  Expect: the bar, the arrow and the status pill are **missing from the picture**, while you
+  can see them on your own screen. This is the same thing you saw with the screenshot, checked
+  for all three windows.
 
 **2026-12-04, a scripted attempt by Claude, stopped before H1.** It drove the desktop with
 simulated keys (SendKeys), which go to whatever window has focus. Notepad opened behind the window
