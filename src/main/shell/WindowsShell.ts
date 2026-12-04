@@ -451,6 +451,19 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.window.webContents.send("commandbar:focus");
   }
 
+  // The instruction hotkey, while the bar's OWN capture is under way and the bar has lost the
+  // keyboard (M36 fix): give it back, and change nothing else. `voiceState` is this shell's own
+  // record of the bar's capture, so dictation (which shows the bar inactive on purpose and has
+  // its own guard before this one) never reaches here. Never shows a hidden bar, and
+  // `commandbar:focus` rather than `:show`, which would reset the bar.
+  refocusCapture(): boolean {
+    if (this.voiceState === "idle") return false;
+    if (!this.window.isVisible() || this.window.isFocused()) return false;
+    this.window.focus();
+    this.window.webContents.send("commandbar:focus");
+    return true;
+  }
+
   // Ends the open question, if there is one, with `answer` — a typed line, or null for every
   // way of not answering. Idempotent, so hide() and the window's own events can both call it.
   private endAsk(answer: string | null): void {

@@ -125,6 +125,7 @@ describe("the hotkeys while a question is genuinely waiting", () => {
         isConfirmPending: () => shell.isConfirmPending(),
         isAskPending: () => shell.isAskPending(),
         focusAsk: () => shell.focusAsk(),
+        refocusCapture: () => false,
         narrate: (text: string) => shell.narrate(text),
         showInput: () => shell.showInput(),
         clearPointer: () => {},

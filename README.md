@@ -460,7 +460,9 @@ model asking about someone else's request instead of filing an issue. See spec.m
 previous turn's age, and a reply in the model's own words".
 
 **A second press of the hotkey while the bar is still listening is ignored**: whatever you are
-saying is not cut off and run half-said. **"What's the date and time?"** gets both in one answer
+saying is not cut off and run half-said. The exception is when you've clicked into another window
+while it listens. Then the press brings the bar back with the keyboard, still listening, so Enter
+and Escape work again. **"What's the date and time?"** gets both in one answer
 (*"It's Friday, 23 October, 5:41 PM."*).
 
 **Changing something it already remembers asks first.** If a fact would replace a different value

@@ -53,6 +53,7 @@ function hotkey(typed: string, heard: string, runInstruction: (instruction: stri
       isConfirmPending: () => false,
       isAskPending: () => false,
       focusAsk: () => undefined,
+      refocusCapture: () => false,
       narrate: () => undefined,
       showInput: () => Promise.resolve(typed),
       clearPointer: () => undefined,

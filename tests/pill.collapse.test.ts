@@ -606,6 +606,7 @@ describe("THE REAL WIRING: an accepted hotkey press collapses an open pill", () 
         isConfirmPending: () => options.confirmPending === true,
         isAskPending: () => false,
         focusAsk: () => undefined,
+        refocusCapture: () => false,
         narrate: (text) => void events.push(`narrate:${text}`),
         showInput: () => {
           events.push("showInput");

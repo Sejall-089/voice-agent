@@ -337,6 +337,17 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
     if (this.askPending) this.askFocusCalls += 1;
   }
 
+  // The instruction hotkey's response to a capturing bar that lost the keyboard (M36 fix). A
+  // test says whether the bar is unfocused; every call is counted, refocused or not.
+  public captureUnfocused = false;
+  public refocusCaptureCalls = 0;
+  refocusCapture(): boolean {
+    this.refocusCaptureCalls += 1;
+    if (!this.captureUnfocused) return false;
+    this.captureUnfocused = false;
+    return true;
+  }
+
   executeAction(action: LocalAction): Promise<{ ok: boolean; error?: string }> {
     // Speech gets its own list rather than joining `actions` (M14), the same way `narrate()`
     // calls already do. Two reasons, and neither is convenience: `actions` means "the local

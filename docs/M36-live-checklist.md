@@ -191,6 +191,18 @@ Eleven tries at the exact H4 sequence (with and without Notepad's dialogs, with 
 spoken answer) did not make press 1 lose focus again, so what took focus that once is not
 pinned down. The trap after it is.
 
+**Fixed (spec §9 M36).** A press during a capture now gives an unfocused bar the keyboard back,
+without resetting anything. The guarded script, rerun on the fixed app, logged "instruction
+hotkey refocused the recording bar", and the bar was in front.
+
+- [ ] **H10. Back into a listening bar** (added with the fix).
+      1. Press the hotkey; the bar opens and listens.
+      2. Click into another window. The bar stays up, still listening.
+      3. Press the hotkey again.
+      Expect: the bar takes the keyboard back, with the listening indicator still on. Say
+      something and press Enter: it runs once, with all of what you said. Escape in step 3's
+      place should close the bar and run nothing.
+
 Also note: the screenshots sent during H1 and H4 included the Save-as dialog's Desktop file list,
 so file names on the Desktop went to the model. That is the feature working as disclosed, and a
 reason to remember that a dialog can show more than the question is about.

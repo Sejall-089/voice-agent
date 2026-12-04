@@ -42,6 +42,12 @@ export interface InstructionHotkeyShell {
   // Give that question the keyboard back. It stays on screen when the user clicks away — they
   // may be looking up the very thing it asked for — so it can be visible and unfocused.
   focusAsk(): void;
+  // M36 fix. The bar's own capture is under way but the bar lost the keyboard (a click
+  // elsewhere, a modal dialog taking activation). A recording bar is pinned against blur, so it
+  // stays up and keeps listening. Give it the keyboard back WITHOUT resetting anything. True when
+  // it did; false when there was nothing to give back (the bar is hidden, or already focused).
+  // Never a way to open the bar.
+  refocusCapture(): boolean;
   narrate(text: string): void;
   showInput(): Promise<string>;
   // M15. Take down the pointing marker, if there is one. A no-op on an install with vision off,
@@ -130,11 +136,21 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
     //     the attached job, and showInput() resolved the first bar's promise with "", so the first
     //     capture was cut off and whatever had been said so far ran as the instruction; the new
     //     bar's begin() then did nothing (the session was not idle), so it was deaf. Ignored and
-    //     logged, nothing else: no refocus, no narration, no detach. A bar open for typing, with
-    //     the microphone idle, keeps its old meaning — a press starts over.
+    //     logged, nothing else: no narration, no detach. A bar open for typing, with the
+    //     microphone idle, keeps its old meaning — a press starts over.
+    //
+    //     (M36 fix) Except the keyboard. A recording bar that lost focus stays on screen and keeps
+    //     listening, and with every press refused the only ways out were Escape or a click: live,
+    //     Notepad's modal dialog took activation back and the hotkey was dead for the 90 s cap and
+    //     after it. So a press now gives an UNFOCUSED capturing bar the keyboard back — the
+    //     capture itself untouched — and is ignored, as before, while the bar already has it.
     const capturing = voice?.getState() ?? "idle";
     if (capturing !== "idle") {
-      console.log(`[main] instruction hotkey ignored - voice is ${capturing}`);
+      if (shell.refocusCapture()) {
+        console.log(`[main] instruction hotkey refocused the ${capturing} bar`);
+      } else {
+        console.log(`[main] instruction hotkey ignored - voice is ${capturing}`);
+      }
       return;
     }
 

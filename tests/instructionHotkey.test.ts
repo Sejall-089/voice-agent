@@ -49,6 +49,7 @@ function harness(
     isConfirmPending: () => confirmPending,
     isAskPending: () => askPending,
     focusAsk: () => events.push("focusAsk"),
+    refocusCapture: () => false,
     narrate: (text: string) => events.push(`narrate:${text}`),
     showInput: () => {
       events.push("showInput");
@@ -589,6 +590,7 @@ function hotkeyShellFrom(shell: MockShell): {
   isConfirmPending: () => boolean;
   isAskPending: () => boolean;
   focusAsk: () => void;
+  refocusCapture: () => false,
   narrate: (text: string) => void;
   showInput: () => Promise<string>;
   clearPointer: () => void;
@@ -599,6 +601,7 @@ function hotkeyShellFrom(shell: MockShell): {
     isConfirmPending: () => shell.isConfirmPending(),
     isAskPending: () => shell.isAskPending(),
     focusAsk: () => shell.focusAsk(),
+    refocusCapture: () => false,
     narrate: (text: string) => shell.narrate(text),
     showInput: () => shell.showInput(),
     clearPointer: () => {},
@@ -692,14 +695,25 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
   function captureHarness() {
     const events: string[] = [];
     let state = "idle";
+    // Whether the bar has the keyboard. showInput() gives it; a test takes it away to stand in
+    // for a click elsewhere or a modal dialog taking activation (the M36 live finding).
+    let focused = false;
     let pressEnter: ((text: string) => void) | null = null;
     const shell = {
       isConfirmPending: () => false,
       isAskPending: () => false,
       focusAsk: () => events.push("focusAsk"),
+      // As WindowsShell does: true, and focus back, only when there is something to give back.
+      refocusCapture: () => {
+        if (focused) return false;
+        focused = true;
+        events.push("refocus");
+        return true;
+      },
       narrate: (text: string) => events.push(`narrate:${text}`),
       showInput: () => {
         events.push("showInput");
+        focused = true;
         // As WindowsShell does: a capture that never resolved does not outlive a new one.
         pressEnter?.("");
         return new Promise<string>((resolve) => (pressEnter = resolve));
@@ -742,6 +756,8 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
       enter: () => pressEnter?.(""),
       setState: (next: string) => (state = next),
       state: () => state,
+      blur: () => (focused = false),
+      isFocused: () => focused,
     };
   }
 
@@ -753,13 +769,17 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
     expect(h.state()).toBe("recording");
   });
 
+  // Re-justified for the M36 fix: M32's "the press changes nothing" now holds only while the bar
+  // HAS the keyboard. The precondition is asserted, so these cannot pass because the bar was
+  // unfocused and the press happened to do nothing for another reason.
   it.each(["recording", "stopped", "transcribing"])(
-    "while %s: no detach, no showInput, no run, and the first capture's text is delivered",
+    "while %s and focused: no detach, no showInput, no run, and the first capture's text is delivered",
     async (busy) => {
       const h = captureHarness();
       h.onHotkey();
       await until(() => h.events.includes("mic"));
       expect(h.state()).toBe("recording");
+      expect(h.isFocused()).toBe(true);
       const before = [...h.events];
 
       if (busy === "transcribing") {
@@ -787,6 +807,111 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
     },
   );
 
+  // M36 fix. THE LIVE FINDING: focus left a recording bar (Notepad's modal dialog took it back),
+  // the bar stayed up and listening, and every press was refused — "voice is recording", then
+  // "voice is stopped" after the cap — so only Escape or a click got out. Now the press gives the
+  // bar the keyboard back, and does nothing else.
+  it.each(["recording", "stopped", "transcribing"])(
+    "while %s and UNFOCUSED: the press refocuses the bar and does nothing else",
+    async (busy) => {
+      const h = captureHarness();
+      h.onHotkey();
+      await until(() => h.events.includes("mic"));
+
+      if (busy === "transcribing") {
+        h.enter();
+        await until(() => h.state() === "transcribing");
+      } else {
+        h.setState(busy);
+      }
+      h.blur();
+      const before = [...h.events];
+
+      h.onHotkey();
+      await later(2);
+      expect(h.events.slice(before.length)).toEqual(["refocus"]);
+      expect(h.isFocused()).toBe(true);
+
+      if (busy !== "transcribing") {
+        if (busy === "stopped") h.setState("recording");
+        h.enter();
+      }
+      await until(() => h.events.some((event) => event.startsWith("run:")));
+      await later(5);
+      expect(h.events.filter((event) => event === "detach")).toHaveLength(1);
+      expect(h.events.filter((event) => event === "showInput")).toHaveLength(1);
+      expect(h.events.filter((event) => event.startsWith("run:"))).toEqual([
+        "run:create a linear issue and send to fun",
+      ]);
+    },
+  );
+
+  it("the live sequence, with the real VoiceSession: press, focus lost, press — refocused, one run", async () => {
+    const events: string[] = [];
+    const clip = { wav: new Uint8Array(3200), durationMs: 2000 };
+    const voiceShell = new MockShell({
+      context: { selectedText: null, activeApp: null, activeWindowTitle: null },
+      clips: [clip],
+    });
+    const transcribed: number[] = [];
+    const session = new VoiceSession(voiceShell, {
+      transcribe: async () => {
+        transcribed.push(Date.now());
+        await later(30);
+        return "create a linear issue and send to fun";
+      },
+    });
+    const bar: { enter: ((text: string) => void) | null; focused: boolean } = { enter: null, focused: false };
+    const onHotkey = createOnInstructionHotkey({
+      shell: {
+        isConfirmPending: () => false,
+        isAskPending: () => false,
+        focusAsk: () => undefined,
+        refocusCapture: () => {
+          if (bar.focused || session.getState() === "idle") return false;
+          bar.focused = true;
+          events.push("refocus");
+          return true;
+        },
+        narrate: () => undefined,
+        showInput: () => {
+          events.push("showInput");
+          bar.focused = true;
+          bar.enter?.("");
+          return new Promise<string>((resolve) => (bar.enter = resolve));
+        },
+        clearPointer: () => undefined,
+        beginScreenCapture: () => {},
+        snapshotPointTarget: () => later(1),
+      },
+      dictation: null,
+      voice: session,
+      speech: null,
+      chain: { isRunning: () => false },
+      detach: () => events.push("detach"),
+      runInstruction: (instruction: string) => {
+        events.push(`run:${instruction}`);
+        return Promise.resolve();
+      },
+    });
+
+    onHotkey();
+    await until(() => session.getState() === "recording" && bar.enter !== null);
+    bar.focused = false; // the modal dialog took activation back
+
+    onHotkey();
+    await later(20);
+    expect(session.getState()).toBe("recording"); // still listening, nothing reset
+    expect(transcribed).toEqual([]);
+
+    bar.enter?.(""); // the person's own Enter, now that the bar has the keyboard
+    await until(() => events.some((event) => event.startsWith("run:")));
+    await later(5);
+
+    expect(transcribed).toHaveLength(1);
+    expect(events).toEqual(["detach", "showInput", "refocus", "run:create a linear issue and send to fun"]);
+  });
+
   it("with the real VoiceSession and a slow transcriber, a second press submits nothing partial", async () => {
     const events: string[] = [];
     const clip = { wav: new Uint8Array(3200), durationMs: 2000 };
@@ -808,6 +933,7 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
         isConfirmPending: () => false,
         isAskPending: () => false,
         focusAsk: () => undefined,
+        refocusCapture: () => false,
         narrate: () => undefined,
         showInput: () => {
           events.push("showInput");

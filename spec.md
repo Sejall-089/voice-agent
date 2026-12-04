@@ -7489,7 +7489,29 @@ Post-v0:
 
             Only Escape or a click on the bar gets out. What took focus from the bar in the
             live run (likely Notepad's modal dialog) did not recur in 11 tries; the trap after
-            it is deterministic. Not fixed yet.
+            it is deterministic.
+          - **Fixed (plan approved by Sejal, 2026-12-04).**
+            - **The new method.** `InstructionHotkeyShell.refocusCapture()` is true only when
+              the bar's own capture is under way and the bar is visible but unfocused. It
+              gives the bar the keyboard back (`commandbar:focus`, never `:show`, which resets)
+              and never shows a hidden bar.
+            - **Step 1a** calls it first:
+              - a refocus logs `instruction hotkey refocused the <state> bar`;
+              - otherwise the press is ignored as M32 has it;
+              - either way nothing else happens: no detach, no reset, no run.
+            - **Tests:** 8 new, all seen failing on the old code first. They cover the three
+              capture states unfocused, the live sequence over the real `VoiceSession`, and
+              four `WindowsShell` cases. The M32 cases were re-justified: they now assert the
+              bar was focused.
+            - **Mutation pass, all caught:**
+              - `:show` instead of `:focus` (1 test failed);
+              - showing a hidden bar (1);
+              - true when already focused (1);
+              - never refocusing (4);
+              - `showInput` after a refocus (4);
+              - a detach with it (4).
+            - **Live:** the guarded script logged `refocused the recording bar` and the bar
+              was in front again.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

@@ -58,6 +58,7 @@ function hotkey(w: World) {
       isConfirmPending: () => w.shell.isConfirmPending(),
       isAskPending: () => w.shell.isAskPending(),
       focusAsk: () => w.shell.focusAsk(),
+      refocusCapture: () => false,
       narrate: (text) => events.push(`narrate:${text}`),
       showInput: () => {
         events.push("showInput");

@@ -1545,6 +1545,51 @@ describe("WindowsShell.askUser", () => {
     });
   });
 
+  // M36 fix. A recording bar that lost the keyboard (a click elsewhere, a modal dialog taking
+  // activation) is pinned on screen and kept listening; the instruction hotkey gives it the
+  // keyboard back. Never a reset, never a way to open a hidden bar.
+  describe("refocusCapture", () => {
+    it("recording and unfocused: takes focus back, sends only commandbar:focus, and says so", () => {
+      void shell.showInput();
+      shell.showVoiceState("recording");
+      window.focused = false; // focus went to another window; the bar stays up (pinned)
+      expect(window.isVisible()).toBe(true);
+      const before = window.sent.length;
+
+      expect(shell.refocusCapture()).toBe(true);
+
+      expect(window.isFocused()).toBe(true);
+      expect(window.sent.slice(before).map((message) => message.channel)).toEqual(["commandbar:focus"]);
+    });
+
+    it("recording and already focused: nothing to do, nothing sent", () => {
+      void shell.showInput();
+      shell.showVoiceState("recording");
+      expect(window.isFocused()).toBe(true);
+      const before = window.sent.length;
+
+      expect(shell.refocusCapture()).toBe(false);
+      expect(window.sent.slice(before)).toEqual([]);
+    });
+
+    it("idle: nothing at all, and the bar stays hidden", () => {
+      expect(shell.refocusCapture()).toBe(false);
+      expect(window.isVisible()).toBe(false);
+      expect(window.isFocused()).toBe(false);
+      expect(window.sent).toEqual([]);
+    });
+
+    it("recording but hidden: never shows the bar", () => {
+      shell.showVoiceState("recording");
+      window.sent.length = 0;
+      expect(window.isVisible()).toBe(false);
+
+      expect(shell.refocusCapture()).toBe(false);
+      expect(window.isVisible()).toBe(false);
+      expect(window.sent).toEqual([]);
+    });
+  });
+
   // The real handlers over the real shell.
   it("turns an instruction-hotkey press into a refocus: no second capture, no run", async () => {
     let ran = 0;
