@@ -85,5 +85,12 @@ picture went with the instruction, or `screen: none` when it did not.
 
 ## Results
 
+**2026-12-04, a scripted attempt by Claude, stopped before H1.** It drove the desktop with
+simulated keys (SendKeys), which go to whatever window has focus. Notepad opened behind the window
+in front, and the setup text went into that window instead. Nothing was asked of the app, no box
+is ticked, and this way of running the checks is not to be used again: they need a person at the
+keyboard. One finding before it stopped: the startup line still said "no screenshot is taken".
+It now prints a separate `[main] screen ON/off` line.
+
 Write what you saw under each check, especially anything that was answered when it should have
 pointed, pointed at the wrong thing, or described something not on screen.

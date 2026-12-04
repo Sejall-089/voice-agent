@@ -954,11 +954,19 @@ app.whenReady().then(() => {
   // Says what the app will ACTUALLY do, which changed at M16: pointing no longer photographs
   // anything. An install that logged "captures the screen" while sending only control names
   // would be over-warning, and one that logged nothing would be under-warning.
+  // M36: a screenshot is sent again, but by its own setting, not by pointing, so it gets its own
+  // line. The setting is read again on every instruction; this says how it stands at start.
   console.log(
     pointing
       ? "[main] pointing ON - 'where is X' reads the focused window's control names and sends " +
-          "them to the model (no screenshot is taken)"
+          "them to the model"
       : "[main] pointing off - POINTING_ENABLED not set (no window is ever read)",
+  );
+  console.log(
+    seeScreen(settings)
+      ? "[main] screen ON - each instruction sends one picture of the screen under the cursor " +
+          "to the model (Settings: Let it see my screen when I ask)"
+      : "[main] screen off - no picture of the screen is taken (Settings: Let it see my screen when I ask)",
   );
 });
 
