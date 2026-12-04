@@ -7,6 +7,7 @@ import { JobLog, JobShell, JobSpeechStore } from "../../core/jobs/JobShell.ts";
 import type { ForegroundShell, JobHandle } from "../../core/jobs/JobShell.ts";
 import type { InstructionInput } from "../../core/jobs/JobStore.ts";
 import { QUEUED_NOTICE } from "../../core/jobs/messages.ts";
+import type { Clock } from "../../core/timing.ts";
 import type { Captured } from "../../core/planner.ts";
 import type { SpeechStore } from "../../core/speechStore.ts";
 import type { ActionLog, PlannerOutcome } from "../../core/types.ts";
@@ -55,6 +56,8 @@ export interface JobRunnerDeps {
   // Capture context now (core/planner.ts, `captureContext`, over the real shell and Gmail).
   capture: () => Promise<Captured>;
   buildPlanner: (parts: JobPlannerParts) => JobPlanner;
+  // M37a. The clock each run is timed on (core/timing.ts). main.ts passes the real one.
+  now?: Clock;
 }
 
 export function endStateOf(outcome: PlannerOutcome | undefined): "done" | "failed" | "cancelled" | "expired" {
@@ -67,7 +70,7 @@ export function endStateOf(outcome: PlannerOutcome | undefined): "done" | "faile
 
 export function createJobRunner(
   deps: JobRunnerDeps,
-): (instruction: string, input?: InstructionInput) => Promise<void> {
+): (instruction: string, input?: InstructionInput, timing?: { heardMs?: number }) => Promise<void> {
   const { manager } = deps;
 
   // Two things the bar has to be told when a job's standing changes, and only then.
@@ -93,7 +96,7 @@ export function createJobRunner(
     }
   });
 
-  return async (instruction: string, input?: InstructionInput): Promise<void> => {
+  return async (instruction: string, input?: InstructionInput, timing?: { heardMs?: number }): Promise<void> => {
     if (instruction.trim().length === 0) return;
 
     const id = manager.submit(instruction, input ?? null);
@@ -135,6 +138,10 @@ export function createJobRunner(
       },
       shell,
       log,
+      // M37a. Timed whenever the runner has a clock; the heard time is the hotkey's, when spoken.
+      deps.now === undefined
+        ? undefined
+        : { ...(timing?.heardMs === undefined ? {} : { heardMs: timing.heardMs }), now: deps.now },
     );
     await run(instruction);
 

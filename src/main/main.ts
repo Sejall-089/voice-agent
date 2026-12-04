@@ -75,6 +75,7 @@ import { selectSlackMode, slackModeLine, slackModeWarningText } from "../core/se
 import { WhisperCppTranscriber } from "../core/transcribers/WhisperCppTranscriber.ts";
 import { PiperSynthesizer } from "../core/synthesizers/PiperSynthesizer.ts";
 import { SpeechSession } from "./shell/SpeechSession.ts";
+import { SubmitMark } from "../core/timing.ts";
 import { ChromeGmail } from "../core/gmail/ChromeGmail.ts";
 import { UnavailableGmail } from "../core/gmail/UnavailableGmail.ts";
 import { ChromeNotion } from "../core/notion/ChromeNotion.ts";
@@ -725,9 +726,14 @@ app.whenReady().then(() => {
   // hands it whatever the planner asks to have said. A failure to speak is narrated on screen
   // rather than logged and forgotten — a speaker that quietly stopped working looks exactly
   // like one that had nothing to say.
+  // M37a. Where Enter was last pressed: the hotkey marks it, and the speech queue reports how
+  // long after it the first sound started (core/timing.ts).
+  const submitted = new SubmitMark();
   const speech = synthesizer
     ? new SpeechSession(shell, synthesizer, {
         onFailure: (message) => shell.narrate(message),
+        submitted,
+        onTiming: (line) => console.log(line),
       })
     : null;
   if (speech) shell.attachSpeech(speech);
@@ -754,6 +760,8 @@ app.whenReady().then(() => {
         seeScreen: () => seeScreen(settings),
       }),
     buildPlanner,
+    // M37a. Every run timed on the real clock, for the `[main]` line's timing bracket.
+    now: Date.now,
   });
 
   // M23. What both hotkeys ask before they do anything: is the job that has the bar in the
@@ -812,6 +820,9 @@ app.whenReady().then(() => {
     // The job that had the bar goes to the background, and the pill's list closes.
     detach: startingSomethingElse,
     runInstruction,
+    // M37a. Enter to transcript, and the Enter mark the speech queue reads.
+    now: Date.now,
+    submitted,
   });
   const hotkey = registerHotkey(shell, onHotkey, config);
 

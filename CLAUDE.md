@@ -10,8 +10,10 @@ truth for scope, stack, and decisions.
   M34. **M35, the public beta release, is paused after B7b** (B8–B10 and H-B7b still owed;
   checklist `docs/M35-release-checklist.md`). **M36, screen talk, closed 2026-12-05** with
   named gaps (`docs/M36-live-checklist.md`: 7 of 13 ticked, six run by script only): the first
-  slice of the HeyClicky direction. **M37 (realtime voice, captions) is next** and needs its
-  own plan, then M38 (a top-centre island, chat history). M34's seven open findings stay queued behind that: memory
+  slice of the HeyClicky direction. **M37 (realtime voice, captions) is in progress**: M37a
+  (measure) is done; **M37b (build) waits for Sejal's go / no-go** on the measured options
+  (spec.md §9 M37: the realtime model speaks before it calls a tool, so streamed audio is not
+  safe as is). Then M38 (a top-centre island, chat history). M34's seven open findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do

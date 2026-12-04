@@ -7745,6 +7745,98 @@ Post-v0:
       - **Next:** M37 (realtime voice, captions) is the next Phase 1 slice, and needs its own
         plan. M35's B8–B10 and H-B7b stay paused, and M34's seven findings stay queued behind
         Phase 1.
+- [ ] **M37 — realtime voice and captions (Phase 1, second slice).** Planned and approved
+      2026-12-05. Sejal's decisions:
+      - take OpenAI Realtime **if it gives results**, so it is measured first (M37a) and built
+        only after she sees the numbers (M37b);
+      - captions go in the command bar;
+      - Enter still sends;
+      - Realtime is the default, with local voice (whisper + Piper) kept as a Settings choice;
+      - dictation stays local.
+
+      The design is **transcript-first**: the transcript is in hand before the model decides,
+      so every rule keyed on the user's words still applies (withholding the clipboard,
+      `checkUnaskedSteps`, rule B, `answerLead`).
+  - [x] **M37a — measure, then stop for Sejal's go / no-go. Done 2026-12-05.**
+    - **Stage timings, permanent** (`src/core/timing.ts`). The `[main]` line gains
+      `[timing: heard N ms; plan N ms (k calls); run N ms]`, where:
+      - *heard* is Enter to the transcript, measured by the hotkey handler;
+      - *plan* is the time spent waiting on `chooseTool` only, retry included, measured inside
+        the planner (`Planner.ask`), so a task's own `complete` call is not counted;
+      - *run* is the whole planner run, measured at its call site.
+
+      There is also a `[speech] synth N ms; first audio N ms after Enter` line. It comes from a
+      `SubmitMark` that is set at Enter (never for a press that heard nothing) and taken once,
+      by the first utterance that actually plays. Every clock is injected, and nothing but
+      durations passes through. Without a clock the `[main]` line is unchanged.
+    - **The recon** (`scripts/realtime-recon.ts`) is read-only, runs no tool, and goes through
+      `realModelGate` plus its own dollar cap:
+      - the clips are spoken by local Piper;
+      - the cases and screenshots are M36's eval fixtures;
+      - it uses the app's own `renderRequest` and tool schemas.
+
+      `scripts/piper-after-text.ts` is free and local. It times Piper on the Realtime text
+      answers.
+    - **Spend:** about $0.54 in all, under the $1 cap:
+      - the baseline plus mini ×3 plus `gpt-realtime-2` ×1 (about $0.34);
+      - the event-timeline run (about $0.10);
+      - the text-mode run (about $0.09);
+      - two failure captures (about $0.01).
+    - **What was measured** (medians, from Enter):
+      - **Today** (18 turns, 18/18 right):
+        - whisper-cli 1473 ms (it loads its model on every spawn);
+        - gpt-5-mini planning 4248 ms (1.3–8.3 s);
+        - Piper 141 ms;
+        - **first audio 5.8 s**.
+      - **`gpt-realtime-2.1-mini`, audio streamed as it arrives** (18 turns, 17/18; one "what
+        does this chart say?" called `pointAt`):
+        - transcript about 930 ms;
+        - **answers' first audio 2.06 s** (1.8–2.6 s);
+        - the screenshot is read (it quoted "Access is denied" and "Weekly signups, Q3");
+        - about $0.004–0.017 a turn.
+      - `gpt-realtime-2` (6/6): 2.09 s, at about $0.024–0.052 a turn.
+    - **The finding that changes the design: the model speaks BEFORE it calls a tool.** On a
+      tool call it often says something first, for example "Got it—sending that as a quick
+      message to the channel." or "Okay, let me check that channel and send your greeting."
+      The `function_call` item arrives 443–613 ms *after* that audio's first delta. Playing
+      audio as it arrives would therefore announce a send before the gate and the confirm
+      dialog have run, which is M21's "describe what will actually happen" broken by voice.
+      Text mode writes the same preamble too.
+
+      So the 2.06 s figure is **not a safe option**. The safe ones, measured:
+      - **Hold the audio until `response.done`, then play it:** answers 3.4 s in one run and
+        4.8 s in the other (2.3–5.6 s). Audio arrives faster than real time, so a long answer
+        is "done" only 3–4 s after asking.
+      - **Realtime decides in text, OpenAI's speech endpoint speaks** (`gpt-4o-mini-tts`,
+        streamed). 15/15 right; the text was done in 1.17 s and the speech's first byte took
+        1.31 s (0.7–1.8). **3.44 s** (2.45–4.11). Captions would be exact.
+      - **Realtime decides in text, local Piper speaks** (estimated: the measured "done"
+        plus Piper on the first sentence): **2.66 s** (2.0–3.4). Piper's own times are
+        noisy on this machine, and the voice would be Piper's, not OpenAI's.
+    - **Failure shapes** (`tests/fixtures/realtime/failure-shapes.json`, for M37b's fake):
+      - **A wrong key OPENS the socket.** The failure is an `error` event
+        (`invalid_api_key`) and then a close with code 3000. Its message **quotes the key,
+        masked**, so the fixture scrubs every `sk-…`, and the app must never log a message
+        from this API.
+      - An empty commit is an `error` (`input_audio_buffer_commit_empty`; at least 100 ms of
+        audio is needed).
+      - Silence transcribes to `""`.
+      - A cancelled response ends in `response.done` with `status: "cancelled"`.
+      - An unknown event type is an `error` (`invalid_value`).
+    - **The gate, against its four parts:**
+      - **Speed:** only the unsafe streamed option meets ≤ 2.5 s; the safe options are
+        2.7–3.4 s, against 5.8 s today.
+      - **Tool choice:** 17/18 in audio mode and 15/15 in text mode, against 18/18.
+      - **Screenshot read:** yes, on mini.
+      - **Cost:** about 1 cent a turn.
+
+      **Sejal's go / no-go is owed** before M37b starts.
+    - **Mutation pass:** 8 mutations of the timing rules. 7 were caught on the first run. The
+      survivor (an empty press setting the Enter mark) now has a test, which was seen failing
+      under the mutation. `tests/realModelGuard.test.ts` refused the recon until it went
+      through the gate, and it now passes.
+    - **Suite:** 4250 tests green across 181 files, 125 skipped; typecheck and build clean.
+  - [ ] **M37b — build.** Waits for Sejal's go and for her choice among the measured options.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

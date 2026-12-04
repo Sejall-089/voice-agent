@@ -8,8 +8,8 @@ for *status*, not for reasoning or philosophy.
 **Current status (as of 2026-12-05): M0-M34 and M36 shipped; M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
-a person, with named gaps (see M36 below). M37 (realtime voice, captions) is next and needs its
-own plan. M34's seven open findings stay queued behind Phase 1.**
+a person, with named gaps (see M36 below). M37 (realtime voice, captions) is in progress: M37a
+(measure) is done, and M37b (build) waits for Sejal's go / no-go (spec.md §9 M37). M34's seven open findings stay queued behind Phase 1.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05), a summary of M20 to M36
 and what the next session needs. The detail for M20 to M36 lives in `spec.md` (§9's entry for
 each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live checklist:

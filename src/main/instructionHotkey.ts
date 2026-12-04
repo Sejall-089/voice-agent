@@ -1,5 +1,6 @@
 import type { InstructionInput } from "../core/jobs/JobStore.ts";
 import { toSpokenLine } from "../core/speech.ts";
+import type { Clock } from "../core/timing.ts";
 import { dictationIsBusy, type StateHolder } from "./dictate.ts";
 
 // THE instruction hotkey handler, extracted from main.ts the same way createOnDictateHotkey and
@@ -115,11 +116,18 @@ export interface InstructionHotkeyDeps {
   // M34. Told which path the instruction took — the typed text or the transcript — so the job's
   // record can say so. That is for a person reading the log (M33's missing "#": the log could
   // not say whether the bar was typed into or spoken to); nothing passes it to the planner.
-  runInstruction: (instruction: string, input: InstructionInput) => Promise<void>;
+  //
+  // M37a. And, when this handler has a clock, how long Enter took to become a transcript
+  // (`heardMs`, spoken only) — an empty object for typed text (core/timing.ts).
+  runInstruction: (instruction: string, input: InstructionInput, timing?: { heardMs?: number }) => Promise<void>;
+  // M37a. The clock, and where Enter is marked for the speech queue's "first audio after Enter".
+  // Both absent: nothing is measured, as before.
+  now?: Clock;
+  submitted?: { set(now: number): void };
 }
 
 export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => void {
-  const { shell, dictation, voice, speech, chain, detach, runInstruction } = deps;
+  const { shell, dictation, voice, speech, chain, detach, runInstruction, now, submitted } = deps;
 
   return (): void => {
     // 1. Dictation and the instruction bar share one microphone AND, while dictation is
@@ -265,13 +273,23 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
       if (voice === null) shell.narrate(VOICE_NOT_SET_UP);
 
       const text = await typed;
+      // M37a. The moment Enter was pressed, before the transcript is asked for.
+      const enteredAt = now?.();
       // Nothing typed means you dictated, and Enter was the "stop talking" gesture. If you
       // typed (or dismissed the bar), the session was already abandoned and answers "".
       // (M34) The same test decides the marker: one condition, so the two cannot disagree.
       const wasTyped = text.trim().length > 0;
       const instruction = wasTyped ? text : ((await voice?.finish()) ?? "");
+      const input: InstructionInput = wasTyped ? "typed" : "spoken";
 
-      await runInstruction(instruction, wasTyped ? "typed" : "spoken");
+      if (now === undefined || enteredAt === undefined) {
+        await runInstruction(instruction, input);
+        return;
+      }
+      // Marked only for something that will run: a dismissed bar must not have its Escape
+      // charged to the next thing the app says.
+      if (instruction.trim().length > 0) submitted?.set(enteredAt);
+      await runInstruction(instruction, input, wasTyped ? {} : { heardMs: now() - enteredAt });
     })();
   };
 }

@@ -4,6 +4,7 @@ import { VoiceSession } from "../src/main/shell/VoiceSession.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { FakeSynthesizer } from "./FakeSynthesizer.ts";
 import { FakeTranscriber } from "./FakeTranscriber.ts";
+import { SubmitMark } from "../src/core/timing.ts";
 import type { CapturedContext } from "../src/core/types.ts";
 
 const NO_CONTEXT: CapturedContext = {
@@ -354,5 +355,82 @@ describe("SpeechSession — an utterance that has been overtaken by events", () 
 
     // Second was checked before its synthesis (fresh); Third waited 5 s with nothing playing.
     expect(synth.spoken).toEqual(["First.", "Second."]);
+  });
+});
+
+describe("SpeechSession — where the time goes (M37a)", () => {
+  // The headline number M37 has to move: from Enter to the first sound. The `[main]` line is
+  // printed before speech plays, so the speech queue reports it, once, for the first utterance
+  // that starts after an Enter. Clocks are injected and synthesis is held, so each duration is a
+  // number the test chose rather than one the machine happened to produce.
+  function timed() {
+    const shell = new MockShell({ context: NO_CONTEXT });
+    const synth = new FakeSynthesizer({ hold: true });
+    let now = 0;
+    const submitted = new SubmitMark();
+    const lines: string[] = [];
+    const speech = new SpeechSession(shell, synth, {
+      now: () => now,
+      submitted,
+      onTiming: (line) => lines.push(line),
+    });
+    return { shell, synth, speech, submitted, lines, tick: (ms: number) => (now += ms), at: () => now };
+  }
+
+  it("reports synthesis time and, for the first utterance after Enter, the time since Enter", async () => {
+    const { speech, synth, submitted, lines, tick, at } = timed();
+
+    submitted.set(at()); // Enter at t=0
+    tick(1000); // the planner works
+    speech.speak("Done.");
+    tick(150); // the engine works
+    await releaseAll(speech, synth);
+
+    expect(lines).toEqual(["[speech] synth 150 ms; first audio 1150 ms after Enter"]);
+  });
+
+  it("reports the time since Enter once: the next utterance gets synthesis time only", async () => {
+    const { speech, synth, submitted, lines, tick, at } = timed();
+
+    submitted.set(at());
+    speech.speak("Opening the reply box.");
+    tick(200);
+    await releaseAll(speech, synth);
+    speech.speak("Done.");
+    tick(90);
+    await releaseAll(speech, synth);
+
+    expect(lines).toEqual([
+      "[speech] synth 200 ms; first audio 200 ms after Enter",
+      "[speech] synth 90 ms",
+    ]);
+  });
+
+  it("with no Enter mark, reports synthesis time only", async () => {
+    const { speech, synth, lines, tick } = timed();
+
+    speech.speak("A job needs you.");
+    tick(120);
+    await releaseAll(speech, synth);
+
+    expect(lines).toEqual(["[speech] synth 120 ms"]);
+  });
+
+  it("an utterance dropped by a barge-in does not use up the Enter mark", async () => {
+    // The mark belongs to the first sound the person actually HEARS. One cut off while the engine
+    // was still working never played.
+    const { speech, synth, submitted, lines, tick, at } = timed();
+
+    submitted.set(at());
+    speech.speak("Cut off.");
+    tick(100);
+    speech.stop();
+    await releaseAll(speech, synth);
+    expect(lines).toEqual([]);
+
+    speech.speak("Heard.");
+    tick(50);
+    await releaseAll(speech, synth);
+    expect(lines).toEqual(["[speech] synth 50 ms; first audio 150 ms after Enter"]);
   });
 });

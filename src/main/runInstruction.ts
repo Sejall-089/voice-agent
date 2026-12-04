@@ -1,4 +1,6 @@
 import { content } from "../core/logRedact.ts";
+import { formatTiming } from "../core/timing.ts";
+import type { Clock } from "../core/timing.ts";
 import type { ActionLog, PlannerOutcome } from "../core/types.ts";
 
 // THE planner call site, extracted so it is one named thing rather than a closure inside
@@ -89,6 +91,9 @@ export function createRunInstruction(
   // Where a run that THREW is recorded (M23-pre). Optional: without it, a throw is shown and
   // printed but not logged, as before. main.ts passes the same SqliteMemory the planner logs to.
   log?: Pick<ActionLog, "logAction">,
+  // M37a. Time this run (core/timing.ts): `now` for the whole run, and `heardMs` (Enter to the
+  // transcript) when the hotkey measured one. Absent: the `[main]` line is exactly as before.
+  timing?: { heardMs?: number; now: Clock },
 ): (instruction: string) => Promise<void> {
   return async (instruction: string): Promise<void> => {
     if (instruction.trim().length === 0) return;
@@ -97,6 +102,7 @@ export function createRunInstruction(
     // nothing at all during it — a wait that looks identical to a hang. This does not make
     // anything faster; it makes the time legible.
     shell.showThinking(true);
+    const started = timing?.now();
     try {
       const outcome = await planner.run(instruction); // captures context, plans, shows the result
       // ONE LINE OF GROUND TRUTH, added at M16.11.
@@ -138,10 +144,19 @@ export function createRunInstruction(
         : "";
       // M32. A `no_tool` answer says which it was: the model's prose, or the fixed refusal.
       const reply = outcome.reply ? ` [reply: ${outcome.reply}]` : "";
+      // M37a. Where this run's time went: heard, plan, run. Durations only.
+      const timed =
+        timing === undefined || started === undefined
+          ? ""
+          : ` [${formatTiming({
+              ...(timing.heardMs === undefined ? {} : { heardMs: timing.heardMs }),
+              ...(outcome.timing ?? {}),
+              runMs: timing.now() - started,
+            })}]`;
       // M35 (B5). The result is the user's content — a summary, a draft, the model's prose — so it is
       // marked (`content`): an exported log leaves it out unless the user asks (core/logRedact.ts).
       // Everything before it is the app's own words: status, tool names, phrases, counts.
-      console.log(`[main] ${outcome.status}${chain}${plan}${description}${reply}${told}: ${content(outcome.result ?? "")}`);
+      console.log(`[main] ${outcome.status}${chain}${plan}${description}${reply}${told}${timed}: ${content(outcome.result ?? "")}`);
       // M19. When the model's answer was refused before anything ran, print what it actually
       // sent. The message on screen quotes one tool name; diagnosing the "functions." prefix
       // took the action log and a guess, because the plan itself had been thrown away. Console

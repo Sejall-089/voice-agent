@@ -1,0 +1,142 @@
+{
+  "bad_key": {
+    "opened": true,
+    "first_event": {
+      "type": "error",
+      "event_id": "event_ErVlKZaLgeLEETD2nxcdu",
+      "error": {
+        "type": "invalid_request_error",
+        "code": "invalid_api_key",
+        "message": "Incorrect API key provided: sk-***. You can find your API key at https://platform.openai.com/account/api-keys.",
+        "param": null,
+        "event_id": null
+      }
+    },
+    "close": {
+      "code": 3000,
+      "reason": "invalid_request_error.invalid_api_key"
+    }
+  },
+  "unknown_event": {
+    "type": "error",
+    "event_id": "event_ErVlM5XqFcahAnkhF8xeg",
+    "error": {
+      "type": "invalid_request_error",
+      "code": "invalid_value",
+      "message": "Invalid value: 'recon.not_an_event'. Supported values are: 'session.update', 'session.close', 'input_audio_buffer.append', 'session.input_audio_buffer.append', 'input_audio_buffer.commit', 'input_audio_buffer.clear', 'conversation.item.create', 'conversation.item.truncate', 'conversation.item.delete', 'conversation.item.retrieve', 'response.create', and 'response.cancel'.",
+      "param": "type",
+      "event_id": null
+    }
+  },
+  "empty_commit": {
+    "type": "error",
+    "event_id": "event_ErVlNSA2WgQr6tKfevAbV",
+    "error": {
+      "type": "invalid_request_error",
+      "code": "input_audio_buffer_commit_empty",
+      "message": "Error committing input audio buffer: buffer too small. Expected at least 100ms of audio, but buffer only has 0.00ms of audio.",
+      "param": null,
+      "event_id": null
+    }
+  },
+  "silence_transcript": {
+    "type": "conversation.item.input_audio_transcription.completed",
+    "event_id": "event_ErVlN4XTY2SsJl6OQxaKh",
+    "item_id": "item_ErVlNkqIcdAR3ixTQg3Eg",
+    "content_index": 0,
+    "transcript": "",
+    "usage": {
+      "type": "tokens",
+      "total_tokens": 13,
+      "input_tokens": 11,
+      "input_token_details": {
+        "text_tokens": 1,
+        "audio_tokens": 10
+      },
+      "output_tokens": 2
+    }
+  },
+  "cancelled_response_done": {
+    "type": "response.done",
+    "event_id": "event_ErVlO2aRSWjvPqiXUvt5u",
+    "response": {
+      "object": "realtime.response",
+      "id": "resp_ErVlO4HK5VtLDQAySyb8i",
+      "status": "cancelled",
+      "status_details": {
+        "type": "cancelled",
+        "reason": "client_cancelled"
+      },
+      "output": [
+        {
+          "id": "item_ErVlOmskz1tWodmeh3h2B",
+          "type": "message",
+          "status": "incomplete",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "output_audio",
+              "transcript": "Alright, let’s go through it slowly.  \nA... B"
+            }
+          ],
+          "phase": "final_answer"
+        }
+      ],
+      "conversation_id": "conv_ErVlLRlSL6m34S0cWWO6G",
+      "output_modalities": [
+        "audio"
+      ],
+      "max_output_tokens": "inf",
+      "audio": {
+        "output": {
+          "format": {
+            "type": "audio/pcm",
+            "rate": 24000
+          },
+          "voice": "marin"
+        }
+      },
+      "usage": {
+        "total_tokens": 5830,
+        "input_tokens": 5701,
+        "output_tokens": 129,
+        "input_token_details": {
+          "text_tokens": 5691,
+          "audio_tokens": 10,
+          "image_tokens": 0,
+          "cached_tokens": 0,
+          "cached_tokens_details": {
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0
+          }
+        },
+        "output_token_details": {
+          "text_tokens": 54,
+          "audio_tokens": 75,
+          "reasoning_tokens": 29
+        }
+      },
+      "metadata": null
+    }
+  },
+  "event_types_seen": [
+    "session.created",
+    "session.updated",
+    "error",
+    "input_audio_buffer.committed",
+    "conversation.item.added",
+    "conversation.item.done",
+    "conversation.item.input_audio_transcription.completed",
+    "response.created",
+    "response.output_item.added",
+    "response.content_part.added",
+    "response.output_audio_transcript.delta",
+    "response.output_audio.delta",
+    "response.output_audio.done",
+    "response.output_audio_transcript.done",
+    "response.content_part.done",
+    "response.output_item.done",
+    "response.done"
+  ]
+}

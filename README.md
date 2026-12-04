@@ -1291,6 +1291,26 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
+**M37a (measuring realtime voice) is done (5 Dec 2026); M37b waits on Sejal's go / no-go.**
+Today's pipeline takes **5.8 s** from Enter to first sound (median). Nearly 4.2 s of that is
+the planning call, and 1.5 s is whisper.
+
+OpenAI Realtime (`gpt-realtime-2.1-mini`) is fast and right:
+- it chose the right action 17 times in 18;
+- it read the screenshot;
+- it cost about 1 cent a turn;
+- streamed, it starts speaking in **2.1 s**.
+
+But it **speaks before it calls a tool** ("Got it—sending that…"), so that streamed figure
+cannot be used as it is. The safe options measured at 2.7–3.4 s:
+- decide in text, then speak with Piper;
+- decide in text, then speak with OpenAI's speech endpoint;
+- hold the audio until the response is finished.
+
+Every `[main]` line now carries `[timing: heard … plan … run …]`, and the first utterance after
+Enter logs `[speech] … first audio N ms after Enter`. **4250 tests green across 181 files,
+125 skipped.** See `spec.md` §9 (M37).
+
 **M36 (talk about your screen) is closed (5 Dec 2026), after a live run by a person: 7 of 13
 boxes ticked.** These were watched:
 - pointing at Notepad's font settings;

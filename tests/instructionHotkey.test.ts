@@ -36,9 +36,19 @@ function harness(
     askPending?: boolean;
     // M35. No voice set up: the session is null, as main.ts passes it with no transcriber.
     noVoice?: boolean;
+    // M37a. A clock the test drives, and how long `finish()` takes on it (stopping the recording
+    // and whisper). With it, the handler is given `now` and an Enter mark.
+    finishTakesMs?: number;
+    // What the recording turned into. Default: an instruction. "" is a press that heard nothing
+    // (the bar dismissed, or silence).
+    heard?: string;
   } = {},
 ) {
   const events: string[] = [];
+  // M37a. The test's clock, the Enter marks set, and the timing each run was handed.
+  let now = 1000;
+  const marks: number[] = [];
+  const timings: ({ heardMs?: number } | undefined)[] = [];
   // Where in `events` each screen capture was started (its length at that moment).
   const screenBegins: number[] = [];
   let confirmPending = options.confirmPending ?? false;
@@ -86,7 +96,14 @@ function harness(
       events.push("mic");
       return Promise.resolve();
     },
-    finish: () => Promise.resolve("what's in my calendar today?"),
+    // Async, and it moves the clock while it works, as stopping a recording and running whisper
+    // do (M16.11: a fake that is synchronous where the real thing is async proves nothing about
+    // what is measured around it).
+    finish: async () => {
+      await Promise.resolve();
+      now += options.finishTakesMs ?? 0;
+      return options.heard ?? "what's in my calendar today?";
+    },
     // Idle: these tests are about the guards after the voice one (M32).
     getState: () => "idle",
   };
@@ -102,16 +119,22 @@ function harness(
     voice: options.noVoice === true ? null : voice,
     speech,
     chain: { isRunning: () => chaining },
-    runInstruction: (instruction: string) => {
+    runInstruction: (instruction: string, _input, timing) => {
       events.push(`run:${instruction}`);
+      timings.push(timing);
       return Promise.resolve();
     },
+    ...(options.finishTakesMs === undefined
+      ? {}
+      : { now: () => now, submitted: { set: (at: number) => marks.push(at) } }),
   });
 
   return {
     onHotkey,
     events,
     screenBegins,
+    marks,
+    timings,
     release: () => (confirmPending = false),
     finishChain: () => (chaining = false),
     answerAsk: () => (askPending = false),
@@ -972,5 +995,46 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
     expect(transcribed).toHaveLength(1);
     expect(events).toEqual(["detach", "showInput", "run:create a linear issue and send to fun"]);
     expect(session.getState()).toBe("idle");
+  });
+});
+
+describe("where the time goes (M37a)", () => {
+  it("a spoken instruction is handed how long it took from Enter to the transcript", async () => {
+    const { onHotkey, timings, marks } = harness({ finishTakesMs: 700 });
+
+    onHotkey();
+    await settle();
+
+    expect(marks).toEqual([1000]); // Enter, marked before the transcript was asked for
+    expect(timings).toEqual([{ heardMs: 700 }]);
+  });
+
+  it("a typed instruction marks Enter but has no transcript time", async () => {
+    const { onHotkey, timings, marks } = harness({ typed: "summarize this", finishTakesMs: 700 });
+
+    onHotkey();
+    await settle();
+
+    expect(marks).toEqual([1000]);
+    expect(timings).toEqual([{}]);
+  });
+
+  it("a press that heard nothing sets no Enter mark: the next thing said is not charged to it", async () => {
+    const { onHotkey, marks } = harness({ heard: "", finishTakesMs: 700 });
+
+    onHotkey();
+    await settle();
+
+    expect(marks).toEqual([]);
+  });
+
+  it("without a clock (as before M37a), nothing is measured and nothing is passed", async () => {
+    const { onHotkey, timings, marks } = harness();
+
+    onHotkey();
+    await settle();
+
+    expect(marks).toEqual([]);
+    expect(timings).toEqual([undefined]);
   });
 });

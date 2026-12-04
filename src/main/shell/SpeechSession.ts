@@ -1,3 +1,5 @@
+import { formatSpeechTiming } from "../../core/timing.ts";
+import type { SubmitMark } from "../../core/timing.ts";
 import type { SpeechSynthesizer } from "../../core/types.ts";
 import type { SpeechShell } from "./SpeechShell.ts";
 
@@ -65,6 +67,11 @@ export interface SpeechSessionOptions {
   // Where a synthesis failure is reported. Injected rather than hardcoded because the honest
   // channel for "I cannot speak" is the screen, and only main.ts knows how to reach it.
   onFailure?: (message: string) => void;
+  // M37a. Where Enter was last marked (the hotkey sets it), and where each played utterance's
+  // timing line goes: its synthesis time, and for the first one after an Enter, the time from
+  // that Enter to the sound starting (core/timing.ts). Both absent: nothing is reported.
+  submitted?: SubmitMark;
+  onTiming?: (line: string) => void;
 }
 
 export class SpeechSession {
@@ -91,6 +98,8 @@ export class SpeechSession {
   private readonly staleAfterMs: number;
   private readonly now: () => number;
   private readonly onFailure: (message: string) => void;
+  private readonly submitted: SubmitMark | undefined;
+  private readonly onTiming: ((line: string) => void) | undefined;
 
   constructor(
     private readonly shell: SpeechShell,
@@ -103,6 +112,8 @@ export class SpeechSession {
     this.onFailure =
       options.onFailure ??
       ((message) => console.error(`[SpeechSession] ${message}`));
+    this.submitted = options.submitted;
+    this.onTiming = options.onTiming;
   }
 
   // Is anything queued or being said right now? The shell asks, so it can avoid hiding the bar
@@ -154,6 +165,7 @@ export class SpeechSession {
       const text = queued.text;
 
       let wav: Uint8Array;
+      const synthStarted = this.now();
       try {
         wav = await this.synthesizer.synthesize(text);
       } catch (error) {
@@ -171,6 +183,11 @@ export class SpeechSession {
 
       this.reportedFailure = false;
       this.playingSince = this.now();
+      // M37a. Reported as it starts to play — the moment the person hears it — and only for an
+      // utterance that does play: one cut off above never uses up the Enter mark.
+      this.onTiming?.(
+        formatSpeechTiming(this.playingSince - synthStarted, this.submitted?.take(this.playingSince) ?? null),
+      );
       try {
         await this.shell.play(wav);
       } catch (error) {

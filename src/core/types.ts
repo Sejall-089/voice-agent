@@ -1079,6 +1079,10 @@ export interface PlannerOutcome {
   // `completed` counts steps that ran to `ok`, so a chain that stopped at step 2 of 3 reports
   // `{ completed: 1, total: 3 }`.
   chain?: { completed: number; total: number };
+  // M37a. How long this run waited on the planning model, and over how many calls (the first ask
+  // and the 2a retry). Set by `Planner.run` on every outcome; `runInstruction.ts` puts it on the
+  // `[main]` line when its call site is timed (core/timing.ts).
+  timing?: { planMs: number; planCalls: number };
   // The plan as its preview showed it (M29): each step's tool and the phrase that stood for it,
   // in order. Present exactly when a preview was shown. `runInstruction.ts` puts it on the
   // `[main]` line, so which tool stood behind which preview line can be read off the console

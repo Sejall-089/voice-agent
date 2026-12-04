@@ -205,6 +205,10 @@ export class Planner {
   // Memory only, never persisted or logged, and a hash so the text is not kept past its request.
   // Read and replaced at every `decide()`, whatever the outcome (`clipboardFact`).
   private lastClipboardHash: string | null = null;
+  // M37a. This run's time waiting on the planning model (`chooseTool` only), on `now`. Reset at
+  // the start of every `run()`; read into the outcome at its end (core/timing.ts).
+  private planMs = 0;
+  private planCalls = 0;
 
   constructor(
     private readonly llm: LLMClient,
@@ -267,13 +271,28 @@ export class Planner {
   // once — every caller before M23.
   async run(instruction: string, captured?: Captured): Promise<PlannerOutcome> {
     // 1. Capture context (see `captureContext`), unless the caller already did.
+    this.planMs = 0;
+    this.planCalls = 0;
     const { context: taken, planning: told } = captured ?? (await captureContext(this.shell, this.gmail));
     // M36 fix (Sejal's H5b). With the screen off, a question about the screen goes without the
     // clipboard — to the model AND to every tool (core/screenQuestion.ts). The record says so.
     const context = withoutClipboardForScreenOff(instruction, taken);
     const planning =
       context === taken ? told : { ...told, clipboardChars: 0, clipboardWithheld: true as const };
-    return { ...(await this.decide(instruction, context)), planning };
+    const outcome = await this.decide(instruction, context);
+    return { ...outcome, planning, timing: { planMs: this.planMs, planCalls: this.planCalls } };
+  }
+
+  // The planning call, timed (M37a). Every `chooseTool` goes through here, so the time counted is
+  // exactly the time spent waiting on the planning model. A call that throws still counts.
+  private async ask(...args: Parameters<LLMClient["chooseTool"]>): Promise<ToolChoice> {
+    const started = this.now();
+    try {
+      return await this.llm.chooseTool(...args);
+    } finally {
+      this.planMs += this.now() - started;
+      this.planCalls += 1;
+    }
   }
 
   // The job gate's first question (M23): may this run start executing? Asked once, after the
@@ -373,7 +392,7 @@ export class Planner {
     // the MODEL only: `asked` goes to the two planning calls below, and every tool, `prepare`
     // and gate keeps `context` exactly as captured.
     const asked = this.clipboardFact(context, previousTurn);
-    let choice = await this.llm.chooseTool(
+    let choice = await this.ask(
       instruction,
       asked,
       toToolSchemas(this.registry),
@@ -400,7 +419,7 @@ export class Planner {
     const wrapped = parallelWrapperCalls(choice);
     if (wrapped !== null) choice = { kind: "multiple", tools: wrapped };
     if (choice.kind === "multiple") {
-      choice = await this.llm.chooseTool(
+      choice = await this.ask(
         withPlanRetry(instruction),
         asked,
         toToolSchemas(this.registry),

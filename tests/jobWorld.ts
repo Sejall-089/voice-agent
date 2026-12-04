@@ -35,7 +35,12 @@ export class ScriptedLLM implements LLMClient {
   public contexts: CapturedContext[] = [];
   public menus: ToolSchema[][] = [];
 
-  constructor(private readonly script: Readonly<Record<string, ToolChoice>>) {}
+  constructor(
+    private readonly script: Readonly<Record<string, ToolChoice>>,
+    // M37a. Called while a planning call is "in flight", so a test can move its clock by the time
+    // the call takes. Absent: nothing moves, as before.
+    private readonly whileThinking?: () => void,
+  ) {}
 
   async chooseTool(
     instruction: string,
@@ -48,6 +53,7 @@ export class ScriptedLLM implements LLMClient {
     this.previousTurns.push(previousTurn);
     this.menus.push(tools);
     await new Promise((resolve) => setTimeout(resolve, 0));
+    this.whileThinking?.();
     const choice = this.script[instruction];
     if (choice === undefined) throw new Error("model unreachable");
     return choice;
@@ -105,6 +111,9 @@ export interface WorldOptions {
   // screenshot the shell's last hotkey press started (as main.ts's capture does).
   store?: JobStore;
   withScreen?: boolean;
+  // M37a. Time the runs on the world's clock: each planning call takes `planMs` on it, and the
+  // runner and the planner are given that clock (as main.ts gives them the real one).
+  timed?: { planMs: number };
 }
 
 export function jobWorld(options: WorldOptions) {
@@ -116,7 +125,11 @@ export function jobWorld(options: WorldOptions) {
   // Typed as the in-memory store for the tests that read `records`; a test passing a real one
   // reads it through its own handle.
   const store = (options.store ?? new InMemoryJobStore()) as InMemoryJobStore;
-  const llm = new ScriptedLLM(options.script);
+  const timed = options.timed;
+  const llm = new ScriptedLLM(
+    options.script,
+    timed === undefined ? undefined : () => (clock.now += timed.planMs),
+  );
   let seq = 0;
   const manager = new JobManager({
     store,
@@ -133,6 +146,7 @@ export function jobWorld(options: WorldOptions) {
     shell,
     log,
     speech,
+    ...(timed === undefined ? {} : { now: () => clock.now }),
     capture: () =>
       captureContext(
         shell,
@@ -165,6 +179,7 @@ export function jobWorld(options: WorldOptions) {
         undefined, // channel directory
         parts.gate,
         manager,
+        timed === undefined ? undefined : () => clock.now,
       );
     },
   });
