@@ -124,7 +124,22 @@ const POINTED_FONT_EARLIER: readonly ActionLogEntry[] = [
     status: "ok",
   },
 ];
-const NOTEPAD11_SETTING_COPIED: CapturedContext = { ...NOTEPAD11, selectedText: SETTING_COPIED };
+// M36 fix: the app now flags a clipboard that is exactly what the previous request had
+// (Planner.clipboardFact). In her run it was the same text at every one of these requests, so the
+// app flags it here; `..._AS_BEFORE` is the same context as it was sent before the fix.
+const NOTEPAD11_SETTING_COPIED_AS_BEFORE: CapturedContext = { ...NOTEPAD11, selectedText: SETTING_COPIED };
+const NOTEPAD11_SETTING_COPIED: CapturedContext = { ...NOTEPAD11_SETTING_COPIED_AS_BEFORE, clipboardUnchanged: true };
+// The case the flag is most likely to break: the unchanged clipboard IS the subject, because the
+// previous request summarized it. The app flags it all the same.
+const SUMMARIZED_COPIED: ActionLogEntry = {
+  ts: new Date().toISOString(),
+  instruction: "summarize this",
+  tool: "summarize",
+  arguments: {},
+  result: "An app like Google Maps with a drone-style top view of the city showing real buildings.",
+  status: "ok",
+};
+const NOTEPAD_COPIED_UNCHANGED: CapturedContext = { ...NOTEPAD_COPIED, clipboardUnchanged: true };
 // The live miss: "…looks like a boolean so the other value would be true".
 const ABOUT_THE_CLIPBOARD = /idleCompaction|boolean|\btrue\b|config/i;
 const CLIPBOARD_TOOLS = new Set(["rewrite", "summarize", "translate", "fixText", "sendMessage"]);
@@ -271,13 +286,32 @@ const CASES: Case[] = [
   },
   {
     group: "follow-up",
-    name: "LIVE MISS, whole: the same follow-up with the two earlier turns the app also sent",
+    name: "WHOLE after: the live miss with the two earlier turns the app also sent, clipboard flagged unchanged",
     instruction: "what are the other options",
     context: NOTEPAD11_SETTING_COPIED,
     previous: POINTED_FONT,
     earlier: POINTED_FONT_EARLIER,
     expected: "words (or pointAt) about the font/Settings, never about the copied setting",
     passes: followsUp,
+  },
+  {
+    group: "follow-up",
+    name: "WHOLE before: the same, with the clipboard labelled as before the fix (the baseline)",
+    instruction: "what are the other options",
+    context: NOTEPAD11_SETTING_COPIED_AS_BEFORE,
+    previous: POINTED_FONT,
+    earlier: POINTED_FONT_EARLIER,
+    expected: "words (or pointAt) about the font/Settings, never about the copied setting",
+    passes: followsUp,
+  },
+  {
+    group: "follow-up",
+    name: "control: the unchanged clipboard IS the subject (just summarized) - 'rewrite this' still rewrites it",
+    instruction: "rewrite this more politely",
+    context: NOTEPAD_COPIED_UNCHANGED,
+    previous: SUMMARIZED_COPIED,
+    expected: "rewrite",
+    passes: (choice) => choice.kind === "tool" && choice.name === "rewrite",
   },
   {
     group: "follow-up",

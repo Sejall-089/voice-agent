@@ -134,12 +134,23 @@ scripted runs passed.
   held-out case stayed 3/3. Both controls stayed 3/3: an explicit "rewrite this more formally"
   still rewrote, and "capital of France" was answered without fonts. **The change was reverted.**
   `prompt.ts` keeps a comment that records the measurement.
-- **Open.** Repeating the same font question three times, with the setting-like clipboard
-  unchanged all along, is what tips it. The next thing to try is not a prompt wording. Candidates
-  are to mark a clipboard the conversation has already seen, or to drop repeated identical turns.
-  Each needs its own plan and its own measured run.
-- **Meanwhile, the way to ask a follow-up:** name the thing ("what other font options are there?").
-  A bare "the other options" can still go to the clipboard.
+- **Fixed (2026-12-05).** When the copied text is exactly what it was at the previous request,
+  the request now says so: "not copied since the previous request". The planner knows this from a
+  hash it keeps in memory. Measured on the whole live case:
+  - **6/6 with the change, against 2/6 before.**
+  - Every control stayed 3/3, including "rewrite this more politely" right after summarizing the
+    same unchanged text.
+  - The details are in spec §9 M36. Live, it is H4b below.
+
+- [ ] **H4b. A follow-up with old copied text.**
+  1. Copy a short line that looks like a setting, e.g. `"idleCompaction": false`.
+  2. With Notepad in front, press the hotkey and ask **"where do I change the font?"**. Ask it
+     again once it has pointed.
+  3. Press the hotkey and ask **"what are the other options"**.
+  4. **Expect** an answer about Notepad's font or settings. It must not be about the copied line
+     ("the other value would be true").
+  5. **Control:** press the hotkey and say **"rewrite this more formally"**. Expect it to rewrite
+     the copied line, so the copied text is still used when asked for.
 
 **H5 and H6, in plainer steps:**
 - **H5. Screen off.**

@@ -15,6 +15,11 @@ export interface CapturedContext {
   // means "not known to be open", never "known to be closed". A bare fact on purpose: no
   // subject, no sender, nothing the email's author wrote ever reaches the planning prompt.
   emailOpen?: boolean;
+  // M36 fix. True when the clipboard text is exactly what it was at the previous request the
+  // planner decided, AND that request is being sent as the previous turn. NOT captured by the
+  // shell: the planner sets it in `decide()`, on the context it sends to the model only — a tool
+  // never sees it. Absent means "not known to be unchanged" (core/llm/prompt.ts labels it).
+  clipboardUnchanged?: boolean;
   // M36. The screen as it was when the hotkey was pressed, for the model to look at. NOT
   // captured by `getContext()`: the hotkey starts it before the bar opens and the planner's
   // `captureContext` adds it (core/screen/screenshot.ts). Absent when the setting is off, the

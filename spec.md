@@ -7524,10 +7524,43 @@ Post-v0:
             follow-up questions moved nothing (1/3, with the controls unchanged), **so it was
             reverted.** The label is not the cause.
 
-          What tips it is the repeated question with an unchanged, setting-like clipboard. The
-          next candidates are structural, not wording: mark a clipboard the conversation has
-          already seen, or collapse repeated identical turns. Each needs its own plan. Until
-          then, a follow-up that names its subject is the reliable form.
+          What tips it is the repeated question with an unchanged, setting-like clipboard.
+        - **Fixed (plan approved by Sejal, 2026-12-05): the request says when the clipboard
+          has not changed.**
+          - **The planner's part.** `Planner.clipboardFact` keeps a sha256 of the clipboard
+            text the previous `decide()` was given. It is held in memory only, never stored
+            or logged, and replaced at every request, whatever its outcome. It sets
+            `CapturedContext.clipboardUnchanged` when all three hold:
+            - a previous turn is being sent;
+            - there is clipboard text;
+            - the hash matches.
+          - **Where the flag goes.** Only on the context sent to the two planning calls (the
+            first ask and the 2a retry). Tools, `prepare` and the gates see the context as it
+            was captured.
+          - **The label.** `renderRequest` then calls the clipboard
+            `CLIPBOARD_LABEL_UNCHANGED`: "Clipboard text (not copied since the previous request
+            — the same text was there then):". It is a fact, with no rule attached. An open
+            email's label still wins, and with no flag the request is byte for byte what it
+            was. The system prompt is unchanged.
+          - **Tests:** 14 in `tests/clipboardUnchanged.test.ts`.
+          - **Mutation pass, all caught in the end:**
+            - a flag with no previous turn (2 tests failed);
+            - comparing by length (1);
+            - remembering only after a tool or plan (2). This one **survived first**: the test
+              put the answer before both requests. It was rewritten so the answer sits between
+              them;
+            - the flag reaching the tools (1);
+            - the retry asked without it (1);
+            - the unchanged label beating the email label (1);
+            - a cleared clipboard not remembered (1).
+          - **The paid eval** (gpt-5-mini, about $0.030):
+            - the whole live case went from 2/6 before (2/3, then 0/3) to **6/6 with the
+              flag**;
+            - the pronoun-free and held-out follow-ups stayed 3/3;
+            - every control stayed 3/3: "rewrite this more formally" after the font turn,
+              "capital of France", and **"rewrite this more politely" right after summarizing
+              the same unchanged clipboard**, the case the flag was most likely to break.
+          - **Live:** the checklist's H4b is owed to Sejal.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

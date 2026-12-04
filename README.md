@@ -289,6 +289,10 @@ Press the hotkey anywhere and ask about what you're looking at:
   would still be planned as a rewrite is refused with a sentence saying the clipboard was left
   alone. Saying "rewrite" still rewrites what you copied.
 - **Follow-ups**: "and how do I fix it?" — the last few turns from the past 10 minutes go along.
+  When the copied text is exactly what it was at your previous request, the request tells the
+  model so ("not copied since the previous request"). Without that, "what are the other
+  options" after a few font questions was answered about an old copied setting instead. The
+  copied text itself still goes along, and "rewrite this" still rewrites it.
 
 How it sees: when you press the hotkey, the app takes **one picture of the display under your
 mouse pointer** and sends it with that instruction. Nothing is saved. The bar, status pill and

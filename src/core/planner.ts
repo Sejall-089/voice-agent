@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { OSShell } from "../main/shell/OSShell.ts";
 import { toToolSchemas } from "./registry.ts";
 import { UserFixableError } from "./errors.ts";
@@ -192,6 +193,11 @@ export async function captureContext(
 // PROPOSES a tool; the planner DISPOSES — registry check, resolve, validate, confirm gate,
 // execute, record. Dependencies are injected so the whole loop runs headless in tests.
 export class Planner {
+  // M36 fix. A sha256 of the clipboard text the previous `decide()` was given (null: none was).
+  // Memory only, never persisted or logged, and a hash so the text is not kept past its request.
+  // Read and replaced at every `decide()`, whatever the outcome (`clipboardFact`).
+  private lastClipboardHash: string | null = null;
+
   constructor(
     private readonly llm: LLMClient,
     private readonly shell: OSShell,
@@ -298,6 +304,18 @@ export class Planner {
     return { status, tool, result };
   }
 
+  // M36 fix (Sejal's live H4). The context the model is asked with: `clipboardUnchanged` set
+  // when there IS a previous turn being sent and the clipboard is exactly the text the previous
+  // `decide()` had. Remembers this request's clipboard for the next one, every time, before any
+  // outcome is known — an answer, a miss and a refusal all count as "the previous request".
+  private clipboardFact(context: CapturedContext, previousTurn: ActionLogEntry | null): CapturedContext {
+    const text = context.selectedText;
+    const hash = text ? createHash("sha256").update(text).digest("hex") : null;
+    const unchanged = previousTurn !== null && hash !== null && hash === this.lastClipboardHash;
+    this.lastClipboardHash = hash;
+    return unchanged ? { ...context, clipboardUnchanged: true } : context;
+  }
+
   // Steps 2 onward: ask the model once, then dispose of what it proposed.
   private async decide(instruction: string, context: CapturedContext): Promise<PlannerOutcome> {
     // 2. LLM picks a tool (or declines). The previous turn — the planner's one turn of
@@ -338,9 +356,13 @@ export class Planner {
       previousTurn === null
         ? []
         : selectEarlierTurns(recent, previousTurn, this.now(), PREVIOUS_TURN_MAX_AGE_MS, withheld);
+    // M36 fix. Whether the clipboard is the very text the previous request had, as a fact for
+    // the MODEL only: `asked` goes to the two planning calls below, and every tool, `prepare`
+    // and gate keeps `context` exactly as captured.
+    const asked = this.clipboardFact(context, previousTurn);
     let choice = await this.llm.chooseTool(
       instruction,
-      context,
+      asked,
       toToolSchemas(this.registry),
       previousTurn,
       // No label: the first call is "planning" by default, and the usage log tells it from the
@@ -367,7 +389,7 @@ export class Planner {
     if (choice.kind === "multiple") {
       choice = await this.llm.chooseTool(
         withPlanRetry(instruction),
-        context,
+        asked,
         toToolSchemas(this.registry),
         previousTurn,
         "retry",

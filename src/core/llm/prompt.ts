@@ -4,6 +4,15 @@ import type { ActionLogEntry, CapturedContext } from "../types.ts";
 // M36. Added to the request when a screenshot goes with it (core/llm/userContent.ts). Says what
 // the picture is and whose screen, and nothing about what to do with it: the rules for that are
 // in CHOOSE_SYSTEM.
+// M36 fix (Sejal's live H4, rows 704-708). "Selected text (clipboard):" says the user chose the
+// text for THIS request. After three font questions, "what are the other options" was answered
+// about '"idleCompaction": false', copied minutes before and sent, under that label, with every
+// one of them. When the planner knows the text is exactly what the previous request had
+// (`CapturedContext.clipboardUnchanged`), the label says so. A FACT, not a rule: it tells the
+// model nothing about what to do, and the text itself still goes (tests/clipboardUnchanged.test.ts).
+export const CLIPBOARD_LABEL_UNCHANGED =
+  "Clipboard text (not copied since the previous request — the same text was there then):";
+
 export const SCREENSHOT_LINE =
   "A screenshot of the user's screen, taken when they asked, is attached. " +
   "The command bar they typed into is not in it.";
@@ -225,8 +234,14 @@ export function renderRequest(
   // With no email open nothing here changes: same label, same order, byte for byte.
   // See core/contextHints.ts for why the hint is a bare sentence with nothing from the email.
   if (context.selectedText) {
+    // M36 fix: a clipboard the planner saw, unchanged, at the previous request is called that
+    // (CLIPBOARD_LABEL_UNCHANGED). An open email's label wins: it already says "last copied".
     const label =
-      context.emailOpen === true ? CLIPBOARD_LABEL_WITH_EMAIL : "Selected text (clipboard):";
+      context.emailOpen === true
+        ? CLIPBOARD_LABEL_WITH_EMAIL
+        : context.clipboardUnchanged === true
+          ? CLIPBOARD_LABEL_UNCHANGED
+          : "Selected text (clipboard):";
     parts.push(`\n${label}\n${context.selectedText}`);
   }
   if (context.emailOpen === true) {
