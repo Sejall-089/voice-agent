@@ -245,13 +245,16 @@ export function guardClient(options: {
     current = slot;
   };
   return {
-    async chooseTool(instruction, context, tools, previousTurn, purpose) {
+    // Every argument passed on. Until M36's fix this listed them, and dropped the two M36 added:
+    // `complete`'s image (so the pointing chooser in the eval never saw the screenshot the app
+    // sends) and `chooseTool`'s earlier turns.
+    async chooseTool(...args) {
       claim();
-      return inner.chooseTool(instruction, context, tools, previousTurn, purpose);
+      return inner.chooseTool(...args);
     },
-    async complete(system, user, purpose) {
+    async complete(...args) {
       claim();
-      return inner.complete(system, user, purpose);
+      return inner.complete(...args);
     },
   };
 }

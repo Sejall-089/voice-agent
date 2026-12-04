@@ -18,6 +18,8 @@ export class FakeChooser implements ElementChooser {
     windowTitle: string;
     // M36: the screenshot it was handed, null when none.
     screen: Screenshot | null;
+    // M36 fix: the user's own words it was handed, null when none.
+    words: string | null;
   }[] = [];
 
   private readonly answer: (candidates: readonly Candidate[]) => ChoiceResult;
@@ -47,6 +49,15 @@ export class FakeChooser implements ElementChooser {
     });
   }
 
+  // M36 fix: a pick with an explanation, as the real chooser's SAY line gives.
+  static picking_saying(name: string, say: string): FakeChooser {
+    return new FakeChooser((candidates) => {
+      const match = candidates.find((c) => c.name === name || c.name.startsWith(name));
+      if (!match) throw new Error(`FakeChooser: no candidate named ${JSON.stringify(name)}`);
+      return { kind: "picked", number: match.number, say };
+    });
+  }
+
   static picking_number(number: number): FakeChooser {
     return new FakeChooser(() => ({ kind: "picked", number }));
   }
@@ -73,8 +84,9 @@ export class FakeChooser implements ElementChooser {
     target: string,
     windowTitle: string,
     screen?: Screenshot | null,
+    asked?: string | null,
   ): Promise<ChoiceResult> {
-    this.asked.push({ candidates, target, windowTitle, screen: screen ?? null });
+    this.asked.push({ candidates, target, windowTitle, screen: screen ?? null, words: asked ?? null });
     if (this.failure) return Promise.reject(this.failure);
     try {
       return Promise.resolve(this.answer(candidates));

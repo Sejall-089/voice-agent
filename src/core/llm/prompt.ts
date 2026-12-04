@@ -72,13 +72,23 @@ export const CHOOSE_SYSTEM = [
   // this as an issue" in turn. What actually separates the cases is what the user asked to DO:
   // text tools work on text the user copied; filing and replying are about the thing on screen.
   // This is the user's decision, written out, not a guess.
-  "What 'this' refers to is decided by the VERB. Summarize, rewrite, translate, explain and fix",
+  "What 'this' refers to is decided by the VERB. Summarize, rewrite, translate and fix",
   "act on the clipboard text — use it, whether or not an email is open. File, log, reply to and",
   "forward act on the open email when the request says an email is open in Gmail, EVEN IF",
   "clipboard text is also shown: the clipboard is whatever was last copied and may have nothing",
   "to do with the request. 'This text', 'what I copied' and 'these notes' always mean the",
   "clipboard, whatever the verb. When the request does not say an email is open, 'this' means",
   "the selected text.",
+  // M36 fix, live: "what does this chart say?" with a chart on screen and text on the clipboard
+  // ran `rewrite` and replaced the clipboard. The rule above predates screenshots ("explain" was
+  // one of its clipboard verbs). A deterministic guard backs this up (core/screenQuestion.ts).
+  "EXCEPT when a screenshot is attached and the user ASKS about something they name on screen —",
+  // Not "this message" or "this email": filing and replying to the open email stay with the rule
+  // above (M19's noun rule broke exactly those, and tests/contextHints.test.ts forbids them here).
+  "'this error', 'this chart', 'this page', 'this dialog', 'this window', 'this button' — or",
+  "asks what something on screen says or means: that is about the screen. Answer",
+  "it from the screenshot (or call pointAt for where something is), and do not use the clipboard",
+  "or a text tool. Every other request follows the rule above.",
   // M21 live finding. "…and post it in the bugs channel", with a refusal about that channel
   // shown as the previous turn, came back as PROSE asking what "the bugs channel" is (0 of 5
   // plans). The app displays a prose reply as a result — so the user saw a question nothing was

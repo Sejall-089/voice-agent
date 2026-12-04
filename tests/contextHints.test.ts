@@ -256,9 +256,15 @@ describe("the standing rule about what 'this' means", () => {
   it("is keyed on the verb in the planner's system prompt", () => {
     expect(CHOOSE_SYSTEM).toMatch(/What 'this' refers to is decided by the VERB/);
     // Text verbs → the clipboard, email or no email.
+    // M36 fix: "explain" left the list — "what does this chart say?" was planned as a clipboard
+    // rewrite under it. RE-JUSTIFIED: the old literal would now fail for the right reason.
     expect(CHOOSE_SYSTEM).toMatch(
-      /Summarize, rewrite, translate, explain and fix act on the clipboard text — use it, whether or not an email is open/,
+      /Summarize, rewrite, translate and fix act on the clipboard text — use it, whether or not an email is open/,
     );
+    expect(CHOOSE_SYSTEM).not.toMatch(/translate, explain and fix/);
+    // M36 fix: a question about something named on screen, with a screenshot, is about the screen.
+    expect(CHOOSE_SYSTEM).toMatch(/EXCEPT when a screenshot is attached and the user ASKS about something they name on screen/);
+    expect(CHOOSE_SYSTEM).toMatch(/do not use the clipboard or a text tool/);
     // Filing verbs → the open email, even past a clipboard.
     expect(CHOOSE_SYSTEM).toMatch(
       /File, log, reply to and forward act on the open email when the request says an email is open in Gmail, EVEN IF clipboard text is also shown/,

@@ -48,16 +48,21 @@ picture went with the instruction, or `screen: none` when it did not.
 
 - [ ] **H2. A chart or a page.** Open any page with a chart or a table (a stock chart, a GitHub
       insights page). Ask **"what does this chart say?"**, then something about a web page's
-      text (**"what's this page about?"**).
-      Expect: answers drawn from what is on screen, spoken as well as shown.
+      text (**"what's this page about?"**). Do it once with some text copied (Ctrl+C a sentence
+      anywhere first).
+      Expect: answers drawn from what is on screen, spoken as well as shown. With text copied,
+      the clipboard is still exactly that text afterwards (paste it somewhere to check): a
+      question about the screen never rewrites it.
 
 - [ ] **H3. Where is it, with an arrow.** In Notepad (or Word), ask **"where do I change the
       font?"**.
-      Expect: an arrow drawn in from the roomier side to a box around the Format (or Font)
-      control, the label at the arrow's tail, and a spoken line that explains what to click
-      before "Pointing at …". The arrow's tip does not cover the control. It stays about 15
-      seconds. If it answers in words with no arrow, write down its reply (the eval never did:
-      5 of 5 pointed).
+      Expect: an arrow drawn in from the roomier side to a box around a control, the label at
+      the arrow's tail, and a spoken line about THAT control before "Pointing at …". The arrow's
+      tip does not cover the control. It stays about 15 seconds. In Windows 11 Notepad there is
+      no Format menu (the font is under "More options", the ⋯ button), so the right answer is
+      More options. Check that the explanation never names a control that is not there, and
+      write down which control it picked: the scripted re-run picked View. "I couldn't find …"
+      is a safe answer too.
 
 - [ ] **H4. A follow-up.** Right after H1 or H3, ask **"and how do I fix it?"** (or "what's the
       other option?").
@@ -110,7 +115,7 @@ as it should be). What the machine saw:
 | H6 (partial) | with the bar in front and focused (window 480,24–1440,984 on 1920x1080), a full-screen GDI capture does not show it. A screen-sharing app was not tried |
 | H5, H7 | not run: the Settings toggle and a Slack dialog are left to a person |
 
-**Findings, for M36 to fix before ticking:**
+**Findings, for M36 to fix before ticking** (1 and 2 are fixed; see the third run below):
 1. **`say` is written before the controls are read**, so it describes what the model expects
    rather than what is there (a Format menu that this Notepad does not have). The eval missed
    it because its fixture draws the older Notepad, with a Format menu: an eval that does not see
@@ -120,6 +125,16 @@ as it should be). What the machine saw:
    clipboard (the M28 shape). "What's this error?" with the same clipboard was answered, so it
    depends on the phrase. One trial each: measure it in the eval with a clipboard fixture.
 3. **Follow-up answers are long** (confirmed live).
+
+**2026-12-04, after the fixes for findings 1 and 2 (spec §9 M36), a third guarded scripted run.**
+No box is ticked.
+
+| Check | Result |
+|---|---|
+| H2 "what does this chart say?", clipboard holding 106 chars | **answered** from the chart (`screen: 83 KB`); the clipboard was unchanged |
+| H3 "where do I change the font?" (Windows 11 Notepad) | **pointed at "View"**, explained by the chooser: "That is the View menu — click it to find display and zoom options…". The sentence now matches the control pointed at, but the font is under More options. A knowledge limit, left for a person to judge |
+
+Notepad's unsaved tab and the clipboard were left as they were.
 
 Also note: the screenshots sent during H1 and H4 included the Save-as dialog's Desktop file list,
 so file names on the Desktop went to the model. That is the feature working as disclosed, and a

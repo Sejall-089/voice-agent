@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCandidates } from "../src/core/screen/elements.ts";
-import { CHOOSE_CONTROL_SYSTEM, parseChoice, renderChooseRequest } from "../src/core/screen/prompt.ts";
+import { CHOOSER_SAY_MAX, CHOOSE_CONTROL_SYSTEM, parseChoice, renderChooseRequest } from "../src/core/screen/prompt.ts";
 import { resolveChoice } from "../src/core/screen/resolve.ts";
 import { ChooserError, ElementNotFoundError } from "../src/core/errors.ts";
 import { TREES } from "./FakeElements.ts";
@@ -543,5 +543,61 @@ describe("a control that is there but disabled", () => {
     // dropped it would make this branch dead and restore the misleading not-found.
     const rendered = renderChooseRequest([disabled("New")], "the New button", "Home - File Explorer");
     expect(rendered).toContain('1. "New" (Button, top left, disabled)');
+  });
+});
+
+// M36 fix. The chooser, which has seen the real list, writes the explanation in one SAY line after
+// a PICK. The planner's own explanation was written before the window was read and named a menu
+// that was not there. Everything that was refused before is still refused: only "PICK, then one
+// line that starts with SAY" is new.
+describe("the SAY line after a PICK (M36 fix)", () => {
+  it("accepts PICK then SAY, and keeps the words", () => {
+    expect(parseChoice("PICK 4\nSAY Font is in Settings - open it, then choose Font.")).toEqual({
+      kind: "picked",
+      number: 4,
+      say: "Font is in Settings - open it, then choose Font.",
+    });
+  });
+
+  it("a PICK alone is exactly what it always was, with no say key at all", () => {
+    expect(parseChoice("PICK 4")).toEqual({ kind: "picked", number: 4 });
+    expect("say" in parseChoice("PICK 4")).toBe(false);
+  });
+
+  it("caps a runaway SAY at CHOOSER_SAY_MAX characters", () => {
+    const result = parseChoice(`PICK 2\nSAY ${"x".repeat(1000)}`);
+    expect(result.kind === "picked" ? result.say?.length : -1).toBe(CHOOSER_SAY_MAX);
+    expect(CHOOSER_SAY_MAX).toBe(300);
+  });
+
+  it.each([
+    ["SAY alone", "SAY Font is in Settings."],
+    ["SAY before the PICK", "SAY Font is in Settings.\nPICK 4"],
+    ["NONE then SAY", "NONE\nSAY It is not here."],
+    ["AMBIGUOUS then SAY", "AMBIGUOUS 1,2\nSAY Either of these."],
+    ["a third line", "PICK 4\nSAY Open it.\nThen choose Font."],
+    ["two SAY lines", "PICK 4\nSAY Open it.\nSAY Then choose Font."],
+    ["an empty SAY", "PICK 4\nSAY"],
+    ["prose after the PICK", "PICK 4\nThat is the New button."],
+  ])("still rejects %s", (_label, reply) => {
+    expect(() => parseChoice(reply)).toThrowError(ChooserError);
+  });
+
+  it("the system prompt offers SAY after PICK only, and never a position", () => {
+    expect(CHOOSE_CONTROL_SYSTEM).toContain("After a PICK line only");
+    expect(CHOOSE_CONTROL_SYSTEM).toContain("Never say where it is on screen");
+    expect(CHOOSE_CONTROL_SYSTEM).toContain("Never add a line after NONE or AMBIGUOUS");
+  });
+
+  it("the request carries the user's own words when given, and is unchanged when not", () => {
+    const list: Candidate[] = [
+      { number: 1, name: "Settings", controlType: "Button", position: "top right", enabled: true, rect: { x: 0, y: 0, width: 1, height: 1 } } as Candidate,
+    ];
+    const plain = renderChooseRequest(list, "the Format menu", "Notes - Notepad");
+    expect(plain).not.toContain("They asked");
+    expect(renderChooseRequest(list, "the Format menu", "Notes - Notepad", null)).toBe(plain);
+    expect(renderChooseRequest(list, "the Format menu", "Notes - Notepad", "  ")).toBe(plain);
+    const withWords = renderChooseRequest(list, "the Format menu", "Notes - Notepad", "where do I change the font?");
+    expect(withWords).toBe(`${plain}\nThey asked: "where do I change the font?"`);
   });
 });

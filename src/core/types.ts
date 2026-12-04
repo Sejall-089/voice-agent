@@ -554,7 +554,9 @@ export interface Candidate {
 // Note what is NOT here: any coordinate. The type makes the safety property structural rather
 // than something a validator has to enforce after the fact.
 export type ChoiceResult =
-  | { kind: "picked"; number: number }
+  // M36 fix: `say` is what to tell the user about the picked control, written by the chooser,
+  // which has seen the real list (and the screenshot). Display text only; never a position.
+  | { kind: "picked"; number: number; say?: string }
   | { kind: "none" }
   | { kind: "ambiguous"; numbers: number[] };
 
@@ -604,6 +606,10 @@ export interface ElementChooser {
     target: string,
     windowTitle: string,
     screen?: Screenshot | null,
+    // M36 fix: the user's own words. `target` is the planner's paraphrase, and a paraphrase
+    // written before the window was read can name a control that is not there ("the Format
+    // menu" in a Notepad that has none).
+    asked?: string | null,
   ): Promise<ChoiceResult>;
 }
 
@@ -680,6 +686,10 @@ export interface JobsReader {
 // Dependencies handed to every tool handler (injected, never global — spec §10).
 export interface ToolDeps {
   context: CapturedContext;
+  // M36 fix. The instruction as the user gave it, for a tool that must see their own words rather
+  // than the model's paraphrase of them (pointAt's chooser). Optional: absent in tests that build
+  // deps by hand.
+  instruction?: string;
   llm: LLMClient;
   shell: OSShell;
   memory: Memory;

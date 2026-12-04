@@ -20,6 +20,22 @@ const chooserReplying = (reply: string): { chooser: ModelElementChooser; llm: Fa
   return { chooser: new ModelElementChooser({ llm }), llm };
 };
 
+describe("the user's own words and the SAY line (M36 fix)", () => {
+  it("puts the user's words in the request, beside the planner's target", async () => {
+    const { chooser, llm } = chooserReplying("PICK 1\nSAY File holds Save and Open.");
+    const result = await chooser.choose(cands("notepad"), "the Format menu", "Advice.txt - Notepad", null, "where do I change the font?");
+    expect(llm.lastUserPrompt).toContain("They are looking for: the Format menu");
+    expect(llm.lastUserPrompt).toContain('They asked: "where do I change the font?"');
+    expect(result).toEqual({ kind: "picked", number: 1, say: "File holds Save and Open." });
+  });
+
+  it("without them, the request has no asked line", async () => {
+    const { chooser, llm } = chooserReplying("PICK 1");
+    await chooser.choose(cands("notepad"), "the File menu", "Advice.txt - Notepad", null);
+    expect(llm.lastUserPrompt).not.toContain("They asked");
+  });
+});
+
 describe("the screenshot (M36)", () => {
   const SHOT = { mime: "image/jpeg" as const, base64: "QUJDRA==", width: 1280, height: 720 };
 

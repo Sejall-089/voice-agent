@@ -34,7 +34,21 @@ export const CHOOSE_CONTROL_SYSTEM = [
   "  NONE                   - nothing in the list is what they asked for",
   "  AMBIGUOUS <n>,<n>      - several entries match and you cannot tell which was meant",
   "",
-  "No explanation, no punctuation, no other text.",
+  "No punctuation and no other text on that line.",
+  "",
+  // M36 fix. The explanation comes from here, the one call that has seen the real controls,
+  // rather than from the planner, which wrote it before the window was read.
+  // M36 fix. "They asked" is the person's own words; "They are looking for" was written by
+  // another model BEFORE this window was read, and live it named a menu this window does not have.
+  "You may also be told what they asked, in their own words. That decides what they want: the",
+  "'looking for' description was written before anyone read this window and can name a control",
+  "that is not here. If a control in the list is where what they asked for is done, PICK it.",
+  "",
+  "After a PICK line only, you may add ONE more line:",
+  "  SAY <one or two short sentences>   - what that control is and what to do with it, e.g.",
+  "                                       SAY That is the Attach button - click it, then choose a file.",
+  "Base it only on the list and the screenshot. Never say where it is on screen; the marker shows",
+  "that. Never add a line after NONE or AMBIGUOUS.",
   "",
   "Some entries are marked `disabled`. Prefer an enabled entry when one matches. If the only",
   "thing that matches is disabled, still pick it — the app will tell them it is greyed out,",
@@ -55,6 +69,7 @@ export function renderChooseRequest(
   candidates: readonly Candidate[],
   target: string,
   windowTitle: string,
+  asked?: string | null,
 ): string {
   // Disabled controls are LISTED, marked. They are still the answer to "where is X" — the app
   // just will not point at one, and it needs to know which entry the person meant in order to
@@ -70,6 +85,8 @@ export function renderChooseRequest(
     ...lines,
     "",
     `They are looking for: ${target.trim()}`,
+    // M36 fix. Their own words, when known: `target` is the planner's paraphrase.
+    ...(asked && asked.trim().length > 0 ? [`They asked: "${asked.trim()}"`] : []),
   ].join("\n");
 }
 
@@ -84,17 +101,30 @@ export function renderChooseRequest(
 // than a different answer. NOT tolerant of prose around the answer: a model that explains itself
 // has not followed the contract, and quietly digging a number out of a sentence would mean
 // accepting an answer whose form we cannot verify.
+// The longest SAY kept, so a runaway line cannot fill the bar or a minute of speech.
+export const CHOOSER_SAY_MAX = 300;
+
 export function parseChoice(reply: string): ChoiceResult {
   const text = reply.trim();
   if (text.length === 0) throw chooserError("empty");
 
-  // One line only. A reply with more is prose, whatever else it contains.
+  // One line, or (M36 fix) a PICK line and one SAY line. Anything else is prose, whatever else it
+  // contains.
   const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-  if (lines.length !== 1) throw chooserError("unparseable");
+  if (lines.length < 1 || lines.length > 2) throw chooserError("unparseable");
+  let say: string | undefined;
+  if (lines.length === 2) {
+    const second = /^SAY\s+(.+)$/i.exec(lines[1]!.trim());
+    if (!second) throw chooserError("unparseable");
+    say = second[1]!.trim().slice(0, CHOOSER_SAY_MAX);
+  }
 
   const line = lines[0]!.trim().replace(/[.\s]+$/, "");
 
-  if (/^NONE$/i.test(line)) return { kind: "none" };
+  if (/^NONE$/i.test(line)) {
+    if (say !== undefined) throw chooserError("unparseable");
+    return { kind: "none" };
+  }
 
   const pick = /^PICK\s+(\d+)$/i.exec(line);
   if (pick) {
@@ -102,11 +132,12 @@ export function parseChoice(reply: string): ChoiceResult {
     // A syntactically fine but nonsensical index. Zero and negatives cannot come out of the
     // regex; this catches the overflow case rather than trusting Number().
     if (!Number.isSafeInteger(number) || number < 1) throw chooserError("unparseable");
-    return { kind: "picked", number };
+    return say === undefined ? { kind: "picked", number } : { kind: "picked", number, say };
   }
 
   const ambiguous = /^AMBIGUOUS\s+([\d\s,]+)$/i.exec(line);
   if (ambiguous) {
+    if (say !== undefined) throw chooserError("unparseable");
     const numbers = ambiguous[1]!
       .split(",")
       .map((part) => part.trim())

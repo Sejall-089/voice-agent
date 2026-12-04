@@ -61,10 +61,12 @@ export const pointAtTool: Tool = {
       // M36. What to tell them, written from the screenshot when there is one.
       say: {
         type: "string",
+        // M36 fix: used ONLY when the window's controls cannot be read. Written before the window
+        // is read, so wherever the controls CAN be read, the chooser (which sees them) explains.
         description:
-          "Optional. One or two short sentences to say to the user alongside the pointer: what " +
-          "the thing is and what to do with it, e.g. \"That's the Font menu — click it, then pick " +
-          'a typeface." Never say where it is in pixels or coordinates; the pointer shows that.',
+          "Optional. One or two short sentences about what to do, from the screenshot, used only " +
+          "if this window's controls cannot be read (a game, a canvas, a remote desktop). Never " +
+          "say where it is in pixels or coordinates.",
       },
     },
     required: ["target"],
@@ -87,6 +89,9 @@ export const pointAtTool: Tool = {
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const target = asTarget(input);
     // M36. What the planner wrote to tell the user, from the screenshot. Null when absent.
+    // M36 FIX: written before the window was read, so it is used only where the window CANNOT be
+    // read (step 1). Live, in Windows 11 Notepad, it said "Click the Format menu" — a menu that
+    // Notepad does not have. Once there is a list, the chooser explains instead (step 2).
     const say = asSay(input);
 
     // 1. Read the window, waiting for its control list to stop moving first. Refuses on its own
@@ -107,20 +112,24 @@ export const pointAtTool: Tool = {
 
     // 2. Ask which one. The model sees names, control types and code-computed position phrases —
     //    never a coordinate. Since M36 it may also see the screenshot, to tell similar entries
-    //    apart; its answer is still a number from the list.
-    const choice = await deps.chooser.choose(candidates, target, window.windowTitle, deps.context.screen ?? null);
+    //    apart; its answer is still a number from the list. The M36 fix adds the user's own words
+    //    (`target` is the planner's paraphrase, written before the window was read) and lets it
+    //    add one SAY line, about the control it actually picked.
+    const choice = await deps.chooser.choose(
+      candidates,
+      target,
+      window.windowTitle,
+      deps.context.screen ?? null,
+      deps.instruction ?? null,
+    );
 
     // 3. The deterministic gate. Out of range, "none of these", and two candidates the model
-    //    could not have told apart all refuse here rather than becoming a marker. M36: "none of
-    //    these" with something to say is the answer plus why there is no pointer; ambiguous and
-    //    untrustworthy still refuse, because there the explanation may be about the wrong control.
-    let chosen: ReturnType<typeof resolveChoice>;
-    try {
-      chosen = resolveChoice(candidates, choice, target, window.windowTitle);
-    } catch (error) {
-      if (say !== null && isRefusal(error, "not-found")) return `${say} ${NOT_IN_CONTROLS}`;
-      throw error;
-    }
+    //    could not have told apart all refuse here rather than becoming a marker. Every refusal
+    //    is the pre-M36 one: the planner's `say` is about a window it had not read.
+    const chosen = resolveChoice(candidates, choice, target, window.windowTitle);
+    const explained = choice.kind === "picked" && choice.say !== undefined && choice.say.trim().length > 0
+      ? choice.say.trim()
+      : null;
 
     // 4. IS THIS STILL ABOUT THE RIGHT WINDOW?
     //
@@ -175,15 +184,15 @@ export const pointAtTool: Tool = {
     // marker sitting on "Discard" while the label says "Send" is visible as a disagreement
     // rather than trusted as an answer.
     //
-    // M36: the explanation first, when there is one, then that sentence unchanged.
+    // M36: the explanation first, when there is one, then that sentence unchanged. The
+    // explanation is the CHOOSER's, about the control it picked (M36 fix), never the planner's.
     const pointing = `Pointing at "${chosen.name}" — ${chosen.position} of ${window.windowTitle}.`;
-    return say === null ? pointing : `${say} ${pointing}`;
+    return explained === null ? pointing : `${explained} ${pointing}`;
   },
 };
 
 // M36. Said after the explanation when nothing could be drawn. Fixed, from code.
 export const CANNOT_POINT_HERE = "I can't point inside this window yet, so look for it there.";
-export const NOT_IN_CONTROLS = "I couldn't find it among this window's controls, so I can't point at it.";
 
 function isRefusal(error: unknown, ...kinds: PointingRefusal[]): boolean {
   return error instanceof ElementNotFoundError && kinds.includes(error.refusal);

@@ -279,8 +279,15 @@ Press the hotkey anywhere and ask about what you're looking at:
   confirm dialog.
 - **"Where do I change the font?"** — it says what the thing is and points at it with an arrow
   and a box. The position still comes from Windows' list of controls, never from the picture
-  (see Pointing below). In an app with no readable controls (a game, a design canvas), you get
-  the explanation and "I can't point inside this window yet".
+  (see Pointing below), and the explanation is written by the same step that read that list, so
+  it describes the control it actually picked. (A first version wrote it beforehand and, in
+  Windows 11 Notepad, described a Format menu that Notepad does not have.) In an app with no
+  readable controls (a game, a design canvas), you get the explanation and "I can't point
+  inside this window yet".
+- **A question about the screen never edits your clipboard.** "What does this chart say?" with
+  text copied once rewrote that text; now "this chart" means the chart, and a question that
+  would still be planned as a rewrite is refused with a sentence saying the clipboard was left
+  alone. Saying "rewrite" still rewrites what you copied.
 - **Follow-ups**: "and how do I fix it?" — the last few turns from the past 10 minutes go along.
 
 How it sees: when you press the hotkey, the app takes **one picture of the display under your
@@ -1487,7 +1494,8 @@ the fix below, and in 1 of 12 eval trials with long clipboard text. The confirm 
 text in full, which is what caught it. **Since then: wording, a confirm label and a log line
 have shipped, and the live re-run passed (2026-10-09).** What "this" means is now decided by the verb —
 summarize, rewrite, translate, explain and fix use the clipboard; file, log, reply to and
-forward use the open email — and when an issue *would* be filed from your clipboard while an
+forward use the open email (since M36, "explain" left that list, and a question about something
+named on a screenshot, such as "this chart", is about the screen) — and when an issue *would* be filed from your clipboard while an
 email is open, the confirm says "from your clipboard text" in its first line. Measured: the
 failing case 10 of 10, "summarize this" unharmed — and, live, with a long bug-related
 clipboard and the email open: the bug was filed from the email, "summarize this" summarized the

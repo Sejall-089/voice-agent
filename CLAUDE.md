@@ -298,6 +298,30 @@ patterns behind them — each cost a real debugging session.
   changing directory inside the config broke every file. A flaky `instanceof` is a module-identity
   question before it is a timing one — and a one-off that "didn't reproduce" four times was 1 in 35.
 
+### M36
+
+- **An explanation written before the thing it explains has been read is a guess (M36).** The
+  planner wrote `pointAt`'s `say` from a screenshot, before UI Automation read the window, and in
+  Windows 11 Notepad it said "Click the Format menu": there is no Format menu. The call that had
+  read the real controls (the chooser) was not asked to explain, and it was given only the
+  planner's paraphrase, not the user's words. Same shape as M21's dialog: **have the words written
+  by the step that has seen what they describe**, and give that step the user's own words, not
+  another model's restatement of them.
+- **An eval passes on whatever differs from the app — check the fixture, the list, the model and
+  the wrapper (M36).** The first chooser eval passed for four reasons the app does not share:
+  - its control list held a "Settings" entry Notepad does not expose;
+  - it ran on the provider default (gpt-5) where the app runs gpt-5-mini;
+  - the call-counting wrapper silently dropped the image and the earlier turns;
+  - the prompt's example sentence was copied verbatim into the answer.
+  Live, the app then pointed at "View". **Take the fixture and the control list from the real
+  thing (recon), build the client with the app's own resolved settings, and check the wrapper
+  forwards every argument.** An eval that cannot see the live failure is measuring something
+  else.
+- **A rule written before a new input existed decides cases it never imagined (M36).** M19's
+  "this means the clipboard" was right when the clipboard was the only "this" there was. With a
+  screenshot attached, "what does this chart say?" rewrote the clipboard. When a milestone adds a
+  new source of context, re-read the rules that decide what "this", "it" or "here" mean.
+
 ## Scope added mid-milestone
 
 If something is added to a milestone's plan AFTER its build order is written, **fold it into the

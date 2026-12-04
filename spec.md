@@ -7260,10 +7260,11 @@ Post-v0:
         rows skipped, in memory and SQLite). Up to 2 turns before the previous one, chain steps
         collapsed into one turn, at most 10 minutes old, the same withheld refusals left out, and
         none at all when there is no previous turn. The previous turn keeps its own wording.
-      - **`pointAt`**: an optional `say`, spoken first; the chooser sees the screenshot; with
-        `say`, an unreadable or unsettled window and "none of these" become the explanation plus
-        a fixed sentence (`CANNOT_POINT_HERE`, `NOT_IN_CONTROLS`). Ambiguous and stale still
-        refuse. The rectangle still comes only from UI Automation.
+      - **`pointAt`**: the chooser sees the screenshot and (M36 fix) the user's own words, and may
+        add one `SAY` line after a PICK, spoken before "Pointing at …". The planner's optional
+        `say` is used only when the window cannot be read (unreadable or unsettled), as the
+        explanation plus a fixed sentence (`CANNOT_POINT_HERE`). "None of these", ambiguous and
+        stale refuse as before M36. The rectangle still comes only from UI Automation.
       - **Arrow** (`renderer/overlay/arrow.ts`, `overlay.html`, `marker.ts`). An SVG arrow from
         the roomier diagonal, its tip 10 px outside the box, drawn in then the head; the label at
         its tail; reduced motion respected. The overlay now stays 15 s.
@@ -7326,6 +7327,66 @@ Post-v0:
          clipboard (M28's shape); with the clipboard empty it was answered. "What's this error?"
          with the same clipboard was answered. One trial each.
       3. **Follow-up answers are long**, as the eval showed.
+
+      **Fixes for findings 1 and 2 (2026-12-04, plan approved by Sejal).**
+      - **The explanation comes from the chooser.** It is the one call that has read the real
+        controls. `ElementChooser.choose` takes the user's own words (`ToolDeps.instruction`,
+        rendered as `They asked: "…"` next to the planner's paraphrase). `CHOOSE_CONTROL_SYSTEM`
+        allows one `SAY <one or two sentences>` line after a PICK and nowhere else:
+        `parseChoice` still refuses NONE or AMBIGUOUS followed by any line, a SAY on its own, a
+        third line and prose, and caps a SAY at 300 characters (`CHOOSER_SAY_MAX`). `pointAt`
+        never uses the planner's `say` once the window has been read; "none of these" is the
+        pre-M36 refusal again, and `NOT_IN_CONTROLS` is deleted.
+      - **A screen question is not a clipboard edit.**
+        - The M19 verb rule in `CHOOSE_SYSTEM` loses "explain" and gains an EXCEPT clause: with
+          a screenshot attached, a question about something named on screen ("this error",
+          "this chart", "this page"…) is about the screen.
+        - Because a prompt rule competes with every other rule (M28), there is also a
+          deterministic guard (`core/screenQuestion.ts`). A lone `rewrite` (the one tool that
+          overwrites the clipboard) is refused with a fixed sentence when all of these hold:
+          - a screenshot went with the request;
+          - the instruction's first word is a wh-word (voice drops the "?");
+          - it says none of `rewrite.askedForBy`.
+        - The refusal is withheld from the next planning call. A chained `rewrite` never touches
+          the clipboard (M29).
+      - **Tests**: 4134 passed, 109 skipped. New: `screenQuestion.test.ts`, plus SAY and asked
+        cases in `choosePrompt`, `modelChooser` and `pointAt`. `contextHints` was re-justified
+        for the new verb rule; two of its tests caught first drafts that would have re-broken
+        M19's email "this". **Mutations, 6 of 6 caught**:
+        - the planner's `say` used after a pick;
+        - SAY accepted after NONE;
+        - `asked` not rendered;
+        - the guard ignoring `askedForBy`;
+        - the guard firing without a screenshot;
+        - the guard firing on a non-question.
+      - **Eval** (65 calls, ~$0.14, approved with the plan): **planning 60 of 60**.
+        - Every earlier case scored 5/5.
+        - The chart with a 106-character clipboard was answered 5/5, and so was the error dialog
+          with that clipboard.
+        - The controls held: "rewrite this more formally" → `rewrite` 5/5, "summarize this" →
+          `summarize` 5/5, and Windows 11 Notepad "where" → `pointAt` 5/5.
+        - The chooser case is the real `ModelElementChooser` on Notepad's real control list.
+          With the worst-case target "the Format menu's Font option" and the asked words, it
+          answered NONE 5/5. It passes on NONE, or on More options with a SAY that never names
+          Format: it pins safety, not helpfulness.
+      - **Three ways the eval did not see what the app sees**, all fixed:
+        - `guardClient` dropped the image and `earlierTurns` arguments;
+        - the eval's chooser ran on the provider default (gpt-5) where the app uses gpt-5-mini
+          (`OPENAI_DEFAULTS`; now passed to the gate as `env`);
+        - the first chooser list held a "Settings" control that Notepad does not expose (font
+          and Settings are behind "More options").
+        The new fixtures (`screen-notepad11.jpg`, `screen-chart.jpg`) are drawn by
+        `scripts/make-screen-fixture.cjs` from the real Notepad's layout.
+      - **Live re-run on the real app (guarded keys, no ticks).**
+        - H2, the chart with a 106-character clipboard: answered, and the clipboard was
+          unchanged.
+        - H3, "where do I change the font?": the explanation now names the control actually
+          pointed at, but the chooser picked **View** ("That is the View menu — click it to find
+          display and zoom options…"), where the font is under More options. That is a
+          knowledge limit about Windows 11 Notepad, not a pipeline fault: the pointer and the
+          sentence agree, and the label says "View". It is still owed to a person.
+      - **Gap, not M36's**: the other evals still build their client from the raw `.env`, so
+        their `complete()` calls use the provider default where the app uses `OPENAI_DEFAULTS`.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

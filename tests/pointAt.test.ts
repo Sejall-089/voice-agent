@@ -15,7 +15,7 @@ import type {
   WindowElements,
 } from "../src/core/types.ts";
 import type { Screenshot } from "../src/core/screen/screenshot.ts";
-import { CANNOT_POINT_HERE, NOT_IN_CONTROLS } from "../src/core/tools/pointAt.ts";
+import { CANNOT_POINT_HERE } from "../src/core/tools/pointAt.ts";
 
 const NO_CONTEXT: CapturedContext = {
   selectedText: null,
@@ -390,29 +390,45 @@ describe("the registry gate", () => {
 });
 
 // ---------------------------------------------------------------------------
-// M36: `say`, the explanation the planner writes from the screenshot. The marker still comes
-// from the control list; `say` only adds words, and stands in for the marker only where nothing
-// could be drawn anyway.
+// M36: the explanation. The marker still comes from the control list; words only add to it.
+//
+// M36 FIX (live, Windows 11 Notepad): the planner's `say` is written BEFORE the window is read,
+// and said "Click the Format menu" in a Notepad that has none. So once the window has been read,
+// the explanation is the CHOOSER's (it saw the list), and the planner's `say` is used only where
+// there is no list at all. These tests were re-justified, not re-run: the first one used to assert
+// the planner's `say` came first, which is now exactly the wrong behaviour.
 // ---------------------------------------------------------------------------
 describe("pointAt with something to say (M36)", () => {
   const SHOT: Screenshot = { mime: "image/jpeg", base64: "QUJDRA==", width: 1280, height: 720 };
-  const SAY = "That's the File menu — open it to save a copy.";
+  const SAY = "That's the Format menu — open it to change the font.";
+  const CHOSEN = "File is the menu for saving — open it, then choose Save as.";
 
-  it("says it, then the pointing sentence unchanged, and still draws from the list", async () => {
-    const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File"), say: SAY });
+  it("the CHOOSER's explanation, then the pointing sentence, drawn from the list", async () => {
+    const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking_saying("File", CHOSEN) });
     expect(outcome.status).toBe("ok");
-    expect(outcome.result).toBe(`${SAY} Pointing at "File" — top left of Advice.txt - Notepad.`);
+    expect(outcome.result).toBe(
+      'File is the menu for saving — open it, then choose Save as. Pointing at "File" — top left of Advice.txt - Notepad.',
+    );
     expect(screen.pointed).toEqual([{ rect: { x: 3, y: 33, width: 41, height: 32 }, label: "File" }]);
   });
 
-  it("without it, the result is exactly the pointing sentence", async () => {
+  it("once the window was read, the planner's blind `say` is never used — with or without the chooser's", async () => {
+    const both = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking_saying("File", CHOSEN), say: SAY });
+    expect(both.outcome.result).not.toContain("Format");
+    expect(both.outcome.result!.startsWith(CHOSEN)).toBe(true);
+    const plannerOnly = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File"), say: SAY });
+    expect(plannerOnly.outcome.result).toBe('Pointing at "File" — top left of Advice.txt - Notepad.');
+    expect(plannerOnly.screen.pointed).toHaveLength(1);
+  });
+
+  it("without any explanation, the result is exactly the pointing sentence", async () => {
     const { outcome } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File") });
     expect(outcome.result).toBe('Pointing at "File" — top left of Advice.txt - Notepad.');
   });
 
-  it("a blank or non-string `say` is no explanation, and the marker is still drawn", async () => {
-    const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File"), say: "   " });
-    expect(outcome.result!.startsWith('Pointing at "File"')).toBe(true);
+  it("a blank chooser explanation is no explanation, and the marker is still drawn", async () => {
+    const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking_saying("File", "   ") });
+    expect(outcome.result).toBe('Pointing at "File" — top left of Advice.txt - Notepad.');
     expect(screen.pointed).toHaveLength(1);
   });
 
@@ -421,6 +437,13 @@ describe("pointAt with something to say (M36)", () => {
     expect((withShot.chooser as FakeChooser).asked[0]!.screen).toEqual(SHOT);
     const without = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File") });
     expect((without.chooser as FakeChooser).asked[0]!.screen).toBeNull();
+  });
+
+  it("the chooser is handed the user's own words, not only the planner's paraphrase", async () => {
+    const { chooser } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File") });
+    const asked = (chooser as FakeChooser).asked[0]!;
+    expect(asked.target).toBe(TARGET);
+    expect(asked.words).toBe("where is it?");
   });
 
   it("unreadable window: the explanation plus why there is no marker, nothing drawn", async () => {
@@ -446,9 +469,11 @@ describe("pointAt with something to say (M36)", () => {
     expect(screen.pointed).toEqual([]);
   });
 
-  it("none of these: the explanation plus why there is no marker", async () => {
+  it("none of these: the pre-M36 refusal, never the planner's guess about a control that is not there", async () => {
+    // The live case: the planner said "the Format menu", the chooser found nothing.
     const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.saying_none(), say: SAY });
-    expect(outcome.result).toBe(`${SAY} ${NOT_IN_CONTROLS}`);
+    expect(outcome.status).toBe("refused");
+    expect(outcome.result).toBe('I couldn\'t find "the thing" among the 26 controls I can see in Advice.txt - Notepad.');
     expect(screen.pointed).toEqual([]);
   });
 

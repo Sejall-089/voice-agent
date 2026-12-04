@@ -65,7 +65,8 @@ Some tools then make a second call with more:
 - **the text being summarized, rewritten or formatted for Slack;**
 - **facts from memory the task needs,** such as your preferred tone and your name for a reply;
 - **pointing** (off unless you turn it on): the names of the controls in one window ("File",
-  "Send", a tab title), and the same picture of the screen when that setting is on. Where the
+  "Send", a tab title), your question as you asked it, and the same picture of the screen when
+  that setting is on. Where the
   pointer goes still comes from Windows, never from the picture.
 
 Model providers have their own data policies for API traffic. Check your provider's.

@@ -18,6 +18,11 @@ import { CANCELLED_BEFORE_START, CANCELLED_BY_YOU, EXPIRED } from "./jobs/messag
 import { toSpokenConfirm, toSpokenNarration, toSpokenResult } from "./speech.ts";
 import { emailOpenHint } from "./contextHints.ts";
 import { EARLIER_TURNS_FETCH, selectEarlierTurns } from "./recentTurns.ts";
+import {
+  isScreenQuestionRefusal,
+  rewritesForAScreenQuestion,
+  SCREEN_QUESTION_NOT_REWRITE,
+} from "./screenQuestion.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
   MAX_QUESTIONS_PER_CHAIN,
@@ -320,7 +325,8 @@ export class Planner {
       isUnreadContentRefusal(entry) ||
       isUnfilledBlankRefusal(entry) ||
       isUnaskedStepRefusal(entry) ||
-      isDroppedSendRefusal(entry);
+      isDroppedSendRefusal(entry) ||
+      isScreenQuestionRefusal(entry);
     const recent = this.log.getRecent(EARLIER_TURNS_FETCH);
     const last = recent.at(-1) ?? null;
     const stale = last !== null && this.now() - Date.parse(last.ts) > PREVIOUS_TURN_MAX_AGE_MS;
@@ -455,6 +461,10 @@ export class Planner {
     // M31). Every drop on record came this way.
     const dropped = checkDroppedSends(instruction, lone, this.registry, channelKnowledge(this.memory));
     if (!dropped.ok) return await this.refuseLone(instruction, choice.name, dropped.reason);
+    // A question about the screen planned as a clipboard rewrite (core/screenQuestion.ts, M36 fix).
+    if (rewritesForAScreenQuestion(instruction, context, tool)) {
+      return await this.refuseLone(instruction, choice.name, SCREEN_QUESTION_NOT_REWRITE);
+    }
 
     const asked = await this.askBeforeLoneCall(instruction, tool, choice.input);
     if (asked !== null) return asked;
@@ -575,6 +585,7 @@ export class Planner {
     // one, and must not be able to read a stale answer while deciding.
     const classifying: ToolDeps = {
       context,
+      instruction,
       llm: this.llm,
       shell: this.shell,
       memory: this.memory,
