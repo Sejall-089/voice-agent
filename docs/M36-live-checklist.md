@@ -142,7 +142,7 @@ scripted runs passed.
     same unchanged text.
   - The details are in spec §9 M36. Live, it is H4b below.
 
-- [ ] **H4b. A follow-up with old copied text.**
+- [x] **H4b. A follow-up with old copied text.**
   1. Copy a short line that looks like a setting, e.g. `"idleCompaction": false`.
   2. With Notepad in front, press the hotkey and ask **"where do I change the font?"**. Ask it
      again once it has pointed.
@@ -179,10 +179,22 @@ scripted runs passed.
   capture`. The details are in spec §9 M36. No workaround is needed: H5's steps below work as
   written, after the app is restarted.
 
+**Sejal's results, 2026-12-05, after restarting the app on `7c6742c`:**
+- **H4b ticked.** In her terminal, "what are the other options" (asked after two font
+  questions, with `"idleCompaction": false` copied) was answered with Notepad's settings: font,
+  theme, zoom, word wrap and the rest. "rewrite this more formally" then rewrote the copied line.
+  The fixed build was running.
+- **The gear fix, seen live.** Her terminal shows `[main] settings gear ended the recording
+  capture` after a hotkey press and the gear.
+- **H5 not finished.** She could not find the screen setting. It is in the Privacy section, near
+  the bottom of Settings, below the fold. H5's step 2 now says where.
+
 **H5 and H6, in plainer steps:**
 - **H5. Screen off.**
   1. Press the hotkey, then click the gear in the bar to open Settings.
-  2. Turn off **Let it see my screen when I ask**, and close Settings.
+  2. **Scroll down** past "Gmail and Notion" to the **Privacy** heading. The second checkbox
+     there is **Let it see my screen when I ask**. Turn it off, and close Settings. (The
+     terminal should then say `screen OFF`.)
   3. Open any window with something readable in it (an error dialog, or this checklist), and
      ask **"what's on my screen?"**.
 
