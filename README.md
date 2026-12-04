@@ -297,7 +297,9 @@ Press the hotkey anywhere and ask about what you're looking at:
 How it sees: when you press the hotkey, the app takes **one picture of the display under your
 mouse pointer** and sends it with that instruction. Nothing is saved. The bar, status pill and
 pointer are kept out of the picture. Turn it off with **Let it see my screen when I ask** in
-Settings; see [PRIVACY.md](PRIVACY.md).
+Settings (under Privacy); see [PRIVACY.md](PRIVACY.md). With it off, the request says the
+screenshot was turned off. So "what's on my screen" gets "I can't see your screen", not your
+copied text presented as the screen, and the terminal line says `screen: off`.
 
 While building this, a check against a real capture found that the app's own windows were
 **never** actually kept out of screen captures (Electron drops the setting when it is made

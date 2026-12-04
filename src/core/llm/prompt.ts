@@ -13,6 +13,14 @@ import type { ActionLogEntry, CapturedContext } from "../types.ts";
 export const CLIPBOARD_LABEL_UNCHANGED =
   "Clipboard text (not copied since the previous request — the same text was there then):";
 
+// M36 fix (Sejal's live H5). With the screen setting off, "what's on my screen" was answered with
+// the clipboard ("You have a single line of JSON-like text selected: …"): the request said
+// nothing about the screen, so the clipboard read as what was in front of her. When the planner
+// knows the setting is off (`CapturedContext.screenOff`) the request says so — a fact, no rule —
+// in the screenshot line's place (tests/screenOff.test.ts).
+export const SCREEN_OFF_LINE =
+  'No screenshot is attached: the user has turned off "Let it see my screen" in Settings, so you cannot see their screen.';
+
 export const SCREENSHOT_LINE =
   "A screenshot of the user's screen, taken when they asked, is attached. " +
   "The command bar they typed into is not in it.";
@@ -254,6 +262,8 @@ export function renderRequest(
   // a screen it was not sent.
   if (context.screen) {
     parts.push(`\n${SCREENSHOT_LINE}`);
+  } else if (context.screenOff === true) {
+    parts.push(`\n${SCREEN_OFF_LINE}`);
   }
   return parts.join("\n");
 }

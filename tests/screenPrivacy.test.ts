@@ -63,7 +63,7 @@ describe("the screenshot reaches the model and nothing else", () => {
       withScreen: true,
       shell: { screenshot: SHOT, seeScreen: () => false },
     });
-    captureConsole();
+    const lines = captureConsole();
 
     w.shell.beginScreenCapture();
     await w.run("what's this error?", "spoken");
@@ -72,5 +72,26 @@ describe("the screenshot reaches the model and nothing else", () => {
     expect(w.shell.screenCaptures).toBe(0);
     expect(w.llm.contexts[0]).toBeDefined();
     expect("screen" in w.llm.contexts[0]!).toBe(false);
+    // M36 fix (H5): the model is told the setting is off, and the console says "off", not "none".
+    expect(w.llm.contexts[0]!.screenOff).toBe(true);
+    expect(lines.some((line) => line.includes("screen: off]"))).toBe(true);
+    expect(lines.some((line) => line.includes("screen: none]"))).toBe(false);
+  });
+
+  it("with the setting on but no picture taken: 'none', and the model is not told it is off", async () => {
+    const w = jobWorld({
+      script: { "what's this error?": { kind: "none", text: "It says access is denied." } },
+      tools: [],
+      withScreen: true,
+      shell: { seeScreen: () => true },
+    });
+    const lines = captureConsole();
+
+    // No hotkey press, so nothing was started: a missing picture, not a setting.
+    await w.run("what's this error?", "spoken");
+    await settle();
+
+    expect("screenOff" in w.llm.contexts[0]!).toBe(false);
+    expect(lines.some((line) => line.includes("screen: none]"))).toBe(true);
   });
 });

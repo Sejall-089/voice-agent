@@ -750,6 +750,8 @@ app.whenReady().then(() => {
       captureContext(shell, gmailForContext, {
         includeClipboard: () => includeClipboard(settings),
         screen: () => shell.takeScreenshot(),
+        // M36 fix (H5): and whether the setting is off, so the request can say so.
+        seeScreen: () => seeScreen(settings),
       }),
     buildPlanner,
   });

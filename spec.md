@@ -7593,6 +7593,42 @@ Post-v0:
               - never dismissing (4);
               - marking it idle without telling voice (4);
               - no from-the-bar check (1).
+        - **New finding, and fixed: with the screen setting off, a screen question was answered
+          from the clipboard as if it were the screen (H5).**
+          - **What happened.** "what's on my screen" went with `screen: none`, which was right.
+            It was answered "You have a single line of JSON-like text selected: …". The request
+            said nothing about the screen, and the clipboard was labelled "Selected text".
+          - **The fact.** `captureContext` takes a `seeScreen` option (main.ts passes the
+            setting). When it is false, the context gets `screenOff: true` and the planning
+            record `screenOff`. Any picture is dropped. A failed or absent capture is not
+            "off", and keeps the request byte for byte.
+          - **The prompt.** `renderRequest` then adds `SCREEN_OFF_LINE` in the screenshot
+            line's place: "No screenshot is attached: the user has turned off …". It is a fact,
+            with no rule attached.
+          - **The console** says `screen: off`.
+          - **`clipboardFact`** spreads the context, so the clipboard flag keeps `screenOff`.
+            That is pinned by a test.
+          - **Tests:** 10 new.
+          - **Mutation pass, all caught:**
+            - the off line next to a screenshot (1 test failed);
+            - the off line without the fact (4);
+            - the setting check inverted (5);
+            - the setting ignored (3);
+            - `clipboardFact` rebuilding the context (1);
+            - the log saying `none` (1).
+          - **The paid eval** (gpt-5-mini, about $0.036 in all; about $0.011 of it was a run
+            whose output was discarded by mistake):
+            - **the grader was rewritten after the first run:** it had passed "the setting is
+              turned off" about the copied setting, and failed "I can't view your screen". The
+              first run's numbers are not used;
+            - with the corrected rule, "what's on my screen" went from **0/3 before to 5/6
+              after**;
+            - the controls stayed 3/3: "rewrite this", "summarize this" and "capital of
+              France".
+          - **Still weak:** "what am I looking at right now?" scored 1/3; two answers described
+            the copied line as "that line". The fix helps the asked question more than its
+            rewordings.
+          - **Live:** H5b is owed to Sejal.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

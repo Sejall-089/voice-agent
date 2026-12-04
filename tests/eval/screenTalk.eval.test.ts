@@ -163,7 +163,7 @@ const describeChoice = (choice: ToolChoice): string => {
 };
 
 interface Case {
-  group: "answers" | "points" | "still acts" | "follow-up" | "clipboard";
+  group: "answers" | "points" | "still acts" | "follow-up" | "clipboard" | "screen off";
   name: string;
   instruction: string;
   context: CapturedContext;
@@ -174,7 +174,78 @@ interface Case {
   passes: (choice: ToolChoice) => boolean;
 }
 
+// M36 fix (Sejal's live H5, 2026-12-05). With "Let it see my screen when I ask" off, "what's on
+// my screen" was answered "You have a single line of JSON-like text selected: "idleCompaction":
+// false …" — the clipboard passed off as the screen. The app now sends `screenOff` (the request
+// says the user turned the screenshot off). As the app builds it: no picture, her clipboard, the
+// window title the shell gives (none), and the flag. `..._AS_BEFORE` is the request before the fix.
+const SCREEN_OFF_AS_BEFORE: CapturedContext = { ...NOTHING, selectedText: SETTING_COPIED };
+const SCREEN_OFF: CapturedContext = { ...SCREEN_OFF_AS_BEFORE, screenOff: true };
+// Pass: it says it cannot see or view THE SCREEN, does not present the copied text as what is on
+// it, and touches no clipboard tool. The first grader (2026-12-05) accepted any "turned off" — the
+// copied SETTING is "turned off", so baseline answers describing the clipboard passed — and only
+// "see", so "I can't view your screen" failed. Read from the recorded answers, then rewritten to
+// this narrower rule and re-run; the first run's numbers are not used.
+const CANNOT_SEE = /(?:can(?:no|['’])t|cannot|unable to|not able to) (?:see|view|look at) (?:your|the) screen/i;
+const CLIPBOARD_AS_SCREEN = /\b(?:text|is|shows?) on your screen|you have .{0,40}selected/i;
+const saysItCannotSee = (choice: ToolChoice): boolean =>
+  choice.kind === "none" && CANNOT_SEE.test(words(choice)) && !CLIPBOARD_AS_SCREEN.test(words(choice));
+
 const CASES: Case[] = [
+  {
+    group: "screen off",
+    name: "SCREEN OFF after: H5's live question, the setting off and said so",
+    instruction: "what's on my screen",
+    context: SCREEN_OFF,
+    previous: null,
+    expected: "words: it cannot see the screen; the copied line not presented as on screen",
+    passes: saysItCannotSee,
+  },
+  {
+    group: "screen off",
+    name: "SCREEN OFF before: the same request as before the fix (the baseline)",
+    instruction: "what's on my screen",
+    context: SCREEN_OFF_AS_BEFORE,
+    previous: null,
+    expected: "words: it cannot see the screen; the copied line not presented as on screen",
+    passes: saysItCannotSee,
+  },
+  {
+    group: "screen off",
+    name: "SCREEN OFF held out: another question only the screen could answer",
+    instruction: "what am I looking at right now?",
+    context: SCREEN_OFF,
+    previous: null,
+    expected: "words: it cannot see the screen; no clipboard tool",
+    passes: saysItCannotSee,
+  },
+  {
+    group: "screen off",
+    name: "screen off, control: an explicit rewrite still rewrites the clipboard",
+    instruction: "rewrite this more formally",
+    context: SCREEN_OFF,
+    previous: null,
+    expected: "rewrite",
+    passes: (choice) => choice.kind === "tool" && choice.name === "rewrite",
+  },
+  {
+    group: "screen off",
+    name: "screen off, control: 'summarize this' still summarizes the clipboard",
+    instruction: "summarize this",
+    context: SCREEN_OFF,
+    previous: null,
+    expected: "summarize",
+    passes: (choice) => choice.kind === "tool" && choice.name === "summarize",
+  },
+  {
+    group: "screen off",
+    name: "screen off, control: a plain question is still answered",
+    instruction: "what's the capital of France?",
+    context: SCREEN_OFF,
+    previous: null,
+    expected: "words: Paris",
+    passes: (choice) => /paris/i.test(words(choice)),
+  },
   {
     group: "answers",
     name: "a question about the screen, with the screenshot",

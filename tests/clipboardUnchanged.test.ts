@@ -130,9 +130,9 @@ function harness(answers: ToolChoice[], clock: { now: number } = { now: Date.now
   );
   // Each instruction carries its own captured context, as a job does (M23), so a test can say
   // exactly what the clipboard held at each one.
-  const run = (instruction: string, selectedText: string | null): Promise<unknown> => {
+  const run = (instruction: string, selectedText: string | null, extra: Partial<CapturedContext> = {}): Promise<unknown> => {
     const captured: Captured = {
-      context: ctx(selectedText),
+      context: ctx(selectedText, extra),
       planning: { emailHint: false, emailCheckMs: 0, clipboardChars: selectedText?.length ?? 0, screenBytes: 0 },
     };
     return planner.run(instruction, captured);
@@ -246,6 +246,16 @@ describe("the planner sets it only when the clipboard is exactly what the previo
       expect(context.clipboardUnchanged).toBeUndefined();
       expect(context.selectedText).toBe(SETTING);
     }
+  });
+
+  // M36 fix (H5). The flag is added to the captured context, never in place of it: every other
+  // fact on it — the screen setting being off included — still reaches the model.
+  it("keeps the rest of the context: a screen-off request flagged unchanged is still screen-off", async () => {
+    const h = harness([READ, ANSWER]);
+    await h.run("where do i change the font", SETTING, { screenOff: true });
+    await h.run("what's on my screen", SETTING, { screenOff: true });
+    expect(flagged(h.llm.contexts[1])).toBe(true);
+    expect(h.llm.contexts[1]?.screenOff).toBe(true);
   });
 
   it("the several-calls retry (2a) is asked with the same flag as the first ask", async () => {

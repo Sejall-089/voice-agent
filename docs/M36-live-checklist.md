@@ -201,7 +201,22 @@ scripted runs passed.
   - **The harm:** nothing was edited (`rewritesForAScreenQuestion` guards only with a picture,
     and this was an answer). But it suggests the app saw her screen, or that the copied text is
     on it. Neither is true.
-  - **Not fixed.**
+  - **Fixed (2026-12-05, plan approved by Sejal).** With the setting off, the request now says
+    so: "No screenshot is attached: the user has turned off "Let it see my screen" in Settings, so
+    you cannot see their screen". The terminal line says `screen: off`. Measured on the real
+    model:
+    - "what's on my screen": **0/3 before, 5/6 after**;
+    - "rewrite this", "summarize this" and "capital of France": 3/3 each.
+    - **Still weak:** "what am I looking at right now?" scored 1/3. Two answers described the
+      copied line as "that line". See spec §9 M36.
+  - [ ] **H5b. Screen off, asked about.**
+    1. Turn **Let it see my screen when I ask** off (Settings, Privacy).
+    2. With something copied, ask **"what's on my screen"**.
+    3. **Expect:** "I can't see your screen" or that the setting is off, and the terminal's line
+       ends `screen: off]`. The copied text may be mentioned as the clipboard, never as what is on
+       screen.
+    4. **Control:** "rewrite this more formally" still rewrites the copied text.
+    5. Turn the setting back on.
 
 **H5 and H6, in plainer steps:**
 - **H5. Screen off.**

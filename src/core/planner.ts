@@ -163,6 +163,10 @@ export async function captureContext(
     // M36. The screenshot the hotkey started, if any (core/screen/screenshot.ts `ScreenshotSlot`
     // `take()`). Already bounded where it was started, so awaiting it here cannot hang a run.
     screen?: () => Promise<Screenshot | null>;
+    // M36 fix (H5). The "Let it see my screen when I ask" setting, read per instruction. False
+    // puts `screenOff` on the context (the request then says so) and drops any picture. Omitted:
+    // not known, and nothing is said.
+    seeScreen?: () => boolean;
   } = {},
 ): Promise<Captured> {
   const asked = Date.now();
@@ -173,7 +177,9 @@ export async function captureContext(
   ]);
   const include = options.includeClipboard?.() ?? true;
   const clipped = include ? shellContext : { ...shellContext, selectedText: null };
-  const captured = screen ? { ...clipped, screen } : clipped;
+  // The setting wins over a picture a press may already have started.
+  const off = options.seeScreen?.() === false;
+  const captured = off ? { ...clipped, screenOff: true } : screen ? { ...clipped, screen } : clipped;
   return {
     context: hint.open ? { ...captured, emailOpen: true } : captured,
     // What the model was told, for the console (M19). A live run filed the clipboard as the bug
@@ -184,7 +190,8 @@ export async function captureContext(
       emailCheckMs: hint.ms,
       clipboardChars: captured.selectedText?.length ?? 0,
       // M36. How big the screenshot was, in bytes; 0 when none went. Never the picture.
-      screenBytes: screenshotBytes(screen),
+      screenBytes: off ? 0 : screenshotBytes(screen),
+      ...(off ? { screenOff: true as const } : {}),
     },
   };
 }

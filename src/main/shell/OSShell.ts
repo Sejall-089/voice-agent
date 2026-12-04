@@ -25,6 +25,10 @@ export interface CapturedContext {
   // `captureContext` adds it (core/screen/screenshot.ts). Absent when the setting is off, the
   // capture failed, or the instruction did not come from the hotkey. Never persisted or logged.
   screen?: Screenshot;
+  // M36 fix (Sejal's live H5). True when the "Let it see my screen when I ask" setting was OFF
+  // when this instruction's context was taken. Set by `captureContext`, never by the shell.
+  // Absent: the setting was on, or not asked — a capture that failed is NOT this.
+  screenOff?: boolean;
 }
 
 export type LocalAction =

@@ -134,7 +134,14 @@ export function jobWorld(options: WorldOptions) {
     log,
     speech,
     capture: () =>
-      captureContext(shell, gmail, options.withScreen === true ? { screen: () => shell.takeScreenshot() } : {}),
+      captureContext(
+        shell,
+        gmail,
+        // As main.ts does: the picture the press started, and the setting, read per instruction.
+        options.withScreen === true
+          ? { screen: () => shell.takeScreenshot(), seeScreen: options.shell?.seeScreen ?? (() => true) }
+          : {},
+      ),
     buildPlanner: (parts) => {
       chains.push(parts.chain);
       return new Planner(

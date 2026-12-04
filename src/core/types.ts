@@ -1111,5 +1111,13 @@ export interface PlannerOutcome {
   // behind it took, and how much clipboard text was sent. A flag and two numbers — the
   // clipboard's CONTENT is never put here. `emailHint: false` with a check time at the
   // deadline (core/contextHints.ts) is what a timed-out check looks like.
-  planning?: { emailHint: boolean; emailCheckMs: number; clipboardChars: number; screenBytes: number };
+  planning?: {
+    emailHint: boolean;
+    emailCheckMs: number;
+    clipboardChars: number;
+    screenBytes: number;
+    // M36 fix (H5). Present only when the screen setting was off: the console then says
+    // "screen: off" rather than "none", which also covers a capture that failed.
+    screenOff?: true;
+  };
 }

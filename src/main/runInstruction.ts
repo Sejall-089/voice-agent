@@ -134,7 +134,7 @@ export function createRunInstruction(
       const told = outcome.planning
         ? ` [email hint: ${outcome.planning.emailHint ? "sent" : "not sent"}, ` +
           `check ${outcome.planning.emailCheckMs}ms; clipboard: ${outcome.planning.clipboardChars} chars; ` +
-          `screen: ${outcome.planning.screenBytes > 0 ? `${Math.max(1, Math.round(outcome.planning.screenBytes / 1024))} KB` : "none"}]`
+          `screen: ${outcome.planning.screenOff === true ? "off" : outcome.planning.screenBytes > 0 ? `${Math.max(1, Math.round(outcome.planning.screenBytes / 1024))} KB` : "none"}]`
         : "";
       // M32. A `no_tool` answer says which it was: the model's prose, or the fixed refusal.
       const reply = outcome.reply ? ` [reply: ${outcome.reply}]` : "";
