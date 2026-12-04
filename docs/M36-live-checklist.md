@@ -1,0 +1,87 @@
+# M36 — live verification checklist
+
+> **NOT RUN YET.** A ticked box means **a person at the keyboard saw or heard it**. No test, eval
+> or script earns a tick here. An open box means *not seen by a person*, not *failing*.
+>
+> M36 lets the app see the screen and answer questions about it. `spec.md` §2 ("Added after v0
+> (M36)") and §9 (M36) have the design.
+> - **A screenshot** of the display under the mouse pointer goes with each instruction, unless
+>   **Let it see my screen when I ask** is off in Settings. It is never saved.
+> - **A question with no tool to run is answered** in a sentence or two, shown and spoken.
+> - **"Where" questions point** with an arrow and a box, and say what the thing is.
+> - **Follow-ups** see up to three recent turns from the last 10 minutes.
+>
+> **How results are marked** (same convention as the earlier checklists in `docs/`):
+>
+> - `[x]` **Human-verified**: a person saw, heard or did it.
+> - `[ ]` **Not yet watched**, including everything that only a test or a script has shown.
+>
+> **Nothing here sends a message or files anything.** H7 opens a Slack confirm dialog, which you
+> **Cancel**. Every other check only asks questions.
+
+Run `npm run dev` (clear `ELECTRON_RUN_AS_NODE` first). Restart it after pulling. Have voice
+output set up for H2 and H3 if you can; the checks still work without it, by reading.
+
+For each check, also note the `[main]` line in the terminal: it ends with `screen: N KB` when a
+picture went with the instruction, or `screen: none` when it did not.
+
+## Already shown by machines (not ticks)
+
+- `npm test`: 4087 passed, 103 skipped. Typecheck and build clean.
+- `scripts/screen-talk-recon.cjs` 10/10: a real capture is a JPEG, long edge 1280, ~85 KB, in
+  ~300 ms; a window protected with the shipped helper is absent from it, including after a hide
+  and re-show; the request body carries exactly one image.
+- `scripts/look-recon.cjs` 37/37, with the arrow in both corners, light and dark.
+- The screen-talk eval (`tests/eval/screenTalk.eval.test.ts`, 7 cases) **was not run**. Whether
+  the real model answers in prose or calls `pointAt` for a "where" question is unmeasured until
+  these checks or that eval.
+
+## Human-only
+
+- [ ] **H1. An error dialog.** Open Notepad, type something, and try to save it into
+      `C:\Windows\System32` so Windows shows an access-denied dialog. With the dialog showing,
+      press the hotkey and ask **"what's this error?"**.
+      Expect: a one-to-three-sentence answer that names the problem (no permission to save
+      there) and suggests saving somewhere else. No tool narration, no "I did…". `[main]` shows
+      `screen: N KB`.
+
+- [ ] **H2. A chart or a page.** Open any page with a chart or a table (a stock chart, a GitHub
+      insights page). Ask **"what does this chart say?"**, then something about a web page's
+      text (**"what's this page about?"**).
+      Expect: answers drawn from what is on screen, spoken as well as shown.
+
+- [ ] **H3. Where is it, with an arrow.** In Notepad (or Word), ask **"where do I change the
+      font?"**.
+      Expect: an arrow drawn in from the roomier side to a box around the Format (or Font)
+      control, the label at the arrow's tail, and a spoken line that explains what to click
+      before "Pointing at …". The arrow's tip does not cover the control. It stays about 15
+      seconds. If it answers in words with no arrow, write down its reply: that is the known
+      risk above.
+
+- [ ] **H4. A follow-up.** Right after H1 or H3, ask **"and how do I fix it?"** (or "what's the
+      other option?").
+      Expect: an answer that clearly knows what the previous question was about.
+
+- [ ] **H5. The toggle off.** In Settings, turn off **Let it see my screen when I ask**. Ask
+      **"what's this error?"** with the dialog from H1 showing.
+      Expect: `[main]` shows `screen: none`, and the answer does not describe the dialog (it may
+      say it cannot see the screen). Turn the setting back on afterwards.
+
+- [ ] **H6. The app's own windows are not in the picture.** Start a screen share or a recording
+      that shows the whole screen (Teams, Zoom, Xbox Game Bar's capture, or OBS's display
+      capture). Open the command bar, let the pill show a job, and run H3 so the arrow shows.
+      Expect: none of the three is visible in the shared or recorded picture, while you can see
+      them on your own screen. Before M36 all three were visible.
+
+- [ ] **H7. A send is unchanged.** Ask **"send hello to #social on Slack"**.
+      Expect: the same confirm dialog as before M36, showing the exact text and the channel.
+      Press **Cancel**. Nothing is sent.
+
+- [ ] **H8. A plain question with nothing on screen.** On an empty desktop, ask **"what's the
+      capital of France?"**.
+      Expect: "Paris", shown and spoken. Before M36 this was refused.
+
+## Results
+
+Write what you saw under each check, especially anything that was answered when it should have
+pointed, pointed at the wrong thing, or described something not on screen.

@@ -12,7 +12,7 @@ import type {
   VoiceReply,
 } from "../core/settingsForm.ts";
 
-// The settings window's bridge (M35) — fifteen calls and nothing else. Every one is answered only for
+// The settings window's bridge (M35) — sixteen calls and nothing else. Every one is answered only for
 // this window (src/main/settings/settingsHandlers.ts checks the sender), and nothing that comes
 // back holds a secret's value: a saved key is "set", never shown.
 const settings = {
@@ -26,6 +26,10 @@ const settings = {
   // Applies at once — no Save, no restart.
   setClipboard(on: boolean): Promise<{ includeClipboard: boolean } | null> {
     return ipcRenderer.invoke("settings:set-clipboard", on);
+  },
+  // M36. Applies at the next hotkey press — no Save, no restart.
+  setScreen(on: boolean): Promise<{ seeScreen: boolean } | null> {
+    return ipcRenderer.invoke("settings:set-screen", on);
   },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).

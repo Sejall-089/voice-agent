@@ -7,6 +7,7 @@
 // overlay.html and tests/overlayParams.test.ts.
 
 import "../theme.css";
+import { arrowFor, labelAt, type Arrow } from "./arrow.ts";
 
 const params = new URLSearchParams(location.search);
 const x = Number(params.get("x"));
@@ -15,17 +16,43 @@ const w = Number(params.get("w"));
 const h = Number(params.get("h"));
 const label = params.get("label") ?? "";
 
-// Place the caption where it can actually be read: above the marker normally, below it when the
-// marker is near the top of the screen, and pulled back inside the viewport when it would
-// otherwise run off the right edge. A label that is off-screen is the same as no label, and the
-// label is how the user checks the app found the right thing.
-function place(node: HTMLElement, gap: number): void {
+const view = (): { width: number; height: number } => ({ width: window.innerWidth, height: window.innerHeight });
+
+// M36. The caption sits at the arrow's TAIL (overlay/arrow.ts `labelAt`), kept inside the window.
+// A label that is off-screen is the same as no label, and the label is how the user checks the app
+// found the right thing.
+function place(node: HTMLElement, arrow: Arrow): void {
   const box = node.getBoundingClientRect();
-  const above = y - box.height - gap;
-  const top = above >= 0 ? above : y + h + gap;
-  const left = Math.max(4, Math.min(x, window.innerWidth - box.width - 4));
-  node.style.top = `${Math.max(4, Math.min(top, window.innerHeight - box.height - 4))}px`;
-  node.style.left = `${left}px`;
+  const at = labelAt(arrow, { width: box.width, height: box.height }, view());
+  node.style.left = `${at.x}px`;
+  node.style.top = `${at.y}px`;
+}
+
+// M36. The arrow, from its tail to just outside the box, with a solid head at the tip.
+function drawArrow(arrow: Arrow): void {
+  const svg = document.getElementById("arrow");
+  const line = document.getElementById("arrow-line");
+  const head = document.getElementById("arrow-head");
+  if (svg === null || line === null || head === null) return;
+  const { tip, tail } = arrow;
+  const dx = tip.x - tail.x;
+  const dy = tip.y - tail.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1) return;
+  const ux = dx / length;
+  const uy = dy / length;
+  // The line stops where the head's base begins, so the round cap never shows past the point.
+  const headLength = 18;
+  const headHalf = 10;
+  const base = { x: tip.x - ux * headLength, y: tip.y - uy * headLength };
+  line.setAttribute("d", `M ${tail.x} ${tail.y} L ${base.x} ${base.y}`);
+  line.style.setProperty("--arrow-length", `${Math.max(1, length - headLength)}`);
+  head.setAttribute(
+    "d",
+    `M ${tip.x} ${tip.y} L ${base.x - uy * headHalf} ${base.y + ux * headHalf} ` +
+      `L ${base.x + uy * headHalf} ${base.y - ux * headHalf} Z`,
+  );
+  svg.style.display = "block";
 }
 
 // Coordinates arrive already relative to this window's own origin — the main process did the
@@ -48,8 +75,10 @@ if ([x, y, w, h].every(Number.isFinite) && marker !== null && chip !== null) {
   // — blurs and hides the bar, releasing the key. A hint that stops working the moment the user
   // does what the marker is for is worse than no hint. The marker dismisses itself instead, and
   // until then it is click-through and harmless.
-  place(chip, 8);
+  const arrow = arrowFor({ x, y, w, h }, view());
+  drawArrow(arrow);
+  place(chip, arrow);
   // B7b: placed again once the bundled font (theme.css) has loaded. It is wider than the
   // fallback the first placement measured, and could otherwise run off the screen's edge.
-  void document.fonts.ready.then(() => place(chip, 8));
+  void document.fonts.ready.then(() => place(chip, arrow));
 }

@@ -265,6 +265,67 @@ async function settings(theme) {
   win.destroy();
 }
 
+// M36: the arrow, at a target near each corner of the window. Measured from the live DOM, not
+// from overlay/arrow.ts: the arrow is DRAWN, its head's point is outside the box, it comes from
+// the roomier side, and the label stays in the window without covering the box.
+const ARROW_CASES = [
+  ["top-left", { x: 40, y: 40, w: 90, h: 30 }],
+  ["bottom-right", { x: 740, y: 500, w: 120, h: 36 }],
+];
+
+async function arrow(theme) {
+  for (const [where, box] of ARROW_CASES) {
+    const win = new BrowserWindow({
+      width: 900,
+      height: 600,
+      show: false,
+      frame: false,
+      transparent: true,
+      focusable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false },
+    });
+    watchConsole(win, `arrow-${theme}-${where}`);
+    await win.loadFile(join(buildDir, "renderer", "overlay.html"), {
+      search: `x=${box.x}&y=${box.y}&w=${box.w}&h=${box.h}&label=The%20Font%20menu`,
+    });
+    win.showInactive();
+    await sleep(1000); // past the draw-in animation
+    await shot(win, `${theme}-arrow-${where}`);
+    const m = await win.webContents.executeJavaScript(`(() => {
+      const svg = document.getElementById("arrow");
+      const head = document.getElementById("arrow-head").getAttribute("d") || "";
+      const line = document.getElementById("arrow-line").getAttribute("d") || "";
+      const tip = head.match(/^M ([-\\d.]+) ([-\\d.]+)/);
+      const tail = line.match(/^M ([-\\d.]+) ([-\\d.]+)/);
+      const label = document.getElementById("label").getBoundingClientRect();
+      return {
+        shown: getComputedStyle(svg).display !== "none",
+        headOpacity: Number(getComputedStyle(document.getElementById("arrow-head")).opacity),
+        tip: tip ? { x: Number(tip[1]), y: Number(tip[2]) } : null,
+        tail: tail ? { x: Number(tail[1]), y: Number(tail[2]) } : null,
+        label: { x: label.x, y: label.y, w: label.width, h: label.height },
+        view: { w: innerWidth, h: innerHeight },
+      };
+    })()`);
+    const insideBox = (p) => p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
+    const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    const fromRoomierSide =
+      m.tail !== null &&
+      Math.sign(m.tail.x - centre.x) === (centre.x < m.view.w / 2 ? 1 : -1) &&
+      Math.sign(m.tail.y - centre.y) === (centre.y < m.view.h / 2 ? 1 : -1);
+    const l = m.label;
+    const labelInWindow = l.x >= 0 && l.y >= 0 && l.x + l.w <= m.view.w && l.y + l.h <= m.view.h;
+    const labelOverBox = l.x < box.x + box.w && l.x + l.w > box.x && l.y < box.y + box.h && l.y + l.h > box.y;
+    check(`${theme} ${where}: the arrow is drawn, head visible`, m.shown && m.headOpacity > 0.9, `opacity ${m.headOpacity}`);
+    check(`${theme} ${where}: its point is outside the box`, m.tip !== null && !insideBox(m.tip), JSON.stringify(m.tip));
+    check(`${theme} ${where}: it comes from the roomier side`, fromRoomierSide, JSON.stringify(m.tail));
+    check(`${theme} ${where}: the label is in the window and off the box`, labelInWindow && !labelOverBox, JSON.stringify(l));
+    win.destroy();
+  }
+}
+
 async function overlay(theme) {
   const win = new BrowserWindow({
     width: 520,
@@ -316,6 +377,7 @@ app.whenReady().then(async () => {
     await pill(theme);
     await settings(theme);
     await overlay(theme);
+    await arrow(theme);
   }
 
   check("no page reported a Content-Security-Policy violation", cspViolations.length === 0, cspViolations.join(" | "));

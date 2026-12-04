@@ -57,9 +57,9 @@ export interface JobRunnerDeps {
   buildPlanner: (parts: JobPlannerParts) => JobPlanner;
 }
 
-function endStateOf(outcome: PlannerOutcome | undefined): "done" | "failed" | "cancelled" | "expired" {
+export function endStateOf(outcome: PlannerOutcome | undefined): "done" | "failed" | "cancelled" | "expired" {
   if (outcome === undefined) return "failed";
-  if (outcome.status === "ok") return "done";
+  if (outcome.status === "ok" || outcome.status === "answered") return "done";
   if (outcome.status === "cancelled") return "cancelled";
   if (outcome.status === "expired") return "expired";
   return "failed";

@@ -1,7 +1,7 @@
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import type { ChainState } from "../src/core/chainState.ts";
 import { JobManager } from "../src/core/jobs/JobManager.ts";
-import { InMemoryJobStore } from "../src/core/jobs/JobStore.ts";
+import { InMemoryJobStore, type JobStore } from "../src/core/jobs/JobStore.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { captureContext, Planner } from "../src/core/planner.ts";
 import { InMemorySpeechStore } from "../src/core/speechStore.ts";
@@ -101,6 +101,10 @@ export interface WorldOptions {
   shell?: Omit<MockShellOptions, "context"> & { clipboard?: string | null };
   maxRunning?: number;
   memory?: Memory;
+  // M36. A real store in place of the in-memory one, and whether `run` takes the
+  // screenshot the shell's last hotkey press started (as main.ts's capture does).
+  store?: JobStore;
+  withScreen?: boolean;
 }
 
 export function jobWorld(options: WorldOptions) {
@@ -109,7 +113,9 @@ export function jobWorld(options: WorldOptions) {
   const gmail = { emailOpen: false, hasOpenEmail: () => Promise.resolve(gmail.emailOpen) };
   const log = new InMemoryActionLog();
   const speech = new InMemorySpeechStore();
-  const store = new InMemoryJobStore();
+  // Typed as the in-memory store for the tests that read `records`; a test passing a real one
+  // reads it through its own handle.
+  const store = (options.store ?? new InMemoryJobStore()) as InMemoryJobStore;
   const llm = new ScriptedLLM(options.script);
   let seq = 0;
   const manager = new JobManager({
@@ -127,7 +133,8 @@ export function jobWorld(options: WorldOptions) {
     shell,
     log,
     speech,
-    capture: () => captureContext(shell, gmail),
+    capture: () =>
+      captureContext(shell, gmail, options.withScreen === true ? { screen: () => shell.takeScreenshot() } : {}),
     buildPlanner: (parts) => {
       chains.push(parts.chain);
       return new Planner(

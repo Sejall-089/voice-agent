@@ -1,7 +1,7 @@
 import { toScreenRect } from "../screen/geometry.ts";
 import { readSettledWindow } from "../screen/pointing.ts";
 import { resolveChoice } from "../screen/resolve.ts";
-import { ElementNotFoundError } from "../errors.ts";
+import { ElementNotFoundError, type PointingRefusal } from "../errors.ts";
 import type { Tool, ToolDeps, ToolInput } from "../types.ts";
 
 // M16: show the user where something is on their screen, so THEY can click it.
@@ -23,9 +23,12 @@ import type { Tool, ToolDeps, ToolInput } from "../types.ts";
 // can be the WRONG integer — a semantic error, which is the error class models are good at, and
 // one the user can see in the label drawn beside the marker.
 //
-// A consequence worth stating plainly: NO SCREENSHOT IS TAKEN AND NOTHING IS SENT ANYWHERE
-// EXCEPT A LIST OF CONTROL NAMES. The candidate list is text. M15's whole privacy gate existed
-// because a picture of the user's screen left the machine; that no longer happens.
+// M16 stated: NO SCREENSHOT IS TAKEN AND NOTHING IS SENT ANYWHERE EXCEPT A LIST OF CONTROL NAMES.
+// M36 REVERSED THE FIRST HALF, on purpose (spec §2, approved 2026-12-04): with "Let it see my
+// screen when I ask" on, the instruction's screenshot goes to the planner and to the chooser, so
+// "where do I change the font?" can be explained as well as pointed at (`say`). What M16 was FOR
+// is unchanged: the model still answers with a NUMBER from the list, and the marker's rectangle
+// still comes from UI Automation. The picture helps it choose; it never measures.
 //
 // `risk: "caution"`, and the tier is about READING ANOTHER WINDOW, not about the marker.
 //   * Not `safe`: it reads the contents of whatever the user was last looking at, and it draws.
@@ -55,6 +58,14 @@ export const pointAtTool: Tool = {
           "What to point at, in the user's own words — e.g. \"the send button\", \"the " +
           'settings menu", "the attach file icon".',
       },
+      // M36. What to tell them, written from the screenshot when there is one.
+      say: {
+        type: "string",
+        description:
+          "Optional. One or two short sentences to say to the user alongside the pointer: what " +
+          "the thing is and what to do with it, e.g. \"That's the Font menu — click it, then pick " +
+          'a typeface." Never say where it is in pixels or coordinates; the pointer shows that.',
+      },
     },
     required: ["target"],
   },
@@ -75,22 +86,41 @@ export const pointAtTool: Tool = {
   },
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const target = asTarget(input);
+    // M36. What the planner wrote to tell the user, from the screenshot. Null when absent.
+    const say = asSay(input);
 
     // 1. Read the window, waiting for its control list to stop moving first. Refuses on its own
     //    terms when the tree is bare (`unreadable`) or still in motion (`unsettled`) — see
     //    core/screen/pointing.ts.
-    const { window, candidates } = await readSettledWindow({
-      elements: deps.elements,
-      sleep: deps.sleep,
-    });
+    //
+    //    M36: with something to SAY, those two refusals become the answer plus one sentence about
+    //    the pointer. A canvas app (a game, a design tool, a remote desktop) exposes no controls,
+    //    and the explanation is still worth hearing; nothing is drawn, so nothing can be wrong.
+    let read: Awaited<ReturnType<typeof readSettledWindow>>;
+    try {
+      read = await readSettledWindow({ elements: deps.elements, sleep: deps.sleep });
+    } catch (error) {
+      if (say !== null && isRefusal(error, "unreadable", "unsettled")) return `${say} ${CANNOT_POINT_HERE}`;
+      throw error;
+    }
+    const { window, candidates } = read;
 
     // 2. Ask which one. The model sees names, control types and code-computed position phrases —
-    //    never a coordinate.
-    const choice = await deps.chooser.choose(candidates, target, window.windowTitle);
+    //    never a coordinate. Since M36 it may also see the screenshot, to tell similar entries
+    //    apart; its answer is still a number from the list.
+    const choice = await deps.chooser.choose(candidates, target, window.windowTitle, deps.context.screen ?? null);
 
     // 3. The deterministic gate. Out of range, "none of these", and two candidates the model
-    //    could not have told apart all refuse here rather than becoming a marker.
-    const chosen = resolveChoice(candidates, choice, target, window.windowTitle);
+    //    could not have told apart all refuse here rather than becoming a marker. M36: "none of
+    //    these" with something to say is the answer plus why there is no pointer; ambiguous and
+    //    untrustworthy still refuse, because there the explanation may be about the wrong control.
+    let chosen: ReturnType<typeof resolveChoice>;
+    try {
+      chosen = resolveChoice(candidates, choice, target, window.windowTitle);
+    } catch (error) {
+      if (say !== null && isRefusal(error, "not-found")) return `${say} ${NOT_IN_CONTROLS}`;
+      throw error;
+    }
 
     // 4. IS THIS STILL ABOUT THE RIGHT WINDOW?
     //
@@ -144,9 +174,27 @@ export const pointAtTool: Tool = {
     // still tells the user where to look — and it names what the app THINKS it found, so a
     // marker sitting on "Discard" while the label says "Send" is visible as a disagreement
     // rather than trusted as an answer.
-    return `Pointing at "${chosen.name}" — ${chosen.position} of ${window.windowTitle}.`;
+    //
+    // M36: the explanation first, when there is one, then that sentence unchanged.
+    const pointing = `Pointing at "${chosen.name}" — ${chosen.position} of ${window.windowTitle}.`;
+    return say === null ? pointing : `${say} ${pointing}`;
   },
 };
+
+// M36. Said after the explanation when nothing could be drawn. Fixed, from code.
+export const CANNOT_POINT_HERE = "I can't point inside this window yet, so look for it there.";
+export const NOT_IN_CONTROLS = "I couldn't find it among this window's controls, so I can't point at it.";
+
+function isRefusal(error: unknown, ...kinds: PointingRefusal[]): boolean {
+  return error instanceof ElementNotFoundError && kinds.includes(error.refusal);
+}
+
+// Optional, so anything that is not a non-empty string is simply no explanation: a malformed
+// `say` must not stop the pointer from being drawn.
+function asSay(input: ToolInput): string | null {
+  const value = input["say"];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
 
 // The model is told to pass the user's own words; this is the guard for when it passes nothing.
 // Thrown as a plain Error, not a UserFixableError: an empty required argument is a malfunction

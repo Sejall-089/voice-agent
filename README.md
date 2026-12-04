@@ -268,14 +268,43 @@ See `spec.md` §2, §3, §4d, and §6's `speakResult`.
 
 ---
 
+## Talk about your screen (M36 — built, not yet run live)
+
+Press the hotkey anywhere and ask about what you're looking at:
+
+- **"What's this error?"**, **"What does this chart say?"**, **"Is this email a scam?"** — the
+  app answers in a sentence or two, on screen and out loud. Questions no longer need a tool:
+  when the model has nothing to do but answer, its answer is shown. It is told never to claim
+  it did anything, and every action still goes through a tool with its usual narration and
+  confirm dialog.
+- **"Where do I change the font?"** — it says what the thing is and points at it with an arrow
+  and a box. The position still comes from Windows' list of controls, never from the picture
+  (see Pointing below). In an app with no readable controls (a game, a design canvas), you get
+  the explanation and "I can't point inside this window yet".
+- **Follow-ups**: "and how do I fix it?" — the last few turns from the past 10 minutes go along.
+
+How it sees: when you press the hotkey, the app takes **one picture of the display under your
+mouse pointer** and sends it with that instruction. Nothing is saved. The bar, status pill and
+pointer are kept out of the picture. Turn it off with **Let it see my screen when I ask** in
+Settings; see [PRIVACY.md](PRIVACY.md).
+
+While building this, a check against a real capture found that the app's own windows were
+**never** actually kept out of screen captures (Electron drops the setting when it is made
+before a window first appears). That is fixed: it is set again each time a window is shown, which
+also keeps them out of screen sharing.
+
 ## Pointing — point, don't click (M15, regrounded in M16)
 
 Ask **"where's the send button?"** and the app works out where the thing you named is and draws
 a marker over it. Then it stops. **You** click it.
 
-### It does not photograph your screen
+### The picture helps it choose; it never measures
 
-The first version of this did. It sent a screenshot to a vision model and asked where the thing
+*(Since M36 a picture of the screen goes with the request when that setting is on, so the model
+can tell similar controls apart and explain what it is pointing at. What follows is still how the
+position is found.)*
+
+The first version of this used a screenshot to find the position. It sent a screenshot to a vision model and asked where the thing
 was — and on ordinary Windows chrome it answered with the **wrong control**: one tab over on a
 tab strip, ~200px onto a neighbouring toolbar icon. Not imprecision, the wrong answer given
 confidently. That is a known-hard problem (published benchmarks put the best models near 31%
@@ -290,7 +319,8 @@ cannot be off by 200 pixels.
 ### What leaves your machine
 
 The **names** of the controls in **one window**, as text — `"File"`, `"Edit"`, `"Advice.txt"`,
-`"New"` — plus the words you used. That's it. No image is captured at all.
+`"New"` — plus the words you used, and (since M36, when the setting is on) the one picture of
+the screen taken when you pressed the hotkey.
 
 It reads the window that was in front when you pressed the hotkey, snapshotted *before* the
 command bar takes focus. Not the desktop, not your other windows, and never the app's own UI.

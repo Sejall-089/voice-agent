@@ -88,6 +88,7 @@ function hotkey(options: { confirmPending?: boolean; detach: (trigger: "hotkey")
     narrate: () => undefined,
     showInput: () => new Promise<string>(() => undefined),
     clearPointer: () => undefined,
+    beginScreenCapture: () => {},
     snapshotPointTarget: () => Promise.resolve(),
   };
   return createOnInstructionHotkey({

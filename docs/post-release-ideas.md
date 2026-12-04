@@ -36,7 +36,7 @@ priority.
    - Win+H voice typing marked `typed`;
    - the missing "#";
    - the older queue: re-ask once on a refusal, "what did that job say?", a third connector,
-     screen Q&A.
+     screen Q&A (built in M36, not yet run live).
 7. **Unexplained one-off: a run that failed before anything was done (H3, 2026-11-20).** In the
    throwaway first-run app, after the port fix, "reply to this mail saying thanks" with a long
    marketing email open failed 3 times in a row:
@@ -84,12 +84,13 @@ priority.
    - **Better dictation.** A custom-word dictionary, hands-free mode (HeyClicky: double-tap), and
      "change what it typed", which revises the text it just typed, in place.
    - **Follow-up questions.** A follow-up keeps the previous answer and screen in context.
-     HeyClicky keeps a chat history. Needs §2 if it means a chat window.
+     HeyClicky keeps a chat history. Needs §2 if it means a chat window. *(M36: up to three
+     recent turns now go with each request; the chat window is planned for M38.)*
    - **Learning preferences without being told.** HeyClicky picks up "shorter", "yes or no
      first" and "simpler words" from how you react. Here only an explicit `remember` writes a
      fact, which is deliberate after M33/M34, so this needs its own design.
    - **Drawing more than one mark, and step-by-step walkthroughs.** `pointAt` draws one marker,
-     which disappears. HeyClicky draws arrows, circles, lines and highlights that follow the
+     which disappears (M36 added an arrow to it). HeyClicky draws arrows, circles, lines and highlights that follow the
      page as it scrolls, and walks through up to 15 steps. Needs §2 for anything beyond the
      single-highlight overlay.
    - **Adding connectors from the app.** HeyClicky has 100+ apps, more than one account per

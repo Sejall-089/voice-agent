@@ -7,6 +7,8 @@ import type {
   ToolSchema,
 } from "../types.ts";
 import { CHOOSE_SYSTEM, renderRequest } from "./prompt.ts";
+import { anthropicUserContent } from "./userContent.ts";
+import type { Screenshot } from "../screen/screenshot.ts";
 import { planToolFor } from "./plan.ts";
 import { classifyToolCalls } from "./toolChoice.ts";
 import { reportUsage, usageFromAnthropic, type LLMPurpose, type UsageSink } from "./usage.ts";
@@ -81,6 +83,7 @@ export class AnthropicLLMClient implements LLMClient {
     tools: ToolSchema[],
     previousTurn: ActionLogEntry | null,
     purpose: LLMPurpose = "planning",
+    earlierTurns: readonly ActionLogEntry[] = [],
   ): Promise<ToolChoice> {
     const { model } = settingsFor(this.settings, purpose);
     const response = await this.getClient().messages.create({
@@ -106,7 +109,10 @@ export class AnthropicLLMClient implements LLMClient {
         // whether the API honours this flag.
         disable_parallel_tool_use: true,
       },
-      messages: [{ role: "user", content: renderRequest(instruction, context, previousTurn) }],
+      // M36: with the screenshot attached when the context has one.
+      messages: [
+        { role: "user", content: anthropicUserContent(renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns), context.screen) },
+      ],
     });
     reportUsage(this.onUsage, usageFromAnthropic(purpose, model, response.usage));
 
@@ -136,13 +142,18 @@ export class AnthropicLLMClient implements LLMClient {
     return { kind: "none", text: joinText(response.content) };
   }
 
-  async complete(system: string, user: string, purpose: LLMPurpose = "complete"): Promise<string> {
+  async complete(
+    system: string,
+    user: string,
+    purpose: LLMPurpose = "complete",
+    image?: Screenshot | null,
+  ): Promise<string> {
     const { model } = settingsFor(this.settings, purpose);
     const response = await this.getClient().messages.create({
       model,
       max_tokens: 4096,
       system,
-      messages: [{ role: "user", content: user }],
+      messages: [{ role: "user", content: anthropicUserContent(user, image) }],
     });
     reportUsage(this.onUsage, usageFromAnthropic(purpose, model, response.usage));
     return joinText(response.content);

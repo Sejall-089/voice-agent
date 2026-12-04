@@ -45,9 +45,17 @@ Each instruction makes a planning call. It contains:
   on the clipboard.** You can stop this entirely: turn off **Include clipboard text in
   requests** in Settings. It applies to the very next instruction, with no restart. With it
   off, "summarize this" and "send this" can't see what you copied.
+- **a picture of the screen you're on**, unless you turn it off. When you press the hotkey, the
+  app takes one picture of the display under your mouse pointer (at most 1280 pixels wide, as a
+  JPEG of about 80 KB) so the model can answer "what's this error?" or "where do I change the
+  font?". It goes with that one instruction and is then discarded: it is **never saved** to
+  disk, the action log or the log file (the log notes only its size). The app's own bar, status
+  pill and pointer are kept out of the picture. Anything else on that screen is in it, so **don't
+  press the hotkey with something private showing.** Turn off **Let it see my screen when I
+  ask** in Settings and no picture is taken at all; it applies to the very next instruction;
 - **the title of the window** you were in;
-- **the previous turn** (your last instruction, the tool it ran and its result), when it was
-  recent;
+- **the last few turns** (up to three recent instructions, the tool each ran and its result,
+  from the last 10 minutes), so follow-up questions work;
 - the current date and time.
 
 Some tools then make a second call with more:
@@ -57,7 +65,8 @@ Some tools then make a second call with more:
 - **the text being summarized, rewritten or formatted for Slack;**
 - **facts from memory the task needs,** such as your preferred tone and your name for a reply;
 - **pointing** (off unless you turn it on): the names of the controls in one window ("File",
-  "Send", a tab title). Never a screenshot.
+  "Send", a tab title), and the same picture of the screen when that setting is on. Where the
+  pointer goes still comes from Windows, never from the picture.
 
 Model providers have their own data policies for API traffic. Check your provider's.
 
@@ -75,8 +84,10 @@ text in a confirm dialog:
 ## What the app can do on screen
 
 - **Dictation** types the words you just spoke into the focused window, using keystrokes.
-- **Pointing** reads one window's controls through Windows UI Automation and draws a marker. It
-  never clicks.
+- **Pointing** reads one window's controls through Windows UI Automation and draws a marker and
+  an arrow. It never clicks.
+- **Screen pictures** are taken only when you press the hotkey, one per instruction, and only
+  while **Let it see my screen when I ask** is on.
 - **Gmail / Notion** automation happens only inside the agent's own Chrome profile. See
   [SECURITY.md](SECURITY.md) for the risk that comes with it.
 

@@ -307,11 +307,14 @@ function fakeWindow() {
   const sent: { channel: string; args: unknown[] }[] = [];
   let visible = false;
   let destroyed = false;
+  // A real BrowserWindow emits "show" when it is shown (showInactive included); so does this.
+  const onShow: (() => void)[] = [];
   const win: PillBrowserWindow & { calls: string[]; sent: typeof sent; bounds: unknown[] } = {
     calls,
     sent,
     bounds: [],
     setContentProtection: (enable) => void calls.push(`setContentProtection(${enable})`),
+    on: (_event, listener) => void onShow.push(listener),
     setBounds: (bounds) => {
       calls.push("setBounds");
       win.bounds.push(bounds);
@@ -319,6 +322,7 @@ function fakeWindow() {
     showInactive: () => {
       calls.push("showInactive");
       visible = true;
+      for (const listener of onShow) listener();
     },
     hide: () => {
       calls.push("hide");
@@ -384,14 +388,20 @@ describe("the pill's window (a fake BrowserWindow)", () => {
     expect(created[0]?.options.movable).toBe(false);
   });
 
-  it("turns CONTENT PROTECTION on before anything is shown", () => {
+  // RE-JUSTIFIED AT M36. This test used to assert only that protection was set BEFORE the first
+  // show — and on Electron 33 that call is silently lost (scripts/screen-talk-recon.cjs: a window
+  // protected that way is 97% captured). The test pinned the very order that did nothing. Now:
+  // set at creation AND again right after every show, which is the call that takes effect.
+  it("turns CONTENT PROTECTION on at creation, and again every time it is shown", () => {
     const { pill, created, loaded } = windowHarness();
     pill.render(VIEW);
     const win = created[0]?.win;
     expect(win?.calls[0]).toBe("setContentProtection(true)");
     return loaded().then(() => {
       const calls = win?.calls ?? [];
-      expect(calls.indexOf("setContentProtection(true)")).toBeLessThan(calls.indexOf("showInactive"));
+      const shows = calls.flatMap((call, i) => (call === "showInactive" ? [i] : []));
+      expect(shows.length).toBeGreaterThan(0);
+      for (const at of shows) expect(calls[at + 1]).toBe("setContentProtection(true)");
     });
   });
 

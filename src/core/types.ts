@@ -9,6 +9,7 @@ import type {
   OSShell,
 } from "../main/shell/OSShell.ts";
 import type { DraftStore } from "./draft.ts";
+import type { Screenshot } from "./screen/screenshot.ts";
 import type { LLMPurpose } from "./llm/usage.ts";
 import type { SpokenText } from "./speech.ts";
 import type { SpeechStore } from "./speechStore.ts";
@@ -96,10 +97,16 @@ export interface LLMClient {
     // What this call is for, for the usage log ONLY (core/llm/usage.ts) — it is never sent to
     // the model and changes nothing about the request. Absent means "planning".
     purpose?: LLMPurpose,
+    // M36. Up to two turns BEFORE `previousTurn`, oldest first (core/recentTurns.ts), so a
+    // follow-up question has the conversation it follows. Absent or empty: exactly as before.
+    earlierTurns?: readonly ActionLogEntry[],
   ): Promise<ToolChoice>;
   // Free-form generation used inside tool handlers (e.g. summarize). `purpose` is the same
   // usage-log label; absent means an unlabelled "complete".
-  complete(system: string, user: string, purpose?: LLMPurpose): Promise<string>;
+  //
+  // M36. `image`: a screenshot to send with the request (the pointing chooser's look at the
+  // screen). Absent or null sends text only, exactly as before.
+  complete(system: string, user: string, purpose?: LLMPurpose, image?: Screenshot | null): Promise<string>;
 }
 
 // --- The one external connector (spec §2), behind an interface like LLMClient ---
@@ -588,10 +595,15 @@ export interface ElementChooser {
   // `windowTitle` is context for the model, not decoration: "the new button" means something
   // different in File Explorer than in a mail client. It is already on screen in front of the
   // user, so it discloses nothing the request does not already imply.
+  //
+  // M36. `screen`: the instruction's screenshot, when there is one, so an icon with no name or
+  // two similar entries can be told apart by looking. The answer is still one entry's NUMBER —
+  // the marker's position comes from the list, never from the picture.
   choose(
     candidates: readonly Candidate[],
     target: string,
     windowTitle: string,
+    screen?: Screenshot | null,
   ): Promise<ChoiceResult>;
 }
 
@@ -1013,7 +1025,8 @@ export interface Tool extends ToolSchema {
 
 // "expired" (M23): a detached job waited for the user past its limit, so the step was NOT run.
 // Its own status rather than "cancelled", because nobody said no — nobody answered.
-export type ActionStatus = "ok" | "refused" | "no_tool" | "error" | "cancelled" | "expired";
+// "answered" (M36): the model replied in words and no tool ran — shown and spoken as the result.
+export type ActionStatus = "ok" | "answered" | "refused" | "no_tool" | "error" | "cancelled" | "expired";
 
 export interface ActionLogEntry {
   ts: string;
@@ -1037,6 +1050,9 @@ export interface ActionLog {
   // one turn of state, fed back into the next chooseTool call. Rows a DETACHED job wrote are
   // skipped (M23): the previous turn is what the user last did in front of the bar.
   getLast(): ActionLogEntry | null;
+  // M36. The last `limit` rows, oldest first, detached rows skipped exactly as getLast skips
+  // them: the earlier turns a follow-up question ("and the other one?") can refer to.
+  getRecent(limit: number): ActionLogEntry[];
 }
 
 // --- Planner result ---
@@ -1064,7 +1080,9 @@ export interface PlannerOutcome {
   descriptions?: readonly ("equals clipboard" | "differs from clipboard" | "from an earlier step")[];
   // M32. For a `no_tool` answer: whether what was shown was the model's own prose (after the
   // fixed lead) or the app's fixed refusal. For the `[main]` line only — the log row holds no text.
-  reply?: "model prose" | "fixed refusal";
+  // M36: a reply with words is now an answer ("model answer", status `answered`); "model prose"
+  // is no longer produced and stays only so older log lines read the same.
+  reply?: "model prose" | "model answer" | "fixed refusal";
   // What the model actually sent, when what it sent was REFUSED before anything ran (M19) — a
   // plan that failed validation, or a single call naming a tool that is not on the menu.
   //
@@ -1081,5 +1099,5 @@ export interface PlannerOutcome {
   // behind it took, and how much clipboard text was sent. A flag and two numbers — the
   // clipboard's CONTENT is never put here. `emailHint: false` with a check time at the
   // deadline (core/contextHints.ts) is what a timed-out check looks like.
-  planning?: { emailHint: boolean; emailCheckMs: number; clipboardChars: number };
+  planning?: { emailHint: boolean; emailCheckMs: number; clipboardChars: number; screenBytes: number };
 }

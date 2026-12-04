@@ -17,7 +17,9 @@ import {
 import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
-import { includeClipboard, readStoredSettings, type SecretBox } from "../core/secrets.ts";
+import { includeClipboard, readStoredSettings, seeScreen, type SecretBox } from "../core/secrets.ts";
+import { grabScreen } from "./screen/ScreenGrabber.ts";
+import { keepOutOfCaptures } from "./contentProtection.ts";
 import { notSetUpSentence, slackConfigured, type Feature } from "../core/setup.ts";
 import { WindowsShell } from "./shell/WindowsShell.ts";
 import {
@@ -275,7 +277,11 @@ app.whenReady().then(() => {
   // probe window captured unprotected and 0.0% protected, taking effect on the very next frame.
   // Set permanently rather than toggled around each capture, because a permanent setting has no
   // window in which it can be observed in the wrong state.
-  commandBar.setContentProtection(true);
+  //
+  // M36 FINDING: that recon set it AFTER showing its probe. Set before a window's first show, as
+  // this line did, Electron 33 silently drops it — the bar was in every capture until M36
+  // (scripts/screen-talk-recon.cjs). `keepOutOfCaptures` sets it now and on every show.
+  keepOutOfCaptures(commandBar);
 
   const shell = new WindowsShell(commandBar);
   // M35. The settings window. A second launch (the Start-menu entry, while this copy is already
@@ -519,6 +525,10 @@ app.whenReady().then(() => {
       }
     });
   }
+  // M36. A picture of the screen the pointer is on, started at the hotkey (instructionHotkey.ts
+  // step 7a) and only while "Let it see my screen when I ask" is on — read at each press.
+  // Independent of pointing: a question about the screen needs no control list.
+  shell.attachScreenCapture(() => seeScreen(settings), grabScreen);
   // Filled in just below, once the menu exists: the namespaced (`app__tool`) names.
   const connectorToolNames = new Set<string>();
   // M35. Each feature that is not set up stays on the menu with its fixed sentence (core/setup.ts);
@@ -729,7 +739,12 @@ app.whenReady().then(() => {
     log: memory,
     speech: speechStore,
     // M35: the clipboard toggle, read per instruction, so switching it applies at once.
-    capture: () => captureContext(shell, gmailForContext, { includeClipboard: () => includeClipboard(settings) }),
+    // M36: and the screenshot the hotkey started, if the setting allowed one.
+    capture: () =>
+      captureContext(shell, gmailForContext, {
+        includeClipboard: () => includeClipboard(settings),
+        screen: () => shell.takeScreenshot(),
+      }),
     buildPlanner,
   });
 

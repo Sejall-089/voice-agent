@@ -1,6 +1,13 @@
 import { CLIPBOARD_LABEL_WITH_EMAIL, EMAIL_OPEN_LINE } from "../contextHints.ts";
 import type { ActionLogEntry, CapturedContext } from "../types.ts";
 
+// M36. Added to the request when a screenshot goes with it (core/llm/userContent.ts). Says what
+// the picture is and whose screen, and nothing about what to do with it: the rules for that are
+// in CHOOSE_SYSTEM.
+export const SCREENSHOT_LINE =
+  "A screenshot of the user's screen, taken when they asked, is attached. " +
+  "The command bar they typed into is not in it.";
+
 // Vendor-neutral prompt shaping shared by every LLMClient implementation, so the
 // tool-routing framing and correction/previous-turn wording stay in sync across
 // providers instead of forking per vendor.
@@ -87,16 +94,31 @@ export const CHOOSE_SYSTEM = [
   "with their exact phrase as the argument: the application looks it up in what the user has",
   "taught it, or asks them itself. This holds even if the previous turn shows the application",
   "did not know that phrase. Never reply with a question about what such a phrase refers to.",
-  "If no tool fits: when you have something genuinely useful to tell the user — a clarifying",
-  "question needed before you could act, or a specific reason this particular request can't be",
-  "done — reply with that, in one or two plain sentences. If the request simply does not match",
-  "anything this assistant can do and there is nothing more useful to say, reply with nothing",
-  "at all. Do not write a placeholder like 'I can't' or 'I don't have a tool for that' — the",
-  "application already shows an appropriate message on its own when you reply with nothing.",
-  "You may also be shown the previous turn (the last instruction, tool, and result). Use it",
-  "ONLY to resolve a correction or a pronoun reference in the CURRENT instruction ('no, I",
-  "meant...', 'actually...', 'that's wrong'). Otherwise ignore it and treat the current",
-  "instruction as an independent request.",
+  // M36. Questions are answered, not refused. Before M36 a reply in words was shown behind a
+  // fixed "Nothing ran." lead; now it is the answer (core/planner.ts `answer`). Three limits keep
+  // that safe: an answer may not claim an action, every action is still a tool, and "where is"
+  // goes to pointAt, whose position comes from Windows and never from the model's reading of the
+  // screenshot (M15's measured failure).
+  "Questions are yours to answer. When the user asks something a reply can answer — about what",
+  "is on their screen (a screenshot may be attached), what an error or a chart means, what",
+  "something says, a fact, an explanation, how to do something — and no tool is needed, reply in",
+  "plain text: one to three short sentences that read well aloud, or a short list. Answer about",
+  "what you can actually see or know; if the screenshot does not show it, say so briefly.",
+  "Replying in text DOES nothing: never say or imply that you did, sent, opened, created, typed",
+  "or changed anything. Anything that acts must be a tool call.",
+  "When the user asks WHERE something is on their screen, or which button or menu to use, call",
+  "pointAt (with what to tell them) instead of describing the location in words.",
+  "If no tool fits and the request is not a question you can answer: when you have something",
+  "genuinely useful to say — a clarifying question needed before you could act, or a specific",
+  "reason this particular request can't be done — reply with that, in one or two plain",
+  "sentences. Otherwise reply with nothing at all. Do not write a placeholder like 'I can't' or",
+  "'I don't have a tool for that' — the application already shows an appropriate message on its",
+  "own when you reply with nothing.",
+  "You may also be shown earlier turns of this conversation (each instruction, what was done or",
+  "answered, and the result). Use them ONLY to resolve a correction, a pronoun or a follow-up",
+  "question in the CURRENT instruction ('no, I meant...', 'actually...', 'and the other one?',",
+  "'what does that mean?'). Otherwise ignore them and treat the current instruction as an",
+  "independent request.",
   "You are told the current local time. When a tool asks for an exact time, use it to turn what",
   "the user said ('tomorrow at 3', 'next Tuesday') into a concrete one — never guess a date.",
 ].join(" ");
@@ -155,10 +177,16 @@ export function renderRequest(
   previousTurn: ActionLogEntry | null,
   now: number = Date.now(),
   zone: string = localZone(),
+  // M36. The turns before `previousTurn`, oldest first (core/recentTurns.ts). Rendered above it
+  // only when there is a previous turn; with none, the request is byte for byte what it was.
+  earlierTurns: readonly ActionLogEntry[] = [],
 ): string {
   const parts: string[] = [];
   // First, as a standing fact about the world rather than as part of the request.
   parts.push(`Current time: ${renderNow(now, zone)}\n`);
+  if (previousTurn && earlierTurns.length > 0) {
+    parts.push(`${renderEarlierTurns(earlierTurns)}\n`);
+  }
   if (previousTurn) {
     parts.push(`${renderPreviousTurn(previousTurn)}\n`);
   }
@@ -186,23 +214,44 @@ export function renderRequest(
   if (context.activeWindowTitle) {
     parts.push(`\nActive window: ${context.activeWindowTitle}`);
   }
+  // M36. Only when a picture actually goes with the request: the model is never told to look at
+  // a screen it was not sent.
+  if (context.screen) {
+    parts.push(`\n${SCREENSHOT_LINE}`);
+  }
   return parts.join("\n");
 }
 
 // A short, bounded description of the previous turn — enough to resolve a correction,
 // not so much that one verbose prior result balloons every subsequent prompt.
 function renderPreviousTurn(entry: ActionLogEntry): string {
+  return (
+    `Previous turn (for resolving corrections/pronouns only — otherwise ignore):\n` +
+    `Instruction: "${entry.instruction}" — ${describeTurn(entry)}`
+  );
+}
+
+// M36. One line each, shorter than the previous turn's, so two of them cannot crowd the request.
+function renderEarlierTurns(entries: readonly ActionLogEntry[]): string {
+  return [
+    "Earlier turns, oldest first (for follow-up questions only — otherwise ignore):",
+    ...entries.map((entry) => `Instruction: "${entry.instruction}" — ${describeTurn(entry, 200)}`),
+  ].join("\n");
+}
+
+// What a turn did, and its result. An ANSWER (M36) says so: "found no matching tool" would tell
+// the model that a question it answered was a failure, and the follow-up would be planned as one.
+function describeTurn(entry: ActionLogEntry, max = 300): string {
   const toolPart = entry.tool
     ? `called \`${entry.tool}\``
-    : "found no matching tool";
+    : entry.status === "answered"
+      ? "answered"
+      : "found no matching tool";
   const argsPart = entry.arguments
     ? ` with ${JSON.stringify(entry.arguments)}`
     : "";
-  const resultPart = entry.result ? ` → ${preview(entry.result)}` : "";
-  return (
-    `Previous turn (for resolving corrections/pronouns only — otherwise ignore):\n` +
-    `Instruction: "${entry.instruction}" — ${toolPart}${argsPart}${resultPart}`
-  );
+  const resultPart = entry.result ? ` → ${preview(entry.result, max)}` : "";
+  return `${toolPart}${argsPart}${resultPart}`;
 }
 
 export function preview(text: string, max = 300): string {

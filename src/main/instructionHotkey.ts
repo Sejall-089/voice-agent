@@ -60,6 +60,11 @@ export interface InstructionHotkeyShell {
   // read could never win. Implementations must bound their own wait; the bar must not hang
   // waiting for a window handle.
   snapshotPointTarget(): Promise<void>;
+  // M36. Start a picture of the screen for this instruction, and return at once: the capture
+  // runs while the bar opens and the user speaks, and the planner awaits it
+  // (core/screen/screenshot.ts `ScreenshotSlot`). A no-op when the setting is off — nothing is
+  // captured at all then. Never awaited here: the bar must not wait for a picture.
+  beginScreenCapture(): void;
 }
 
 export interface VoiceLike {
@@ -217,6 +222,11 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
     //    passed. Deliberately AFTER all four guards above: a press that was ignored changed
     //    nothing, and should not silently clear the answer to the question still on screen.
     shell.clearPointer();
+
+    // 7a. The screenshot (M36), started here: after every guard (an ignored press must not
+    //     replace the picture a waiting instruction will use) and before the bar opens. The bar,
+    //     pill and overlay are content-protected, so they never appear in it even once shown.
+    shell.beginScreenCapture();
 
     void (async () => {
       // 7. Snapshot the target window BEFORE the bar takes focus (M16.9, fixed at M16.11).

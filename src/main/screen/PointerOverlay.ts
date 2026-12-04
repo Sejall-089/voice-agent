@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { keepOutOfCaptures } from "../contentProtection.ts";
 import { app, BrowserWindow, screen } from "electron";
 import type { PointerTarget } from "../../core/types.ts";
 
@@ -27,7 +28,9 @@ import type { PointerTarget } from "../../core/types.ts";
 // It also disappears on its own. A marker is an answer to a question asked at a moment, and a
 // stale one pointing at a button that has since scrolled away is worse than none — the same
 // reasoning that makes SpeechSession drop utterances older than 8s rather than say them late.
-const DISMISS_AFTER_MS = 10_000;
+// M36: 15 s, up from 10 s. The marker now comes with an explanation that is spoken first, and
+// ten seconds could end before the sentence did.
+const DISMISS_AFTER_MS = 15_000;
 
 export class PointerOverlay {
   private window: BrowserWindow | null = null;
@@ -118,8 +121,9 @@ export class PointerOverlay {
     // The click goes to the app underneath, not to us. `forward: true` keeps move events flowing
     // so hover states in that app still behave normally while the marker is up.
     win.setIgnoreMouseEvents(true, { forward: true });
-    // So one marker is never in the screenshot taken for the next question.
-    win.setContentProtection(true);
+    // So one marker is never in the screenshot taken for the next question. Now AND on every
+    // show: set only before the first show, Electron 33 loses it (M36, contentProtection.ts).
+    keepOutOfCaptures(win);
     // A transparent window is still a window as far as the OS is concerned; excluding it from
     // window switching keeps Alt+Tab looking the way it did before.
     win.setSkipTaskbar(true);

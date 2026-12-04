@@ -110,6 +110,20 @@ export function setIncludeClipboard(store: SettingsStore, on: boolean): void {
   store.set(INCLUDE_CLIPBOARD, on ? "1" : "0");
 }
 
+// M36. "Let it see my screen when I ask": a screenshot of the display the pointer is on is taken
+// at the hotkey and sent with the instruction. DEFAULT ON, the same way the clipboard toggle is
+// (absent means on; only "0" turns it off). Off means NO capture is started at all, not one that
+// is taken and then thrown away.
+export const SEE_SCREEN = "privacy.seeScreen";
+
+export function seeScreen(store: SettingsStore): boolean {
+  return store.get(SEE_SCREEN) !== "0";
+}
+
+export function setSeeScreen(store: SettingsStore, on: boolean): void {
+  store.set(SEE_SCREEN, on ? "1" : "0");
+}
+
 // What the settings window is shown. Plain values as they are; secrets as presence only.
 export type FieldView =
   | { secret: false; value: string; source: ConfigSource | null }

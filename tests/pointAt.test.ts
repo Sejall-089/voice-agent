@@ -14,6 +14,8 @@ import type {
   ElementChooser,
   WindowElements,
 } from "../src/core/types.ts";
+import type { Screenshot } from "../src/core/screen/screenshot.ts";
+import { CANNOT_POINT_HERE, NOT_IN_CONTROLS } from "../src/core/tools/pointAt.ts";
 
 const NO_CONTEXT: CapturedContext = {
   selectedText: null,
@@ -41,6 +43,9 @@ interface Wiring {
   chooser?: ElementChooser;
   switchedAway?: boolean;
   movedTo?: { x: number; y: number; width: number; height: number };
+  // M36.
+  say?: string;
+  screen?: Screenshot;
 }
 
 function setup(wiring: Wiring = {}) {
@@ -58,7 +63,7 @@ function setup(wiring: Wiring = {}) {
   const llm = new FakeLLM({
     kind: "tool",
     name: "pointAt",
-    input: { target: TARGET },
+    input: wiring.say === undefined ? { target: TARGET } : { target: TARGET, say: wiring.say },
   });
 
   // Twelve `undefined`s to reach the M16 surfaces. The comment this replaces called six of
@@ -384,9 +389,88 @@ describe("the registry gate", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// M36: `say`, the explanation the planner writes from the screenshot. The marker still comes
+// from the control list; `say` only adds words, and stands in for the marker only where nothing
+// could be drawn anyway.
+// ---------------------------------------------------------------------------
+describe("pointAt with something to say (M36)", () => {
+  const SHOT: Screenshot = { mime: "image/jpeg", base64: "QUJDRA==", width: 1280, height: 720 };
+  const SAY = "That's the File menu — open it to save a copy.";
+
+  it("says it, then the pointing sentence unchanged, and still draws from the list", async () => {
+    const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File"), say: SAY });
+    expect(outcome.status).toBe("ok");
+    expect(outcome.result).toBe(`${SAY} Pointing at "File" — top left of Advice.txt - Notepad.`);
+    expect(screen.pointed).toEqual([{ rect: { x: 3, y: 33, width: 41, height: 32 }, label: "File" }]);
+  });
+
+  it("without it, the result is exactly the pointing sentence", async () => {
+    const { outcome } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File") });
+    expect(outcome.result).toBe('Pointing at "File" — top left of Advice.txt - Notepad.');
+  });
+
+  it("a blank or non-string `say` is no explanation, and the marker is still drawn", async () => {
+    const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File"), say: "   " });
+    expect(outcome.result!.startsWith('Pointing at "File"')).toBe(true);
+    expect(screen.pointed).toHaveLength(1);
+  });
+
+  it("the chooser is handed the instruction's screenshot, and nothing when there is none", async () => {
+    const withShot = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File"), screen: SHOT });
+    expect((withShot.chooser as FakeChooser).asked[0]!.screen).toEqual(SHOT);
+    const without = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File") });
+    expect((without.chooser as FakeChooser).asked[0]!.screen).toBeNull();
+  });
+
+  it("unreadable window: the explanation plus why there is no marker, nothing drawn", async () => {
+    const { outcome, screen } = await run({
+      trees: [TREES["claudeBare"]!],
+      probeCounts: [14, 14, 14, 14],
+      chooser: FakeChooser.picking("Close"),
+      say: SAY,
+    });
+    expect(outcome.status).toBe("ok");
+    expect(outcome.result).toBe(`${SAY} ${CANNOT_POINT_HERE}`);
+    expect(screen.pointed).toEqual([]);
+  });
+
+  it("unsettled window: the same", async () => {
+    const { outcome, screen } = await run({
+      trees: [TREES["claudeWoke"]!],
+      probeCounts: [13, 40, 88, 141, 197, 260, 322, 400],
+      chooser: FakeChooser.picking("Close"),
+      say: SAY,
+    });
+    expect(outcome.result).toBe(`${SAY} ${CANNOT_POINT_HERE}`);
+    expect(screen.pointed).toEqual([]);
+  });
+
+  it("none of these: the explanation plus why there is no marker", async () => {
+    const { outcome, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.saying_none(), say: SAY });
+    expect(outcome.result).toBe(`${SAY} ${NOT_IN_CONTROLS}`);
+    expect(screen.pointed).toEqual([]);
+  });
+
+  it("ambiguous and stale still REFUSE: the explanation may be about the wrong control", async () => {
+    const ambiguous = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.saying_ambiguous("Advice.txt", "Imp.txt"), say: SAY });
+    expect(ambiguous.outcome.status).toBe("refused");
+    expect(ambiguous.outcome.result).not.toContain(SAY);
+    const stale = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("File"), switchedAway: true, say: SAY });
+    expect(stale.outcome.status).toBe("refused");
+    expect(stale.outcome.result).not.toContain(SAY);
+    expect(stale.screen.pointed).toEqual([]);
+  });
+});
+
 // A tiny runner so each test reads as a scenario rather than as setup.
 async function run(wiring: Wiring) {
   const parts = setup(wiring);
-  const outcome = await parts.planner.run("where is it?");
+  const outcome = wiring.screen
+    ? await parts.planner.run("where is it?", {
+        context: { ...NO_CONTEXT, screen: wiring.screen },
+        planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 0, screenBytes: 4 },
+      })
+    : await parts.planner.run("where is it?");
   return { ...parts, outcome };
 }

@@ -1,4 +1,5 @@
 import type { Candidate, ChoiceResult, ElementChooser } from "../src/core/types.ts";
+import type { Screenshot } from "../src/core/screen/screenshot.ts";
 
 // Deterministic stand-in for the choose call (M16) — no network, no API key, no model.
 //
@@ -15,6 +16,8 @@ export class FakeChooser implements ElementChooser {
     candidates: readonly Candidate[];
     target: string;
     windowTitle: string;
+    // M36: the screenshot it was handed, null when none.
+    screen: Screenshot | null;
   }[] = [];
 
   private readonly answer: (candidates: readonly Candidate[]) => ChoiceResult;
@@ -69,8 +72,9 @@ export class FakeChooser implements ElementChooser {
     candidates: readonly Candidate[],
     target: string,
     windowTitle: string,
+    screen?: Screenshot | null,
   ): Promise<ChoiceResult> {
-    this.asked.push({ candidates, target, windowTitle });
+    this.asked.push({ candidates, target, windowTitle, screen: screen ?? null });
     if (this.failure) return Promise.reject(this.failure);
     try {
       return Promise.resolve(this.answer(candidates));

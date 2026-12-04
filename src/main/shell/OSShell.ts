@@ -1,6 +1,7 @@
 // Type-only, so this file stays a pure contract with no runtime dependency on /core - the
 // names and press limits are core's to own (M18), the keycodes are the shell's.
 import type { MediaKey } from "../../core/media.ts";
+import type { Screenshot } from "../../core/screen/screenshot.ts";
 
 // The portability contract (spec.md §4). The core NEVER calls OS APIs directly —
 // it only calls these methods. Porting to another OS = reimplementing this interface.
@@ -14,6 +15,11 @@ export interface CapturedContext {
   // means "not known to be open", never "known to be closed". A bare fact on purpose: no
   // subject, no sender, nothing the email's author wrote ever reaches the planning prompt.
   emailOpen?: boolean;
+  // M36. The screen as it was when the hotkey was pressed, for the model to look at. NOT
+  // captured by `getContext()`: the hotkey starts it before the bar opens and the planner's
+  // `captureContext` adds it (core/screen/screenshot.ts). Absent when the setting is off, the
+  // capture failed, or the instruction did not come from the hotkey. Never persisted or logged.
+  screen?: Screenshot;
 }
 
 export type LocalAction =

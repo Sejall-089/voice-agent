@@ -11,7 +11,9 @@ import { CONNECTORS } from "../../core/mcp/load.ts";
 import {
   includeClipboard,
   saveSettings,
+  seeScreen,
   setIncludeClipboard,
+  setSeeScreen,
   settingsView,
   type SecretBox,
 } from "../../core/secrets.ts";
@@ -177,6 +179,7 @@ export function createSettingsIpc(
       packaged: deps.packaged,
       canRestart: deps.canRestart,
       includeClipboard: includeClipboard(deps.store),
+      seeScreen: seeScreen(deps.store),
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -266,6 +269,14 @@ export function createSettingsIpc(
       setIncludeClipboard(deps.store, on);
       deps.log(`[settings] clipboard text in requests: ${on ? "on" : "off"}`);
       return { includeClipboard: includeClipboard(deps.store) };
+    }),
+
+    // M36. Same shape as the clipboard toggle, and applied the same way: read at the next press.
+    "settings:set-screen": guarded("set-screen", async (on) => {
+      if (typeof on !== "boolean") return null;
+      setSeeScreen(deps.store, on);
+      deps.log(`[settings] screenshot with each instruction: ${on ? "on" : "off"}`);
+      return { seeScreen: seeScreen(deps.store) };
     }),
 
     "settings:test": guarded("test", async (section, typed) => {

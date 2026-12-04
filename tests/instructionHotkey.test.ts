@@ -39,6 +39,8 @@ function harness(
   } = {},
 ) {
   const events: string[] = [];
+  // Where in `events` each screen capture was started (its length at that moment).
+  const screenBegins: number[] = [];
   let confirmPending = options.confirmPending ?? false;
   let chaining = options.chaining ?? false;
   let askPending = options.askPending ?? false;
@@ -53,6 +55,10 @@ function harness(
       return Promise.resolve(options.typed ?? "");
     },
     clearPointer: () => events.push("clearPointer"),
+    // M36. Counted apart from `events`, so the ordering lists below are unchanged by it.
+    beginScreenCapture: () => {
+      screenBegins.push(events.length);
+    },
     // M16.9, CORRECTED AT M16.11. This fake used to be SYNCHRONOUS, and that is exactly why the
     // test below passed while the shipped app was broken.
     //
@@ -104,6 +110,7 @@ function harness(
   return {
     onHotkey,
     events,
+    screenBegins,
     release: () => (confirmPending = false),
     finishChain: () => (chaining = false),
     answerAsk: () => (askPending = false),
@@ -315,6 +322,29 @@ describe("the target snapshot", () => {
     await settle();
 
     expect(events).not.toContain("snapshotTarget:called");
+  });
+});
+
+// M36. The screenshot starts on an accepted press, before the bar opens, and is never awaited.
+describe("the screen capture", () => {
+  it("starts once, after the marker is cleared and before the bar opens", async () => {
+    const { onHotkey, events, screenBegins } = harness({ typed: "what's this error?" });
+    onHotkey();
+    await settle();
+
+    expect(screenBegins).toHaveLength(1);
+    // `screenBegins` holds how many events had happened when it started.
+    expect(events.slice(0, screenBegins[0])).toContain("clearPointer");
+    expect(events.slice(0, screenBegins[0])).not.toContain("showInput");
+  });
+
+  it("is not started for a press ignored for a confirm, a question, a chain or dictation", async () => {
+    for (const options of [{ confirmPending: true }, { askPending: true }, { chaining: true }, { dictating: true }]) {
+      const { onHotkey, screenBegins } = harness(options);
+      onHotkey();
+      await settle();
+      expect(screenBegins).toEqual([]);
+    }
   });
 });
 
@@ -562,6 +592,7 @@ function hotkeyShellFrom(shell: MockShell): {
   narrate: (text: string) => void;
   showInput: () => Promise<string>;
   clearPointer: () => void;
+  beginScreenCapture: () => void;
   snapshotPointTarget: () => Promise<void>;
 } {
   return {
@@ -571,6 +602,7 @@ function hotkeyShellFrom(shell: MockShell): {
     narrate: (text: string) => shell.narrate(text),
     showInput: () => shell.showInput(),
     clearPointer: () => {},
+    beginScreenCapture: () => {},
     snapshotPointTarget: () => Promise.resolve(),
   };
 }
@@ -673,6 +705,7 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
         return new Promise<string>((resolve) => (pressEnter = resolve));
       },
       clearPointer: () => events.push("clearPointer"),
+      beginScreenCapture: () => {},
       snapshotPointTarget: () => later(1),
     };
     const voice = {
@@ -782,6 +815,7 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
           return new Promise<string>((resolve) => (bar.enter = resolve));
         },
         clearPointer: () => undefined,
+        beginScreenCapture: () => {},
         snapshotPointTarget: () => later(1),
       },
       dictation: null,

@@ -128,6 +128,7 @@ describe("the hotkeys while a question is genuinely waiting", () => {
         narrate: (text: string) => shell.narrate(text),
         showInput: () => shell.showInput(),
         clearPointer: () => {},
+        beginScreenCapture: () => {},
         snapshotPointTarget: () => Promise.resolve(),
       },
       dictation: null,

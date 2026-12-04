@@ -1,4 +1,5 @@
 import { pillBounds, pillSize } from "../../core/jobs/pill.ts";
+import { keepOutOfCaptures } from "../contentProtection.ts";
 import type { PillView, Rect } from "../../core/jobs/pill.ts";
 
 // The status pill's window (M23).
@@ -44,6 +45,8 @@ export type PillWindowOptions = typeof PILL_WINDOW_OPTIONS;
 // Just enough of a BrowserWindow to be a pill.
 export interface PillBrowserWindow {
   setContentProtection(enable: boolean): void;
+  // M36: content protection is re-applied on every show (src/main/contentProtection.ts).
+  on(event: "show", listener: () => void): unknown;
   setBounds(bounds: Rect): void;
   showInactive(): void;
   hide(): void;
@@ -106,7 +109,8 @@ export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
   private ensure(): W {
     if (this.win !== null && !this.win.isDestroyed()) return this.win;
     const win = this.deps.create(PILL_WINDOW_OPTIONS);
-    win.setContentProtection(true);
+    // Now AND on every show: set only before the first show, Electron 33 loses it (M36).
+    keepOutOfCaptures(win);
     this.win = win;
     this.loaded = false;
     void this.deps.load(win).then(

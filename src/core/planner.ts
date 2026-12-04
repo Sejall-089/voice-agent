@@ -15,8 +15,10 @@ import { MULTIPLE_TOOL_CALLS, parallelWrapperCalls, withPlanRetry } from "./llm/
 import { OPEN_GATE } from "./jobs/gate.ts";
 import type { GateAnswer, JobGate } from "./jobs/gate.ts";
 import { CANCELLED_BEFORE_START, CANCELLED_BY_YOU, EXPIRED } from "./jobs/messages.ts";
-import { toSpokenConfirm, toSpokenNarration, toSpokenResult, toSpokenWithLead } from "./speech.ts";
+import { toSpokenConfirm, toSpokenNarration, toSpokenResult } from "./speech.ts";
 import { emailOpenHint } from "./contextHints.ts";
+import { EARLIER_TURNS_FETCH, selectEarlierTurns } from "./recentTurns.ts";
+import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
   MAX_QUESTIONS_PER_CHAIN,
   OVER_STEP_CAP,
@@ -55,6 +57,7 @@ import type { SpeechStore } from "./speechStore.ts";
 import type {
   ActionLog,
   ActionStatus,
+  ActionLogEntry,
   CalendarSurface,
   CapturedContext,
   ChannelDirectory,
@@ -82,11 +85,6 @@ function defaultSleep(ms: number): Promise<void> {
 }
 
 const REFUSAL = "I can't do that yet — I don't have a tool for that.";
-
-// M32. What goes in front of a reply the MODEL wrote instead of choosing a tool. Fixed, from
-// code, and said first, so a model's question can never pass for one the app is holding open
-// (M21: nothing waits for an answer to it). Plain ASCII, no slash, for the speech engine.
-export const PROSE_LEAD = "Nothing ran. The model said: ";
 
 // M32. A previous turn older than this is not handed to the model. The previous turn exists to
 // resolve a correction or a pronoun ("no, I meant…", "send it"), which follow at once; one from
@@ -153,15 +151,22 @@ export interface Captured {
 export async function captureContext(
   shell: Pick<OSShell, "getContext">,
   gmail: Pick<GmailSurface, "hasOpenEmail">,
-  options: { includeClipboard?: () => boolean } = {},
+  options: {
+    includeClipboard?: () => boolean;
+    // M36. The screenshot the hotkey started, if any (core/screen/screenshot.ts `ScreenshotSlot`
+    // `take()`). Already bounded where it was started, so awaiting it here cannot hang a run.
+    screen?: () => Promise<Screenshot | null>;
+  } = {},
 ): Promise<Captured> {
   const asked = Date.now();
-  const [shellContext, hint] = await Promise.all([
+  const [shellContext, hint, screen] = await Promise.all([
     shell.getContext(),
     emailOpenHint(gmail).then((open) => ({ open, ms: Date.now() - asked })),
+    (options.screen?.() ?? Promise.resolve(null)).catch(() => null),
   ]);
   const include = options.includeClipboard?.() ?? true;
-  const captured = include ? shellContext : { ...shellContext, selectedText: null };
+  const clipped = include ? shellContext : { ...shellContext, selectedText: null };
+  const captured = screen ? { ...clipped, screen } : clipped;
   return {
     context: hint.open ? { ...captured, emailOpen: true } : captured,
     // What the model was told, for the console (M19). A live run filed the clipboard as the bug
@@ -171,6 +176,8 @@ export async function captureContext(
       emailHint: hint.open,
       emailCheckMs: hint.ms,
       clipboardChars: captured.selectedText?.length ?? 0,
+      // M36. How big the screenshot was, in bytes; 0 when none went. Never the picture.
+      screenBytes: screenshotBytes(screen),
     },
   };
 }
@@ -308,23 +315,31 @@ export class Planner {
     //
     //    And a turn older than PREVIOUS_TURN_MAX_AGE_MS (M32), whatever it was. At the cutoff it
     //    is still sent; a moment past it, not. A timestamp that cannot be read is judged as before.
-    const last = this.log.getLast();
+    const withheld = (entry: ActionLogEntry): boolean =>
+      isUnknownReferenceRefusal(entry) ||
+      isUnreadContentRefusal(entry) ||
+      isUnfilledBlankRefusal(entry) ||
+      isUnaskedStepRefusal(entry) ||
+      isDroppedSendRefusal(entry);
+    const recent = this.log.getRecent(EARLIER_TURNS_FETCH);
+    const last = recent.at(-1) ?? null;
     const stale = last !== null && this.now() - Date.parse(last.ts) > PREVIOUS_TURN_MAX_AGE_MS;
-    const previousTurn =
-      last !== null &&
-      (stale ||
-        isUnknownReferenceRefusal(last) ||
-        isUnreadContentRefusal(last) ||
-        isUnfilledBlankRefusal(last) ||
-        isUnaskedStepRefusal(last) ||
-        isDroppedSendRefusal(last))
-        ? null
-        : last;
+    const previousTurn = last !== null && (stale || withheld(last)) ? null : last;
+    // M36. And up to two turns before it, for follow-up questions (core/recentTurns.ts): only
+    // when there is a previous turn, under the same age limit and the same exclusions.
+    const earlierTurns =
+      previousTurn === null
+        ? []
+        : selectEarlierTurns(recent, previousTurn, this.now(), PREVIOUS_TURN_MAX_AGE_MS, withheld);
     let choice = await this.llm.chooseTool(
       instruction,
       context,
       toToolSchemas(this.registry),
       previousTurn,
+      // No label: the first call is "planning" by default, and the usage log tells it from the
+      // retry by the label's absence (tests/llmUsage.test.ts).
+      undefined,
+      earlierTurns,
     );
 
     // 2a. SEVERAL TOOL CALLS AT ONCE instead of one tool or one plan. Asked ONCE more, with a
@@ -349,6 +364,7 @@ export class Planner {
         toToolSchemas(this.registry),
         previousTurn,
         "retry",
+        earlierTurns,
       );
       const wrappedAgain = parallelWrapperCalls(choice);
       if (wrappedAgain !== null) choice = { kind: "multiple", tools: wrappedAgain };
@@ -394,8 +410,12 @@ export class Planner {
     if (choice.kind === "incomplete") {
       return await this.refuseIncomplete(instruction, choice.reason);
     }
+    // M36. The model answered in words, with no tool. Non-empty words are an ANSWER — a
+    //     question about the screen, a fact, an explanation — shown and spoken as the result.
+    //     Empty is still the fixed refusal: nothing was decided.
     if (choice.kind === "none") {
-      return await this.refuse(instruction, choice.text);
+      const text = choice.text?.trim() ?? "";
+      return text.length > 0 ? await this.answer(instruction, text) : await this.refuse(instruction);
     }
     // 3a. A chained plan (M17). Its own branch, and everything below step 3 is shared with it:
     //     `runChain` calls the SAME `runStep` this path does, once per step, so a step inside a
@@ -1226,19 +1246,41 @@ export class Planner {
     return await this.fail(instruction, tool, args, message, report);
   }
 
-  private async refuse(
-    instruction: string,
-    modelText?: string | null,
-  ): Promise<PlannerOutcome> {
-    // M32. The model's own words are shown and spoken after a fixed lead; the fixed refusal is
-    // unchanged. Which of the two it was goes on the outcome, for the `[main]` line only: the log
-    // row (`logMiss`) holds no text either way.
-    const prose = modelText && modelText.trim().length > 0 ? modelText.trim() : null;
-    const shown = prose === null ? REFUSAL : `${PROSE_LEAD}${prose}`;
+  // The fixed refusal: the model chose no tool and said nothing. Since M36 a reply WITH words is
+  // an answer (below), so this is reached only by an empty one, an unknown tool, or a step that
+  // names none. `reply` says so on the `[main]` line.
+  private async refuse(instruction: string): Promise<PlannerOutcome> {
     this.log.logMiss(instruction);
-    this.shell.showResult(shown);
-    await this.say(prose === null ? toSpokenResult(REFUSAL) : toSpokenWithLead(PROSE_LEAD, prose));
-    return { status: "no_tool", tool: null, result: shown, reply: prose === null ? "fixed refusal" : "model prose" };
+    this.shell.showResult(REFUSAL);
+    await this.say(toSpokenResult(REFUSAL));
+    return { status: "no_tool", tool: null, result: REFUSAL, reply: "fixed refusal" };
+  }
+
+  // M36. The model answered in words instead of choosing a tool. This REVERSES M32's "Nothing
+  // ran. The model said:" lead, on purpose (spec §2, approved by Sejal 2026-12-04): asking about
+  // the screen, or anything a sentence can answer, is now something the app does, not a refusal.
+  //
+  // What M21 and M32 guarded against still holds, differently:
+  //   - The text is shown as a RESULT, and nothing in the app waits on it. A question in it
+  //     ("which file do you mean?") is answered by pressing the hotkey again: the answer is the
+  //     previous turn of the next instruction (core/llm/prompt.ts), so it now has somewhere to go.
+  //   - Nothing ran, and CHOOSE_SYSTEM forbids the model claiming otherwise. Every action still
+  //     goes through a tool, its risk tier and its confirm gate; text can do nothing by itself.
+  //
+  // Logged as `answered` with the answer as its result — not `logMiss`: the miss list is the
+  // backlog of tools worth building, and an answered question is not a missing tool.
+  private async answer(instruction: string, text: string): Promise<PlannerOutcome> {
+    this.log.logAction({
+      ts: new Date().toISOString(),
+      instruction,
+      tool: null,
+      arguments: null,
+      result: text,
+      status: "answered",
+    });
+    this.shell.showResult(text);
+    await this.say(toSpokenResult(text));
+    return { status: "answered", tool: null, result: text, reply: "model answer" };
   }
 
   // The model answered with several tool calls at once, twice. Nothing was decided that this

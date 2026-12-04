@@ -1,6 +1,7 @@
 import type { AudioClip } from "../../core/types.ts";
 import { BUILT_IN_CATALOG, createAppLauncher, type AppLauncher } from "./appLaunch.ts";
 import { pressesFor } from "../../core/media.ts";
+import { ScreenshotSlot, startScreenshot, type Screenshot } from "../../core/screen/screenshot.ts";
 import { virtualKeyFor } from "./mediaKeys.ts";
 import { approveLabel } from "./confirmLabel.ts";
 import { ConfirmBroker } from "./ConfirmBroker.ts";
@@ -40,6 +41,13 @@ export interface MockShellOptions {
   // How long the fake injector pretends the OS took, per press. Non-zero by default: see
   // `pressKeys` below for why a synchronous fake here would be a weaker test than it looks.
   mediaKeyDelayMs?: number;
+  // M36. What the fake screen capture returns (null: a failed capture), how long it pretends to
+  // take, and whether the "see my screen" setting is on (default on). The delay is NON-ZERO by
+  // default for the M16.9 reason: the real grab is an async round trip (~250 ms), and a fake
+  // that answered at once could not show whether anything waits for it.
+  screenshot?: Screenshot | null;
+  screenshotDelayMs?: number;
+  seeScreen?: () => boolean;
 }
 
 // Headless implementation of the OSShell contract (spec.md §4) and the VoiceShell contract
@@ -151,7 +159,17 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
   private readonly failMediaKeyWith: string | undefined;
   private readonly mediaKeyDelayMs: number;
 
+  // M36. How many screen captures were actually STARTED (the capture function called).
+  public screenCaptures = 0;
+  private readonly screenshots = new ScreenshotSlot();
+  private readonly screenshotOption: Screenshot | null;
+  private readonly screenshotDelayMs: number;
+  private readonly seeScreenOption: () => boolean;
+
   constructor(options: MockShellOptions) {
+    this.screenshotOption = options.screenshot ?? null;
+    this.screenshotDelayMs = options.screenshotDelayMs ?? 5;
+    this.seeScreenOption = options.seeScreen ?? (() => true);
     this.context = options.context;
     this.clipboard = options.context.selectedText;
     this.inputs = [...(options.inputs ?? [])];
@@ -202,6 +220,20 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
 
   showInput(): Promise<string> {
     return Promise.resolve(this.inputs.shift() ?? "");
+  }
+
+  // M36. The same path WindowsShell takes (core `startScreenshot`), with a fake grab that takes
+  // `screenshotDelayMs` and returns `screenshot`.
+  beginScreenCapture(): void {
+    startScreenshot(this.screenshots, this.seeScreenOption, () => {
+      this.screenCaptures += 1;
+      const shot = this.screenshotOption;
+      return new Promise((resolve) => setTimeout(() => resolve(shot), this.screenshotDelayMs));
+    });
+  }
+
+  takeScreenshot(): Promise<Screenshot | null> {
+    return this.screenshots.take();
   }
 
   showResult(text: string): void {

@@ -90,14 +90,14 @@ describe("Voice → planner (dictation is just another way to produce the string
   it("logs a miss for an unregistered spoken request, exactly like a typed one", async () => {
     const { shell, log, openBar } = wire({
       transcript: "book me a flight to Tokyo",
-      choice: { kind: "none", text: "I can't help with that." },
+      // An empty decline: since M36 a decline WITH words is an answer, not a miss.
+      choice: { kind: "none", text: null },
     });
 
     await openBar("");
 
     expect(log.misses).toContain("book me a flight to Tokyo");
-    // The model's own declined text is shown, after the fixed lead (M32), not the canned refusal.
-    expect(shell.results.at(-1)).toBe("Nothing ran. The model said: I can't help with that.");
+    expect(shell.results.at(-1)).toBe("I can't do that yet — I don't have a tool for that.");
     expect(shell.actions).toHaveLength(0); // closed world holds for voice too
   });
 

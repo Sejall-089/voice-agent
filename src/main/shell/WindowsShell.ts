@@ -14,6 +14,7 @@ import {
   type AppLauncher,
 } from "./appLaunch.ts";
 import { pressesFor } from "../../core/media.ts";
+import { ScreenshotSlot, startScreenshot, type Screenshot } from "../../core/screen/screenshot.ts";
 import { isAllowedResultLink } from "../../core/resultLinks.ts";
 import type { InputInjector } from "./InputInjector.ts";
 import { virtualKeyFor } from "./mediaKeys.ts";
@@ -115,6 +116,10 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // And what focus leaving a visible bar does to it (M25, an outside click).
   private focusLeft: (() => void) | null = null;
   private snapshotTarget: (() => Promise<void>) | null = null;
+  // M36. The screenshot started at the hotkey, until the instruction takes it; and how to take
+  // one, with whether the setting allows it. Unset means no capture, ever.
+  private readonly screenshots = new ScreenshotSlot();
+  private screenCapture: { enabled: () => boolean; capture: () => Promise<Screenshot | null> } | null = null;
   // Every confirm dialog, one at a time (M23). Through M22 this was a boolean,
   // `confirmPending`, set around a single dialog — which two jobs' confirms overlapping would
   // have corrupted, the first answer clearing it while the second dialog was still up. The
@@ -650,6 +655,23 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // what a UIA host is.
   attachTargetSnapshot(snapshot: () => Promise<void>): void {
     this.snapshotTarget = snapshot;
+  }
+
+  // M36. Same shape as attachTargetSnapshot.
+  attachScreenCapture(enabled: () => boolean, capture: () => Promise<Screenshot | null>): void {
+    this.screenCapture = { enabled, capture };
+  }
+
+  // Called by the instruction hotkey after its guards and before the bar opens. Not awaited.
+  beginScreenCapture(): void {
+    const wired = this.screenCapture;
+    startScreenshot(this.screenshots, () => wired !== null && wired.enabled(), () => wired!.capture());
+  }
+
+  // The planner's `captureContext` takes it once; a second take, or one with no press behind
+  // it, is null.
+  takeScreenshot(): Promise<Screenshot | null> {
+    return this.screenshots.take();
   }
 
   // Called by the instruction hotkey BEFORE showInput() steals focus, and AWAITED — see

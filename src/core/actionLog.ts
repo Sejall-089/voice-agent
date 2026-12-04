@@ -24,10 +24,13 @@ export class InMemoryActionLog implements ActionLog {
 
   // Rows a detached job wrote are skipped (M23), exactly as SqliteMemory.getLast skips them.
   getLast(): ActionLogEntry | null {
-    for (let i = this.entries.length - 1; i >= 0; i -= 1) {
-      const entry = this.entries[i];
-      if (entry !== undefined && entry.detached !== true) return entry;
-    }
-    return null;
+    return this.getRecent(1)[0] ?? null;
+  }
+
+  // M36. Oldest first, detached rows skipped — the same rule as SqliteMemory.getRecent.
+  getRecent(limit: number): ActionLogEntry[] {
+    const kept = this.entries.filter((entry) => entry.detached !== true);
+    const count = Math.max(0, Math.floor(limit));
+    return count === 0 ? [] : kept.slice(-count);
   }
 }

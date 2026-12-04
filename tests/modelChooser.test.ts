@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCandidates } from "../src/core/screen/elements.ts";
-import { ModelElementChooser } from "../src/core/screen/ModelElementChooser.ts";
+import { CHOOSER_SCREENSHOT_LINE, ModelElementChooser } from "../src/core/screen/ModelElementChooser.ts";
 import { CHOOSE_CONTROL_SYSTEM } from "../src/core/screen/prompt.ts";
 import { ChooserError } from "../src/core/errors.ts";
 import { FakeLLM } from "./FakeLLM.ts";
@@ -19,6 +19,28 @@ const chooserReplying = (reply: string): { chooser: ModelElementChooser; llm: Fa
   const llm = new FakeLLM({ kind: "none", text: null }, reply);
   return { chooser: new ModelElementChooser({ llm }), llm };
 };
+
+describe("the screenshot (M36)", () => {
+  const SHOT = { mime: "image/jpeg" as const, base64: "QUJDRA==", width: 1280, height: 720 };
+
+  it("goes with the request when there is one, with a line saying the answer is still a number", async () => {
+    const { chooser, llm } = chooserReplying("PICK 1");
+    await chooser.choose(cands("notepad"), "the File menu", "Advice.txt - Notepad", SHOT);
+    expect(llm.lastImage).toEqual(SHOT);
+    expect(llm.lastUserPrompt).toContain(CHOOSER_SCREENSHOT_LINE);
+    expect(llm.lastSystemPrompt).toBe(CHOOSE_CONTROL_SYSTEM);
+  });
+
+  it("without one, the request is exactly what it was before M36", async () => {
+    const a = chooserReplying("PICK 1");
+    const b = chooserReplying("PICK 1");
+    await a.chooser.choose(cands("notepad"), "the File menu", "Advice.txt - Notepad");
+    await b.chooser.choose(cands("notepad"), "the File menu", "Advice.txt - Notepad", null);
+    expect(a.llm.lastImage).toBeNull();
+    expect(a.llm.lastUserPrompt).not.toContain(CHOOSER_SCREENSHOT_LINE);
+    expect(b.llm.lastUserPrompt).toBe(a.llm.lastUserPrompt);
+  });
+});
 
 describe("what reaches the model", () => {
   it("sends the system prompt from prompt.ts, unmodified", async () => {

@@ -4,8 +4,8 @@ import { DROPPED_SEND, UNASKED_STEP } from "../src/core/chain.ts";
 import { createDatabase } from "../src/core/memory/db.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { SqliteMemory } from "../src/core/memory/SqliteMemory.ts";
-import { PREVIOUS_TURN_MAX_AGE_MS, PROSE_LEAD, Planner } from "../src/core/planner.ts";
-import { MAX_SPOKEN_CHARS, toSpokenWithLead } from "../src/core/speech.ts";
+import { PREVIOUS_TURN_MAX_AGE_MS, Planner } from "../src/core/planner.ts";
+import { MAX_SPOKEN_CHARS } from "../src/core/speech.ts";
 import { createRunInstruction } from "../src/main/runInstruction.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import type {
@@ -25,8 +25,8 @@ import type {
 // turn (and, very likely, as the clipboard its rewrite had replaced). Not screen text: the app
 // captures only the clipboard.
 //   A. A previous turn older than PREVIOUS_TURN_MAX_AGE_MS (10 minutes) is not sent.
-//   B. A reply the model wrote instead of choosing a tool is shown and spoken after a fixed lead,
-//      "Nothing ran. The model said: ", so it cannot pass for a question the app is holding open.
+//   B. (M32) A reply the model wrote instead of choosing a tool was shown and spoken after a fixed
+//      lead, "Nothing ran. The model said: ". REPLACED AT M36: such a reply is now the answer.
 
 const NOW = Date.parse("2026-10-23T12:00:00.000Z");
 const MINUTE = 60_000;
@@ -188,59 +188,80 @@ describe("A. a previous turn older than ten minutes is not sent", () => {
   });
 });
 
-describe("B. a reply the model wrote is shown and spoken after a fixed lead", () => {
+// M36 REPLACED M32's rule B, on purpose (spec §2, approved by Sejal 2026-12-04). A reply with
+// words used to be shown behind "Nothing ran. The model said: " and logged as a miss; it is now
+// the ANSWER. Re-justified rather than re-run (CLAUDE.md): each test below asserts the new rule's
+// outcome AND something the old rule would have failed (no lead, no miss, status `answered`).
+describe("B. a reply with words is the answer (M36)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("the lead is plain ASCII with no slash, and short", () => {
-    expect(PROSE_LEAD).toBe("Nothing ran. The model said: ");
-    expect(PROSE_LEAD).toMatch(/^[\x20-\x7e]+$/);
-    expect(PROSE_LEAD).not.toContain("/");
+  it("shown and spoken as written, with no lead, logged as answered and not as a miss", async () => {
+    const h = harness([{ kind: "none", text: "  That dialog says the file is read-only.  " }]);
+    const outcome = await h.planner.run("what's this error?");
+    expect(outcome).toMatchObject({
+      status: "answered",
+      tool: null,
+      reply: "model answer",
+      result: "That dialog says the file is read-only.",
+    });
+    expect(h.shell.results).toEqual(["That dialog says the file is read-only."]);
+    expect(h.shell.spoken).toEqual(["That dialog says the file is read-only."]);
+    // The old rule's two marks, both gone.
+    expect(h.shell.results[0]).not.toContain("Nothing ran");
+    expect(h.log.misses).toEqual([]);
+    expect(h.log.entries.at(-1)).toMatchObject({
+      instruction: "what's this error?",
+      tool: null,
+      arguments: null,
+      result: "That dialog says the file is read-only.",
+      status: "answered",
+    });
   });
 
-  it("on the bar and in speech, then the model's text", async () => {
-    const h = harness([{ kind: "none", text: "Which channel is Claude Code?" }]);
-    const outcome = await h.planner.run("create a linear issue and post in fun");
-    expect(outcome).toMatchObject({ status: "no_tool", reply: "model prose", result: "Nothing ran. The model said: Which channel is Claude Code?" });
-    expect(h.shell.results).toEqual(["Nothing ran. The model said: Which channel is Claude Code?"]);
-    expect(h.shell.spoken).toEqual(["Nothing ran. The model said: Which channel is Claude Code?"]);
-    expect(h.log.misses).toEqual(["create a linear issue and post in fun"]);
-  });
-
-  it("a long reply: the lead is spoken whole, the first cut stays under the cap, the rest is held", async () => {
+  it("a long answer: the first cut stays under the cap and the rest is offered", async () => {
     const long =
-      "I need a bit more before I can do this, because the request mentions a close-out prompt that I have not been given anywhere in what you sent " +
-      "and also a channel named Claude Code which I do not recognise from anything I have been told so far. Could you paste the prompt, and tell me which channel that is?";
-    const spoken = toSpokenWithLead(PROSE_LEAD, long);
-    expect(spoken.text.startsWith(PROSE_LEAD)).toBe(true);
-    // The lead and the first cut of the text fit the cap; "There's more…" is offered after it, as
-    // for any long result.
-    const firstCut = spoken.text.replace(" There's more. Want me to read the rest?", "");
-    expect(firstCut.length).toBeLessThanOrEqual(MAX_SPOKEN_CHARS);
-    expect(spoken.remainder).not.toBeNull();
-    // The cut never lands on the lead's own full stop.
-    expect(firstCut.length).toBeGreaterThan(PROSE_LEAD.length + 20);
-
+      "This chart shows monthly revenue for the last year. It climbs steadily from January to June, " +
+      "dips sharply in July when the new pricing went in, and recovers through the autumn to finish " +
+      "December about a fifth higher than it started. The dashed line is last year's figure for comparison.";
     const h = harness([{ kind: "none", text: long }]);
-    await h.planner.run("create a linear issue and post in fun");
-    expect(h.shell.spoken[0]).toBe(spoken.text);
+    await h.planner.run("what does this chart say?");
+    expect(h.shell.results[0]).toBe(long);
+    const firstCut = h.shell.spoken[0]!.replace(" There's more. Want me to read the rest?", "");
+    expect(firstCut.length).toBeLessThanOrEqual(MAX_SPOKEN_CHARS);
+    expect(h.shell.spoken[0]).toContain("There's more.");
   });
 
-  it("the fixed refusal is not framed", async () => {
-    const h = harness([{ kind: "none", text: null }]);
-    const outcome = await h.planner.run("book me a flight");
-    expect(outcome).toMatchObject({ status: "no_tool", reply: "fixed refusal" });
-    expect(h.shell.results[0]).toBe("I can't do that yet — I don't have a tool for that.");
-    expect(h.shell.results[0]).not.toContain(PROSE_LEAD);
-    expect(h.shell.spoken[0]).not.toContain("Nothing ran");
+  it("no words at all is still the fixed refusal, logged as a miss", async () => {
+    for (const text of [null, "", "   \n "]) {
+      const h = harness([{ kind: "none", text }]);
+      const outcome = await h.planner.run("book me a flight");
+      expect(outcome).toMatchObject({ status: "no_tool", reply: "fixed refusal" });
+      expect(h.shell.results[0]).toBe("I can't do that yet — I don't have a tool for that.");
+      expect(h.log.misses).toEqual(["book me a flight"]);
+    }
   });
 
-  it("an unknown tool is the fixed refusal, not framed", async () => {
+  it("an unknown tool is the fixed refusal, never an answer", async () => {
     const h = harness([{ kind: "tool", name: "noSuchTool", input: {} }]);
     const outcome = await h.planner.run("do the impossible");
-    expect(outcome.reply).toBe("fixed refusal");
-    expect(h.shell.results[0]).not.toContain(PROSE_LEAD);
+    expect(outcome).toMatchObject({ status: "no_tool", reply: "fixed refusal" });
+  });
+
+  it("an answer is the next instruction's previous turn, so a question in it can be answered", async () => {
+    // M21's worry was a question nothing waited on. Since M36 the answer is handed to the next
+    // planning call, so replying to it by pressing the hotkey again has somewhere to go.
+    const h = harness([{ kind: "none", text: "Which of the two files do you mean?" }, READ]);
+    await h.planner.run("what's in this file?");
+    await h.planner.run("the second one");
+    expect(h.llm.previousTurns[1]).toMatchObject({ status: "answered", result: "Which of the two files do you mean?" });
+  });
+
+  it("the job it ran in ends done, not failed", async () => {
+    const { endStateOf } = await import("../src/main/jobs/JobRunner.ts");
+    expect(endStateOf({ status: "answered", tool: null, result: "x" })).toBe("done");
+    expect(endStateOf({ status: "no_tool", tool: null, result: "x" })).toBe("failed");
   });
 
   it("the [main] line says which it was", async () => {
@@ -249,16 +270,16 @@ describe("B. a reply the model wrote is shown and spoken after a fixed lead", ()
       lines.push(String(line));
     });
     try {
-      const prose = harness([{ kind: "none", text: "Which channel?" }]);
-      await createRunInstruction({ run: (text: string) => prose.planner.run(text) }, { showThinking: () => undefined, showResult: () => undefined })("post it");
+      const answered = harness([{ kind: "none", text: "It's a read-only warning." }]);
+      await createRunInstruction({ run: (text: string) => answered.planner.run(text) }, { showThinking: () => undefined, showResult: () => undefined })("what's this?");
       const fixed = harness([{ kind: "none", text: null }]);
       await createRunInstruction({ run: (text: string) => fixed.planner.run(text) }, { showThinking: () => undefined, showResult: () => undefined })("fly me");
     } finally {
       spy.mockRestore();
     }
     const main = lines.filter((line) => line.startsWith("[main]"));
-    expect(main[0]).toContain("[reply: model prose]");
-    expect(main[0]).toContain("Nothing ran. The model said: Which channel?");
+    expect(main[0]).toContain("[main] answered");
+    expect(main[0]).toContain("[reply: model answer]");
     expect(main[1]).toContain("[reply: fixed refusal]");
   });
 });

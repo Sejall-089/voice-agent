@@ -1,3 +1,4 @@
+import type { Screenshot } from "../src/core/screen/screenshot.ts";
 import type {
   ActionLogEntry,
   CapturedContext,
@@ -42,10 +43,14 @@ export class FakeLLM implements LLMClient {
     return Promise.resolve(this.choice);
   }
 
-  complete(system: string, user: string): Promise<string> {
+  // M36: the image the last complete() call was handed, null when none.
+  public lastImage: Screenshot | null = null;
+
+  complete(system: string, user: string, _purpose?: unknown, image?: Screenshot | null): Promise<string> {
     this.completeCalls += 1;
     this.lastSystemPrompt = system;
     this.lastUserPrompt = user;
+    this.lastImage = image ?? null;
     return Promise.resolve(this.completion);
   }
 }

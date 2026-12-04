@@ -135,9 +135,17 @@ export class SqliteMemory implements Memory, ActionLog {
   }
 
   getLast(): ActionLogEntry | null {
-    const row = this.db
+    return this.getRecent(1)[0] ?? null;
+  }
+
+  // M36. The last `limit` rows the user was in front of, OLDEST FIRST, for follow-up questions.
+  // The same rule as getLast always had (M23): a row a DETACHED job wrote is skipped, because what
+  // a background job did while the user was elsewhere is not what "and the other one?" refers to.
+  // `detached` is NULL on every older row, hence the explicit test rather than `detached = 0`.
+  getRecent(limit: number): ActionLogEntry[] {
+    const rows = this.db
       .prepare<
-        [],
+        [number],
         {
           ts: string;
           instruction: string;
@@ -147,24 +155,19 @@ export class SqliteMemory implements Memory, ActionLog {
           status: ActionLogEntry["status"];
         }
       >(
-        // M23. A row a DETACHED job wrote is skipped: this is the "previous turn" handed to the
-        // next planning call, and what a background job did while the user was elsewhere is
-        // not what "no, I meant…" refers to. `detached` is NULL on every older row, hence the
-        // explicit test rather than `detached = 0`.
         `SELECT ts, instruction, tool, arguments, result, status FROM action_log
           WHERE detached IS NULL OR detached = 0
-          ORDER BY id DESC LIMIT 1`,
+          ORDER BY id DESC LIMIT ?`,
       )
-      .get();
-
-    if (!row) return null;
-    return {
+      .all(Math.max(0, Math.floor(limit)));
+    return rows.reverse().map((row) => ({
       ts: row.ts,
       instruction: row.instruction,
       tool: row.tool,
       arguments: row.arguments ? (JSON.parse(row.arguments) as ToolInput) : null,
       result: row.result,
       status: row.status,
-    };
+    }));
   }
+
 }

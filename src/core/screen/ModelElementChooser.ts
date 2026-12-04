@@ -1,6 +1,12 @@
 import { chooserError } from "../errors.ts";
 import { CHOOSE_CONTROL_SYSTEM, parseChoice, renderChooseRequest } from "./prompt.ts";
 import type { Candidate, ChoiceResult, ElementChooser, LLMClient } from "../types.ts";
+import type { Screenshot } from "./screenshot.ts";
+
+// M36. Added to the request when the screenshot goes with it. The reply grammar is unchanged.
+export const CHOOSER_SCREENSHOT_LINE =
+  "A screenshot of the screen is attached, to help you tell the entries apart. " +
+  "Still answer with an entry's number from the list.";
 
 // The choose call (M16), behind the `ElementChooser` interface.
 //
@@ -38,6 +44,7 @@ export class ModelElementChooser implements ElementChooser {
     candidates: readonly Candidate[],
     target: string,
     windowTitle: string,
+    screen?: Screenshot | null,
   ): Promise<ChoiceResult> {
     // An empty list is a caller bug, not a model question. The settle gate
     // (core/screen/settle.ts) refuses before this point on a window with nothing in it, so
@@ -49,10 +56,12 @@ export class ModelElementChooser implements ElementChooser {
 
     let reply: string;
     try {
+      const request = renderChooseRequest(candidates, target, windowTitle);
       reply = await this.llm.complete(
         CHOOSE_CONTROL_SYSTEM,
-        renderChooseRequest(candidates, target, windowTitle),
+        screen ? `${request}\n\n${CHOOSER_SCREENSHOT_LINE}` : request,
         "point",
+        screen ?? null,
       );
     } catch (error) {
       throw classifyChooserFailure(error);

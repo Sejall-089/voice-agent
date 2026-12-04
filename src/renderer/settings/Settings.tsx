@@ -12,10 +12,10 @@ import {
 // never holds a key: a saved secret is drawn as an empty password box with "Saved — type to
 // replace". It sends only the fields the user changed; main validates and saves them.
 
-// The first-run disclosure, verbatim as approved (Sejal, 2026-11-19).
+// The first-run disclosure (approved by Sejal 2026-11-19; the screen added at M36, 2026-12-04).
 export const DISCLOSURE =
-  "Each request sends your instruction, the window title and — unless you turn it off below — " +
-  "your clipboard's text to OpenAI.";
+  "Each request sends your instruction and the window title to OpenAI, and — unless you turn " +
+  "them off below — your clipboard's text and a picture of the screen you're on.";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "done"; reply: SaveReply };
 
@@ -139,6 +139,11 @@ export function Settings(): JSX.Element {
   const onClipboard = async (on: boolean): Promise<void> => {
     const reply = await window.settings.setClipboard(on);
     if (reply !== null) setPayload({ ...payload, includeClipboard: reply.includeClipboard });
+  };
+
+  const onScreen = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setScreen(on);
+    if (reply !== null) setPayload({ ...payload, seeScreen: reply.seeScreen });
   };
 
   const onExport = async (): Promise<void> => {
@@ -277,6 +282,19 @@ export function Settings(): JSX.Element {
         <p className="intro">
           Applies immediately. When it is off, “summarize this” and “send this” can't see what you
           copied.
+        </p>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={payload.seeScreen}
+            onChange={(e) => void onScreen(e.target.checked)}
+          />
+          Let it see my screen when I ask
+        </label>
+        <p className="intro">
+          When you press the hotkey, a picture of the screen your pointer is on goes to the model
+          with your question, so it can answer “what's this error?”. It is never saved. When it is
+          off, no picture is taken.
         </p>
       </section>
 

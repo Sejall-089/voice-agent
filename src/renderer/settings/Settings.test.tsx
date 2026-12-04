@@ -47,6 +47,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     packaged: true,
     canRestart: true,
     includeClipboard: true,
+    seeScreen: true,
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -78,6 +79,11 @@ function fakeBridge(
       calls.push(["setClipboard", on]);
       current = { ...current, includeClipboard: on };
       return Promise.resolve({ includeClipboard: on });
+    },
+    setScreen: (on: boolean) => {
+      calls.push(["setScreen", on]);
+      current = { ...current, seeScreen: on };
+      return Promise.resolve({ seeScreen: on });
     },
     test: (section: string, typed: Record<string, string>) => {
       calls.push(["test", section, typed]);
@@ -183,7 +189,7 @@ describe("first run", () => {
     expect(host.querySelector(".first-run h1")?.textContent).toBe("Add your OpenAI key to start.");
     expect(host.querySelector(".disclosure")?.textContent).toBe(DISCLOSURE);
     expect(DISCLOSURE).toBe(
-      "Each request sends your instruction, the window title and — unless you turn it off below — your clipboard's text to OpenAI.",
+      "Each request sends your instruction and the window title to OpenAI, and — unless you turn them off below — your clipboard's text and a picture of the screen you're on.",
     );
   });
 
@@ -204,6 +210,23 @@ describe("the clipboard toggle", () => {
     expect(calls).toContainEqual(["setClipboard", false]);
     expect(calls.some((c) => c[0] === "save")).toBe(false);
     expect(host.querySelector<HTMLInputElement>(".toggle input")?.checked).toBe(false);
+  });
+});
+
+describe("the screen toggle (M36)", () => {
+  const screenToggle = (): HTMLInputElement | null =>
+    [...host.querySelectorAll<HTMLLabelElement>(".toggle")]
+      .find((l) => l.textContent?.includes("see my screen"))
+      ?.querySelector("input") ?? null;
+
+  it("is on by default and switches at once, through its own call, without Save", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    expect(screenToggle()?.checked).toBe(true);
+    await click(screenToggle());
+    expect(calls).toContainEqual(["setScreen", false]);
+    expect(calls.some((c) => c[0] === "save" || c[0] === "setClipboard")).toBe(false);
+    expect(screenToggle()?.checked).toBe(false);
   });
 });
 

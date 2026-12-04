@@ -8,6 +8,7 @@ import {
   KEY_NOT_SAVED,
   NO_ENCRYPTION,
   includeClipboard,
+  seeScreen,
   readStoredSettings,
   type SecretBox,
 } from "../src/core/secrets.ts";
@@ -175,6 +176,7 @@ describe("every channel answers the settings window only", () => {
     ["settings:get", []],
     ["settings:save", [{ OPENAI_API_KEY: SENTINEL }]],
     ["settings:set-clipboard", [false]],
+    ["settings:set-screen", [false]],
     ["settings:test", ["openai", { OPENAI_API_KEY: SENTINEL }]],
     ["settings:restart", []],
     ["settings:help", ["openai-keys"]],
@@ -192,6 +194,7 @@ describe("every channel answers the settings window only", () => {
     expect(await w.ipc[channel]!(OTHER_WINDOW, ...args)).toBeNull();
     expect(secretRows(w.store)).toEqual([null, null, null, null]);
     expect(includeClipboard(w.store)).toBe(true);
+    expect(seeScreen(w.store)).toBe(true);
     expect(w.store.get(CHROME_VERIFIED)).toBeNull();
     expect(w.calls).toEqual([]);
     expect(w.opened).toEqual([]);
@@ -200,7 +203,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.logged.at(-1)).toMatch(/ignored .* from a window that is not Settings/);
   });
 
-  it("lists exactly these fifteen channels", () => {
+  it("lists exactly these sixteen channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -212,6 +215,7 @@ describe("every channel answers the settings window only", () => {
       "settings:restart",
       "settings:save",
       "settings:set-clipboard",
+      "settings:set-screen",
       "settings:test",
       "settings:voice-cancel",
       "settings:voice-check",
@@ -308,6 +312,24 @@ describe("settings:set-clipboard applies at once", () => {
     const w = world();
     expect(await w.call("settings:set-clipboard", "0")).toBeNull();
     expect(includeClipboard(w.store)).toBe(true);
+  });
+});
+
+describe("settings:set-screen applies at once", () => {
+  it("is on by default, and switching it is stored and reported back", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).seeScreen).toBe(true);
+    expect(await w.call("settings:set-screen", false)).toEqual({ seeScreen: false });
+    expect(seeScreen(w.store)).toBe(false);
+    expect(((await w.call("settings:get")) as SettingsPayload).seeScreen).toBe(false);
+    expect(await w.call("settings:set-screen", true)).toEqual({ seeScreen: true });
+    expect(seeScreen(w.store)).toBe(true);
+  });
+
+  it("ignores anything but true or false", async () => {
+    const w = world();
+    expect(await w.call("settings:set-screen", "0")).toBeNull();
+    expect(seeScreen(w.store)).toBe(true);
   });
 });
 

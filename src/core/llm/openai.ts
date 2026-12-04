@@ -7,6 +7,8 @@ import type {
   ToolSchema,
 } from "../types.ts";
 import { CHOOSE_SYSTEM, renderRequest } from "./prompt.ts";
+import { openAiUserContent } from "./userContent.ts";
+import type { Screenshot } from "../screen/screenshot.ts";
 import { PLAN_TOOL_NAME, planToolFor } from "./plan.ts";
 import { classifyToolCalls, type RawToolCall } from "./toolChoice.ts";
 import { reportUsage, usageFromOpenAI, type LLMPurpose, type UsageSink } from "./usage.ts";
@@ -103,6 +105,7 @@ export class OpenAILLMClient implements LLMClient {
     tools: ToolSchema[],
     previousTurn: ActionLogEntry | null,
     purpose: LLMPurpose = "planning",
+    earlierTurns: readonly ActionLogEntry[] = [],
   ): Promise<ToolChoice> {
     const fields = this.modelFields(purpose);
     const response = await this.getClient().chat.completions.create({
@@ -115,7 +118,8 @@ export class OpenAILLMClient implements LLMClient {
       max_completion_tokens: CHOOSE_MAX_TOKENS,
       messages: [
         { role: "system", content: CHOOSE_SYSTEM },
-        { role: "user", content: renderRequest(instruction, context, previousTurn) },
+        // M36: with the screenshot attached when the context has one.
+        { role: "user", content: openAiUserContent(renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns), context.screen) },
       ],
       // The registry's tools, plus the `plan` meta-tool (M17) — see the note in anthropic.ts
       // for why it is appended here and never added to the registry.
@@ -202,14 +206,19 @@ export class OpenAILLMClient implements LLMClient {
     return { kind: "none", text: message?.content ?? null };
   }
 
-  async complete(system: string, user: string, purpose: LLMPurpose = "complete"): Promise<string> {
+  async complete(
+    system: string,
+    user: string,
+    purpose: LLMPurpose = "complete",
+    image?: Screenshot | null,
+  ): Promise<string> {
     const fields = this.modelFields(purpose);
     const response = await this.getClient().chat.completions.create({
       ...fields,
       max_completion_tokens: 4096,
       messages: [
         { role: "system", content: system },
-        { role: "user", content: user },
+        { role: "user", content: openAiUserContent(user, image) },
       ],
     });
     reportUsage(this.onUsage, usageFromOpenAI(purpose, fields.model, response.usage));

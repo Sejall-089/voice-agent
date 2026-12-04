@@ -149,7 +149,7 @@ describe("the real log lines, exported", () => {
       result: RESULT,
       reply: "model prose",
       plan: [{ tool: "summarize", phrase: "summarize the text" }],
-      planning: { emailHint: true, emailCheckMs: 12, clipboardChars: 900 },
+      planning: { emailHint: true, emailCheckMs: 12, clipboardChars: 900, screenBytes: 204800 },
     };
     await createRunInstruction({ run: () => Promise.resolve(outcome) }, shell)("summarize this");
     expect(lines).toHaveLength(1);
@@ -157,7 +157,7 @@ describe("the real log lines, exported", () => {
     expect(out).not.toContain("SENTINEL-RESULT");
     expect(out).toContain('[main] ok [plan: summarize "summarize the text"]');
     expect(out).toContain("[reply: model prose]");
-    expect(out).toContain("[email hint: sent, check 12ms; clipboard: 900 chars]");
+    expect(out).toContain("[email hint: sent, check 12ms; clipboard: 900 chars; screen: 200 KB]");
     expect(out).toContain(CONTENT_OMITTED);
     expect(exportAll(lines, true)).toContain(RESULT);
   });

@@ -192,6 +192,27 @@ for the decisions and the build order. In scope, and nothing else:
 - **Still out** for the beta: code signing, auto-update, a Calendar connect button (Calendar stays
   run-from-source only), Mac/Linux, telemetry, accounts.
 
+**Added after v0 (M36) — screen talk, asked for and approved by Sejal 2026-12-04** (M35 paused
+after B7b; see §9's M36). Two earlier decisions are reversed on purpose, and both are named here
+so nobody reads the old text as current:
+- **A screenshot leaves the machine again.** With "Let it see my screen when I ask" on (the
+  default, in Settings), each instruction carries one JPEG of the display under the cursor (long
+  edge at most 1280 px) to the planner's model, and to the pointing chooser. It is held in memory
+  for that instruction only: never written to disk, the action log, the job store or any log
+  (a byte count at most). With the setting off, no capture is even started. This reverses M16's
+  "no screenshot is taken"; M16's other half stands — the model never gives a coordinate.
+- **A question can be answered in plain words.** When the model calls no tool and writes text,
+  that text is the answer: shown, spoken, logged as `answered`, and not counted as a miss. An
+  empty reply is still the fixed refusal, and the model is told never to claim it did anything.
+  This reverses "no tool → refusal" for questions only; an action still needs a registered tool,
+  and every risk tier and confirm dialog is unchanged.
+- **Follow-ups**: up to two turns before the previous one (10 minutes, rows the user was in front
+  of) go with the request.
+- **`pointAt` may explain**: an optional `say` is spoken before the pointing sentence, and an arrow
+  is drawn to the box. Where no control can be pointed at, the explanation is still given.
+- **Still out**: clicking or typing for the user (any vision-driven action), sending video or more
+  than one frame, keeping screenshots.
+
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
   live-verified. It was out of v0 deliberately — voice is a second way to produce the
@@ -230,6 +251,9 @@ for the decisions and the build order. In scope, and nothing else:
     every other capability uses, because reading the contents of whichever window the user
     was last looking at is still a disclosure worth a flag of its own, and a `caution` tier so
     every read is announced as it happens.
+  - **M36 sends a screenshot again, on purpose** (see "Added after v0 (M36)" above): it helps the
+    model answer and choose, but the marker's rectangle still comes only from UI Automation, and
+    the clicking half is still out.
 - Auto-clicking anything the model identifies. Deliberately not built, and not a stepping
   stone that pointing is halfway across — it is the thing pointing is the alternative to, and
   M16 additionally closed the one way that decision could still be silently wrong (a
@@ -289,7 +313,7 @@ If a task seems to require anything in the OUT list, stop and flag it.
 | Browser control (M10, extended M11)| **Chrome DevTools Protocol** over `ws`, hand-rolled (`core/browser/`) | One `CdpClient` (app-agnostic) attaches to a Chrome the user starts with `--remote-debugging-port` + a dedicated `--user-data-dir` (Chrome 136+ refuses the port on the default profile); `ChromeGmail` and `ChromeNotion` are the per-app layers on top. `ws` is pure JS — no second native rebuild. Not puppeteer: the element-resolution logic is the safety-critical part and stays in our own tested code. M11 added real CDP-level input (`Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`) alongside the `Input.insertText` M10 already used — Notion's editor ignores JS-dispatched `.click()`/`.focus()`/`execCommand()` (they report success but save nothing); only genuine device-level input registers. |
 | System-wide input (M12) | **`SendInput` + `KEYEVENTF_UNICODE`**, hand-rolled over a persistent PowerShell host process (`src/main/shell/WindowsInputInjector.ts`) | The one Windows primitive with a real success signal: it returns the count of keystrokes the OS actually accepted, so a short write (most often UIPI blocking an unelevated process from typing into an elevated window) is a thrown error, never a silently-swallowed partial type — the same discipline M11 learned the hard way when `execCommand()` reported success and saved nothing. UI Automation's `ValuePattern.SetValue` was considered and rejected: it has no insert-at-caret operation, only whole-value replacement, which is destructive exactly where dictation must not be. Clipboard + `Ctrl+V` was rejected too — `getContext()` already uses the clipboard as this app's own context-capture channel (§4), and routing dictation through it would race that. PowerShell (`Add-Type` compiling one P/Invoke declaration, once, at construction) rather than a native node module — same reasoning as whisper.cpp's spawned binary: this repo already rebuilds `better-sqlite3` twice per install, and a second native addon would double that fragility. |
 | Text to speech (M14)| **Piper**, local, via a spawned `piper.exe` | No cloud TTS, no API key, no new npm dependency — the same shape and the same reasoning as whisper.cpp above, and local for the same reason voice INPUT is. Behind `SpeechSynthesizer` (`core/types.ts`, beside `Transcriber`), so an ElevenLabs implementation is a later swap that touches nothing else. Rejected: SAPI / Chromium's `speechSynthesis` (zero install and trivial to stop mid-word, but the built-in Windows voices are the robotic ones — kept as the named fallback if Piper's setup friction proves worse than it looks), and Kokoro via `onnxruntime-node` (better still, but a second native addon, which this repo has now refused twice for the same reason). The maintained build is `OHF-Voice/piper1-gpl` (`pip install piper-tts`); the archived `rhasspy/piper` v1.2.0 zip is the no-Python option. The wrapper spawns a path from `.env`, so which one is installed is a README decision, not an architecture one. The voice model is downloaded ONCE, ahead of time — a "nothing leaves the machine" feature must not make a network call on its first utterance. **It receives non-ASCII input as mojibake, and this is now measured rather than inferred**: an en dash (U+2013, bytes `E2 80 93`) came back as spoken "â €" — the Windows-1252 reading of those bytes. Recon's Q6 synthesized the same sentence with and without `PYTHONUTF8=1` and only the second was intelligible, so `PiperSynthesizer` sets it (and `PYTHONIOENCODING`) **by default** rather than leaving it to composition: it is a property of the engine, not a choice, and a fact a caller can forget is a bug waiting to happen. `core/speech.ts` still maps typographic characters to ASCII, now as belt-and-braces rather than as the only defence. **The word conversions are a separate matter and remain load-bearing**: with the encoding fixed, `3:00–4:00 PM` is still read as disconnected digits with the dash dropped silently, so "to" has to be supplied by us — the engine applies no time normalisation of its own, and a colon is read digit by digit. Empty and whitespace-only input exit non-zero, so an empty utterance is an error to prevent, not a silence to tolerate. |
-| Screen capture (M15)| **`desktopCapturer`** (electron), with `setContentProtection` on our own windows | Measured, not assumed — `scripts/screen-recon.mjs` runs under electron and answers eight questions before any of it was designed around. What it found: `thumbnailSize` is honoured EXACTLY in both directions (asking for the display's native pixel size returns exactly that; asking in DIP returns exactly that); `source.display_id` carries the same identifier as `Display.id`, so the source↔display join is real; one capture of a 1920x1080 display takes ~310ms and is 170 KB as PNG / 115 KB as JPEG(q80); `nativeImage.resize()` to a 1568 long edge costs 14ms and preserves the aspect ratio exactly. **The load-bearing finding is Q3**: `setContentProtection(true)` (Windows' `WDA_EXCLUDEFROMCAPTURE`) excludes one of our own windows from our OWN `desktopCapturer` call — measured at 98.4% of a probe window captured unprotected against 0.0% protected, taking effect on the very next frame with no lag. That is what makes LAZY capture viable: the screenshot is taken inside the `pointAt` handler, while the command bar is sitting open in front of whatever is being asked about, and the bar is simply not in the picture. Without it the fallback was to capture at hotkey-press time into planner-owned scratch state, which would photograph the screen on every instruction including the ones that never look at it. `Graphics.CopyFromScreen` over the existing PowerShell host was the alternative considered; a native addon was not, for the reason this repo has now refused one three times. |
+| Screen capture (M15)| **`desktopCapturer`** (electron), with `setContentProtection` on our own windows | Measured, not assumed — `scripts/screen-recon.mjs` runs under electron and answers eight questions before any of it was designed around. What it found: `thumbnailSize` is honoured EXACTLY in both directions (asking for the display's native pixel size returns exactly that; asking in DIP returns exactly that); `source.display_id` carries the same identifier as `Display.id`, so the source↔display join is real; one capture of a 1920x1080 display takes ~310ms and is 170 KB as PNG / 115 KB as JPEG(q80); `nativeImage.resize()` to a 1568 long edge costs 14ms and preserves the aspect ratio exactly. **The load-bearing finding is Q3**: `setContentProtection(true)` (Windows' `WDA_EXCLUDEFROMCAPTURE`) excludes one of our own windows from our OWN `desktopCapturer` call — measured at 98.4% of a probe window captured unprotected against 0.0% protected, taking effect on the very next frame with no lag. That is what makes LAZY capture viable: the screenshot is taken inside the `pointAt` handler, while the command bar is sitting open in front of whatever is being asked about, and the bar is simply not in the picture. Without it the fallback was to capture at hotkey-press time into planner-owned scratch state, which would photograph the screen on every instruction including the ones that never look at it. `Graphics.CopyFromScreen` over the existing PowerShell host was the alternative considered; a native addon was not, for the reason this repo has now refused one three times. **M36 correction (`scripts/screen-talk-recon.cjs`, Electron 33):** the protection is silently LOST when set before a window's first show (96.8% of a probe captured), and M15's recon only ever set it after showing. The bar, pill and overlay all set it at creation, so none was excluded from M16 to M35. `src/main/contentProtection.ts` (`keepOutOfCaptures`) now sets it at creation and again on every `show`; measured 0.0%. M36 captures at hotkey time (the display under the cursor, JPEG q70, long edge 1280, ~300 ms, ~85 KB), started before the bar shows and awaited only when the context is built. |
 | ~~Vision model (M15)~~ — **REMOVED at M16.10** | n/a | Grounding no longer uses a vision model at all. M15 sent a downscaled screenshot to Anthropic (or OpenAI) behind a `VisionLocator` interface and took a bounding box back; live testing found it returning the WRONG CONTROL on dense native chrome, so M16 replaced it with UI Automation, which supplies exact rectangles, and the planner's own `LLMClient`, which picks one BY NUMBER. `VISION_ENABLED` / `VISION_PROVIDER` / `VISION_MODEL`, `ModelVisionLocator`, both provider adapters, the frame-size policy and `ScreenSurface.capture()` are all deleted. See §6d and the M15 write-up for the measurements that decided it. |
 | Connectors (M19)   | **MCP**, via the official `@modelcontextprotocol/sdk` (pinned `1.32.1`, the v1 line) over **Streamable HTTP**; **`ajv`** (2020 build) for argument validation | Measured before it was designed around: the SDK's client runs in Electron 33's **main process** (`process.type === "browser"`, Node 20.18) and under Node 24 with identical output, in both its ESM and CJS builds; 91 packages, no native modules, so no third rebuild. The SDK's own `InMemoryTransport.createLinkedPair()` links the real `Client` to a real `Server` in one process, which is what makes every M19 test headless without faking the protocol. **Only the HTTP transport is built**, with the key as a bearer header: Linear's server is hosted, so stdio would mean spawning `npx` on Windows for something nothing needs yet. API key rather than OAuth: Linear accepts either, its OAuth scope is the same coarse `read write`, and a key in `.env` needs no browser flow and no token store. Linear's schemas are JSON Schema **draft 2020-12**, hence Ajv's 2020 build; `ajv` was already present transitively and is declared directly because `core/mcp/adapter.ts` imports it. The SDK also ships server-side packages (express, hono) this app never loads. |
 | Config / secrets   | **M35: the app's own settings** (keys encrypted with Electron `safeStorage`) **in the installed app; `.env` (dotenv), never committed, from source only**, as a per-key override (`core/config.ts`, `src/main/loadEnv.ts`). Everything below names the variables, which are also the settings' keys. | `LLM_PROVIDER`, `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` (whichever matches), `SLACK_WEBHOOK_URL`, and (M7, optional) `WHISPER_EXE_PATH`, `WHISPER_MODEL_PATH`, `WHISPER_LANGUAGE`, and (M10/M11, optional) `CHROME_DEBUG_URL` — one debug Chrome, both Gmail and Notion tools gate on it, and (M12, optional) `DICTATE_HOTKEY` — dictation itself needs no new secret, only the whisper config it already shares with voice, and (M14, optional) `PIPER_EXE_PATH`, `PIPER_MODEL_PATH` — unset means the app simply does not speak, the same way unset whisper paths mean it does not listen, and (M16, optional) `POINTING_ENABLED`. **`POINTING_ENABLED` is the one gate in this app that is an explicit opt-in rather than inferred configuration**, and the asymmetry is deliberate: every other capability answers "is there a thing to talk to?" from a value set for no other purpose (a debug Chrome URL, a refresh token, a piper binary path), but the credential vision would otherwise key off — `ANTHROPIC_API_KEY` — is usually already there because the planner is using it. Reading its presence as permission would silently turn "I configured an LLM" into "I consented to the app reading my windows", which are not the same decision. Unset means the tool is never on the menu, no reader process is started, and no window is ever read. (Through M15 this gate was `VISION_ENABLED` and authorised a screenshot; M16 replaced the grounding, so nothing is captured any more.) |
@@ -6508,7 +6532,9 @@ Post-v0:
       2 of 3) with tone "samurai". In the app, that rewrites and replaces the clipboard
       (`reversible`, unnarrated). It belongs with the clipboard findings (M28, M32).
 
-- [ ] **M35 — public beta release (no new features).** **In progress.** Take the app as it
+- [ ] **M35 — public beta release (no new features).** **Paused after B7b (2026-12-04)**, when
+      Sejal chose to start the HeyClicky direction (M36) first; B8–B10 and H-B7b are still owed
+      and nothing in them has started. Take the app as it
       stands at M34 and make it safe and easy for a stranger to install, run and trust, then
       publish. No new tools, no connector work, no planner changes; anything that looks like a
       feature goes to `docs/post-release-ideas.md`. Checklist: `docs/M35-release-checklist.md`.
@@ -7203,6 +7229,79 @@ Post-v0:
       - **Left for after the release** (they need §2 changed): a top-centre island in place of
         the bar, a buddy that follows the cursor, captions, a chat window
         (`docs/post-release-ideas.md`).
+
+- [ ] **M36 — screen talk (Phase 1 of the HeyClicky direction).** **Built 2026-12-04; waiting
+      for Sejal's live run** (`docs/M36-live-checklist.md`). Asked for after the comparison with
+      HeyClicky, with leave to change any rule; the §2 changes are in "Added after v0 (M36)".
+      Press the hotkey anywhere and ask "what's this error?" or "where do I change the font?":
+      the app looks at the screen, answers in a sentence or two (shown and spoken), and for
+      "where" questions points with an arrow and says what the thing is. Follow-ups work. Phase
+      1 continues with M37 (realtime voice, captions) and M38 (a top-centre island, a chat
+      history). M34's open findings, listed under M35 as the M36 candidates, stay queued
+      behind Phase 1.
+
+      **What was built.**
+      - **Capture** (`core/screen/screenshot.ts`, `main/screen/ScreenGrabber.ts`). The hotkey
+        starts it after its guards and before the bar shows, and never waits for it;
+        `captureContext` awaits it, bounded at 1.5 s, and a failure is just "no screenshot".
+        `desktopCapturer` frame of the display under the cursor, joined on `display_id`, long
+        edge at most 1280, JPEG q70. Measured: ~300 ms, 81–85 KB. `ScreenshotSlot.take` empties
+        the slot, so a frame belongs to one instruction. With the setting off, `startScreenshot`
+        clears the slot and never calls the grabber.
+      - **Providers** (`core/llm/userContent.ts`). OpenAI gets `[text, image_url]`, Anthropic an
+        image block then the text, and only when there is a screenshot; one prompt line says it
+        is attached. `LLMClient.complete` takes an optional image, used by the chooser.
+      - **Answers** (`planner.ts` `answer()`). No tool plus non-empty text is an answer: shown,
+        spoken, logged `answered` with `reply: "model answer"`, no `logMiss`; a job ends `done`.
+        Empty text keeps the fixed refusal. `PROSE_LEAD` is gone. `CHOOSE_SYSTEM` now says:
+        answer questions yourself in 1–3 speakable sentences, never claim an action, use a tool
+        to act, use `pointAt` for "where".
+      - **Follow-ups** (`core/recentTurns.ts`). `ActionLog.getRecent` (oldest first, detached
+        rows skipped, in memory and SQLite). Up to 2 turns before the previous one, chain steps
+        collapsed into one turn, at most 10 minutes old, the same withheld refusals left out, and
+        none at all when there is no previous turn. The previous turn keeps its own wording.
+      - **`pointAt`**: an optional `say`, spoken first; the chooser sees the screenshot; with
+        `say`, an unreadable or unsettled window and "none of these" become the explanation plus
+        a fixed sentence (`CANNOT_POINT_HERE`, `NOT_IN_CONTROLS`). Ambiguous and stale still
+        refuse. The rectangle still comes only from UI Automation.
+      - **Arrow** (`renderer/overlay/arrow.ts`, `overlay.html`, `marker.ts`). An SVG arrow from
+        the roomier diagonal, its tip 10 px outside the box, drawn in then the head; the label at
+        its tail; reduced motion respected. The overlay now stays 15 s.
+      - **Setting**: "Let it see my screen when I ask" (`privacy.seeScreen`, on by default),
+        read per instruction; the first-run disclosure now names the picture of the screen.
+      - **Logs**: the `[main]` line gains `screen: N KB|none`; nothing else about the frame is
+        written anywhere (`tests/screenPrivacy.test.ts` runs a real JobRunner on SQLite with the
+        console captured).
+
+      **The finding: content protection never worked** (`scripts/screen-talk-recon.cjs`).
+      `setContentProtection(true)` set before a window's first show is silently lost on Electron
+      33 (96.8% of a probe captured); set after a show it works (0.0%). The bar, pill and overlay
+      all set it at creation, so from M16 to M35 none was kept out of captures, including other
+      apps' screen sharing. `keepOutOfCaptures` (`main/contentProtection.ts`) sets it again on
+      every `show`; the recon checks the shipped helper through a hide and re-show (10/10).
+
+      **Tests.** `npm test`: 4087 passed, 103 skipped (B7b: 3992 / 96). New: `screenshot`,
+      `screenRequest`, `recentTurns`, `overlayArrow`, `screenPrivacy`, `contentProtection`.
+      Re-justified rather than re-run: the prose tests in `previousTurnAndProse` (a reply is now
+      an answer, empty is still refused), `planner`, `voice-integration`, `memory-integration`,
+      `planner.multicall`, and the pill protection test (now protection after each show).
+      `tests/eval/screenTalk.eval.test.ts` (7 cases, about $0.08) is written and **was not run**:
+      eval skipped, as no real-model run was asked for.
+
+      **Mutations, all caught:** answer back to refusal (8), capture with the setting off (3),
+      the context printed to the console (1), detached rows in memory (5) and in SQLite (3),
+      `say` dropped (1), arrow from the wrong side (5), arrow tip on the box (6), protection not
+      re-applied on show (2 unit tests, and the real recon at 97.1% captured), chooser not given
+      the screenshot (1), the age limit ignored (1).
+
+      **Real-thing checks:** `screen-talk-recon` 10/10, `look-recon` 37/37 (arrow cases added,
+      light and dark), `csp-recon` 19/19.
+
+      **Owed live** (`docs/M36-live-checklist.md`): answers about an error dialog, a chart and a
+      web page; "where's the font menu" with the arrow and the spoken explanation; a follow-up;
+      the toggle off; a Slack send's dialog unchanged; the bar and pill absent from a screen
+      share. Known risk: whether the model answers a "where" question in prose rather than
+      calling `pointAt` is unmeasured until the eval is run.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

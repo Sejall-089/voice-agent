@@ -345,6 +345,7 @@ function fakeWindow() {
   let visible = false;
   const win: PillBrowserWindow = {
     setContentProtection: () => undefined,
+    on: () => undefined,
     setBounds: (rect) => void bounds.push(rect),
     showInactive: () => void (visible = true),
     hide: () => void (visible = false),
@@ -611,6 +612,7 @@ describe("THE REAL WIRING: an accepted hotkey press collapses an open pill", () 
           return Promise.resolve("");
         },
         clearPointer: () => undefined,
+        beginScreenCapture: () => {},
         snapshotPointTarget: () => Promise.resolve(),
       },
       dictation: null,

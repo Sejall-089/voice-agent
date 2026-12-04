@@ -15,6 +15,8 @@ export interface SettingsPayload {
   // Whether this run can relaunch itself ("Save and restart"). False only under the dev server.
   canRestart: boolean;
   includeClipboard: boolean;
+  // M36. Whether a screenshot goes with each instruction from the hotkey.
+  seeScreen: boolean;
   // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
   // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };

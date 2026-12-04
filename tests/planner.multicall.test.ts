@@ -163,13 +163,20 @@ describe("multi-call, then a plan: the plan runs", () => {
     expect(outcome).toMatchObject({ status: "ok", tool: "readThing" });
   });
 
-  it("a decline on the retry is an ordinary decline, in the model's words", async () => {
+  it("words on the retry are an ordinary answer, and still nothing runs", async () => {
     const h = harness([MULTI, { kind: "none", text: "Ask me for one thing at a time." }]);
     const outcome = await h.planner.run(INSTRUCTION);
     expect(h.llm.asked.length).toBe(2);
     expect(h.ran).toEqual([]);
-    // The model's words, after the fixed lead (M32).
-    expect(outcome).toMatchObject({ status: "no_tool", result: "Nothing ran. The model said: Ask me for one thing at a time." });
+    // M36: the model's words are the answer (M32 put them behind a "Nothing ran." lead).
+    expect(outcome).toMatchObject({ status: "answered", result: "Ask me for one thing at a time." });
+  });
+
+  it("an empty decline on the retry is the fixed refusal", async () => {
+    const h = harness([MULTI, { kind: "none", text: null }]);
+    const outcome = await h.planner.run(INSTRUCTION);
+    expect(h.ran).toEqual([]);
+    expect(outcome).toMatchObject({ status: "no_tool", reply: "fixed refusal" });
   });
 });
 

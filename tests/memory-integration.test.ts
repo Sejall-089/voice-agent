@@ -95,7 +95,8 @@ describe("M3 payoff: the same handlers get smarter because the resolver did", ()
   });
 
   it("persists a miss to the SQLite action log", async () => {
-    const { db, planner } = harness({ kind: "none", text: "no" }, "", null);
+    // A decline with NO words: since M36 a reply with words ("no") is an answer, not a miss.
+    const { db, planner } = harness({ kind: "none", text: null }, "", null);
 
     await planner.run("book me a flight");
 
@@ -107,6 +108,21 @@ describe("M3 payoff: the same handlers get smarter because the resolver did", ()
       .all();
 
     expect(rows).toEqual([{ instruction: "book me a flight", tool: null, status: "no_tool" }]);
+  });
+
+  it("persists an answer (M36) with its own status and the answer as its result", async () => {
+    const { db, planner } = harness({ kind: "none", text: "No flights tool — but Tuesday is free." }, "", null);
+
+    await planner.run("am I free tuesday?");
+
+    const rows = db
+      .prepare<[], { instruction: string; tool: string | null; result: string | null; status: string }>(
+        "SELECT instruction, tool, result, status FROM action_log",
+      )
+      .all();
+    expect(rows).toEqual([
+      { instruction: "am I free tuesday?", tool: null, result: "No flights tool — but Tuesday is free.", status: "answered" },
+    ]);
   });
 
   it("persists a successful action to the SQLite action log", async () => {

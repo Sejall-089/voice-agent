@@ -430,10 +430,10 @@ describe("runInstruction prints what the model sent when it was refused", () => 
       tool: "linear__create_issue",
       result: null,
       chain: { completed: 0, total: 2 },
-      planning: { emailHint: true, emailCheckMs: 8, clipboardChars: 1050 },
+      planning: { emailHint: true, emailCheckMs: 8, clipboardChars: 1050, screenBytes: 0 },
     });
     expect(lines).toEqual([
-      "[main] cancelled (chain 0/2) [email hint: sent, check 8ms; clipboard: 1050 chars]: ⁣",
+      "[main] cancelled (chain 0/2) [email hint: sent, check 8ms; clipboard: 1050 chars; screen: none]: ⁣",
     ]);
   });
 
@@ -442,10 +442,10 @@ describe("runInstruction prints what the model sent when it was refused", () => 
       status: "ok",
       tool: "summarize",
       result: "SUMMARY",
-      planning: { emailHint: false, emailCheckMs: 800, clipboardChars: 0 },
+      planning: { emailHint: false, emailCheckMs: 800, clipboardChars: 0, screenBytes: 0 },
     });
     expect(lines).toEqual([
-      "[main] ok [email hint: not sent, check 800ms; clipboard: 0 chars]: ⁣SUMMARY",
+      "[main] ok [email hint: not sent, check 800ms; clipboard: 0 chars; screen: none]: ⁣SUMMARY",
     ]);
   });
 
@@ -461,13 +461,13 @@ describe("runInstruction prints what the model sent when it was refused", () => 
         { tool: "linear__create_issue", phrase: "create a Linear issue" },
         { tool: "sendMessage", phrase: "post a message to Slack" },
       ],
-      planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 1188 },
+      planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 1188, screenBytes: 0 },
     });
     expect(lines).toEqual([
       "[main] cancelled (chain 1/3) " +
         '[plan: rewrite "reword the text you copied" > linear__create_issue "create a Linear issue" > ' +
         'sendMessage "post a message to Slack"] ' +
-        "[email hint: not sent, check 0ms; clipboard: 1188 chars]: ⁣",
+        "[email hint: not sent, check 0ms; clipboard: 1188 chars; screen: none]: ⁣",
     ]);
   });
 
@@ -483,13 +483,13 @@ describe("runInstruction prints what the model sent when it was refused", () => 
         { tool: "sendMessage", phrase: "post a message to Slack" },
       ],
       descriptions: ["differs from clipboard"],
-      planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 1188 },
+      planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 1188, screenBytes: 0 },
     });
     expect(lines).toEqual([
       "[main] cancelled (chain 0/2) " +
         '[plan: linear__create_issue "create a Linear issue" > sendMessage "post a message to Slack"] ' +
         "[description: differs from clipboard] " +
-        "[email hint: not sent, check 0ms; clipboard: 1188 chars]: ⁣",
+        "[email hint: not sent, check 0ms; clipboard: 1188 chars; screen: none]: ⁣",
     ]);
   });
 

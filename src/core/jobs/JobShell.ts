@@ -153,6 +153,10 @@ export class JobLog implements ActionLog {
   getLast(): ActionLogEntry | null {
     return this.real.getLast();
   }
+
+  getRecent(limit: number): ActionLogEntry[] {
+    return this.real.getRecent(limit);
+  }
 }
 
 // "Read me the rest" (M14) is one slot shared by the whole app, and it belongs to whatever the

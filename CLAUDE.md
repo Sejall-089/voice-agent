@@ -7,13 +7,15 @@ truth for scope, stack, and decisions.
 - **Use Plan Mode for anything structural** (new module, interface change, data model
   edit). Propose the plan, wait for approval, then implement.
 - **Build milestone by milestone** (spec.md §9 — every milestone there is ticked through
-  M34. **M35, the public beta release, is in progress** (started 2026-11-19): release work
-  only, no new tools, no planner changes, anything feature-shaped goes to
-  `docs/post-release-ideas.md`; checklist `docs/M35-release-checklist.md`. M34's seven open
-  findings are now the M36 candidates: memory housekeeping ("forget", stored junk, bare channel
-  facts), the unknown-channel gap, paraphrased first writes refused, "Samurai is this."-shaped
-  writes rule B cannot see, Win+H voice typing marked `typed`, the missing "#" (cause still
-  unknown), and the older queue). Do not jump ahead. Each milestone must run and be committable
+  M34. **M35, the public beta release, is paused after B7b** (B8–B10 and H-B7b still owed;
+  checklist `docs/M35-release-checklist.md`). **M36, screen talk, is built and waiting for
+  Sejal's live run** (`docs/M36-live-checklist.md`, started 2026-12-04): the first slice of
+  the HeyClicky direction, with M37 (realtime voice, captions) and M38 (a top-centre island,
+  chat history) planned after it. M34's seven open findings stay queued behind that: memory
+  housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
+  paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
+  voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do
+  not jump ahead. Each milestone must run and be committable
   before starting the next.
 - **Respect the scope guardrails** (spec.md §2, which is the list — this is a summary of it).
   If a task seems to need anything still OUT of scope (auto-clicking or any vision-driven
@@ -22,8 +24,9 @@ truth for scope, stack, and decisions.
   (M23), resuming a job after a restart, auth, accounts or cloud sync), stop and ask — don't
   scaffold it "just in case". **A new connector or
   surface is not out of scope, but ask before adding one** (spec.md §2: it is a cost
-  question). Voice, DOM-based Gmail/Notion, pointing, fixed chains of up to three tools and
-  MCP connectors are all built — do not stop for those.
+  question). Voice, DOM-based Gmail/Notion, pointing, fixed chains of up to three tools,
+  MCP connectors, screenshots sent with an instruction and plain-text answers (M36) are all
+  built — do not stop for those.
 - **MockShell first.** Build and test the core against `MockShell` before wiring the
   real `WindowsShell`. `/core` must never import `electron`.
 
@@ -34,7 +37,12 @@ truth for scope, stack, and decisions.
 - Every `dangerous`-tier call (`sendMessage`, `sendReply`, a connector create) always passes
   through `shell.confirm()`; every `caution`-tier call narrates first (`core/risk.ts`).
 - Secrets only from `.env`; never log the API key or webhook URL.
-- Unregistered requests → graceful refusal + `logMiss()`. Never invent a tool.
+- Unregistered requests → graceful refusal + `logMiss()`. Never invent a tool. Since M36 a
+  question the model answers in plain text with no tool is an **answer** (shown, spoken, logged
+  `answered`), not a miss; an empty reply is still the refusal, and an action still needs a tool.
+- Since M36 a screenshot goes to the model with each instruction while "Let it see my screen"
+  is on. It is never persisted or logged (a byte count at most), and a coordinate never comes
+  from a model.
 
 ## Testing discipline (learned the expensive way, M10-M14)
 
