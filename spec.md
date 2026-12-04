@@ -7512,6 +7512,22 @@ Post-v0:
               - a detach with it (4).
             - **Live:** the guarded script logged `refocused the recording bar` and the bar
               was in front again.
+        - **Sejal's live results (2026-12-04): H3 ticked; H4's follow-up failed, measured and
+          still open.** Asked 36 s after three font `pointAt` turns, "what are the other
+          options" was answered about the clipboard (`"idleCompaction": false`, "the other
+          value would be true"). Her rows went into the screen eval's "follow-up" group. A paid
+          run on gpt-5-mini, 3 trials a case, cost about $0.037:
+          - the previous turn alone did not reproduce it (3/3 right);
+          - it reproduced only with the two earlier turns the app also sends (2/3). The eval
+            now sends them, and any eval without them could not see this failure;
+          - rewording `renderPreviousTurn`'s label ("corrections/pronouns only") to allow
+            follow-up questions moved nothing (1/3, with the controls unchanged), **so it was
+            reverted.** The label is not the cause.
+
+          What tips it is the repeated question with an unchanged, setting-like clipboard. The
+          next candidates are structural, not wording: mark a clipboard the conversation has
+          already seen, or collapse repeated identical turns. Each needs its own plan. Until
+          then, a follow-up that names its subject is the reliable form.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

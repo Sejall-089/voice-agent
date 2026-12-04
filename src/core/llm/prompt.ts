@@ -245,6 +245,10 @@ export function renderRequest(
 
 // A short, bounded description of the previous turn — enough to resolve a correction,
 // not so much that one verbose prior result balloons every subsequent prompt.
+//
+// M36, measured and NOT changed (2026-12-05). Rewording this label to allow follow-up
+// questions did not move the live miss "what are the other options" (answered about the
+// clipboard): 2/3 before, 1/3 after, controls unchanged. See tests/eval/screenTalk.eval.test.ts.
 function renderPreviousTurn(entry: ActionLogEntry): string {
   return (
     `Previous turn (for resolving corrections/pronouns only — otherwise ignore):\n` +

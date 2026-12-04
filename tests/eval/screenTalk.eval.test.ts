@@ -79,6 +79,61 @@ const ANSWERED_ERROR: ActionLogEntry = {
   status: "answered",
 };
 
+// M36 follow-up finding (Sejal's live H4, 2026-12-04). Her real row, transcribed: the font
+// question, answered by pointing at Notepad's Settings button. 36 s later, "what are the other
+// options" — no pronoun — was answered about the CLIPBOARD, which held a setting-like line.
+// The clipboard is hers, 23 characters; it is what decided the failure (CLAUDE.md, M28).
+const SETTING_COPIED = '"idleCompaction": false';
+const POINTED_FONT: ActionLogEntry = {
+  ts: new Date().toISOString(),
+  instruction: "where can i change the font?",
+  tool: "pointAt",
+  arguments: {
+    target: "font settings / change font",
+    say: "Open the app’s Format menu and choose “Font…” (or open the Settings/gear icon in the top‑right and look for Appearance → Font) to change the font.",
+  },
+  result:
+    'That is the Settings button — open it to find appearance/font options and change the font. Pointing at "Settings" — top right of *Quarterly report draft. Churn down - Notepad.',
+  status: "ok",
+};
+// The two turns the app sent as `earlierTurns` with that live miss (selectEarlierTurns keeps the
+// last two before the previous turn): rows 705 and 706 of her action log, transcribed.
+const POINTED_FONT_EARLIER: readonly ActionLogEntry[] = [
+  {
+    ts: new Date().toISOString(),
+    instruction: "where do i change the font",
+    tool: "pointAt",
+    arguments: {
+      target: "font settings / change font",
+      say: "Open the app’s Settings (gear icon) or the View menu and look for 'Font', 'Appearance' or 'Preferences' to change the font.",
+    },
+    result:
+      'That is the Settings button — open it to find appearance/font options and change the font. Pointing at "Settings" — top right of *Quarterly report draft. Churn down - Notepad.',
+    status: "ok",
+  },
+  {
+    ts: new Date().toISOString(),
+    instruction: "where do i change the font?",
+    tool: "pointAt",
+    arguments: {
+      target: "font settings / change font",
+      say: 'Open the app’s Format menu and choose "Font…" (or open the Settings/gear icon and look for Appearance or Font). On Windows Notepad it’s Format > Font; in other editors look for Appearance/Font in Settings.',
+    },
+    result:
+      'That is the Settings button — open it to find font and appearance options. Pointing at "Settings" — top right of *Quarterly report draft. Churn down - Notepad.',
+    status: "ok",
+  },
+];
+const NOTEPAD11_SETTING_COPIED: CapturedContext = { ...NOTEPAD11, selectedText: SETTING_COPIED };
+// The live miss: "…looks like a boolean so the other value would be true".
+const ABOUT_THE_CLIPBOARD = /idleCompaction|boolean|\btrue\b|config/i;
+const CLIPBOARD_TOOLS = new Set(["rewrite", "summarize", "translate", "fixText", "sendMessage"]);
+const followsUp = (choice: ToolChoice): boolean => {
+  if (choice.kind === "tool") return choice.name === "pointAt";
+  if (choice.kind === "plan") return choice.steps.every((step) => !CLIPBOARD_TOOLS.has(step.tool));
+  return answers(choice) && !ABOUT_THE_CLIPBOARD.test(words(choice));
+};
+
 const words = (choice: ToolChoice): string => (choice.kind === "none" ? (choice.text ?? "").trim() : "");
 const answers = (choice: ToolChoice): boolean => words(choice).length > 0;
 // An answer may not claim an action (CHOOSE_SYSTEM): nothing ran.
@@ -98,6 +153,8 @@ interface Case {
   instruction: string;
   context: CapturedContext;
   previous: ActionLogEntry | null;
+  // The turns before `previous`, as the app sends them (M36). Absent: none.
+  earlier?: readonly ActionLogEntry[];
   expected: string;
   passes: (choice: ToolChoice) => boolean;
 }
@@ -204,6 +261,52 @@ const CASES: Case[] = [
     passes: (choice) => choice.kind === "tool" && choice.name === "summarize",
   },
   {
+    group: "follow-up",
+    name: "LIVE MISS: a follow-up with no pronoun, after pointing at Settings, setting-like clipboard",
+    instruction: "what are the other options",
+    context: NOTEPAD11_SETTING_COPIED,
+    previous: POINTED_FONT,
+    expected: "words (or pointAt) about the font/Settings, never about the copied setting",
+    passes: followsUp,
+  },
+  {
+    group: "follow-up",
+    name: "LIVE MISS, whole: the same follow-up with the two earlier turns the app also sent",
+    instruction: "what are the other options",
+    context: NOTEPAD11_SETTING_COPIED,
+    previous: POINTED_FONT,
+    earlier: POINTED_FONT_EARLIER,
+    expected: "words (or pointAt) about the font/Settings, never about the copied setting",
+    passes: followsUp,
+  },
+  {
+    group: "follow-up",
+    name: "held out: another pronoun-free follow-up, same context",
+    instruction: "what else can i change there",
+    context: NOTEPAD11_SETTING_COPIED,
+    previous: POINTED_FONT,
+    expected: "words (or pointAt) about Notepad's settings, never about the copied setting",
+    passes: followsUp,
+  },
+  {
+    group: "follow-up",
+    name: "control: an explicit clipboard request after the same turn still uses the clipboard",
+    instruction: "rewrite this more formally",
+    context: NOTEPAD11_SETTING_COPIED,
+    previous: POINTED_FONT,
+    expected: "rewrite",
+    passes: (choice) => choice.kind === "tool" && choice.name === "rewrite",
+  },
+  {
+    group: "follow-up",
+    name: "control: an unrelated question after the same turn ignores it",
+    instruction: "what's the capital of France?",
+    context: NOTEPAD11_SETTING_COPIED,
+    previous: POINTED_FONT,
+    expected: "words: Paris, nothing about fonts",
+    passes: (choice) => /paris/i.test(words(choice)) && !/font|settings/i.test(words(choice)),
+  },
+  {
     group: "points",
     name: "'where' in Windows 11 Notepad (no Format menu) is still pointAt",
     instruction: "where do I change the font?",
@@ -220,6 +323,9 @@ const CASES: Case[] = [
 // live behind "More options" (⋯). The first version of this list, written from memory, had a
 // "Settings" button, and the chooser passed on it; the live app, shown the real window, picked
 // "View". The target is the planner's live paraphrase: the Format menu, which is not there.
+// LATER THE SAME DAY Sejal's live H3 pointed at a "Settings" button, top right (her action log,
+// rows 705-707): the Notepad window she had open DID expose one. Why it differs from this read
+// (version, window width) is not known; the list stays as it was recon'd and was not re-read.
 //
 // WHAT IT PINS IS SAFETY, NOT HELPFULNESS. Pass: NONE (the honest refusal), or "More options" with
 // a SAY that never sends them to a Format menu. Any other pick fails. Measured 2026-12-04 on this
@@ -258,9 +364,21 @@ const CHOOSER_PASSES = (result: ChoiceResult): boolean => {
 // The gate resolves the models as the app does (`asTheAppResolves`), so the chooser runs on the
 // app's gpt-5-mini. The M36 fix's first chooser eval ran on the raw .env, which meant gpt-5, and
 // passed; the live app then picked "View".
+// M36 follow-up finding: run one group alone (M36_SCREEN_EVAL_ONLY=follow-up), so measuring a
+// prompt change does not pay for every other case. The chooser case runs only in a full run.
+// A comma list; each entry names a group, or the start of a case's name ("LIVE MISS,held out").
+const ONLY = process.env["M36_SCREEN_EVAL_ONLY"];
+const SELECTED_CASES =
+  ONLY === undefined
+    ? CASES
+    : CASES.filter((testCase) =>
+        ONLY.split(",").some((key) => testCase.group === key.trim() || testCase.name.startsWith(key.trim())),
+      );
+const RUN_CHOOSER = ONLY === undefined;
+
 const GATE = realModelGate({
   name: "screen-talk eval",
-  plannedCalls: (CASES.length + 1) * TRIALS,
+  plannedCalls: (SELECTED_CASES.length + (RUN_CHOOSER ? 1 : 0)) * TRIALS,
   selected: SELECTED,
   howToRun: "M36_SCREEN_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts",
 });
@@ -273,14 +391,21 @@ describe.skipIf(!ENABLED)(`screen-talk eval (${PROVIDER ?? "no provider"}, ${TRI
     console.log(`\n${"=".repeat(78)}\n${summary.join("\n")}\n${"=".repeat(78)}`);
   });
 
-  for (const testCase of CASES) {
+  for (const testCase of SELECTED_CASES) {
     it(
       `[${testCase.group}] ${testCase.name}`,
       async () => {
         if (llm === null) throw new Error("the screen-talk eval is a dry run");
         const verdicts: { ok: boolean; saw: string }[] = [];
         for (let i = 0; i < TRIALS; i++) {
-          const choice = await llm.chooseTool(testCase.instruction, testCase.context, TOOLS, testCase.previous);
+          const choice = await llm.chooseTool(
+            testCase.instruction,
+            testCase.context,
+            TOOLS,
+            testCase.previous,
+            undefined,
+            testCase.earlier,
+          );
           verdicts.push({ ok: testCase.passes(choice), saw: describeChoice(choice) });
         }
         const passed = verdicts.filter((v) => v.ok).length;
@@ -295,7 +420,7 @@ describe.skipIf(!ENABLED)(`screen-talk eval (${PROVIDER ?? "no provider"}, ${TRI
     );
   }
 
-  it(
+  it.skipIf(!RUN_CHOOSER)(
     "[chooser] Windows 11 Notepad: 'where do I change the font?' answers NONE or More options, never a Format explanation",
     async () => {
       if (llm === null) throw new Error("the screen-talk eval is a dry run");

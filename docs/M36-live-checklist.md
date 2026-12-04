@@ -121,6 +121,26 @@ measured:
 H4's own example, "and how do I fix it?", has a pronoun ("it"), which is why the eval and the
 scripted runs passed.
 
+**Measured 2026-12-05 (paid eval, gpt-5-mini, 3 trials a case, about $0.037 in all).** Her rows
+705-707 and clipboard were transcribed into `tests/eval/screenTalk.eval.test.ts` (group
+"follow-up").
+- **With the previous turn alone, the miss did not reproduce:** 3/3 answered about the font and
+  Settings.
+- **It reproduced only once the eval also sent the two earlier turns the app sends** (rows 705
+  and 706): 2/3 on today's prompt. An eval without them could not see this failure. It now sends
+  them.
+- **The label is not the cause.** With the label reworded to allow follow-up questions, the
+  whole case scored 1/3 (noise at three trials, and no gain). The pronoun-free case and the
+  held-out case stayed 3/3. Both controls stayed 3/3: an explicit "rewrite this more formally"
+  still rewrote, and "capital of France" was answered without fonts. **The change was reverted.**
+  `prompt.ts` keeps a comment that records the measurement.
+- **Open.** Repeating the same font question three times, with the setting-like clipboard
+  unchanged all along, is what tips it. The next thing to try is not a prompt wording. Candidates
+  are to mark a clipboard the conversation has already seen, or to drop repeated identical turns.
+  Each needs its own plan and its own measured run.
+- **Meanwhile, the way to ask a follow-up:** name the thing ("what other font options are there?").
+  A bare "the other options" can still go to the clipboard.
+
 **H5 and H6, in plainer steps:**
 - **H5. Screen off.**
   1. Press the hotkey, then click the gear in the bar to open Settings.
