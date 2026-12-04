@@ -10,9 +10,9 @@ paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshot
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) is next and needs its
 own plan. M34's seven open findings stay queued behind Phase 1.**
-There is no context file past `PROJECT_CONTEXT_UPDATE_9.md`, which is current **through M19
-only**. For M20 to M36 the status lives in `spec.md` (§9's entry for each, and §6e / §6f / §5c /
-§4d for the design) and in each milestone's live checklist:
+The newest context file is `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05), a summary of M20 to M36
+and what the next session needs. The detail for M20 to M36 lives in `spec.md` (§9's entry for
+each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live checklist:
 
 - **M20 - GitHub issues, the second connector.** `docs/M20-live-checklist.md`: 15 boxes
   ticked, 12 open.
@@ -279,9 +279,10 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
-2. `PROJECT_CONTEXT_UPDATE_9.md` — status through M19
-3. `spec.md` §9 (M20 to M36) and the checklists above — status since
-4. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
+2. `PROJECT_CONTEXT_UPDATE_10.md` — status through M36, and what M37 needs
+3. `spec.md` §9 (M20 to M36) and the checklists above — the detail behind it
+4. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
+5. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
    through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus
    `future_scope_post_m14.md`
 
@@ -307,3 +308,5 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 - `PROJECT_CONTEXT_UPDATE_8.md`: M16 built and live-verified - still accurate about M16, but
   it stops there. M17 (chained plans), M18 (apps and media keys) and M19 (MCP, Linear) are
   covered by `PROJECT_CONTEXT_UPDATE_9.md`.
+- `PROJECT_CONTEXT_UPDATE_9.md`: M17 to M19 - still accurate about them, but its "what the next
+  session needs" is long done. M20 to M36 are covered by `PROJECT_CONTEXT_UPDATE_10.md`.
