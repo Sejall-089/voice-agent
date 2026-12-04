@@ -293,6 +293,8 @@ describe("the flows that read and write the box still work", () => {
 });
 
 // M35. The gear opens Settings — one message, carrying nothing — and leaves the box alone.
+// (M36 fix: a capture under way is ended in main, src/main/settingsGear.ts, not here. This test
+// types first, which already stops a capture, so it says nothing about a listening bar.)
 describe("the settings gear", () => {
   it("asks main to open Settings and does nothing else", () => {
     enter("half-typed");

@@ -32,6 +32,7 @@ import { VoiceSession } from "./shell/VoiceSession.ts";
 import { DictationSession } from "./shell/DictationSession.ts";
 import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
 import { combineInstructionBusy, createOnDictateHotkey } from "./dictate.ts";
+import { onSettingsGear } from "./settingsGear.ts";
 import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
@@ -666,9 +667,14 @@ app.whenReady().then(() => {
       (event) => settingsWindow.isSender(event),
     ),
   );
-  // The gear button in the bar — from the bar's own page, and nothing else.
+  // The gear button in the bar — from the bar's own page, and nothing else. M36 fix: a capture
+  // under way is ended first, as Escape would end it (src/main/settingsGear.ts).
   ipcMain.on("commandbar:open-settings", (event) => {
-    if (event.sender === commandBar?.webContents) void settingsWindow.open();
+    onSettingsGear({
+      fromBar: event.sender === commandBar?.webContents,
+      shell,
+      openSettings: () => void settingsWindow.open(),
+    });
   });
   // First run: nothing can be planned without an OpenAI key, so Settings opens by itself.
   if (firstRun(config)) {

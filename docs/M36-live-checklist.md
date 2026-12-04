@@ -173,8 +173,11 @@ scripted runs passed.
   - Nothing was sent: held audio goes only on Enter. The 90 s cap ends the recording.
 - **Why no test caught it:** the M35 gear test types into the box first. That stops the capture,
   so the bar was never recording when the gear was clicked.
-- **Workaround until it is fixed:** after pressing the hotkey, type one letter in the box (typing
-  stops the listening), then click the gear. The bar should then hide behind Settings.
+- **Fixed (2026-12-05, plan approved by Sejal).** The gear now ends the bar's own capture first,
+  exactly as Escape does: the listening stops, nothing is transcribed or run, and the bar hides.
+  Then Settings opens, in front. The terminal says `[main] settings gear ended the recording
+  capture`. The details are in spec §9 M36. No workaround is needed: H5's steps below work as
+  written, after the app is restarted.
 
 **H5 and H6, in plainer steps:**
 - **H5. Screen off.**
@@ -183,8 +186,10 @@ scripted runs passed.
   3. Open any window with something readable in it (an error dialog, or this checklist), and
      ask **"what's on my screen?"**.
 
-  Expect: the terminal's `[main]` line ends with `screen: none`, and the answer does not
-  describe the window. It may say it cannot see the screen. Turn the setting back on.
+  Expect, at step 1: the bar closes and Settings comes up in front, with the listening stopped.
+  The terminal shows `[main] settings gear ended the recording capture`.
+  Expect, at step 3: the terminal's `[main]` line ends with `screen: none`, and the answer does
+  not describe the window. It may say it cannot see the screen. Turn the setting back on.
 - **H6. The app is not in a shared screen.**
   1. Start sharing your whole screen in a call (Google Meet, Zoom or Teams; a call with only
      yourself is fine), or start a screen recording (Win+Alt+R records with Xbox Game Bar).

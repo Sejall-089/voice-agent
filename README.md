@@ -747,7 +747,8 @@ check, same memory resolution, same confirm gate. Nothing ever runs without your
 
 **Settings (M35).** The app's own settings window opens by itself on first run (when there is no
 OpenAI key). Afterwards it opens from the **gear** in the command bar, or by starting the app again
-while it is running. It holds:
+while it is running. Clicking the gear while the bar is listening stops the listening first, as
+Escape does: the bar closes, nothing is sent, and Settings comes up in front. It holds:
 - the OpenAI key, with the models and efforts under **Advanced** (closed by default);
 - Slack, Linear and GitHub;
 - Pointing;

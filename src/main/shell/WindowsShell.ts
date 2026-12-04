@@ -658,6 +658,19 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.escapeJob = handler;
   }
 
+  // M36 fix (Sejal's live H5). The gear was clicked. If the bar's own capture is under way, end
+  // it the way Escape does: hide() -> endCapture() -> onDismiss (VoiceSession/DictationSession
+  // .abandon()), and the pending input resolves to "", so nothing is transcribed or run. Without
+  // this a recording bar, pinned against blur, stayed always on top of Settings with the
+  // microphone live. Returns the state it ended, or null when there was none and nothing was
+  // touched (an idle bar hides on Settings' blur, as it always did).
+  leaveCaptureForSettings(): VoiceState | null {
+    const state = this.voiceState;
+    if (state === "idle") return null;
+    this.hide();
+    return state;
+  }
+
   // M25. Run when focus leaves the bar for another window while the bar is still on screen —
   // never for a blur the app caused by hiding it, and never while a dialog is up (handleBlur).
   attachFocusLeft(handler: () => void): void {

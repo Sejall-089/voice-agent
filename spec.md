@@ -7571,8 +7571,28 @@ Post-v0:
             Enter.
           - **Why no test caught it.** M35's gear test typed into the box first, which stops the
             capture, so it never clicked the gear on a recording bar.
-          - **Status:** not fixed yet. The workaround is to type a letter before clicking the
-            gear.
+          - **Fixed (plan approved by Sejal, 2026-12-05).**
+            - **The shell.** `WindowsShell.leaveCaptureForSettings()` ends the bar's own
+              capture through `hide()`, the path Escape takes. That runs `endCapture` and
+              `onDismiss`, so voice and dictation abandon, and the input resolves to "". It
+              returns the state it ended, or null when the bar is idle, and then touches
+              nothing.
+            - **The gear handler.** `src/main/settingsGear.ts` `onSettingsGear` is extracted
+              from `main.ts` so a test can reach it. It keeps the from-the-bar check, ends the
+              capture **first**, logs `[main] settings gear ended the <state> capture`, then
+              opens Settings. The renderer is unchanged.
+            - **Tests:** 10 new, seen failing on today's behaviour. They cover the three capture
+              states, two idle cases, the live sequence (a listening bar, the gear, then
+              Settings' blur) and four handler cases.
+            - **Mutation pass, all caught in the end:**
+              - Settings before the dismissal (4 tests failed);
+              - `window.hide()` in place of `hide()` (3). This one **survived first**: the
+                window's "hide" backstop still ended the capture. The test now requires the
+                same window messages as Escape, the reset included;
+              - dismissing an idle bar (5);
+              - never dismissing (4);
+              - marking it idle without telling voice (4);
+              - no from-the-bar check (1).
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

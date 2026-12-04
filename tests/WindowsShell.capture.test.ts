@@ -118,6 +118,7 @@ const { createOnInstructionHotkey, CONFIRM_WAITING, CHAIN_RUNNING } = await impo
   "../src/main/instructionHotkey.ts"
 );
 const { combineInstructionBusy } = await import("../src/main/dictate.ts");
+const { onSettingsGear } = await import("../src/main/settingsGear.ts");
 const { PLAYBACK_CEILING_MS } = await import("../src/main/shell/playbackLimit.ts");
 const { FakeTranscriber } = await import("./FakeTranscriber.ts");
 const { MockInputInjector } = await import("./MockInputInjector.ts");
@@ -1587,6 +1588,98 @@ describe("WindowsShell.askUser", () => {
       expect(shell.refocusCapture()).toBe(false);
       expect(window.isVisible()).toBe(false);
       expect(window.sent).toEqual([]);
+    });
+  });
+
+  // M36 fix (Sejal's live H5). The gear opened Settings while the bar was listening; a
+  // recording bar is pinned against blur, so it stayed on top of Settings, microphone live. The
+  // gear now ends the bar's own capture the way Escape does, then Settings opens.
+  describe("leaveCaptureForSettings", () => {
+    it.each(["recording", "stopped", "transcribing"] as const)(
+      "%s: ends the capture as a dismissal and hides the bar",
+      async (state) => {
+        let dismissed = 0;
+        shell.onDismissed(() => (dismissed += 1));
+        const capture = shell.showInput();
+        shell.showVoiceState(state);
+        expect(window.isVisible()).toBe(true);
+
+        expect(shell.leaveCaptureForSettings()).toBe(state);
+
+        expect(window.isVisible()).toBe(false);
+        expect(dismissed).toBe(1);
+        await expect(capture).resolves.toBe("");
+        // Nothing left to end.
+        expect(shell.leaveCaptureForSettings()).toBeNull();
+        expect(dismissed).toBe(1);
+        // EXACTLY what Escape does to the window, not just "hidden": the same messages, so the
+        // renderer is reset as it is on Escape (window.hide() alone would end the capture through
+        // the "hide" backstop and skip the rest).
+        const gearSent = window.sent.map((message) => message.channel);
+        ipcMain.removeAllListeners();
+        window = makeWindow();
+        shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+        void shell.showInput();
+        shell.showVoiceState(state);
+        hideVia("escape");
+        expect(gearSent).toEqual(window.sent.map((message) => message.channel));
+        expect(gearSent).toContain("commandbar:reset");
+      },
+    );
+
+    it("idle, with the bar open and text typed: nothing touched", () => {
+      let dismissed = 0;
+      shell.onDismissed(() => (dismissed += 1));
+      let settled = false;
+      void shell.showInput().then(() => (settled = true));
+      const before = window.sent.length;
+
+      expect(shell.leaveCaptureForSettings()).toBeNull();
+
+      expect(window.isVisible()).toBe(true);
+      expect(dismissed).toBe(0);
+      expect(shell.isInputCapturing()).toBe(true);
+      expect(settled).toBe(false);
+      expect(window.sent.slice(before)).toEqual([]);
+    });
+
+    it("idle and hidden: nothing sent, still hidden", () => {
+      expect(shell.leaveCaptureForSettings()).toBeNull();
+      expect(window.isVisible()).toBe(false);
+      expect(window.sent).toEqual([]);
+    });
+
+    it("the live sequence through the real gear handler: listening bar, gear, then Settings' blur", async () => {
+      let dismissed = 0;
+      let leftFor = 0;
+      const order: string[] = [];
+      shell.onDismissed(() => {
+        dismissed += 1;
+        order.push("dismissed");
+      });
+      shell.attachFocusLeft(() => (leftFor += 1));
+      const capture = shell.showInput();
+      shell.showVoiceState("recording");
+      const lines: string[] = [];
+
+      onSettingsGear({
+        fromBar: true,
+        shell,
+        openSettings: () => {
+          order.push(`settings opened, bar visible: ${String(window.isVisible())}`);
+          // What Settings taking focus does to the bar.
+          window.focused = false;
+          shell.handleBlur();
+        },
+        log: (line) => lines.push(line),
+      });
+
+      expect(order).toEqual(["dismissed", "settings opened, bar visible: false"]);
+      expect(dismissed).toBe(1);
+      expect(leftFor).toBe(0);
+      await expect(capture).resolves.toBe("");
+      expect(window.isVisible()).toBe(false);
+      expect(lines).toEqual(["[main] settings gear ended the recording capture"]);
     });
   });
 
