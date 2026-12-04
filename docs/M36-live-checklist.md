@@ -69,7 +69,7 @@ picture went with the instruction, or `screen: none` when it did not.
       Expect: an answer that clearly knows what the previous question was about. Note how long
       it is when spoken: the eval's follow-up answers were lists, not one to three sentences.
 
-- [ ] **H5. The toggle off.** In Settings, turn off **Let it see my screen when I ask**. Ask
+- [x] **H5. The toggle off.** In Settings, turn off **Let it see my screen when I ask**. Ask
       **"what's this error?"** with the dialog from H1 showing.
       Expect: `[main]` shows `screen: none`, and the answer does not describe the dialog (it may
       say it cannot see the screen). Turn the setting back on afterwards.
@@ -188,6 +188,20 @@ scripted runs passed.
   capture` after a hotkey press and the gear.
 - **H5 not finished.** She could not find the screen setting. It is in the Privacy section, near
   the bottom of Settings, below the fold. H5's step 2 now says where.
+
+- **H5 ticked, with a finding.** The toggle went off (`[settings] screenshot with each
+  instruction: off`). "what's on my screen" then went with `screen: none`, so no picture was sent,
+  and the answer did not describe any window. That is what H5 checks.
+- **Finding: with the screen off, a screen question is answered from the clipboard as if it were
+  the screen.** The answer was "You have a single line of JSON-like text selected:
+  `"idleCompaction": false` …".
+  - **Why:** with no screenshot, the request says nothing about the screen. The prompt omits
+    `SCREENSHOT_LINE` and adds nothing in its place. Meanwhile the clipboard is labelled
+    "Selected text", so the model took it for what is in front of her.
+  - **The harm:** nothing was edited (`rewritesForAScreenQuestion` guards only with a picture,
+    and this was an answer). But it suggests the app saw her screen, or that the copied text is
+    on it. Neither is true.
+  - **Not fixed.**
 
 **H5 and H6, in plainer steps:**
 - **H5. Screen off.**
