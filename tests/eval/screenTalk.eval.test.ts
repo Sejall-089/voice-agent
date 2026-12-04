@@ -18,7 +18,9 @@ import { realModelGate } from "./realModel.ts";
 // IT CALLS `chooseTool` DIRECTLY and executes nothing. The screenshot is a fixture drawn by
 // scripts/make-screen-fixture.cjs at the app's own size and encoding.
 //
-// NOT RUN AT M36 (no real-model runs unless Sejal asks). OPT-IN BY ITS OWN FLAG:
+// RUN 2026-12-04 at Sejal's request (gpt-5-mini, 5 trials): 35 of 35. Follow-up answers came back
+// as long lists, past the 1–3 sentences asked for; nothing here measures length. OPT-IN BY ITS
+// OWN FLAG:
 //
 //     M36_SCREEN_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts
 //

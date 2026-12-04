@@ -7285,8 +7285,20 @@ Post-v0:
       Re-justified rather than re-run: the prose tests in `previousTurnAndProse` (a reply is now
       an answer, empty is still refused), `planner`, `voice-integration`, `memory-integration`,
       `planner.multicall`, and the pill protection test (now protection after each show).
-      `tests/eval/screenTalk.eval.test.ts` (7 cases, about $0.08) is written and **was not run**:
-      eval skipped, as no real-model run was asked for.
+      **Eval** (`tests/eval/screenTalk.eval.test.ts`, run 2026-12-04 at Sejal's request,
+      gpt-5-mini, 5 trials each, ~$0.08): **35 of 35**. The error dialog was read and explained
+      (5/5), a number read off the document (5/5), a plain fact with no screenshot (5/5),
+      "where do I change the font?" became `pointAt` with a `say` every time (5/5, target the
+      Format menu), a send was still `sendMessage` (5/5) and "open youtube" still `openTarget`
+      with a screenshot attached (5/5), and "how do I fix it?" answered from the previous turn
+      without claiming anything (5/5). **Two findings, for the live run:**
+      - **Follow-up answers ignore "1–3 sentences".** All five were multi-option lists
+        ("Three easy options: …"), several hundred characters. Shown it is fine; spoken it is
+        long, and `speakResult` will read the first part and offer the rest. Error answers also
+        quote the dialog's text, line breaks included.
+      - **Slow.** About 4–6 s a call with an image and ~10 s for the follow-ups (wall time over
+        5 sequential trials), against HeyClicky's ~2 s. Part of this is gpt-5-mini's reasoning;
+        it is M37's problem (realtime voice), measured here so M37 has a baseline.
 
       **Mutations, all caught:** answer back to refusal (8), capture with the setting off (3),
       the context printed to the console (1), detached rows in memory (5) and in SQLite (3),
@@ -7300,8 +7312,8 @@ Post-v0:
       **Owed live** (`docs/M36-live-checklist.md`): answers about an error dialog, a chart and a
       web page; "where's the font menu" with the arrow and the spoken explanation; a follow-up;
       the toggle off; a Slack send's dialog unchanged; the bar and pill absent from a screen
-      share. Known risk: whether the model answers a "where" question in prose rather than
-      calling `pointAt` is unmeasured until the eval is run.
+      share. The eval settled the "prose instead of `pointAt`" risk on the fixture (5/5 pointed);
+      what it cannot say is whether UI Automation then finds the Format menu in a real Notepad.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

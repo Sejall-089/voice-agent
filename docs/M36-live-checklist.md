@@ -32,9 +32,10 @@ picture went with the instruction, or `screen: none` when it did not.
   ~300 ms; a window protected with the shipped helper is absent from it, including after a hide
   and re-show; the request body carries exactly one image.
 - `scripts/look-recon.cjs` 37/37, with the arrow in both corners, light and dark.
-- The screen-talk eval (`tests/eval/screenTalk.eval.test.ts`, 7 cases) **was not run**. Whether
-  the real model answers in prose or calls `pointAt` for a "where" question is unmeasured until
-  these checks or that eval.
+- The screen-talk eval (`tests/eval/screenTalk.eval.test.ts`, 7 cases x 5, gpt-5-mini, run
+  2026-12-04): **35 of 35**. "Where do I change the font?" became `pointAt` with an explanation
+  every time. Two things to listen for live: **follow-up answers came back long** (multi-option
+  lists, not 1–3 sentences), and **calls took about 4–10 s**.
 
 ## Human-only
 
@@ -55,12 +56,13 @@ picture went with the instruction, or `screen: none` when it did not.
       Expect: an arrow drawn in from the roomier side to a box around the Format (or Font)
       control, the label at the arrow's tail, and a spoken line that explains what to click
       before "Pointing at …". The arrow's tip does not cover the control. It stays about 15
-      seconds. If it answers in words with no arrow, write down its reply: that is the known
-      risk above.
+      seconds. If it answers in words with no arrow, write down its reply (the eval never did:
+      5 of 5 pointed).
 
 - [ ] **H4. A follow-up.** Right after H1 or H3, ask **"and how do I fix it?"** (or "what's the
       other option?").
-      Expect: an answer that clearly knows what the previous question was about.
+      Expect: an answer that clearly knows what the previous question was about. Note how long
+      it is when spoken: the eval's follow-up answers were lists, not one to three sentences.
 
 - [ ] **H5. The toggle off.** In Settings, turn off **Let it see my screen when I ask**. Ask
       **"what's this error?"** with the dialog from H1 showing.
