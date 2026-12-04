@@ -168,17 +168,28 @@ correctly, in H4). The setup:
 | H9 a waiting job and "has anything asked for my OK?", the "second pair of eyes" line copied | **as designed**: the job went to the pill on an outside click (`detached by outside-click`) and no dialog opened. The question got `[reply: model answer + jobs line]`: "1 job is waiting for you. Open the status pill to answer." first, then the model's answer about the screen. The pill's buttons are not exposed to UI Automation and the pill is not in captures, so the waiting send was **left by stopping the app**. It can only show as interrupted and never runs without an approval |
 | H5, H6 | not run: the Settings toggle and a screen-sharing app are left to a person |
 
-**A new finding, cause not yet known:** in H4's first try, the hotkey was accepted but the bar
-never came to the front. The app was then still recording from the microphone **with no bar on
-screen**, and the next press was refused ("instruction hotkey ignored - voice is recording").
-- The press came about 1 s after the H1 result bar had been hidden by moving focus to Notepad.
-- A press several minutes later was accepted again. Nothing was transcribed or run, since a held
-  recording needs Enter.
-- A possible cause, not checked: a dismissal that arrives while the microphone is still starting
-  finds the voice session idle and does nothing, and the recording then starts behind a hidden
-  bar.
-- For a person: press the hotkey right after a result bar closes, and watch whether the bar
-  appears.
+**A new finding: a recording bar that loses focus cannot be reached with the hotkey.** In H4's
+first try, the hotkey was accepted but focus went straight back to Notepad (most likely Windows
+handing activation to its open modal dialog). The next press was refused: "instruction hotkey
+ignored - voice is recording". "No bar on screen" was a misreading: the bar is kept out of
+captures, so a screenshot could never show it.
+
+Reproduced deterministically the same evening (no model call, keys guarded):
+1. Open the bar with the hotkey, so it is focused and recording.
+2. Move focus to Notepad. The bar **stays visible and keeps recording**, because a recording
+   bar is pinned against blur.
+3. Press the hotkey: refused, "voice is recording". Again at 30 s: refused.
+4. After the 90 s cap, press it again: refused, **"voice is stopped"**. The held audio waits
+   for Enter in a bar that has no focus.
+5. Only Escape (the bar's global shortcut while it is visible) or a click on the bar ends it.
+
+The cause is the M32 guard in `instructionHotkey.ts` (1a): it ignores **every** press while
+voice is capturing, to stop a second press from resetting the capture. That is right while the
+bar has focus, and wrong when it does not, because the press is then the user's only way back.
+
+Eleven tries at the exact H4 sequence (with and without Notepad's dialogs, with and without a
+spoken answer) did not make press 1 lose focus again, so what took focus that once is not
+pinned down. The trap after it is.
 
 Also note: the screenshots sent during H1 and H4 included the Save-as dialog's Desktop file list,
 so file names on the Desktop went to the model. That is the feature working as disclosed, and a

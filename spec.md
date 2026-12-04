@@ -7479,10 +7479,17 @@ Post-v0:
           - H7's Slack dialog showed the exact text and was cancelled with nothing sent.
           - H9 behaved as designed: `model answer + jobs line`, with the waiting-job sentence
             first.
-          - **New finding, cause unknown:** one hotkey press right after a result bar closed
-            left the microphone recording with no bar on screen. The next press was refused
-            ("voice is recording"). A press minutes later worked, and nothing ran. Queued for a
-            look, not fixed.
+          - **New finding, reproduced: a recording bar that loses focus cannot be reached
+            with the hotkey.** The bar stays visible and keeps recording, because a recording
+            bar is pinned against blur. The M32 guard (`instructionHotkey.ts` 1a) ignores every
+            press while voice is capturing:
+            - "voice is recording" for the 90 s cap;
+            - then "voice is stopped", with the held audio waiting for an Enter the unfocused
+              bar cannot receive.
+
+            Only Escape or a click on the bar gets out. What took focus from the bar in the
+            live run (likely Notepad's modal dialog) did not recur in 11 tries; the trap after
+            it is deterministic. Not fixed yet.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.
