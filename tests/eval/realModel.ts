@@ -22,6 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
+import { resolveConfig } from "../../src/core/config.ts";
 import { PLANNER_MODEL as ANTHROPIC_PLANNER_MODEL } from "../../src/core/llm/anthropic.ts";
 import { createLLMClient, modelSettingsFor } from "../../src/core/llm/factory.ts";
 import { PLANNER_MODEL as OPENAI_PLANNER_MODEL } from "../../src/core/llm/openai.ts";
@@ -277,6 +278,17 @@ const readOrNull = (path: string): string | null => {
   }
 };
 
+// The environment as the app resolves it, run from source with no saved settings
+// (core/config.ts `resolveConfig`): the .env's values win, and what it leaves unset gets the
+// app's release defaults (OpenAI, gpt-5-mini at low effort for planning and tasks). Until M36 the
+// gate used the raw environment, so every eval whose .env named no model ran on the provider's
+// own default (gpt-5) while the app ran gpt-5-mini: the M36 chooser eval passed on gpt-5 and the
+// app then pointed at the wrong control. Saved Settings are not read (they live in electron's
+// userData), so a model chosen only in Settings is not what an eval measures.
+export function asTheAppResolves(env: Env): Env {
+  return resolveConfig({ packaged: false, env, stored: {} }).config;
+}
+
 // The planning model a run would use — LLM_PLANNING_MODEL when it is set (modelSettings.ts), so
 // a dry run prices the model that would really answer. An unknown value is reported by the gate.
 export function plannerModel(provider: string | undefined, env: Env = {}): string {
@@ -310,7 +322,7 @@ export function realModelGate(options: {
   repoRoot?: string;
   log?: (line: string) => void;
 }): RealModelGate {
-  const env = options.env ?? process.env;
+  const env = asTheAppResolves(options.env ?? process.env);
   const root = options.repoRoot ?? fileURLToPath(new URL("../..", import.meta.url));
   const log = options.log ?? ((line: string) => console.log(line));
   const policy = readSpendPolicy(env, readOrNull(join(root, ".env")));

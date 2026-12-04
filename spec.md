@@ -7385,8 +7385,19 @@ Post-v0:
           display and zoom options…"), where the font is under More options. That is a
           knowledge limit about Windows 11 Notepad, not a pipeline fault: the pointer and the
           sentence agree, and the label says "View". It is still owed to a person.
-      - **Gap, not M36's**: the other evals still build their client from the raw `.env`, so
-        their `complete()` calls use the provider default where the app uses `OPENAI_DEFAULTS`.
+      - **Every eval now runs on the app's models** (asked for by Sejal, 2026-12-04). The gate
+        (`tests/eval/realModel.ts`) passes its environment through `asTheAppResolves`, which is
+        `resolveConfig` from source with no saved settings. A model the `.env` names still wins.
+        What it leaves unset gets `OPENAI_DEFAULTS` (gpt-5-mini, low effort, planning and tasks)
+        rather than the provider default. Before this, an eval whose `.env` named no model ran
+        gpt-5 for some calls and priced its dry run as gpt-5.
+        - All seven gated evals' dry-run lines now say gpt-5-mini. Their recorded scores are
+          from gpt-5 wherever the `.env` named no model, and none has been re-run.
+        - `realModelGuard.test.ts` was re-justified: its two literal dry lines said gpt-5 only
+          because the raw env named no model. Four new cases cover default, blank, `.env` wins
+          and Anthropic. Mutation (the raw env again): 2 tests caught it.
+        - `scripts/choose-recon.ts` still builds `new OpenAILLMClient(apiKey, sink)` itself: a
+          recon of a chosen model, left as it is.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

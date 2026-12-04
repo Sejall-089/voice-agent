@@ -10,6 +10,7 @@ import {
   HARD_CAP,
   MemoryCallCounter,
   SpendCapError,
+  asTheAppResolves,
   guardClient,
   readSpendPolicy,
   realModelGate,
@@ -237,9 +238,10 @@ describe("the gate each eval and script asks", () => {
   it("is dry by default, and says the call count and estimated cost", () => {
     const dry = gate({});
     expect(dry.real).toBe(false);
-    // 10 calls x (850 x 1.25 + 5950 x 0.125 + 900 x 10) per million = $0.1081.
+    // No model in the env, so the app's release default (M36: the gate resolves as the app does).
+    // 10 calls x (850 x 0.25 + 5950 x 0.025 + 900 x 2) per million = $0.0216.
     expect(dry.line).toBe(
-      "[real-model] some eval: dry — 10 planned gpt-5 calls, est ~$0.1081. Nothing was called. Add REAL_MODEL=1 to run it (cap 60 calls per run).",
+      "[real-model] some eval: dry — 10 planned gpt-5-mini calls, est ~$0.0216. Nothing was called. Add REAL_MODEL=1 to run it (cap 60 calls per run).",
     );
     expect(() => dry.client()).toThrow(/dry run; it has no model client/);
   });
@@ -253,7 +255,35 @@ describe("the gate each eval and script asks", () => {
   it("is real only when selected AND REAL_MODEL=1", () => {
     const real = gate({ REAL_MODEL: "1" });
     expect(real.real).toBe(true);
-    expect(real.line).toMatch(/REAL — up to 10 gpt-5 calls, est ~\$0\.1081, cap 60 per run/);
+    expect(real.line).toMatch(/REAL — up to 10 gpt-5-mini calls, est ~\$0\.0216, cap 60 per run/);
+  });
+
+  // M36. Until then the gate used the raw env, so an eval whose .env named no model ran on the
+  // provider default (gpt-5) while the app ran gpt-5-mini.
+  describe("resolves the models as the app does", () => {
+    it("an unset model gets the app's release default, for planning and tasks", () => {
+      const env = asTheAppResolves({ LLM_PROVIDER: "openai", OPENAI_API_KEY: "sk-test" });
+      expect(env["LLM_PLANNING_MODEL"]).toBe("gpt-5-mini");
+      expect(env["LLM_TASK_MODEL"]).toBe("gpt-5-mini");
+      expect(env["LLM_TASK_REASONING_EFFORT"]).toBe("low");
+      // Everything else in the env is carried through.
+      expect(env["OPENAI_API_KEY"]).toBe("sk-test");
+    });
+
+    it("a blank value is unset, as in the app", () => {
+      expect(asTheAppResolves({ LLM_PROVIDER: "openai", LLM_TASK_MODEL: "  " })["LLM_TASK_MODEL"]).toBe("gpt-5-mini");
+    });
+
+    it("a model the .env names wins, and the gate prices that one", () => {
+      expect(asTheAppResolves({ LLM_PROVIDER: "openai", LLM_TASK_MODEL: "gpt-5" })["LLM_TASK_MODEL"]).toBe("gpt-5");
+      expect(gate({ LLM_PLANNING_MODEL: "gpt-5" }).line).toMatch(/10 planned gpt-5 calls, est ~\$0\.1081/);
+    });
+
+    it("anthropic gets none of the OpenAI defaults", () => {
+      const env = asTheAppResolves({ LLM_PROVIDER: "anthropic" });
+      expect(env["LLM_PLANNING_MODEL"]).toBeUndefined();
+      expect(env["LLM_TASK_REASONING_EFFORT"]).toBeUndefined();
+    });
   });
 
   it("refuses up front an eval that plans more calls than the cap", () => {

@@ -314,8 +314,8 @@ patterns behind them — each cost a real debugging session.
   - the call-counting wrapper silently dropped the image and the earlier turns;
   - the prompt's example sentence was copied verbatim into the answer.
   Live, the app then pointed at "View". **Take the fixture and the control list from the real
-  thing (recon), build the client with the app's own resolved settings, and check the wrapper
-  forwards every argument.** An eval that cannot see the live failure is measuring something
+  thing (recon), build the client with the app's own resolved settings (the gate now does this
+  for every eval: `asTheAppResolves`), and check the wrapper forwards every argument.** An eval that cannot see the live failure is measuring something
   else.
 - **A rule written before a new input existed decides cases it never imagined (M36).** M19's
   "this means the clipboard" was right when the clipboard was the only "this" there was. With a

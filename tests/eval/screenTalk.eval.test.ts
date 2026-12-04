@@ -6,7 +6,6 @@ import type { Screenshot } from "../../src/core/screen/screenshot.ts";
 import type { ActionLogEntry, Candidate, CapturedContext, ChoiceResult, ToolChoice } from "../../src/core/types.ts";
 import { ModelElementChooser } from "../../src/core/screen/ModelElementChooser.ts";
 import { realModelGate } from "./realModel.ts";
-import { OPENAI_DEFAULTS } from "../../src/core/config.ts";
 
 // DOES THE REAL MODEL ANSWER QUESTIONS, POINT FOR "WHERE", AND STILL ACT THROUGH TOOLS? (M36)
 //
@@ -256,17 +255,14 @@ const CHOOSER_PASSES = (result: ChoiceResult): boolean => {
   return isHelpful(result) && result.kind === "picked" && !/format/i.test(result.say ?? "");
 };
 
-// The app's own release defaults under .env (core/config.ts OPENAI_DEFAULTS), as the app resolves
-// them. Without this, a .env that sets no LLM_TASK_MODEL sent the chooser to the provider default
-// (gpt-5) while the app sends it to gpt-5-mini: the M36 fix's first chooser eval passed on gpt-5
-// and the live app then picked "View" on gpt-5-mini. Handed to the gate, which builds the client.
-const APP_ENV = PROVIDER === "openai" ? { ...OPENAI_DEFAULTS, ...process.env } : process.env;
+// The gate resolves the models as the app does (`asTheAppResolves`), so the chooser runs on the
+// app's gpt-5-mini. The M36 fix's first chooser eval ran on the raw .env, which meant gpt-5, and
+// passed; the live app then picked "View".
 const GATE = realModelGate({
   name: "screen-talk eval",
   plannedCalls: (CASES.length + 1) * TRIALS,
   selected: SELECTED,
   howToRun: "M36_SCREEN_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts",
-  env: APP_ENV,
 });
 const ENABLED = GATE.real;
 const llm = ENABLED ? GATE.client() : null;

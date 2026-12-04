@@ -1240,6 +1240,10 @@ own flag **and** `REAL_MODEL=1` on the command line, e.g.
   total so far.
 - **`REAL_MODEL` is refused if it is written in `.env`.** It belongs on the command line of the
   run that means it.
+- **An eval runs on the models the app would use.** The `.env`'s model settings win, and the
+  ones it leaves unset get the app's defaults (gpt-5-mini at low effort), as the app resolves
+  them. Before M36 an unset model meant the provider's default (gpt-5), so an eval could measure
+  a model the app never runs. A model chosen only in the app's Settings is not seen by an eval.
 - The dry estimate assumes a planning-sized call (`dryRunEstimate` in `llm-prices.json`). Plain
   `npm test` makes no real-model calls; see spec.md §3d.
 
