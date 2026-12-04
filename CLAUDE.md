@@ -321,6 +321,11 @@ patterns behind them — each cost a real debugging session.
   "this means the clipboard" was right when the clipboard was the only "this" there was. With a
   screenshot attached, "what does this chart say?" rewrote the clipboard. When a milestone adds a
   new source of context, re-read the rules that decide what "this", "it" or "here" mean.
+- **When a reply can be shown as the answer, an eval must record what it SAID, not just that no
+  tool was called (M36).** jobStatus's "(no tool)" looked like the model ignoring a rule. Once
+  the reply text was recorded it read "Nothing explicitly asks for your OK…" about the
+  clipboard's standup notes. The cause was the context, not the rule, and the next prompt edit
+  (aimed at the rule) made it worse and broke a control.
 
 ## Scope added mid-milestone
 

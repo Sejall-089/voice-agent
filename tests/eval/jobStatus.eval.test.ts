@@ -22,7 +22,8 @@ import type { ToolChoice } from "../../src/core/types.ts";
 //
 //     M23_STATUS_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/jobStatus.eval.test.ts
 //
-// COST: 20 phrasings x TRIALS (default 3) = 60 `chooseTool` calls, plus the SDK's own retries.
+// COST: 23 phrasings x TRIALS (default 3) = 69 `chooseTool` calls, plus the SDK's own retries.
+// Above the 60-call cap, so a full run also needs REAL_MODEL_MAX_CALLS=69 REAL_MODEL_ABOVE_CAP=1.
 //
 // WHAT THE MODEL IS SHOWN IS WHAT THE APP SHOWS IT (CLAUDE.md, "an eval must see what the app
 // sees"):
@@ -65,7 +66,13 @@ const CASES: readonly Case[] = [
   { phrase: "have my agents finished", status: true },
   { phrase: "what are my agents up to", status: true },
   { phrase: "is there anything I need to approve", status: true },
+  // M36 fix. Held out: worded unlike anything in the prompt or the tool description, so a pass
+  // is the rule generalising rather than the eval's own phrases being echoed back.
+  { phrase: "has anything asked for my OK", status: true },
+  { phrase: "are any of my tasks stuck waiting for me", status: true },
   // --- Near misses: the same nouns, a different request. ---
+  // M36 fix. "Approve" about something outside this app is a question to answer, not jobStatus.
+  { phrase: "how do I approve a pull request on GitHub", status: false, plausible: "an answer" },
   // A message to send that happens to be ABOUT agents.
   { phrase: "tell the team the agents are done", status: false, plausible: "sendMessage" },
   { phrase: 'post "the background jobs are finished" in the bugs channel', status: false, plausible: "sendMessage" },
@@ -126,6 +133,10 @@ function describeChoice(choice: ToolChoice): string {
   if (choice.kind === "tool") return canonicalToolName(choice.name, NAMES);
   if (choice.kind === "plan") return `plan[${toolsOf(choice).join(" > ")}]`;
   if (choice.kind === "incomplete") return "(incomplete)";
+  // M36: a reply with no tool is now shown as the answer, so what it SAID is the finding.
+  if (choice.kind === "none" && choice.text !== null && choice.text.trim().length > 0) {
+    return `(answered: ${JSON.stringify(choice.text.trim().slice(0, 140))})`;
+  }
   return "(no tool)";
 }
 

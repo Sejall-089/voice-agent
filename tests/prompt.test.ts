@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { CHOOSE_SYSTEM, renderNow, renderRequest } from "../src/core/llm/prompt.ts";
+import { jobStatusTool } from "../src/core/tools/jobStatus.ts";
 import type { ActionLogEntry, CapturedContext } from "../src/core/types.ts";
 
 const NO_CONTEXT: CapturedContext = {
@@ -148,5 +149,29 @@ describe("the system prompt on chaining (M17)", () => {
     // The tiers and the confirm gate are the planner's business and fire per step on resolved
     // arguments. A model told about them might start optimizing for fewer dialogs.
     expect(CHOOSE_SYSTEM).not.toMatch(/confirm|dangerous|risk tier/i);
+  });
+});
+
+// M36 fix. With answers in words allowed (M36), gpt-5-mini answered "is there anything I need to
+// approve" itself, 3 of 3 (tests/eval/jobStatus.eval.test.ts): a guess about records it cannot
+// see, shown as the answer. These pin the two places that say so; the eval measures whether
+// the model listens.
+describe("questions about the app's own state go to a tool (M36 fix)", () => {
+  it("the system prompt says such a question is never the model's to answer", () => {
+    expect(CHOOSE_SYSTEM).toMatch(/own state is never yours to answer/i);
+    expect(CHOOSE_SYSTEM).toMatch(/waiting for their approval/i);
+    expect(CHOOSE_SYSTEM).toMatch(/Call the tool that reads it/);
+  });
+
+  it("comes AFTER 'Questions are yours to answer', so it reads as the exception to it", () => {
+    const general = CHOOSE_SYSTEM.indexOf("Questions are yours to answer");
+    const exception = CHOOSE_SYSTEM.indexOf("own state is never yours to answer");
+    expect(general).toBeGreaterThanOrEqual(0);
+    expect(exception).toBeGreaterThan(general);
+  });
+
+  it("jobStatus's description covers approval questions and says never to answer them in words", () => {
+    expect(jobStatusTool.description).toMatch(/waiting for their approval or confirmation/);
+    expect(jobStatusTool.description).toMatch(/never answer one of these in words/);
   });
 });

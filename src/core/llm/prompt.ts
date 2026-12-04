@@ -116,6 +116,17 @@ export const CHOOSE_SYSTEM = [
   "what you can actually see or know; if the screenshot does not show it, say so briefly.",
   "Replying in text DOES nothing: never say or imply that you did, sent, opened, created, typed",
   "or changed anything. Anything that acts must be a tool call.",
+  // M36 fix. On gpt-5-mini, after the rule above, "is there anything I need to approve" was
+  // answered in words 3 of 3 (tests/eval/jobStatus.eval.test.ts) — a guess about records only a
+  // tool can read, shown as if it were the answer. With this rule: 65 of 69, the misses being
+  // replies that read "approve" / "my OK" as about the CLIPBOARD (standup notes saying a draft
+  // "needs a second pair of eyes"). A second sentence saying copied text is not the app's record
+  // was tried and REVERTED: 60 of 69, "approve" fell to 0/3 and "what do you remember about my
+  // agents" moved from recall to jobStatus 3/3 (M28: a rule competes with its neighbours).
+  "A question about this application's own state is never yours to answer: you cannot see it.",
+  "That means the user's background jobs or agents, anything waiting for their approval or",
+  "needing them, and what the application remembers. Call the tool that reads it, when it is",
+  "on the menu.",
   "When the user asks WHERE something is on their screen, or which button or menu to use, call",
   "pointAt (with what to tell them) instead of describing the location in words.",
   "If no tool fits and the request is not a question you can answer: when you have something",

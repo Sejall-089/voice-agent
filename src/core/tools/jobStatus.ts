@@ -22,7 +22,9 @@ export const jobStatusTool: Tool = {
     "Report on the user's own background jobs in THIS app — the instructions they gave earlier " +
     "that are still running, waiting for their approval, finished or failed. Use it when the " +
     "user ASKS about that work: 'are my agents done yet?', 'what's running?', 'is anything " +
-    "waiting on me?', 'did that finish?', 'how are my jobs doing?'. It only reports. Do NOT " +
+    "waiting on me?', 'did that finish?', 'how are my jobs doing?'. A question about what is " +
+    "waiting for their approval or confirmation in this app is about that work too. It is the " +
+    "only way to know: never answer one of these in words. It only reports. Do NOT " +
     "use it when the user wants to tell someone else something about agents or jobs ('tell " +
     "the team the agents are done' is a message to send), or wants new work started ('start " +
     "an agent to…'), or is asking about anything outside this app.",

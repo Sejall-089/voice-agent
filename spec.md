@@ -7417,7 +7417,35 @@ Post-v0:
           Since M36 a no-tool reply is shown as an answer, so that question about the app's
           own state would be answered in the model's words instead of from `jobStatus`. Model
           or M36 prompt ("answer questions yourself"): not separated, since that needs a gpt-5
-          run or the pre-M36 prompt. The eval does not record the reply text. **Open.**
+          run or the pre-M36 prompt.
+      - **Fix, asked for by Sejal (2026-12-04): reduced, not closed.**
+        - **What changed.** `CHOOSE_SYSTEM` now says, after "Questions are yours to answer",
+          that a question about the application's own state is never the model's to answer:
+          its jobs, anything waiting for approval or needing the user, and what it remembers.
+          It must call the tool that reads that state. `jobStatus`'s description adds approval
+          questions and "never answer one of these in words". `tests/prompt.test.ts` pins both
+          (3 tests); removing the rule failed 2.
+        - **The eval now records what the model said** when it answers in words, and gains two
+          held-out phrasings plus one control. That is 23 phrasings, 69 calls, run with
+          `REAL_MODEL_MAX_CALLS=69 REAL_MODEL_ABOVE_CAP=1`.
+        - **Result: 65 of 69**, against 58 of 60 before.
+          - "do any of my jobs need me": 3/3, was 1/3.
+          - "is there anything I need to approve": 2/3, was 0/3.
+          - Held out, "are any of my tasks stuck waiting for me": 3/3.
+          - Held out, "has anything asked for my OK": **0/3**.
+          - Controls: 27/27, including "how do I approve a pull request on GitHub", still
+            answered in words.
+        - **Why the rest miss.** The recorded replies show the model reading "approve" and "my
+          OK" as being about the **clipboard**: the fixed standup notes say a draft "needs a
+          second pair of eyes before Friday". It answered from those notes ("Nothing explicitly
+          asks for your OK…").
+        - **A second sentence was tried and reverted.** It said that copied text mentioning an
+          approval is not the app's record. That run scored 60 of 69: "approve" fell to 0/3, and
+          the control "what do you remember about my agents" moved from `recall` to `jobStatus`
+          3/3.
+        - **Still open**: a question about approvals with request-like text on the clipboard can
+          be answered from the clipboard. The answer is the model's words about visible text,
+          not a claim about the app's jobs, but it is not the jobs answer.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
