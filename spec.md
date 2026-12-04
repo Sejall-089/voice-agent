@@ -7674,7 +7674,9 @@ Post-v0:
           - **Out of scope:** an earlier turn's *result* can contain clipboard text, for example
             a rewrite's output, and previous turns still go along. Withholding those would break
             follow-ups. If it is seen live, it is its own finding.
-          - **Live:** H5c is owed to Sejal.
+          - **Live:** H5c ticked from Sejal's run on `7403531`. The terminal showed
+            `clipboard: withheld`; the answer said it could not see the screen and quoted
+            nothing copied; "rewrite this more formally" still rewrote the clipboard.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

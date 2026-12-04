@@ -227,7 +227,11 @@ scripted runs passed.
     the clipboard**. The model cannot quote what it never had. Measured on the real model: "what's
     on my screen" 6/6, "what am I looking at right now?" 3/3, with no clipboard words in any
     answer. See spec §9 M36.
-  - [ ] **H5c. Screen off, the clipboard not quoted.** Restart the app first (the fix is in a new
+  - [x] **H5c. Screen off, the clipboard not quoted.** *Ticked 2026-12-05 from Sejal's run on
+    `7403531` (app restarted). The terminal showed `clipboard: withheld (screen question, screen
+    off); screen: off`. The answer was "I can't see your screen — screen access is turned off …",
+    with nothing from the clipboard. "rewrite this more formally" then rewrote it (`clipboard:
+    281 chars`), and the setting was turned back on.* Restart the app first (the fix is in a new
     build).
     1. Turn **Let it see my screen when I ask** off (Settings, Privacy).
     2. Copy some text, then ask **"what's on my screen"**.
