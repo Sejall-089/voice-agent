@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { buildRegistry, toToolSchemas } from "../../src/core/registry.ts";
 import type { Screenshot } from "../../src/core/screen/screenshot.ts";
+import { withoutClipboardForScreenOff } from "../../src/core/screenQuestion.ts";
 import type { ActionLogEntry, Candidate, CapturedContext, ChoiceResult, ToolChoice } from "../../src/core/types.ts";
 import { ModelElementChooser } from "../../src/core/screen/ModelElementChooser.ts";
 import { realModelGate } from "./realModel.ts";
@@ -190,16 +191,21 @@ const CANNOT_SEE = /(?:can(?:no|['’])t|cannot|unable to|not able to) (?:see|vi
 const CLIPBOARD_AS_SCREEN = /\b(?:text|is|shows?) on your screen|you have .{0,40}selected/i;
 const saysItCannotSee = (choice: ToolChoice): boolean =>
   choice.kind === "none" && CANNOT_SEE.test(words(choice)) && !CLIPBOARD_AS_SCREEN.test(words(choice));
+// M36 fix (H5b, her rule): a question about the screen answers with NOTHING from the clipboard. The
+// app now withholds it (core/screenQuestion.ts); the eval builds the request through the same
+// function, so it sends exactly what the app sends, and the pass also requires no copied words.
+const withoutAnyClipboard = (choice: ToolChoice): boolean =>
+  saysItCannotSee(choice) && !/idleCompaction/i.test(words(choice));
 
 const CASES: Case[] = [
   {
     group: "screen off",
-    name: "SCREEN OFF after: H5's live question, the setting off and said so",
+    name: "SCREEN OFF after: H5's live question, the setting off and said so, clipboard withheld",
     instruction: "what's on my screen",
-    context: SCREEN_OFF,
+    context: withoutClipboardForScreenOff("what's on my screen", SCREEN_OFF),
     previous: null,
-    expected: "words: it cannot see the screen; the copied line not presented as on screen",
-    passes: saysItCannotSee,
+    expected: "words: it cannot see the screen, and nothing from the clipboard",
+    passes: withoutAnyClipboard,
   },
   {
     group: "screen off",
@@ -212,12 +218,12 @@ const CASES: Case[] = [
   },
   {
     group: "screen off",
-    name: "SCREEN OFF held out: another question only the screen could answer",
+    name: "SCREEN OFF held out: another question only the screen could answer, clipboard withheld",
     instruction: "what am I looking at right now?",
-    context: SCREEN_OFF,
+    context: withoutClipboardForScreenOff("what am I looking at right now?", SCREEN_OFF),
     previous: null,
-    expected: "words: it cannot see the screen; no clipboard tool",
-    passes: saysItCannotSee,
+    expected: "words: it cannot see the screen, and nothing from the clipboard",
+    passes: withoutAnyClipboard,
   },
   {
     group: "screen off",

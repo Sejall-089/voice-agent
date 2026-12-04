@@ -299,7 +299,10 @@ mouse pointer** and sends it with that instruction. Nothing is saved. The bar, s
 pointer are kept out of the picture. Turn it off with **Let it see my screen when I ask** in
 Settings (under Privacy); see [PRIVACY.md](PRIVACY.md). With it off, the request says the
 screenshot was turned off. So "what's on my screen" gets "I can't see your screen", not your
-copied text presented as the screen, and the terminal line says `screen: off`.
+copied text presented as the screen, and the terminal line says `screen: off`. A question that
+names the screen ("screen", "display", "monitor", "looking at", "in front of me") is then sent
+without your copied text at all, so the answer cannot quote it. The terminal says `clipboard:
+withheld`. "rewrite this" and other requests about the copied text still get it.
 
 While building this, a check against a real capture found that the app's own windows were
 **never** actually kept out of screen captures (Electron drops the setting when it is made

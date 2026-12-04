@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SCREEN_OFF_LINE, SCREENSHOT_LINE, renderRequest } from "../src/core/llm/prompt.ts";
 import { captureContext } from "../src/core/planner.ts";
 import type { Screenshot } from "../src/core/screen/screenshot.ts";
+import { asksAboutTheScreen, withoutClipboardForScreenOff } from "../src/core/screenQuestion.ts";
 import type { CapturedContext } from "../src/core/types.ts";
 
 // M36 fix (Sejal's live H5, 2026-12-05). With "Let it see my screen when I ask" off, "what's on
@@ -83,5 +84,53 @@ describe("captureContext and the screen setting", () => {
     });
     expect(captured.context.selectedText).toBeNull();
     expect(captured.context.screenOff).toBe(true);
+  });
+});
+
+// M36 fix (Sejal's H5b, 2026-12-05). With the screen off, "what's on my screen" was answered
+// "I can't see your screen … Your clipboard contains: "H7. A send is unchanged…"". Her rule: a
+// question about the screen must not answer with the clipboard. A prompt cannot promise that,
+// so the clipboard is not SENT with such a request: the model cannot quote what it never had.
+describe("a question about the screen, with the screen off, goes without the clipboard", () => {
+  it.each([
+    "what's on my screen",
+    "What am I looking at right now?",
+    "describe my screen",
+    "what's on the display",
+    "what is on my monitor",
+    "what's in front of me",
+  ])("about the screen: %s", (instruction) => {
+    expect(asksAboutTheScreen(instruction)).toBe(true);
+  });
+
+  it.each([
+    "rewrite this more formally",
+    "summarize this",
+    "what does this say",
+    "take a screenshot",
+    "what's the capital of France?",
+  ])("not about the screen: %s", (instruction) => {
+    expect(asksAboutTheScreen(instruction)).toBe(false);
+  });
+
+  const H7 = "H7. A send is unchanged. Ask 'send hello to #social on Slack'.";
+  const off: CapturedContext = { selectedText: H7, activeApp: null, activeWindowTitle: null, screenOff: true };
+
+  it("all three hold: the clipboard is withheld, and nothing else changes", () => {
+    const sent = withoutClipboardForScreenOff("what's on my screen", off);
+    expect(sent.selectedText).toBeNull();
+    expect(sent.screenOff).toBe(true);
+    expect(sent).toEqual({ ...off, selectedText: null });
+    // The captured context itself is not changed.
+    expect(off.selectedText).toBe(H7);
+  });
+
+  it.each([
+    ["the screen setting on (no flag)", "what's on my screen", { ...off, screenOff: undefined }],
+    ["nothing copied", "what's on my screen", { ...off, selectedText: null }],
+    ["not about the screen", "rewrite this more formally", off],
+    ["'this' is still the clipboard", "what does this say", off],
+  ] as const)("otherwise the very same context: %s", (_name, instruction, context) => {
+    expect(withoutClipboardForScreenOff(instruction, context)).toBe(context);
   });
 });

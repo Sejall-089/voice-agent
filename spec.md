@@ -7628,7 +7628,53 @@ Post-v0:
           - **Still weak:** "what am I looking at right now?" scored 1/3; two answers described
             the copied line as "that line". The fix helps the asked question more than its
             rewordings.
-          - **Live:** H5b is owed to Sejal.
+          - **Live:** H5b ticked from Sejal's run on `494fef8`. It said it could not see the
+            screen, but it then read the clipboard out ("Your clipboard contains: …"). That is
+            the next finding.
+        - **New finding, and fixed: with the screen off, a question about the screen still
+          quoted the clipboard (H5b).** Sejal's rule: *when I ask what's on my screen, the answer
+          must not contain what's in the clipboard.* The model reads the clipboard out whenever
+          it has it, so a prompt could not promise this. The clipboard is now **not sent** with
+          such a request.
+          - **The rule** (`withoutClipboardForScreenOff`, `core/screenQuestion.ts`). It is
+            applied once, in `Planner.run`, so the model, `prepare`, every handler and the gates
+            all see the same context. It needs all three:
+            - the setting is off (`screenOff`; a failed capture does not count);
+            - there is clipboard text;
+            - the instruction names the screen itself (`asksAboutTheScreen`): "screen",
+              "display" or "monitor" as whole words ("screenshot" is not), "looking at", or "in
+              front of me".
+          - **Unchanged:** "rewrite this", "summarize this" and "what does this say" still get
+            the clipboard (with no picture, "this" is the clipboard, M19). With the setting on,
+            nothing changes. The copied text on the computer is never touched.
+          - **The record:** the planning record gets `clipboardChars: 0` and
+            `clipboardWithheld: true`. The console says `clipboard: withheld (screen question,
+            screen off)`.
+          - **A side effect, pinned by a test:** the next request cannot be flagged "clipboard
+            unchanged" against a withheld one, because the clipboard was not sent.
+          - **Tests:** in `screenOff.test.ts`, the screen words (6 that count, 5 that do not)
+            and the rule, which returns the same object when it does not apply. In
+            `clipboardUnchanged.test.ts`, four through the real `Planner.run`: the model, the
+            tool's `prepare` and the handler all get no clipboard, and "rewrite this" still
+            does. In `screenPrivacy.test.ts`, the console line.
+          - **Mutation pass, all caught:**
+            - the `screenOff` check removed (2 tests failed);
+            - no word boundary, so "screenshot" counts (1);
+            - withheld from the model only, so tools still get it (1);
+            - every question withheld with the screen off (6);
+            - a fresh object returned when nothing applies (4);
+            - the planning record left unmarked (2).
+          - **The paid eval** (gpt-5-mini, about $0.006). The request is built through
+            `withoutClipboardForScreenOff`, so it is what the app sends. Pass: says it cannot
+            see the screen, no clipboard words, no tool.
+            - "what's on my screen": **6/6**;
+            - "what am I looking at right now?": **3/3** (1/3 before, with the clipboard sent).
+            - The controls are not re-run: the rule does not fire for them, and a test pins
+              that.
+          - **Out of scope:** an earlier turn's *result* can contain clipboard text, for example
+            a rewrite's output, and previous turns still go along. Withholding those would break
+            follow-ups. If it is seen live, it is its own finding.
+          - **Live:** H5c is owed to Sejal.
         - **The limit that remains:** when nothing is waiting, an approval question with
           request-like text on the clipboard can still be answered from the clipboard. It then
           contradicts nothing the app holds, and the pill shows nothing waiting.

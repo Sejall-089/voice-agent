@@ -78,6 +78,31 @@ describe("the screenshot reaches the model and nothing else", () => {
     expect(lines.some((line) => line.includes("screen: none]"))).toBe(false);
   });
 
+  // M36 fix (H5c): a question about the screen, the setting off: the clipboard is withheld and the
+  // console says so; an explicit "rewrite this" in the same state still sends it.
+  it("with the setting off, a screen question's console line says the clipboard was withheld", async () => {
+    const w = jobWorld({
+      script: {
+        "what's on my screen": { kind: "none", text: "I can't see your screen." },
+        "rewrite this more formally": { kind: "none", text: "Done." },
+      },
+      tools: [],
+      withScreen: true,
+      shell: { clipboard: "copied text", seeScreen: () => false },
+    });
+    const lines = captureConsole();
+
+    await w.run("what's on my screen", "spoken");
+    await settle();
+    await w.run("rewrite this more formally", "spoken");
+    await settle();
+
+    expect(w.llm.contexts[0]?.selectedText).toBeNull();
+    expect(lines.some((line) => line.includes("clipboard: withheld (screen question, screen off)"))).toBe(true);
+    expect(w.llm.contexts[1]?.selectedText).toBe("copied text");
+    expect(lines.some((line) => line.includes("clipboard: 11 chars"))).toBe(true);
+  });
+
   it("with the setting on but no picture taken: 'none', and the model is not told it is off", async () => {
     const w = jobWorld({
       script: { "what's this error?": { kind: "none", text: "It says access is denied." } },

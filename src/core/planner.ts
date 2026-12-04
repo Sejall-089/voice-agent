@@ -24,6 +24,7 @@ import {
   isScreenQuestionRefusal,
   rewritesForAScreenQuestion,
   SCREEN_QUESTION_NOT_REWRITE,
+  withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
@@ -266,7 +267,12 @@ export class Planner {
   // once — every caller before M23.
   async run(instruction: string, captured?: Captured): Promise<PlannerOutcome> {
     // 1. Capture context (see `captureContext`), unless the caller already did.
-    const { context, planning } = captured ?? (await captureContext(this.shell, this.gmail));
+    const { context: taken, planning: told } = captured ?? (await captureContext(this.shell, this.gmail));
+    // M36 fix (Sejal's H5b). With the screen off, a question about the screen goes without the
+    // clipboard — to the model AND to every tool (core/screenQuestion.ts). The record says so.
+    const context = withoutClipboardForScreenOff(instruction, taken);
+    const planning =
+      context === taken ? told : { ...told, clipboardChars: 0, clipboardWithheld: true as const };
     return { ...(await this.decide(instruction, context)), planning };
   }
 

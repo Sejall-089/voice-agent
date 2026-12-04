@@ -1119,5 +1119,9 @@ export interface PlannerOutcome {
     // M36 fix (H5). Present only when the screen setting was off: the console then says
     // "screen: off" rather than "none", which also covers a capture that failed.
     screenOff?: true;
+    // M36 fix (H5c). Present only when the clipboard was withheld from this request: a question
+    // about the screen with the screen setting off (core/screenQuestion.ts). `clipboardChars` is
+    // then 0, and the console says so.
+    clipboardWithheld?: true;
   };
 }

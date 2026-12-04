@@ -253,7 +253,10 @@ describe("the planner sets it only when the clipboard is exactly what the previo
   it("keeps the rest of the context: a screen-off request flagged unchanged is still screen-off", async () => {
     const h = harness([READ, ANSWER]);
     await h.run("where do i change the font", SETTING, { screenOff: true });
-    await h.run("what's on my screen", SETTING, { screenOff: true });
+    // Not a question about the screen: that one goes without the clipboard (below), so there would
+    // be nothing to flag. Re-justified when that rule came in.
+    await h.run("what does that setting do", SETTING, { screenOff: true });
+    expect(h.llm.contexts[1]?.selectedText).toBe(SETTING);
     expect(flagged(h.llm.contexts[1])).toBe(true);
     expect(h.llm.contexts[1]?.screenOff).toBe(true);
   });
@@ -266,5 +269,48 @@ describe("the planner sets it only when the clipboard is exactly what the previo
     expect(h.llm.contexts).toHaveLength(3);
     expect(flagged(h.llm.contexts[1])).toBe(true);
     expect(flagged(h.llm.contexts[2])).toBe(true);
+  });
+});
+
+// M36 fix (Sejal's H5b). With the screen off, a question about the screen goes without the
+// clipboard (core/screenQuestion.ts), applied once in Planner.run so the model, `prepare` and the
+// handler all see the same thing.
+describe("a screen question with the screen off: the clipboard is withheld everywhere", () => {
+  const H7 = "H7. A send is unchanged. Ask 'send hello to #social on Slack'.";
+  type Planning = { planning?: { clipboardChars: number; clipboardWithheld?: true } };
+
+  it("the model, prepare and the handler get no clipboard; the planning record says so", async () => {
+    const h = harness([READ]);
+    const outcome = (await h.run("what's on my screen", H7, { screenOff: true })) as Planning;
+    expect(h.llm.contexts[0]?.selectedText).toBeNull();
+    expect(h.llm.contexts[0]?.screenOff).toBe(true);
+    expect(seen.prepare[0]?.selectedText).toBeNull();
+    expect(seen.handler[0]?.selectedText).toBeNull();
+    expect(outcome.planning?.clipboardWithheld).toBe(true);
+    expect(outcome.planning?.clipboardChars).toBe(0);
+  });
+
+  it("'rewrite this' in the same state still gets the clipboard, and nothing is marked", async () => {
+    const h = harness([READ]);
+    const outcome = (await h.run("rewrite this more formally", H7, { screenOff: true })) as Planning;
+    expect(h.llm.contexts[0]?.selectedText).toBe(H7);
+    expect(seen.handler[0]?.selectedText).toBe(H7);
+    expect(outcome.planning?.clipboardWithheld).toBeUndefined();
+    expect(outcome.planning?.clipboardChars).toBe(H7.length);
+  });
+
+  it("with the screen on, the same question keeps the clipboard", async () => {
+    const h = harness([READ]);
+    await h.run("what's on my screen", H7);
+    expect(h.llm.contexts[0]?.selectedText).toBe(H7);
+  });
+
+  it("the request after a withheld one is not flagged unchanged: the clipboard was not sent", async () => {
+    const h = harness([READ, READ]);
+    await h.run("what's on my screen", H7, { screenOff: true });
+    await h.run("rewrite this more formally", H7, { screenOff: true });
+    expect(h.llm.previous[1]).not.toBeNull();
+    expect(h.llm.contexts[1]?.selectedText).toBe(H7);
+    expect(flagged(h.llm.contexts[1])).toBe(false);
   });
 });
