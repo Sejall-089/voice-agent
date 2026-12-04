@@ -88,9 +88,42 @@ picture went with the instruction, or `screen: none` when it did not.
 **2026-12-04, a scripted attempt by Claude, stopped before H1.** It drove the desktop with
 simulated keys (SendKeys), which go to whatever window has focus. Notepad opened behind the window
 in front, and the setup text went into that window instead. Nothing was asked of the app, no box
-is ticked, and this way of running the checks is not to be used again: they need a person at the
-keyboard. One finding before it stopped: the startup line still said "no screenshot is taken".
+is ticked. One finding before it stopped: the startup line still said "no screenshot is taken".
 It now prints a separate `[main] screen ON/off` line.
+
+**2026-12-04, a second scripted run by Claude, asked for by Sejal, with a guard.** Before every
+key, the script checked which process owned the foreground window and stopped, sending nothing,
+if it was not the expected one (it stopped once, correctly). The real app (`npm run dev`,
+gpt-5-mini), the real hotkey, typed questions, results read from the `[main]` lines. **No box is
+ticked**: nothing was heard, and the arrow cannot be seen in a capture (the overlay is excluded,
+as it should be). What the machine saw:
+
+| Check | Result |
+|---|---|
+| H1 error dialog (Notepad, "You don't have permission to save in this location") | **answered** correctly, `screen: 77 KB`, no tool |
+| H4 follow-up "and how do I fix it?" | **answered** from the previous turn; a long bulleted list, as the eval showed |
+| H3 "where do I change the font?" (Windows 11 Notepad) | **wrong explanation**: `say` was "Click the Format menu…"; this Notepad has no Format menu (font is in Settings). The chooser found nothing and the fixed sentence said so, so no wrong pointer |
+| H3b "where are the settings?" | **pointed** at "More options"; `say` hedged "the gear icon or the three-dot menu" |
+| H2 "what does this chart say?" (Edge, a bar chart), clipboard holding 106 chars | **ran `rewrite` on the clipboard** and replaced it with the rewrite. Restored from Windows clipboard history |
+| H2 again, clipboard empty | **answered** from the chart (title, the rise, the week-9 note; "from near zero" is wrong) |
+| H8 "what's 15 percent of 240?" | **answered** "36" |
+| H6 (partial) | with the bar in front and focused (window 480,24–1440,984 on 1920x1080), a full-screen GDI capture does not show it. A screen-sharing app was not tried |
+| H5, H7 | not run: the Settings toggle and a Slack dialog are left to a person |
+
+**Findings, for M36 to fix before ticking:**
+1. **`say` is written before the controls are read**, so it describes what the model expects
+   rather than what is there (a Format menu that this Notepad does not have). The eval missed
+   it because its fixture draws the older Notepad, with a Format menu: an eval that does not see
+   what the app sees (CLAUDE.md, M19).
+2. **"this" plus a non-empty clipboard can pick a clipboard tool over the screen.** "What does
+   this chart say?" became `rewrite`, which is `reversible`, unnarrated, and overwrites the
+   clipboard (the M28 shape). "What's this error?" with the same clipboard was answered, so it
+   depends on the phrase. One trial each: measure it in the eval with a clipboard fixture.
+3. **Follow-up answers are long** (confirmed live).
+
+Also note: the screenshots sent during H1 and H4 included the Save-as dialog's Desktop file list,
+so file names on the Desktop went to the model. That is the feature working as disclosed, and a
+reason to remember that a dialog can show more than the question is about.
 
 Write what you saw under each check, especially anything that was answered when it should have
 pointed, pointed at the wrong thing, or described something not on screen.

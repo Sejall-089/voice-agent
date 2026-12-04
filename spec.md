@@ -7315,6 +7315,18 @@ Post-v0:
       share. The eval settled the "prose instead of `pointAt`" risk on the fixture (5/5 pointed);
       what it cannot say is whether UI Automation then finds the Format menu in a real Notepad.
 
+      **Scripted run on the real app (2026-12-04, guarded keys, no ticks; results in the
+      checklist).** Answered: the error dialog, the follow-up, a plain fact, the chart with an
+      empty clipboard. Pointed: "where are the settings?". Three findings to fix before the
+      checklist is ticked:
+      1. **`say` is written before the controls are read.** In Windows 11 Notepad it said "Click
+         the Format menu" (there is none); the chooser then found nothing and said so. The eval's
+         fixture draws the older Notepad, so it could not see this.
+      2. **"What does this chart say?" with text on the clipboard ran `rewrite`** and replaced the
+         clipboard (M28's shape); with the clipboard empty it was answered. "What's this error?"
+         with the same clipboard was answered. One trial each.
+      3. **Follow-up answers are long**, as the eval showed.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's
