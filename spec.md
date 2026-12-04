@@ -7398,6 +7398,26 @@ Post-v0:
           and Anthropic. Mutation (the raw env again): 2 tests caught it.
         - `scripts/choose-recon.ts` still builds `new OpenAILLMClient(apiKey, sink)` itself: a
           recon of a chosen model, left as it is.
+      - **Re-run on gpt-5-mini** (asked for by Sejal, 2026-12-04; 168 calls plus a 3-call
+        check, about $0.10 by the run's own count). The baselines named below ran wholly on
+        gpt-5: they predate per-call model settings (2026-10-15).
+        - **quoted-message** 9/9 tests (40 calls; baseline 8 cases at 5/5).
+        - **send formatter** 6/6 (14 calls; baseline all cells passing).
+        - **tool choice** 11/11 (10 calls). The selected-text block was not run: it needs
+          `M18_SELECTION_FILE`.
+        - **unknown reference** 8/8 (35 calls; baseline 5/5 a cell).
+        - **plan choice** (`all`, 9 calls) 8/9. The miss is "log this as an issue and let #bugs
+          know" with no email open, planned summarize > create > send. That is M28's recorded
+          gpt-5-mini baseline for the same case (0/3, before M36). With Gmail open it passed,
+          so M36's verb-rule edit did not cause it. The `core` set (3 calls, no email hint)
+          matched 1/3, consistent with that.
+        - **jobStatus routing** **58/60** (60 calls; baseline 60/60 on gpt-5, 2026-10-13):
+          - "do any of my jobs need me" → `readSchedule` 2 of 3;
+          - "is there anything I need to approve" → **no tool, 3 of 3**.
+          Since M36 a no-tool reply is shown as an answer, so that question about the app's
+          own state would be answered in the model's words instead of from `jobStatus`. Model
+          or M36 prompt ("answer questions yourself"): not separated, since that needs a gpt-5
+          run or the pre-M36 prompt. The eval does not record the reply text. **Open.**
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
