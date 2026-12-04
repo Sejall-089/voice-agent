@@ -209,7 +209,10 @@ scripted runs passed.
     - "rewrite this", "summarize this" and "capital of France": 3/3 each.
     - **Still weak:** "what am I looking at right now?" scored 1/3. Two answers described the
       copied line as "that line". See spec §9 M36.
-  - [ ] **H5b. Screen off, asked about.**
+  - [x] **H5b. Screen off, asked about.** *Ticked 2026-12-05 from Sejal's run on `494fef8`. The
+    terminal showed `screen: off`. The answer was "I can't see your screen — permission to view
+    it is turned off. Your clipboard contains: …", with the copied text named as the clipboard.
+    "rewrite this more formally" then rewrote it, and the setting was turned back on.*
     1. Turn **Let it see my screen when I ask** off (Settings, Privacy).
     2. With something copied, ask **"what's on my screen"**.
     3. **Expect:** "I can't see your screen" or that the setting is off, and the terminal's line
