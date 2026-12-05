@@ -274,6 +274,18 @@ interface ServerEvent {
 }
 
 // An event as it may be written down: audio replaced by its length, nothing else touched.
+// For fixtures: every string longer than 4000 characters (a base64 image or audio echoed back)
+// replaced by its length, and anything shaped like a key masked. Structure kept.
+function scrubDeep(value: unknown): ServerEvent {
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return v.length > 4000 ? `<${v.length} chars>` : v.replace(/sk-[A-Za-z0-9_*-]+/g, "sk-***");
+    if (Array.isArray(v)) return v.map(walk);
+    if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  return walk(value) as ServerEvent;
+}
+
 function scrub(event: ServerEvent): ServerEvent {
   const copy: ServerEvent = { ...event };
   if (typeof copy["delta"] === "string" && copy.type.includes("audio") && !copy.type.includes("transcript")) {
@@ -350,6 +362,25 @@ class Session {
 const isError = (e: ServerEvent): boolean => e.type === "error";
 
 function sessionUpdate(model: string): Record<string, unknown> {
+  // OOB (M37b's design): the session carries transcription settings ONLY. No instructions, no
+  // tools, nothing of the user's; each decision is an out-of-band response that brings its own.
+  if (MODE === "oob") {
+    return {
+      type: "session.update",
+      session: {
+        type: "realtime",
+        model,
+        output_modalities: ["text"],
+        audio: {
+          input: {
+            format: { type: "audio/pcm", rate: 24000 },
+            turn_detection: null,
+            transcription: { model: "gpt-4o-mini-transcribe", language: "en" },
+          },
+        },
+      },
+    };
+  }
   return {
     type: "session.update",
     session: {
@@ -398,11 +429,16 @@ interface RealtimeTrial {
   enterToHeldAudioMs?: number | null;
   // Text mode: the speech endpoint's time to its first audio bytes.
   ttsFirstByteMs?: number | null;
+  // OOB mode: Enter to response.done, when the app could start speaking an answer.
+  enterToDoneMs?: number;
 }
 
 // --mode audio (default): the response speaks. --mode text: the response writes, and an answer is
 // spoken by the speech endpoint (gpt-4o-mini-tts), streamed.
-const MODE: "audio" | "text" = arg("mode") === "text" ? "text" : "audio";
+// --mode oob: M37b's shape. The session only transcribes; the decision is an out-of-band
+// response (`conversation: "none"`) carrying its own instructions, tools and input (the request
+// text and the screenshot), with text output. The audio item is not in the model's input.
+const MODE: "audio" | "text" | "oob" = arg("mode") === "text" ? "text" : arg("mode") === "oob" ? "oob" : "audio";
 
 // The speech endpoint, streamed: the time to its first audio bytes. Its cost is estimated at
 // $0.015 a minute of speech (gpt-4o-mini-tts), at ~15 characters a second.
@@ -456,15 +492,31 @@ async function realtimeTrial(model: string, c: Case, trial: number, pcm: Int16Ar
     // The app's own request, with the transcript as the instruction, and the screenshot.
     const content: Record<string, unknown>[] = [{ type: "input_text", text: renderRequest(record.transcript, c.context, null) }];
     if (c.context.screen) content.push({ type: "input_image", image_url: `data:${c.context.screen.mime};base64,${c.context.screen.base64}` });
-    session.send({ type: "conversation.item.create", item: { type: "message", role: "user", content } });
     const asked = performance.now();
-    session.send({ type: "response.create", response: { output_modalities: [MODE] } });
+    if (MODE === "oob") {
+      session.send({
+        type: "response.create",
+        response: {
+          conversation: "none",
+          output_modalities: ["text"],
+          instructions: CHOOSE_SYSTEM,
+          tools: ALL_TOOLS.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: t.inputSchema })),
+          tool_choice: "auto",
+          input: [{ type: "message", role: "user", content }],
+        },
+      });
+    } else {
+      session.send({ type: "conversation.item.create", item: { type: "message", role: "user", content } });
+      session.send({ type: "response.create", response: { output_modalities: [MODE] } });
+    }
 
     let firstAudio: number | null = null;
     let written = "";
     let audioBytes = 0;
     let spoken = "";
     const timeline: { ms: number; type: string; item?: string }[] = [];
+    // Every response event, scrubbed, for M37b's fake (written with --save-fixtures, oob only).
+    const stream: ServerEvent[] = [];
     let lastType = "";
     const done = await new Promise<ServerEvent>((resolve) => {
       const timer = setTimeout(() => resolve({ type: "recon.timeout" }), 60_000);
@@ -476,6 +528,7 @@ async function realtimeTrial(model: string, c: Case, trial: number, pcm: Int16Ar
           timeline.push({ ms: Math.round(performance.now() - asked), type: event.type, ...(item === undefined ? {} : { item }) });
         }
         lastType = event.type;
+        stream.push(scrubDeep(event));
         if (event.type === "response.output_audio.delta") {
           if (firstAudio === null) firstAudio = performance.now();
           audioBytes += Math.floor((String(event["delta"]).length * 3) / 4);
@@ -501,6 +554,18 @@ async function realtimeTrial(model: string, c: Case, trial: number, pcm: Int16Ar
     record.costUsd = costOf(model, response.usage);
     spentUsd += record.costUsd;
     record.timeline = timeline;
+    if (MODE === "oob") {
+      record.spoken = written;
+      record.verdict = judge(c, record.calls, written);
+      record.enterToDoneMs = Math.round(performance.now() - enter);
+      if (flag("save-fixtures") && trial === 1) {
+        const dir = new URL("../tests/fixtures/realtime/", import.meta.url);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(new URL(`oob-${c.key}.json`, dir), `${JSON.stringify({ transcript: heard, events: stream }, null, 2)}
+`);
+      }
+      return record;
+    }
     if (MODE === "text") {
       // TEXT MODE: the decision and the words come back as text; an answer is then spoken by
       // OpenAI's speech endpoint, streamed. The first audio is that stream's first bytes.
@@ -732,6 +797,7 @@ async function main(): Promise<void> {
       answerEnterToHeldAudioMedianMs: median(answers.map((r) => r.enterToHeldAudioMs ?? NaN)),
       ttsFirstByteMedianMs: median(answers.map((r) => r.ttsFirstByteMs ?? NaN)),
       responseDoneMedianMs: median(rows.map((r) => r.responseDoneMs ?? NaN)),
+      answerEnterToDoneMedianMs: median(answers.map((r) => r.enterToDoneMs ?? NaN)),
       perCase: Object.fromEntries(RUN_CASES.map((c) => [c.key, rows.filter((r) => r.case === c.key).map((r) => r.verdict)])),
     };
   }

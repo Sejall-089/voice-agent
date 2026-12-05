@@ -1,0 +1,263 @@
+{
+  "transcript": {
+    "type": "conversation.item.input_audio_transcription.completed",
+    "event_id": "event_ErbHNhINRaTHT90SyANsA",
+    "item_id": "item_ErbHNzcUwf7wCaxgqXWy2",
+    "content_index": 0,
+    "transcript": "What's the capital of France?",
+    "usage": {
+      "type": "tokens",
+      "total_tokens": 28,
+      "input_tokens": 20,
+      "input_token_details": {
+        "text_tokens": 1,
+        "audio_tokens": 19
+      },
+      "output_tokens": 8
+    }
+  },
+  "events": [
+    {
+      "type": "response.created",
+      "event_id": "event_ErbHOSjAIk3jY9OFWiQLC",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbHO5hn66RAfq1uQWY9d",
+        "status": "in_progress",
+        "status_details": null,
+        "output": [],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": null,
+        "metadata": null
+      }
+    },
+    {
+      "type": "response.output_item.added",
+      "event_id": "event_ErbHOp3ni9IwrQYzZWPYv",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbHOb46S9L7iUPS8amXA",
+        "type": "message",
+        "status": "in_progress",
+        "role": "assistant",
+        "content": [],
+        "phase": "final_answer"
+      }
+    },
+    {
+      "type": "response.content_part.added",
+      "event_id": "event_ErbHOe4F6tgeQqXA4hkv2",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": ""
+      }
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHOXcP16iHK2wWA4R0o",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "The",
+      "obfuscation": "YULVaXX0b5drs"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHOVkjr0muBOJcdWrL9",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " capital",
+      "obfuscation": "oUe0AXLN"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHOwlf1cCSRg93nqFps",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " of",
+      "obfuscation": "paFhYruS5VX2A"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHOJAixpCyXkvY12D4c",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " France",
+      "obfuscation": "uyEJJdJa4"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHODkVVB8necY3avRjG",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " is",
+      "obfuscation": "vECYNydMfVmNq"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHOilcHakRy3Ru7VAKK",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " Paris",
+      "obfuscation": "u1uHIgbpWq"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHO1J26JCvcp7rAbwWy",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ".",
+      "obfuscation": "6EEEzzwNCdPCiv7"
+    },
+    {
+      "type": "response.output_text.done",
+      "event_id": "event_ErbHOkWuVSBWVFGaLYIiV",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "text": "The capital of France is Paris."
+    },
+    {
+      "type": "response.content_part.done",
+      "event_id": "event_ErbHOsbQAcr2ZLk61XPjf",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "item_id": "item_ErbHOb46S9L7iUPS8amXA",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": "The capital of France is Paris."
+      }
+    },
+    {
+      "type": "conversation.item.done",
+      "event_id": "event_ErbHOM4Dm3Zb7sqpDmY22",
+      "previous_item_id": null,
+      "item": {
+        "id": "item_ErbHOb46S9L7iUPS8amXA",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "The capital of France is Paris."
+          }
+        ],
+        "phase": "final_answer"
+      }
+    },
+    {
+      "type": "response.output_item.done",
+      "event_id": "event_ErbHOdWqhg6YMnzNAY0jN",
+      "response_id": "resp_ErbHO5hn66RAfq1uQWY9d",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbHOb46S9L7iUPS8amXA",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "The capital of France is Paris."
+          }
+        ],
+        "phase": "final_answer"
+      }
+    },
+    {
+      "type": "response.done",
+      "event_id": "event_ErbHOH0b5nysklxNCAE5I",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbHO5hn66RAfq1uQWY9d",
+        "status": "completed",
+        "status_details": null,
+        "output": [
+          {
+            "id": "item_ErbHOb46S9L7iUPS8amXA",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "The capital of France is Paris."
+              }
+            ],
+            "phase": "final_answer"
+          }
+        ],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": {
+          "total_tokens": 5709,
+          "input_tokens": 5684,
+          "output_tokens": 25,
+          "input_token_details": {
+            "text_tokens": 5684,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "cached_tokens": 0,
+            "cached_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            }
+          },
+          "output_token_details": {
+            "text_tokens": 25,
+            "audio_tokens": 0,
+            "reasoning_tokens": 14
+          }
+        },
+        "metadata": null
+      }
+    }
+  ]
+}

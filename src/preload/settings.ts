@@ -31,6 +31,10 @@ const settings = {
   setScreen(on: boolean): Promise<{ seeScreen: boolean } | null> {
     return ipcRenderer.invoke("settings:set-screen", on);
   },
+  // M37b. Applies at the next hotkey press — no Save, no restart.
+  setVoiceMode(mode: "realtime" | "local"): Promise<{ mode: "realtime" | "local" } | null> {
+    return ipcRenderer.invoke("settings:set-voice-mode", mode);
+  },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).
   test(section: TestSection, typed: Record<string, string>): Promise<TestReply> {

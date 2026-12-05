@@ -38,6 +38,7 @@ function fakeApi() {
     onVoiceCancel: on("voiceCancel"),
     onVoiceState: on("voiceState"),
     onThinking: on("thinking"),
+    onCaption: on("caption"),
     onSpeak: on("speak"),
     onStopSpeaking: on("stopSpeaking"),
     onChime: on("chime"),
@@ -329,5 +330,34 @@ describe("the key hint (B7b)", () => {
   ])("is gone while the bar shows %s", (_label, show) => {
     act(() => show());
     expect(hint()).toBeNull();
+  });
+});
+
+describe("the caption (M37b)", () => {
+  const caption = (): string | null => host.querySelector(".command-caption")?.textContent ?? null;
+
+  it("shows the sentence being spoken, follows it, and goes when the voice stops", () => {
+    bridge.fire("echo", "The capital of France is Paris. It sits on the Seine.");
+    expect(caption()).toBeNull();
+
+    bridge.fire("caption", "The capital of France is Paris.");
+    expect(caption()).toBe("The capital of France is Paris.");
+    bridge.fire("caption", "It sits on the Seine.");
+    expect(caption()).toBe("It sits on the Seine.");
+
+    bridge.fire("caption", null);
+    expect(caption()).toBeNull();
+    // The result stays: the caption is extra, never a replacement.
+    expect(host.querySelector(".command-echo")?.textContent).toContain("Paris");
+  });
+
+  it("is cleared when the bar opens again or is reset, even if the stop never arrived", () => {
+    bridge.fire("caption", "Still talking.");
+    bridge.fire("show");
+    expect(caption()).toBeNull();
+
+    bridge.fire("caption", "Still talking.");
+    bridge.fire("reset");
+    expect(caption()).toBeNull();
   });
 });

@@ -14,6 +14,8 @@ export function CommandBar(): JSX.Element {
   const [echo, setEcho] = useState<string | null>(null);
   const [voice, setVoice] = useState<VoiceState>("idle");
   const [heard, setHeard] = useState<string | null>(null);
+  // M37b. The sentence the voice is saying now; null when it is not speaking.
+  const [caption, setCaption] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
   // Narration for a `caution` action (M10): "Reading the open email and drafting a reply…".
   // Separate from `echo` because it is what is ABOUT to happen, not the result.
@@ -53,6 +55,7 @@ export function CommandBar(): JSX.Element {
       setText("");
       setEcho(null);
       setHeard(null);
+      setCaption(null);
       setThinking(false);
       setStatus(null);
       setQuestion(null);
@@ -96,12 +99,14 @@ export function CommandBar(): JSX.Element {
       setText("");
       setEcho(null);
       setHeard(null);
+      setCaption(null);
       setThinking(false);
       setStatus(null);
       setQuestion(null);
     });
 
     const offThinking = window.api.onThinking((on) => setThinking(on));
+    const offCaption = window.api.onCaption((value) => setCaption(value));
 
     // --- Voice (M7). Main owns the state machine; the renderer just runs the microphone. ---
 
@@ -161,6 +166,7 @@ export function CommandBar(): JSX.Element {
       offEcho();
       offReset();
       offThinking();
+      offCaption();
       offStatus();
       offVoiceStart();
       offVoiceStop();
@@ -298,6 +304,12 @@ export function CommandBar(): JSX.Element {
       )}
 
       {heard !== null && <div className="voice-heard">heard: “{heard}”</div>}
+      {/* M37b. What the voice is saying, sentence by sentence, only while it is saying it. */}
+      {caption !== null && (
+        <div className="command-caption" aria-live="polite">
+          {caption}
+        </div>
+      )}
       {/* The result. Plain text, except that the issue links this app itself hands back are
           drawn as links — see ResultText for which, and for what a click does. */}
       {echo !== null && (

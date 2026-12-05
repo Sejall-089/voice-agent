@@ -1,3 +1,4 @@
+import { splitForSpeech } from "../../core/speech.ts";
 import { formatSpeechTiming } from "../../core/timing.ts";
 import type { SubmitMark } from "../../core/timing.ts";
 import type { SpeechSynthesizer } from "../../core/types.ts";
@@ -72,13 +73,29 @@ export interface SpeechSessionOptions {
   // that Enter to the sound starting (core/timing.ts). Both absent: nothing is reported.
   submitted?: SubmitMark;
   onTiming?: (line: string) => void;
+  // M37b. The sentence being heard, as it starts to play, and null once the voice stops (the
+  // queue ran dry, or a barge-in). main.ts sends it to the bar as a caption.
+  onSpeaking?: (text: string | null) => void;
 }
+
+// One `speak()` call: its sentences, played in order as one unit (M37b).
+interface Utterance {
+  parts: string[];
+  at: number;
+  playedAt: number;
+}
+
+// A synthesis that never rejects, so one started ahead of its turn cannot surface as an
+// unhandled rejection if the turn never comes (a barge-in, a failure before it).
+type Synthesis = { wav: Uint8Array; ms: number } | { error: unknown };
 
 export class SpeechSession {
   // Each utterance remembers WHEN it was queued, and how much playing had happened by then, so
   // its age can leave out the time it spent behind a clip that was still playing. One that has
   // been overtaken by events can be dropped instead of spoken. See DEFAULT_STALE_AFTER_MS above.
-  private readonly queue: { text: string; at: number; playedAt: number }[] = [];
+  private readonly queue: Utterance[] = [];
+  // Whether a caption is up, so "the voice stopped" is reported once and only after a start.
+  private captioned = false;
   private draining: Promise<void> | null = null;
   // Total time spent inside shell.play() so far, and when the clip playing now started (null
   // when nothing is playing). Together they say how much of any interval was spent playing.
@@ -100,6 +117,7 @@ export class SpeechSession {
   private readonly onFailure: (message: string) => void;
   private readonly submitted: SubmitMark | undefined;
   private readonly onTiming: ((line: string) => void) | undefined;
+  private readonly onSpeaking: ((text: string | null) => void) | undefined;
 
   constructor(
     private readonly shell: SpeechShell,
@@ -114,6 +132,7 @@ export class SpeechSession {
       ((message) => console.error(`[SpeechSession] ${message}`));
     this.submitted = options.submitted;
     this.onTiming = options.onTiming;
+    this.onSpeaking = options.onSpeaking;
   }
 
   // Is anything queued or being said right now? The shell asks, so it can avoid hiding the bar
@@ -124,10 +143,15 @@ export class SpeechSession {
 
   // Queue one utterance. Deliberately `void`, not `Promise<void>` — see property 1 above. A
   // caller that awaited this would reintroduce exactly the blocking it exists to avoid.
+  //
+  // M37b: one clip per sentence (core/speech.ts `splitForSpeech`), so the first sentence can be
+  // heard while the rest are still being made. The sentences stay one utterance: one entry in the
+  // queue, aged and dropped as a whole.
   speak(text: string): void {
-    if (text.trim().length === 0) return; // the engine exits non-zero on empty input
+    const parts = splitForSpeech(text);
+    if (parts.length === 0) return; // the engine exits non-zero on empty input
 
-    this.queue.push({ text, at: this.now(), playedAt: this.playedSoFar() });
+    this.queue.push({ parts, at: this.now(), playedAt: this.playedSoFar() });
     while (this.queue.length > this.maxQueued) this.queue.shift();
 
     if (this.draining === null) {
@@ -143,6 +167,7 @@ export class SpeechSession {
     this.generation += 1;
     this.queue.length = 0;
     this.shell.stopPlayback();
+    this.caption(null);
   }
 
   // Test seam: wait for the queue to empty. Production never needs this — nothing is allowed to
@@ -154,7 +179,6 @@ export class SpeechSession {
 
   private async drain(): Promise<void> {
     while (this.queue.length > 0) {
-      const mine = this.generation;
       const queued = this.queue.shift();
       if (queued === undefined) break;
 
@@ -162,34 +186,54 @@ export class SpeechSession {
       // already moved on, which is worse than saying nothing. Time behind a playing clip is
       // not waiting (M24).
       if (this.ageOf(queued) > this.staleAfterMs) continue;
-      const text = queued.text;
+      await this.say(queued.parts);
+    }
+    this.caption(null);
+  }
 
-      let wav: Uint8Array;
-      const synthStarted = this.now();
-      try {
-        wav = await this.synthesizer.synthesize(text);
-      } catch (error) {
-        // One bad utterance must not wedge everything behind it. This is M12's lesson from the
-        // other side: there, a short SendInput return had to become a loud error rather than a
-        // silent partial write; here, a failure has to be loud AND survivable, because the next
-        // thing in the queue may be a confirm question.
-        this.report(messageOf(error));
-        continue;
-      }
+  // One utterance's sentences, in order. Each sentence's synthesis is started as the one before
+  // it starts to PLAY (M37b), so the engine works while the person listens: the gap between
+  // sentences is whatever synthesis outlasts playback, not all of it.
+  private async say(parts: string[]): Promise<void> {
+    const mine = this.generation;
+    let timed = false;
+    let next: Promise<Synthesis> | null = this.synthesize(parts[0]!);
+
+    for (let i = 0; i < parts.length && next !== null; i += 1) {
+      const result = await next;
+      next = null;
 
       // Interrupted while the engine was working. Playing this now would be the app answering a
       // question the user has already moved on from — the audio equivalent of a stale write.
-      if (mine !== this.generation) continue;
+      // The rest of the utterance goes with it.
+      if (mine !== this.generation) return;
+
+      const following = parts[i + 1];
+      if ("error" in result) {
+        // One bad sentence must not wedge everything behind it. This is M12's lesson from the
+        // other side: there, a short SendInput return had to become a loud error rather than a
+        // silent partial write; here, a failure has to be loud AND survivable, because the next
+        // thing in the queue may be a confirm question.
+        this.report(messageOf(result.error));
+        if (following !== undefined) next = this.synthesize(following);
+        continue;
+      }
+
+      // The next sentence is made while this one plays.
+      if (following !== undefined) next = this.synthesize(following);
 
       this.reportedFailure = false;
       this.playingSince = this.now();
-      // M37a. Reported as it starts to play — the moment the person hears it — and only for an
-      // utterance that does play: one cut off above never uses up the Enter mark.
-      this.onTiming?.(
-        formatSpeechTiming(this.playingSince - synthStarted, this.submitted?.take(this.playingSince) ?? null),
-      );
+      // M37a. Reported as it starts to play — the moment the person hears it — once per
+      // utterance, for its first sentence that plays: one cut off above never uses up the Enter
+      // mark.
+      if (!timed) {
+        timed = true;
+        this.onTiming?.(formatSpeechTiming(result.ms, this.submitted?.take(this.playingSince) ?? null));
+      }
+      this.caption(parts[i]!);
       try {
-        await this.shell.play(wav);
+        await this.shell.play(result.wav);
       } catch (error) {
         // The contract says play() resolves rather than rejects, but a shell is real code and
         // this loop is the one thing that must not die.
@@ -199,6 +243,20 @@ export class SpeechSession {
         this.playingSince = null;
       }
     }
+  }
+
+  private synthesize(text: string): Promise<Synthesis> {
+    const started = this.now();
+    return this.synthesizer.synthesize(text).then(
+      (wav) => ({ wav, ms: this.now() - started }),
+      (error: unknown) => ({ error }),
+    );
+  }
+
+  private caption(text: string | null): void {
+    if (text === null && !this.captioned) return;
+    this.captioned = text !== null;
+    this.onSpeaking?.(text);
   }
 
   private playedSoFar(): number {

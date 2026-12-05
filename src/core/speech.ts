@@ -382,6 +382,40 @@ function cut(text: string, max: number): [string, string] {
   return [window.trim(), text.slice(max).trim()];
 }
 
+// M37b. What the speech queue says as one clip each: the sentences of an already-cleaned line,
+// so the first sentence can play while the next is still being synthesized, and the bar can
+// caption the one being heard.
+//
+// A split falls after `.`, `?` or `!` followed by whitespace, and at a line break. A piece shorter
+// than MIN_SPOKEN_PIECE is joined to the one after it (to the one before, at the end): "Mr." or
+// "e.g." is not a sentence, and a clip that short is all start-up and no speech. A piece with no
+// letter or digit is dropped, because the engine cannot say it (Piper exits 1 on "...").
+export const MIN_SPOKEN_PIECE = 12;
+
+export function splitForSpeech(text: string): string[] {
+  const raw = text
+    .split(/\r?\n|(?<=[.!?])\s+/)
+    .map((piece) => piece.replace(/\s+/g, " ").trim())
+    .filter((piece) => /[\p{L}\p{N}]/u.test(piece));
+
+  const pieces: string[] = [];
+  let carry = "";
+  for (const piece of raw) {
+    const joined = carry.length > 0 ? `${carry} ${piece}` : piece;
+    if (joined.length < MIN_SPOKEN_PIECE) {
+      carry = joined;
+      continue;
+    }
+    pieces.push(joined);
+    carry = "";
+  }
+  if (carry.length > 0) {
+    if (pieces.length > 0) pieces[pieces.length - 1] = `${pieces[pieces.length - 1]} ${carry}`;
+    else pieces.push(carry);
+  }
+  return pieces;
+}
+
 function isPresent(value: string | null): value is string {
   return value !== null && value.length > 0;
 }

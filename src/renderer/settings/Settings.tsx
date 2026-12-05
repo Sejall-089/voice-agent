@@ -15,7 +15,8 @@ import {
 // The first-run disclosure (approved by Sejal 2026-11-19; the screen added at M36, 2026-12-04).
 export const DISCLOSURE =
   "Each request sends your instruction and the window title to OpenAI, and — unless you turn " +
-  "them off below — your clipboard's text and a picture of the screen you're on.";
+  "them off below — your clipboard's text, a picture of the screen you're on, and the recording " +
+  "of what you say.";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "done"; reply: SaveReply };
 
@@ -144,6 +145,11 @@ export function Settings(): JSX.Element {
   const onScreen = async (on: boolean): Promise<void> => {
     const reply = await window.settings.setScreen(on);
     if (reply !== null) setPayload({ ...payload, seeScreen: reply.seeScreen });
+  };
+
+  const onVoiceMode = async (mode: "realtime" | "local"): Promise<void> => {
+    const reply = await window.settings.setVoiceMode(mode);
+    if (reply !== null) setPayload({ ...payload, voiceMode: { ...payload.voiceMode, mode: reply.mode } });
   };
 
   const onExport = async (): Promise<void> => {
@@ -296,6 +302,36 @@ export function Settings(): JSX.Element {
           with your question, so it can answer “what's this error?”. It is never saved. When it is
           off, no picture is taken.
         </p>
+        <fieldset className="choice" aria-label="How it hears you">
+          <legend>How it hears you</legend>
+          <label className="toggle">
+            <input
+              type="radio"
+              name="voice-mode"
+              checked={payload.voiceMode.mode === "realtime"}
+              onChange={() => void onVoiceMode("realtime")}
+            />
+            OpenAI Realtime — faster; your recording goes to OpenAI
+          </label>
+          <label className="toggle">
+            <input
+              type="radio"
+              name="voice-mode"
+              checked={payload.voiceMode.mode === "local"}
+              onChange={() => void onVoiceMode("local")}
+            />
+            On this computer (whisper) — slower; your recording stays on this PC
+          </label>
+        </fieldset>
+        <p className="intro">
+          Applies at the next press. Either way, replies are spoken on this PC, what you said goes to
+          OpenAI as text so it can be planned, and dictation (Ctrl+M) stays on this PC.
+        </p>
+        {payload.voiceMode.unavailable !== null && (
+          <p className="intro" role="status">
+            {payload.voiceMode.unavailable}
+          </p>
+        )}
       </section>
 
       <section className="section" aria-labelledby="h-data">

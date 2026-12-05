@@ -42,6 +42,8 @@ function harness(
     // What the recording turned into. Default: an instruction. "" is a press that heard nothing
     // (the bar dismissed, or silence).
     heard?: string;
+    // M37b. A Realtime slot that records what the handler does with presses.
+    realtime?: boolean;
   } = {},
 ) {
   const events: string[] = [];
@@ -49,6 +51,10 @@ function harness(
   let now = 1000;
   const marks: number[] = [];
   const timings: ({ heardMs?: number } | undefined)[] = [];
+  // M37b. Every press begun, whether it was closed, and the press each run was handed.
+  const presses: { id: number; closed: boolean }[] = [];
+  const handed: ({ id: number; closed: boolean } | null | undefined)[] = [];
+  let waiting: { id: number; closed: boolean; close(): void } | null = null;
   // Where in `events` each screen capture was started (its length at that moment).
   const screenBegins: number[] = [];
   let confirmPending = options.confirmPending ?? false;
@@ -119,11 +125,29 @@ function harness(
     voice: options.noVoice === true ? null : voice,
     speech,
     chain: { isRunning: () => chaining },
-    runInstruction: (instruction: string, _input, timing) => {
+    runInstruction: (instruction: string, _input, timing, press) => {
       events.push(`run:${instruction}`);
       timings.push(timing);
+      handed.push(press as { id: number; closed: boolean } | null | undefined);
       return Promise.resolve();
     },
+    ...(options.realtime === true
+      ? {
+          realtime: {
+            begin: () => {
+              events.push("realtime:begin");
+              const press = { id: presses.length + 1, closed: false, close: () => (press.closed = true) };
+              presses.push(press);
+              waiting = press;
+            },
+            take: () => {
+              const press = waiting;
+              waiting = null;
+              return press;
+            },
+          },
+        }
+      : {}),
     ...(options.finishTakesMs === undefined
       ? {}
       : { now: () => now, submitted: { set: (at: number) => marks.push(at) } }),
@@ -135,6 +159,8 @@ function harness(
     screenBegins,
     marks,
     timings,
+    presses,
+    handed,
     release: () => (confirmPending = false),
     finishChain: () => (chaining = false),
     answerAsk: () => (askPending = false),
@@ -1036,5 +1062,43 @@ describe("where the time goes (M37a)", () => {
 
     expect(marks).toEqual([]);
     expect(timings).toEqual([undefined]);
+  });
+});
+
+describe("the press's Realtime session (M37b)", () => {
+  it("is begun after every guard, before the bar opens, and handed to the spoken instruction open", async () => {
+    const { onHotkey, events, presses, handed } = harness({ realtime: true });
+
+    onHotkey();
+    await settle();
+
+    expect(events.indexOf("realtime:begin")).toBeGreaterThanOrEqual(0);
+    expect(events.indexOf("realtime:begin")).toBeLessThan(events.indexOf("showInput"));
+    expect(presses).toHaveLength(1);
+    expect(handed).toEqual([presses[0]]);
+    expect(presses[0]!.closed).toBe(false); // the instruction closes it when its run is done
+  });
+
+  it("a typed instruction gets the press too", async () => {
+    const { onHotkey, handed, presses } = harness({ realtime: true, typed: "summarize this" });
+    onHotkey();
+    await settle();
+    expect(handed).toEqual([presses[0]]);
+  });
+
+  it("a press that heard nothing (dismissed, silence) closes its session: nothing runs on it", async () => {
+    const { onHotkey, presses, handed } = harness({ realtime: true, heard: "" });
+    onHotkey();
+    await settle();
+    expect(presses[0]!.closed).toBe(true);
+    expect(handed).toEqual([null]);
+  });
+
+  it("an ignored press begins nothing", async () => {
+    const { onHotkey, events, presses } = harness({ realtime: true, confirmPending: true });
+    onHotkey();
+    await settle();
+    expect(presses).toEqual([]);
+    expect(events).not.toContain("realtime:begin");
   });
 });

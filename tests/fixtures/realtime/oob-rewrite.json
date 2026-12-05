@@ -1,0 +1,492 @@
+{
+  "transcript": {
+    "type": "conversation.item.input_audio_transcription.completed",
+    "event_id": "event_ErbHAzVGklJXttnsRc541",
+    "item_id": "item_ErbHA31QAQDmO8dGwLWlq",
+    "content_index": 0,
+    "transcript": "Rewrite this more formally.",
+    "usage": {
+      "type": "tokens",
+      "total_tokens": 27,
+      "input_tokens": 20,
+      "input_token_details": {
+        "text_tokens": 1,
+        "audio_tokens": 19
+      },
+      "output_tokens": 7
+    }
+  },
+  "events": [
+    {
+      "type": "response.created",
+      "event_id": "event_ErbHBvfeeQYetwONVEBKl",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbHBixpnpEDHWsEvKlhI",
+        "status": "in_progress",
+        "status_details": null,
+        "output": [],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": null,
+        "metadata": null
+      }
+    },
+    {
+      "type": "response.output_item.added",
+      "event_id": "event_ErbHBee0h6dhT0FsgumA9",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbHBnVCaSxAvRWm3tuI2",
+        "type": "message",
+        "status": "in_progress",
+        "role": "assistant",
+        "content": [],
+        "phase": "commentary"
+      }
+    },
+    {
+      "type": "response.content_part.added",
+      "event_id": "event_ErbHBAZxb70rNd5XWYKyn",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": ""
+      }
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBb1hCB5iBBGzEwZ2a",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "Got",
+      "obfuscation": "YGXWR0pDM0dhB"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHB5SOmpXoxalxEOcOe",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " it",
+      "obfuscation": "roxVPl3CkcdgR"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBMIhqPuY0aUFDFW8a",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " —",
+      "obfuscation": "76f2ysf7XIiwlE"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBO2BHI7YKILe58dBK",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " I",
+      "obfuscation": "dF6trg86top0Y4"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHB2yfXGDkzXV97yDKx",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "’ll",
+      "obfuscation": "8iMbMtEC2IwFs"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBJ0LsfNKUx5Q8TvRd",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " reshape",
+      "obfuscation": "laBqb3PZ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBR7V39OPkornSB6lC",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " your",
+      "obfuscation": "ybiZ1CSAsOx"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBi9BKvOvuSPnrijkg",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " message",
+      "obfuscation": "tvuGKP7v"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBN79YVBb8DakfWh5a",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " into",
+      "obfuscation": "jXuRPDB48hP"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBgtw4SAgB0cYS87JK",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " a",
+      "obfuscation": "ZCu1OXfFSnNj4C"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBMjT7e3iBmnF9Azz2",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " more",
+      "obfuscation": "NdbKOoyvZlK"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBohH1cRHkn3XFMsXk",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " formal",
+      "obfuscation": "lZ1q5yJRT"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBJEyyu5MEmRLHENLt",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " tone",
+      "obfuscation": "1pMSNxMoABc"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBCHTYdAKWY6qV98Y1",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " while",
+      "obfuscation": "sxfgHOqtY2"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHB1OOaJXrbdTYyyomx",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " keeping",
+      "obfuscation": "bxdVESjh"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBeNLuq77Ml8r3S5y4",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " the",
+      "obfuscation": "IQZGvJ3oLzeD"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHB8y546Iavfibz7B96",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " meaning",
+      "obfuscation": "ow3w2TPI"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHB2JjBLN8KcdsaIaQf",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " intact",
+      "obfuscation": "gWseeMrbC"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbHBBzslAVT9U1IioJbC",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ".",
+      "obfuscation": "IKDx2TkC9lL7sAs"
+    },
+    {
+      "type": "response.output_item.added",
+      "event_id": "event_ErbHCyD8cydZTebXqFujO",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "output_index": 1,
+      "item": {
+        "id": "item_ErbHCAyaTiX3GG90pwLnM",
+        "type": "function_call",
+        "status": "in_progress",
+        "name": "rewrite",
+        "call_id": "call_CNLhiuukeZaasZHb",
+        "arguments": ""
+      }
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHCxm0pJQ7Qi4iVQ4pM",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHCAyaTiX3GG90pwLnM",
+      "output_index": 1,
+      "call_id": "call_CNLhiuukeZaasZHb",
+      "delta": "{\"",
+      "obfuscation": "pxeTFNUVGyz51Q"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHCesdnX0Y4690tz3KQ",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHCAyaTiX3GG90pwLnM",
+      "output_index": 1,
+      "call_id": "call_CNLhiuukeZaasZHb",
+      "delta": "tone",
+      "obfuscation": "xHhvQ2FHPP1Q"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHCQwHTBbIpI9aAHAQm",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHCAyaTiX3GG90pwLnM",
+      "output_index": 1,
+      "call_id": "call_CNLhiuukeZaasZHb",
+      "delta": "\":\"",
+      "obfuscation": "hbeksAMYhYoCS"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHCdjJIREPJiRa6w5iM",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHCAyaTiX3GG90pwLnM",
+      "output_index": 1,
+      "call_id": "call_CNLhiuukeZaasZHb",
+      "delta": "formal",
+      "obfuscation": "4XlPAGasux"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHC3NYfi4S36AY8LuRM",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHCAyaTiX3GG90pwLnM",
+      "output_index": 1,
+      "call_id": "call_CNLhiuukeZaasZHb",
+      "delta": "\"}",
+      "obfuscation": "q0NvkCatJtBWdA"
+    },
+    {
+      "type": "response.output_text.done",
+      "event_id": "event_ErbHCpuuSreMu3nmYFmmn",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "text": "Got it — I’ll reshape your message into a more formal tone while keeping the meaning intact."
+    },
+    {
+      "type": "response.content_part.done",
+      "event_id": "event_ErbHCUL7YlZ8xg0TAvffg",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": "Got it — I’ll reshape your message into a more formal tone while keeping the meaning intact."
+      }
+    },
+    {
+      "type": "conversation.item.done",
+      "event_id": "event_ErbHCOZdUUbDqJREmQOX3",
+      "previous_item_id": null,
+      "item": {
+        "id": "item_ErbHBnVCaSxAvRWm3tuI2",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "Got it — I’ll reshape your message into a more formal tone while keeping the meaning intact."
+          }
+        ],
+        "phase": "commentary"
+      }
+    },
+    {
+      "type": "response.output_item.done",
+      "event_id": "event_ErbHC7PmEGI8Nyn9NnMJn",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbHBnVCaSxAvRWm3tuI2",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "Got it — I’ll reshape your message into a more formal tone while keeping the meaning intact."
+          }
+        ],
+        "phase": "commentary"
+      }
+    },
+    {
+      "type": "response.function_call_arguments.done",
+      "event_id": "event_ErbHC11K8BqzJmgEnxEqz",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "item_id": "item_ErbHCAyaTiX3GG90pwLnM",
+      "output_index": 1,
+      "call_id": "call_CNLhiuukeZaasZHb",
+      "name": "rewrite",
+      "arguments": "{\"tone\":\"formal\"}"
+    },
+    {
+      "type": "conversation.item.done",
+      "event_id": "event_ErbHCmnPMG2NhGbg5SHKs",
+      "previous_item_id": "item_ErbHBnVCaSxAvRWm3tuI2",
+      "item": {
+        "id": "item_ErbHCAyaTiX3GG90pwLnM",
+        "type": "function_call",
+        "status": "completed",
+        "name": "rewrite",
+        "call_id": "call_CNLhiuukeZaasZHb",
+        "arguments": "{\"tone\":\"formal\"}"
+      }
+    },
+    {
+      "type": "response.output_item.done",
+      "event_id": "event_ErbHCY6c1aWFLiJqxF0L6",
+      "response_id": "resp_ErbHBixpnpEDHWsEvKlhI",
+      "output_index": 1,
+      "item": {
+        "id": "item_ErbHCAyaTiX3GG90pwLnM",
+        "type": "function_call",
+        "status": "completed",
+        "name": "rewrite",
+        "call_id": "call_CNLhiuukeZaasZHb",
+        "arguments": "{\"tone\":\"formal\"}"
+      }
+    },
+    {
+      "type": "response.done",
+      "event_id": "event_ErbHCUXe85nSOIXpK1iDr",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbHBixpnpEDHWsEvKlhI",
+        "status": "completed",
+        "status_details": null,
+        "output": [
+          {
+            "id": "item_ErbHBnVCaSxAvRWm3tuI2",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Got it — I’ll reshape your message into a more formal tone while keeping the meaning intact."
+              }
+            ],
+            "phase": "commentary"
+          },
+          {
+            "id": "item_ErbHCAyaTiX3GG90pwLnM",
+            "type": "function_call",
+            "status": "completed",
+            "name": "rewrite",
+            "call_id": "call_CNLhiuukeZaasZHb",
+            "arguments": "{\"tone\":\"formal\"}"
+          }
+        ],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": {
+          "total_tokens": 6164,
+          "input_tokens": 6095,
+          "output_tokens": 69,
+          "input_token_details": {
+            "text_tokens": 5772,
+            "audio_tokens": 0,
+            "image_tokens": 323,
+            "cached_tokens": 5248,
+            "cached_tokens_details": {
+              "text_tokens": 5248,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            }
+          },
+          "output_token_details": {
+            "text_tokens": 69,
+            "audio_tokens": 0,
+            "reasoning_tokens": 25
+          }
+        },
+        "metadata": null
+      }
+    }
+  ]
+}

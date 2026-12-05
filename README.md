@@ -172,8 +172,8 @@ full design.
 ## Voice output (M14)
 
 The app says its narration, confirms, and results out loud instead of only showing them. Local
-synthesis (Piper), no API key, for the same reason voice *input* is local — and **off is a real
-state**: with `PIPER_EXE_PATH` unset it simply stays quiet, the `elaborate` tool is never
+synthesis (Piper), no API key — even when OpenAI Realtime hears you (M37b), the reply is spoken
+by Piper on this PC — and **off is a real state**: with `PIPER_EXE_PATH` unset it simply stays quiet, the `elaborate` tool is never
 offered, and nothing else changes.
 
 The decision worth knowing about is that there are **two representations, not one**. The
@@ -684,8 +684,10 @@ a person: `spec.md` §9, M23.
 4. It installs for you only, with no administrator rights, into
    `%LOCALAPPDATA%\Programs\Voice Agent`. The app opens Settings on first start and asks for
    your OpenAI key.
-5. **Voice is optional.** In Settings → **Voice**, press **Download voice files (about 240
-   MB)**.
+5. **Voice is optional.** With your OpenAI key alone, the bar already hears you: by default a
+   spoken instruction goes to **OpenAI Realtime** (Settings → Privacy → *How it hears you*; see
+   [PRIVACY.md](PRIVACY.md)). To hear replies, to dictate, or to keep your voice on this PC, in
+   Settings → **Voice**, press **Download voice files (about 240 MB)**.
    - What it fetches: whisper.cpp 1.9.2 and its `base.en` model, Piper 1.2.0 and the ljspeech
      voice, from GitHub and Hugging Face.
    - Each file is checked against a pinned SHA-256 before anything is unpacked or run.
@@ -837,7 +839,8 @@ failed only after you pressed Send.
 | `SLACK_BOT_TOKEN` | Optional (M22). A Slack **bot token**, written with quotes: `SLACK_BOT_TOKEN="xoxb-…"`. When set, messages go to **the channel you name** (bot mode) and the webhook below is ignored. See "Setting up Slack" below. A **secret**: never logged, never in an error. |
 | `SLACK_WEBHOOK_URL` | Task 5 (`sendMessage`) in **webhook mode** — when `SLACK_BOT_TOKEN` is not set |
 | `SLACK_WEBHOOK_CHANNEL` | Optional. The channel that webhook was created for, written **with quotes**: `SLACK_WEBHOOK_CHANNEL="#social"`. Unquoted, a value starting with `#` is read by `.env` as a comment and becomes empty; the app logs a warning at startup when the variable is present but blank. A Slack app webhook posts to that one channel **whatever channel you name**, so this is only a label: with it the confirm and result say "Send to #social via your Slack webhook?", without it "Send via your Slack webhook?". The channel you asked for is shown as a note, never as the destination. |
-| `WHISPER_EXE_PATH` · `WHISPER_MODEL_PATH` · `WHISPER_LANGUAGE` | Voice **and** dictation (M12). Optional — leave them blank and neither the bar's microphone nor the dictation hotkey ever activate; typed commands work exactly as before. |
+| `LLM_REALTIME_MODEL` | Optional (M37b). The OpenAI Realtime model that hears and plans a spoken instruction when Settings → Privacy → *How it hears you* is **OpenAI Realtime** (the default). Needs `LLM_PROVIDER=openai` and `OPENAI_API_KEY`. Blank: `gpt-realtime-2.1-mini`; the other choice is `gpt-realtime-2`. Anything else stops the app at startup. The console prints `voice: …` saying which is in use. |
+| `WHISPER_EXE_PATH` · `WHISPER_MODEL_PATH` · `WHISPER_LANGUAGE` | Voice on this computer **and** dictation (M12). Optional. Used when *How it hears you* is **On this computer**, when OpenAI Realtime can't be reached, and always for dictation. Leave them blank and dictation never activates, and the bar's microphone works only through OpenAI Realtime; typed commands work exactly as before. |
 | `HOTKEY` | Optional. Pins the instruction-bar combo instead of letting the app pick the first free one. |
 | `DICTATE_HOTKEY` | Optional. Pins the **dictation** combo (M12) — separate from `HOTKEY` above. Needs `WHISPER_*` set too, or there's no transcriber to dictate with. |
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GOOGLE_REFRESH_TOKEN` | Tasks 12-14 (M13). All three, or the calendar tools aren't offered at all. The refresh token comes from `npm run calendar:connect` — it's a **secret**, and the app never logs it or puts it in an error. |
@@ -1056,7 +1059,11 @@ other people's calendars; reads all-day events but won't write one.
 
 ### Setting up voice (optional)
 
-Transcription is **local** — audio never leaves the machine and there's no STT API key.
+**By default a spoken instruction is heard by OpenAI Realtime** (M37b), which needs only
+`OPENAI_API_KEY` and sends the recording to OpenAI. The setup below is for transcription **on
+this PC** (whisper.cpp): audio never leaves the machine and there's no STT API key. It is used
+when Settings → Privacy → *How it hears you* is **On this computer**, as the fallback when
+Realtime can't be reached, and always for dictation.
 
 **The installed app downloads everything itself** (Settings → Voice, above). The paths below
 are for running from source. A `.env` value still wins over the downloaded pack, which fills
@@ -1291,9 +1298,22 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
-**M37a (measuring realtime voice) is done (5 Dec 2026); M37b waits on Sejal's go / no-go.**
-Today's pipeline takes **5.8 s** from Enter to first sound (median). Nearly 4.2 s of that is
-the planning call, and 1.5 s is whisper.
+**M37b (realtime voice, captions) is built (5 Dec 2026) and waits for a person's live pass**
+(`docs/M37-live-checklist.md`). By default a spoken instruction is now heard by **OpenAI
+Realtime**: the recording is sent at Enter, transcribed, and the same connection decides what to
+do, in text. Every gate and confirm is unchanged, and the words the model writes beside a tool
+call ("Got it, sending…") are dropped. Piper speaks the reply one sentence at a time, and the bar
+shows the sentence being said. Settings → Privacy → *How it hears you* switches back to whisper
+on this PC; dictation is always local.
+- Measured through the app's own code (12 trials, 12 right): **first audio about 2.4 s after
+  Enter**, against 5.8 s before.
+- M36's screen-talk eval through Realtime: **39 of 39**; 20 of the 39 responses carried the
+  announcing words beside a call, all dropped.
+- **4332 tests green across 184 files, 125 skipped.** See `spec.md` §9 (M37).
+
+**M37a (measuring realtime voice) was done on 5 Dec 2026.** The pipeline before M37b took
+**5.8 s** from Enter to first sound (median). Nearly 4.2 s of that was the planning call, and
+1.5 s was whisper.
 
 OpenAI Realtime (`gpt-realtime-2.1-mini`) is fast and right:
 - it chose the right action 17 times in 18;

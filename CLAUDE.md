@@ -11,9 +11,9 @@ truth for scope, stack, and decisions.
   checklist `docs/M35-release-checklist.md`). **M36, screen talk, closed 2026-12-05** with
   named gaps (`docs/M36-live-checklist.md`: 7 of 13 ticked, six run by script only): the first
   slice of the HeyClicky direction. **M37 (realtime voice, captions) is in progress**: M37a
-  (measure) is done; **M37b (build) waits for Sejal's go / no-go** on the measured options
-  (spec.md §9 M37: the realtime model speaks before it calls a tool, so streamed audio is not
-  safe as is). Then M38 (a top-centre island, chat history). M34's seven open findings stay queued behind that: memory
+  (measure) is done; **M37b is built (2026-12-05) and waits for Sejal's live pass**
+  (`docs/M37-live-checklist.md`): OpenAI Realtime hears and plans in text, Piper speaks sentence
+  by sentence, the bar captions it. Then M38 (a top-centre island, chat history). M34's seven open findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do
@@ -27,8 +27,9 @@ truth for scope, stack, and decisions.
   scaffold it "just in case". **A new connector or
   surface is not out of scope, but ask before adding one** (spec.md §2: it is a cost
   question). Voice, DOM-based Gmail/Notion, pointing, fixed chains of up to three tools,
-  MCP connectors, screenshots sent with an instruction and plain-text answers (M36) are all
-  built — do not stop for those.
+  MCP connectors, screenshots sent with an instruction and plain-text answers (M36), and the
+  recording sent to OpenAI Realtime with "How it hears you" on Realtime (M37b) are all built —
+  do not stop for those.
 - **MockShell first.** Build and test the core against `MockShell` before wiring the
   real `WindowsShell`. `/core` must never import `electron`.
 
@@ -45,6 +46,9 @@ truth for scope, stack, and decisions.
 - Since M36 a screenshot goes to the model with each instruction while "Let it see my screen"
   is on. It is never persisted or logged (a byte count at most), and a coordinate never comes
   from a model.
+- Since M37b, with Realtime chosen, the recording goes to OpenAI at Enter, and never before it.
+  Text the Realtime model writes beside a tool call is never shown or spoken, and an error event's
+  message is never logged (a wrong key's quotes the key): a code at most.
 
 ## Testing discipline (learned the expensive way, M10-M14)
 

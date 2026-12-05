@@ -14,10 +14,13 @@ import {
   seeScreen,
   setIncludeClipboard,
   setSeeScreen,
+  setVoiceMode,
   settingsView,
+  voiceMode,
   type SecretBox,
 } from "../../core/secrets.ts";
 import type { SettingsStore } from "../../core/settings.ts";
+import { realtimeAvailability } from "../../core/llm/realtime/availability.ts";
 import {
   featureStatus,
   validateChanges,
@@ -180,6 +183,7 @@ export function createSettingsIpc(
       canRestart: deps.canRestart,
       includeClipboard: includeClipboard(deps.store),
       seeScreen: seeScreen(deps.store),
+      voiceMode: { mode: voiceMode(deps.store), unavailable: realtimeUnavailable(config) },
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -277,6 +281,14 @@ export function createSettingsIpc(
       setSeeScreen(deps.store, on);
       deps.log(`[settings] screenshot with each instruction: ${on ? "on" : "off"}`);
       return { seeScreen: seeScreen(deps.store) };
+    }),
+
+    // M37b. Same shape again, read at the next hotkey press. Only the two known values are taken.
+    "settings:set-voice-mode": guarded("set-voice-mode", async (mode) => {
+      if (mode !== "realtime" && mode !== "local") return null;
+      setVoiceMode(deps.store, mode);
+      deps.log(`[settings] voice: ${mode === "realtime" ? "OpenAI Realtime" : "on this computer"}`);
+      return { mode: voiceMode(deps.store) };
     }),
 
     "settings:test": guarded("test", async (section, typed) => {
@@ -393,4 +405,15 @@ export const DEV_SERVER_RESTART = "Running under the dev server: stop npm run de
 // First run: the app cannot plan without an OpenAI key (the only required setting).
 export function firstRun(config: Config): boolean {
   return (config["LLM_PROVIDER"] ?? "openai") === "openai" && !present(config["OPENAI_API_KEY"]);
+}
+
+// M37b. Why Realtime cannot be the voice with these settings, or null when it can. A sentence for
+// the Settings window: never the key, and an unknown model is named, not thrown.
+function realtimeUnavailable(config: Config): string | null {
+  try {
+    const availability = realtimeAvailability(config);
+    return availability.available ? null : `${availability.reason}, so every press is heard on this computer.`;
+  } catch (error) {
+    return error instanceof Error ? error.message : "OpenAI Realtime is not set up.";
+  }
 }

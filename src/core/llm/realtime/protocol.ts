@@ -1,0 +1,108 @@
+import type { Screenshot } from "../../screen/screenshot.ts";
+import type { ActionLogEntry, CapturedContext, ToolSchema } from "../../types.ts";
+import { planToolFor } from "../plan.ts";
+import { CHOOSE_SYSTEM, renderRequest } from "../prompt.ts";
+
+// OpenAI Realtime, as this app uses it (M37b). Shapes only: what is sent, what comes back. The
+// socket lives in main (src/main/realtime/RealtimeConnection.ts); core is handed a transport.
+//
+// HOW THE APP USES IT, settled by M37a's measurements (spec.md §9 M37):
+//   - The session only TRANSCRIBES. `session.update` carries the audio format and the
+//     transcription model — no instructions, no tools, nothing of the user's — and it is sent at
+//     the hotkey, before anything is said.
+//   - Each decision is an OUT-OF-BAND response (`conversation: "none"`) that brings its own
+//     instructions, tools and input: the app's own request text (`renderRequest`) and the
+//     screenshot. So the model decides on exactly what gpt-5-mini is shown — the transcript as
+//     text, never the audio — and a retry starts clean.
+//   - Output is TEXT. The realtime model speaks BEFORE it calls a tool ("Got it—sending that…");
+//     with text out, that preamble is a message beside the call, and it is dropped
+//     (parseResponse.ts). Answers are spoken by the computer's own Piper.
+
+export const TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
+export const REALTIME_SAMPLE_RATE = 24_000;
+// The planning model's output allowance. A tool call or a plan is a few hundred tokens; the
+// realtime models reason briefly (14–58 tokens in M37a's fixtures).
+export const PLAN_MAX_OUTPUT_TOKENS = 4096;
+// One append event carries at most this many samples (10 s of audio, ~640 KB as base64), so a
+// 90-second recording is never one oversized message.
+export const APPEND_CHUNK_SAMPLES = REALTIME_SAMPLE_RATE * 10;
+
+export interface RealtimeEvent {
+  type: string;
+  [key: string]: unknown;
+}
+
+// The socket, as core sees it. `open` resolves once the connection is up; a wrong key still
+// OPENS (recon, M37a) and fails afterwards with an `error` event and a close.
+export interface RealtimeTransport {
+  send(event: Record<string, unknown>): void;
+  onEvent(listener: (event: RealtimeEvent) => void): void;
+  onClose(listener: (info: { code: number; reason: string }) => void): void;
+  close(): void;
+}
+
+export function transcriptionSession(model: string): Record<string, unknown> {
+  return {
+    type: "session.update",
+    session: {
+      type: "realtime",
+      model,
+      output_modalities: ["text"],
+      audio: {
+        input: {
+          format: { type: "audio/pcm", rate: REALTIME_SAMPLE_RATE },
+          // Push to talk: the app commits when Enter is pressed. Nothing is decided by silence.
+          turn_detection: null,
+          transcription: { model: TRANSCRIBE_MODEL, language: "en" },
+        },
+      },
+    },
+  };
+}
+
+export function audioEvents(pcm: Int16Array): Record<string, unknown>[] {
+  const events: Record<string, unknown>[] = [];
+  for (let start = 0; start < pcm.length; start += APPEND_CHUNK_SAMPLES) {
+    const chunk = pcm.subarray(start, Math.min(pcm.length, start + APPEND_CHUNK_SAMPLES));
+    events.push({
+      type: "input_audio_buffer.append",
+      audio: Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength).toString("base64"),
+    });
+  }
+  events.push({ type: "input_audio_buffer.commit" });
+  return events;
+}
+
+const imageUrl = (shot: Screenshot): string => `data:${shot.mime};base64,${shot.base64}`;
+
+// The planning request: the same system prompt, request text, screenshot and menu the chat
+// client sends (openai.ts), in Realtime's shapes.
+export function planningResponse(
+  instruction: string,
+  context: CapturedContext,
+  tools: readonly ToolSchema[],
+  previousTurn: ActionLogEntry | null,
+  earlierTurns: readonly ActionLogEntry[],
+): Record<string, unknown> {
+  const content: Record<string, unknown>[] = [
+    { type: "input_text", text: renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns) },
+  ];
+  if (context.screen) content.push({ type: "input_image", image_url: imageUrl(context.screen) });
+  return {
+    type: "response.create",
+    response: {
+      conversation: "none",
+      output_modalities: ["text"],
+      instructions: CHOOSE_SYSTEM,
+      tools: [...tools, planToolFor([...tools])].map((tool) => ({
+        type: "function",
+        name: tool.name,
+        description: tool.description,
+        parameters: tool.inputSchema,
+      })),
+      tool_choice: "auto",
+      max_output_tokens: PLAN_MAX_OUTPUT_TOKENS,
+      input: [{ type: "message", role: "user", content }],
+    },
+  };
+}

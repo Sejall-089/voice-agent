@@ -102,6 +102,12 @@ const api = {
   sendAudio(clip: { wav: Uint8Array; durationMs: number } | null, error?: string): void {
     ipcRenderer.send("voice:audio", clip, error);
   },
+  // main → renderer: the sentence the voice is saying now, or null when it stops (M37b).
+  onCaption(callback: (text: string | null) => void): () => void {
+    const listener = (_e: IpcRendererEvent, text: string | null): void => callback(text);
+    ipcRenderer.on("commandbar:caption", listener);
+    return () => ipcRenderer.removeListener("commandbar:caption", listener);
+  },
   // main → renderer: the planner is working (or has finished).
   onThinking(callback: (on: boolean) => void): () => void {
     const listener = (_e: IpcRendererEvent, on: boolean): void => callback(on);

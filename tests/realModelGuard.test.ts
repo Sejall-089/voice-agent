@@ -307,7 +307,9 @@ describe("the gate each eval and script asks", () => {
 describe("nothing reaches a real model without the gate", () => {
   // Every eval and script that can build a real client must also ask the gate. A new eval that
   // calls `createLLMClient()` directly fails here, before it ever spends anything.
-  const REAL_CLIENT = /createLLMClient\(|new OpenAILLMClient\(|new AnthropicLLMClient\(|from "openai"|@anthropic-ai\/sdk|api\.openai\.com|api\.anthropic\.com/;
+  // M37b: `openRealtime(` too — the Realtime socket's URL lives in src/main, so a file that opens
+  // one never names api.openai.com itself.
+  const REAL_CLIENT = /createLLMClient\(|new OpenAILLMClient\(|new AnthropicLLMClient\(|from "openai"|@anthropic-ai\/sdk|api\.openai\.com|api\.anthropic\.com|openRealtime\(/;
 
   const filesUnder = (dir: string, match: RegExp): string[] =>
     readdirSync(join(REPO, dir), { recursive: true, withFileTypes: false })

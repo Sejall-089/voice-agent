@@ -44,7 +44,8 @@ Fuzzy human sentence  →  exact function call.
 
 **Added after v0 (M7):**
 - Voice input: a second global hotkey dictates the instruction instead of typing it.
-  Local transcription only (whisper.cpp) — no cloud STT. See §4a and §9's M7.
+  Local transcription only (whisper.cpp) — no cloud STT. See §4a and §9's M7. **M37 reverses
+  this for the instruction hotkey by default** (see "Added after v0 (M37)" below).
 
 **Added after v0 (M10):**
 - Instruction-driven email reply, scoped to **Gmail in Chrome and nothing else**: read the
@@ -212,6 +213,30 @@ so nobody reads the old text as current:
   is drawn to the box. Where no control can be pointed at, the explanation is still given.
 - **Still out**: clicking or typing for the user (any vision-driven action), sending video or more
   than one frame, keeping screenshots.
+
+**Added after v0 (M37) — realtime voice, captions; asked for by Sejal 2026-12-04, the design
+chosen 2026-12-05 ("go with whichever you recommend") after M37a's measurements.** One earlier
+decision is reversed on purpose, and named here so nobody reads the old text as current:
+- **A spoken instruction's recording leaves the machine.** M7's "local transcription only
+  (whisper.cpp) — no cloud STT" is reversed for the instruction hotkey while **How it hears you**
+  (Settings → Privacy, store key `voice.mode`) is on **OpenAI Realtime**, which is the default. At
+  each press a Realtime socket opens (`wss://api.openai.com/v1/realtime`, model
+  `LLM_REALTIME_MODEL`, default `gpt-realtime-2.1-mini`) carrying only transcription settings. At
+  Enter the recording is sent, transcribed there (`gpt-4o-mini-transcribe`), and the transcript is
+  the instruction. Escape, typing over it, or nothing heard closes the socket with nothing sent.
+- **The same session plans the instruction, in text, and nothing else changes.** The planner, the
+  registry check, every gate and every confirm dialog are the same code; only the model call is a
+  Realtime out-of-band text response (`RealtimePlanningClient`). Text that comes WITH a tool call
+  is dropped, because M37a recorded the model announcing a send before it was confirmed. A
+  response that did not complete runs nothing. Summaries, rewrites and the pointing chooser stay
+  on the chat model.
+- **Replies are still spoken by Piper on this PC.** The Realtime model's own voice is not used
+  (M37a: it speaks before it calls a tool). Speech is now one clip per sentence, the next made
+  while one plays, with the sentence shown as a caption in the bar.
+- **Still local**: dictation (Ctrl+M), every reply's audio, and every press when the setting is
+  **On this computer**, when the provider is not OpenAI, or with no OpenAI key. A Realtime connect
+  failure falls back to whisper with "Nothing was sent"; a transcription failure after the audio
+  went falls back to whisper and says the recording reached OpenAI.
 
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
@@ -7830,13 +7855,84 @@ Post-v0:
       - **Screenshot read:** yes, on mini.
       - **Cost:** about 1 cent a turn.
 
-      **Sejal's go / no-go is owed** before M37b starts.
+      **Sejal's answer (2026-12-05): "go with whichever you recommend".** The recommendation was
+      *Realtime decides in text, local Piper speaks*; the revised M37b plan was approved the same
+      day.
     - **Mutation pass:** 8 mutations of the timing rules. 7 were caught on the first run. The
       survivor (an empty press setting the Enter mark) now has a test, which was seen failing
       under the mutation. `tests/realModelGuard.test.ts` refused the recon until it went
       through the gate, and it now passes.
     - **Suite:** 4250 tests green across 181 files, 125 skipped; typecheck and build clean.
-  - [ ] **M37b — build.** Waits for Sejal's go and for her choice among the measured options.
+  - [ ] **M37b — build. Built 2026-12-05; Sejal's live pass is owed**
+        (`docs/M37-live-checklist.md`, H1–H11). The design is in §2 "Added after v0 (M37)" and
+        ARCHITECTURE §4i.
+    - **What was built:**
+      - **A press.** At the hotkey, `RealtimeSlot.begin()` makes a `RealtimePress`: a socket
+        (`src/main/realtime/RealtimeConnection.ts`, `ws`, the key in the header only) and a
+        `session.update` with transcription settings only (`gpt-4o-mini-transcribe`, `en`, PCM
+        24 kHz, no turn detection). The press is bounded, never rejects, and closes a session
+        that arrives after the wait.
+      - **Enter.** `RealtimeTranscriber` resamples the renderer's 16 kHz WAV to 24 kHz PCM16
+        (`resample.ts`), appends in chunks, commits, and awaits the transcript.
+      - **Planning.** `RealtimePlanningClient` (an `LLMClient`) sends one out-of-band text
+        response per `chooseTool` (`conversation: "none"`, `CHOOSE_SYSTEM`, the tools and the
+        plan tool, `renderRequest`'s text, the screenshot). `complete` stays on the chat model.
+      - **Parsing** (`parseResponse.ts`): function calls go through `classifyToolCalls` with
+        the JSON policy now shared with `openai.ts` (`decodeArgumentStrings`); **any text beside a
+        call is dropped**; `incomplete` is the planner's own outcome; anything not `completed`
+        throws `RealtimeError("plan", code)`, so the run ends `RUN_FAILED` and nothing runs.
+      - **The session** (`session.ts`) holds one waiter at a time. An `error` event rejects with
+        its code, never its message (a wrong key's quotes the key). A close or timeout breaks it
+        for good.
+      - **Wiring.** The hotkey begins the press and hands it to the run (an empty instruction
+        closes it); `JobRunner` builds that instruction's planner over it and closes it in
+        `finally`. Typed instructions use it too.
+      - **Failures by phase.** Connect fails → whisper and the chat model, "Nothing was sent to
+        it." Transcription fails after the audio went → whisper, "Your recording did reach
+        OpenAI." Planning fails → `RUN_FAILED`.
+      - **Speech, both modes.** `splitForSpeech` (one clip per sentence; pieces under 12
+        characters joined; pieces with no letter or digit dropped). `SpeechSession` queues one
+        utterance as a group, synthesizes the next sentence while one plays, times the first
+        sentence only, and drops the rest of a group on a barge-in.
+      - **Captions.** `onSpeaking` → `WindowsShell.showCaption` → `commandbar:caption` →
+        `.command-caption` under the input. Cleared on show and reset.
+      - **Auto-hide.** The 12 s auto-hide now waits while the voice speaks, then gives 12 s
+        again (polled every 500 ms, so a voice that never captioned cannot hold the bar up).
+      - **Settings.** *How it hears you* (Privacy; `voice.mode`, read per press, default
+        `realtime`), with the reason when Realtime cannot be used. The first-run disclosure
+        now names the recording. `LLM_REALTIME_MODEL` (`gpt-realtime-2.1-mini` default,
+        `gpt-realtime-2`); `llm-prices.json` has their text rates.
+    - **Spend, all under the plan's caps:** the out-of-band recon about $0.046; the eval
+      $0.085 at text rates (a pessimistic meter said $0.197, cap $0.30); the app-path recon
+      about $0.06.
+    - **The eval** (M36's screen-talk cases through `RealtimePlanningClient`, a fresh real
+      session per trial, 13 cases × 3): **39 of 39**. Decision median 1.2 s once connected.
+      **20 of 39 responses carried words beside a tool call**, all dropped.
+    - **The app-path recon** (`scripts/realtime-app-recon.ts`: the app's own press,
+      transcriber, planning client and connection; Piper-spoken clips), 12 trials: **12 of 12
+      right**, every transcript exact. Medians: connected 1.1 s after the press; transcript
+      0.91 s after Enter; decision 2.29 s; **first audio ≈ 2.4 s after Enter** (1.6–3.2),
+      against 5.8 s before.
+    - **The caption, as drawn** (`scripts/caption-recon.cjs`, the built page in a real window,
+      audio muted): 7 of 7.
+    - **Mutation pass: 21 mutations, all caught**, each done and undone with Edit. In order:
+      text kept beside a call (1); a timeout not breaking the session (1); a late session not
+      closed (1); the transcriber's two lines swapped (1); instructions in the `session.update`
+      (1); the planning client falling back after a respond failure (1); the transcriber not
+      failing the press (1); the preamble kept, in the gates file (3); `JobRunner` not closing
+      the press (2); the next sentence synthesized after playing (1); an interrupted utterance
+      carrying on (1); `stop()` leaving the caption (1); a timing line per sentence (1); the
+      auto-hide ignoring speech (1); hiding at once after speech (1); the caption not cleared
+      on show (1); short pieces never joined (2); pieces with nothing to say kept (2); any string
+      taken as a voice mode (1); a generic unavailable reason (1); a caption channel typo (1).
+      Three first attempts were bad mutations (a TDZ error, a dropped rest of utterance, a
+      bypassed timing block) and were redone before counting.
+    - **Re-justified, not just re-run:** speechPlayback's M24 simulation. With one clip per
+      sentence it no longer shows a single clip over 15 s playing out (S1–S4 still do, with
+      one-token clips); it now shows a long answer heard end to end sentence by sentence, the
+      bar staying up while the voice speaks, and hiding 12 s after.
+    - **Suite:** 4332 tests green across 184 files (one more skipped), 125 skipped; typecheck
+      and build clean.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

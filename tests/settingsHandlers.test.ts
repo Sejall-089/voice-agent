@@ -9,6 +9,7 @@ import {
   NO_ENCRYPTION,
   includeClipboard,
   seeScreen,
+  voiceMode,
   readStoredSettings,
   type SecretBox,
 } from "../src/core/secrets.ts";
@@ -203,7 +204,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.logged.at(-1)).toMatch(/ignored .* from a window that is not Settings/);
   });
 
-  it("lists exactly these sixteen channels", () => {
+  it("lists exactly these seventeen channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -216,6 +217,7 @@ describe("every channel answers the settings window only", () => {
       "settings:save",
       "settings:set-clipboard",
       "settings:set-screen",
+      "settings:set-voice-mode",
       "settings:test",
       "settings:voice-cancel",
       "settings:voice-check",
@@ -312,6 +314,45 @@ describe("settings:set-clipboard applies at once", () => {
     const w = world();
     expect(await w.call("settings:set-clipboard", "0")).toBeNull();
     expect(includeClipboard(w.store)).toBe(true);
+  });
+});
+
+describe("settings:set-voice-mode (M37b)", () => {
+  // `packaged: false`: a packaged app reads keys from Settings only, never .env, and these set the
+  // key through .env.
+  it("is Realtime by default; switching it is stored and reported back", async () => {
+    const w = world({ packaged: false, env: { OPENAI_API_KEY: "sk-test-123" } });
+    expect(((await w.call("settings:get")) as SettingsPayload).voiceMode).toEqual({ mode: "realtime", unavailable: null });
+    expect(await w.call("settings:set-voice-mode", "local")).toEqual({ mode: "local" });
+    expect(voiceMode(w.store)).toBe("local");
+    expect(((await w.call("settings:get")) as SettingsPayload).voiceMode.mode).toBe("local");
+    expect(await w.call("settings:set-voice-mode", "realtime")).toEqual({ mode: "realtime" });
+    expect(voiceMode(w.store)).toBe("realtime");
+  });
+
+  it("ignores anything but the two modes", async () => {
+    const w = world();
+    expect(await w.call("settings:set-voice-mode", "cloud")).toBeNull();
+    expect(await w.call("settings:set-voice-mode", true)).toBeNull();
+    expect(voiceMode(w.store)).toBe("realtime");
+  });
+
+  it("says why Realtime cannot be used, never with the key in it", async () => {
+    const noKey = (await world({ packaged: false, env: {} }).call("settings:get")) as SettingsPayload;
+    expect(noKey.voiceMode.unavailable).toBe(
+      "OpenAI Realtime needs an OpenAI key, so every press is heard on this computer.",
+    );
+    const anthropic = (await world({ packaged: false, env: { LLM_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "sk-ant-x", OPENAI_API_KEY: "sk-test-123" } }).call(
+      "settings:get",
+    )) as SettingsPayload;
+    expect(anthropic.voiceMode.unavailable).toBe(
+      "OpenAI Realtime needs LLM_PROVIDER=openai, so every press is heard on this computer.",
+    );
+    const badModel = (await world({ packaged: false, env: { OPENAI_API_KEY: "sk-test-123", LLM_REALTIME_MODEL: "gpt-4o" } }).call(
+      "settings:get",
+    )) as SettingsPayload;
+    expect(badModel.voiceMode.unavailable).toContain("LLM_REALTIME_MODEL=gpt-4o is not a Realtime model");
+    expect(JSON.stringify([noKey, anthropic, badModel])).not.toContain("sk-test-123");
   });
 });
 

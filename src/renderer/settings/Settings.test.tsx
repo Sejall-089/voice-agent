@@ -48,6 +48,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     canRestart: true,
     includeClipboard: true,
     seeScreen: true,
+    voiceMode: { mode: "realtime", unavailable: null },
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -84,6 +85,11 @@ function fakeBridge(
       calls.push(["setScreen", on]);
       current = { ...current, seeScreen: on };
       return Promise.resolve({ seeScreen: on });
+    },
+    setVoiceMode: (mode: "realtime" | "local") => {
+      calls.push(["setVoiceMode", mode]);
+      current = { ...current, voiceMode: { ...current.voiceMode, mode } };
+      return Promise.resolve({ mode });
     },
     test: (section: string, typed: Record<string, string>) => {
       calls.push(["test", section, typed]);
@@ -189,7 +195,7 @@ describe("first run", () => {
     expect(host.querySelector(".first-run h1")?.textContent).toBe("Add your OpenAI key to start.");
     expect(host.querySelector(".disclosure")?.textContent).toBe(DISCLOSURE);
     expect(DISCLOSURE).toBe(
-      "Each request sends your instruction and the window title to OpenAI, and — unless you turn them off below — your clipboard's text and a picture of the screen you're on.",
+      "Each request sends your instruction and the window title to OpenAI, and — unless you turn them off below — your clipboard's text, a picture of the screen you're on, and the recording of what you say.",
     );
   });
 
@@ -227,6 +233,31 @@ describe("the screen toggle (M36)", () => {
     expect(calls).toContainEqual(["setScreen", false]);
     expect(calls.some((c) => c[0] === "save" || c[0] === "setClipboard")).toBe(false);
     expect(screenToggle()?.checked).toBe(false);
+  });
+});
+
+describe("how it hears you (M37b)", () => {
+  const radio = (text: string): HTMLInputElement | null =>
+    [...host.querySelectorAll<HTMLLabelElement>(".choice label")]
+      .find((l) => l.textContent?.includes(text))
+      ?.querySelector("input") ?? null;
+
+  it("says where the recording goes for each choice, and switches at once without Save", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    expect(radio("your recording goes to OpenAI")?.checked).toBe(true);
+    expect(radio("your recording stays on this PC")?.checked).toBe(false);
+    await click(radio("your recording stays on this PC"));
+    expect(calls).toContainEqual(["setVoiceMode", "local"]);
+    expect(calls.some((c) => c[0] === "save" || c[0] === "setScreen" || c[0] === "setClipboard")).toBe(false);
+    expect(radio("your recording stays on this PC")?.checked).toBe(true);
+  });
+
+  it("shows why Realtime cannot be used, when it cannot", async () => {
+    const why = "OpenAI Realtime needs an OpenAI key, so every press is heard on this computer.";
+    const { bridge } = fakeBridge(payload({ voiceMode: { mode: "realtime", unavailable: why } }));
+    await mount(bridge);
+    expect(host.textContent).toContain(why);
   });
 });
 

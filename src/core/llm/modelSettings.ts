@@ -107,3 +107,22 @@ export function describeModelSettings(settings: ModelSettings): string {
     `${model} (reasoning effort: ${reasoningEffort ?? "API default"})`;
   return `models: planning ${one(settings.planning)}; tasks ${one(settings.task)}`;
 }
+
+// M37b. The OpenAI Realtime model that plans a spoken or typed instruction when Realtime is the
+// voice. gpt-realtime-2.1-mini by default: M37a measured it at 17/18 and 15/15 right, the
+// screenshot read, about 1 cent a turn; gpt-realtime-2 was no faster at about 4x the price.
+// LLM_REALTIME_MODEL is read from .env when running from source; a value it does not know stops
+// the app at startup, as the other model settings do.
+export const REALTIME_MODELS: readonly string[] = ["gpt-realtime-2.1-mini", "gpt-realtime-2"];
+export const REALTIME_DEFAULT_MODEL = "gpt-realtime-2.1-mini";
+
+export function readRealtimeModel(env: Env): string {
+  const model = value(env, "LLM_REALTIME_MODEL") ?? REALTIME_DEFAULT_MODEL;
+  if (!REALTIME_MODELS.includes(model)) {
+    throw new Error(
+      `LLM_REALTIME_MODEL=${model} is not a Realtime model this app knows. ` +
+        `Use one of: ${REALTIME_MODELS.join(", ")} — or leave it unset for ${REALTIME_DEFAULT_MODEL}.`,
+    );
+  }
+  return model;
+}

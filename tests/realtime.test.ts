@@ -1,0 +1,457 @@
+import { describe, expect, it } from "vitest";
+import { RealtimeError } from "../src/core/errors.ts";
+import { choiceFromRealtime, type RealtimeResponse } from "../src/core/llm/realtime/parseResponse.ts";
+import { RealtimePlanningClient } from "../src/core/llm/realtime/RealtimePlanningClient.ts";
+import { RealtimePress, RealtimeSlot } from "../src/core/llm/realtime/press.ts";
+import { APPEND_CHUNK_SAMPLES, audioEvents } from "../src/core/llm/realtime/protocol.ts";
+import {
+  LOCAL_VOICE_MISSING,
+  REALTIME_NOT_USED,
+  REALTIME_SENT_FAILED,
+  RealtimeTranscriber,
+} from "../src/core/llm/realtime/RealtimeTranscriber.ts";
+import { readPcm16Wav, resampleLinear, wavToRealtimePcm } from "../src/core/llm/realtime/resample.ts";
+import { RealtimeSession } from "../src/core/llm/realtime/session.ts";
+import { CHOOSE_SYSTEM, renderRequest } from "../src/core/llm/prompt.ts";
+import { PLAN_TOOL_NAME } from "../src/core/llm/plan.ts";
+import type { LLMUsage } from "../src/core/llm/usage.ts";
+import type { ActionLogEntry, AudioClip, CapturedContext, LLMClient, ToolChoice, ToolSchema, Transcriber } from "../src/core/types.ts";
+import {
+  cancelledResponseDone,
+  fakePress,
+  fakeSession,
+  FakeRealtimeTransport,
+  recorded,
+  responseOf,
+  withOutput,
+} from "./realtimeFake.ts";
+
+// M37b: OpenAI Realtime as the planning model and the bar's transcriber. Everything here runs
+// against recordings of the real API (tests/fixtures/realtime/), replayed by an async fake.
+
+// --- A WAV, written out by hand: never produced by the code under test (CLAUDE.md M14). --------
+
+function wav(rate: number, channels: number, samples: number[], bits = 16, format = 1): Uint8Array {
+  const data = samples.length * 2;
+  const bytes = new Uint8Array(44 + data);
+  const view = new DataView(bytes.buffer);
+  const put = (at: number, text: string): void => {
+    for (let i = 0; i < 4; i += 1) bytes[at + i] = text.charCodeAt(i);
+  };
+  put(0, "RIFF");
+  view.setUint32(4, 36 + data, true);
+  put(8, "WAVE");
+  put(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, format, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * channels * 2, true);
+  view.setUint16(32, channels * 2, true);
+  view.setUint16(34, bits, true);
+  put(36, "data");
+  view.setUint32(40, data, true);
+  samples.forEach((value, i) => view.setInt16(44 + i * 2, value, true));
+  return bytes;
+}
+
+const clip = (bytes: Uint8Array): AudioClip => ({ wav: bytes, durationMs: 1200 });
+const SPEECH = wav(16_000, 1, [0, 300, 600, 900]);
+
+const NO_CONTEXT: CapturedContext = { selectedText: null, activeApp: null, activeWindowTitle: null };
+const SEND_TOOL: ToolSchema = {
+  name: "sendMessage",
+  description: "Send a message to a Slack channel.",
+  inputSchema: { type: "object", properties: { channel: { type: "string" }, notes: { type: "string" } }, required: [] },
+};
+
+// A chat client that records what reaches it. Async, as the real one is.
+class RecordingChat implements LLMClient {
+  public chooseCalls: string[] = [];
+  public completeCalls: string[] = [];
+  async chooseTool(instruction: string): Promise<ToolChoice> {
+    await Promise.resolve();
+    this.chooseCalls.push(instruction);
+    return { kind: "none", text: "from the chat model" };
+  }
+  async complete(_system: string, user: string): Promise<string> {
+    await Promise.resolve();
+    this.completeCalls.push(user);
+    return "completed by the chat model";
+  }
+}
+
+class RecordingWhisper implements Transcriber {
+  public calls = 0;
+  async transcribe(): Promise<string> {
+    await Promise.resolve();
+    this.calls += 1;
+    return "heard by whisper";
+  }
+}
+
+describe("the recording, read and resampled for Realtime", () => {
+  it("reads 16-bit mono PCM out of a WAV", () => {
+    expect(readPcm16Wav(SPEECH)).toEqual({ rate: 16_000, channels: 1, samples: new Int16Array([0, 300, 600, 900]) });
+  });
+
+  it("upsamples 16 kHz to 24 kHz by straight lines between samples", () => {
+    // 4 samples at 16 kHz are 6 at 24 kHz, at positions 0, 2/3, 4/3, 2, 8/3, 10/3.
+    expect(Array.from(resampleLinear(new Int16Array([0, 300, 600, 900]), 16_000, 24_000))).toEqual([0, 200, 400, 600, 800, 900]);
+    expect(Array.from(wavToRealtimePcm(SPEECH))).toEqual([0, 200, 400, 600, 800, 900]);
+  });
+
+  it("averages two channels into one", () => {
+    const stereo = wav(24_000, 2, [100, 300, -200, -400]);
+    expect(Array.from(wavToRealtimePcm(stereo))).toEqual([200, -300]);
+  });
+
+  it("refuses what is not 16-bit PCM WAV", () => {
+    expect(() => wavToRealtimePcm(new Uint8Array([1, 2, 3]))).toThrow();
+    expect(() => wavToRealtimePcm(wav(16_000, 1, [0, 1], 8))).toThrow();
+    expect(() => wavToRealtimePcm(wav(16_000, 1, [0, 1], 16, 3))).toThrow();
+  });
+
+  it("sends a long recording in pieces, then one commit", () => {
+    const events = audioEvents(new Int16Array(APPEND_CHUNK_SAMPLES * 2 + 5));
+    expect(events.map((e) => e["type"])).toEqual([
+      "input_audio_buffer.append",
+      "input_audio_buffer.append",
+      "input_audio_buffer.append",
+      "input_audio_buffer.commit",
+    ]);
+    expect(Buffer.from(String(events[2]!["audio"]), "base64").byteLength).toBe(10);
+  });
+});
+
+describe("what a Realtime response means (recorded responses)", () => {
+  it("a call that came with words: the call, and the words are DROPPED", () => {
+    const response = responseOf(recorded("rewrite")) as RealtimeResponse;
+    // The precondition that makes this test mean something: the recording really has both.
+    const types = (response.output ?? []).map((item) => item.type);
+    expect(types).toEqual(["message", "function_call"]);
+    expect(JSON.stringify(response.output![0])).toContain("formal tone");
+
+    const choice = choiceFromRealtime(response);
+    expect(choice).toEqual({ kind: "tool", name: "rewrite", input: { tone: "formal" } });
+    expect(JSON.stringify(choice)).not.toContain("formal tone while");
+  });
+
+  it("the Slack send: the call alone", () => {
+    expect(choiceFromRealtime(responseOf(recorded("send")) as RealtimeResponse)).toMatchObject({ kind: "tool", name: "sendMessage" });
+  });
+
+  it("an answer in words, with no call, is the answer", () => {
+    expect(choiceFromRealtime(responseOf(recorded("fact")) as RealtimeResponse)).toEqual({
+      kind: "none",
+      text: "The capital of France is Paris.",
+    });
+  });
+
+  it("two calls are refused as two, the way the chat client's are", () => {
+    const response: RealtimeResponse = {
+      status: "completed",
+      output: [
+        { type: "function_call", name: "summarize", arguments: "{" },
+        { type: "function_call", name: "sendMessage", arguments: "{}" },
+      ],
+    };
+    expect(choiceFromRealtime(response)).toEqual({ kind: "multiple", tools: ["summarize", "sendMessage"] });
+  });
+
+  it("a plan call is read as a plan; an unreadable one says so", () => {
+    const steps = { steps: [{ tool: "readEmail", arguments: {}, describe: "Read the email" }] };
+    const plan = choiceFromRealtime({ status: "completed", output: [{ type: "function_call", name: PLAN_TOOL_NAME, arguments: JSON.stringify(steps) }] });
+    expect(plan).toMatchObject({ kind: "plan", steps: [{ tool: "readEmail" }] });
+    const broken = choiceFromRealtime({ status: "completed", output: [{ type: "function_call", name: PLAN_TOOL_NAME, arguments: "{not json" }] });
+    expect(broken.kind).toBe("none");
+  });
+
+  it("an ordinary call with broken arguments throws, as the chat client always has", () => {
+    expect(() => choiceFromRealtime({ status: "completed", output: [{ type: "function_call", name: "sendMessage", arguments: "{not json" }] })).toThrow(SyntaxError);
+  });
+
+  it("a response that ran out is `incomplete`, even with a call in it", () => {
+    const choice = choiceFromRealtime({
+      status: "incomplete",
+      status_details: { type: "incomplete", reason: "max_output_tokens" },
+      output: [{ type: "function_call", name: "sendMessage", arguments: "{}" }],
+    });
+    expect(choice).toEqual({ kind: "incomplete", reason: "the realtime model stopped before it finished choosing (max_output_tokens)" });
+  });
+
+  it("a cancelled response (recorded) throws, with its reason as the code", () => {
+    const response = cancelledResponseDone()["response"] as RealtimeResponse;
+    expect(response.status).toBe("cancelled");
+    try {
+      choiceFromRealtime(response);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(RealtimeError);
+      expect(error).toMatchObject({ phase: "plan", code: "client_cancelled" });
+    }
+  });
+
+  it("a failed or unknown status throws too: never read as an answer", () => {
+    expect(() => choiceFromRealtime({ status: "failed", output: [{ type: "message", content: [{ type: "output_text", text: "Sent!" }] }] })).toThrow(RealtimeError);
+    expect(() => choiceFromRealtime({ output: [] })).toThrow(RealtimeError);
+  });
+});
+
+describe("a Realtime session", () => {
+  it("is set up to transcribe and NOTHING else: no instructions, no tools, nothing of the user's", async () => {
+    const { transport } = await fakeSession();
+    expect(transport.sentTypes()).toEqual(["session.update"]);
+    const session = transport.sent[0]!["session"] as Record<string, unknown>;
+    expect(Object.keys(session).sort()).toEqual(["audio", "model", "output_modalities", "type"]);
+    expect(JSON.stringify(session)).not.toMatch(/instructions|tools/);
+  });
+
+  it("a wrong key (recorded: the socket opens, then an error and a close) fails while connecting, and the key never appears", async () => {
+    const transport = new FakeRealtimeTransport({ connect: "bad_key" });
+    try {
+      await RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini");
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(RealtimeError);
+      expect(error).toMatchObject({ phase: "connect", code: "invalid_api_key" });
+      expect(String((error as Error).message)).not.toMatch(/sk-|api key provided/i);
+    }
+    expect(transport.closed).toBe(true);
+  });
+
+  it("a socket that will not open fails while connecting", async () => {
+    await expect(RealtimeSession.start(() => Promise.reject(new Error("ECONNREFUSED")), "m")).rejects.toMatchObject({ phase: "connect", code: "unreachable" });
+  });
+
+  it("transcribes: the audio, a commit, and the words back", async () => {
+    const { session, transport } = await fakeSession({ transcript: "what's this error?" });
+    const { text, usage } = await session.transcribe(new Int16Array([1, 2, 3]));
+    expect(text).toBe("what's this error?");
+    expect(usage).toMatchObject({ input_tokens: expect.any(Number) });
+    expect(transport.sentTypes()).toEqual(["session.update", "input_audio_buffer.append", "input_audio_buffer.commit"]);
+  });
+
+  it("a failed transcription is a `transcribe` failure with its code", async () => {
+    const { session } = await fakeSession({ transcript: "fail" });
+    await expect(session.transcribe(new Int16Array([1]))).rejects.toMatchObject({ phase: "transcribe", code: "audio_unintelligible" });
+  });
+
+  it("waits for the response to finish, then hands it back", async () => {
+    const { session } = await fakeSession({ responses: [recorded("send").events] });
+    const response = await session.respond({ type: "response.create", response: {} });
+    expect(response.status).toBe("completed");
+    expect(response.output?.map((o) => o.type)).toEqual(["function_call"]);
+  });
+
+  it("a response that never finishes times out, and the session is finished with", async () => {
+    const { session } = await fakeSession({ responses: ["silent", recorded("fact").events] }, { planMs: 20 });
+    await expect(session.respond({ type: "response.create" })).rejects.toMatchObject({ phase: "plan", code: "timeout" });
+    // A late answer to the first request must never be taken as the second's.
+    await expect(session.respond({ type: "response.create" })).rejects.toMatchObject({ phase: "plan", code: "timeout" });
+  });
+
+  it("a socket that closes mid-response fails it", async () => {
+    const { session } = await fakeSession({ responses: ["close"] });
+    await expect(session.respond({ type: "response.create" })).rejects.toMatchObject({ phase: "plan", code: "closed_1006" });
+  });
+});
+
+describe("a press: started at the hotkey, used by its instruction", () => {
+  it("never rejects: a failed connection is null, and says why with a code", async () => {
+    const unavailable: string[] = [];
+    const { press } = fakePress({ connect: "bad_key" }, { unavailable });
+    expect(await press.ready()).toBeNull();
+    expect(unavailable).toEqual(["invalid_api_key"]);
+  });
+
+  it("a connection slower than the wait is null, and closed when it does arrive", async () => {
+    let finish!: (session: RealtimeSession) => void;
+    const transport = new FakeRealtimeTransport();
+    const press = new RealtimePress(() => new Promise<RealtimeSession>((resolve) => (finish = resolve)), 10);
+    expect(await press.ready()).toBeNull();
+    finish(await RealtimeSession.start(() => Promise.resolve(transport), "m"));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(transport.closedByApp).toBe(true);
+  });
+
+  it("closed before it connected: the session is closed on arrival and nobody gets it", async () => {
+    const { press, transport } = fakePress();
+    press.close();
+    expect(await press.ready()).toBeNull();
+    expect(transport.closedByApp).toBe(true);
+  });
+
+  it("the slot: a new press closes one left untaken; take() hands it over once", async () => {
+    const transports: FakeRealtimeTransport[] = [];
+    const slot = new RealtimeSlot(() => {
+      const { press, transport } = fakePress();
+      transports.push(transport);
+      return press;
+    });
+    slot.begin();
+    const first = slot.current()!;
+    await first.ready();
+    slot.begin(); // the first was never taken
+    expect(transports[0]!.closedByApp).toBe(true);
+    const second = slot.take();
+    expect(second).not.toBeNull();
+    expect(slot.take()).toBeNull();
+    expect(slot.current()).toBeNull();
+  });
+
+  it("the slot with Realtime off begins nothing", () => {
+    const slot = new RealtimeSlot(() => null);
+    slot.begin();
+    expect(slot.take()).toBeNull();
+  });
+});
+
+describe("the planning client", () => {
+  const usage: LLMUsage[] = [];
+  const client = (press: RealtimePress, chat: LLMClient = new RecordingChat()) =>
+    new RealtimePlanningClient(press, chat, { model: "gpt-realtime-2.1-mini", onUsage: (u) => usage.push(u) });
+
+  it("sends the chat client's request: same instructions, request text, picture and menu; text out; out of band", async () => {
+    const { press, transport } = fakePress({ responses: [recorded("send").events] });
+    const screen = { mime: "image/jpeg" as const, base64: "QUJD", width: 10, height: 10 };
+    const context: CapturedContext = { ...NO_CONTEXT, selectedText: "hello team", screen };
+    const previous: ActionLogEntry = { ts: "t", instruction: "earlier", tool: null, arguments: null, result: "ok", status: "answered" };
+
+    await client(press).chooseTool("send hello to #social on Slack", context, [SEND_TOOL], previous);
+
+    const create = transport.sent.find((e) => e["type"] === "response.create")!;
+    const response = create["response"] as Record<string, unknown>;
+    expect(response["conversation"]).toBe("none");
+    expect(response["output_modalities"]).toEqual(["text"]);
+    expect(response["instructions"]).toBe(CHOOSE_SYSTEM);
+    expect((response["tools"] as { name: string }[]).map((t) => t.name)).toEqual(["sendMessage", PLAN_TOOL_NAME]);
+    const content = (response["input"] as { content: Record<string, unknown>[] }[])[0]!.content;
+    expect(content).toEqual([
+      { type: "input_text", text: renderRequest("send hello to #social on Slack", context, previous, undefined, undefined, []) },
+      { type: "input_image", image_url: "data:image/jpeg;base64,QUJD" },
+    ]);
+    // Typed: no audio of any kind was sent.
+    expect(transport.sentTypes()).toEqual(["session.update", "response.create"]);
+  });
+
+  it("returns the recorded call, and reports the usage on the realtime model, for its purpose", async () => {
+    usage.length = 0;
+    const { press } = fakePress({ responses: [recorded("send").events] });
+    const choice = await client(press).chooseTool("send hello", NO_CONTEXT, [SEND_TOOL], null, "retry");
+    expect(choice).toMatchObject({ kind: "tool", name: "sendMessage" });
+    expect(usage).toHaveLength(1);
+    expect(usage[0]).toMatchObject({ purpose: "retry", model: "gpt-realtime-2.1-mini", promptTokens: expect.any(Number) });
+  });
+
+  it("with no session (it never connected), the chat model plans, as before M37", async () => {
+    const chat = new RecordingChat();
+    const { press } = fakePress({ connect: "bad_key" });
+    expect(await client(press, chat).chooseTool("hello", NO_CONTEXT, [], null)).toEqual({ kind: "none", text: "from the chat model" });
+    expect(chat.chooseCalls).toEqual(["hello"]);
+  });
+
+  it("a session that fails during the request THROWS: nothing falls back, nothing is guessed", async () => {
+    const chat = new RecordingChat();
+    const { press } = fakePress({ responses: ["close"] });
+    await expect(client(press, chat).chooseTool("hello", NO_CONTEXT, [], null)).rejects.toBeInstanceOf(RealtimeError);
+    expect(chat.chooseCalls).toEqual([]);
+  });
+
+  it("summarize, rewrite and the chooser always go to the chat model", async () => {
+    const chat = new RecordingChat();
+    const { press, transport } = fakePress();
+    expect(await client(press, chat).complete("system", "the notes")).toBe("completed by the chat model");
+    expect(chat.completeCalls).toEqual(["the notes"]);
+    await press.ready();
+    expect(transport.sentTypes()).toEqual(["session.update"]);
+  });
+
+  it("a retry on the same press is asked fresh (out of band, the second response its own)", async () => {
+    const two = withOutput(recorded("send"), {
+      output: [
+        { type: "function_call", name: "summarize", arguments: "{}" },
+        { type: "function_call", name: "sendMessage", arguments: "{}" },
+      ],
+    });
+    const { press, transport } = fakePress({ responses: [two, recorded("fact").events] });
+    const planning = client(press);
+    expect(await planning.chooseTool("a", NO_CONTEXT, [SEND_TOOL], null)).toMatchObject({ kind: "multiple" });
+    expect(await planning.chooseTool("a again", NO_CONTEXT, [SEND_TOOL], null, "retry")).toMatchObject({ kind: "none" });
+    expect(transport.sentTypes().filter((t) => t === "response.create")).toHaveLength(2);
+  });
+});
+
+describe("the bar's transcriber: Realtime, with the computer's whisper behind it", () => {
+  function setup(script: Parameters<typeof fakePress>[0], options: { whisper?: boolean; noPress?: boolean } = {}) {
+    const { press, transport } = fakePress(script);
+    const whisper = new RecordingWhisper();
+    const lines: string[] = [];
+    const usage: LLMUsage[] = [];
+    const transcriber = new RealtimeTranscriber({
+      press: () => (options.noPress === true ? null : press),
+      local: options.whisper === false ? null : whisper,
+      notify: (line) => lines.push(line),
+      onUsage: (u) => usage.push(u),
+    });
+    return { press, transport, whisper, lines, usage, transcriber };
+  }
+
+  it("with a session: Realtime's words, whisper not run, nothing said, usage as `transcribe`", async () => {
+    const { transcriber, whisper, lines, usage, transport } = setup({ transcript: "what does this chart say?" });
+    expect(await transcriber.transcribe(clip(SPEECH))).toBe("what does this chart say?");
+    expect(whisper.calls).toBe(0);
+    expect(lines).toEqual([]);
+    expect(usage).toEqual([expect.objectContaining({ purpose: "transcribe", model: "gpt-4o-mini-transcribe" })]);
+    expect(transport.sentTypes()).toEqual(["session.update", "input_audio_buffer.append", "input_audio_buffer.commit"]);
+  });
+
+  it("local voice chosen (no press): whisper, silently", async () => {
+    const { transcriber, whisper, lines } = setup({}, { noPress: true });
+    expect(await transcriber.transcribe(clip(SPEECH))).toBe("heard by whisper");
+    expect(whisper.calls).toBe(1);
+    expect(lines).toEqual([]);
+  });
+
+  it("never connected: whisper, and the bar says NOTHING WAS SENT", async () => {
+    const { transcriber, whisper, lines, transport } = setup({ connect: "bad_key" });
+    expect(await transcriber.transcribe(clip(SPEECH))).toBe("heard by whisper");
+    expect(whisper.calls).toBe(1);
+    expect(lines).toEqual([REALTIME_NOT_USED]);
+    expect(transport.sentTypes()).toEqual(["session.update"]);
+  });
+
+  it("a recording it cannot read: whisper, nothing sent, and the press given up", async () => {
+    const { transcriber, lines, transport, press } = setup({});
+    expect(await transcriber.transcribe(clip(new Uint8Array([1, 2, 3])))).toBe("heard by whisper");
+    expect(lines).toEqual([REALTIME_NOT_USED]);
+    expect(transport.sentTypes()).toEqual(["session.update"]);
+    expect(await press.ready()).toBeNull();
+  });
+
+  it("failed after the recording went: whisper, the bar says it REACHED OpenAI, and the press is given up (the chat model plans)", async () => {
+    const { transcriber, whisper, lines, transport, press } = setup({ transcript: "fail" });
+    expect(await transcriber.transcribe(clip(SPEECH))).toBe("heard by whisper");
+    expect(whisper.calls).toBe(1);
+    expect(lines).toEqual([REALTIME_SENT_FAILED]);
+    expect(transport.sentTypes()).toContain("input_audio_buffer.commit");
+    expect(await press.ready()).toBeNull();
+  });
+
+  it("the two lines say different things about what was sent", () => {
+    expect(REALTIME_NOT_USED).toContain("Nothing was sent");
+    expect(REALTIME_SENT_FAILED).toContain("did reach OpenAI");
+    expect(REALTIME_SENT_FAILED).not.toContain("Nothing was sent");
+  });
+
+  it("no whisper to fall back on: the Realtime failure itself, in fixed words", async () => {
+    const { transcriber, lines } = setup({ connect: "bad_key" }, { whisper: false });
+    await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("OpenAI Realtime failed while connecting (unavailable).");
+    expect(lines).toEqual([]);
+  });
+
+  it("local voice chosen and no whisper: says how to fix it", async () => {
+    const { transcriber } = setup({}, { whisper: false, noPress: true });
+    await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow(LOCAL_VOICE_MISSING);
+  });
+});

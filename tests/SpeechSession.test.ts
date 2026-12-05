@@ -1,10 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { SpeechSession } from "../src/main/shell/SpeechSession.ts";
 import { VoiceSession } from "../src/main/shell/VoiceSession.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { FakeSynthesizer } from "./FakeSynthesizer.ts";
 import { FakeTranscriber } from "./FakeTranscriber.ts";
 import { SubmitMark } from "../src/core/timing.ts";
+import type { SpeechShell } from "../src/main/shell/SpeechShell.ts";
+import type { SpeechSynthesizer } from "../src/core/types.ts";
 import type { CapturedContext } from "../src/core/types.ts";
 
 const NO_CONTEXT: CapturedContext = {
@@ -432,5 +434,146 @@ describe("SpeechSession — where the time goes (M37a)", () => {
     tick(50);
     await releaseAll(speech, synth);
     expect(lines).toEqual(["[speech] synth 50 ms; first audio 150 ms after Enter"]);
+  });
+});
+
+describe("SpeechSession — one clip per sentence (M37b)", () => {
+  // Both the engine and the speaker are ASYNC with their own delays here (CLAUDE.md, M16.11): a
+  // fake that answered at once could show that the next synthesis was CALLED early, not that it
+  // ran while the clip before it was playing — and the second is the property.
+  const SYNTH_MS = 100;
+  const PLAY_MS = 300;
+  const THREE = "The first sentence is here. The second sentence is here. The third sentence is here.";
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function timedWorld() {
+    vi.useFakeTimers();
+    const t0 = Date.now();
+    const at = (): number => Date.now() - t0;
+    const events: string[] = [];
+    const short = (text: string): string => text.split(" ")[1] ?? text; // "first", "second", …
+    const synth: SpeechSynthesizer = {
+      synthesize: (text) => {
+        events.push(`${at()} synth ${short(text)}`);
+        return new Promise((resolve) =>
+          setTimeout(() => {
+            events.push(`${at()} made ${short(text)}`);
+            resolve(new TextEncoder().encode(text));
+          }, SYNTH_MS),
+        );
+      },
+    };
+    let stopPlaying: (() => void) | null = null;
+    const shell: SpeechShell = {
+      play: (wav) => {
+        const text = new TextDecoder().decode(wav);
+        events.push(`${at()} play ${short(text)}`);
+        return new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            stopPlaying = null;
+            resolve();
+          }, PLAY_MS);
+          stopPlaying = () => {
+            clearTimeout(timer);
+            stopPlaying = null;
+            resolve();
+          };
+        });
+      },
+      stopPlayback: () => stopPlaying?.(),
+    };
+    const captions: (string | null)[] = [];
+    const timing: string[] = [];
+    const speech = new SpeechSession(shell, synth, {
+      now: () => Date.now(),
+      onSpeaking: (text) => captions.push(text),
+      onTiming: (line) => timing.push(line),
+    });
+    return { speech, events, captions, timing, advance: (ms: number) => vi.advanceTimersByTimeAsync(ms) };
+  }
+
+  it("makes the next sentence while the one before it plays, so the sentences run back to back", async () => {
+    const { speech, events, advance } = timedWorld();
+
+    speech.speak(THREE);
+    await advance(2_000);
+
+    expect(events).toEqual([
+      "0 synth first",
+      "100 made first",
+      "100 synth second", // started as "first" starts to play…
+      "100 play first",
+      "200 made second", // …and ready long before it ends
+      "400 synth third",
+      "400 play second", // no gap: 400 = 100 + PLAY_MS
+      "500 made third",
+      "700 play third",
+    ]);
+    expect(speech.isSpeaking()).toBe(false);
+  });
+
+  it("captions each sentence as it starts to play, then takes the caption down once", async () => {
+    const { speech, captions, advance } = timedWorld();
+
+    speech.speak(THREE);
+    await advance(2_000);
+
+    expect(captions).toEqual([
+      "The first sentence is here.",
+      "The second sentence is here.",
+      "The third sentence is here.",
+      null,
+    ]);
+  });
+
+  it("times the utterance once, on its first sentence", async () => {
+    const { speech, timing, advance } = timedWorld();
+
+    speech.speak(THREE);
+    await advance(2_000);
+
+    expect(timing).toEqual([`[speech] synth ${SYNTH_MS} ms`]);
+  });
+
+  it("a barge-in mid-utterance drops the rest of it: the one already made is never played", async () => {
+    const { speech, events, captions, advance } = timedWorld();
+
+    speech.speak(THREE);
+    await advance(250); // "first" playing, "second" made and waiting
+    speech.stop();
+    // Down at once, not when the queue next looks.
+    expect(captions).toEqual(["The first sentence is here.", null]);
+    await advance(2_000);
+
+    expect(events.filter((e) => e.includes(" play "))).toEqual(["100 play first"]);
+    expect(events.filter((e) => e.includes("third"))).toEqual([]);
+    expect(captions).toEqual(["The first sentence is here.", null]);
+    expect(speech.isSpeaking()).toBe(false);
+  });
+
+  it("a barge-in while nothing is captioned sends no stray 'stopped'", async () => {
+    const { speech, captions, advance } = timedWorld();
+
+    speech.speak(THREE);
+    speech.stop(); // still synthesizing the first sentence
+    await advance(2_000);
+
+    expect(captions).toEqual([]);
+  });
+});
+
+describe("SpeechSession — a sentence the engine cannot take (M37b)", () => {
+  it("is reported, and the sentences after it are still said", async () => {
+    const { speech, synth, shell, failures } = session();
+
+    speech.speak("The first one is fine. The second is at 3–4 PM today. The third one is fine.");
+    await speech.settled();
+
+    expect(synth.spoken).toEqual(["The first one is fine.", "The third one is fine."]);
+    expect(shell.played).toHaveLength(2);
+    expect(failures).toHaveLength(1);
   });
 });

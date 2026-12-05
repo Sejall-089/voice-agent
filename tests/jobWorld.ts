@@ -114,6 +114,11 @@ export interface WorldOptions {
   // M37a. Time the runs on the world's clock: each planning call takes `planMs` on it, and the
   // runner and the planner are given that clock (as main.ts gives them the real one).
   timed?: { planMs: number };
+  // M37b. The planning model for the n-th job (0-based) in place of the script — how a job is
+  // planned through the Realtime client over a recorded fake. Absent: the script, as before.
+  llmFor?: (scripted: ScriptedLLM, job: number) => LLMClient;
+  // M37b. The runner's own hook: the planning model for a press handed to `run`.
+  planningFor?: (press: { close(): void }) => LLMClient;
 }
 
 export function jobWorld(options: WorldOptions) {
@@ -147,6 +152,7 @@ export function jobWorld(options: WorldOptions) {
     log,
     speech,
     ...(timed === undefined ? {} : { now: () => clock.now }),
+    ...(options.planningFor === undefined ? {} : { planningFor: options.planningFor }),
     capture: () =>
       captureContext(
         shell,
@@ -157,9 +163,10 @@ export function jobWorld(options: WorldOptions) {
           : {},
       ),
     buildPlanner: (parts) => {
+      const job = chains.length;
       chains.push(parts.chain);
       return new Planner(
-        llm,
+        parts.llm ?? options.llmFor?.(llm, job) ?? llm,
         parts.shell,
         options.tools,
         (options.memory ?? new NoopMemoryResolver()) as Memory,

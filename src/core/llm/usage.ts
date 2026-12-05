@@ -24,7 +24,9 @@ export type LLMPurpose =
   | "compose"
   | "compose-note"
   | "point"
-  | "complete";
+  | "complete"
+  // M37b. OpenAI Realtime turning the recording into the instruction's words.
+  | "transcribe";
 
 // One call's token counts, as the provider reported them.
 export interface LLMUsage {
@@ -259,6 +261,35 @@ export function usageFromAnthropic(
     promptTokens: usage.input_tokens + cached + (usage.cache_creation_input_tokens ?? 0),
     cachedTokens: cached,
     reasoningTokens: null,
+    outputTokens: usage.output_tokens,
+  };
+}
+
+// OpenAI Realtime (M37b), from `response.done`'s `usage` or a transcription's. `input_tokens`
+// already includes the cached ones (and any image and audio tokens), `output_tokens` the
+// reasoning ones — the same arithmetic as the chat API, under different names. Image and audio
+// input tokens are counted at the model's one input price in llm-prices.json, which is a
+// slight undercount for images on gpt-realtime-2.1-mini ($0.80 against $0.60 a million).
+export interface RealtimeUsageBlock {
+  input_tokens?: number;
+  output_tokens?: number;
+  input_token_details?: { cached_tokens?: number } | null;
+  output_token_details?: { reasoning_tokens?: number } | null;
+}
+
+export function usageFromRealtime(
+  purpose: LLMPurpose,
+  model: string,
+  usage: RealtimeUsageBlock | null | undefined,
+): LLMUsage | null {
+  if (usage === null || usage === undefined) return null;
+  if (usage.input_tokens === undefined || usage.output_tokens === undefined) return null;
+  return {
+    purpose,
+    model,
+    promptTokens: usage.input_tokens,
+    cachedTokens: usage.input_token_details?.cached_tokens ?? 0,
+    reasoningTokens: usage.output_token_details?.reasoning_tokens ?? null,
     outputTokens: usage.output_tokens,
   };
 }

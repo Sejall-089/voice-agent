@@ -404,3 +404,35 @@ export function connectorError(
       );
   }
 }
+
+// OpenAI Realtime failed (M37b). Its own class, not a `UserFixableError`: nothing the user typed
+// is wrong. A planning failure reaches `createRunInstruction`'s catch and the fixed RUN_FAILED;
+// a connect or transcription failure is caught by the voice path, which falls back to the
+// computer's own whisper and says so.
+//
+// WHERE it failed is the field that matters (M21: the wording a person gets depends on whether
+// anything was sent):
+//   connect     the socket or `session.update` — nothing of the user's had been sent;
+//   transcribe  after the recording was sent, before a transcript came back;
+//   plan        after the request was sent, before a usable response came back.
+//
+// `code` is a short token from the API (`invalid_api_key`, `timeout`, `closed`), checked to be
+// one. The API's own MESSAGE is never kept: recon (M37a) found a wrong key's error quoting the
+// key, masked. `type` repeats the phase so the console's `describeFailure` prints it.
+export type RealtimePhase = "connect" | "transcribe" | "plan";
+
+export class RealtimeError extends Error {
+  public readonly type: RealtimePhase;
+  public readonly code: string;
+
+  constructor(
+    public readonly phase: RealtimePhase,
+    code: string,
+  ) {
+    const safe = /^[a-z0-9_.-]{1,64}$/i.test(code) ? code : "error";
+    super(`OpenAI Realtime failed while ${phase === "connect" ? "connecting" : phase === "transcribe" ? "transcribing" : "planning"} (${safe}).`);
+    this.name = "RealtimeError";
+    this.type = phase;
+    this.code = safe;
+  }
+}

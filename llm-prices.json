@@ -3,8 +3,11 @@
   "models": {
     "gpt-5": { "input": 1.25, "cachedInput": 0.125, "output": 10.0 },
     "gpt-5-mini": { "input": 0.25, "cachedInput": 0.025, "output": 2.0 },
-    "claude-sonnet-4-6": { "input": 3.0, "cachedInput": 0.3, "output": 15.0 }
+    "claude-sonnet-4-6": { "input": 3.0, "cachedInput": 0.3, "output": 15.0 },
+    "gpt-realtime-2.1-mini": { "input": 0.6, "cachedInput": 0.3, "output": 2.4 },
+    "gpt-realtime-2": { "input": 4.0, "cachedInput": 0.4, "output": 24.0 }
   },
+  "_realtimeNote": "M37b. The Realtime rows are the TEXT rates (OpenAI's pricing page, read 2026-12-05): the app sends Realtime text and a screenshot and reads text back, never audio out. A screenshot is billed as image tokens at a higher rate (0.8 / 5.0 per 1M), so a request with one is under-estimated here. gpt-4o-mini-transcribe (the recording itself) is not listed: its usage is logged with tokens and no cost.",
   "_dryRunNote": "What ONE real-model call is assumed to use when an eval or recon script prints its dry-run estimate (tests/eval/realModel.ts). From the OpenAI usage page, 2026-10: about 900 output tokens a request on gpt-5, 87.6% of input cached. An estimate for planning-sized calls, not a measurement of any one script.",
   "dryRunEstimate": { "promptTokens": 6800, "cachedTokens": 5950, "outputTokens": 900 }
 }

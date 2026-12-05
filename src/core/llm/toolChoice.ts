@@ -87,6 +87,37 @@ export function withPlanRetry(instruction: string): string {
   return `${instruction}\n\n${PLAN_RETRY_INSTRUCTION}`;
 }
 
+// A JSON string that may not be JSON. Returns null rather than throwing, so the caller can
+// report a malformed plan as one — `parsePlan(null)` is already null, so the two failures
+// converge on one message without a second branch.
+function safeParse(text: string): unknown {
+  try {
+    return JSON.parse(text || "{}");
+  } catch {
+    return null;
+  }
+}
+
+// Calls whose arguments arrive as a JSON STRING (OpenAI's chat API, and Realtime since M37b),
+// decoded the way openai.ts always has — moved here so both transports share one policy:
+//
+//   - exactly one call: its arguments are parsed. For `plan` a malformed string becomes null
+//     (and so `PLAN_UNREADABLE`); for any other tool `JSON.parse` THROWS, the behaviour every
+//     milestone since M2 has shipped — quietly turning it into empty arguments would convert a
+//     loud failure into a "missing required information" refusal that names the wrong problem.
+//   - more than one: nothing is decoded (`input: null`), so a malformed SECOND call can never
+//     throw before the multi-call refusal in `classifyToolCalls` is decided.
+export function decodeArgumentStrings(raw: readonly { name: string; arguments: string }[]): RawToolCall[] {
+  if (raw.length !== 1) return raw.map((call) => ({ name: call.name, input: null }));
+  const only = raw[0]!;
+  return [
+    {
+      name: only.name,
+      input: only.name === PLAN_TOOL_NAME ? safeParse(only.arguments) : (JSON.parse(only.arguments || "{}") as unknown),
+    },
+  ];
+}
+
 // null means "the model made no tool call at all" — the caller's own provider-specific
 // decline/truncation handling (stop_reason, finish_reason) takes over from there, because that
 // classification genuinely differs by provider and belongs in the transport, not here.

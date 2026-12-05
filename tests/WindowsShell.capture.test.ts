@@ -2566,3 +2566,19 @@ describe("WindowsShell — the 'confirmation waiting' line comes down when nothi
     expect(statusLines()).toEqual(["Reading the open email…"]);
   });
 });
+
+describe("the caption (M37b)", () => {
+  it("is sent on the channel the preload listens on, and never shows the bar by itself", async () => {
+    shell.showCaption("The capital of France is Paris.");
+    shell.showCaption(null);
+
+    const captions = window.sent.filter((m) => m.channel === "commandbar:caption").map((m) => m.args[0]);
+    expect(captions).toEqual(["The capital of France is Paris.", null]);
+    expect(window.isVisible()).toBe(false);
+    // The two ends name the channel separately; a typo in either would draw nothing and fail no
+    // other test. scripts/caption-recon.cjs checks the built page against this name.
+    const { readFileSync } = await import("node:fs");
+    const preload = readFileSync(new URL("../src/preload/preload.ts", import.meta.url), "utf8");
+    expect(preload).toContain('ipcRenderer.on("commandbar:caption"');
+  });
+});

@@ -175,6 +175,21 @@ button.link:hover:not(:disabled) {
   align-items: center;
 }
 
+/* M37b. A choice of one (How it hears you). */
+.choice {
+  border: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.choice legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
 .status {
   list-style: none;
   margin: 0;

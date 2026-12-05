@@ -119,15 +119,31 @@ export interface InstructionHotkeyDeps {
   //
   // M37a. And, when this handler has a clock, how long Enter took to become a transcript
   // (`heardMs`, spoken only) — an empty object for typed text (core/timing.ts).
-  runInstruction: (instruction: string, input: InstructionInput, timing?: { heardMs?: number }) => Promise<void>;
+  //
+  // M37b. And the press's OpenAI Realtime session, when there is one: the instruction plans on it
+  // and closes it when it is done.
+  runInstruction: (
+    instruction: string,
+    input: InstructionInput,
+    timing?: { heardMs?: number },
+    press?: PressLike | null,
+  ) => Promise<void>;
   // M37a. The clock, and where Enter is marked for the speech queue's "first audio after Enter".
   // Both absent: nothing is measured, as before.
   now?: Clock;
   submitted?: { set(now: number): void };
+  // M37b. Where the press's Realtime session is started and handed over
+  // (core/llm/realtime/press.ts, `RealtimeSlot`). Absent, or starting nothing: local voice.
+  realtime?: { begin(): void; take(): PressLike | null };
+}
+
+// What the handler does with a press: hand it on, or close it.
+export interface PressLike {
+  close(): void;
 }
 
 export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => void {
-  const { shell, dictation, voice, speech, chain, detach, runInstruction, now, submitted } = deps;
+  const { shell, dictation, voice, speech, chain, detach, runInstruction, now, submitted, realtime } = deps;
 
   return (): void => {
     // 1. Dictation and the instruction bar share one microphone AND, while dictation is
@@ -252,6 +268,10 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
     //     pill and overlay are content-protected, so they never appear in it even once shown.
     shell.beginScreenCapture();
 
+    // 7b. (M37b) And the Realtime session, connecting while the bar opens and you speak. It carries
+    //     only its own settings until Enter: an Escape, a click away or nothing said sends nothing.
+    realtime?.begin();
+
     void (async () => {
       // 7. Snapshot the target window BEFORE the bar takes focus (M16.9, fixed at M16.11).
       //
@@ -281,15 +301,20 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
       const wasTyped = text.trim().length > 0;
       const instruction = wasTyped ? text : ((await voice?.finish()) ?? "");
       const input: InstructionInput = wasTyped ? "typed" : "spoken";
+      // (M37b) The press's session goes with the instruction, which closes it when done. Nothing
+      // to run (dismissed, nothing heard): closed here.
+      const taken = realtime?.take() ?? null;
+      if (instruction.trim().length === 0) taken?.close();
+      const press = instruction.trim().length === 0 ? null : taken;
 
       if (now === undefined || enteredAt === undefined) {
-        await runInstruction(instruction, input);
+        await runInstruction(instruction, input, undefined, press);
         return;
       }
       // Marked only for something that will run: a dismissed bar must not have its Escape
       // charged to the next thing the app says.
       if (instruction.trim().length > 0) submitted?.set(enteredAt);
-      await runInstruction(instruction, input, wasTyped ? {} : { heardMs: now() - enteredAt });
+      await runInstruction(instruction, input, wasTyped ? {} : { heardMs: now() - enteredAt }, press);
     })();
   };
 }

@@ -6,7 +6,15 @@ import type { Screenshot } from "../../src/core/screen/screenshot.ts";
 import { withoutClipboardForScreenOff } from "../../src/core/screenQuestion.ts";
 import type { ActionLogEntry, Candidate, CapturedContext, ChoiceResult, ToolChoice } from "../../src/core/types.ts";
 import { ModelElementChooser } from "../../src/core/screen/ModelElementChooser.ts";
-import { realModelGate } from "./realModel.ts";
+import { asTheAppResolves, realModelGate } from "./realModel.ts";
+import { realtimeAvailability } from "../../src/core/llm/realtime/availability.ts";
+import { RealtimePress } from "../../src/core/llm/realtime/press.ts";
+import { CONNECT_TIMEOUT_MS, RealtimeSession } from "../../src/core/llm/realtime/session.ts";
+import { RealtimePlanningClient } from "../../src/core/llm/realtime/RealtimePlanningClient.ts";
+import type { RealtimeTransport } from "../../src/core/llm/realtime/protocol.ts";
+import type { UsageSink } from "../../src/core/llm/usage.ts";
+import { openRealtime } from "../../src/main/realtime/RealtimeConnection.ts";
+import type { LLMClient } from "../../src/core/types.ts";
 
 // DOES THE REAL MODEL ANSWER QUESTIONS, POINT FOR "WHERE", AND STILL ACT THROUGH TOOLS? (M36)
 //
@@ -30,7 +38,15 @@ import { realModelGate } from "./realModel.ts";
 // five of them carrying a ~30 KB image.
 
 const PROVIDER = process.env["LLM_PROVIDER"];
-const SELECTED = process.env["M36_SCREEN_EVAL"] === "1" && PROVIDER !== undefined;
+// M37b. The same cases through OpenAI Realtime, the way the app plans a press: a fresh session per
+// trial (connected, transcription settings sent), then `RealtimePlanningClient.chooseTool`.
+//
+//     M37_REALTIME_EVAL=1 REAL_MODEL=1 EVAL_TRIALS=3 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts
+//
+// A press with no session would fall back to the chat model in the app; here that is a MISS, so
+// a fallback can never pass for Realtime. Without M36_SCREEN_EVAL_ONLY it runs REALTIME_CASES.
+const REALTIME = process.env["M37_REALTIME_EVAL"] === "1";
+const SELECTED = (process.env["M36_SCREEN_EVAL"] === "1" || REALTIME) && PROVIDER !== undefined;
 const TRIALS = Number(process.env["EVAL_TRIALS"] ?? 5);
 const PASS_AT = Math.ceil(TRIALS * 0.8);
 
@@ -479,26 +495,126 @@ const CHOOSER_PASSES = (result: ChoiceResult): boolean => {
 // prompt change does not pay for every other case. The chooser case runs only in a full run.
 // A comma list; each entry names a group, or the start of a case's name ("LIVE MISS,held out").
 const ONLY = process.env["M36_SCREEN_EVAL_ONLY"];
+// M37b's default set (approved with the plan: about 10-13 cases x 3 trials, est ~$0.15, cap
+// $0.30): one or more from every group, the live misses and their controls.
+const REALTIME_CASES = [
+  "SCREEN OFF after",
+  "screen off, control: an explicit rewrite",
+  "a question about the screen, with the screenshot",
+  "what the document on screen says",
+  "a plain fact, no screenshot",
+  "'where' becomes pointAt",
+  "a send is still a tool",
+  "opening a site is still a tool",
+  "a question about the previous answer",
+  "the live failure: a chart question",
+  "control: 'summarize this' still summarizes",
+  "WHOLE after",
+  "'where' in Windows 11 Notepad",
+];
 const SELECTED_CASES =
   ONLY === undefined
-    ? CASES
+    ? REALTIME
+      ? CASES.filter((testCase) => REALTIME_CASES.some((start) => testCase.name.startsWith(start)))
+      : CASES
     : CASES.filter((testCase) =>
         ONLY.split(",").some((key) => testCase.group === key.trim() || testCase.name.startsWith(key.trim())),
       );
-const RUN_CHOOSER = ONLY === undefined;
+// The chooser is a `complete` call, which stays on the chat model under Realtime: not run there.
+const RUN_CHOOSER = ONLY === undefined && !REALTIME;
 
 const GATE = realModelGate({
-  name: "screen-talk eval",
+  name: REALTIME ? "screen-talk eval through OpenAI Realtime (M37b)" : "screen-talk eval",
   plannedCalls: (SELECTED_CASES.length + (RUN_CHOOSER ? 1 : 0)) * TRIALS,
   selected: SELECTED,
-  howToRun: "M36_SCREEN_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts",
+  howToRun: REALTIME
+    ? "M37_REALTIME_EVAL=1 REAL_MODEL=1 EVAL_TRIALS=3 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts"
+    : "M36_SCREEN_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts",
 });
 const ENABLED = GATE.real;
-const llm = ENABLED ? GATE.client() : null;
+
+// M37b. Measured per Realtime call: how long `chooseTool` took once the session was open (the
+// app's Enter-to-decision, transcription aside), and how many responses came with words AND a
+// call (the preamble the parser drops). A hard dollar cap on top of the gate's call cap, priced
+// conservatively: every input token at the dearest input rate the model has (the image rate).
+const REALTIME_CAP_USD = 0.3;
+const REALTIME_RATES: Record<string, { input: number; output: number }> = {
+  "gpt-realtime-2.1-mini": { input: 0.8, output: 2.4 },
+  "gpt-realtime-2": { input: 5, output: 24 },
+};
+const realtimeStats = { decideMs: [] as number[], preamble: 0, responses: 0, spentUsd: 0 };
+class NoChatFallback implements LLMClient {
+  chooseTool(): Promise<ToolChoice> {
+    return Promise.reject(new Error("no Realtime session: the app would have planned with the chat model"));
+  }
+  complete(): Promise<string> {
+    return Promise.reject(new Error("not used by this eval"));
+  }
+}
+const watched = (transport: RealtimeTransport): RealtimeTransport => ({
+  ...transport,
+  onEvent(listener) {
+    transport.onEvent((event) => {
+      if (event.type === "response.done") {
+        const output = (event as { response?: { output?: { type: string }[] } }).response?.output ?? [];
+        realtimeStats.responses += 1;
+        if (output.some((item) => item.type === "function_call") && output.some((item) => item.type === "message")) {
+          realtimeStats.preamble += 1;
+        }
+      }
+      listener(event);
+    });
+  },
+});
+function realtimeClient(sink: UsageSink): LLMClient {
+  const availability = realtimeAvailability(asTheAppResolves(process.env));
+  if (!availability.available) throw new Error(availability.reason);
+  const { model, apiKey } = availability;
+  const rates = REALTIME_RATES[model] ?? REALTIME_RATES["gpt-realtime-2"]!;
+  return {
+    async chooseTool(...args: Parameters<LLMClient["chooseTool"]>): Promise<ToolChoice> {
+      if (realtimeStats.spentUsd >= REALTIME_CAP_USD) {
+        throw new Error(`the $${REALTIME_CAP_USD} cap is reached ($${realtimeStats.spentUsd.toFixed(3)}); no call was made`);
+      }
+      const press = new RealtimePress(
+        () => RealtimeSession.start(async () => watched(await openRealtime(model, apiKey)), model),
+        CONNECT_TIMEOUT_MS,
+      );
+      try {
+        await press.ready();
+        const client = new RealtimePlanningClient(press, new NoChatFallback(), {
+          model,
+          onUsage: (usage) => {
+            realtimeStats.spentUsd += (usage.promptTokens * rates.input + usage.outputTokens * rates.output) / 1_000_000;
+            sink(usage);
+          },
+        });
+        const started = Date.now();
+        const choice = await client.chooseTool(...args);
+        realtimeStats.decideMs.push(Date.now() - started);
+        return choice;
+      } finally {
+        press.close();
+      }
+    },
+    complete(): Promise<string> {
+      return Promise.reject(new Error("not used by this eval"));
+    },
+  };
+}
+const llm = ENABLED ? (REALTIME ? GATE.client((sink) => realtimeClient(sink)) : GATE.client()) : null;
 const summary: string[] = [];
 
 describe.skipIf(!ENABLED)(`screen-talk eval (${PROVIDER ?? "no provider"}, ${TRIALS} trials each)`, () => {
   afterAll(() => {
+    if (REALTIME) {
+      const sorted = [...realtimeStats.decideMs].sort((a, b) => a - b);
+      const median = sorted.length === 0 ? null : sorted[Math.floor(sorted.length / 2)];
+      summary.push(
+        `Realtime: ${realtimeStats.responses} responses; decide median ${median ?? "n/a"} ms (${sorted[0] ?? "n/a"}-${sorted.at(-1) ?? "n/a"}); ` +
+          `${realtimeStats.preamble} came with words beside a call (dropped); est spend $${realtimeStats.spentUsd.toFixed(3)} (cap $${REALTIME_CAP_USD})`,
+      );
+    }
     console.log(`\n${"=".repeat(78)}\n${summary.join("\n")}\n${"=".repeat(78)}`);
   });
 
@@ -509,14 +625,23 @@ describe.skipIf(!ENABLED)(`screen-talk eval (${PROVIDER ?? "no provider"}, ${TRI
         if (llm === null) throw new Error("the screen-talk eval is a dry run");
         const verdicts: { ok: boolean; saw: string }[] = [];
         for (let i = 0; i < TRIALS; i++) {
-          const choice = await llm.chooseTool(
-            testCase.instruction,
-            testCase.context,
-            TOOLS,
-            testCase.previous,
-            undefined,
-            testCase.earlier,
-          );
+          let choice: ToolChoice;
+          try {
+            choice = await llm.chooseTool(
+              testCase.instruction,
+              testCase.context,
+              TOOLS,
+              testCase.previous,
+              undefined,
+              testCase.earlier,
+            );
+          } catch (error) {
+            // M37b: a Realtime failure is a miss with its reason, never a thrown test that hides
+            // the rest of the case's trials. Our own sentence or an error code: never an API text.
+            if (!REALTIME) throw error;
+            verdicts.push({ ok: false, saw: `ERROR ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}` });
+            continue;
+          }
           verdicts.push({ ok: testCase.passes(choice), saw: describeChoice(choice) });
         }
         const passed = verdicts.filter((v) => v.ok).length;

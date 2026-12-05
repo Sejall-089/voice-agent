@@ -9,8 +9,8 @@ import type {
 import { CHOOSE_SYSTEM, renderRequest } from "./prompt.ts";
 import { openAiUserContent } from "./userContent.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
-import { PLAN_TOOL_NAME, planToolFor } from "./plan.ts";
-import { classifyToolCalls, type RawToolCall } from "./toolChoice.ts";
+import { planToolFor } from "./plan.ts";
+import { classifyToolCalls, decodeArgumentStrings, type RawToolCall } from "./toolChoice.ts";
 import { reportUsage, usageFromOpenAI, type LLMPurpose, type UsageSink } from "./usage.ts";
 import {
   PROVIDER_MODELS,
@@ -39,17 +39,6 @@ export const PLANNER_MODEL = PROVIDER_MODELS.openai.defaultModel;
 // request shaping, not classification, per CLAUDE.md — so this is a considered raise, not a
 // proven-sufficient one; re-test live before trusting it.
 const CHOOSE_MAX_TOKENS = 8192;
-
-// A JSON string that may not be JSON. Returns null rather than throwing, so the caller can
-// report a malformed plan as one — `parsePlan(null)` is already null, so the two failures
-// converge on one message without a second branch.
-function safeParse(text: string): unknown {
-  try {
-    return JSON.parse(text || "{}");
-  } catch {
-    return null;
-  }
-}
 
 // Real LLM client. The planner and handlers only see the LLMClient interface, so tests
 // swap in a fake with no network/API key.
@@ -158,34 +147,10 @@ export class OpenAILLMClient implements LLMClient {
     }
 
     // M17 LIVE-TESTING BUG, FIXED: this used to read `tool_calls?.[0]` only, silently dropping
-    // any further calls in the same response. See core/llm/toolChoice.ts for the full account
-    // and why the fix lives there. Decoding happens HERE, not inside `classifyToolCalls`,
-    // because how a decoding FAILURE is handled deliberately differs by call name (see below) —
-    // and, with more than one call, decoding is skipped entirely on purpose, so a malformed
-    // SECOND call's JSON can never throw before the multi-call refusal is even decided.
-    const calls: RawToolCall[] =
-      rawCalls.length === 1
-        ? [
-            {
-              name: rawCalls[0]!.name,
-              input:
-                // Arguments arrive as a JSON STRING here, unlike Anthropic's already-parsed
-                // object — so this provider has one failure the other does not: a truncated or
-                // malformed string.
-                //
-                // Only the PLAN path swallows it. On the ORDINARY-tool path `JSON.parse`
-                // throwing is the behaviour every milestone since M2 has shipped, and quietly
-                // turning it into empty arguments would convert a loud failure into a "missing
-                // required information" refusal that names the wrong problem. A malformed plan,
-                // by contrast, has a sentence written for exactly this — from where the user
-                // sits, "couldn't read the plan" is what happened. Both are UNCHANGED by this
-                // fix; only the ">1 calls" case is new.
-                rawCalls[0]!.name === PLAN_TOOL_NAME
-                  ? safeParse(rawCalls[0]!.arguments)
-                  : (JSON.parse(rawCalls[0]!.arguments || "{}") as unknown),
-            },
-          ]
-        : rawCalls.map((call) => ({ name: call.name, input: null }));
+    // any further calls in the same response. See core/llm/toolChoice.ts for the full account.
+    // Decoding (and how a decoding FAILURE is handled, which differs by call name) lives in
+    // `decodeArgumentStrings` since M37b, shared with the Realtime client; unchanged in behaviour.
+    const calls: RawToolCall[] = decodeArgumentStrings(rawCalls);
 
     const classified = classifyToolCalls(calls);
     if (classified !== null) return classified;

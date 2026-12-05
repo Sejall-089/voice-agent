@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   MAX_SPOKEN_CHARS,
   MAX_SPOKEN_ITEMS,
+  splitForSpeech,
   toSpokenConfirm,
   toSpokenLine,
   toSpokenNarration,
@@ -494,5 +495,49 @@ describe("date abbreviations, whichever way the runtime writes them", () => {
     // only with a day before it — which is what keeps this safe on arbitrary text.
     expect(toSpokenLine("The Sun is out and Mar is here")).toBe("The Sun is out and Mar is here.");
     expect(toSpokenLine("Sat by the window")).toBe("Sat by the window.");
+  });
+});
+
+describe("splitForSpeech (M37b): one clip per sentence", () => {
+  it("splits after a full stop, question mark or exclamation followed by a space", () => {
+    expect(splitForSpeech("The capital of France is Paris. It sits on the Seine! Want more about it?")).toEqual([
+      "The capital of France is Paris.",
+      "It sits on the Seine!",
+      "Want more about it?",
+    ]);
+  });
+
+  it("does not split inside a number or a time", () => {
+    expect(splitForSpeech("It's 2.5 degrees colder at 3:30 PM today.")).toEqual(["It's 2.5 degrees colder at 3:30 PM today."]);
+  });
+
+  it("joins a piece too short to be a sentence to the next one", () => {
+    expect(splitForSpeech("Mr. Smith wrote back this morning. He says yes.")).toEqual([
+      "Mr. Smith wrote back this morning.",
+      "He says yes.",
+    ]);
+    expect(splitForSpeech("Done. The file is saved to your desktop.")).toEqual([
+      "Done. The file is saved to your desktop.",
+    ]);
+  });
+
+  it("joins a short last piece to the one before it", () => {
+    expect(splitForSpeech("The message is ready to go. Send?")).toEqual(["The message is ready to go. Send?"]);
+  });
+
+  it("keeps a short reply whole", () => {
+    expect(splitForSpeech("Sent.")).toEqual(["Sent."]);
+  });
+
+  it("splits at a line break and drops pieces with nothing to say", () => {
+    expect(splitForSpeech("First line of the answer\n...\nSecond line of the answer")).toEqual([
+      "First line of the answer",
+      "Second line of the answer",
+    ]);
+  });
+
+  it("gives nothing for nothing", () => {
+    expect(splitForSpeech("")).toEqual([]);
+    expect(splitForSpeech("  ... ")).toEqual([]);
   });
 });

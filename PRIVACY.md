@@ -9,9 +9,14 @@ your PC to the services you configured, under your own account with each.
 
 ## What stays on your machine
 
-- **Speech to text.** Your voice is transcribed locally by whisper.cpp. Audio is written to a
-  temporary file for one transcription and deleted right after, including when it fails.
-- **Text to speech.** Spoken replies are made locally by Piper. No audio leaves the machine.
+- **Speech to text, if you choose it.** With **How it hears you** set to **On this computer**
+  (Settings → Privacy), your voice is transcribed locally by whisper.cpp. Audio is written to a
+  temporary file for one transcription and deleted right after, including when it fails. The
+  default is **OpenAI Realtime**, which sends the recording to OpenAI: see below.
+- **Dictation** (Ctrl+M, typing what you say into any window) is always transcribed locally,
+  whichever you chose.
+- **Text to speech.** Spoken replies are made locally by Piper, always. No reply audio comes from
+  or goes to anyone.
 - **The voice files** (only if you press *Download voice files* in Settings): about 240 MB, fetched
   once from GitHub (whisper.cpp, Piper) and Hugging Face (the models). Those two sites see your
   IP address and what is downloaded, as for any download; nothing about you or your data is sent.
@@ -38,7 +43,8 @@ your PC to the services you configured, under your own account with each.
 
 Each instruction makes a planning call. It contains:
 
-- **the instruction** you typed or said (as text, never audio);
+- **the instruction** you typed or said, as text (with **OpenAI Realtime** chosen, the recording
+  was sent first to be transcribed: see the next section);
 - **the clipboard's text, if it holds any.** The clipboard is captured when you press the
   hotkey and is included in **every** planning call, whether or not the instruction is about it,
   so the model can resolve "this". **Don't press the hotkey with a password or anything secret
@@ -70,6 +76,26 @@ Some tools then make a second call with more:
   pointer goes still comes from Windows, never from the picture.
 
 Model providers have their own data policies for API traffic. Check your provider's.
+
+## What is sent when OpenAI Realtime hears you (the default)
+
+With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and an OpenAI key:
+
+- **When you press the hotkey**, the app opens a connection to OpenAI's Realtime API carrying
+  only its settings (the transcription model and the audio format). Nothing you said or have on
+  screen is in it.
+- **When you press Enter**, the recording of what you said goes over that connection to be
+  transcribed. Then the planning call above goes over the same connection, as text and the
+  picture of the screen, exactly the content listed above. Typed instructions use it too.
+- **If you press Escape, start typing, or nothing was heard**, the connection is closed and
+  nothing was sent.
+- **If OpenAI Realtime can't be reached**, the app listens on this computer instead and says
+  nothing was sent. If it was reached but didn't send back what you said, the app listens on
+  this computer and says your recording did reach OpenAI.
+- The recording is never written to disk by this app, and the log notes only that it was sent.
+
+Choose **On this computer** and no recording leaves your PC; your instruction still goes to the
+model as text.
 
 ## What goes to the other services you connect
 

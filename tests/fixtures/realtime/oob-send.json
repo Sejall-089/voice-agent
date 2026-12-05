@@ -1,0 +1,255 @@
+{
+  "transcript": {
+    "type": "conversation.item.input_audio_transcription.completed",
+    "event_id": "event_ErbHHNEwHNRaFK3wuvHqk",
+    "item_id": "item_ErbHHid8XvQNEc9EFTED5",
+    "content_index": 0,
+    "transcript": "Send hello to #social on Slack.",
+    "usage": {
+      "type": "tokens",
+      "total_tokens": 40,
+      "input_tokens": 30,
+      "input_token_details": {
+        "text_tokens": 1,
+        "audio_tokens": 29
+      },
+      "output_tokens": 10
+    }
+  },
+  "events": [
+    {
+      "type": "response.created",
+      "event_id": "event_ErbHIQqr57Xc7G7plByDN",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbHISpejmlk8sPlNfEO2",
+        "status": "in_progress",
+        "status_details": null,
+        "output": [],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": null,
+        "metadata": null
+      }
+    },
+    {
+      "type": "response.output_item.added",
+      "event_id": "event_ErbHIdBhEBgmPlI24YQhv",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbHIcntnZLLRNL0QF5ID",
+        "type": "function_call",
+        "status": "in_progress",
+        "name": "sendMessage",
+        "call_id": "call_tywqvNPMVY87UJ06",
+        "arguments": ""
+      }
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHIj5Xw8c4sfYgPDvql",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "{\"",
+      "obfuscation": "euK0VByKHobLS5"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHImeAZiGrQfgXWr5eo",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "channel",
+      "obfuscation": "amGFs4885"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHIkvY1eXCrFOA3Ax9T",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "\":\"",
+      "obfuscation": "zYLspXz4afkF3"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHIgHPZyanhYeCRT2I5",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "#",
+      "obfuscation": "lVlYtLbvDRbfpzF"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHIrqu1IocPdIk4QflH",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "social",
+      "obfuscation": "T9xFya2ooG"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHINBhmgRcSVi8RRxWU",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "\",\"",
+      "obfuscation": "FTd3zSmxsl8uC"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHIPwRRu1eBBz8zw7Xo",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "notes",
+      "obfuscation": "1o8YRz1uGie"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHI0p2Fb2IMt07nbhyO",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "\":\"",
+      "obfuscation": "mCAPHhKptXfEf"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHIte1CqEl46G5at6z4",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "hello",
+      "obfuscation": "225UUVY8LHc"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbHIjuLRd5BqwQwCd3cY",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "delta": "\"}",
+      "obfuscation": "suG0ZPsC9WAynd"
+    },
+    {
+      "type": "response.function_call_arguments.done",
+      "event_id": "event_ErbHIpY9emyXyQLNxNnMA",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "item_id": "item_ErbHIcntnZLLRNL0QF5ID",
+      "output_index": 0,
+      "call_id": "call_tywqvNPMVY87UJ06",
+      "name": "sendMessage",
+      "arguments": "{\"channel\":\"#social\",\"notes\":\"hello\"}"
+    },
+    {
+      "type": "conversation.item.done",
+      "event_id": "event_ErbHImtAK2Cs0sRPFmorz",
+      "previous_item_id": null,
+      "item": {
+        "id": "item_ErbHIcntnZLLRNL0QF5ID",
+        "type": "function_call",
+        "status": "completed",
+        "name": "sendMessage",
+        "call_id": "call_tywqvNPMVY87UJ06",
+        "arguments": "{\"channel\":\"#social\",\"notes\":\"hello\"}"
+      }
+    },
+    {
+      "type": "response.output_item.done",
+      "event_id": "event_ErbHIEiRgJfXbbU2QTUHV",
+      "response_id": "resp_ErbHISpejmlk8sPlNfEO2",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbHIcntnZLLRNL0QF5ID",
+        "type": "function_call",
+        "status": "completed",
+        "name": "sendMessage",
+        "call_id": "call_tywqvNPMVY87UJ06",
+        "arguments": "{\"channel\":\"#social\",\"notes\":\"hello\"}"
+      }
+    },
+    {
+      "type": "response.done",
+      "event_id": "event_ErbHIjW8DZwZmSQhlnG9r",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbHISpejmlk8sPlNfEO2",
+        "status": "completed",
+        "status_details": null,
+        "output": [
+          {
+            "id": "item_ErbHIcntnZLLRNL0QF5ID",
+            "type": "function_call",
+            "status": "completed",
+            "name": "sendMessage",
+            "call_id": "call_tywqvNPMVY87UJ06",
+            "arguments": "{\"channel\":\"#social\",\"notes\":\"hello\"}"
+          }
+        ],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": {
+          "total_tokens": 5748,
+          "input_tokens": 5686,
+          "output_tokens": 62,
+          "input_token_details": {
+            "text_tokens": 5686,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "cached_tokens": 5248,
+            "cached_tokens_details": {
+              "text_tokens": 5248,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            }
+          },
+          "output_token_details": {
+            "text_tokens": 62,
+            "audio_tokens": 0,
+            "reasoning_tokens": 39
+          }
+        },
+        "metadata": null
+      }
+    }
+  ]
+}

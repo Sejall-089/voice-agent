@@ -1,0 +1,973 @@
+{
+  "transcript": {
+    "type": "conversation.item.input_audio_transcription.completed",
+    "event_id": "event_ErbH3BC952Y5v8AwuJYVw",
+    "item_id": "item_ErbH2QgGURtnqs98jrsZ2",
+    "content_index": 0,
+    "transcript": "What does this chart say?",
+    "usage": {
+      "type": "tokens",
+      "total_tokens": 26,
+      "input_tokens": 18,
+      "input_token_details": {
+        "text_tokens": 1,
+        "audio_tokens": 17
+      },
+      "output_tokens": 8
+    }
+  },
+  "events": [
+    {
+      "type": "response.created",
+      "event_id": "event_ErbH3LNRWyeNuRtSG0j7z",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbH3ShyVMq7EK6awWKkB",
+        "status": "in_progress",
+        "status_details": null,
+        "output": [],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": null,
+        "metadata": null
+      }
+    },
+    {
+      "type": "response.output_item.added",
+      "event_id": "event_ErbH4BXBWIlyyWGRQktbq",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbH3L25S1D6VoQ0akBvI",
+        "type": "message",
+        "status": "in_progress",
+        "role": "assistant",
+        "content": [],
+        "phase": "final_answer"
+      }
+    },
+    {
+      "type": "response.content_part.added",
+      "event_id": "event_ErbH4E6x48QfXSugU70YW",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": ""
+      }
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4pSAsZjnmSXRq0PGu",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "This",
+      "obfuscation": "eubLSfO9X9Sg"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4XbxYgphXwi4CxSoe",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " chart",
+      "obfuscation": "crCmK9JUH9"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4DwgLhAxRrTx8bpwC",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " shows",
+      "obfuscation": "beJXX50wV5"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4LQy8tzzAFOMsQUgy",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " weekly",
+      "obfuscation": "DMIoIthCG"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH40q8PheuV5wiiCA9A",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " sign",
+      "obfuscation": "vY83OhkUP9q"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4Z7BOZUp7rXJntwmI",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "ups",
+      "obfuscation": "vhmyg7uKiUakQ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4LmuHAA21arJoXCig",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " for",
+      "obfuscation": "1bH5EAXjqP5s"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH42NxAXvule2ZFzNgO",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " Q",
+      "obfuscation": "ClcgC5Wpk7WxBz"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4aRjgiY9Tub3DlhqB",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "3",
+      "obfuscation": "uY4IBP6tgfkPJ3n"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH46McCxb0dB4gH3vsU",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ",",
+      "obfuscation": "5fcmgwSSUZnri2L"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH46OnbuYoSu1c5s2lX",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " with",
+      "obfuscation": "tdWFb0kz1XV"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4sxDq9cV6eeVLAonu",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " a",
+      "obfuscation": "tqFLqT7qN9Fgcw"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4af4pssgZMIOlSzch",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " steady",
+      "obfuscation": "qYLQAI7f2"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4SbWvA7i8Nl1lLyBZ",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " climb",
+      "obfuscation": "X2X8hzv6ET"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4eQ6LK5wBxSPgU8vS",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " from",
+      "obfuscation": "YeMTSSm43mw"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4smQ2uty3MgZFfGzA",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " about",
+      "obfuscation": "b76WLjpKCJ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4ehUag09w1e3OcY4v",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " ",
+      "obfuscation": "9CxWQ66VBjr6NY1"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4G3miE3sg1vIHC5i2",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "600",
+      "obfuscation": "3SA8yWDbgyKb2"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH42o5rCbaTySgLCW0w",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " at",
+      "obfuscation": "T3Jh37IIrz2q9"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4uVDeFhvFqNKNMtBW",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " week",
+      "obfuscation": "N4I9ubzOoI1"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4bKjVkvWRArd0H7cX",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " ",
+      "obfuscation": "qeNOtwSiHk8mmMz"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4wjsSbLqEDeYO3Fge",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "1",
+      "obfuscation": "ODFKJCyjvYEIwly"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH411hJsHNSKhpvs1nn",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " up",
+      "obfuscation": "p1j1puMxUQMUA"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH40TpkLcQqlBuS6aLh",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " to",
+      "obfuscation": "tGU9Fv0zaZ0cD"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH47PNI4DGLVXs2fNhX",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " around",
+      "obfuscation": "yOOM9DtOy"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH48IbbPth3eOxj6FvZ",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " ",
+      "obfuscation": "OhaWRCVzEtVfMYs"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4TOgUYWa6mYJB3oCz",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "150",
+      "obfuscation": "0fQe90qhHnODF"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH41Bk7bLqpDRszrQHE",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "0",
+      "obfuscation": "JqU3PjclAg05zAc"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4dBnoZ1irttTvhbzl",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " by",
+      "obfuscation": "nDaTgEsYmVl4A"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4fBs7FgEhJ3YUio5m",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " week",
+      "obfuscation": "pUDkAZGZapB"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4mwvfVu1OvKdxbFMW",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " ",
+      "obfuscation": "eq3pkbjPASjfAcK"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4AEJptUA9XfjrkX0w",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "11",
+      "obfuscation": "eQFiOOhtvHaYq1"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4NiIDyhZqXANhebyG",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ".",
+      "obfuscation": "sfS7pXyJbDcGHNP"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4p2UGPjWOzIAOT2VH",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " There",
+      "obfuscation": "N2MBrM3EvF"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4Wut58TJ2FwwhbTcO",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "’s",
+      "obfuscation": "47sWJ9xnsBQmj9"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4XoLtBPCgwPNLbhot",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " a",
+      "obfuscation": "Zl4eTc7Yjj4W8K"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4R35LlbJkEdVQOvpj",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " notable",
+      "obfuscation": "o7E8DiCY"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4gMqP6v3U0Sc7gccE",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " dip",
+      "obfuscation": "UknkpOIV6qkK"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4A3T4tnfBhgP3R3pB",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " at",
+      "obfuscation": "KM8tsvWgycBmz"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4cWlQeTMZj1rGmeJ2",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " week",
+      "obfuscation": "UJbDlB9D65v"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4NmbYR3ESJ3nvfkL5",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " ",
+      "obfuscation": "nyLiURKrSTHYnPt"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4THMhkmIMb1H048wt",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "9",
+      "obfuscation": "LJV2p6DmP9jwMaI"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH44u9Ovr0KScWtXmbK",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ",",
+      "obfuscation": "iPuQepj7csArImo"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4I2rI0ur6BwEKOD89",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " where",
+      "obfuscation": "ElGr8Mq37r"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4QjuGaxP7TtM2uaDX",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " sign",
+      "obfuscation": "KyV8snKbbMw"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4tts6iNF4YYd2NjsK",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "ups",
+      "obfuscation": "JAclpl5KGtmqT"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4K9yg0bXedqg0JVY8",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " drop",
+      "obfuscation": "iGNPgfN2xrm"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH44kJMdWOqyRCmtl1d",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " sharply",
+      "obfuscation": "u9cpqnZm"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4OLzbDH3LCKk5CNsh",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " to",
+      "obfuscation": "F2d8lnJN7ZHhA"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4UKEygTgAyVpqAHUy",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " around",
+      "obfuscation": "9kiFtAxbw"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH43kRqWLHw41F9e2PP",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " ",
+      "obfuscation": "a1dKmzcej2vuyCX"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4PJc42P7KQnF7HJHb",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "600",
+      "obfuscation": "8zpeJ8KdAHkXn"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4Ounns6c43nclPsER",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ",",
+      "obfuscation": "CEcgNn0QBDZ9YGQ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4WxwSeRXlfVJmns3I",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " which",
+      "obfuscation": "flIYUXB50N"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4u1DVKHC1FON1jWCu",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " the",
+      "obfuscation": "CdqazstGXNdm"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4ZUKZPFyBXOFp9jkF",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " caption",
+      "obfuscation": "a3a2emYR"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4RVaadU3x0nB7wpJ6",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " explains",
+      "obfuscation": "cwQpjvT"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH4raL5aBHJ5zjAMRbB",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " was",
+      "obfuscation": "PHh53iyEzUBO"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5Zli2Ko8Rxn8PgLLJ",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " due",
+      "obfuscation": "oFzoKJbaImMJ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5iU3kPspTtZEgYyjr",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " to",
+      "obfuscation": "y7YHMnOG2ysNQ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH52jXh9fermdmu9Uqr",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " a",
+      "obfuscation": "d70zFS7WVk0ZTu"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5VZayW88POJ6Gjxh7",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " pricing",
+      "obfuscation": "iBXrO6uA"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH51BR90RNkMBklclF0",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "-page",
+      "obfuscation": "7NzKK97nb7D"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5n3KAzy2MKJtHOR8w",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " outage",
+      "obfuscation": "yIfhq4A42"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5Cr19HCGm7MQMnbub",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ".",
+      "obfuscation": "3eF9EkgcoOx0aq3"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5O512tTPNteEHmv9V",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " Overall",
+      "obfuscation": "g3hfV49v"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5sSAyUVLiG2Izzr1I",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ",",
+      "obfuscation": "BvN0RYiWiclAMpq"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5xGibW3meWqw31HyF",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " it",
+      "obfuscation": "TWFfgn7prK3uW"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5DwtA0V8ynUeHfVty",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " suggests",
+      "obfuscation": "ieILHXP"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5pbhyERtMCCAF9SxO",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " growth",
+      "obfuscation": "peyUsTUAk"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5mFJQR5BLthafZnbw",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " overall",
+      "obfuscation": "tFHC6exO"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5pAyvlkLiG11AYKbd",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ",",
+      "obfuscation": "Ps7AtpOVDw6fsTU"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5OPHSRbPfX8rkQfeP",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " aside",
+      "obfuscation": "5o41o2LMIr"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5SuOFfmY8WuojyKvw",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " from",
+      "obfuscation": "m8nNLWBFTx2"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5YutH7Co4GbROXvHX",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " that",
+      "obfuscation": "TftAWpdzQwW"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5uUf3GiKkk602yF75",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " short",
+      "obfuscation": "3k3EtbZRKP"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH563aHo6yiksoRte9G",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " interruption",
+      "obfuscation": "n3C"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbH5CI85Tmw1o4zWFo9K",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ".",
+      "obfuscation": "jN8HN7i2xQDZMdt"
+    },
+    {
+      "type": "response.output_text.done",
+      "event_id": "event_ErbH5SNGyKqWFWPEckaBA",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "text": "This chart shows weekly signups for Q3, with a steady climb from about 600 at week 1 up to around 1500 by week 11. There’s a notable dip at week 9, where signups drop sharply to around 600, which the caption explains was due to a pricing-page outage. Overall, it suggests growth overall, aside from that short interruption."
+    },
+    {
+      "type": "response.content_part.done",
+      "event_id": "event_ErbH5eclHIv5xQ7jJ9BdN",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "item_id": "item_ErbH3L25S1D6VoQ0akBvI",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": "This chart shows weekly signups for Q3, with a steady climb from about 600 at week 1 up to around 1500 by week 11. There’s a notable dip at week 9, where signups drop sharply to around 600, which the caption explains was due to a pricing-page outage. Overall, it suggests growth overall, aside from that short interruption."
+      }
+    },
+    {
+      "type": "conversation.item.done",
+      "event_id": "event_ErbH52RWs5xH1NcdC8L59",
+      "previous_item_id": null,
+      "item": {
+        "id": "item_ErbH3L25S1D6VoQ0akBvI",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "This chart shows weekly signups for Q3, with a steady climb from about 600 at week 1 up to around 1500 by week 11. There’s a notable dip at week 9, where signups drop sharply to around 600, which the caption explains was due to a pricing-page outage. Overall, it suggests growth overall, aside from that short interruption."
+          }
+        ],
+        "phase": "final_answer"
+      }
+    },
+    {
+      "type": "response.output_item.done",
+      "event_id": "event_ErbH5V0DOodWHfbkxyLxW",
+      "response_id": "resp_ErbH3ShyVMq7EK6awWKkB",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbH3L25S1D6VoQ0akBvI",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "This chart shows weekly signups for Q3, with a steady climb from about 600 at week 1 up to around 1500 by week 11. There’s a notable dip at week 9, where signups drop sharply to around 600, which the caption explains was due to a pricing-page outage. Overall, it suggests growth overall, aside from that short interruption."
+          }
+        ],
+        "phase": "final_answer"
+      }
+    },
+    {
+      "type": "response.done",
+      "event_id": "event_ErbH5EuPr7hkVz6pFeGRs",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbH3ShyVMq7EK6awWKkB",
+        "status": "completed",
+        "status_details": null,
+        "output": [
+          {
+            "id": "item_ErbH3L25S1D6VoQ0akBvI",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "This chart shows weekly signups for Q3, with a steady climb from about 600 at week 1 up to around 1500 by week 11. There’s a notable dip at week 9, where signups drop sharply to around 600, which the caption explains was due to a pricing-page outage. Overall, it suggests growth overall, aside from that short interruption."
+              }
+            ],
+            "phase": "final_answer"
+          }
+        ],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": {
+          "total_tokens": 6321,
+          "input_tokens": 6097,
+          "output_tokens": 224,
+          "input_token_details": {
+            "text_tokens": 5774,
+            "audio_tokens": 0,
+            "image_tokens": 323,
+            "cached_tokens": 0,
+            "cached_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            }
+          },
+          "output_token_details": {
+            "text_tokens": 224,
+            "audio_tokens": 0,
+            "reasoning_tokens": 142
+          }
+        },
+        "metadata": null
+      }
+    }
+  ]
+}

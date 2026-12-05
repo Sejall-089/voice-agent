@@ -795,6 +795,46 @@ flowchart LR
 - **Pointing** (§4e) is unchanged in where it points; the chooser now also sees the picture and
   the user's own words, and writes the spoken explanation for the control it picked.
 
+## 4i. Realtime voice — heard and planned by OpenAI Realtime, spoken by Piper (M37b)
+
+With "How it hears you" on OpenAI Realtime (`voice.mode`, the default) and an OpenAI key, each
+press of the instruction hotkey opens a Realtime socket alongside the recording and the
+screenshot. Core holds the protocol over an injected `RealtimeTransport`
+(`src/core/llm/realtime/`); only `src/main/realtime/RealtimeConnection.ts` imports `ws`.
+
+```mermaid
+flowchart LR
+    Hotkey["Hotkey"] --> Slot["RealtimeSlot.begin()<br/>socket + session.update<br/>(transcription settings only)"]
+    Hotkey --> Rec["Recording (16 kHz WAV)"]
+    Rec -->|Enter| Tx["RealtimeTranscriber<br/>resample to 24 kHz, append, commit"]
+    Slot --> Tx
+    Tx -->|transcript| Runner["JobRunner<br/>planner over RealtimePlanningClient"]
+    Runner --> Choose["chooseTool: out-of-band text response<br/>CHOOSE_SYSTEM + tools + request + screenshot"]
+    Choose -->|function call, text dropped| Gates["the usual gates and confirms"]
+    Choose -->|text only| Answer["answer()"]
+    Gates --> Speech["SpeechSession<br/>Piper, one clip per sentence<br/>caption in the bar"]
+    Answer --> Speech
+```
+
+- **What the socket carries, in order:** transcription settings at the press; the recording at
+  Enter; then one out-of-band response (`conversation: "none"`) per planning call, with the same
+  `renderRequest` text and screenshot the chat model would get. Escape, typing over the
+  recording, or nothing heard closes it with only the settings sent.
+- **The planner is unchanged.** `RealtimePlanningClient implements LLMClient`: `chooseTool` goes
+  over the socket, `complete` (summaries, rewrites, the pointing chooser) to the chat model.
+  Text beside a function call is dropped (`parseResponse.ts`), because the model announces a send
+  before calling it (M37a). A response that is not `completed` throws `RealtimeError`, so the run
+  ends with `RUN_FAILED` and nothing runs; `incomplete` is the planner's own "ran out" outcome.
+- **Failures say which phase** (`RealtimeError.phase`): no socket → whisper, "Nothing was sent";
+  transcription failed after the audio went → whisper, "Your recording did reach OpenAI";
+  planning failed → `RUN_FAILED`. The API's error message is never kept or logged (a wrong key's
+  quotes the key); only its code.
+- **Local mode** (or no OpenAI key, or another provider) is the M7/M14 path, untouched. Dictation
+  is always local.
+- **Speech** (both modes): `splitForSpeech` makes one clip per sentence; the next sentence is
+  synthesized while one plays; `onSpeaking` sends each sentence to the bar as `commandbar:caption`;
+  the 12 s auto-hide waits for the voice to stop.
+
 ## 5. Memory data model
 
 Two tables. `facts` carries the epistemic metadata (confidence, version, active) so

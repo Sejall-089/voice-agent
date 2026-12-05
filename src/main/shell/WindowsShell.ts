@@ -48,6 +48,8 @@ const RENDERER_REPLY_TIMEOUT_MS = 15_000;
 // How long a result stays on screen when the bar was never focused (the voice path shows
 // it with showInactive, so the usual blur-to-hide never fires).
 const AUTO_HIDE_MS = 12_000;
+// M37b. While the voice is still speaking when that time is up, how often to look again.
+const AUTO_HIDE_SPEECH_POLL_MS = 500;
 
 // How long a question (`askUser`) waits for an answer before cancelling itself. A question does
 // not go away when the user clicks elsewhere, so without a ceiling a forgotten one would hold
@@ -859,6 +861,14 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // simply its first user. Deliberately NOT part of VoiceState: thinking is not something
   // VoiceSession can ever be doing, and widening its state machine to carry a planner
   // concern would be a lie about the type.
+  // M37b. The sentence the voice is saying now, or null when it stops (SpeechSession's
+  // `onSpeaking`). Sent whether or not the bar is up: it never shows the bar, and the renderer
+  // draws it only beside a result.
+  showCaption(text: string | null): void {
+    if (this.window.isDestroyed()) return;
+    this.window.webContents.send("commandbar:caption", text);
+  }
+
   showThinking(on: boolean): void {
     if (on) this.cancelAutoHide(); // don't let the bar vanish mid-run
     this.window.webContents.send("commandbar:thinking", on);
@@ -907,8 +917,25 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       // Nor a question still waiting: it is unfocused on purpose (see handleBlur), and has its
       // own, longer, deliberate timeout.
       if (this.pendingAsk !== null) return;
+      // M37b. Nor while the voice is still saying it: the caption is in this bar, and a long
+      // answer outlasts 12 s. Wait for the voice to end, then give the 12 s again.
+      if (this.isSpeaking()) {
+        this.waitForSpeechThenAutoHide();
+        return;
+      }
       if (!this.window.isFocused()) this.hide();
     }, AUTO_HIDE_MS);
+  }
+
+  // Checked rather than notified: the voice can end without a caption ever going up (every
+  // sentence failed to synthesize), and a bar waiting on a notice that never comes would stay up.
+  // Same timer field, so anything that cancels the auto-hide cancels this too.
+  private waitForSpeechThenAutoHide(): void {
+    this.autoHideTimer = setTimeout(() => {
+      this.autoHideTimer = null;
+      if (this.isSpeaking()) this.waitForSpeechThenAutoHide();
+      else this.scheduleAutoHide();
+    }, AUTO_HIDE_SPEECH_POLL_MS);
   }
 
   private cancelAutoHide(): void {

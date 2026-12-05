@@ -1,0 +1,113 @@
+# M37 — live verification checklist
+
+> A ticked box means **a person at the keyboard saw or heard it**. No test, eval or script earns
+> a tick here. An open box means *not seen by a person*, not *failing*.
+>
+> M37b makes a spoken instruction faster. `spec.md` §2 ("Added after v0 (M37)") and §9 (M37)
+> have the design.
+> - **OpenAI Realtime hears you** (the default, Settings → Privacy → *How it hears you*): at the
+>   hotkey a connection opens; at Enter your recording is sent, transcribed, and the same
+>   connection decides what to do, in text. Every gate and confirm dialog is unchanged.
+> - **Piper still speaks**, now one sentence at a time, the next made while one plays.
+> - **A caption** in the bar shows the sentence being said, and goes when the voice stops.
+> - **On this computer** is the old path: whisper and the chat model. Dictation is always local.
+>
+> **How results are marked** (same convention as the earlier checklists in `docs/`):
+>
+> - `[x]` **Human-verified**: a person saw, heard or did it.
+> - `[ ]` **Not yet watched**, including everything that only a test or a script has shown.
+>
+> **Nothing here sends a message or files anything.** H3 opens a Slack confirm dialog, which you
+> **Cancel**. Every other check only asks questions.
+
+Run `npm run dev` (clear `ELECTRON_RUN_AS_NODE` first). Restart it after pulling. Voice output
+(Piper) should be set up: most checks are about hearing.
+
+At startup the terminal says which voice is in use:
+`[main] voice: OpenAI Realtime (gpt-realtime-2.1-mini); whisper if it is unreachable`.
+
+For each spoken check, note three lines in the terminal:
+- `[main] … [timing: heard N ms; plan N ms (k calls); run N ms]`;
+- `[speech] synth N ms; first audio N ms after Enter` — **the headline number** (today's
+  pipeline measured 5.8 s; the built Realtime path measured about 2.4 s);
+- `[llm] transcribe gpt-4o-mini-transcribe: …` and `[llm] planning gpt-realtime-2.1-mini: …`
+  — one each when Realtime heard and planned the press. **Neither appears when nothing was sent.**
+
+## Already shown by machines (not ticks)
+
+- `npm test`: 4332 passed, 125 skipped, across 184 files (one more skipped). Typecheck and build clean.
+- **The screen-talk eval through `RealtimePlanningClient`** (`tests/eval/screenTalk.eval.test.ts`,
+  `M37_REALTIME_EVAL=1`, 13 cases × 3, a fresh real session per trial, 2026-12-05): **39 of 39**.
+  Decision median 1.2 s once connected (0.6–2.4). **20 of the 39 responses came with words beside a
+  tool call**, every one dropped by the parser — the preamble M37a found is common, and is never
+  shown or spoken.
+- **`scripts/realtime-app-recon.ts`** (the app's own press, transcriber, planning client and `ws`
+  connection; Piper-spoken clips; M36's screens), 12 trials: **12 of 12 right**, every transcript
+  exact (`#social` included). Medians: connected 1.1 s after the press; transcript 0.91 s after
+  Enter; decision 2.29 s after Enter; **first audio ≈ 2.4 s after Enter** (1.6–3.2), with Piper's
+  first sentence.
+- **`scripts/caption-recon.cjs`** (the built bar page, its real preload, a real window, audio
+  muted): 7 of 7. The caption is each sentence while its clip plays, drawn and visible, and gone
+  when the voice stops; the result stays.
+
+## Human-only
+
+- [ ] **H1. A spoken question, timed by ear.** Press the hotkey and say **"what's the capital of
+      France?"**, then Enter.
+      Expect: the answer starts in **about 2–3 seconds** (it was about 6). Write down the
+      `first audio N ms after Enter` figure, and the `heard` and `plan` numbers. Both `[llm]`
+      lines appear (transcribe, then planning on `gpt-realtime-2.1-mini`).
+
+- [ ] **H2. A question about the screen.** With an error dialog or a chart on screen (as in M36's
+      H1/H2), say **"what's this error?"** or **"what does this chart say?"**.
+      Expect: an answer drawn from the screen, as fast as H1 give or take a second. With text
+      copied first, the clipboard is unchanged afterwards.
+
+- [ ] **H3. No announcement before the dialog.** Say **"send hello to #social on Slack"**.
+      Expect: the confirm dialog, unchanged from before, with the exact text. **Nothing is heard
+      or shown before it saying the app is sending** ("Got it, sending…" is what the model writes
+      and the app must drop). **Cancel** it: nothing is sent.
+
+- [ ] **H4. The caption follows the voice.** Ask something with a longer answer, e.g. **"what
+      does this chart say?"** or **"explain what a DNS server does"**.
+      Expect: under the input, a line with a blue bar on its left shows **the sentence being
+      said**, changing as the voice moves on, and **gone when the voice stops**. The full answer
+      stays below it. The bar does not vanish while it is still speaking; it hides about 12 s
+      after the voice stops (if you never clicked into it).
+
+- [ ] **H5. Escape before Enter sends nothing.** Press the hotkey, say a few words, then press
+      **Escape**.
+      Expect: the bar closes and **no `[llm] transcribe` line** appears: the connection carried
+      only its settings. Do the same once by starting to type over the recording.
+
+- [ ] **H6. Barge-in.** Ask H4's question again, and while it is speaking press the hotkey.
+      Expect: the voice stops at once, the caption goes, and the bar is listening.
+
+- [ ] **H7. Typed, in Realtime mode.** Press the hotkey and **type** "what's 15 percent of 240?".
+      Expect: "36", spoken; an `[llm] planning gpt-realtime-2.1-mini` line and **no transcribe
+      line**.
+
+- [ ] **H8. On this computer.** In Settings → Privacy → *How it hears you*, choose **On this
+      computer (whisper)**. Ask H1 again by voice.
+      Expect: it still works, slower; **no `[llm] … gpt-realtime` or transcribe line**, and the
+      planning line is the chat model (`gpt-5-mini`). Switch back to **OpenAI Realtime**
+      afterwards; no restart is needed either way.
+
+- [ ] **H9. Dictation stays local.** With Realtime chosen, dictate into Notepad (Ctrl+M).
+      Expect: the words are typed as before, and **no `[llm] transcribe` line** appears.
+
+- [ ] **H10. The Settings choice reads right.** Open Settings → Privacy.
+      Expect: *How it hears you* with two choices — "OpenAI Realtime — faster; your recording
+      goes to OpenAI" and "On this computer (whisper) — slower; your recording stays on this PC"
+      — and the note that replies are spoken on this PC either way.
+
+- [ ] **H11 (optional). Realtime unreachable.** Only if whisper is set up. Turn Wi-Fi off, press
+      the hotkey, say something, Enter.
+      Expect: the status line **"OpenAI Realtime wasn't available, so I listened on this
+      computer instead. Nothing was sent to it."**, then whisper's transcript as `heard:`. (The
+      planning call that follows also needs the network, so it fails: that part is expected.)
+      Turn Wi-Fi back on.
+
+## Results
+
+_Sejal's live pass goes here._

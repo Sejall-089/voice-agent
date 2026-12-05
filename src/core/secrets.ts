@@ -124,6 +124,22 @@ export function setSeeScreen(store: SettingsStore, on: boolean): void {
   store.set(SEE_SCREEN, on ? "1" : "0");
 }
 
+// M37b. Who hears the bar and plans: "realtime" (OpenAI Realtime: the recording goes to OpenAI)
+// or "local" (whisper and the chat model, as before M37). DEFAULT REALTIME — Sejal's decision,
+// 2026-12-05 — so absent means realtime; only "local" turns it off. Read at every press, so a
+// change applies to the next one. Realtime still needs OpenAI and a key (llm/realtime/
+// availability.ts); without them every press is local whatever this says.
+export const VOICE_MODE = "voice.mode";
+export type VoiceMode = "realtime" | "local";
+
+export function voiceMode(store: SettingsStore): VoiceMode {
+  return store.get(VOICE_MODE) === "local" ? "local" : "realtime";
+}
+
+export function setVoiceMode(store: SettingsStore, mode: VoiceMode): void {
+  store.set(VOICE_MODE, mode);
+}
+
 // What the settings window is shown. Plain values as they are; secrets as presence only.
 export type FieldView =
   | { secret: false; value: string; source: ConfigSource | null }

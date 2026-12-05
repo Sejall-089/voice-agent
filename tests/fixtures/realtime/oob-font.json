@@ -1,0 +1,1132 @@
+{
+  "transcript": {
+    "type": "conversation.item.input_audio_transcription.completed",
+    "event_id": "event_ErbGvCCmJxn8qUwXmW7qL",
+    "item_id": "item_ErbGveb9P6fpaAJIEaaTf",
+    "content_index": 0,
+    "transcript": "Where do I change the font?",
+    "usage": {
+      "type": "tokens",
+      "total_tokens": 29,
+      "input_tokens": 20,
+      "input_token_details": {
+        "text_tokens": 1,
+        "audio_tokens": 19
+      },
+      "output_tokens": 9
+    }
+  },
+  "events": [
+    {
+      "type": "response.created",
+      "event_id": "event_ErbGvzaC0AX2niUldjEGs",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbGve9pebzqCsDQa39Mx",
+        "status": "in_progress",
+        "status_details": null,
+        "output": [],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": null,
+        "metadata": null
+      }
+    },
+    {
+      "type": "response.output_item.added",
+      "event_id": "event_ErbGw9VYXfJ9Uib3Qzp0O",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbGvSGLh97Fq74pNOuId",
+        "type": "message",
+        "status": "in_progress",
+        "role": "assistant",
+        "content": [],
+        "phase": "commentary"
+      }
+    },
+    {
+      "type": "response.content_part.added",
+      "event_id": "event_ErbGwDL7wEwmysz28mjK8",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": ""
+      }
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwovSKYHssSkQW9peQ",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "Okay",
+      "obfuscation": "6cBz6tExcbbo"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwLyyax85Lgp0rpg5E",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ",",
+      "obfuscation": "rgOWiZYiCQFcekB"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwn8XotwujbHMLVNvf",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " let",
+      "obfuscation": "VhLJhZFDUTkt"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGw4uNfTLcyqi7rUwGD",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "’s",
+      "obfuscation": "RekyCHL6D7HWPy"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwziPK1LlDszhNJDNm",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " point",
+      "obfuscation": "1PUe6G1wAJ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwqyP3nmpyEEAiDvQg",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " you",
+      "obfuscation": "kocBN8c0NBx4"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwJpPzSjuNyzdGTg2X",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " to",
+      "obfuscation": "Jpb479Vy32maw"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwXXTp29kTZc6MU8Ji",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " where",
+      "obfuscation": "Z72mYZdcMz"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwaQevmNMg1Obh8U3Q",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " that",
+      "obfuscation": "LzWVuNLharh"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGw95wlhl2rhrVKMaX7",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " font",
+      "obfuscation": "nJcQETfVtkp"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwVaQ72rD31lpCS6hJ",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " control",
+      "obfuscation": "CKagdUP9"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwKtdf1bGi9oBSGFSg",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " lives",
+      "obfuscation": "FqSL1NbhCk"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGw5uDnIbE82w89ttcX",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " in",
+      "obfuscation": "tkuCIJDkuySPN"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGw3n0scStshYm5bB4c",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " Not",
+      "obfuscation": "eKUX8sk2uDCu"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwVLRXyB1cGzZMZZNH",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "epad",
+      "obfuscation": "68IoQb3kBlYm"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwr6xjp04OlkN3awaT",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ",",
+      "obfuscation": "OmDodTXUQbvifcD"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwDUYzCP4IxHhryBP6",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " since",
+      "obfuscation": "6qAmLa9XjQ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwIiIZPsUdUiV4ckfs",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " the",
+      "obfuscation": "QAgStxD18Qwu"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwNrbBD4MlDTasRPIQ",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " screenshot",
+      "obfuscation": "SxPv3"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwXjKpmveeKIAvVDYq",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " doesn",
+      "obfuscation": "1tC1IxqJOh"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwzIUB1hiM0X7i0mpn",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": "’t",
+      "obfuscation": "THT7s5EfmX1gO5"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwLvMhOfVZGNB6DekM",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " show",
+      "obfuscation": "24OHcJC41TQ"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwxLb2GEM1A9pJl4Ql",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " a",
+      "obfuscation": "hkqwxEEjgxla2o"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwv4wYL73SIFm2KQvH",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " command",
+      "obfuscation": "nx1HBJCV"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGw9JjJ014s4T5vXwU8",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " bar",
+      "obfuscation": "tkJC0ooTY84f"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwkAgbGnazyKtuX9M8",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": " clearly",
+      "obfuscation": "Gs2jxHFh"
+    },
+    {
+      "type": "response.output_text.delta",
+      "event_id": "event_ErbGwpqk78Qz5NFseLj5X",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "delta": ".",
+      "obfuscation": "Gw2Qt5fM00NKP0u"
+    },
+    {
+      "type": "response.output_item.added",
+      "event_id": "event_ErbGwGtm2sSGvAYWpeghp",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "output_index": 1,
+      "item": {
+        "id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+        "type": "function_call",
+        "status": "in_progress",
+        "name": "pointAt",
+        "call_id": "call_RLKY9P2AaSvKcrkF",
+        "arguments": ""
+      }
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwgZZ0CbrwWuhjL0MV",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "{\"",
+      "obfuscation": "0QfiwwipmxRcGZ"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwczytnLTYCRTxyHF3",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "target",
+      "obfuscation": "GOv8VkWEGg"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwyzbx1FJcLopzxJ8F",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "\":\"",
+      "obfuscation": "1smTzH2OIBsKW"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwVpfm190QRfaTFY9X",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "the",
+      "obfuscation": "H7NtrhUIRPrVS"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwtqGDTgqNeEF9R72H",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " font",
+      "obfuscation": "KA64AokcQPv"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwDWTub3OVdBVqDvjy",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " menu",
+      "obfuscation": "IwylIk3dSvd"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwFWpLmTnkGEa2B6bD",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " in",
+      "obfuscation": "e8DJUp7tPbd1y"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwsqKK7JB6xQ266NpP",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " Not",
+      "obfuscation": "pQLVDrsx0RDt"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwgrB3RoM2vfzCSAOk",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "epad",
+      "obfuscation": "oM5wmzUUZ1Po"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwlUtdjunwqPNIgaV7",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " (",
+      "obfuscation": "MSH1fcAQ6VqMSQ"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwTxzBTFNyMTQK2GjS",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "where",
+      "obfuscation": "d7o6tleW9Q9"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwUffaoXsd3DcsdWMM",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " you",
+      "obfuscation": "VyK2oxHPgU6u"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwgWO78Negb7aDx75Z",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " can",
+      "obfuscation": "gymqxdcZdHxk"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwoa3HjVZtFUJ5czxq",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " change",
+      "obfuscation": "oFYC3aztD"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwtID51NPb68uQX92z",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " the",
+      "obfuscation": "hbe0le8sOqVP"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwHT80OREqNRIFGUZu",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " font",
+      "obfuscation": "rS5w0dXzLZ3"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwQmuIhca9GNMGIfno",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " and",
+      "obfuscation": "O8xK7zHYIIdV"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwDtpIfeVLt2bHmf5I",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " font",
+      "obfuscation": "2jGfyHDnpwJ"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwP70t56bvdN8mpvaW",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " size",
+      "obfuscation": "gGmj8s7tO5Q"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwpSruhKLL7QflCzOd",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": ")",
+      "obfuscation": "ZQS33pA1p9cyTm0"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwNC3MAxX83Bv9ReUr",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "\",\"",
+      "obfuscation": "W0N0MaKU5vZLV"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwli50p7egmO4EZDND",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "say",
+      "obfuscation": "oAXqW5hDnBsZ9"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwfhS4ztPU87Ljdi2g",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "\":\"",
+      "obfuscation": "E9Mo9MOE1SK2T"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwKVNVy8Gl8KN9Pera",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "Look",
+      "obfuscation": "QKhJSLEYuIkC"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwwpaCfyf9i9VHH9Zl",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " for",
+      "obfuscation": "SB0PwWnEOzu5"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwA6HM0qIxQx3vo9Ix",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " the",
+      "obfuscation": "yp5364vvogYF"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwHU2YIGROXRcPEFFa",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " Font",
+      "obfuscation": "TEKJJJazGw4"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwYfsEO5Hl5Se1hZ5y",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " option",
+      "obfuscation": "PFawvvVRC"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwI0Cx4oqXkp12VCEc",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " in",
+      "obfuscation": "NlpYVNqOrczfY"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwKkM7GSOvsDvIVvz0",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " the",
+      "obfuscation": "NTgYegrM3grT"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwhdAJghtpVLhBOgUd",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " main",
+      "obfuscation": "PSZybp1iBGY"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwaTNGuaHfFyCo6h4n",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " menu",
+      "obfuscation": "O9rFH2JthBN"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwuZZbjtDUGT0CzKIb",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "—",
+      "obfuscation": "mCq7qlGLiYkhdjI"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwBNVLaLTUQxqFAGzg",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "usually",
+      "obfuscation": "ywKtfjWMS"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGwI3uvRCAMwuUocgQ7",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " under",
+      "obfuscation": "pPsD9qhHBJ"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxp88DV2KIBenVGKVq",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " Edit",
+      "obfuscation": "J7kWGzS32Na"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxCyD0UgDCCPnY8zxo",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " or",
+      "obfuscation": "gereo7JuQ2tmr"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxzFqSdZmAmrX9shOr",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " a",
+      "obfuscation": "dJJO7oIqnxIt0U"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGx9OFPckiZr1XKPPIZ",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " Visible",
+      "obfuscation": "DxcKcEzv"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxWQg9STJ4UHiVl2s9",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " menu",
+      "obfuscation": "cjFApRbbPbM"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxilb4WZ7GZSO7cfD4",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " area",
+      "obfuscation": "jHSghsetAcO"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxsUydoCTc3aKwSiiK",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": ".",
+      "obfuscation": "zJCImnBcjMcJcSr"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxSIRArFGasPeiu9PK",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " If",
+      "obfuscation": "micK6bto2ESyK"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxRCP3YjE8oIMUTR8u",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " you",
+      "obfuscation": "5ZvsOUh1Edqc"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxBC55jIZm05rjvS5T",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " don",
+      "obfuscation": "vFB66wqZE51L"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGx23jNftnESV73eTwk",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "’t",
+      "obfuscation": "mQUM8oni6eiJj0"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGx1LxGEaMzt4GpO0hg",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " see",
+      "obfuscation": "jE6S2425ftPa"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxKTZG5fIv2aVzCyHN",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " it",
+      "obfuscation": "6oaut4p7CA48X"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxPZOrdEuLGWsB2coL",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": ",",
+      "obfuscation": "yUrHiMAMXCFy4Ma"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxpyKSigvHGq2n5OtH",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " check",
+      "obfuscation": "wtIj4Ifaqz"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxXEm4PNG1lhBZ6ANp",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " the",
+      "obfuscation": "4fMx1uQ6AJAU"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxQBHRNKdDWPel8zrG",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " top",
+      "obfuscation": "267NZneaDWvD"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxytqsg2ZLURM2wShK",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " bars",
+      "obfuscation": "zIv3WIfremR"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGx1kOqlzc6kKpeOSvT",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " for",
+      "obfuscation": "xI5f3hdOFtAb"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxnreK7R8xZQ8rkg5y",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " a",
+      "obfuscation": "WwilH4u9yNDp72"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxWujThwR9ulPwuiSG",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " menu",
+      "obfuscation": "FrE0983rwKh"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxiILfOJ69kewSV7ZA",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " to",
+      "obfuscation": "7e3coHIoSvQWM"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxa39RJLIyOQ2qq68k",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " open",
+      "obfuscation": "qyNriRQbhoA"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxGPeS9cLBzMPRzTRm",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": " it",
+      "obfuscation": "SMTKBlgdPbLBa"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxbwn80FURnwIvpWD5",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": ".\"",
+      "obfuscation": "BKwXaSaRcFJzCe"
+    },
+    {
+      "type": "response.function_call_arguments.delta",
+      "event_id": "event_ErbGxZQS8FyrAeh3EsQBi",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "delta": "}",
+      "obfuscation": "2Iq7ZMTEpffNUvZ"
+    },
+    {
+      "type": "response.output_text.done",
+      "event_id": "event_ErbGxOaJFwJRTc7aCdVT5",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "text": "Okay, let’s point you to where that font control lives in Notepad, since the screenshot doesn’t show a command bar clearly."
+    },
+    {
+      "type": "response.content_part.done",
+      "event_id": "event_ErbGxtrHRbvj5yteqiCpB",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "output_index": 0,
+      "content_index": 0,
+      "part": {
+        "type": "text",
+        "text": "Okay, let’s point you to where that font control lives in Notepad, since the screenshot doesn’t show a command bar clearly."
+      }
+    },
+    {
+      "type": "conversation.item.done",
+      "event_id": "event_ErbGx2B3c0p9kyWaSSN45",
+      "previous_item_id": null,
+      "item": {
+        "id": "item_ErbGvSGLh97Fq74pNOuId",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "Okay, let’s point you to where that font control lives in Notepad, since the screenshot doesn’t show a command bar clearly."
+          }
+        ],
+        "phase": "commentary"
+      }
+    },
+    {
+      "type": "response.output_item.done",
+      "event_id": "event_ErbGxBGnqTodd2hycgo2x",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "output_index": 0,
+      "item": {
+        "id": "item_ErbGvSGLh97Fq74pNOuId",
+        "type": "message",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "Okay, let’s point you to where that font control lives in Notepad, since the screenshot doesn’t show a command bar clearly."
+          }
+        ],
+        "phase": "commentary"
+      }
+    },
+    {
+      "type": "response.function_call_arguments.done",
+      "event_id": "event_ErbGxWsmEoQMY5QSaIy6v",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "item_id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+      "output_index": 1,
+      "call_id": "call_RLKY9P2AaSvKcrkF",
+      "name": "pointAt",
+      "arguments": "{\"target\":\"the font menu in Notepad (where you can change the font and font size)\",\"say\":\"Look for the Font option in the main menu—usually under Edit or a Visible menu area. If you don’t see it, check the top bars for a menu to open it.\"}"
+    },
+    {
+      "type": "conversation.item.done",
+      "event_id": "event_ErbGxNF8iNXRudnBCtOFh",
+      "previous_item_id": "item_ErbGvSGLh97Fq74pNOuId",
+      "item": {
+        "id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+        "type": "function_call",
+        "status": "completed",
+        "name": "pointAt",
+        "call_id": "call_RLKY9P2AaSvKcrkF",
+        "arguments": "{\"target\":\"the font menu in Notepad (where you can change the font and font size)\",\"say\":\"Look for the Font option in the main menu—usually under Edit or a Visible menu area. If you don’t see it, check the top bars for a menu to open it.\"}"
+      }
+    },
+    {
+      "type": "response.output_item.done",
+      "event_id": "event_ErbGxuTwaE7FMCN5kkf91",
+      "response_id": "resp_ErbGve9pebzqCsDQa39Mx",
+      "output_index": 1,
+      "item": {
+        "id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+        "type": "function_call",
+        "status": "completed",
+        "name": "pointAt",
+        "call_id": "call_RLKY9P2AaSvKcrkF",
+        "arguments": "{\"target\":\"the font menu in Notepad (where you can change the font and font size)\",\"say\":\"Look for the Font option in the main menu—usually under Edit or a Visible menu area. If you don’t see it, check the top bars for a menu to open it.\"}"
+      }
+    },
+    {
+      "type": "response.done",
+      "event_id": "event_ErbGx8wTG4jKQjrxCujMD",
+      "response": {
+        "object": "realtime.response",
+        "id": "resp_ErbGve9pebzqCsDQa39Mx",
+        "status": "completed",
+        "status_details": null,
+        "output": [
+          {
+            "id": "item_ErbGvSGLh97Fq74pNOuId",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Okay, let’s point you to where that font control lives in Notepad, since the screenshot doesn’t show a command bar clearly."
+              }
+            ],
+            "phase": "commentary"
+          },
+          {
+            "id": "item_ErbGwfB1IT0qkR8Gsi1Nj",
+            "type": "function_call",
+            "status": "completed",
+            "name": "pointAt",
+            "call_id": "call_RLKY9P2AaSvKcrkF",
+            "arguments": "{\"target\":\"the font menu in Notepad (where you can change the font and font size)\",\"say\":\"Look for the Font option in the main menu—usually under Edit or a Visible menu area. If you don’t see it, check the top bars for a menu to open it.\"}"
+          }
+        ],
+        "conversation_id": null,
+        "output_modalities": [
+          "text"
+        ],
+        "max_output_tokens": "inf",
+        "audio": {
+          "output": {
+            "format": {
+              "type": "audio/pcm",
+              "rate": 24000
+            },
+            "voice": "marin"
+          }
+        },
+        "usage": {
+          "total_tokens": 6236,
+          "input_tokens": 6070,
+          "output_tokens": 166,
+          "input_token_details": {
+            "text_tokens": 5747,
+            "audio_tokens": 0,
+            "image_tokens": 323,
+            "cached_tokens": 0,
+            "cached_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            }
+          },
+          "output_token_details": {
+            "text_tokens": 166,
+            "audio_tokens": 0,
+            "reasoning_tokens": 58
+          }
+        },
+        "metadata": null
+      }
+    }
+  ]
+}

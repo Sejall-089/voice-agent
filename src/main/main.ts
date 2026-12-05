@@ -17,7 +17,7 @@ import {
 import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
-import { includeClipboard, readStoredSettings, seeScreen, type SecretBox } from "../core/secrets.ts";
+import { includeClipboard, readStoredSettings, seeScreen, voiceMode, type SecretBox } from "../core/secrets.ts";
 import { grabScreen } from "./screen/ScreenGrabber.ts";
 import { keepOutOfCaptures } from "./contentProtection.ts";
 import { notSetUpSentence, slackConfigured, type Feature } from "../core/setup.ts";
@@ -76,6 +76,12 @@ import { WhisperCppTranscriber } from "../core/transcribers/WhisperCppTranscribe
 import { PiperSynthesizer } from "../core/synthesizers/PiperSynthesizer.ts";
 import { SpeechSession } from "./shell/SpeechSession.ts";
 import { SubmitMark } from "../core/timing.ts";
+import { realtimeAvailability, describeVoice, type RealtimeAvailability } from "../core/llm/realtime/availability.ts";
+import { RealtimePress, RealtimeSlot } from "../core/llm/realtime/press.ts";
+import { RealtimeSession, CONNECT_TIMEOUT_MS } from "../core/llm/realtime/session.ts";
+import { RealtimePlanningClient } from "../core/llm/realtime/RealtimePlanningClient.ts";
+import { RealtimeTranscriber } from "../core/llm/realtime/RealtimeTranscriber.ts";
+import { openRealtime } from "./realtime/RealtimeConnection.ts";
 import { ChromeGmail } from "../core/gmail/ChromeGmail.ts";
 import { UnavailableGmail } from "../core/gmail/UnavailableGmail.ts";
 import { ChromeNotion } from "../core/notion/ChromeNotion.ts";
@@ -372,12 +378,14 @@ app.whenReady().then(() => {
   // M35: also SHOWN, in a dialog — an installed app has no console, so a console line alone was
   // an app that silently never started.
   let llm: ReturnType<typeof createLLMClient>;
+  // One usage log for every model call, chat and Realtime alike, so the session total is one.
+  const usageLog = createUsageLog(priceText, (line) => console.log(`[llm] ${line}`));
+  // M37b. Whether OpenAI Realtime can be the voice here (OpenAI and a key). Throws, like the
+  // other model settings, on an LLM_REALTIME_MODEL it does not know.
+  let realtime: RealtimeAvailability;
   try {
-    llm = createLLMClient(
-      config["LLM_PROVIDER"],
-      createUsageLog(priceText, (line) => console.log(`[llm] ${line}`)),
-      config,
-    );
+    llm = createLLMClient(config["LLM_PROVIDER"], usageLog, config);
+    realtime = realtimeAvailability(config);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error(`[main] cannot start: ${reason}`);
@@ -698,7 +706,8 @@ app.whenReady().then(() => {
   // SqliteMemory is both the resolver and the action log.
   const buildPlanner = (parts: JobPlannerParts): Planner =>
     new Planner(
-      llm,
+      // M37b. The instruction's own Realtime client when its press has a session; else the chat model.
+      parts.llm ?? llm,
       parts.shell,
       tools,
       memory,
@@ -734,6 +743,8 @@ app.whenReady().then(() => {
         onFailure: (message) => shell.narrate(message),
         submitted,
         onTiming: (line) => console.log(line),
+        // M37b. The sentence being said, as a caption in the bar.
+        onSpeaking: (text) => shell.showCaption(text),
       })
     : null;
   if (speech) shell.attachSpeech(speech);
@@ -762,6 +773,31 @@ app.whenReady().then(() => {
     buildPlanner,
     // M37a. Every run timed on the real clock, for the `[main]` line's timing bracket.
     now: Date.now,
+    // M37b. A press with a Realtime session plans on it; the chat model stays for tasks and as the
+    // fallback when the session never connected.
+    ...(realtime.available
+      ? {
+          planningFor: (press) =>
+            new RealtimePlanningClient(press as RealtimePress, llm, {
+              model: realtime.model,
+              onUsage: usageLog,
+              log: (line) => console.log(line),
+            }),
+        }
+      : {}),
+  });
+
+  // M37b. The press's Realtime session: started by the hotkey (after its guards), used by the
+  // bar's transcriber, then taken by the instruction. Null — local voice — when Realtime is not
+  // available here or Settings says "on this computer"; the setting is read at every press.
+  const realtimeSlot = new RealtimeSlot(() => {
+    if (!realtime.available || voiceMode(settings) !== "realtime") return null;
+    const { model, apiKey } = realtime;
+    return new RealtimePress(
+      () => RealtimeSession.start(() => openRealtime(model, apiKey), model),
+      CONNECT_TIMEOUT_MS,
+      (code) => console.log(`[realtime] not connected (${code}): this instruction uses whisper and the chat model`),
+    );
   });
 
   // M23. What both hotkeys ask before they do anything: is the job that has the bar in the
@@ -774,7 +810,18 @@ app.whenReady().then(() => {
   // never opens the microphone and Enter on an empty bar does nothing — exactly as before
   // voice existed.
   const transcriber = createTranscriber(config);
-  const voice = transcriber ? new VoiceSession(shell, transcriber) : null;
+  // M37b. With Realtime available, the bar hears through it (whisper behind it when installed),
+  // so voice works with no whisper at all. Dictation keeps whisper only, in every mode.
+  const barTranscriber = realtime.available
+    ? new RealtimeTranscriber({
+        press: () => realtimeSlot.current(),
+        local: transcriber,
+        notify: (line) => shell.narrate(line),
+        onUsage: usageLog,
+        log: (line) => console.log(line),
+      })
+    : transcriber;
+  const voice = barTranscriber ? new VoiceSession(shell, barTranscriber) : null;
 
   // M12: dictation needs the same transcriber voice does — no whisper, no dictation either,
   // same "off is a real state" rule as M7/M8.
@@ -823,6 +870,8 @@ app.whenReady().then(() => {
     // M37a. Enter to transcript, and the Enter mark the speech queue reads.
     now: Date.now,
     submitted,
+    // M37b. Each accepted press starts its Realtime session (or nothing, for local voice).
+    realtime: realtimeSlot,
   });
   const hotkey = registerHotkey(shell, onHotkey, config);
 
@@ -987,6 +1036,7 @@ app.whenReady().then(() => {
           "to the model (Settings: Let it see my screen when I ask)"
       : "[main] screen off - no picture of the screen is taken (Settings: Let it see my screen when I ask)",
   );
+  console.log(`[main] ${describeVoice(realtime, voiceMode(settings))}`);
 });
 
 // Claim the first combo the OS will actually grant. Returns null if every candidate is

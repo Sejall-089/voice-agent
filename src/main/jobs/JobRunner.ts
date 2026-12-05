@@ -10,7 +10,7 @@ import { QUEUED_NOTICE } from "../../core/jobs/messages.ts";
 import type { Clock } from "../../core/timing.ts";
 import type { Captured } from "../../core/planner.ts";
 import type { SpeechStore } from "../../core/speechStore.ts";
-import type { ActionLog, PlannerOutcome } from "../../core/types.ts";
+import type { ActionLog, LLMClient, PlannerOutcome } from "../../core/types.ts";
 import type { OSShell } from "../shell/OSShell.ts";
 import { createRunInstruction, RUN_FAILED } from "../runInstruction.ts";
 
@@ -41,6 +41,14 @@ export interface JobPlannerParts {
   chain: ChainState;
   speech: SpeechStore;
   gate: JobGate;
+  // M37b. This instruction's own planning model (the Realtime client over its press), when it
+  // has one. Absent: the builder's shared model.
+  llm?: LLMClient;
+}
+
+// A press's Realtime session, as the runner handles it: turned into a planning model, and closed.
+export interface RunnerPress {
+  close(): void;
 }
 
 export interface JobPlanner {
@@ -58,6 +66,8 @@ export interface JobRunnerDeps {
   buildPlanner: (parts: JobPlannerParts) => JobPlanner;
   // M37a. The clock each run is timed on (core/timing.ts). main.ts passes the real one.
   now?: Clock;
+  // M37b. The planning model for a press (main.ts: a RealtimePlanningClient over it).
+  planningFor?: (press: RunnerPress) => LLMClient;
 }
 
 export function endStateOf(outcome: PlannerOutcome | undefined): "done" | "failed" | "cancelled" | "expired" {
@@ -70,7 +80,12 @@ export function endStateOf(outcome: PlannerOutcome | undefined): "done" | "faile
 
 export function createJobRunner(
   deps: JobRunnerDeps,
-): (instruction: string, input?: InstructionInput, timing?: { heardMs?: number }) => Promise<void> {
+): (
+  instruction: string,
+  input?: InstructionInput,
+  timing?: { heardMs?: number },
+  press?: RunnerPress | null,
+) => Promise<void> {
   const { manager } = deps;
 
   // Two things the bar has to be told when a job's standing changes, and only then.
@@ -96,7 +111,26 @@ export function createJobRunner(
     }
   });
 
-  return async (instruction: string, input?: InstructionInput, timing?: { heardMs?: number }): Promise<void> => {
+  return async (
+    instruction: string,
+    input?: InstructionInput,
+    timing?: { heardMs?: number },
+    press?: RunnerPress | null,
+  ): Promise<void> => {
+    try {
+      await runJob(instruction, input, timing, press ?? null);
+    } finally {
+      // M37b. The session lives as long as the instruction's run, retry and chain included.
+      press?.close();
+    }
+  };
+
+  async function runJob(
+    instruction: string,
+    input: InstructionInput | undefined,
+    timing: { heardMs?: number } | undefined,
+    press: RunnerPress | null,
+  ): Promise<void> {
     if (instruction.trim().length === 0) return;
 
     const id = manager.submit(instruction, input ?? null);
@@ -126,6 +160,7 @@ export function createJobRunner(
       chain: new InMemoryChainState(),
       speech: new JobSpeechStore(deps.speech, handle),
       gate: manager.gateFor(id),
+      ...(press !== null && deps.planningFor !== undefined ? { llm: deps.planningFor(press) } : {}),
     });
 
     let outcome: PlannerOutcome | undefined;
@@ -148,5 +183,5 @@ export function createJobRunner(
     // `outcome` undefined means the run threw; `createRunInstruction` has already reported it
     // (to the bar or to the job's record, whichever the job could reach) and logged it.
     manager.finish(id, endStateOf(outcome), outcome === undefined ? RUN_FAILED : outcome.result);
-  };
+  }
 }

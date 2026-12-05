@@ -88,7 +88,7 @@ import { JobManager } from "../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../src/core/jobs/JobStore.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { captureContext, Planner } from "../src/core/planner.ts";
-import { toSpokenResult } from "../src/core/speech.ts";
+import { splitForSpeech, toSpokenResult } from "../src/core/speech.ts";
 import { InMemorySpeechStore } from "../src/core/speechStore.ts";
 import { elaborateTool } from "../src/core/tools/elaborate.ts";
 import type { Memory, Tool } from "../src/core/types.ts";
@@ -814,9 +814,20 @@ describe("M24 — simulation: a job's long answer, then 'read the rest'", () => 
     const spoken = toSpokenResult(LONG_RESULT);
     const head = spoken.text;
     const rest = spoken.remainder ?? "";
-    // Preconditions: the two clips really are past the old bound, at Piper's measured rate.
+    // RE-JUSTIFIED AT M37b. Each answer is now said as one clip per sentence, so this no longer
+    // proves a single clip over 15 s plays to its end — S1-S4 above still do, with one-token
+    // clips that splitForSpeech leaves whole. What it proves now: a long answer, said sentence by
+    // sentence through the real runner, planner and shell, is heard end to end, with no gap
+    // main thinks is silence; and the bar stays up while it is being said (the auto-hide waits
+    // for the voice), then goes 12 s after.
+    // Preconditions: both are past 15 s / 30 s of speech, at Piper's measured rate, and both
+    // really are several clips.
     expect(head.length / CHARS_PER_SECOND).toBeGreaterThan(15);
     expect(rest.length / CHARS_PER_SECOND).toBeGreaterThan(30);
+    const headParts = splitForSpeech(head);
+    const restParts = splitForSpeech(rest);
+    expect(headParts.length).toBeGreaterThan(1);
+    expect(restParts.length).toBeGreaterThan(1);
 
     const w = world();
     const readInbox: Tool = {
@@ -866,22 +877,34 @@ describe("M24 — simulation: a job's long answer, then 'read the rest'", () => 
     });
 
     void run("what's in my inbox");
-    await w.until(25_000);
-    const first = w.clip(head);
-    expect(first.outcome).toBe("ended");
-    expect((first.stoppedAt ?? 0) - (first.startedAt ?? 0)).toBe(first.durationMs);
-    // The bar auto-hid (12 s after an unfocused result) while the head was still playing, and
-    // that did not cut it.
+    // Past the 12 s auto-hide, with the voice still going: the bar stays up (M37b).
+    await w.until(13_000);
+    expect(w.shell.isSpeaking()).toBe(true);
+    expect(w.win.isVisible()).toBe(true);
+    for (let i = 0; i < 80 && w.shell.isSpeaking(); i += 1) await w.advance(250);
+    expect(w.shell.isSpeaking()).toBe(false);
+    const quiet = w.now();
+    for (const part of headParts) {
+      const clip = w.clip(part);
+      expect(clip.outcome).toBe("ended");
+      expect((clip.stoppedAt ?? 0) - (clip.startedAt ?? 0)).toBe(clip.durationMs);
+    }
+    // Then the ordinary 12 s, counted from when the voice stopped.
+    await w.until(quiet + 11_000);
+    expect(w.win.isVisible()).toBe(true);
+    await w.until(quiet + 13_000);
     expect(w.win.isVisible()).toBe(false);
 
     void run("read the rest");
-    await w.until(80_000);
-    const second = w.clip(rest);
-    expect(second.outcome).toBe("ended");
-    expect(second.durationMs).toBeGreaterThan(30_000);
-    expect((second.stoppedAt ?? 0) - (second.startedAt ?? 0)).toBe(second.durationMs);
+    await w.until(quiet + 80_000);
+    for (const part of restParts) {
+      const clip = w.clip(part);
+      expect(clip.outcome).toBe("ended");
+      expect((clip.stoppedAt ?? 0) - (clip.startedAt ?? 0)).toBe(clip.durationMs);
+    }
+    expect(restParts.reduce((total, part) => total + w.clip(part).durationMs, 0)).toBeGreaterThan(30_000);
 
-    expect(w.synthesized).toEqual([head, rest]);
+    expect(w.synthesized).toEqual([...headParts, ...restParts]);
     expect(w.uncovered()).toEqual([]);
     expect(w.timeouts()).toEqual([]);
   });
