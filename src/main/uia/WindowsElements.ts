@@ -79,6 +79,7 @@ public static class VaUia {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
     public static IntPtr PerMonitorV2 = new IntPtr(-4);
     public const uint GW_HWNDNEXT = 2;
 }
@@ -154,18 +155,37 @@ while ($true) {
       try { $cls = $el.Current.ClassName } catch { }
       Write-Output ("PROBE {0} {1}" -f $n, (To-B64 $cls))
     }
-    elseif ($cmd -eq "ENUM" -or $cmd -eq "TRAY") {
+    elseif ($cmd -eq "ENUM" -or $cmd -eq "TRAY" -or $cmd -eq "TRAYKID") {
       # TRAY (taskbar pointing): the Windows taskbar, read exactly as ENUM reads a window. It is a
       # top-level window of its own (Shell_TrayWnd), on screen whatever is in front, so it is
       # found by class rather than by the snapshot. Recon (scripts/taskbar-recon.ps1): 31 controls,
       # ~180 ms cold and ~50 ms warm, the same count from the first read.
-      if ($cmd -eq "TRAY") {
+      #
+      # TRAYKID (taskbar finding 3.2): the same buttons, read through the taskbar's content window
+      # (its child Windows.UI.Composition.DesktopWindowContentBridge). After Start or Search
+      # opens, Shell_TrayWnd's own tree reads EMPTY, once for 241 s, while this child still reads
+      # every button at the same rects (scripts/taskbar-watch.ps1, 2026-12-07). The rect, title
+      # and class reported are the taskbar's own. Whether to use it is decided in TypeScript
+      # (readTaskbarThrough), where a test can reach the rule.
+      $rectEl = $null
+      if ($cmd -eq "TRAY" -or $cmd -eq "TRAYKID") {
         $tray = [VaUia]::FindWindow("Shell_TrayWnd", $null)
         if ($tray -eq [IntPtr]::Zero) { Write-Output "TRAY none"; continue }
-        $el = $AE::FromHandle($tray)
-        if ($null -eq $el) { Write-Output "TRAY none"; continue }
+        $rectEl = $AE::FromHandle($tray)
+        if ($null -eq $rectEl) { Write-Output "TRAY none"; continue }
+        $el = $rectEl
+        if ($cmd -eq "TRAYKID") {
+          # [NullString]::Value, not $null: PowerShell turns $null into "" for a string argument,
+          # and FindWindowEx then matches only an EMPTY title. This window has one, so a plain
+          # $null found nothing ("TRAY none", measured).
+          $kid = [VaUia]::FindWindowEx($tray, [IntPtr]::Zero, "Windows.UI.Composition.DesktopWindowContentBridge", [NullString]::Value)
+          if ($kid -eq [IntPtr]::Zero) { Write-Output "TRAY none"; continue }
+          $el = $AE::FromHandle($kid)
+          if ($null -eq $el) { Write-Output "TRAY none"; continue }
+        }
       } else {
         $el = Get-Target $arg
+        $rectEl = $el
       }
       # NARROWED AT THE SOURCE, and this is the single biggest cost in the milestone.
       # Measured on a real VS Code window at M16.8: pulling the whole tree took 9541ms for 3026
@@ -188,7 +208,7 @@ while ($true) {
           })
         } catch { }
       }
-      $w = $el.Current
+      $w = $rectEl.Current
       $payload = @{
         windowTitle = $w.Name
         windowClass = $w.ClassName
@@ -196,7 +216,8 @@ while ($true) {
         elements    = $rows.ToArray()
       }
       $json = $payload | ConvertTo-Json -Depth 6 -Compress
-      Write-Output ("{0} {1}" -f $cmd, (To-B64 $json))
+      $reply = if ($cmd -eq "TRAYKID") { "TRAY" } else { $cmd }
+      Write-Output ("{0} {1}" -f $reply, (To-B64 $json))
     }
     elseif ($cmd -eq "FG") {
       # ARG IS A COMMA-SEPARATED LIST OF THIS APP'S OWN WINDOW HANDLES, AND SKIPPING THEM IS
@@ -325,13 +346,17 @@ export class WindowsElements implements ElementSurface {
   // Taskbar pointing. Null when there is no taskbar. A failure is thrown as the same refusal
   // class the window read uses; pointAt leaves the taskbar out rather than failing the call.
   async readTaskbar(): Promise<WindowElements | null> {
-    const line = await this.send("TRAY", ENUM_TIMEOUT_MS);
-    const taskbar = parseTrayLine(line);
-    if (taskbar === undefined) {
+    const read = await readTaskbarThrough((command) => this.send(command, ENUM_TIMEOUT_MS));
+    if (read.taskbar === undefined) {
       console.log("[pointing] taskbar not read");
-      throw this.hostError(line);
+      throw this.hostError(read.line);
     }
-    console.log(taskbar === null ? "[pointing] no taskbar" : `[pointing] taskbar: ${taskbar.elements.length} controls`);
+    const { taskbar } = read;
+    console.log(
+      taskbar === null
+        ? "[pointing] no taskbar"
+        : `[pointing] taskbar: ${taskbar.elements.length} controls${read.throughContent ? " (through its content window)" : ""}`,
+    );
     return taskbar;
   }
 
@@ -493,6 +518,36 @@ function decode(b64: string): string {
   } catch {
     return "";
   }
+}
+
+// Read the taskbar, and if it reads EMPTY, read it again through its content window (taskbar
+// finding 3.2). After Start or Search opens, Shell_TrayWnd's own tree has nothing in it, once for
+// 241 s, while its child DesktopWindowContentBridge still reads every button at the same rects
+// (scripts/taskbar-watch.ps1, 2026-12-07). Only on empty: the full read is the one measured and
+// live-run since the taskbar was added, and it also carries four panes the child does not.
+//
+// The second read is used only when it HAS elements; otherwise the first, empty read is returned,
+// and pointAt says the taskbar can't be read just now. A failed or unexpected second reply is
+// treated the same way, so the fallback can only ever add buttons, never break the read.
+// `line` is the reply behind an undefined taskbar, for the caller's error.
+export async function readTaskbarThrough(
+  ask: (command: string) => Promise<string>,
+): Promise<{ taskbar: WindowElements | null | undefined; throughContent: boolean; line: string }> {
+  const line = await ask("TRAY");
+  const taskbar = parseTrayLine(line);
+  if (taskbar === undefined || taskbar === null || taskbar.elements.length > 0) {
+    return { taskbar, throughContent: false, line };
+  }
+  let content: WindowElements | null | undefined;
+  try {
+    content = parseTrayLine(await ask("TRAYKID"));
+  } catch {
+    content = undefined;
+  }
+  if (content !== undefined && content !== null && content.elements.length > 0) {
+    return { taskbar: content, throughContent: true, line };
+  }
+  return { taskbar, throughContent: false, line };
 }
 
 // One TRAY reply: the taskbar, null for "TRAY none", or undefined for anything else (an ERR line,

@@ -620,7 +620,7 @@ export interface ElementChooser {
     // menu" in a Notepad that has none).
     asked?: string | null,
     // Taskbar finding 3.2: the taskbar was there but read empty (Windows empties its tree for
-    // 5-13 s after Start or Search opens), so the list has no taskbar block for that reason.
+    // a while after Start or Search opens, and its content window read empty too), so the list has no taskbar block for that reason.
     taskbarUnreadable?: boolean,
   ): Promise<ChoiceResult>;
 }

@@ -1,9 +1,10 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **RUN, 2026-12-06/07, by Sejal: 12 of 12 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
-> taskbar reading empty (3.2 runs) was traced to Windows, fixed 2026-12-07 and re-watched (R.2).
-> Queued: one unexplained "changed" refusal, one 495-control read with Start open, and an empty
-> stretch longer than the watcher measured (R.2's fourth ask, after a 15 s wait).**
+> **RUN, 2026-12-06/07, by Sejal: 12 of 14 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
+> taskbar reading empty (3.2 runs) was traced to Windows, fixed and re-watched (R.2), then fixed
+> properly 2026-12-07: an empty taskbar is read again through its content window (re-watch R.3
+> open). The "changed" refusal (Show Hidden Icons / Show Desktop) and the Start menu read as
+> taskbar buttons were fixed 2026-12-07 (re-watch R.4 open for the first).**
 > *(Earlier banner: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).*
 > 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
 > fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
@@ -121,6 +122,18 @@ after pulling: the main process is built once at startup.
       *What could be wrong:* the chooser still picking a Claude control (the "answer NONE" rule is
       in the prompt, not enforced in code), or the empty stretch ending before you ask (repeat
       faster).
+- [ ] **R.3** *(Re-watch of the empty-taskbar fallback, fixed 2026-12-07; not yet watched.
+      Restart `npm run dev` first.)* With Claude in front, open the Start menu, close it, and
+      ask **"where is Brave on the taskbar?"** straight away.
+      **Expect:** the marker on Brave, box on the Brave icon. The terminal shows
+      `[pointing] taskbar: 29 controls (through its content window)`. No "couldn't read the
+      taskbar" sentence.
+      *What could be wrong:* the content window's rects being stale while the taskbar hides
+      (the box beside Brave, not on it): zoom the photo.
+- [ ] **R.4** *(Re-watch of the "changed" fix, 2026-12-07; not yet watched.)* From any window,
+      ask **"point at Show Desktop"**, then **"where's the show hidden icons button?"**.
+      **Expect:** a marker on each: the thin strip at the far right of the taskbar, then the
+      "^" arrow. Never "The taskbar changed while I was looking" with nothing touched.
 
 ## 4. Refusals
 
@@ -289,6 +302,23 @@ after pulling: the main process is built once at startup.
     and a 15 s wait). Whether the app's reader recovers later than Windows does is not known: a
     separate process read 33 shortly before her fifth ask, which then read 33 too.
     "Ask me again in a moment" may undersell it. A taskbar that is there but reads empty is
+    **Measured 2026-12-07 (Sejal, `scripts/taskbar-watch.ps1`):** after Start opened at
+    01:39:03 the taskbar read empty for **241.7 s**, through two more openings and 40 s
+    stretches with nothing touched, and came back when something happened in Claude. So it is
+    not a timed wait. **While empty, its content window (DesktopWindowContentBridge) read 29
+    controls every time**: every button, at the same rects as the full read, which adds only
+    four unnamed panes that are never candidates.
+    **Fixed 2026-12-07 (re-watch R.3):** the host has a TRAYKID command reading that window,
+    reporting the taskbar's own rect; `readTaskbarThrough` (WindowsElements.ts) asks for it only
+    when TRAY reads empty, and uses it only when it has elements. A missing, failed or empty
+    second read leaves the empty read, and pointAt's "couldn't read the taskbar" path is
+    unchanged behind it. Its sentence now says "Windows sometimes hides its buttons after Start
+    or Search opens. Ask me again in a little while." Measured through the real host script:
+    TRAY 33 elements, TRAYKID 29, Brave at 1093,1008 66x72 in both. The first version found
+    no window: PowerShell passes `$null` as "" to a string argument, so `FindWindowEx` looked
+    for an empty title; it now passes `[NullString]::Value`. Tests: 5 for `readTaskbarThrough`;
+    mutations: never falling back (1 failed), always asking (1), trusting an empty or failed
+    second read (2). `npm test`: 4448 passed, 139 skipped, across 190 files.
     now "can't be read just now", not "no taskbar" (`src/core/tools/pointAt.ts`):
     - the chooser's request says `Taskbar: could not be read just now.`, and its system prompt
       says to answer NONE for a taskbar question then, never a window control. This is a prompt

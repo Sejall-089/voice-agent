@@ -8235,6 +8235,13 @@ Post-v0:
       Once, with Start open, the read returned 495 controls (the Start menu's): fixed
       2026-12-07, a taskbar candidate must lie wholly inside the taskbar's rect (the window
       filter's 24 px slack let the menu's bottom row through).
+      **The empty read, fixed properly 2026-12-07 (re-watch R.3 open):** measured again, the
+      empty stretch lasted 241.7 s and is not a timed wait, but the taskbar's content window
+      (DesktopWindowContentBridge) read every button at the same rects throughout. The host's
+      new TRAYKID reads it; `readTaskbarThrough` (WindowsElements.ts) uses it only when TRAY reads
+      empty and the content window does not. The "couldn't read the taskbar" path stays behind
+      it, its sentence now "Windows sometimes hides its buttons after Start or Search opens. Ask
+      me again in a little while." `npm test`: 4448 passed, 139 skipped, across 190 files.
       **Fixed 2026-12-07 and re-watched (R.2, Sejal, 2026-12-07: 4 refusals with the new
       sentence and no marker, then the marker on Brave; the fourth ask, after a 15 s wait, was
       still empty, so the stretch can run past 13 s: queued):** a taskbar that is there but reads empty is "can't

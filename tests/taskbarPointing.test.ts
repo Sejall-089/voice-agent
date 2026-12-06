@@ -10,7 +10,7 @@ import { resolveChoice } from "../src/core/screen/resolve.ts";
 import { sameButtonStill, taskbarCandidates, taskbarPosition, taskbarShortName } from "../src/core/screen/taskbar.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
 import { CANNOT_POINT_HERE, TASKBAR_UNREADABLE } from "../src/core/tools/pointAt.ts";
-import { parseTrayLine } from "../src/main/uia/WindowsElements.ts";
+import { parseTrayLine, readTaskbarThrough } from "../src/main/uia/WindowsElements.ts";
 import { FakeLLM } from "./FakeLLM.ts";
 import { FakeScreen, RECON_DISPLAY } from "./FakeScreen.ts";
 import { FakeChooser } from "./FakeChooser.ts";
@@ -237,6 +237,76 @@ describe("the reader's TRAY reply", () => {
     expect(parseTrayLine("TRAY none")).toBeNull();
     expect(parseTrayLine("ERR uia-failed")).toBeUndefined();
     expect(parseTrayLine(`ENUM ${b64}`)).toBeUndefined();
+  });
+});
+
+// THE EMPTY TASKBAR, READ ANOTHER WAY (finding 3.2, 2026-12-07). After Start or Search opens,
+// Shell_TrayWnd's tree reads empty, once for 241 s, while its content window
+// (DesktopWindowContentBridge) still reads every button. The host's TRAYKID reads that window;
+// readTaskbarThrough decides when. The fake host answers from literal lines, as the real one
+// would, and records what it was asked.
+describe("reading an empty taskbar through its content window", () => {
+  const payload = (elements: unknown[]): string =>
+    Buffer.from(
+      JSON.stringify({ windowTitle: "", windowClass: "Shell_TrayWnd", windowRect: { x: 0, y: 1008, width: 1920, height: 72 }, elements }),
+      "utf8",
+    ).toString("base64");
+  const BRAVE = { name: "Brave - 1 running window", controlType: "Button", rect: { x: 1093, y: 1008, width: 66, height: 72 }, enabled: true, offscreen: false, focusable: true, automationId: "Appid: Brave" };
+  const host = (replies: Record<string, string | Error>) => {
+    const asked: string[] = [];
+    const ask = async (command: string): Promise<string> => {
+      asked.push(command);
+      await Promise.resolve();
+      const reply = replies[command];
+      if (reply instanceof Error) throw reply;
+      return reply ?? "ERR unknown-command";
+    };
+    return { ask, asked };
+  };
+
+  it("a taskbar with buttons is used as read, and the content window is never asked", async () => {
+    const { ask, asked } = host({ TRAY: `TRAY ${payload([BRAVE])}` });
+    const read = await readTaskbarThrough(ask);
+    expect(read.taskbar?.elements).toHaveLength(1);
+    expect(read.throughContent).toBe(false);
+    expect(asked).toEqual(["TRAY"]);
+  });
+
+  it("an EMPTY taskbar is read again through its content window, and that read is used", async () => {
+    const { ask, asked } = host({ TRAY: `TRAY ${payload([])}`, TRAYKID: `TRAY ${payload([BRAVE])}` });
+    const read = await readTaskbarThrough(ask);
+    expect(asked).toEqual(["TRAY", "TRAYKID"]);
+    expect(read.throughContent).toBe(true);
+    expect(read.taskbar?.elements.map((e) => e.automationId)).toEqual(["Appid: Brave"]);
+    // The taskbar's own rect, so positions and the display are worked out as before.
+    expect(read.taskbar?.windowRect).toEqual({ x: 0, y: 1008, width: 1920, height: 72 });
+  });
+
+  it("both empty: the empty read is returned, so pointAt says it can't be read just now", async () => {
+    const { ask } = host({ TRAY: `TRAY ${payload([])}`, TRAYKID: `TRAY ${payload([])}` });
+    const read = await readTaskbarThrough(ask);
+    expect(read.taskbar).not.toBeNull();
+    expect(read.taskbar?.elements).toEqual([]);
+    expect(read.throughContent).toBe(false);
+  });
+
+  it("a content window that is missing, errs or fails never breaks the read", async () => {
+    for (const second of ["TRAY none", "ERR uia-failed", new Error("host timed out")]) {
+      const { ask } = host({ TRAY: `TRAY ${payload([])}`, TRAYKID: second });
+      const read = await readTaskbarThrough(ask);
+      expect(read.taskbar?.elements).toEqual([]);
+      expect(read.throughContent).toBe(false);
+    }
+  });
+
+  it("no taskbar, or an unreadable reply, is passed on as before without a second ask", async () => {
+    for (const first of ["TRAY none", "ERR uia-failed"]) {
+      const { ask, asked } = host({ TRAY: first, TRAYKID: `TRAY ${payload([BRAVE])}` });
+      const read = await readTaskbarThrough(ask);
+      expect(read.taskbar).toBe(first === "TRAY none" ? null : undefined);
+      expect(read.line).toBe(first);
+      expect(asked).toEqual(["TRAY"]);
+    }
   });
 });
 

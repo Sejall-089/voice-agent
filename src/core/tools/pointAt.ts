@@ -123,7 +123,9 @@ export const pointAtTool: Tool = {
     //     cannot be read never breaks pointing at the window: it is simply left out.
     //
     //     FINDING 3.2: a taskbar that is THERE but reads EMPTY is not "no taskbar". Opening Start
-    //     or Search empties its whole UI Automation tree for 5-13 s (scripts/taskbar-watch.ps1).
+    //     or Search empties its whole UI Automation tree, from 5 s to 241 s (scripts/taskbar-watch.ps1).
+    //     The reader now reads it again through its content window first (WindowsElements.ts,
+    //     readTaskbarThrough); "empty" arrives here only when that is empty too.
     //     Taken as "no taskbar", a taskbar question got the window's controls alone and an answer
     //     that never said the taskbar was unreadable. Now the chooser is told, and so is the user.
     const windowCandidates = read?.candidates ?? [];
@@ -180,7 +182,7 @@ export const pointAtTool: Tool = {
     //    auto-hidden one slides away), so it is read again and the button must be where it was.
     if (chosen.surface === "taskbar" && bar !== null) {
       const again = await deps.elements.readTaskbar().catch(() => null);
-      // Finding 3.2: an empty re-read is Windows hiding the taskbar for a few seconds (Start or
+      // Finding 3.2: an empty re-read is Windows hiding the taskbar for a while (Start or
       // Search opened), not the taskbar changing. Still a refusal; the sentence says what to do.
       if (again !== null && again.elements.length === 0) {
         throw new ElementNotFoundError("unreadable", TASKBAR_UNREADABLE);
@@ -265,7 +267,7 @@ export const pointAtTool: Tool = {
 
 // The taskbar's buttons, numbered from `firstNumber`, with the taskbar read and its display;
 // "empty" when the taskbar is there but has no elements at all (finding 3.2: Windows empties it
-// for a few seconds after Start or Search opens); null when there is no taskbar, it could not be
+// for a while after Start or Search opens); null when there is no taskbar, it could not be
 // read, or none of its buttons is wholly on screen (auto-hidden: nothing is wrong, it is away).
 type TaskbarRead =
   | { kind: "read"; taskbar: WindowElements; display: DisplayBounds; candidates: Candidate[] }
@@ -291,8 +293,8 @@ export const CANNOT_POINT_HERE = "I can't point inside this window yet, so look 
 
 // Finding 3.2. Said when the taskbar is there but reads empty. Fixed, from code.
 export const TASKBAR_UNREADABLE =
-  "I couldn't read the taskbar just now — Windows hides its buttons for a few seconds after Start " +
-  "or Search opens. Ask me again in a moment.";
+  "I couldn't read the taskbar just now — Windows sometimes hides its buttons after Start or " +
+  "Search opens. Ask me again in a little while.";
 
 function isRefusal(error: unknown, ...kinds: PointingRefusal[]): boolean {
   return error instanceof ElementNotFoundError && kinds.includes(error.refusal);
