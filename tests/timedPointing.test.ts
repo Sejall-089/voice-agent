@@ -112,10 +112,10 @@ describe("timing the chooser (finding 1.2)", () => {
     const screen = { base64: "AAAA", mediaType: "image/jpeg" } as unknown as Screenshot;
     const timed = timedChooser(inner, clock.now, (l) => lines.push(l));
 
-    const answer = await timed.choose(CANDIDATES, "the clock", "Secret Project", screen, "where's the clock?");
+    const answer = await timed.choose(CANDIDATES, "the clock", "Secret Project", screen, "where's the clock?", true);
 
     expect(answer).toEqual({ kind: "picked", number: 2, say: "Click it." });
-    expect(seen).toEqual([[CANDIDATES, "the clock", "Secret Project", screen, "where's the clock?"]]);
+    expect(seen).toEqual([[CANDIDATES, "the clock", "Secret Project", screen, "where's the clock?", true]]);
     expect(lines).toEqual(["[pointing] chooser 2100 ms (3 candidates)"]);
   });
 

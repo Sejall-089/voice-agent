@@ -8232,9 +8232,17 @@ Post-v0:
       `scripts/taskbar-watch.ps1`, a separate read-only process, saw five such runs, each
       starting as the Start/Search flyout came forward. A covering window was ruled out
       (`scripts/taskbar-empty-recon.cjs`: maximized, full screen, display-sized all read 33-35).
-      Once, with Start open, the read returned 495 controls (the Start menu's). Not fixed;
-      proposed: an empty taskbar is said to be unreadable for now, to the chooser and in the
-      refusal, not "changed".
+      Once, with Start open, the read returned 495 controls (the Start menu's): not fixed.
+      **Fixed 2026-12-07, re-watch R.2 open:** a taskbar that is there but reads empty is "can't
+      be read just now", not "no taskbar". The chooser's request says so (`Taskbar: could not be
+      read just now.`) and its prompt says to answer NONE for a taskbar question then. That is a
+      prompt rule, not a code check. A not-found answer, the desktop refusal and an empty re-read
+      each say `TASKBAR_UNREADABLE` ("…Windows hides its buttons for a few seconds after Start
+      or Search opens. Ask me again in a moment."); an empty re-read is no longer "changed".
+      `ElementChooser.choose` gained an optional sixth argument, `taskbarUnreadable`. No retry,
+      since the stretch lasts 5-13 s. Mutations: 8 broken, 7 caught; the survivor (the real
+      chooser dropping the flag) got 2 tests in `tests/modelChooser.test.ts`, which then caught
+      it. `npm test`: 4440 passed, 139 skipped, across 190 files.
     - **One "changed" refusal on the desktop with both reads at 33**: unexplained, a refusal only.
     - **Not closed:** whether taskbar pointing closes with these queued is Sejal's call.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.

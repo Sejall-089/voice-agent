@@ -41,12 +41,12 @@ export function timedElements(inner: ElementSurface, now: Clock, log: Log): Elem
 export function timedChooser(inner: ElementChooser, now: Clock, log: Log): ElementChooser {
   return {
     // Every argument forwarded, in order (M36: a wrapper once dropped the screenshot).
-    choose: (candidates, target, windowTitle, screen, asked) =>
+    choose: (candidates, target, windowTitle, screen, asked, taskbarUnreadable) =>
       timed(
         now,
         log,
         "chooser",
-        () => inner.choose(candidates, target, windowTitle, screen, asked),
+        () => inner.choose(candidates, target, windowTitle, screen, asked, taskbarUnreadable),
         () => `${candidates.length} candidates`,
       ),
   };

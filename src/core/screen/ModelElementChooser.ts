@@ -46,6 +46,7 @@ export class ModelElementChooser implements ElementChooser {
     windowTitle: string,
     screen?: Screenshot | null,
     asked?: string | null,
+    taskbarUnreadable?: boolean,
   ): Promise<ChoiceResult> {
     // An empty list is a caller bug, not a model question. The settle gate
     // (core/screen/settle.ts) refuses before this point on a window with nothing in it, so
@@ -57,7 +58,7 @@ export class ModelElementChooser implements ElementChooser {
 
     let reply: string;
     try {
-      const request = renderChooseRequest(candidates, target, windowTitle, asked ?? null);
+      const request = renderChooseRequest(candidates, target, windowTitle, asked ?? null, taskbarUnreadable === true);
       reply = await this.llm.complete(
         CHOOSE_CONTROL_SYSTEM,
         screen ? `${request}\n\n${CHOOSER_SCREENSHOT_LINE}` : request,

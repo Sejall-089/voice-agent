@@ -20,6 +20,8 @@ export class FakeChooser implements ElementChooser {
     screen: Screenshot | null;
     // M36 fix: the user's own words it was handed, null when none.
     words: string | null;
+    // Taskbar finding 3.2: told the taskbar was there but read empty.
+    taskbarUnreadable: boolean;
   }[] = [];
 
   private readonly answer: (candidates: readonly Candidate[]) => ChoiceResult;
@@ -85,8 +87,16 @@ export class FakeChooser implements ElementChooser {
     windowTitle: string,
     screen?: Screenshot | null,
     asked?: string | null,
+    taskbarUnreadable?: boolean,
   ): Promise<ChoiceResult> {
-    this.asked.push({ candidates, target, windowTitle, screen: screen ?? null, words: asked ?? null });
+    this.asked.push({
+      candidates,
+      target,
+      windowTitle,
+      screen: screen ?? null,
+      words: asked ?? null,
+      taskbarUnreadable: taskbarUnreadable ?? false,
+    });
     if (this.failure) return Promise.reject(this.failure);
     try {
       return Promise.resolve(this.answer(candidates));

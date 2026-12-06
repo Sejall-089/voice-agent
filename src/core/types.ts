@@ -619,6 +619,9 @@ export interface ElementChooser {
     // written before the window was read can name a control that is not there ("the Format
     // menu" in a Notepad that has none).
     asked?: string | null,
+    // Taskbar finding 3.2: the taskbar was there but read empty (Windows empties its tree for
+    // 5-13 s after Start or Search opens), so the list has no taskbar block for that reason.
+    taskbarUnreadable?: boolean,
   ): Promise<ChoiceResult>;
 }
 

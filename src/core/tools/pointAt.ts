@@ -118,16 +118,26 @@ export const pointAtTool: Tool = {
       if (!isRefusal(error, "unreadable", "unsettled")) throw error;
       windowRefusal = error;
     }
-    const refuseAsBefore = (): string => {
-      if (say !== null) return `${say} ${CANNOT_POINT_HERE}`;
-      throw windowRefusal;
-    };
-
     // 1b. The taskbar (taskbar pointing). One read, no settle loop: the recon measured its count
     //     stable from the first touch. Numbered on from the window's controls. A taskbar that
     //     cannot be read never breaks pointing at the window: it is simply left out.
+    //
+    //     FINDING 3.2: a taskbar that is THERE but reads EMPTY is not "no taskbar". Opening Start
+    //     or Search empties its whole UI Automation tree for 5-13 s (scripts/taskbar-watch.ps1).
+    //     Taken as "no taskbar", a taskbar question got the window's controls alone and an answer
+    //     that never said the taskbar was unreadable. Now the chooser is told, and so is the user.
     const windowCandidates = read?.candidates ?? [];
-    const bar = await readTaskbarCandidates(deps, windowCandidates.length + 1);
+    const taskbarRead = await readTaskbarCandidates(deps, windowCandidates.length + 1);
+    const bar = taskbarRead?.kind === "read" ? taskbarRead : null;
+    const taskbarUnreadable = taskbarRead?.kind === "empty";
+
+    const refuseAsBefore = (): string => {
+      if (say !== null) return `${say} ${CANNOT_POINT_HERE}`;
+      if (taskbarUnreadable && windowRefusal instanceof ElementNotFoundError) {
+        throw new ElementNotFoundError(windowRefusal.refusal, `${windowRefusal.message} ${TASKBAR_UNREADABLE}`);
+      }
+      throw windowRefusal;
+    };
     if (read === null && bar === null) return refuseAsBefore();
     const candidates: Candidate[] = [...windowCandidates, ...(bar?.candidates ?? [])];
     const windowTitle = read?.window.windowTitle ?? "the window in front";
@@ -143,13 +153,23 @@ export const pointAtTool: Tool = {
       windowTitle,
       deps.context.screen ?? null,
       deps.instruction ?? null,
+      taskbarUnreadable,
     );
 
     // 3. The deterministic gate. Out of range, "none of these", and two candidates the model
     //    could not have told apart all refuse here rather than becoming a marker. Every refusal
     //    is the pre-M36 one: the planner's `say` is about a window it had not read.
     if (read === null && choice.kind === "none") return refuseAsBefore();
-    const chosen = resolveChoice(candidates, choice, target, windowTitle);
+    let chosen: Candidate;
+    try {
+      chosen = resolveChoice(candidates, choice, target, windowTitle);
+    } catch (error) {
+      // Finding 3.2: "not found" was said only of the window; say why the taskbar was not looked at.
+      if (taskbarUnreadable && isRefusal(error, "not-found")) {
+        throw new ElementNotFoundError("not-found", `${(error as Error).message} ${TASKBAR_UNREADABLE}`);
+      }
+      throw error;
+    }
     const explained = choice.kind === "picked" && choice.say !== undefined && choice.say.trim().length > 0
       ? choice.say.trim()
       : null;
@@ -160,6 +180,11 @@ export const pointAtTool: Tool = {
     //    auto-hidden one slides away), so it is read again and the button must be where it was.
     if (chosen.surface === "taskbar" && bar !== null) {
       const again = await deps.elements.readTaskbar().catch(() => null);
+      // Finding 3.2: an empty re-read is Windows hiding the taskbar for a few seconds (Start or
+      // Search opened), not the taskbar changing. Still a refusal; the sentence says what to do.
+      if (again !== null && again.elements.length === 0) {
+        throw new ElementNotFoundError("unreadable", TASKBAR_UNREADABLE);
+      }
       if (!sameButtonStill(chosen, bar.taskbar, again)) {
         throw new ElementNotFoundError(
           "stale",
@@ -238,12 +263,15 @@ export const pointAtTool: Tool = {
   },
 };
 
-// The taskbar's buttons, numbered from `firstNumber`, with the taskbar read and its display; null
-// when there is no taskbar, it could not be read, or none of its buttons is wholly on screen.
-async function readTaskbarCandidates(
-  deps: ToolDeps,
-  firstNumber: number,
-): Promise<{ taskbar: WindowElements; display: DisplayBounds; candidates: Candidate[] } | null> {
+// The taskbar's buttons, numbered from `firstNumber`, with the taskbar read and its display;
+// "empty" when the taskbar is there but has no elements at all (finding 3.2: Windows empties it
+// for a few seconds after Start or Search opens); null when there is no taskbar, it could not be
+// read, or none of its buttons is wholly on screen (auto-hidden: nothing is wrong, it is away).
+type TaskbarRead =
+  | { kind: "read"; taskbar: WindowElements; display: DisplayBounds; candidates: Candidate[] }
+  | { kind: "empty" };
+
+async function readTaskbarCandidates(deps: ToolDeps, firstNumber: number): Promise<TaskbarRead | null> {
   let taskbar: WindowElements | null;
   try {
     taskbar = await deps.elements.readTaskbar();
@@ -252,13 +280,19 @@ async function readTaskbarCandidates(
     return null;
   }
   if (taskbar === null) return null;
+  if (taskbar.elements.length === 0) return { kind: "empty" };
   const display = await deps.screen.displayForNative(taskbar.windowRect);
   const candidates = taskbarCandidates(taskbar, display, firstNumber);
-  return candidates.length === 0 ? null : { taskbar, display, candidates };
+  return candidates.length === 0 ? null : { kind: "read", taskbar, display, candidates };
 }
 
 // M36. Said after the explanation when nothing could be drawn. Fixed, from code.
 export const CANNOT_POINT_HERE = "I can't point inside this window yet, so look for it there.";
+
+// Finding 3.2. Said when the taskbar is there but reads empty. Fixed, from code.
+export const TASKBAR_UNREADABLE =
+  "I couldn't read the taskbar just now — Windows hides its buttons for a few seconds after Start " +
+  "or Search opens. Ask me again in a moment.";
 
 function isRefusal(error: unknown, ...kinds: PointingRefusal[]): boolean {
   return error instanceof ElementNotFoundError && kinds.includes(error.refusal);

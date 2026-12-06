@@ -1,7 +1,8 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **RUN, 2026-12-06, by Sejal: 11 of 11 ticked (0.1, 1.1 and R.1 each after a fix). Findings
-> queued: the taskbar sometimes reading empty (3.2 runs), one unexplained "changed" refusal.**
+> **RUN, 2026-12-06, by Sejal: 11 of 12 ticked (0.1, 1.1 and R.1 each after a fix). The taskbar
+> reading empty (3.2 runs) was traced to Windows and fixed 2026-12-07; its re-watch, R.2, is
+> open. Queued: one unexplained "changed" refusal, and one 495-control read with Start open.**
 > *(Earlier banner: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).*
 > 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
 > fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
@@ -104,6 +105,16 @@ after pulling: the main process is built once at startup.
       empty.)* Ask about an app's taskbar button and open a new app while it is thinking.
       **Expect:** either the marker on the right button, or "The taskbar changed while I was
       looking — ask me again…". Never a marker on the wrong button.
+- [ ] **R.2** *(Re-watch of finding 3.2, fixed 2026-12-07; not yet watched.)* With Claude in
+      front, open the Start menu (or Search), close it, and within about 3 s ask **"where is Brave
+      on the taskbar?"**.
+      **Expect:** a refusal ending "I couldn't read the taskbar just now — Windows hides its
+      buttons for a few seconds after Start or Search opens. Ask me again in a moment." The
+      terminal shows `[pointing] taskbar: 0 controls`. **Never a marker on a control inside
+      Claude.** Then wait 15 s and ask again: the marker on Brave.
+      *What could be wrong:* the chooser still picking a Claude control (the "answer NONE" rule is
+      in the prompt, not enforced in code), or the empty stretch ending before you ask (repeat
+      faster).
 
 ## 4. Refusals
 
@@ -262,9 +273,33 @@ after pulling: the main process is built once at startup.
     controls in 390 ms, so the Start menu's contents can appear under the taskbar for a moment.
     A pick from those would be refused by the re-read only if the flyout closed in between. Not
     fixed.
-  - **Not fixed yet.** Proposed: a taskbar that is there but reads empty is "the taskbar can't be
-    read right now", told to the chooser and said in the refusal ("ask again in a few seconds"),
-    and not "The taskbar changed".
+  - **Fixed 2026-12-07, not yet re-watched (R.2).** A taskbar that is there but reads empty is
+    now "can't be read just now", not "no taskbar" (`src/core/tools/pointAt.ts`):
+    - the chooser's request says `Taskbar: could not be read just now.`, and its system prompt
+      says to answer NONE for a taskbar question then, never a window control. This is a prompt
+      rule, not a code check: nothing in code can tell a taskbar question from a window one;
+    - a not-found answer gets `TASKBAR_UNREADABLE` after it ("I couldn't read the taskbar just
+      now — Windows hides its buttons for a few seconds after Start or Search opens. Ask me
+      again in a moment.");
+    - an empty RE-read after a taskbar pick refuses with that sentence, not "The taskbar
+      changed";
+    - on the desktop (window unreadable too) the window's refusal is followed by it; with the
+      planner's `say` the answer is unchanged;
+    - an auto-hidden taskbar (buttons read, none on screen) is unchanged: not "unreadable".
+    No retry: the empty stretch lasts 5-13 s.
+  - **Tests:** 9 in `tests/taskbarPointing.test.ts`, 2 in `tests/modelChooser.test.ts`, and
+    `tests/timedPointing.test.ts` now checks the sixth argument is forwarded. **Mutations, each
+    broken with Edit and reverted:**
+    - an empty taskbar taken as no taskbar: 2 tests failed;
+    - the chooser never told: 1;
+    - an empty re-read let through to "changed": 1;
+    - the sentence added to every not-found: 2;
+    - the desktop refusal without it: 1;
+    - the request ignoring the flag: 1;
+    - the timing wrapper dropping it: 1;
+    - the real chooser dropping it: **survived**, so 2 tests were added in
+      `tests/modelChooser.test.ts`, which then caught it.
+    `npm test`: 4440 passed, 139 skipped, across 190 files.
 
 - **Seen, not explained: one "changed" refusal on the desktop with both reads at 33.** Before the
   2.2 photo's runs; `sameButtonStill` failed on the picked button with the count unchanged. A

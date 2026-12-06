@@ -59,6 +59,11 @@ export const CHOOSE_CONTROL_SYSTEM = [
   "airplane mode are usually in Quick Settings, behind the Network, Volume or Battery button;",
   "small app icons are behind Show Hidden Icons. For one of those, PICK the button that opens",
   "the popup and SAY what to click after it, saying 'usually', because it differs between PCs.",
+  // Finding 3.2: given only the window's controls for a taskbar question, the chooser once picked
+  // a Claude control. This rule is a request, not a guarantee; nothing in code can tell a taskbar
+  // question from a window one.
+  "If the taskbar could not be read just now and they asked about the taskbar or something on",
+  "it, answer NONE: never pick a window control in its place.",
   "",
   "Some entries are marked `disabled`. Prefer an enabled entry when one matches. If the only",
   "thing that matches is disabled, still pick it — the app will tell them it is greyed out,",
@@ -67,6 +72,9 @@ export const CHOOSE_CONTROL_SYSTEM = [
   "sends someone to the wrong part of their own screen, which is worse in every case than",
   "saying it is not here.",
 ].join("\n");
+
+// Finding 3.2: shown in place of the taskbar block when the taskbar was there but read empty.
+export const TASKBAR_UNREADABLE_LINE = "Taskbar: could not be read just now.";
 
 // The list, plus what they asked for.
 //
@@ -80,6 +88,7 @@ export function renderChooseRequest(
   target: string,
   windowTitle: string,
   asked?: string | null,
+  taskbarUnreadable?: boolean,
 ): string {
   // Disabled controls are LISTED, marked. They are still the answer to "where is X" — the app
   // just will not point at one, and it needs to know which entry the person meant in order to
@@ -98,7 +107,9 @@ export function renderChooseRequest(
   const taskbarBlock =
     taskbar.length > 0
       ? ["", "Taskbar (at the bottom of the screen, not part of the window):", ...taskbar.map(line)]
-      : [];
+      : taskbarUnreadable === true
+        ? ["", TASKBAR_UNREADABLE_LINE]
+        : [];
   return [
     `Window: ${windowTitle}`,
     "",

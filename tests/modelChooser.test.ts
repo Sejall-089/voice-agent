@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildCandidates } from "../src/core/screen/elements.ts";
 import { CHOOSER_SCREENSHOT_LINE, ModelElementChooser } from "../src/core/screen/ModelElementChooser.ts";
-import { CHOOSE_CONTROL_SYSTEM } from "../src/core/screen/prompt.ts";
+import { CHOOSE_CONTROL_SYSTEM, TASKBAR_UNREADABLE_LINE } from "../src/core/screen/prompt.ts";
 import { ChooserError } from "../src/core/errors.ts";
 import { FakeLLM } from "./FakeLLM.ts";
 import { TREES } from "./FakeElements.ts";
@@ -33,6 +33,20 @@ describe("the user's own words and the SAY line (M36 fix)", () => {
     const { chooser, llm } = chooserReplying("PICK 1");
     await chooser.choose(cands("notepad"), "the File menu", "Advice.txt - Notepad", null);
     expect(llm.lastUserPrompt).not.toContain("They asked");
+  });
+});
+
+describe("a taskbar that read empty (taskbar finding 3.2)", () => {
+  it("the request says the taskbar could not be read just now", async () => {
+    const { chooser, llm } = chooserReplying("NONE");
+    await chooser.choose(cands("notepad"), "Brave", "Advice.txt - Notepad", null, "where is Brave on the taskbar?", true);
+    expect(llm.lastUserPrompt).toContain(TASKBAR_UNREADABLE_LINE);
+  });
+
+  it("and says nothing of the kind otherwise", async () => {
+    const { chooser, llm } = chooserReplying("NONE");
+    await chooser.choose(cands("notepad"), "Brave", "Advice.txt - Notepad", null, "where is Brave?");
+    expect(llm.lastUserPrompt).not.toContain(TASKBAR_UNREADABLE_LINE);
   });
 });
 

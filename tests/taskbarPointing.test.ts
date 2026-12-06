@@ -5,11 +5,11 @@ import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { buildCandidates, cleanName } from "../src/core/screen/elements.ts";
-import { renderChooseRequest } from "../src/core/screen/prompt.ts";
+import { CHOOSE_CONTROL_SYSTEM, renderChooseRequest, TASKBAR_UNREADABLE_LINE } from "../src/core/screen/prompt.ts";
 import { resolveChoice } from "../src/core/screen/resolve.ts";
 import { sameButtonStill, taskbarCandidates, taskbarPosition, taskbarShortName } from "../src/core/screen/taskbar.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
-import { CANNOT_POINT_HERE } from "../src/core/tools/pointAt.ts";
+import { CANNOT_POINT_HERE, TASKBAR_UNREADABLE } from "../src/core/tools/pointAt.ts";
 import { parseTrayLine } from "../src/main/uia/WindowsElements.ts";
 import { FakeLLM } from "./FakeLLM.ts";
 import { FakeScreen, RECON_DISPLAY } from "./FakeScreen.ts";
@@ -368,6 +368,88 @@ describe("an unreadable window in front (her desktop case)", () => {
     expect(outcome.status).toBe("refused");
     expect(outcome.result).toContain("can't read the controls");
     expect(chooser.asked).toHaveLength(0);
+  });
+});
+
+// A TASKBAR THAT IS THERE BUT READS EMPTY (finding 3.2). Opening Start or Search empties the
+// taskbar's whole UI Automation tree for 5-13 s, whatever app is in front
+// (scripts/taskbar-watch.ps1, 2026-12-06): the reader then returns the taskbar with NO elements,
+// which is what this fixture is. Before the fix that looked like "no taskbar": a taskbar question
+// got the window's controls alone, a not-found sentence that never mentioned the taskbar, once a
+// pick of a Claude control; and an empty re-read was refused as "the taskbar changed".
+const EMPTY_TASKBAR: WindowElements = { ...TASKBAR, elements: [] };
+
+describe("a taskbar that reads empty for now (finding 3.2)", () => {
+  it("the chooser is told the taskbar could not be read, under the window's own controls", () => {
+    const notepad = buildCandidates(TREES["notepad"]!);
+    const text = renderChooseRequest(notepad, "brave", "Advice.txt - Notepad", null, true);
+    const lines = text.split("\n");
+    expect(lines).toContain(TASKBAR_UNREADABLE_LINE);
+    expect(lines.indexOf(TASKBAR_UNREADABLE_LINE)).toBeGreaterThan(lines.indexOf("Controls:"));
+    // ...and is told what to do with that.
+    expect(CHOOSE_CONTROL_SYSTEM).toContain("If the taskbar could not be read");
+  });
+
+  it("not told so when the taskbar was read, or when there is none", () => {
+    const notepad = buildCandidates(TREES["notepad"]!);
+    expect(renderChooseRequest(notepad, "brave", "Advice.txt - Notepad", null, false)).not.toContain(TASKBAR_UNREADABLE_LINE);
+    expect(renderChooseRequest(notepad, "brave", "Advice.txt - Notepad")).not.toContain(TASKBAR_UNREADABLE_LINE);
+  });
+
+  it("nothing found: the sentence says the taskbar could not be read, and when to ask again", async () => {
+    const { outcome, screen, chooser } = await run({ taskbar: [EMPTY_TASKBAR], chooser: FakeChooser.saying_none() });
+    expect(outcome.status).toBe("refused");
+    expect(outcome.result).toBe(
+      `I couldn't find "it" among the 26 controls I can see in Advice.txt - Notepad. ${TASKBAR_UNREADABLE}`,
+    );
+    expect(chooser.asked[0]!.taskbarUnreadable).toBe(true);
+    expect(screen.pointed).toEqual([]);
+  });
+
+  it("a window question still points at the window", async () => {
+    const { outcome, screen } = await run({ taskbar: [EMPTY_TASKBAR], chooser: FakeChooser.picking("File") });
+    expect(outcome.status).toBe("ok");
+    expect(outcome.result).toBe('Pointing at "File" — top left of Advice.txt - Notepad.');
+    expect(screen.pointed).toHaveLength(1);
+  });
+
+  it("an empty RE-read refuses as unreadable for now, not as 'changed', and draws nothing", async () => {
+    const { outcome, screen } = await run({ taskbar: [TASKBAR, EMPTY_TASKBAR], chooser: FakeChooser.picking("Volume") });
+    expect(outcome.status).toBe("refused");
+    expect(outcome.result).toBe(TASKBAR_UNREADABLE);
+    expect(screen.pointed).toEqual([]);
+  });
+
+  it("a re-read with the button moved is still 'changed'", async () => {
+    const { outcome } = await run({ taskbar: [TASKBAR, taskbarShifted(66)], chooser: FakeChooser.picking("Volume") });
+    expect(outcome.result).toBe("The taskbar changed while I was looking — ask me again and I'll read it fresh.");
+  });
+
+  it("an auto-hidden taskbar (buttons read, none on screen) is not 'unreadable'", async () => {
+    const hidden: WindowElements = {
+      ...TASKBAR,
+      elements: TASKBAR.elements.map((e) => ({ ...e, rect: { ...e.rect, y: 1076 } })),
+    };
+    const { outcome, chooser } = await run({ taskbar: [hidden], chooser: FakeChooser.saying_none() });
+    expect(chooser.asked[0]!.taskbarUnreadable).toBe(false);
+    expect(outcome.result).not.toContain(TASKBAR_UNREADABLE);
+  });
+
+  it("on the desktop (window unreadable too): the window's refusal, then the taskbar's", async () => {
+    const bare = { trees: [TREES["claudeBare"]!], probeCounts: [14, 14, 14, 14] };
+    const before = await run({ ...bare, chooser: FakeChooser.saying_none() });
+    const chooser = FakeChooser.picking("Close");
+    const { outcome, screen } = await run({ ...bare, taskbar: [EMPTY_TASKBAR], chooser });
+    expect(outcome.status).toBe("refused");
+    expect(outcome.result).toBe(`${before.outcome.result} ${TASKBAR_UNREADABLE}`);
+    expect(chooser.asked).toHaveLength(0);
+    expect(screen.pointed).toEqual([]);
+  });
+
+  it("on the desktop with something to say: the explanation and why there is no marker, as before", async () => {
+    const bare = { trees: [TREES["claudeBare"]!], probeCounts: [14, 14, 14, 14] };
+    const { outcome } = await run({ ...bare, taskbar: [EMPTY_TASKBAR], chooser: FakeChooser.saying_none(), say: SAY });
+    expect(outcome.result).toBe(`${SAY} ${CANNOT_POINT_HERE}`);
   });
 });
 
