@@ -1,8 +1,8 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-06, by Sejal: 1 of 11 ticked (0.1 after a fix). 1.1 was ticked and is
-> reopened: its photo, zoomed, shows the box on the battery (finding R.1, fixed, owed a
-> re-watch: 1.1 again).** A ticked box means **a person at the keyboard watched it happen in the
+> **PARTLY RUN, 2026-12-06, by Sejal: 3 of 11 ticked (0.1, 1.1 and R.1, each after a fix).
+> 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
+> fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
 >
@@ -41,9 +41,10 @@ after pulling: the main process is built once at startup.
 
 ## 1. The taskbar, from a window
 
-- [ ] **1.1** *(Ticked 2026-12-06 from Sejal's "marker on volume above taskbar", REOPENED the
-      same day: the photo, zoomed, shows the box on the battery with the label "Volume Speakers
-      (Realtek(R) Audio): 88%". Finding R.1. Two other findings below, fixed.)* With Notepad in front, ask **"where's the volume?"**
+- [x] **1.1** *(Sejal, 2026-12-06, after the R.1 fix: "1.1 worked, marke[r…]"; her photo,
+      zoomed, shows the box around the speaker icon and no bell by the clock, and the answer
+      "Pointing at "Volume Speakers" — right end of the taskbar." First ticked from a photo that
+      showed the box on the battery, then reopened: finding R.1.)* With Notepad in front, ask **"where's the volume?"**
       **Expect:** the marker on the speaker icon at the right end of the taskbar, drawn **above**
       the taskbar, and "Pointing at "Volume …" — right end of the taskbar." What could be wrong:
       the marker hidden under the taskbar (both are always-on-top windows). *(Script-verified
@@ -56,10 +57,10 @@ after pulling: the main process is built once at startup.
       **Expect:** the marker on that app's button, "middle of the taskbar" on Windows 11.
 - [ ] **1.4** Ask **"where's the start button?"**
       **Expect:** the marker on Start.
-- [ ] **R.1** *(Re-watch of 1.1's two findings, fixed 2026-12-06. Run by Sejal 2026-12-06: "R.1
+- [x] **R.1** *(Re-watch of 1.1's two findings, fixed 2026-12-06. Sejal, 2026-12-06: "R.1
       worked, no fla[sh]"; the photos show the new narration and "Pointing at "Volume
-      Speakers" — right end of the taskbar.", and the box on the BATTERY. Left open for the
-      marker; see finding R.1.)* In Notepad, ask **"where's
+      Speakers" — right end of the taskbar." The box was on the battery in that run (finding
+      R.1); after its fix, the 1.1 re-watch shows it on the speaker.)* In Notepad, ask **"where's
       the file menu?"**, wait for the marker, then ask **"where's the volume?"**
       **Expect:**
       - nothing on File at any moment of the second ask: the marker appears only on the volume
@@ -183,6 +184,5 @@ after pulling: the main process is built once at startup.
     the same function, relative to the window. `tests/overlayParams.test.ts` (5 new); three
     mutations (display-sized, display-relative coordinates, the DIP off the bottom) fail 4, 2 and
     5 of them.
-  - **Re-watch:** 1.1 (with Notepad in front, "where's the volume?"). Look closely: the box must
-    surround the speaker icon, and no bell should appear next to the clock while the marker is
-    up.
+  - **Re-watched by Sejal (1.1, 2026-12-06):** the box around the speaker icon, no bell by the
+    clock (checked zoomed).

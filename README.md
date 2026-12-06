@@ -1319,7 +1319,7 @@ clicked. The taskbar's button names now go to the model with the window's.
 - **1.1 was ticked and is reopened**: zoomed, its photo shows the box on the battery. A marker
   window the size of the display turns on Windows' Do Not Disturb, whose bell shifts the tray
   icons left after they were read (finding R.1). Fixed: the marker window is now one DIP
-  shorter than the display; 1.1 is to be re-watched. 1.1's two other findings are
+  shorter than the display, and re-watched: the box is on the speaker. 1.1's two other findings are
   fixed and were seen working in R.1. The previous marker no longer flashes before the new one:
   each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" without the model's
   guess at the target, and "Volume Speakers" without "(Realtek(R) Audio): 88%".

@@ -8203,7 +8203,8 @@ Post-v0:
       computes the page's coordinates from that window. The recon with that exact shape: tray
       unchanged. Mutations: display-sized (4 tests fail), display-relative coordinates (2), the DIP
       off the bottom (5, including "the taskbar strip is inside the window").
-    - **Re-watch owed:** 1.1.
+    - **Re-watched by Sejal (2026-12-06):** 1.1 ticked again, the box around the speaker icon
+      and no bell (checked zoomed); R.1 ticked with it. Checklist: 3 of 11.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the

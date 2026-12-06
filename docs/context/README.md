@@ -286,15 +286,15 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
 
   `npm test`: 4351 across 185 files, 131 skipped (a scratch node build of SQLite again).
 - **Taskbar pointing (after M37, before M38).** Built 2026-12-06; the live pass is owed.
-  `docs/taskbar-live-checklist.md`: 1 ticked of 11 (1.1 reopened). Pointing reads the Windows taskbar as well as
+  `docs/taskbar-live-checklist.md`: 3 ticked of 11. Pointing reads the Windows taskbar as well as
   the window in front, so "where's the volume?" works from any window or the desktop. Reverses
   M16's "foreground window only" line for the taskbar alone (spec.md §2, §6d, §9).
   `npm test`: 4423 across 189 files, 139 skipped. Live finding 0.1 (a late reply from the
   window reader handed to the next request, since M16) is fixed and re-watched (0.1 ticked).
   1.1's two findings (the previous marker flashing; an answer too long to hear) are fixed and
   were seen in R.1. R.1 also found the box on the battery: a display-sized marker window turns on
-  Do Not Disturb and the tray shifts; fixed (the window is one DIP shorter), 1.1 reopened for
-  the re-watch.
+  Do Not Disturb and the tray shifts; fixed (the window is one DIP shorter) and re-watched (1.1
+  ticked again).
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.
