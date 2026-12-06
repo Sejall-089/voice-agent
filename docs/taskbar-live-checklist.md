@@ -1,6 +1,6 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-06, by Sejal: 3 of 11 ticked (0.1, 1.1 and R.1, each after a fix).
+> **PARTLY RUN, 2026-12-06, by Sejal: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).
 > 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
 > fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -50,7 +50,8 @@ after pulling: the main process is built once at startup.
       the marker hidden under the taskbar (both are always-on-top windows). *(Script-verified
       only: `scripts/taskbar-zorder-recon.cjs` put the marker above the taskbar for 12 s, but the
       taskbar was not topmost during that run.)*
-- [ ] **1.2** With VS Code (or a browser) in front, ask **"point at the clock"**.
+- [x] **1.2** *(Sejal, 2026-12-06: "1.2 worked, marker on clock - it took so long to point
+      it". 41 s; see Findings.)* With VS Code (or a browser) in front, ask **"point at the clock"**.
       **Expect:** the marker on the clock, right end. What could be wrong: a minute ticking
       between the two reads refusing it (the re-check matches the clock by its first word).
 - [ ] **1.3** Ask **"where is Brave on my taskbar?"** (or any app pinned or running there).
@@ -186,3 +187,17 @@ after pulling: the main process is built once at startup.
     5 of them.
   - **Re-watched by Sejal (1.1, 2026-12-06):** the box around the speaker icon, no bell by the
     clock (checked zoomed).
+
+- **1.2 (2026-12-06): right answer, 41 seconds.** Sejal: "1.2 worked, marker on clock - it took
+  so long to point it". The terminal for that run:
+  `[timing: heard 4879 ms; plan 1930 ms (1 call); run 41286 ms]`, `[pointing] taskbar: 33
+  controls` on both reads, and a chooser prompt of 3583 tokens (Notepad's was 2256, so a large
+  window was read).
+  - **Heard 4.9 s:** the first press logged "[realtime] not connected (timeout)" and fell back to
+    whisper; the second press was heard.
+  - **About 39 s inside `pointAt`**, after planning. It reads the window (a settle loop: probe,
+    wait, enumerate until the list stops moving), reads the taskbar, asks the chooser, then reads
+    the taskbar again. Nothing in the log says which took the time: no
+    `[pointing] reader: … took over` line, so no single request hit its limit.
+  - **Cause unknown; not fixed.** Next step: per-stage timings on the `[pointing]` line, then
+    reproduce with the same window in front.

@@ -8205,6 +8205,9 @@ Post-v0:
       off the bottom (5, including "the taskbar strip is inside the window").
     - **Re-watched by Sejal (2026-12-06):** 1.1 ticked again, the box around the speaker icon
       and no bell (checked zoomed); R.1 ticked with it. Checklist: 3 of 11.
+  - **1.2 ticked by Sejal (2026-12-06):** the marker on the clock. Finding: the run took 41.3 s
+    (planning 1.9 s, so about 39 s inside `pointAt`), with no request over its limit. Which
+    stage is not logged; cause unknown, not fixed. Checklist: 4 of 11.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
