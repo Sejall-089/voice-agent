@@ -1,7 +1,8 @@
 # Taskbar pointing — live verification checklist (by hand)
 
 > **PARTLY RUN, 2026-12-06, by Sejal: 1 of 11 ticked (0.1 after a fix). 1.1 was ticked and is
-> reopened: its photo, zoomed, shows the box on the battery (finding R.1, not fixed yet).** A ticked box means **a person at the keyboard watched it happen in the
+> reopened: its photo, zoomed, shows the box on the battery (finding R.1, fixed, owed a
+> re-watch: 1.1 again).** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
 >
@@ -176,4 +177,12 @@ after pulling: the main process is built once at startup.
   - **Side effect, also real:** every marker, window or taskbar, has been switching her Do Not
     Disturb on while it is up.
   - **1.1 reopened:** its tick recorded "marker on volume", and its own photo shows the battery.
-  - **Not fixed yet.**
+  - **Fix:** the marker window is one DIP shorter than the display, starting one DIP lower
+    (`overlayPlacement` in `src/main/screen/PointerOverlay.ts`), so the taskbar is still covered.
+    The same recon with that exact shape: the tray did not move. The page's coordinates come from
+    the same function, relative to the window. `tests/overlayParams.test.ts` (5 new); three
+    mutations (display-sized, display-relative coordinates, the DIP off the bottom) fail 4, 2 and
+    5 of them.
+  - **Re-watch:** 1.1 (with Notepad in front, "where's the volume?"). Look closely: the box must
+    surround the speaker icon, and no bell should appear next to the clock while the marker is
+    up.

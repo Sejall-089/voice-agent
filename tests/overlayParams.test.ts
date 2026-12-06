@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overlayParams } from "../src/main/screen/PointerOverlay.ts";
+import { overlayParams, overlayPlacement } from "../src/main/screen/PointerOverlay.ts";
 import type { PointerTarget, ScreenRect } from "../src/core/types.ts";
 
 // THE STALE-BY-ONE BUG, as a property that can fail (M16.11).
@@ -73,5 +73,51 @@ describe("overlayParams", () => {
   it("puts the nonce in the parameters, so it reaches the URL at all", () => {
     // A nonce computed and then dropped would leave the bug in place while looking fixed.
     expect(overlayParams(target(rect(1, 2, 3, 4)), ORIGIN, 7).get("n")).toBe("7");
+  });
+});
+
+// THE MARKER WINDOW MUST NOT BE THE DISPLAY'S SIZE (taskbar pointing, live finding R.1).
+//
+// A window exactly the size of the display is taken by Windows for a full-screen app, and Do Not
+// Disturb comes on. Its "Notifications" button then moves every tray icon left 42 px, after the
+// taskbar was read, so the box for "Volume Speakers" was drawn on the battery (1.1 and R.1, both
+// in Sejal's photos). scripts/overlay-tray-recon.cjs measured it: display-sized, the tray moved;
+// one DIP shorter, starting one DIP lower, it did not. The bottom edge stays the display's, so
+// the window still reaches the taskbar.
+describe("overlayPlacement (finding R.1)", () => {
+  const PRIMARY = { x: 0, y: 0, width: 1280, height: 720 };
+  const SECOND = { x: 1280, y: -200, width: 1920, height: 1080 };
+
+  it.each([
+    ["the primary display", PRIMARY],
+    ["a second display, above and to the right", SECOND],
+  ])("on %s the window is never exactly the display", (_name, display) => {
+    const { bounds } = overlayPlacement(target(rect(display.x + 10, display.y + 10, 5, 5)), display, 1);
+    expect(bounds).not.toEqual(display);
+    // One DIP off the top, and nothing else: same left, width and bottom edge.
+    expect(bounds).toEqual({ x: display.x, y: display.y + 1, width: display.width, height: display.height - 1 });
+    expect(bounds.y + bounds.height).toBe(display.y + display.height);
+  });
+
+  it("places the marker relative to the WINDOW, which starts one DIP below the display", () => {
+    // Volume on her taskbar: native 1705,1008 36x72 at 1.5x is DIP 1137,672 24x48.
+    const { params } = overlayPlacement(target(rect(1137, 672, 24, 48), "Volume Speakers"), PRIMARY, 1);
+    expect(params.get("x")).toBe("1137");
+    expect(params.get("y")).toBe("671");
+    expect(params.get("w")).toBe("24");
+    expect(params.get("h")).toBe("48");
+  });
+
+  it("does the same on a second display", () => {
+    const { params } = overlayPlacement(target(rect(1400, -110, 60, 30)), SECOND, 1);
+    expect(params.get("x")).toBe("120");
+    expect(params.get("y")).toBe("89");
+  });
+
+  it("the taskbar strip is inside the window", () => {
+    // DIP 672..720 on the primary display: the whole taskbar, which the marker must cover.
+    const { bounds } = overlayPlacement(target(rect(1137, 672, 24, 48)), PRIMARY, 1);
+    expect(bounds.y).toBeLessThanOrEqual(672);
+    expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(720);
   });
 });

@@ -17,7 +17,9 @@
 // rect, through the same UIA condition the app uses) before showing it, 1.5 s after, and 1.5 s
 // after taking it away:
 //   - "display": PointerOverlay's window, exactly the display's bounds;
-//   - "one px short": the same, one DIP shorter, so it no longer matches the display.
+//   - "one px short": the same, one DIP shorter, so it no longer matches the display;
+//   - "top DIP off": one DIP shorter by starting one DIP lower, the shape PointerOverlay uses
+//     since this finding (overlayBounds), so it still reaches the taskbar at the bottom.
 // The window is transparent and draws NOTHING. IT CLICKS NOTHING, PRESSES NOTHING AND TAKES NO
 // FOCUS. Like the marker, it is click-through.
 //
@@ -98,6 +100,7 @@ app.whenReady().then(async () => {
   const shapes = [
     ["display", display.bounds],
     ["one px short", { ...display.bounds, height: display.bounds.height - 1 }],
+    ["top DIP off", { ...display.bounds, y: display.bounds.y + 1, height: display.bounds.height - 1 }],
   ];
   for (const [name, bounds] of shapes) {
     console.log(`[recon] ${name}: ${JSON.stringify(bounds)}`);

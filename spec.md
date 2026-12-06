@@ -8199,7 +8199,12 @@ Post-v0:
     - **Why nothing caught it:** both taskbar reads come before the marker exists; drawing the
       answer is what moves the target. A window's controls do not move, so window pointing was
       right throughout. Every marker has also been switching Do Not Disturb on while it is up.
-    - **Not fixed yet.**
+    - **Fix:** `overlayPlacement` makes the window one DIP shorter, starting one DIP lower, and
+      computes the page's coordinates from that window. The recon with that exact shape: tray
+      unchanged. Mutations: display-sized (4 tests fail), display-relative coordinates (2), the DIP
+      off the bottom (5, including "the taskbar strip is inside the window").
+    - **Re-watch owed:** 1.1.
+    - `npm test`: 4423 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

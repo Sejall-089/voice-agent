@@ -373,6 +373,14 @@ patterns behind them — each cost a real debugging session.
   reading pixels from the composed desktop (`scripts/overlay-flash-recon.cjs`) could tell. Prefer
   the fix that holds by construction (a new window has no old picture) over one that holds by
   timing, on a PC that has been loaded enough to take 9 s over one line of speech.
+- **Showing the answer can move the thing it points at — a check made before the act cannot see
+  a change the act causes (finding R.1).** The taskbar was read twice and matched both times, and
+  the box still landed on the battery: the marker window, exactly the display's size, made Windows
+  turn on Do Not Disturb, and its bell shifted every tray icon after the reads. It was in the 1.1
+  photo too, ticked as a pass, because the label said "Volume" and the box was one icon off. When
+  a person reports a pass from a photo, zoom the photo and check the box sits on the thing named;
+  and when what is drawn could change what it is drawn over, measure the target with the drawing
+  up (`scripts/overlay-tray-recon.cjs`).
 
 ## Scope added mid-milestone
 
