@@ -1316,7 +1316,7 @@ on this PC; dictation is always local.
   now ends with the question, and M36's screen-talk eval through Realtime, with that case added,
   passes **42 of 42**. The "clipboard unchanged" label from M36 is now actually sent: it had been
   lost because each instruction gets its own planner. The voice now loads at startup, so the
-  first reply no longer waits about 3.5 s for it. H1 waits to be asked again.
+  first reply no longer waits about 3.5 s for it. H1 then passed live: the first sound about 2.4 s after Enter.
 
 **M37a (measuring realtime voice) was done on 5 Dec 2026.** The pipeline before M37b took
 **5.8 s** from Enter to first sound (median). Nearly 4.2 s of that was the planning call, and

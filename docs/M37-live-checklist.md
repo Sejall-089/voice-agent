@@ -52,7 +52,7 @@ For each spoken check, note three lines in the terminal:
 
 ## Human-only
 
-- [ ] **H1. A spoken question, timed by ear.** Press the hotkey and say **"what's the capital of
+- [x] **H1. A spoken question, timed by ear.** Press the hotkey and say **"what's the capital of
       France?"**, then Enter.
       Expect: the answer starts in **about 2–3 seconds** (it was about 6). Write down the
       `first audio N ms after Enter` figure, and the `heard` and `plan` numbers. Both `[llm]`
@@ -122,3 +122,15 @@ For each spoken check, note three lines in the terminal:
     - `[speech] voice warmed in N ms` at startup;
     - on the second ask with the same clipboard, `clipboard: N chars, unchanged since the last
       request` on the `[main]` line.
+- **H1, asked again on 2026-12-06 after a6164fb: ticked.** Sejal: "h1 worked right", with a photo of
+  the bar.
+  - Startup: `[speech] voice warmed in 4302 ms`.
+  - "What is the capital of India?" was answered "The capital of India is New Delhi." "What is the
+    capital of Maharashtra?" was answered "…Mumbai."; the caption and the result were both shown.
+  - First audio for those two: **2404 ms** and **2500 ms** after Enter (heard 981 / 1110 ms; plan
+    1167 / 1159 ms). It was 5754 ms on the first ask before the fix.
+  - Three more asks: 3706, 2927 and 2876 ms. The 3706 ms one was a three-sentence answer about
+    Gwalior, with plan 2328 ms.
+  - Both `[llm]` lines appeared on every press.
+  - **Not exercised live:** the clipboard was empty (0 chars) for every ask, so the "unchanged since
+    the last request" line was not seen. That fix is shown by tests and the eval only.

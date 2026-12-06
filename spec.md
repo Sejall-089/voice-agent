@@ -7989,7 +7989,7 @@ Post-v0:
         median 1.2 s. 13 of 42 responses carried words beside a call, all dropped. About $0.10 at
         the app's prices.
       - Both runs together cost about $0.19.
-      - **H1 is owed again, live.**
+      - **H1 ticked live by Sejal the same day:** first audio 2404 and 2500 ms; the clipboard was empty, so the unchanged label was not seen live.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
