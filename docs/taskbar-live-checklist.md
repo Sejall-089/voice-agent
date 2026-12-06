@@ -246,11 +246,11 @@ after pulling: the main process is built once at startup.
     gone on a control in Claude that mentions Brave. Once the re-read was empty, refused as
     "changed" (correct).
   - **Cause found (2026-12-06): opening Start or Search empties the taskbar's whole UI Automation
-    tree for about 5-10 s.** Not the app: `scripts/taskbar-watch.ps1`, a separate read-only
+    tree for about 5-13 s.** Not the app: `scripts/taskbar-watch.ps1`, a separate read-only
     process reading Shell_TrayWnd every 100 ms while Sejal clicked around, saw five empty runs,
     and **every one began the moment SearchHost (the Start or Search flyout) came to the front**
     with the cursor on the taskbar's Start or Search button. They lasted 10.4, 7.7, 7.3, 4.8 and
-    over 7 s, whatever app was in front meanwhile (Telegram, Claude, Terminal, Explorer), then
+    12.5 s, whatever app was in front meanwhile (Telegram, Claude, Terminal, Explorer), then
     came back at once. While empty, the tree has nothing at all: 0 controls with off-screen ones
     counted, 0 raw elements, 0 children, the tray window visible at its usual rect, and an
     immediate second read is still 0. In the same minutes the app's own reads went empty too.

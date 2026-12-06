@@ -8228,7 +8228,7 @@ Post-v0:
       controls: twice a not-found sentence that does not say the taskbar was unreadable, and once
       a pick of a Claude control, refused only because she had switched away. **Cause found
       (2026-12-06): opening Start or Search empties the taskbar's whole UI Automation tree for
-      about 5-10 s** (0 elements of any kind, the tray window visible), whatever app is in front.
+      about 5-13 s** (0 elements of any kind, the tray window visible), whatever app is in front.
       `scripts/taskbar-watch.ps1`, a separate read-only process, saw five such runs, each
       starting as the Start/Search flyout came forward. A covering window was ruled out
       (`scripts/taskbar-empty-recon.cjs`: maximized, full screen, display-sized all read 33-35).
