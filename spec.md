@@ -8116,11 +8116,20 @@ Post-v0:
     One more, re-justifying an old test rather than a new rule: skipping the window's "still in
     front" check for every pick fails `pointAt.test.ts`'s two stale tests and the new "a WINDOW
     pick still refuses when the user switched apps, with the taskbar in the list".
-  - **Eval skipped** (not run against the real model). The chooser prompt gained two rules, and a
-    rule is read by every case (M28, M37), so the chooser cases in `screenTalk.eval.test.ts`
-    should be re-run with taskbar cases added before this is closed; estimated ~$0.05, cap $0.15.
-  - **Proven by tests only:** everything above. **Live-only:** the marker visible above the
-    taskbar, the chooser's choices, the Bluetooth SAY, and the desktop case.
+  - **Eval, run at Sejal's request (2026-12-06): 27 of 27**, gpt-5-mini as the app resolves it,
+    3 trials, 27 calls, est $0.012 (`M36_SCREEN_EVAL_ONLY=chooser` in `screenTalk.eval.test.ts`).
+    The chooser prompt gained two rules, and a rule is read by every case (M28, M37), so controls
+    ran beside the taskbar cases:
+    - **Controls:** the Notepad font case NONE 3 of 3, with and without the taskbar listed;
+      "where do I save this file?" File 3 of 3, never a taskbar entry.
+    - **Taskbar:** the volume, Brave and the clock, from Notepad, 3 of 3 each.
+    - **Desktop (taskbar alone):** the volume 3 of 3.
+    - **Bluetooth**, from Notepad and the desktop: Network 5 of 6, Volume 1, each with a SAY
+      naming Quick Settings and "usually".
+    - **Seen, not graded:** the label and the spoken sentence use the full UIA name ("Network
+      304,305,306,307 Internet access"). The live pass will say whether that reads badly.
+  - **Proven by tests and the eval:** everything above. **Live-only:** the marker visible above
+    the taskbar, the real chooser on her real screen, and the desktop case end to end.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

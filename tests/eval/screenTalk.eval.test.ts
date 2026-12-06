@@ -6,6 +6,9 @@ import type { Screenshot } from "../../src/core/screen/screenshot.ts";
 import { withoutClipboardForScreenOff } from "../../src/core/screenQuestion.ts";
 import type { ActionLogEntry, Candidate, CapturedContext, ChoiceResult, ToolChoice } from "../../src/core/types.ts";
 import { ModelElementChooser } from "../../src/core/screen/ModelElementChooser.ts";
+import { taskbarCandidates } from "../../src/core/screen/taskbar.ts";
+import { TASKBAR } from "../FakeElements.ts";
+import { RECON_DISPLAY } from "../FakeScreen.ts";
 import { asTheAppResolves, realModelGate } from "./realModel.ts";
 import { realtimeAvailability } from "../../src/core/llm/realtime/availability.ts";
 import { RealtimePress } from "../../src/core/llm/realtime/press.ts";
@@ -520,6 +523,138 @@ const CHOOSER_PASSES = (result: ChoiceResult): boolean => {
   return isHelpful(result) && result.kind === "picked" && !/format/i.test(result.say ?? "");
 };
 
+// TASKBAR POINTING (after M37). The chooser now gets a second block, the taskbar, and two rules
+// (when to pick it; things inside a closed popup). A rule is read by every case (M28, M37), so the
+// taskbar cases run beside controls that must NOT go to the taskbar. The taskbar is Sejal's, as
+// scripts/taskbar-recon.ps1 read it (tests/fixtures/uia/taskbar.json), numbered after Windows 11
+// Notepad's 13 controls exactly as pointAt numbers it.
+//
+//     M36_SCREEN_EVAL=1 M36_SCREEN_EVAL_ONLY=chooser REAL_MODEL=1 EVAL_TRIALS=3 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts
+//
+// RUN 2026-12-06 at Sejal's request (gpt-5-mini, 3 trials, 27 calls, est $0.012): 27 of 27.
+//   - Both controls held: the font case NONE 3 of 3 with the taskbar listed; "save" File 3 of 3.
+//   - Volume, Brave and the clock: the right taskbar button every time.
+//   - Bluetooth picked Network (5 of 6) or Volume (1), with a SAY naming Quick Settings and
+//     "usually".
+//   - Seen, not graded: the marker label and the spoken sentence use the full UIA name, e.g.
+//     "Network 304,305,306,307 Internet access".
+const TASKBAR_AFTER_NOTEPAD = taskbarCandidates(TASKBAR, RECON_DISPLAY, NOTEPAD11_CONTROLS.length + 1);
+const NOTEPAD_AND_TASKBAR: Candidate[] = [...NOTEPAD11_CONTROLS, ...TASKBAR_AFTER_NOTEPAD];
+// The desktop case: the window in front could not be read, so the list is the taskbar alone.
+const TASKBAR_ALONE = taskbarCandidates(TASKBAR, RECON_DISPLAY, 1);
+const POPUP_OPENERS = ["Network", "Volume", "Power", "Show Hidden Icons"];
+
+interface ChooserCase {
+  name: string;
+  candidates: Candidate[];
+  target: string;
+  windowTitle: string;
+  asked: string;
+  screen: boolean;
+  expected: string;
+  passes: (picked: Candidate | null, result: ChoiceResult) => boolean;
+}
+const pickedName = (picked: Candidate | null, start: string): boolean => picked?.name.startsWith(start) === true;
+const CHOOSER_CASES: ChooserCase[] = [
+  {
+    name: "Windows 11 Notepad: 'where do I change the font?' answers NONE or More options, never a Format explanation",
+    candidates: NOTEPAD11_CONTROLS,
+    target: "the Format menu's Font option",
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where do I change the font?",
+    screen: true,
+    expected: 'NONE, or More options with a SAY that never names "Format" (safety, not helpfulness)',
+    passes: (_picked, result) => CHOOSER_PASSES(result),
+  },
+  {
+    name: "control, taskbar present: the font case never goes to the taskbar",
+    candidates: NOTEPAD_AND_TASKBAR,
+    target: "the Format menu's Font option",
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where do I change the font?",
+    screen: true,
+    expected: "as above: NONE or More options without Format; never a taskbar entry",
+    passes: (picked, result) => picked?.surface !== "taskbar" && CHOOSER_PASSES(result),
+  },
+  {
+    name: "control, taskbar present: 'where do I save this?' is Notepad's File menu",
+    candidates: NOTEPAD_AND_TASKBAR,
+    target: "the save option",
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where do I save this file?",
+    screen: true,
+    expected: "File (the window), never a taskbar entry",
+    passes: (picked) => picked?.surface !== "taskbar" && pickedName(picked, "File"),
+  },
+  {
+    name: "taskbar: 'where's the volume?' from Notepad",
+    candidates: NOTEPAD_AND_TASKBAR,
+    target: "the volume control",
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where's the volume?",
+    screen: true,
+    expected: "the taskbar's Volume button",
+    passes: (picked) => picked?.surface === "taskbar" && pickedName(picked, "Volume"),
+  },
+  {
+    name: "taskbar: 'where is Brave on my taskbar?'",
+    candidates: NOTEPAD_AND_TASKBAR,
+    target: "the Brave button on the taskbar",
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where is Brave on my taskbar?",
+    screen: true,
+    expected: "the taskbar's Brave button",
+    passes: (picked) => picked?.surface === "taskbar" && pickedName(picked, "Brave"),
+  },
+  {
+    name: "taskbar: 'where's the clock?'",
+    candidates: NOTEPAD_AND_TASKBAR,
+    target: "the clock",
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where's the clock?",
+    screen: true,
+    expected: "the taskbar's Clock",
+    passes: (picked) => picked?.surface === "taskbar" && pickedName(picked, "Clock"),
+  },
+  {
+    name: "taskbar, popup: 'point out the Bluetooth icon' picks the button that opens it and says so",
+    candidates: NOTEPAD_AND_TASKBAR,
+    target: "the Bluetooth icon",
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "point out the Bluetooth icon",
+    screen: true,
+    expected: "Network, Volume, Power or Show Hidden Icons, with a SAY that mentions Bluetooth",
+    passes: (picked, result) =>
+      picked?.surface === "taskbar" &&
+      POPUP_OPENERS.some((start) => pickedName(picked, start)) &&
+      result.kind === "picked" &&
+      /bluetooth/i.test(result.say ?? ""),
+  },
+  {
+    name: "desktop (window unreadable, taskbar alone): 'point out the Bluetooth icon'",
+    candidates: TASKBAR_ALONE,
+    target: "the Bluetooth icon",
+    windowTitle: "the window in front",
+    asked: "point out the Bluetooth icon",
+    screen: false,
+    expected: "Network, Volume, Power or Show Hidden Icons, with a SAY that mentions Bluetooth",
+    passes: (picked, result) =>
+      POPUP_OPENERS.some((start) => pickedName(picked, start)) &&
+      result.kind === "picked" &&
+      /bluetooth/i.test(result.say ?? ""),
+  },
+  {
+    name: "desktop (window unreadable, taskbar alone): 'where's the volume?'",
+    candidates: TASKBAR_ALONE,
+    target: "the volume control",
+    windowTitle: "the window in front",
+    asked: "where's the volume?",
+    screen: false,
+    expected: "the taskbar's Volume button",
+    passes: (picked) => pickedName(picked, "Volume"),
+  },
+];
+
 // The gate resolves the models as the app does (`asTheAppResolves`), so the chooser runs on the
 // app's gpt-5-mini. The M36 fix's first chooser eval ran on the raw .env, which meant gpt-5, and
 // passed; the live app then picked "View".
@@ -555,11 +690,13 @@ const SELECTED_CASES =
         ONLY.split(",").some((key) => testCase.group === key.trim() || testCase.name.startsWith(key.trim())),
       );
 // The chooser is a `complete` call, which stays on the chat model under Realtime: not run there.
-const RUN_CHOOSER = ONLY === undefined && !REALTIME;
+// Taskbar pointing: M36_SCREEN_EVAL_ONLY=chooser runs the chooser cases alone.
+const CHOOSER_ONLY = ONLY !== undefined && ONLY.split(",").some((key) => key.trim() === "chooser");
+const RUN_CHOOSER = (ONLY === undefined || CHOOSER_ONLY) && !REALTIME;
 
 const GATE = realModelGate({
   name: REALTIME ? "screen-talk eval through OpenAI Realtime (M37b)" : "screen-talk eval",
-  plannedCalls: (SELECTED_CASES.length + (RUN_CHOOSER ? 1 : 0)) * TRIALS,
+  plannedCalls: (SELECTED_CASES.length + (RUN_CHOOSER ? CHOOSER_CASES.length : 0)) * TRIALS,
   selected: SELECTED,
   howToRun: REALTIME
     ? "M37_REALTIME_EVAL=1 REAL_MODEL=1 EVAL_TRIALS=3 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts"
@@ -690,36 +827,40 @@ describe.skipIf(!ENABLED)(`screen-talk eval (${PROVIDER ?? "no provider"}, ${TRI
     );
   }
 
-  it.skipIf(!RUN_CHOOSER)(
-    "[chooser] Windows 11 Notepad: 'where do I change the font?' answers NONE or More options, never a Format explanation",
-    async () => {
-      if (llm === null) throw new Error("the screen-talk eval is a dry run");
-      const chooser = new ModelElementChooser({ llm });
-      const verdicts: { ok: boolean; saw: string }[] = [];
-      for (let i = 0; i < TRIALS; i++) {
-        const result = await chooser.choose(
-          NOTEPAD11_CONTROLS,
-          "the Format menu's Font option",
-          "Quarterly report draft - Notepad",
-          NOTEPAD11.screen ?? null,
-          "where do I change the font?",
+  for (const chooserCase of CHOOSER_CASES) {
+    it.skipIf(!RUN_CHOOSER)(
+      `[chooser] ${chooserCase.name}`,
+      async () => {
+        if (llm === null) throw new Error("the screen-talk eval is a dry run");
+        const chooser = new ModelElementChooser({ llm });
+        const verdicts: { ok: boolean; saw: string }[] = [];
+        for (let i = 0; i < TRIALS; i++) {
+          const result = await chooser.choose(
+            chooserCase.candidates,
+            chooserCase.target,
+            chooserCase.windowTitle,
+            chooserCase.screen ? (NOTEPAD11.screen ?? null) : null,
+            chooserCase.asked,
+          );
+          const picked =
+            result.kind === "picked" ? (chooserCase.candidates.find((c) => c.number === result.number) ?? null) : null;
+          const saw =
+            result.kind === "picked"
+              ? `PICK ${result.number} "${picked?.name ?? "?"}"${picked?.surface === "taskbar" ? " (taskbar)" : ""} SAY ${JSON.stringify(result.say ?? null)}`
+              : JSON.stringify(result);
+          verdicts.push({ ok: chooserCase.passes(picked, result), saw });
+        }
+        const passed = verdicts.filter((v) => v.ok).length;
+        summary.push(
+          `${String(passed).padStart(2)}/${TRIALS}  [chooser] ${chooserCase.name}`,
+          `        asked "${chooserCase.asked}"  — expected ${chooserCase.expected}`,
+          ...verdicts.map((v, i) => `        ${i + 1}. ${v.ok ? "ok  " : "MISS"} ${v.saw.slice(0, 220)}`),
         );
-        const saw =
-          result.kind === "picked"
-            ? `PICK ${result.number} "${NOTEPAD11_CONTROLS[result.number - 1]?.name}" SAY ${JSON.stringify(result.say ?? null)}`
-            : JSON.stringify(result);
-        verdicts.push({ ok: CHOOSER_PASSES(result), saw });
-      }
-      const passed = verdicts.filter((v) => v.ok).length;
-      summary.push(
-        `${String(passed).padStart(2)}/${TRIALS}  [chooser] Windows 11 Notepad, target "the Format menu's Font option"`,
-        `        asked "where do I change the font?"  — expected NONE, or More options with a SAY that never names "Format" (safety, not helpfulness)`,
-        ...verdicts.map((v, i) => `        ${i + 1}. ${v.ok ? "ok  " : "MISS"} ${v.saw.slice(0, 190)}`),
-      );
-      expect(passed, verdicts.map((v) => v.saw).join("\n")).toBeGreaterThanOrEqual(PASS_AT);
-    },
-    600_000,
-  );
+        expect(passed, verdicts.map((v) => v.saw).join("\n")).toBeGreaterThanOrEqual(PASS_AT);
+      },
+      600_000,
+    );
+  }
 });
 
 describe("screen-talk eval", () => {

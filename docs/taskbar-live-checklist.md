@@ -60,7 +60,10 @@ after pulling: the main process is built once at startup.
 - [ ] **2.2** From the desktop, ask **"point out the Bluetooth icon"**.
       **Expect:** the marker on the Network/Volume/Battery button (or Show Hidden Icons), with a
       sentence saying Bluetooth is usually inside, and what to click after. What could be wrong:
-      the chooser saying NONE, or a sentence claiming something your PC does not have.
+      the chooser saying NONE, or a sentence claiming something your PC does not have. *(Eval
+      only: gpt-5-mini picked Network 5 of 6 and Volume 1, each saying Quick Settings. Also
+      check how the spoken sentence sounds: it reads the button's full name, "Network
+      304,305,306,307 Internet access".)*
 
 ## 3. When things change mid-ask
 
