@@ -7,7 +7,7 @@ import { MockShell } from "../src/main/shell/MockShell.ts";
 import { buildCandidates, cleanName } from "../src/core/screen/elements.ts";
 import { renderChooseRequest } from "../src/core/screen/prompt.ts";
 import { resolveChoice } from "../src/core/screen/resolve.ts";
-import { sameButtonStill, taskbarCandidates, taskbarPosition } from "../src/core/screen/taskbar.ts";
+import { sameButtonStill, taskbarCandidates, taskbarPosition, taskbarShortName } from "../src/core/screen/taskbar.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
 import { CANNOT_POINT_HERE } from "../src/core/tools/pointAt.ts";
 import { parseTrayLine } from "../src/main/uia/WindowsElements.ts";
@@ -256,21 +256,25 @@ async function run(wiring: Wiring) {
 // Volume, native 1705,1008 36x72, on the 1.5x display: 1137,672 24x48 DIP.
 const VOLUME_DIP = { x: 1137, y: 672, width: 24, height: 48 };
 const VOLUME = "Volume Speakers (Realtek(R) Audio): 88%";
+// What is said and drawn for it (finding 1.1): the name without its live value.
+const VOLUME_SAID = "Volume Speakers";
 
 describe("pointing at the taskbar, through the planner", () => {
   it("from Notepad: the marker on the volume button, and the sentence names the taskbar", async () => {
     const { outcome, screen, chooser } = await run({ taskbar: [TASKBAR], chooser: FakeChooser.picking("Volume") });
     expect(outcome.status).toBe("ok");
-    expect(outcome.result).toBe(`Pointing at "${VOLUME}" — right end of the taskbar.`);
-    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME }]);
+    expect(outcome.result).toBe(`Pointing at "${VOLUME_SAID}" — right end of the taskbar.`);
+    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID }]);
     // One list: Notepad's 26, then the taskbar's 19.
     expect(chooser.asked[0]!.candidates).toHaveLength(45);
     expect(chooser.asked[0]!.candidates[26]!.number).toBe(27);
+    // Only what is said and drawn is shortened (finding 1.1): the chooser saw the whole name.
+    expect(chooser.asked[0]!.candidates.map((c) => c.name)).toContain(VOLUME);
   });
 
   it("the chooser's explanation goes first, as for a window", async () => {
     const { outcome } = await run({ taskbar: [TASKBAR], chooser: FakeChooser.picking_saying("Volume", "Click it, then the Bluetooth tile.") });
-    expect(outcome.result).toBe(`Click it, then the Bluetooth tile. Pointing at "${VOLUME}" — right end of the taskbar.`);
+    expect(outcome.result).toBe(`Click it, then the Bluetooth tile. Pointing at "${VOLUME_SAID}" — right end of the taskbar.`);
   });
 
   it("still draws when the user has switched apps: the taskbar did not move", async () => {
@@ -280,7 +284,7 @@ describe("pointing at the taskbar, through the planner", () => {
       switchedAway: true,
     });
     expect(outcome.status).toBe("ok");
-    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME }]);
+    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID }]);
     expect(elements.verifications).toBe(0);
   });
 
@@ -312,7 +316,7 @@ describe("pointing at the taskbar, through the planner", () => {
       chooser: FakeChooser.picking("Clock"),
     });
     expect(outcome.status).toBe("ok");
-    expect(outcome.result).toBe('Pointing at "Clock 6:15 PM 12/6/2026" — right end of the taskbar.');
+    expect(outcome.result).toBe('Pointing at "Clock" — right end of the taskbar.');
     expect(screen.pointed).toHaveLength(1);
   });
 
@@ -334,9 +338,9 @@ describe("an unreadable window in front (her desktop case)", () => {
   it("points at the taskbar instead of refusing", async () => {
     const { outcome, screen, chooser } = await run({ ...bare, taskbar: [TASKBAR], chooser: FakeChooser.picking("Volume") });
     expect(outcome.status).toBe("ok");
-    expect(outcome.result).toBe(`Pointing at "${VOLUME}" — right end of the taskbar.`);
+    expect(outcome.result).toBe(`Pointing at "${VOLUME_SAID}" — right end of the taskbar.`);
     expect(outcome.result).not.toContain(CANNOT_POINT_HERE);
-    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME }]);
+    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID }]);
     // The taskbar alone, numbered from 1, under a title that claims nothing about the window.
     expect(chooser.asked[0]!.candidates).toHaveLength(19);
     expect(chooser.asked[0]!.candidates[0]!.number).toBe(1);
@@ -364,5 +368,49 @@ describe("an unreadable window in front (her desktop case)", () => {
     expect(outcome.status).toBe("refused");
     expect(outcome.result).toContain("can't read the controls");
     expect(chooser.asked).toHaveLength(0);
+  });
+});
+
+// TOO LONG TO HEAR (live finding 1.1). The sentence and the marker's label read the whole UI
+// Automation name: "Pointing at "Volume Speakers (Realtek(R) Audio): 88%"". Taskbar names carry a
+// live value after the label (a level, a time, a count of windows), and that value is what makes
+// them long. Every name below is one her taskbar reported (tests/fixtures/uia/taskbar.json), after
+// cleanName, as the candidate holds it, unless marked. The chooser still sees the full names:
+// only what is said and drawn is shortened.
+describe("the name said and drawn for a taskbar button (finding 1.1)", () => {
+  it.each([
+    ["Volume Speakers (Realtek(R) Audio): 88%", "Volume Speakers"],
+    ["Clock 6:15 PM 12/6/2026", "Clock"],
+    ["Network 304,305,306,307 Internet access", "Network"],
+    ["Power Battery status: fully charged 100%", "Power Battery status"],
+    ["Widgets 31°C Sunny", "Widgets"],
+    ["Tray Input Indicator English (United States) US To switch input methods, press Windows key + space.", "Tray Input Indicator English"],
+  ])("a status button loses its value: %s", (name, said) => {
+    expect(taskbarShortName(name)).toBe(said);
+  });
+
+  it.each([
+    ["Brave - 1 running window", "Brave"],
+    ["WhatsApp - 1 running window", "WhatsApp"],
+    ["File Explorer - 1 running window pinned", "File Explorer"],
+    ["Chromium pinned", "Chromium"],
+    // Not on her taskbar: the plural, and an app whose own name has a digit and a bracket, which
+    // the status rule would cut to "Microsoft".
+    ["Visual Studio Code - 2 running windows", "Visual Studio Code"],
+    ["Microsoft 365 (Office) - 1 running window pinned", "Microsoft 365 (Office)"],
+  ])("an app button keeps its app's name whole: %s", (name, said) => {
+    expect(taskbarShortName(name)).toBe(said);
+  });
+
+  it.each(["Start", "Search", "Task View", "Show Hidden Icons", "Show Desktop"])(
+    "a plain name is unchanged: %s",
+    (name) => {
+      expect(taskbarShortName(name)).toBe(name);
+    },
+  );
+
+  it("a name that is all value is kept whole rather than emptied", () => {
+    expect(taskbarShortName("53")).toBe("53");
+    expect(taskbarShortName("7-Zip")).toBe("7-Zip");
   });
 });

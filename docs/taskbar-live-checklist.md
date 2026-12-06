@@ -1,6 +1,7 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-06, by Sejal: 2 of 10 ticked (0.1 after a fix, 1.1).** A ticked box means **a person at the keyboard watched it happen in the
+> **PARTLY RUN, 2026-12-06, by Sejal: 2 of 11 ticked (0.1 after a fix, 1.1). 1.1's two
+> findings are fixed; R.1 re-watches them.** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
 >
@@ -53,6 +54,20 @@ after pulling: the main process is built once at startup.
       **Expect:** the marker on that app's button, "middle of the taskbar" on Windows 11.
 - [ ] **1.4** Ask **"where's the start button?"**
       **Expect:** the marker on Start.
+- [ ] **R.1** *(Re-watch of 1.1's two findings, fixed 2026-12-06.)* In Notepad, ask **"where's
+      the file menu?"**, wait for the marker, then ask **"where's the volume?"**
+      **Expect:**
+      - nothing on File at any moment of the second ask: the marker appears only on the volume
+        icon;
+      - the narration says only "Checking the controls on screen…", with no description of what
+        it is looking for;
+      - the answer ends "Pointing at "Volume Speakers" — right end of the taskbar.", without
+        "(Realtek(R) Audio): 88%", and the marker's label says "Volume Speakers".
+
+      What could be wrong: a flash the recon's sampling (one read every ~33 ms) was too coarse to
+      see; the marker appearing later than before (a new window per answer measured about 35 ms
+      slower to load). *(Script-verified only: `scripts/overlay-flash-recon.cjs --mode=fresh`, 0
+      of 8 rounds showed the previous square.)*
 
 ## 2. The desktop (the M37 finding)
 
@@ -106,15 +121,34 @@ after pulling: the main process is built once at startup.
     answer ends "I can't point inside this window yet", a claim about the window when the truth
     was "it took too long". Queued.
 
-- **Seen in 1.1 (2026-12-06), queued, not fixed:**
+- **Seen in 1.1 (2026-12-06), both fixed the same day; re-watch is R.1:**
   1. **The previous marker flashed first.** "Before pointing to volume, the pointer appeared in
-     File menu for a milli sec." Likely cause (not yet reproduced): the overlay window keeps its
-     last painted frame while hidden; `PointerOverlay.point()` loads the new page and then shows
-     the window, which can display the old frame (0.1's File marker) before the new one paints.
-     M16.11's stale-marker class, for a frame instead of a whole answer.
+     File menu for a milli sec."
+     - **Reproduced** by `scripts/overlay-flash-recon.cjs`, which reads pixels from the composed
+       desktop: 8 rounds of 8 showed the previous answer on screen for 30-90 ms after the show;
+       the new one arrived at about 200 ms.
+     - **Cause:** the marker was one window for the life of the app. `clear()` hid it; `point()`
+       loaded the next page into it while hidden, where Chromium paints nothing, then showed it.
+       A hidden window keeps its last picture, so the show put 0.1's File marker on screen until
+       the new page's first frame arrived. M16.11's stale-marker class, a third time.
+     - **Tried and measured:**
+       - shown at opacity 0 and made opaque two animation frames later: still 7 of 8. The frames
+         ran at about 30 ms, the new picture reached the screen at about 200 ms;
+       - the page blanked and painted before hiding: 0 of 8, but it rests on a frame being
+         painted in time.
+     - **Fix:** a new window for every answer (`src/main/screen/markerLifecycle.ts`): `point()`
+       opens one that has never painted anything, and `clear()` destroys it. 0 of 8 in the recon,
+       about 35 ms slower to load (195 ms against 160). `tests/markerLifecycle.test.ts` (10), with
+       a fake window that keeps its picture the way the recon measured.
   2. **The answer is too long.** "Checking the controls line whole sentence and then actual long
      ans". Three parts stack up:
      - the narration repeats the planner's `target` ("…the system volume control icon or slider
        in the system tray or control area, often near the clock"): M37's queued finding 2;
      - the chooser's SAY;
      - the pointing sentence with the full UIA name ("Volume Speakers (Realtek(R) Audio): 88%").
+
+     **Fix:** the narration is "Checking the controls on screen…" with no target (M37 finding 2
+     with it), and a taskbar button is said and labelled without its live value
+     (`taskbarShortName`: "Volume Speakers", "Clock", "Brave"). The chooser still sees the full
+     names, so the 27-of-27 eval's input is unchanged. The chooser's SAY is kept: it is the part
+     written after the controls were read, and it is capped at 300 characters.

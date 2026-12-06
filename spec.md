@@ -3119,7 +3119,8 @@ One tool, `pointAt`, in the same registry as everything else. The LLM proposes i
 ```
 "where's the send button?"
   -> planner picks pointAt { target: "the send button" }
-  -> narrate: "Checking the controls on screen for the send button…"   (caution tier, said first)
+  -> narrate: "Checking the controls on screen…"   (caution tier, said first; no target since
+                                                     taskbar finding 1.1)
   -> readSettledWindow()     probe -> wait -> enumerate, until the control list stops moving
                              (native: 0 delay. Chromium: one 350ms settle, on class alone)
   -> buildCandidates()       filter + dedup + number, PURE — no model has run yet
@@ -3190,8 +3191,9 @@ control names have already gone to a model by the time that runs, and the tier h
 the worse half. Not `dangerous`: nothing reaches another person, nothing is written anywhere, and
 a confirm dialog in front of every "where's the send button?" would make the capability unusable
 for the one thing it is for. So it narrates — and the narration says the true, smaller thing now:
-"Checking the controls on screen for X…", never "looking at your screen", because nothing is
-photographed.
+"Checking the controls on screen…", never "looking at your screen", because nothing is
+photographed. Since taskbar finding 1.1 it no longer ends "…for X": X was the planner's guess,
+written before any control was read, and it was spoken before every answer (M37 finding 2).
 
 **`resolvesReferences: false`.** Unchanged from M15. `target` is a literal description of
 something visible, not a reference to look up; letting memory near it would rewrite "my inbox"
@@ -8063,7 +8065,8 @@ Post-v0:
       1. Windows 11 Notepad pointing still lands on "View" and says the font is there. It is the
          M36 live miss again; the chooser eval's case did not hold live.
       2. `pointAt`'s narration speaks a target the model guessed before the window was read
-         ("the Font or Format menu in the Notepad ribbon").
+         ("the Font or Format menu in the Notepad ribbon"). *Fixed 2026-12-06 with taskbar
+         finding 1.1: the narration names no target.*
       3. The caption shows the text as prepared for speech ("check:, 15/100" for "check:
          (15/100)").
       4. The taskbar and tray cannot be pointed at.
@@ -8146,9 +8149,44 @@ Post-v0:
       "I can't point inside this window yet" when the truth was "it took too long".
     - `npm test`: 4387 passed, 139 skipped, across 188 files.
   - **1.1 ticked by Sejal (2026-12-06):** the marker on the volume icon, above the taskbar. That
-    is the z-order case the recon could not cover. Two findings queued (checklist Findings): the
-    previous marker flashing for a frame before the new one, and an answer too long to hear
-    (the narration's model-written target, the chooser's SAY, the full UIA name).
+    is the z-order case the recon could not cover. Two findings, both fixed the same day; the
+    re-watch is checklist R.1:
+    - **The previous marker flashed for a moment before the new one.**
+      - **Reproduced:** `scripts/overlay-flash-recon.cjs` reads pixels from the composed desktop.
+        8 of 8 rounds showed the previous answer for 30-90 ms after the show.
+      - **Cause:** the marker was one window, hidden between answers. A hidden window keeps its
+        last picture and Chromium paints nothing while it is hidden, so the show put the old
+        answer up until the new page's first frame (about 200 ms).
+      - **Measured and rejected:** opacity 0 until two animation frames had run, 7 of 8 (the
+        frames ran at about 30 ms, the screen at about 200); blanking the page before hiding,
+        0 of 8 but resting on a frame painting in time.
+      - **Fix:** a new window per answer (`src/main/screen/markerLifecycle.ts`): 0 of 8, about
+        35 ms slower to load.
+    - **The answer was too long to hear.** The narration now names no target ("Checking the
+      controls on screen…"), which also fixes M37's finding 2. A taskbar button is said and
+      labelled without its live value (`taskbarShortName`: "Volume Speakers", not "Volume
+      Speakers (Realtek(R) Audio): 88%"). The chooser's names are unchanged, so the eval's input
+      is too.
+    - **Mutation pass, 11 rules, one at a time with the Edit tool:**
+
+      | Rule broken | Caught by |
+      | --- | --- |
+      | `clear()` keeps the window | 4 lifecycle tests |
+      | `point()` reuses the open window | 3 lifecycle tests |
+      | the load not raced against removal | 2 lifecycle tests (hang to timeout) |
+      | no "removed or replaced" check before showing | 2 lifecycle tests |
+      | a failed load leaves its window | 1 lifecycle test |
+      | `clear()` leaves the dismiss timer | **survived**; a new test (a cleared marker's timer firing while the next one loads) now catches it |
+      | the narration names the target | 2 `pointAt` tests |
+      | the label is the full name | 3 pipeline tests |
+      | no app-button branch | 6 short-name tests |
+      | the value cut ignores digits | 4 tests (3 short-name, 1 pipeline) |
+      | no whole-name fallback | 1 short-name test |
+
+    - **Known gap:** the old lifecycle exactly (hide, reload, show) cannot be written against
+      `MarkerWindow`, which has no hide. That is the point of the fix, but it means the test
+      cannot show the flash itself; the recon and R.1 do.
+    - `npm test`: 4417 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { keepOutOfCaptures } from "../contentProtection.ts";
 import { app, BrowserWindow, screen } from "electron";
 import type { PointerTarget } from "../../core/types.ts";
+import { MarkerLifecycle, type MarkerWindow } from "./markerLifecycle.ts";
 
 // The on-screen marker (M15). A transparent, click-through, always-on-top window covering one
 // display, with a highlight drawn over whatever the vision model identified.
@@ -32,10 +33,16 @@ import type { PointerTarget } from "../../core/types.ts";
 // ten seconds could end before the sentence did.
 const DISMISS_AFTER_MS = 15_000;
 
+// TASKBAR POINTING, LIVE FINDING 1.1: A NEW WINDOW FOR EVERY ANSWER. This used to be one window
+// for the life of the app, hidden between answers, and showing it again put the previous answer's
+// picture on screen for a moment (markerLifecycle.ts has the recon's numbers). Now each point()
+// opens a window that has never painted anything, and clear() destroys it.
 export class PointerOverlay {
-  private window: BrowserWindow | null = null;
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  // Monotonic, so no two navigations ever share a URL. See `load()`.
+  private readonly lifecycle = new MarkerLifecycle(() => this.openWindow(), DISMISS_AFTER_MS);
+  // Where the next window is placed: the display the current answer falls on.
+  private bounds: Electron.Rectangle | null = null;
+  // Monotonic, so no two navigations ever share a URL. See `load()`. With a new window per answer
+  // the same-document case cannot arise any more; the nonce stays, as a second independent reason.
   private nonce = 0;
 
   // THE BRAND ON `ScreenRect` IS COMPILE-TIME ONLY, so it is worth recording exactly where the
@@ -57,11 +64,10 @@ export class PointerOverlay {
     // captured: the rect came back in screen coordinates and a multi-monitor desktop is one
     // continuous space.
     const display = screen.getDisplayMatching(target.rect);
-    const win = this.ensureWindow();
 
-    // Cover the whole display. setBounds every time rather than only at creation, so a marker on
-    // the second monitor after one on the first does not quietly draw off-screen.
-    win.setBounds(display.bounds);
+    // Cover the whole display (the new window is placed there by openWindow), so a marker on the
+    // second monitor after one on the first does not quietly draw off-screen.
+    this.bounds = display.bounds;
 
     // Window-relative coordinates. Done HERE because this is the only side that knows which
     // display the window was placed on — the page itself is handed numbers it can use directly.
@@ -73,31 +79,38 @@ export class PointerOverlay {
     this.nonce += 1;
     const params = overlayParams(target, display.bounds, this.nonce);
 
-    await this.load(win, params);
-    win.showInactive();
-    // Re-asserted after every show: on Windows another app going full-screen can displace a
-    // topmost window, and the marker is most often pointing at exactly such an app.
-    win.setAlwaysOnTop(true, "screen-saver");
-
-    this.arm();
+    await this.lifecycle.point(params);
   }
 
   clear(): void {
-    this.cancelTimer();
-    if (this.window && !this.window.isDestroyed()) this.window.hide();
+    this.lifecycle.clear();
   }
 
   // Called on app shutdown, so the window does not outlive the process the way the PowerShell
   // input host and the Piper process both once did.
   dispose(): void {
-    this.cancelTimer();
-    if (this.window && !this.window.isDestroyed()) this.window.destroy();
-    this.window = null;
+    this.lifecycle.clear();
   }
 
-  private ensureWindow(): BrowserWindow {
-    if (this.window && !this.window.isDestroyed()) return this.window;
+  private openWindow(): MarkerWindow {
+    const win = this.createWindow();
+    if (this.bounds !== null) win.setBounds(this.bounds);
+    return {
+      load: (params) => this.load(win, params),
+      show: () => {
+        if (win.isDestroyed()) return;
+        win.showInactive();
+        // Re-asserted after every show: on Windows another app going full-screen can displace a
+        // topmost window, and the marker is most often pointing at exactly such an app.
+        win.setAlwaysOnTop(true, "screen-saver");
+      },
+      destroy: () => {
+        if (!win.isDestroyed()) win.destroy();
+      },
+    };
+  }
 
+  private createWindow(): BrowserWindow {
     const win = new BrowserWindow({
       show: false,
       frame: false,
@@ -128,7 +141,6 @@ export class PointerOverlay {
     // window switching keeps Alt+Tab looking the way it did before.
     win.setSkipTaskbar(true);
 
-    this.window = win;
     return win;
   }
 
@@ -165,20 +177,6 @@ export class PointerOverlay {
     return win.loadFile(join(__dirname, "../renderer/overlay.html"), { search });
   }
 
-  private arm(): void {
-    this.cancelTimer();
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.clear();
-    }, DISMISS_AFTER_MS);
-  }
-
-  private cancelTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-  }
 }
 
 // Building the overlay's URL parameters, extracted so the property that was violated is

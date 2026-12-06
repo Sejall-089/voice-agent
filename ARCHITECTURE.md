@@ -571,8 +571,9 @@ changed is that a coordinate can no longer come from a guess.
         ▼
    planner picks pointAt { target: "the send button" }
         │
-        ├─ narrate ─────────► "Checking the controls on screen for the send button…"
-        │                      (caution tier — said BEFORE the window is read, not after)
+        ├─ narrate ─────────► "Checking the controls on screen…"
+        │                      (caution tier — said BEFORE the window is read, not after;
+        │                       names no target, which is only the planner's guess)
         ▼
    readSettledWindow()       probe → wait → enumerate, until the control list stops
         │                    moving (native: instant · Chromium: one 350ms settle)

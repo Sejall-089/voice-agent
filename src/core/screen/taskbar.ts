@@ -107,3 +107,23 @@ function onDisplay(rect: NativeRect, display: DisplayBounds): boolean {
 function sameRect(a: NativeRect, b: NativeRect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
+
+// The name SAID and DRAWN for a taskbar button (live finding 1.1). The chooser sees the whole UI
+// Automation name; the sentence and the marker's label used to read it too, and taskbar names
+// carry a live value after the label: "Volume Speakers (Realtek(R) Audio): 88%", "Clock 6:15 PM
+// 12/6/2026", "Brave - 1 running window". Spoken, that is most of the answer. Both shapes come
+// from her taskbar as read (tests/fixtures/uia/taskbar.json):
+//   - an app button: the app's name, then " - N running window(s)" and/or " pinned". Only those
+//     suffixes go; the app's own name is kept whole, digits and brackets included;
+//   - anything else: the label, cut where its value starts (the first digit, "(" or ":").
+// The words that remain are all Windows' own, never a model's, and a name that is all value is
+// kept whole rather than emptied.
+export function taskbarShortName(name: string): string {
+  const app = name.replace(APP_SUFFIX, "");
+  if (app !== name && app.length > 0) return app;
+  const label = name.split(VALUE_STARTS)[0]!.trim();
+  return label.length > 0 ? label : name;
+}
+
+const APP_SUFFIX = /(?: - \d+ running windows?)?(?: pinned)?$/;
+const VALUE_STARTS = /[\d(:]/;

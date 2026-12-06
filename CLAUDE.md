@@ -12,8 +12,8 @@ truth for scope, stack, and decisions.
   named gaps (`docs/M36-live-checklist.md`: 7 of 13 ticked, six run by script only): the first
   slice of the HeyClicky direction. **M37, realtime voice and captions, closed 2026-12-06**
   (`docs/M37-live-checklist.md`: 11 of 11 ticked): OpenAI Realtime hears and plans in text, Piper
-  speaks sentence by sentence, the bar captions it. Its four findings are queued (spec.md §9 M37
-  close-out). **Pointing at the taskbar is built (2026-12-06) and waits for Sejal's live pass**
+  speaks sentence by sentence, the bar captions it. Of its four findings, 4 became taskbar
+  pointing and 2 was fixed with it; 1 and 3 are queued (spec.md §9 M37 close-out). **Pointing at the taskbar is built (2026-12-06) and waits for Sejal's live pass**
   (`docs/taskbar-live-checklist.md`): it reverses M16's "foreground window only" line for the
   taskbar alone. Then M38 (a top-centre island, chat history). M34's seven open
   findings stay queued behind that: memory
@@ -362,6 +362,17 @@ patterns behind them — each cost a real debugging session.
   question, answer it in one to three sentences" fixed H1, and turned "where do I change the
   font?" into words (0 of 3, from 3 of 3): "where" is a question too. Only the control cases in
   the same run showed it. It is M28's lesson again, on a new model.
+
+### Taskbar pointing
+
+- **A page's frame is not the screen's frame — check a fix for what appears on screen ON the
+  screen (finding 1.1).** The marker showed the previous answer for 30-90 ms after each show: a
+  hidden window keeps its last picture, and Chromium paints nothing while hidden. The obvious fix
+  (show at opacity 0, wait two animation frames, then reveal) still flashed 7 times in 8, because
+  the frames ran at about 30 ms and the new picture reached the screen at about 200. Only a recon
+  reading pixels from the composed desktop (`scripts/overlay-flash-recon.cjs`) could tell. Prefer
+  the fix that holds by construction (a new window has no old picture) over one that holds by
+  timing, on a PC that has been loaded enough to take 9 s over one line of speech.
 
 ## Scope added mid-milestone
 

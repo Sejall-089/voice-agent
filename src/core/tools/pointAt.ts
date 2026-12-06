@@ -1,7 +1,7 @@
 import { toScreenRect } from "../screen/geometry.ts";
 import { readSettledWindow } from "../screen/pointing.ts";
 import { resolveChoice } from "../screen/resolve.ts";
-import { sameButtonStill, taskbarCandidates } from "../screen/taskbar.ts";
+import { sameButtonStill, taskbarCandidates, taskbarShortName } from "../screen/taskbar.ts";
 import { ElementNotFoundError, type PointingRefusal } from "../errors.ts";
 import type { Candidate, DisplayBounds, Tool, ToolDeps, ToolInput, WindowElements } from "../types.ts";
 
@@ -83,10 +83,12 @@ export const pointAtTool: Tool = {
   // that would now be false in a specific and important way: nothing is photographed. What
   // happens is that the controls of one window are read and their NAMES are sent. The narration
   // says the true thing. SAFE — it reads nothing and enumerates nothing.
-  narrate: (args: ToolInput): string => {
-    const target = asTarget(args);
-    return `Checking the controls on screen for ${target}…`;
-  },
+  //
+  // IT NO LONGER NAMES THE TARGET (M37 finding 2, taskbar finding 1.1). `target` is the planner's
+  // guess, written before any control was read, and it was spoken before every answer: "the Font
+  // or Format menu in the Notepad ribbon or toolbar" (Notepad has no Format menu), and in 1.1 a
+  // whole clause about where volume controls usually are. The answer names what was found.
+  narrate: (): string => "Checking the controls on screen…",
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const target = asTarget(input);
     // M36. What the planner wrote to tell the user, from the screenshot. Null when absent.
@@ -164,8 +166,12 @@ export const pointAtTool: Tool = {
           "The taskbar changed while I was looking — ask me again and I'll read it fresh.",
         );
       }
-      await deps.screen.point({ rect: toScreenRect(chosen.rect, bar.display), label: chosen.name });
-      const pointing = `Pointing at "${chosen.name}" — ${chosen.position} of the taskbar.`;
+      // Said and drawn without the button's live value (finding 1.1): "Volume Speakers", not
+      // "Volume Speakers (Realtek(R) Audio): 88%". One name for both, so the label and the
+      // sentence still agree with each other.
+      const name = taskbarShortName(chosen.name);
+      await deps.screen.point({ rect: toScreenRect(chosen.rect, bar.display), label: name });
+      const pointing = `Pointing at "${name}" — ${chosen.position} of the taskbar.`;
       return explained === null ? pointing : `${explained} ${pointing}`;
     }
     // Only a window's controls are left, and those exist only when the window was read.

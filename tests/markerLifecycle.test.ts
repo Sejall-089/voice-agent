@@ -1,0 +1,194 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MarkerLifecycle, type MarkerWindow } from "../src/main/screen/markerLifecycle.ts";
+
+// THE PREVIOUS MARKER FLASHED BEFORE THE NEW ONE (taskbar pointing, live finding 1.1).
+//
+// Sejal: "before pointing to volume, the pointer appeared in File menu for a milli sec". The File
+// marker was 0.1's answer. scripts/overlay-flash-recon.cjs read the screen itself and reproduced
+// it 8 rounds of 8: a hidden window keeps the last picture it painted, the next page is loaded
+// while it is hidden (where nothing paints), and showing it puts the OLD picture on screen for
+// 30-90 ms until the new page's first frame arrives (about 200 ms).
+//
+// THE FAKE WINDOW BELOW DOES WHAT THE RECON MEASURED, written from the measurement and not from
+// the code under test:
+//   - a window paints only while it is shown;
+//   - hiding keeps the picture; showing puts that picture on screen at once, and the loaded page
+//     replaces it a little later;
+//   - a destroyed window shows nothing, and a load that is still going when it is destroyed may
+//     never settle (Electron does not promise it does).
+// Loads take time (CLAUDE.md, M16.9: a fake synchronous where the real thing is async cannot test
+// ordering).
+
+class FakeWindow implements MarkerWindow {
+  shown = false;
+  destroyed = false;
+  painted: string | null = null;
+  loaded: string | null = null;
+  // The picture on screen at the moment of each show: what the user saw first.
+  readonly firstSeen: (string | null)[] = [];
+  private pendingLoad: (() => void) | null = null;
+
+  constructor(private readonly loadMs: number) {}
+
+  load(params: URLSearchParams): Promise<void> {
+    return new Promise((resolve) => {
+      const finish = (): void => {
+        this.pendingLoad = null;
+        if (this.destroyed) return; // never settles: the worst Electron may do
+        this.loaded = params.get("label");
+        if (this.shown) this.painted = this.loaded;
+        resolve();
+      };
+      this.pendingLoad = finish;
+      setTimeout(finish, this.loadMs);
+    });
+  }
+
+  show(): void {
+    if (this.destroyed) throw new Error("Object has been destroyed");
+    this.shown = true;
+    this.firstSeen.push(this.painted);
+    // The loaded page's first frame arrives later than the show.
+    setTimeout(() => {
+      if (this.shown && !this.destroyed) this.painted = this.loaded;
+    }, 50);
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.shown = false;
+    this.painted = null;
+  }
+
+  get loading(): boolean {
+    return this.pendingLoad !== null;
+  }
+}
+
+const params = (label: string): URLSearchParams => new URLSearchParams({ label });
+
+describe("the pointing marker's window (taskbar finding 1.1)", () => {
+  let windows: FakeWindow[];
+  let lifecycle: MarkerLifecycle;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    windows = [];
+    lifecycle = new MarkerLifecycle(() => {
+      const win = new FakeWindow(20);
+      windows.push(win);
+      return win;
+    }, 15_000);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function point(label: string): Promise<void> {
+    const done = lifecycle.point(params(label));
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+  }
+
+  it("never shows a previous answer's picture: each answer is shown in a window that has painted nothing", async () => {
+    await point("File");
+    lifecycle.clear();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await point("Volume");
+
+    const seenFirst = windows.flatMap((w) => w.firstSeen);
+    expect(seenFirst).toHaveLength(2);
+    // Under the old lifecycle (hide, reload, show) the second entry is "File": the recon's flash.
+    expect(seenFirst).toEqual([null, null]);
+  });
+
+  it("the same holds when a new answer arrives while the last one is still on screen", async () => {
+    await point("File");
+    await point("Volume");
+    expect(windows.flatMap((w) => w.firstSeen)).toEqual([null, null]);
+    expect(windows[0]!.destroyed).toBe(true);
+    expect(windows[1]!.shown).toBe(true);
+  });
+
+  it("the new answer is what ends up on screen", async () => {
+    await point("File");
+    lifecycle.clear();
+    await point("Volume");
+    const last = windows.at(-1)!;
+    expect(last.shown).toBe(true);
+    expect(last.painted).toBe("Volume");
+  });
+
+  it("clearing removes the window, so no picture of it survives", async () => {
+    await point("File");
+    lifecycle.clear();
+    expect(windows[0]!.destroyed).toBe(true);
+    expect(windows[0]!.painted).toBeNull();
+  });
+
+  it("a marker cleared while its page is still loading is never shown, and point() still returns", async () => {
+    const done = lifecycle.point(params("File"));
+    await vi.advanceTimersByTimeAsync(5);
+    expect(windows[0]!.loading).toBe(true);
+    lifecycle.clear();
+    await vi.advanceTimersByTimeAsync(100);
+    // The fake's load never settles once destroyed; point() must not wait on it.
+    await expect(done).resolves.toBeUndefined();
+    expect(windows[0]!.firstSeen).toEqual([]);
+  });
+
+  it("a second answer arriving mid-load replaces the first, which is never shown", async () => {
+    const first = lifecycle.point(params("File"));
+    await vi.advanceTimersByTimeAsync(5);
+    const second = lifecycle.point(params("Volume"));
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(first).resolves.toBeUndefined();
+    await second;
+    expect(windows[0]!.firstSeen).toEqual([]);
+    expect(windows[1]!.firstSeen).toEqual([null]);
+    expect(windows[1]!.painted).toBe("Volume");
+  });
+
+  it("disappears on its own after the dismiss time", async () => {
+    await point("File");
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(windows[0]!.destroyed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(windows[0]!.destroyed).toBe(true);
+  });
+
+  it("an earlier answer's dismiss timer does not take down a later answer early", async () => {
+    await point("File");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await point("Volume");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(windows[1]!.destroyed).toBe(false);
+  });
+
+  // Found by the mutation pass: with clear() not cancelling the timer, the test above still
+  // passed, because the next marker's own timer replaces it once that marker is SHOWN. The gap is
+  // while it LOADS: a cleared marker's timer firing then took the new one down before it appeared.
+  it("a cleared marker's dismiss timer cannot take down the next one while it loads", async () => {
+    await point("File");
+    await vi.advanceTimersByTimeAsync(10_000);
+    lifecycle.clear();
+    // File was shown at 20 ms (its load), so its 15 s would be up at 15,020. The next answer
+    // starts loading at 15,010, and its 20 ms load spans that moment.
+    await vi.advanceTimersByTimeAsync(4_910);
+    await point("Volume");
+    expect(windows[1]!.destroyed).toBe(false);
+    expect(windows[1]!.firstSeen).toEqual([null]);
+  });
+
+  it("a load that fails on its own is reported, and its window is not left behind", async () => {
+    const failing = new MarkerLifecycle(() => {
+      const win = new FakeWindow(20);
+      win.load = () => Promise.reject(new Error("ERR_FILE_NOT_FOUND"));
+      windows.push(win);
+      return win;
+    }, 15_000);
+    await expect(failing.point(params("File"))).rejects.toThrow("ERR_FILE_NOT_FOUND");
+    expect(windows[0]!.destroyed).toBe(true);
+  });
+});

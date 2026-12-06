@@ -157,7 +157,8 @@ For each spoken check, note three lines in the terminal:
      said "Checking the controls on screen for the Font or Format menu in the Notepad ribbon or
      toolbar…". The target was written by the model from the screenshot, and Windows 11 Notepad
      has no Format menu. This is M36's lesson about words written before the window is read,
-     arriving through `narrate`.
+     arriving through `narrate`. *Fixed 2026-12-06 with taskbar finding 1.1: the narration is
+     "Checking the controls on screen…" (`docs/taskbar-live-checklist.md` R.1 re-watches it).*
   3. **The caption shows the text as prepared for the voice, not as written.** H7's caption read
      "Simple math check:, 15/100 × 240 = 36." The result read "Simple math check: (15/100) × 240
      = 36.": the brackets were replaced for speech, leaving ":,".

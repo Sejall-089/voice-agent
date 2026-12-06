@@ -46,6 +46,8 @@ interface Wiring {
   // M36.
   say?: string;
   screen?: Screenshot;
+  // What the planner passes as `target` (default TARGET).
+  target?: string;
 }
 
 function setup(wiring: Wiring = {}) {
@@ -63,7 +65,10 @@ function setup(wiring: Wiring = {}) {
   const llm = new FakeLLM({
     kind: "tool",
     name: "pointAt",
-    input: wiring.say === undefined ? { target: TARGET } : { target: TARGET, say: wiring.say },
+    input: {
+      target: wiring.target ?? TARGET,
+      ...(wiring.say === undefined ? {} : { say: wiring.say }),
+    },
   });
 
   // Twelve `undefined`s to reach the M16 surfaces. The comment this replaces called six of
@@ -174,9 +179,20 @@ describe("what reaches the chooser", () => {
     const { shell } = await run({ chooser: FakeChooser.picking("File") });
     // M16 takes no screenshot at all, so "Looking at your screen…" would now be a false
     // statement about what the app just did.
-    expect(shell.actions).toEqual([
-      { kind: "notify", payload: `Checking the controls on screen for ${TARGET}…` },
-    ]);
+    expect(shell.actions).toEqual([{ kind: "notify", payload: "Checking the controls on screen…" }]);
+  });
+
+  // M37 finding 2 and taskbar finding 1.1. The narration used to end "…for <target>", and
+  // `target` is the planner's guess, written before any control was read: live it was "the Font
+  // or Format menu in the Notepad ribbon or toolbar" (Notepad has no Format menu) and, in 1.1, a
+  // whole clause about where volume controls usually are. It was spoken before the answer, every
+  // time. M36's lesson: words are written by the step that has seen what they describe.
+  it("the narration does not speak the planner's guess at the target", async () => {
+    const guess = "the Font or Format menu in the Notepad ribbon or toolbar";
+    const { shell } = await run({ chooser: FakeChooser.picking("File"), target: guess });
+    const said = shell.actions.filter((a) => a.kind === "notify").map((a) => String(a.payload));
+    expect(said).toEqual(["Checking the controls on screen…"]);
+    expect(said.join(" ")).not.toContain("Format");
   });
 });
 
