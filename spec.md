@@ -8215,6 +8215,10 @@ Post-v0:
       four mutations (the chooser dropping the user's words, logging a failure's message,
       rethrowing a new error, logging the window title) each fail 1-2 of them.
     - `npm test`: 4428 passed, 139 skipped, across 190 files.
+    - **Repeated with the timings (Sejal, 2026-12-06): 8.6 s, not reproduced.** Window read about
+      1.7 s (enumerate 989 ms, 197 elements), taskbar 152 ms, chooser 4461 ms (123 candidates),
+      re-read 166 ms. Most likely cause of the 41 s, unconfirmed: the network, since Realtime
+      failed to connect in the same minute and the chooser is a model call.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the

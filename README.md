@@ -1320,8 +1320,9 @@ clicked. The taskbar's button names now go to the model with the window's.
   window the size of the display turns on Windows' Do Not Disturb, whose bell shifts the tray
   icons left after they were read (finding R.1). Fixed: the marker window is now one DIP
   shorter than the display, and re-watched: the box is on the speaker.
-- **1.2 passed, slowly (41 s).** Every pointing stage now logs its own time
-  (`[pointing] enumerate 18400 ms (380 elements)`), durations and counts only, to find which. 1.1's two other findings are
+- **1.2 passed, once slowly (41 s).** Every pointing stage now logs its own time
+  (`[pointing] enumerate 989 ms (197 elements)`), durations and counts only. Repeated, it took
+  8.6 s, the chooser's model call 4.5 s of it; the 41 s did not come back. 1.1's two other findings are
   fixed and were seen working in R.1. The previous marker no longer flashes before the new one:
   each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" without the model's
   guess at the target, and "Volume Speakers" without "(Realtek(R) Audio): 88%".

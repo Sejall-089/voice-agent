@@ -205,4 +205,13 @@ after pulling: the main process is built once at startup.
     Durations and counts only; a failure is logged by its code, never its message. Each enumerate
     is allowed 20 s (`ENUM_TIMEOUT_MS`), so two slow ones would explain the time without any
     "took over" line: a hypothesis for the timings to settle.
-  - **Next:** repeat 1.2 with the same window in front and read the `[pointing]` lines.
+  - **Repeated by Sejal with the timings in (2026-12-06): 8.6 s, not reproduced.** heard 1.3 s,
+    plan 1.8 s; window read about 1.7 s (probe 173 ms, a 350 ms settle, probe 149 ms, enumerate
+    989 ms for 197 elements); taskbar read 152 ms; **chooser 4461 ms (123 candidates)**, the
+    largest stage; taskbar re-read 166 ms. The 20 s enumerate hypothesis was wrong for this
+    window.
+  - **Most likely cause of the 41 s, unconfirmed:** the network at that moment. In the same
+    minute Realtime could not connect ("not connected (timeout)"), and the chooser is a model
+    call over the same connection. If it happens again, the `[pointing]` lines name the stage.
+  - **Left open:** the chooser is about half of a normal pointing answer (4.5 s with 123
+    candidates). Not a bug; a possible speed-up later.
