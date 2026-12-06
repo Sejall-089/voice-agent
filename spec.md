@@ -8238,7 +8238,9 @@ Post-v0:
       **The empty read, fixed properly 2026-12-07 (re-watch R.3 open):** measured again, the
       empty stretch lasted 241.7 s and is not a timed wait, but the taskbar's content window
       (DesktopWindowContentBridge) read every button at the same rects throughout. The host's
-      new TRAYKID reads it; `readTaskbarThrough` (WindowsElements.ts) uses it only when TRAY reads
+      new TRAYKID reads it, walking every window nested in the taskbar and taking the one with the
+      most controls (a first version asked FindWindowEx for one child by class and read 0 in R.3's
+      second try while the watcher's walk read 29); `readTaskbarThrough` (WindowsElements.ts) uses it only when TRAY reads
       empty and the content window does not. The "couldn't read the taskbar" path stays behind
       it, its sentence now "Windows sometimes hides its buttons after Start or Search opens. Ask
       me again in a little while." `npm test`: 4448 passed, 139 skipped, across 190 files.

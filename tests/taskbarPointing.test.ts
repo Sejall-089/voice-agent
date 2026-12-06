@@ -268,7 +268,7 @@ describe("reading an empty taskbar through its content window", () => {
     const { ask, asked } = host({ TRAY: `TRAY ${payload([BRAVE])}` });
     const read = await readTaskbarThrough(ask);
     expect(read.taskbar?.elements).toHaveLength(1);
-    expect(read.throughContent).toBe(false);
+    expect(read.fallback).toBe("not needed");
     expect(asked).toEqual(["TRAY"]);
   });
 
@@ -276,7 +276,7 @@ describe("reading an empty taskbar through its content window", () => {
     const { ask, asked } = host({ TRAY: `TRAY ${payload([])}`, TRAYKID: `TRAY ${payload([BRAVE])}` });
     const read = await readTaskbarThrough(ask);
     expect(asked).toEqual(["TRAY", "TRAYKID"]);
-    expect(read.throughContent).toBe(true);
+    expect(read.fallback).toBe("used");
     expect(read.taskbar?.elements.map((e) => e.automationId)).toEqual(["Appid: Brave"]);
     // The taskbar's own rect, so positions and the display are worked out as before.
     expect(read.taskbar?.windowRect).toEqual({ x: 0, y: 1008, width: 1920, height: 72 });
@@ -287,15 +287,21 @@ describe("reading an empty taskbar through its content window", () => {
     const read = await readTaskbarThrough(ask);
     expect(read.taskbar).not.toBeNull();
     expect(read.taskbar?.elements).toEqual([]);
-    expect(read.throughContent).toBe(false);
+    expect(read.fallback).toBe("empty");
   });
 
   it("a content window that is missing, errs or fails never breaks the read", async () => {
-    for (const second of ["TRAY none", "ERR uia-failed", new Error("host timed out")]) {
+    // And each says which way it went (R.3's first try ended "0 controls" with no way to tell).
+    const cases: [string | Error, string][] = [
+      ["TRAY none", "none"],
+      ["ERR uia-failed", "failed"],
+      [new Error("host timed out"), "failed"],
+    ];
+    for (const [second, fallback] of cases) {
       const { ask } = host({ TRAY: `TRAY ${payload([])}`, TRAYKID: second });
       const read = await readTaskbarThrough(ask);
       expect(read.taskbar?.elements).toEqual([]);
-      expect(read.throughContent).toBe(false);
+      expect(read.fallback).toBe(fallback);
     }
   });
 

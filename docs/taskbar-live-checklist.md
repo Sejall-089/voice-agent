@@ -126,7 +126,16 @@ after pulling: the main process is built once at startup.
 - [ ] **R.3** *(Re-watch of the empty-taskbar fallback, fixed 2026-12-07. Tried by Sejal,
       2026-12-07, and NOT exercised: the marker landed on Brave, but the taskbar read normally
       (`taskbar: 33 controls`, no "(through its content window)"), so the fallback never ran.
-      Open until a run shows the fallback line. Restart `npm run dev` first.)* With Claude in front, open the Start menu, close it, and
+      Open until a run shows the fallback line. **Tried again, 2026-12-07, and FAILED:**
+      "I tried 3 times R3, it didn't pointed on brave this time". The taskbar read empty (0
+      controls) four times and the fallback ran (8-17 ms reads instead of 4) but found nothing,
+      so each ask got the "couldn't read the taskbar" refusal. `scripts/taskbar-watch.ps1`, at
+      the same moments, read 29 controls through the taskbar's nested windows at every sample
+      (empty for 65.4 s). The fallback asked FindWindowEx for one direct child by class; the
+      watcher walks every nested window. **Fixed the same day:** the host now walks every nested
+      window as the watcher does and takes the one with the most controls, and the log says which
+      way the fallback went (`its nested windows: none / empty / failed`). Restart `npm run dev`
+      first.)* With Claude in front, open the Start menu, close it, and
       ask **"where is Brave on the taskbar?"** straight away.
       **Expect:** the marker on Brave, box on the Brave icon. The terminal shows
       `[pointing] taskbar: 29 controls (through its content window)`. No "couldn't read the
@@ -314,7 +323,9 @@ after pulling: the main process is built once at startup.
     not a timed wait. **While empty, its content window (DesktopWindowContentBridge) read 29
     controls every time**: every button, at the same rects as the full read, which adds only
     four unnamed panes that are never candidates.
-    **Fixed 2026-12-07 (re-watch R.3):** the host has a TRAYKID command reading that window,
+    **Fixed 2026-12-07 (re-watch R.3):** the host has a TRAYKID command reading that window
+    (first by class with FindWindowEx, which read 0 in R.3's second try; now by walking every
+    window nested in the taskbar, as the watcher does, taking the one with the most controls),
     reporting the taskbar's own rect; `readTaskbarThrough` (WindowsElements.ts) asks for it only
     when TRAY reads empty, and uses it only when it has elements. A missing, failed or empty
     second read leaves the empty read, and pointAt's "couldn't read the taskbar" path is
