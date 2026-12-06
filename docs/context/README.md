@@ -286,7 +286,7 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
 
   `npm test`: 4351 across 185 files, 131 skipped (a scratch node build of SQLite again).
 - **Taskbar pointing (after M37, before M38).** Built 2026-12-06; the live pass is owed.
-  `docs/taskbar-live-checklist.md`: 12 ticked of 14 (R.3, R.4 open). The taskbar reading empty was traced to
+  `docs/taskbar-live-checklist.md`: 13 ticked of 14 (R.3 open: tried, the fallback did not run). The taskbar reading empty was traced to
   Windows (Start or Search empties its tree for 5-13 s, once longer) and fixed and re-watched
   2026-12-07 (R.2). The "changed" refusal (Show Hidden Icons and Show Desktop both keyed
   "show") and the Start menu read as taskbar buttons were fixed 2026-12-07, and an empty

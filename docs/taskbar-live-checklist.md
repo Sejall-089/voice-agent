@@ -1,10 +1,11 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **RUN, 2026-12-06/07, by Sejal: 12 of 14 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
+> **RUN, 2026-12-06/07, by Sejal: 13 of 14 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
 > taskbar reading empty (3.2 runs) was traced to Windows, fixed and re-watched (R.2), then fixed
 > properly 2026-12-07: an empty taskbar is read again through its content window (re-watch R.3
 > open). The "changed" refusal (Show Hidden Icons / Show Desktop) and the Start menu read as
-> taskbar buttons were fixed 2026-12-07 (re-watch R.4 open for the first).**
+> taskbar buttons were fixed 2026-12-07 (R.4 ticked for the first). R.3 was tried and did not
+> exercise the fallback: the taskbar read normally that time.**
 > *(Earlier banner: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).*
 > 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
 > fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
@@ -122,15 +123,20 @@ after pulling: the main process is built once at startup.
       *What could be wrong:* the chooser still picking a Claude control (the "answer NONE" rule is
       in the prompt, not enforced in code), or the empty stretch ending before you ask (repeat
       faster).
-- [ ] **R.3** *(Re-watch of the empty-taskbar fallback, fixed 2026-12-07; not yet watched.
-      Restart `npm run dev` first.)* With Claude in front, open the Start menu, close it, and
+- [ ] **R.3** *(Re-watch of the empty-taskbar fallback, fixed 2026-12-07. Tried by Sejal,
+      2026-12-07, and NOT exercised: the marker landed on Brave, but the taskbar read normally
+      (`taskbar: 33 controls`, no "(through its content window)"), so the fallback never ran.
+      Open until a run shows the fallback line. Restart `npm run dev` first.)* With Claude in front, open the Start menu, close it, and
       ask **"where is Brave on the taskbar?"** straight away.
       **Expect:** the marker on Brave, box on the Brave icon. The terminal shows
       `[pointing] taskbar: 29 controls (through its content window)`. No "couldn't read the
       taskbar" sentence.
       *What could be wrong:* the content window's rects being stale while the taskbar hides
       (the box beside Brave, not on it): zoom the photo.
-- [ ] **R.4** *(Re-watch of the "changed" fix, 2026-12-07; not yet watched.)* From any window,
+- [x] **R.4** *(Re-watch of the "changed" fix, 2026-12-07. Sejal, 2026-12-07, photos and
+      terminal: "Pointing at "Show Desktop" — right end of the taskbar." with the arrow on the
+      far-right strip, and "Pointing at "Show Hidden Icons" — right end of the taskbar." with
+      the box around the "^". Both re-reads 33; no "changed".)* From any window,
       ask **"point at Show Desktop"**, then **"where's the show hidden icons button?"**.
       **Expect:** a marker on each: the thin strip at the far right of the taskbar, then the
       "^" arrow. Never "The taskbar changed while I was looking" with nothing touched.
