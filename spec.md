@@ -8232,7 +8232,9 @@ Post-v0:
       `scripts/taskbar-watch.ps1`, a separate read-only process, saw five such runs, each
       starting as the Start/Search flyout came forward. A covering window was ruled out
       (`scripts/taskbar-empty-recon.cjs`: maximized, full screen, display-sized all read 33-35).
-      Once, with Start open, the read returned 495 controls (the Start menu's): not fixed.
+      Once, with Start open, the read returned 495 controls (the Start menu's): fixed
+      2026-12-07, a taskbar candidate must lie wholly inside the taskbar's rect (the window
+      filter's 24 px slack let the menu's bottom row through).
       **Fixed 2026-12-07 and re-watched (R.2, Sejal, 2026-12-07: 4 refusals with the new
       sentence and no marker, then the marker on Brave; the fourth ask, after a 15 s wait, was
       still empty, so the stretch can run past 13 s: queued):** a taskbar that is there but reads empty is "can't
@@ -8245,7 +8247,12 @@ Post-v0:
       since the stretch lasts 5-13 s. Mutations: 8 broken, 7 caught; the survivor (the real
       chooser dropping the flag) got 2 tests in `tests/modelChooser.test.ts`, which then caught
       it. `npm test`: 4440 passed, 139 skipped, across 190 files.
-    - **One "changed" refusal on the desktop with both reads at 33**: unexplained, a refusal only.
+    - **One "changed" refusal on the desktop with both reads at 33**: cause found and fixed
+      2026-12-07. Tray buttons share the AutomationId "SystemTrayIcon", so the re-check
+      identified them by their name's first word, and "Show Hidden Icons" and "Show Desktop" are
+      both "show": a pick of either was always refused (`scripts/taskbar-diff-recon.ps1`, 39 of 39
+      reads). The identity is now the name's label (`taskbarShortName`). `npm test`: 4443 passed,
+      139 skipped, across 190 files.
     - **Not closed:** whether taskbar pointing closes with these queued is Sejal's call.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
 

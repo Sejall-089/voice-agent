@@ -22,9 +22,15 @@ export function taskbarCandidates(
   display: DisplayBounds,
   firstNumber: number,
 ): Candidate[] {
+  // ...AND WHOLLY INSIDE THE TASKBAR'S OWN RECT (queued finding, fixed 2026-12-07). With the Start
+  // menu open, one read of Shell_TrayWnd returned 495 controls: the menu's entries, on the display
+  // but above the taskbar. The window filter keeps anything within 24 px of the rect, which takes
+  // in the menu's bottom row; a taskbar's buttons are all inside it (tests/fixtures/uia/taskbar.json).
   const visible: WindowElements = {
     ...taskbar,
-    elements: taskbar.elements.filter((element) => onDisplay(element.rect, display)),
+    elements: taskbar.elements.filter(
+      (element) => onDisplay(element.rect, display) && within(element.rect, taskbar.windowRect),
+    ),
   };
   return buildCandidates(visible, firstNumber).map((candidate) => ({
     ...candidate,
@@ -63,8 +69,13 @@ export function taskbarPosition(rect: NativeRect, bar: NativeRect): string {
 // FOUND BY IDENTITY, NOT BY NAME. The recon's names carry live values that change on their own:
 // "Clock 6:15 PM", "Volume Speakers: 88%", "Battery status: 100%". Matching names would refuse
 // the clock whenever a minute ticked. The identity is the AutomationId where it names one button
-// ("StartButton", "Appid: Brave"), and the first word of the name where the id is shared
-// (every tray icon is "SystemTrayIcon": "Clock", "Volume", "Network", "Power").
+// ("StartButton", "Appid: Brave"), and the name's LABEL where the id is shared (every tray icon is
+// "SystemTrayIcon"): the name with its live value cut off, as taskbarShortName cuts it ("Clock",
+// "Volume Speakers", "Power Battery status").
+//
+// NOT THE FIRST WORD (queued finding, fixed 2026-12-07). It was, and "Show Hidden Icons" and
+// "Show Desktop" are both "show": two matches on every re-read, so a pick of either was always
+// refused as "changed" (scripts/taskbar-diff-recon.ps1: 39 reads of 39).
 export function sameButtonStill(
   chosen: Candidate,
   before: WindowElements,
@@ -89,8 +100,7 @@ function identity(element: UiElement, all: readonly UiElement[]): string {
   const id = element.automationId.trim();
   const shared = all.filter((other) => other.automationId.trim() === id).length > 1;
   if (id.length > 0 && !shared) return `id:${id}`;
-  const firstWord = candidateName(element.name).split(" ")[0] ?? "";
-  return `name:${firstWord.toLowerCase()}`;
+  return `name:${taskbarShortName(candidateName(element.name)).toLowerCase()}`;
 }
 
 function onDisplay(rect: NativeRect, display: DisplayBounds): boolean {
@@ -101,6 +111,15 @@ function onDisplay(rect: NativeRect, display: DisplayBounds): boolean {
     rect.y >= display.nativeY &&
     rect.x + rect.width <= display.nativeX + display.nativeWidth &&
     rect.y + rect.height <= display.nativeY + display.nativeHeight
+  );
+}
+
+function within(rect: NativeRect, bar: NativeRect): boolean {
+  return (
+    rect.x >= bar.x &&
+    rect.y >= bar.y &&
+    rect.x + rect.width <= bar.x + bar.width &&
+    rect.y + rect.height <= bar.y + bar.height
   );
 }
 

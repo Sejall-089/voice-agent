@@ -288,12 +288,14 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
 - **Taskbar pointing (after M37, before M38).** Built 2026-12-06; the live pass is owed.
   `docs/taskbar-live-checklist.md`: 12 ticked of 12. The taskbar reading empty was traced to
   Windows (Start or Search empties its tree for 5-13 s, once longer) and fixed and re-watched
-  2026-12-07 (R.2). One unexplained "changed" refusal stays queued. Earlier: (1.2 took 41 s once; with every pointing
+  2026-12-07 (R.2). The "changed" refusal (Show Hidden Icons and Show Desktop both keyed
+  "show") and the Start menu read as taskbar buttons were fixed 2026-12-07. Queued: an empty
+  stretch that outlasted a 15 s wait. Earlier: (1.2 took 41 s once; with every pointing
   stage now timed it took 8.6 s, the chooser 4.5 s of it; the 41 s is unconfirmed, likely the
   network). Pointing reads the Windows taskbar as well as
   the window in front, so "where's the volume?" works from any window or the desktop. Reverses
   M16's "foreground window only" line for the taskbar alone (spec.md §2, §6d, §9).
-  `npm test`: 4440 across 190 files, 139 skipped. Live finding 0.1 (a late reply from the
+  `npm test`: 4443 across 190 files, 139 skipped. Live finding 0.1 (a late reply from the
   window reader handed to the next request, since M16) is fixed and re-watched (0.1 ticked).
   1.1's two findings (the previous marker flashing; an answer too long to hear) are fixed and
   were seen in R.1. R.1 also found the box on the battery: a display-sized marker window turns on

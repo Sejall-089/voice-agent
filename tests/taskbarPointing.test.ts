@@ -78,6 +78,26 @@ describe("the taskbar's candidates", () => {
     expect(taskbarCandidates(hidden, RECON_DISPLAY, 1)).toEqual([]);
   });
 
+  // QUEUED FINDING (fixed 2026-12-07): with the Start menu open, one read of Shell_TrayWnd came
+  // back with 495 controls in 390 ms (scripts/taskbar-watch.ps1): the menu's own entries, on the
+  // display but above the taskbar. Only what lies inside the taskbar's own rect is the taskbar.
+  it("an element outside the taskbar's own rect (the Start menu, open) is not a taskbar button", () => {
+    const withMenu: WindowElements = {
+      ...TASKBAR,
+      elements: [
+        ...TASKBAR.elements,
+        { name: "Settings", controlType: "ListItem", rect: { x: 700, y: 400, width: 120, height: 90 }, enabled: true, offscreen: false, focusable: true, automationId: "" },
+        // The menu's power button, just above the taskbar: inside the window filter's 24 px slack
+        // (core/screen/elements.ts WINDOW_EDGE_SLACK), so that filter alone keeps it.
+        { name: "Power", controlType: "Button", rect: { x: 1150, y: 964, width: 40, height: 40 }, enabled: true, offscreen: false, focusable: true, automationId: "PowerButton" },
+      ] as WindowElements["elements"],
+    };
+    const list = taskbarCandidates(withMenu, RECON_DISPLAY, 1);
+    expect(list.some((c) => c.name === "Settings")).toBe(false);
+    expect(list.some((c) => c.name === "Power")).toBe(false);
+    expect(list).toEqual(bar());
+  });
+
   it("a button partly off the display is left out, its neighbours kept", () => {
     const list = taskbarCandidates(taskbarShifted(10), RECON_DISPLAY, 1);
     // Show Desktop at 1912..1930 now runs past 1920; the clock (1811..1906) still fits.
@@ -122,6 +142,25 @@ describe("is the chosen button still where it was?", () => {
 
   it("no, when the taskbar could not be read again", () => {
     expect(sameButtonStill(volume(), TASKBAR, null)).toBe(false);
+  });
+
+  // QUEUED FINDING, "changed" with both reads at 33 (fixed 2026-12-07). Every tray icon shares the
+  // AutomationId "SystemTrayIcon", so the identity fell back to the name's FIRST WORD, and "Show
+  // Hidden Icons" and "Show Desktop" are both "show": two matches on every re-read, so a pick of
+  // either was ALWAYS refused as "changed". scripts/taskbar-diff-recon.ps1 saw "name:show matches
+  // 2 buttons" on 39 reads of 39. Precondition asserted, so the test cannot pass by accident.
+  it("yes, for Show Hidden Icons and Show Desktop, which share their id AND their first word", () => {
+    const hidden = named(bar(), "Show Hidden");
+    const desktop = named(bar(), "Show Desktop");
+    const tray = TASKBAR.elements.filter((e) => e.automationId === "SystemTrayIcon");
+    expect(tray.filter((e) => e.name.startsWith("Show ")).length).toBe(2);
+    expect(sameButtonStill(hidden, TASKBAR, TASKBAR)).toBe(true);
+    expect(sameButtonStill(desktop, TASKBAR, TASKBAR)).toBe(true);
+  });
+
+  it("and still no for either when the tray shifted", () => {
+    expect(sameButtonStill(named(bar(), "Show Hidden"), TASKBAR, taskbarShifted(-42))).toBe(false);
+    expect(sameButtonStill(named(bar(), "Show Desktop"), TASKBAR, taskbarShifted(-42))).toBe(false);
   });
 });
 

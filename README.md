@@ -1311,7 +1311,7 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 "where's the clock?" draw the marker on the taskbar, from any window or the desktop. Bluetooth
 lives in a popup, so it points at the button that opens it and says what to click next. Nothing is
 clicked. The taskbar's button names now go to the model with the window's.
-- **4440 tests green across 190 files, 139 skipped.** The chooser eval (gpt-5-mini): 27 of 27,
+- **4443 tests green across 190 files, 139 skipped.** The chooser eval (gpt-5-mini): 27 of 27,
   controls included. See `spec.md` §9 (taskbar pointing).
 - **First live check (0.1) failed**: on a heavily loaded PC a slow reply from the window reader
   was handed to the next request, so Notepad's File menu was not pointed at. Fixed (a late reply
@@ -1328,7 +1328,9 @@ clicked. The taskbar's button names now go to the model with the window's.
   cause is Windows: opening Start or Search empties the taskbar's UI Automation tree for about
   5-13 s (`scripts/taskbar-watch.ps1`). Fixed 2026-12-07 and re-watched (R.2): the app now says
   it couldn't read the taskbar just now and to ask again in a moment, and tells the chooser so.
-  Also one unexplained "changed" refusal. 1.1's two other findings are
+  The "changed" refusal had a cause: "Show Hidden Icons" and "Show Desktop" were told apart by
+  their first word ("show"), so pointing at either always refused; fixed 2026-12-07, along with
+  the Start menu's entries being taken for taskbar buttons while it is open. 1.1's two other findings are
   fixed and were seen working in R.1. The previous marker no longer flashes before the new one:
   each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" without the model's
   guess at the target, and "Volume Speakers" without "(Realtek(R) Audio): 88%".

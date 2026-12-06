@@ -277,8 +277,12 @@ after pulling: the main process is built once at startup.
     empty.
   - **Also seen once:** with the Start flyout open, one read of Shell_TrayWnd returned **495**
     controls in 390 ms, so the Start menu's contents can appear under the taskbar for a moment.
-    A pick from those would be refused by the re-read only if the flyout closed in between. Not
-    fixed.
+    A pick from those would be refused by the re-read only if the flyout closed in between.
+    **Fixed 2026-12-07** (`core/screen/taskbar.ts`): a taskbar candidate must lie wholly inside
+    the taskbar's own rect. The window filter alone keeps anything within 24 px of it, which
+    takes in the menu's bottom row. Test: a menu power button 4 px above the taskbar is not a
+    candidate (red before the fix). Not live-watched: it needs Start open at the moment of the
+    read.
   - **Fixed 2026-12-07, re-watched by Sejal (R.2, ticked 2026-12-07).** Seen in R.2 and not
     fixed: the fourth ask, made after she waited 15 s, still read 0 controls, so an empty stretch
     can last longer than the 5-13 s the watcher saw (the fourth ask came after three earlier ones
@@ -312,6 +316,18 @@ after pulling: the main process is built once at startup.
       `tests/modelChooser.test.ts`, which then caught it.
     `npm test`: 4440 passed, 139 skipped, across 190 files.
 
-- **Seen, not explained: one "changed" refusal on the desktop with both reads at 33.** Before the
-  2.2 photo's runs; `sameButtonStill` failed on the picked button with the count unchanged. A
-  refusal, never a wrong marker. Not investigated.
+- **Seen: one "changed" refusal on the desktop with both reads at 33. Cause found and fixed
+  2026-12-07.** Before the 2.2 photo's runs; `sameButtonStill` failed on the picked button with
+  the count unchanged. A refusal, never a wrong marker.
+  - **Cause:** a tray button whose AutomationId is shared (every tray icon is "SystemTrayIcon")
+    was identified by the FIRST WORD of its name, and "Show Hidden Icons" and "Show Desktop" are
+    both "show". Two matches on every re-read, so a pick of either was always refused as
+    "changed". `scripts/taskbar-diff-recon.ps1`, reading the taskbar every 1.5 s for 60 s with
+    nothing touched: "name:show matches 2 buttons" on 39 reads of 39, and no other button
+    changed. The run was a Bluetooth question on the desktop, and the chooser is told small tray
+    icons sit behind Show Hidden Icons, so that pick is the likely one; the log does not record
+    which button was picked.
+  - **Fix:** the identity is the name's label, cut as `taskbarShortName` cuts it ("Show Hidden
+    Icons", "Show Desktop", "Clock", "Volume Speakers"). Tests: both Show buttons pass an
+    identical re-read and fail a shifted one, with the shared id and first word asserted as the
+    precondition (red before the fix). Not live-watched.
