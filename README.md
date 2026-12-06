@@ -1332,7 +1332,7 @@ clicked. The taskbar's button names now go to the model with the window's.
   their first word ("show"), so pointing at either always refused; fixed 2026-12-07, along with
   the Start menu's entries being taken for taskbar buttons while it is open. And the empty
   taskbar is now read through its content window, which keeps every button while the taskbar's
-  own tree is empty (once for 4 minutes); R.4 re-watched; R.3 tried but the taskbar read normally, so the fallback is not yet seen live. 1.1's two other findings are
+  own tree is empty (once for 4 minutes); R.4 re-watched; R.3 re-watched (2026-12-07: 29 controls read through the content window while the taskbar's own tree was empty, and the marker on Brave). All 14 boxes are ticked. 1.1's two other findings are
   fixed and were seen working in R.1. The previous marker no longer flashes before the new one:
   each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" without the model's
   guess at the target, and "Volume Speakers" without "(Realtek(R) Audio): 88%".

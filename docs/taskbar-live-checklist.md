@@ -1,11 +1,11 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **RUN, 2026-12-06/07, by Sejal: 13 of 14 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
+> **RUN, 2026-12-06/07, by Sejal: 14 of 14 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
 > taskbar reading empty (3.2 runs) was traced to Windows, fixed and re-watched (R.2), then fixed
-> properly 2026-12-07: an empty taskbar is read again through its content window (re-watch R.3
-> open). The "changed" refusal (Show Hidden Icons / Show Desktop) and the Start menu read as
-> taskbar buttons were fixed 2026-12-07 (R.4 ticked for the first). R.3 was tried and did not
-> exercise the fallback: the taskbar read normally that time.**
+> properly 2026-12-07: an empty taskbar is read again through its content window (R.3 ticked on
+> its third try, the first that exercised the fixed fallback). The "changed" refusal (Show Hidden
+> Icons / Show Desktop) and the Start menu read as taskbar buttons were fixed 2026-12-07 (R.4
+> ticked for the first; the second is covered by a test only).**
 > *(Earlier banner: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).*
 > 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
 > fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
@@ -123,7 +123,16 @@ after pulling: the main process is built once at startup.
       *What could be wrong:* the chooser still picking a Claude control (the "answer NONE" rule is
       in the prompt, not enforced in code), or the empty stretch ending before you ask (repeat
       faster).
-- [ ] **R.3** *(Re-watch of the empty-taskbar fallback, fixed 2026-12-07. Tried by Sejal,
+- [x] **R.3** *(**Ticked by Sejal, 2026-12-07, third try**, after restarting `npm run dev` on
+      836765d: photo and terminal. "That's the Brave taskbar button — click it to open or switch
+      to Brave. Pointing at "Brave" — middle of the taskbar." The terminal shows
+      `taskbar: 29 controls (through its content window)` twice, for the chooser's read and the
+      re-read, and no refusal. `scripts/taskbar-watch.ps1`, at the same moments: the taskbar's
+      own tree empty for 29.4 s from Start opening (02:44:55), its nested window reading 29-30
+      throughout. Zoomed photo: the arrow ends at Brave's left edge on the taskbar's top edge, and
+      a bright line runs along that edge across Brave's button width only; the box's other sides
+      are not visible in the photo.)*
+      *(Earlier: re-watch of the empty-taskbar fallback, fixed 2026-12-07. Tried by Sejal,
       2026-12-07, and NOT exercised: the marker landed on Brave, but the taskbar read normally
       (`taskbar: 33 controls`, no "(through its content window)"), so the fallback never ran.
       Open until a run shows the fallback line. **Tried again, 2026-12-07, and FAILED:**
@@ -323,7 +332,9 @@ after pulling: the main process is built once at startup.
     not a timed wait. **While empty, its content window (DesktopWindowContentBridge) read 29
     controls every time**: every button, at the same rects as the full read, which adds only
     four unnamed panes that are never candidates.
-    **Fixed 2026-12-07 (re-watch R.3):** the host has a TRAYKID command reading that window
+    **Fixed 2026-12-07, re-watched by Sejal (R.3, ticked 2026-12-07 on its third try: 29
+    controls through the content window, the marker on Brave, while the taskbar's own tree was
+    empty for 29.4 s):** the host has a TRAYKID command reading that window
     (first by class with FindWindowEx, which read 0 in R.3's second try; now by walking every
     window nested in the taskbar, as the watcher does, taking the one with the most controls),
     reporting the taskbar's own rect; `readTaskbarThrough` (WindowsElements.ts) asks for it only

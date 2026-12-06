@@ -14,7 +14,7 @@ truth for scope, stack, and decisions.
   (`docs/M37-live-checklist.md`: 11 of 11 ticked): OpenAI Realtime hears and plans in text, Piper
   speaks sentence by sentence, the bar captions it. Of its four findings, 4 became taskbar
   pointing and 2 was fixed with it; 1 and 3 are queued (spec.md §9 M37 close-out). **Pointing at the taskbar is built and live-run (2026-12-06, 11 of 11 ticked; its queue fixed
-  2026-12-07, R.4 re-watched, R.3 open; closing it is Sejal's call)** (`docs/taskbar-live-checklist.md`): it reverses M16's "foreground window only" line for the
+  2026-12-07, R.3 and R.4 re-watched, 14 of 14 ticked; closing it is Sejal's call)** (`docs/taskbar-live-checklist.md`): it reverses M16's "foreground window only" line for the
   taskbar alone. Then M38 (a top-centre island, chat history). M34's seven open
   findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,

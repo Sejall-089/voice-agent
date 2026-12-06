@@ -8235,7 +8235,9 @@ Post-v0:
       Once, with Start open, the read returned 495 controls (the Start menu's): fixed
       2026-12-07, a taskbar candidate must lie wholly inside the taskbar's rect (the window
       filter's 24 px slack let the menu's bottom row through).
-      **The empty read, fixed properly 2026-12-07 (re-watch R.3 open):** measured again, the
+      **The empty read, fixed properly 2026-12-07 and re-watched (R.3, Sejal, 2026-12-07, third
+      try: `taskbar: 29 controls (through its content window)` for both reads and the marker on
+      Brave, while the taskbar's own tree was empty for 29.4 s):** measured again, the
       empty stretch lasted 241.7 s and is not a timed wait, but the taskbar's content window
       (DesktopWindowContentBridge) read every button at the same rects throughout. The host's
       new TRAYKID reads it, walking every window nested in the taskbar and taking the one with the
