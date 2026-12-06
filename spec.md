@@ -8219,6 +8219,17 @@ Post-v0:
       1.7 s (enumerate 989 ms, 197 elements), taskbar 152 ms, chooser 4461 ms (123 candidates),
       re-read 166 ms. Most likely cause of the 41 s, unconfirmed: the network, since Realtime
       failed to connect in the same minute and the chooser is a model call.
+  - **The rest of the live pass (Sejal, 2026-12-06): 11 of 11 ticked.** 1.3 (WhatsApp, File
+    Explorer, Brave), 1.4 (Start), 2.1 (volume from the desktop), 2.2 (Network, the box on the
+    Wi-Fi icon, Bluetooth said to be in Quick Settings), 3.1, 3.2 (refusals, never a wrong
+    marker), 4.1. **Two findings queued, not fixed:**
+    - **The taskbar sometimes reads empty**: `taskbar: 0 controls` in 4-6 ms, four times, while she
+      opened or switched apps with Claude in front. A taskbar question then got only Claude's
+      controls: twice a not-found sentence that does not say the taskbar was unreadable, and once
+      a pick of a Claude control, refused only because she had switched away. Cause unknown; the
+      hypothesis to test is a window covering the taskbar, which marks every button off screen.
+    - **One "changed" refusal on the desktop with both reads at 33**: unexplained, a refusal only.
+    - **Not closed:** whether taskbar pointing closes with these queued is Sejal's call.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the

@@ -1,6 +1,8 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-06, by Sejal: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).
+> **RUN, 2026-12-06, by Sejal: 11 of 11 ticked (0.1, 1.1 and R.1 each after a fix). Findings
+> queued: the taskbar sometimes reading empty (3.2 runs), one unexplained "changed" refusal.**
+> *(Earlier banner: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).*
 > 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
 > fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -54,9 +56,10 @@ after pulling: the main process is built once at startup.
       it". 41 s; see Findings.)* With VS Code (or a browser) in front, ask **"point at the clock"**.
       **Expect:** the marker on the clock, right end. What could be wrong: a minute ticking
       between the two reads refusing it (the re-check matches the clock by its first word).
-- [ ] **1.3** Ask **"where is Brave on my taskbar?"** (or any app pinned or running there).
+- [x] **1.3** *(Sejal, 2026-12-06: worked. WhatsApp, File Explorer and Brave, each "middle of
+      the taskbar".)* Ask **"where is Brave on my taskbar?"** (or any app pinned or running there).
       **Expect:** the marker on that app's button, "middle of the taskbar" on Windows 11.
-- [ ] **1.4** Ask **"where's the start button?"**
+- [x] **1.4** *(Sejal, 2026-12-06: worked, Start.)* Ask **"where's the start button?"**
       **Expect:** the marker on Start.
 - [x] **R.1** *(Re-watch of 1.1's two findings, fixed 2026-12-06. Sejal, 2026-12-06: "R.1
       worked, no fla[sh]"; the photos show the new narration and "Pointing at "Volume
@@ -78,10 +81,11 @@ after pulling: the main process is built once at startup.
 
 ## 2. The desktop (the M37 finding)
 
-- [ ] **2.1** Press Win+D to show the desktop, then press the hotkey and ask **"where's the
+- [x] **2.1** *(Sejal, 2026-12-06: worked, "Volume Speakers" from the desktop.)* Press Win+D to show the desktop, then press the hotkey and ask **"where's the
       volume?"**
       **Expect:** the marker on the speaker icon, not "I can't point inside this window yet".
-- [ ] **2.2** From the desktop, ask **"point out the Bluetooth icon"**.
+- [x] **2.2** *(Sejal, 2026-12-06: "pointed at wifi button"; photo zoomed: the box on the
+      Wi-Fi/Network icon, saying Bluetooth is in the Quick Settings panel it opens.)* From the desktop, ask **"point out the Bluetooth icon"**.
       **Expect:** the marker on the Network/Volume/Battery button (or Show Hidden Icons), with a
       sentence saying Bluetooth is usually inside, and what to click after. What could be wrong:
       the chooser saying NONE, or a sentence claiming something your PC does not have. *(Eval
@@ -91,17 +95,19 @@ after pulling: the main process is built once at startup.
 
 ## 3. When things change mid-ask
 
-- [ ] **3.1** Ask **"where's the volume?"** and, before the marker appears, switch to another
+- [x] **3.1** *(Sejal, 2026-12-06: worked; drawn on the volume icon.)* Ask **"where's the volume?"** and, before the marker appears, switch to another
       window (Alt+Tab).
       **Expect:** the marker still drawn on the taskbar. (A window control in the same case is
       refused with "You've switched away…", which is unchanged.)
-- [ ] **3.2** Ask about an app's taskbar button and open a new app while it is thinking.
+- [x] **3.2** *(Sejal, 2026-12-06, photos: "The taskbar changed while I was looking…", and once
+      "You've switched away from Claude…". No wrong marker. Finding: the taskbar sometimes read
+      empty.)* Ask about an app's taskbar button and open a new app while it is thinking.
       **Expect:** either the marker on the right button, or "The taskbar changed while I was
       looking — ask me again…". Never a marker on the wrong button.
 
 ## 4. Refusals
 
-- [ ] **4.1** In Notepad, ask **"where's the recycle bin?"**
+- [x] **4.1** *(Sejal, 2026-12-06: "worked as you mentioned".)* In Notepad, ask **"where's the recycle bin?"**
       **Expect:** "I couldn't find … among the N controls I can see in … and on the taskbar."
       No marker.
 
@@ -215,3 +221,34 @@ after pulling: the main process is built once at startup.
     call over the same connection. If it happens again, the `[pointing]` lines name the stage.
   - **Left open:** the chooser is about half of a normal pointing answer (4.5 s with 123
     candidates). Not a bug; a possible speed-up later.
+
+- **The rest of the pass (Sejal, 2026-12-06): 1.3, 1.4, 2.1, 2.2, 3.1, 3.2 and 4.1.** Read from
+  her report, her photos (zoomed) and the terminal:
+  - 1.3: WhatsApp, File Explorer and Brave, each "middle of the taskbar";
+  - 1.4: Start;
+  - 2.1: from the desktop (2 window elements), "Volume Speakers";
+  - 2.2: Network, twice, each saying Bluetooth is in the Quick Settings panel it opens; the photo
+    shows the box on the Wi-Fi icon. That is the opener the chooser rule asks for;
+  - 3.1: Volume, drawn with the taskbar read at 34 controls, then 33;
+  - 3.2: "The taskbar changed while I was looking" (photo), and once "You've switched away from
+    Claude" (photo; see below). No marker on a wrong button;
+  - 4.1: "I couldn't find "Recycle Bin icon" among the 35 controls I can see in … Notepad and on
+    the taskbar."
+
+- **Seen in the 3.2 runs, not fixed: the taskbar sometimes reads EMPTY.** Four times the read gave
+  `[pointing] taskbar: 0 controls` in 4-6 ms (a normal read is about 150 ms and 33 controls), each
+  while she was opening or switching apps with Claude in front. The same reads gave 33 at other
+  moments.
+  - **What it caused:** twice "I couldn't find "Brave icon on the Windows taskbar" among the 89
+    controls I can see in Claude.", which does not say the taskbar could not be read. Once the
+    chooser, given only Claude's controls for a taskbar question, picked one of them (362 output
+    tokens); it was refused only because she had switched away. Had she not, a marker could have
+    gone on a control in Claude that mentions Brave. Once the re-read was empty, refused as
+    "changed" (correct).
+  - **Cause unknown.** A hypothesis to test: a window covering the taskbar (the app she opened
+    filled the screen in her photos) makes every button off screen, and those are filtered out.
+    It was not reproduced or measured.
+
+- **Seen, not explained: one "changed" refusal on the desktop with both reads at 33.** Before the
+  2.2 photo's runs; `sameButtonStill` failed on the picked button with the count unchanged. A
+  refusal, never a wrong marker. Not investigated.

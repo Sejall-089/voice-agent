@@ -286,7 +286,8 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
 
   `npm test`: 4351 across 185 files, 131 skipped (a scratch node build of SQLite again).
 - **Taskbar pointing (after M37, before M38).** Built 2026-12-06; the live pass is owed.
-  `docs/taskbar-live-checklist.md`: 4 ticked of 11 (1.2 took 41 s once; with every pointing
+  `docs/taskbar-live-checklist.md`: 11 ticked of 11, two findings queued (the taskbar sometimes
+  reading empty; one unexplained "changed" refusal). Earlier: (1.2 took 41 s once; with every pointing
   stage now timed it took 8.6 s, the chooser 4.5 s of it; the 41 s is unconfirmed, likely the
   network). Pointing reads the Windows taskbar as well as
   the window in front, so "where's the volume?" works from any window or the desktop. Reverses

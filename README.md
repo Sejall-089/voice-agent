@@ -1322,7 +1322,10 @@ clicked. The taskbar's button names now go to the model with the window's.
   shorter than the display, and re-watched: the box is on the speaker.
 - **1.2 passed, once slowly (41 s).** Every pointing stage now logs its own time
   (`[pointing] enumerate 989 ms (197 elements)`), durations and counts only. Repeated, it took
-  8.6 s, the chooser's model call 4.5 s of it; the 41 s did not come back. 1.1's two other findings are
+  8.6 s, the chooser's model call 4.5 s of it; the 41 s did not come back.
+- **The live pass is done: 11 of 11 ticked** (`docs/taskbar-live-checklist.md`). Queued: the
+  taskbar sometimes reads empty while an app is opening (a taskbar question then sees only the
+  window's controls), and one unexplained "changed" refusal. 1.1's two other findings are
   fixed and were seen working in R.1. The previous marker no longer flashes before the new one:
   each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" without the model's
   guess at the target, and "Volume Speakers" without "(Realtek(R) Audio): 88%".
