@@ -1,7 +1,6 @@
 ---
 name: milestone-closeout
-description: Close out a milestone in this repo — tests and typecheck, the mutation pass, the live checklist, a stop for a person's live results, then the spec / README / context / CLAUDE.md updates. Use when the user asks to close, finish or wrap up a milestone (e.g. "/milestone-closeout M23").
-disable-model-invocation: true
+description: Close out a milestone in this repo — tests and typecheck, the mutation pass, the live checklist, a stop for a person's live results, then the spec / README / context / CLAUDE.md updates. Use when the user asks to close, finish or wrap up a milestone (e.g. "/milestone-closeout M23", or "yes, close M37").
 ---
 
 # Milestone close-out
