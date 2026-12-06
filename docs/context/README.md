@@ -10,8 +10,10 @@ paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshot
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
 all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-12-07 with
-all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). Next:
-M38. M34's seven open findings stay queued behind Phase 1.**
+all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). M38
+(the top-centre island, the history thread, Clear history) is built; its live pass is owed
+(`docs/M38-live-checklist.md`, 0 of 30 ticked). M34's seven open findings stay queued behind
+Phase 1.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
 taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
 to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for
@@ -303,6 +305,15 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   were seen in R.1. R.1 also found the box on the battery: a display-sized marker window turns on
   Do Not Disturb and the tray shifts; fixed (the window is one DIP shorter) and re-watched (1.1
   ticked again).
+- **M38 (the island, the history thread, Clear history).** Built 2026-12-07, in three commits
+  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 0 ticked of 30, written
+  before the live pass. The command bar is now an island at the top centre, as tall as what it
+  shows. Above its input is a thread of past turns read from the `jobs` table, with the turns a
+  follow-up would use marked by the planner's own function. Settings → Your data has "Clear
+  history", which deletes them, rebuilds the file (read back in a test) and empties the log.
+  Deviations from the plan, both recorded in spec.md §9: nothing is resized on hide (a recon
+  showed that flashing the old answer), and older turns load from an "Earlier" button, not on
+  scroll. `npm test`: 4534 across 197 files (196 run), 139 skipped.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

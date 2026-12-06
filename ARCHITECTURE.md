@@ -848,6 +848,49 @@ flowchart LR
   builds a planner per job (M23), so M36's "not copied since the previous request" label needs
   one memory shared by every job; through M36 it lived on the planner and was never sent.
 
+## 4j. The island and its history thread (M38)
+
+The command bar is the same `BrowserWindow` it always was. It also plays every sound and records
+the microphone, so it is re-placed and re-sized, never recreated. Since M38 it is the **island**:
+- **Placed** at the top centre of the primary display's work area, 8 DIP down, not movable
+  (`core/island.ts` `islandBounds`; `main/islandPlacement.ts` re-places it on display changes).
+- **Sized to its content.** The page measures its `.island` wrapper (a ResizeObserver,
+  `renderer/islandHeight.ts`) and sends `commandbar:height`. Main checks the sender and the number,
+  and sets the window to that height, clamped to 70% of the work area. Below the card there is no
+  window, so a click there reaches the app underneath.
+- **Nothing is resized on hide.** A recon (`scripts/island-recon.cjs`) showed a resize while hidden
+  flashing the old answer at the next show (3 of 16); leaving the size alone through the hide and
+  letting the next report shrink it gave 0 of 24.
+
+**The thread.** Above the input, `renderer/HistoryThread.tsx` draws past turns from the `jobs`
+table, where every instruction since M23 has a row. Nothing new is stored for it.
+
+```
+bar opens / new instruction ─► history:page (sender = the bar, `before` finite or absent)
+  main: historyPage() ─► JobStore.listHistory   (work, ended, newest first, 20 a page)
+                      └► followUpTurns(getRecent…, withheldFromFollowUps)   ← the planner's own call
+       each item: followUp (a follow-up would be sent with it now), recent (≤ 10 min)
+  page: the recent turns, oldest at the top; "Earlier" reveals the rest, then pages by `before`
+```
+
+- The "follow-ups can use this" mark comes from the same function the planner calls to pick what
+  a follow-up is sent with (`core/recentTurns.ts` `followUpTurns`). The page never works it out.
+- Answers are drawn by `ResultText`, so links in them are still only the allowlisted ones.
+- The renderer imports only `HISTORY_PAGE_SIZE` (`core/historyPageSize.ts`) and the item type,
+  never `core/history.ts`, which imports the planner.
+
+**Clear history** (Settings → Your data; `settings:clear-history`, sender-checked):
+1. A native confirm with fixed text.
+2. `core/memory/clearHistory.ts`, in one transaction: delete ended jobs except the pill's
+   (unacknowledged background ones, which the job manager would write back), then the action-log
+   rows of every deleted job and every row with no job.
+3. VACUUM and `wal_checkpoint(TRUNCATE)`, so the deleted text is not left in free pages or in the
+   WAL. A test reads the file back for a marker string.
+4. `fileLog.clear()` removes both log files and checks they are gone.
+
+If the database refuses, it has rolled back: nothing is deleted, and the log is left too. What
+could not be finished after the delete is said, never hidden.
+
 ## 5. Memory data model
 
 Two tables. `facts` carries the epistemic metadata (confidence, version, active) so

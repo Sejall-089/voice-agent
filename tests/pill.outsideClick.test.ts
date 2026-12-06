@@ -32,9 +32,12 @@ const T0 = 9_000_000_000;
 const START_DELAY_MS = 15;
 const flush = (ms = START_DELAY_MS + 10): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The pill at the bottom right of a 1280x672 work area; the bar in the middle of the screen.
+// The pill at the bottom right of a 1280x672 work area; the bar is the island at the top centre
+// (M38a: 640 wide, 8 below the work area's top; a point inside its first card row). Re-justified
+// at M38: the controller is given only the pill's rectangle, so ANY press outside it is outside —
+// this point moved from the old centred bar to where the island is, so its name stays true.
 const PILL: Rect = { x: 916, y: 356, width: 348, height: 300 };
-const BAR_CENTRE: PointerPoint = { x: 640, y: 300 };
+const BAR_CENTRE: PointerPoint = { x: 640, y: 60 };
 
 function fakeSource(options: { fail?: string } = {}) {
   const record = {

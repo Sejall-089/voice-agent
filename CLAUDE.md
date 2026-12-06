@@ -15,7 +15,9 @@ truth for scope, stack, and decisions.
   speaks sentence by sentence, the bar captions it. Of its four findings, 4 became taskbar
   pointing and 2 was fixed with it; 1 and 3 are queued (spec.md §9 M37 close-out). **Pointing at the taskbar closed 2026-12-07** (`docs/taskbar-live-checklist.md`: 14 of 14
   ticked, with named gaps in spec.md §9): it reverses M16's "foreground window only" line for the
-  taskbar alone. **Next: M38** (a top-centre island, chat history). M34's seven open
+  taskbar alone. **M38 (the top-centre island, the history thread, Clear history) is built and
+  its live pass is owed** (`docs/M38-live-checklist.md`, written 2026-12-07; spec.md §9 M38a/b/c).
+  Do not start anything after it until a person has run that checklist. M34's seven open
   findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
