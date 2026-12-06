@@ -34,6 +34,7 @@ import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
 import { combineInstructionBusy, createOnDictateHotkey } from "./dictate.ts";
 import { onSettingsGear } from "./settingsGear.ts";
 import { IslandPlacement } from "./islandPlacement.ts";
+import { onHistoryPage } from "./historyHandler.ts";
 import { islandBounds, islandSize } from "../core/island.ts";
 import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
@@ -405,8 +406,18 @@ app.whenReady().then(() => {
   // M23. Every instruction is a job. The manager is built here, before anything can submit
   // one, and the first thing it does is relabel whatever was still live when the app last
   // stopped: `interrupted`, never resumed. No tool is reachable from this call.
+  const jobStore = new SqliteJobStore(db);
+  // M38b. The island's history thread: a page of past instructions, for the bar's own page only
+  // (src/main/historyHandler.ts).
+  ipcMain.handle("history:page", (event, before: unknown) =>
+    onHistoryPage(event.sender === commandBar?.webContents, before, {
+      jobs: jobStore,
+      log: memory,
+      now: () => Date.now(),
+    }),
+  );
   const jobs = new JobManager({
-    store: new SqliteJobStore(db),
+    store: jobStore,
     foregroundFree: () => shell.isForegroundFree(),
   });
   // M25: Escape cancels the job that has the bar if it has not acted yet, else detaches it

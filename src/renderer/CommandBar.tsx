@@ -6,6 +6,7 @@ import { SpeechPlayer } from "./audio/player.ts";
 import { ChimePlayer } from "./audio/chime.ts";
 import chimeUrl from "./assets/needs-you.wav";
 import { ResultText } from "./ResultText.tsx";
+import { HistoryThread } from "./HistoryThread.tsx";
 import { Waveform } from "./Waveform.tsx";
 import { Dots, GearIcon, StopIcon } from "./icons.tsx";
 
@@ -25,6 +26,10 @@ export function CommandBar(): JSX.Element {
   // A question the app is waiting on (`askUser`). While it is up the input is the ANSWER box:
   // Enter submits whatever is there, an empty line included. Main owns when it ends.
   const [question, setQuestion] = useState<string | null>(null);
+  // M38b. Changes when the thread should be read again: the island opened, or a new instruction
+  // started (typed or spoken), which moves the answer that was showing up into the thread.
+  const [historyKey, setHistoryKey] = useState(0);
+  const loadHistory = useCallback((before?: number) => window.api.historyPage(before), []);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const islandRef = useRef<HTMLDivElement>(null);
@@ -69,6 +74,7 @@ export function CommandBar(): JSX.Element {
       setStatus(null);
       setQuestion(null);
       typedRef.current = false;
+      setHistoryKey((key) => key + 1);
       popIn(barRef.current);
       focusInput();
     });
@@ -122,6 +128,7 @@ export function CommandBar(): JSX.Element {
     const offVoiceStart = window.api.onVoiceStart(() => {
       setEcho(null);
       setHeard(null);
+      setHistoryKey((key) => key + 1);
       void recorder
         .start()
         .then(() => window.api.voiceStarted())
@@ -231,6 +238,14 @@ export function CommandBar(): JSX.Element {
       // and it is main, not this, that tells it apart from Escape.
       if (value.length > 0 || listening || question !== null) {
         window.api.submit(value);
+        // M38b: a new instruction (not a question's answer, which belongs to the turn still
+        // running). The answer that was showing is now a past turn: it leaves the result line
+        // and the thread is read again, where it appears once it has ended.
+        if (question === null) {
+          setEcho(null);
+          setCaption(null);
+          setHistoryKey((key) => key + 1);
+        }
       }
     } else if (e.key === "Escape") {
       // A FALLBACK, not the primary path: main.ts registers Escape as a global shortcut
@@ -266,6 +281,8 @@ export function CommandBar(): JSX.Element {
         >
           <GearIcon />
         </button>
+        {/* M38b. Earlier turns, above everything else: oldest at the top, newest just above the input. */}
+        <HistoryThread refreshKey={historyKey} load={loadHistory} />
         {/* What the app is waiting to be told. Above the input, because the input is its answer. */}
         {question !== null && <div className="command-question">{question}</div>}
         <div className="command-row">

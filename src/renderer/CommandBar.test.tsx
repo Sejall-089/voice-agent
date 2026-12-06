@@ -19,6 +19,8 @@ import { CommandBar, flattenNewlines } from "./CommandBar.tsx";
 // callback so a test can fire it as main would; every outgoing call is recorded.
 function fakeApi() {
   const sent: string[] = [];
+  // M38b: the thread's reads, kept apart from `sent` (the bar reads once as it mounts).
+  const historyReads: (number | undefined)[] = [];
   const handlers = new Map<string, (...args: never[]) => void>();
   const on =
     (name: string) =>
@@ -47,6 +49,8 @@ function fakeApi() {
     close: () => void sent.push("close"),
     openSettings: () => void sent.push("openSettings"),
     reportHeight: (height: number) => void sent.push(`height:${height}`),
+    // Never answers: these tests count reads; what the thread draws is HistoryThread.test.tsx's.
+    historyPage: (before?: number) => (historyReads.push(before), new Promise<never>(() => undefined)),
     notifyTyping: () => void sent.push("typing"),
     openResultLink: () => undefined,
     voiceStarted: () => undefined,
@@ -58,7 +62,7 @@ function fakeApi() {
     if (handler === undefined) throw new Error(`nothing is listening for ${name}`);
     act(() => handler(...args));
   };
-  return { api, sent, fire };
+  return { api, sent, fire, historyReads };
 }
 
 let host: HTMLDivElement;
@@ -382,5 +386,40 @@ describe("the caption (M37b)", () => {
     bridge.fire("caption", "Still talking.");
     bridge.fire("reset");
     expect(caption()).toBeNull();
+  });
+});
+
+describe("the history thread (M38b)", () => {
+  it("is read when the bar opens", () => {
+    const before = bridge.historyReads.length;
+    bridge.fire("show");
+    expect(bridge.historyReads.length).toBe(before + 1);
+    expect(bridge.historyReads.at(-1)).toBeUndefined();
+  });
+
+  it("a NEW typed instruction takes the last answer off the result line and reads the thread again", () => {
+    bridge.fire("echo", "The capital of France is Paris.");
+    const before = bridge.historyReads.length;
+    enter("and Spain?");
+    press("Enter");
+    expect(bridge.sent).toContain('submit:"and Spain?"');
+    expect(host.querySelector(".command-echo")).toBeNull();
+    expect(bridge.historyReads.length).toBe(before + 1);
+  });
+
+  it("a question's ANSWER does neither: it belongs to the turn still running", () => {
+    bridge.fire("echo", "Drafted.");
+    bridge.fire("ask", "Which channel?");
+    const before = bridge.historyReads.length;
+    enter("bugs");
+    press("Enter");
+    expect(bridge.sent).toContain('submit:"bugs"');
+    expect(bridge.historyReads.length).toBe(before);
+  });
+
+  it("a spoken instruction starting reads it again too", () => {
+    const before = bridge.historyReads.length;
+    bridge.fire("voiceStart");
+    expect(bridge.historyReads.length).toBe(before + 1);
   });
 });

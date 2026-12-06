@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { IpcRendererEvent } from "electron";
+import type { HistoryItem } from "../core/history.ts";
 
 // The only surface the renderer sees. No node/electron internals leak through
 // (contextIsolation on). Channels mirror the WindowsShell IPC contract.
@@ -67,6 +68,11 @@ const api = {
   // checks it is this page and a finite positive number before sizing the window to it.
   reportHeight(height: number): void {
     ipcRenderer.send("commandbar:height", height);
+  },
+  // renderer → main (M38b): a page of the history thread, newest first. `before` is the
+  // creation time of the oldest item already shown; leave it out for the first page.
+  historyPage(before?: number): Promise<HistoryItem[]> {
+    return ipcRenderer.invoke("history:page", before) as Promise<HistoryItem[]>;
   },
 
   // --- Voice (M7). Audio is captured here in the renderer; main only orchestrates. ---

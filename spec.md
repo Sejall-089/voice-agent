@@ -8353,7 +8353,7 @@ Post-v0:
     - **Mutations, each with the Edit tool and reverted:** a vertically centred island (5 tests
       failed), the work area's origin dropped (3), no ceiling (1), any number taken as a height
       (1), the sender check removed (1), the reported height ignored (3).
-  - [ ] **M38b — the thread.** In progress. Built so far:
+  - [ ] **M38b — the thread.** Built; the live pass is owed.
     - `JobStore.listHistory` (work only, ended only, newest first, paged by `before`), an index
       on `jobs(created_at)`;
     - `followUpTurns` (core/recentTurns.ts), moved out of the planner unchanged, and
@@ -8362,10 +8362,38 @@ Post-v0:
       now) and `recent` (inside the 10-minute window);
     - `getRecent` returns each row's job id, and an attached job's miss is now stamped with it
       (it was the one row a job wrote without it, and it can be the previous turn).
+    - `history:page` (src/main/historyHandler.ts): only the bar's own page, and only with no
+      `before` or a finite one; anything else gets an empty page and reads nothing. The page size
+      lives in core/historyPageSize.ts, so the renderer never imports history.ts (which imports
+      the planner, and with it node-only modules).
+    - `HistoryThread.tsx`, at the top of the card. On open it shows only the `recent` turns,
+      oldest at the top and the newest just above the input. "Earlier" first reveals the older
+      turns already read, under "Older — not used for follow-ups", then asks main for the page
+      before the oldest shown. Each turn: typed / said, the instruction, the answer through
+      `ResultText` (so links are still only the allowlisted ones) clamped to three lines until
+      clicked, a state word for failed / cancelled / timed out / interrupted, and "follow-ups can
+      use this" where main marked it. A later read always wins over an earlier one answering late.
+    - The bar reads the thread again when it opens, when a typed instruction is submitted (not a
+      question's answer, which belongs to the running turn) and when the microphone starts. A
+      typed submit takes the last answer off the result line, since it is now a past turn.
+    - **Deviation from the plan:** older turns load from an "Earlier" button only, not by
+      scrolling to the top. A load triggered by scrolling moves what you are reading.
+    - `scripts/history-recon.cjs` (new, read-only, one window shown inactive, no keys): the built
+      page and real preload against a stand-in main. **13 of 13**: the IPC reaches main, the
+      recent turns in order, the link, the cues, the state word, a long answer clamped to exactly
+      three lines and opened past them by a click, the island's reported height equal to the card
+      plus its room, "Earlier" revealing without a read and then paging with the oldest
+      `createdAt`, and a 20-turn thread scrolling inside the card with the input still in it.
+      Pictures were looked at, not committed. (It also showed the page reads twice on open, once
+      as it mounts and once on show; both ask for the first page and the later answer wins.)
     - Mutations: marks by age alone (3 tests failed), live jobs listed (1), the miss unstamped
-      (1), the job id dropped (1).
+      (1), the job id dropped (1), the handler's sender and `before` checks (1 each), every turn
+      treated as recent (3), the recent turns not reversed (5), the older ones not reversed (1),
+      "Earlier" paging from the newest item (1), the late-read guard removed (1), a link click
+      opening the answer (1), a state word on a finished turn (1), a full page not counted as
+      "more" (1), a question's answer re-reading the thread (1), no re-read on open (1).
   - [ ] **M38c — Clear history.** Not started.
-  - `npm test`: 4491 passed, 139 skipped, across 194 files (193 run). Typecheck clean.
+  - `npm test`: 4516 passed, 139 skipped, across 196 files (195 run). Typecheck clean.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

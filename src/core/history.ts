@@ -1,3 +1,4 @@
+import { HISTORY_PAGE_SIZE } from "./historyPageSize.ts";
 import type { HistoryEntry, JobStore } from "./jobs/JobStore.ts";
 import { PREVIOUS_TURN_MAX_AGE_MS, withheldFromFollowUps } from "./planner.ts";
 import { EARLIER_TURNS_FETCH, followUpTurns } from "./recentTurns.ts";
@@ -21,7 +22,7 @@ import type { ActionLog } from "./types.ts";
 // What is never here: the clipboard or a screenshot. Neither is stored (the jobs table has no
 // column that could hold captured context; tests/jobStore.test.ts pins its columns).
 
-export const HISTORY_PAGE_SIZE = 20;
+export { HISTORY_PAGE_SIZE };
 
 export interface HistoryItem extends HistoryEntry {
   followUp: boolean;

@@ -83,6 +83,128 @@ body {
   outline: none;
 }
 
+/* M38b. The history thread (HistoryThread.tsx): earlier turns above the input, quieter than the
+   current result. It scrolls on its own, inside a share of the card's ceiling, so a long history
+   never pushes the input or the answer out of the island. Clear of the gear on the right. */
+.history-thread {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: calc(var(--card-max, 400px) * 0.55);
+  overflow-y: auto;
+  margin: 0 32px 12px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: no-drag;
+}
+
+.history-thread::-webkit-scrollbar {
+  width: 8px;
+}
+
+.history-thread::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 4px;
+}
+
+.history-earlier {
+  display: block;
+  margin: 0 0 6px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.history-earlier:hover,
+.history-earlier:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.history-divider {
+  margin: 4px 0 6px;
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.turns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turn {
+  margin: 0 0 10px;
+}
+
+.turn:last-child {
+  margin-bottom: 0;
+}
+
+.turn-ask {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.turn-input {
+  flex: none;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.turn-answer {
+  margin: 3px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: pointer;
+}
+
+/* Three lines until clicked. */
+.turn-answer.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.turn-meta {
+  display: flex;
+  gap: 10px;
+  margin-top: 3px;
+  padding-left: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.turn-state {
+  color: var(--narration);
+}
+
+.turn-followup {
+  color: var(--accent);
+}
+
 /* The buddy and the text box, side by side. */
 .command-row {
   display: flex;

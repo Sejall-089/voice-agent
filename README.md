@@ -1301,9 +1301,10 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 **M38 (the island, chat history, Clear history) is being built (7 Dec 2026).** The command bar is
 now an island at the top centre of the screen, as tall as what it shows: it grows downward with an
 answer, and a click below it reaches the app beneath. It is still the same window and appears only
-when you press the hotkey. Next in M38: a thread of your earlier instructions and answers inside it,
-then "Clear history" in Settings. 4491 tests green across 193 files run (139 skipped). The live
-pass is owed. See `spec.md` §9 (M38).
+when you press the hotkey. Above the input it now shows a thread of your earlier instructions and
+answers: the last 10 minutes when it opens, older ones behind "Earlier", and a "follow-ups can use
+this" mark on the turns a follow-up question would be sent with. Next in M38: "Clear history" in
+Settings. 4516 tests green across 195 files run (139 skipped). The live pass is owed. See `spec.md` §9 (M38).
 
 **M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**
 (`docs/M37-live-checklist.md`).
