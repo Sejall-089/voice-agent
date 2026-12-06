@@ -58,17 +58,17 @@ For each spoken check, note three lines in the terminal:
       `first audio N ms after Enter` figure, and the `heard` and `plan` numbers. Both `[llm]`
       lines appear (transcribe, then planning on `gpt-realtime-2.1-mini`).
 
-- [ ] **H2. A question about the screen.** With an error dialog or a chart on screen (as in M36's
+- [x] **H2. A question about the screen.** With an error dialog or a chart on screen (as in M36's
       H1/H2), say **"what's this error?"** or **"what does this chart say?"**.
       Expect: an answer drawn from the screen, as fast as H1 give or take a second. With text
       copied first, the clipboard is unchanged afterwards.
 
-- [ ] **H3. No announcement before the dialog.** Say **"send hello to #social on Slack"**.
+- [x] **H3. No announcement before the dialog.** Say **"send hello to #social on Slack"**.
       Expect: the confirm dialog, unchanged from before, with the exact text. **Nothing is heard
       or shown before it saying the app is sending** ("Got it, sending…" is what the model writes
       and the app must drop). **Cancel** it: nothing is sent.
 
-- [ ] **H4. The caption follows the voice.** Ask something with a longer answer, e.g. **"what
+- [x] **H4. The caption follows the voice.** Ask something with a longer answer, e.g. **"what
       does this chart say?"** or **"explain what a DNS server does"**.
       Expect: under the input, a line with a blue bar on its left shows **the sentence being
       said**, changing as the voice moves on, and **gone when the voice stops**. The full answer
@@ -76,33 +76,33 @@ For each spoken check, note three lines in the terminal:
       after H1's photo showed it twice). The bar does not vanish while it is still speaking; it hides about 12 s
       after the voice stops (if you never clicked into it).
 
-- [ ] **H5. Escape before Enter sends nothing.** Press the hotkey, say a few words, then press
+- [x] **H5. Escape before Enter sends nothing.** Press the hotkey, say a few words, then press
       **Escape**.
       Expect: the bar closes and **no `[llm] transcribe` line** appears: the connection carried
       only its settings. Do the same once by starting to type over the recording.
 
-- [ ] **H6. Barge-in.** Ask H4's question again, and while it is speaking press the hotkey.
+- [x] **H6. Barge-in.** Ask H4's question again, and while it is speaking press the hotkey.
       Expect: the voice stops at once, the caption goes, and the bar is listening.
 
-- [ ] **H7. Typed, in Realtime mode.** Press the hotkey and **type** "what's 15 percent of 240?".
+- [x] **H7. Typed, in Realtime mode.** Press the hotkey and **type** "what's 15 percent of 240?".
       Expect: "36", spoken; an `[llm] planning gpt-realtime-2.1-mini` line and **no transcribe
       line**.
 
-- [ ] **H8. On this computer.** In Settings → Privacy → *How it hears you*, choose **On this
+- [x] **H8. On this computer.** In Settings → Privacy → *How it hears you*, choose **On this
       computer (whisper)**. Ask H1 again by voice.
       Expect: it still works, slower; **no `[llm] … gpt-realtime` or transcribe line**, and the
       planning line is the chat model (`gpt-5-mini`). Switch back to **OpenAI Realtime**
       afterwards; no restart is needed either way.
 
-- [ ] **H9. Dictation stays local.** With Realtime chosen, dictate into Notepad (Ctrl+M).
+- [x] **H9. Dictation stays local.** With Realtime chosen, dictate into Notepad (Ctrl+M).
       Expect: the words are typed as before, and **no `[llm] transcribe` line** appears.
 
-- [ ] **H10. The Settings choice reads right.** Open Settings → Privacy.
+- [x] **H10. The Settings choice reads right.** Open Settings → Privacy.
       Expect: *How it hears you* with two choices — "OpenAI Realtime — faster; your recording
       goes to OpenAI" and "On this computer (whisper) — slower; your recording stays on this PC"
       — and the note that replies are spoken on this PC either way.
 
-- [ ] **H11 (optional). Realtime unreachable.** Only if whisper is set up. Turn Wi-Fi off, press
+- [x] **H11 (optional). Realtime unreachable.** Only if whisper is set up. Turn Wi-Fi off, press
       the hotkey, say something, Enter.
       Expect: the status line **"OpenAI Realtime wasn't available, so I listened on this
       computer instead. Nothing was sent to it."**, then whisper's transcript as `heard:`. (The
@@ -135,3 +135,25 @@ For each spoken check, note three lines in the terminal:
   - Both `[llm]` lines appeared on every press.
   - **Not exercised live:** the clipboard was empty (0 chars) for every ask, so the "unchanged since
     the last request" line was not seen. That fix is shown by tests and the eval only.
+- **H2–H11, 2026-12-06: all ticked by Sejal** ("worked right" for each, with five photos):
+  - H7: typed "what's 15 percentage of 240?" was answered "15% of 240 is 36. Simple math
+    check: (15/100) × 240 = 36.", with the second sentence as the caption.
+  - H9: dictation into Notepad typed her words; the bar showed "Dictating into —" and then
+    `Typed:`.
+  - H10, her words: "OpenAI Realtime is noticeably faster".
+  - H11: "worked as you said".
+- **Seen in the photos, not part of any check here (queued, not fixed):**
+  1. **Pointing in Windows 11 Notepad still points at "View".** "Where can I change the font?"
+     pointed at View and said "The View menu contains display options including font settings".
+     Notepad's font is under Settings (the gear). It is the same live miss as M36; the chooser
+     eval's case did not hold live.
+  2. **The spoken narration is a guess.** Before the window was read, the voice and the caption
+     said "Checking the controls on screen for the Font or Format menu in the Notepad ribbon or
+     toolbar…". The target was written by the model from the screenshot, and Windows 11 Notepad
+     has no Format menu. This is M36's lesson about words written before the window is read,
+     arriving through `narrate`.
+  3. **The caption shows the text as prepared for the voice, not as written.** H7's caption read
+     "Simple math check:, 15/100 × 240 = 36." The result read "Simple math check: (15/100) × 240
+     = 36.": the brackets were replaced for speech, leaving ":,".
+  4. On the desktop, "point out the Bluetooth icon" answered "I can't point inside this window
+     yet": the taskbar and tray cannot be pointed at. That is known, and the answer said so.

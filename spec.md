@@ -7999,6 +7999,13 @@ Post-v0:
         beside a result (2).
       - `scripts/caption-recon.cjs`, built page, real window: 10 of 10. The one-sentence answer
         is drawn once, with no caption, while its clip plays.
+    - **Sejal's live pass: H1–H11 all ticked (2026-12-06).** Her words for H10: "OpenAI Realtime is
+      noticeably faster". Four things seen in her photos are queued, not fixed (details in
+      `docs/M37-live-checklist.md`):
+      - Windows 11 Notepad pointing still lands on "View" and claims the font is there;
+      - `pointAt`'s spoken narration names a menu that was guessed before the window was read;
+      - the caption shows the speech form of the text (": (15/100)" became ":, 15/100");
+      - the taskbar and tray cannot be pointed at, which is known.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
