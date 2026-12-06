@@ -1,5 +1,9 @@
 # M37 — live verification checklist
 
+> **STATUS (closed 2026-12-06): 11 of 11 ticked by Sejal.** None is covered by script or test
+> only, and none was left unrun. H1 failed on its first pass, was fixed the same day, and was
+> re-watched. The **Findings** at the end are queued, not fixed.
+>
 > A ticked box means **a person at the keyboard saw or heard it**. No test, eval or script earns
 > a tick here. An open box means *not seen by a person*, not *failing*.
 >
@@ -35,7 +39,7 @@ For each spoken check, note three lines in the terminal:
 
 ## Already shown by machines (not ticks)
 
-- `npm test`: 4348 passed, 131 skipped, across 185 files (one more skipped). Typecheck and build clean.
+- `npm test` at M37 close: 4351 passed, 131 skipped, across 185 files (one more skipped). Typecheck clean.
 - **The screen-talk eval through `RealtimePlanningClient`** (`tests/eval/screenTalk.eval.test.ts`,
   `M37_REALTIME_EVAL=1`, 13 cases × 3, a fresh real session per trial, 2026-12-05): **39 of 39**.
   Decision median 1.2 s once connected (0.6–2.4). **20 of the 39 responses came with words beside a
@@ -142,6 +146,8 @@ For each spoken check, note three lines in the terminal:
     `Typed:`.
   - H10, her words: "OpenAI Realtime is noticeably faster".
   - H11: "worked as you said".
+## Findings
+
 - **Seen in the photos, not part of any check here (queued, not fixed):**
   1. **Pointing in Windows 11 Notepad still points at "View".** "Where can I change the font?"
      pointed at View and said "The View menu contains display options including font settings".
@@ -156,4 +162,17 @@ For each spoken check, note three lines in the terminal:
      "Simple math check:, 15/100 × 240 = 36." The result read "Simple math check: (15/100) × 240
      = 36.": the brackets were replaced for speech, leaving ":,".
   4. On the desktop, "point out the Bluetooth icon" answered "I can't point inside this window
-     yet": the taskbar and tray cannot be pointed at. That is known, and the answer said so.
+     yet": the taskbar and tray cannot be pointed at. That is M16's scope line ("enumeration is
+     scoped to the foreground window"), not a Windows limit.
+     - A read-only recon (2026-12-06) read her taskbar through UI Automation: 31 on-screen
+       controls in 106 ms, each with a name and a rectangle (Start, Search, apps, Show Hidden
+       Icons, Network, Volume, Battery, Clock).
+     - There is no Bluetooth button on it: in Windows 11 that lives in the hidden-icons overflow
+       or in Quick Settings, popups that exist only once opened.
+     - Taskbar pointing is the next piece of work, planned before M38.
+- **Fixed during the live pass, and re-watched:**
+  - H1's clipboard and screenshot answers (the Realtime request now ends with the instruction);
+  - the first reply's 3.5 s wait for the voice (warmed at startup);
+  - a one-sentence answer drawn twice (the caption is left out when it repeats the result).
+- **Fixed, not seen live:** the M36 "unchanged since the last request" label, which the app had
+  never sent. Her clipboard was empty in every H1 ask, so the console line was not seen.

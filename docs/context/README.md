@@ -5,12 +5,12 @@ philosophy, and design principles — those are still accurate and don't go
 stale. Everything else is a dated log; later files supersede earlier ones
 for *status*, not for reasoning or philosophy.
 
-**Current status (as of 2026-12-05): M0-M34 and M36 shipped; M35, the public beta release, is
+**Current status (as of 2026-12-06): M0-M34, M36 and M37 shipped; M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
-a person, with named gaps (see M36 below). M37 (realtime voice, captions) is in progress: M37a
-(measure) is done, and M37b is built (2026-12-05) and waits for Sejal's live pass
-(`docs/M37-live-checklist.md`; spec.md §9 M37). M34's seven open findings stay queued behind Phase 1.**
+a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
+all 11 live checks ticked (see M37 below). Next: pointing at the taskbar (planned first), then
+M38. M34's seven open findings stay queued behind Phase 1.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05), a summary of M20 to M36
 and what the next session needs. The detail for M20 to M36 lives in `spec.md` (§9's entry for
 each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live checklist:
@@ -264,6 +264,26 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
 
   `npm test`: 4226 across 180 files, 125 skipped (a scratch node build of SQLite, since the dev
   app held the real one).
+- **M37 - realtime voice and captions (Phase 1, second slice).** Closed 2026-12-06 after a live
+  run by a person. `docs/M37-live-checklist.md`: 11 ticked of 11, 0 open.
+  - **What it does:** by default OpenAI Realtime hears a spoken instruction and decides in text
+    (Settings → Privacy → *How it hears you*; whisper on this PC is the other choice). Piper
+    speaks sentence by sentence, and the bar captions the sentence being said. First audio is
+    about 2.4–2.9 s after Enter, against 5.8 s before.
+  - **Fixed during the live pass, re-watched:**
+    - the Realtime model answered the clipboard or the screenshot instead of the question (the
+      request now ends with the instruction);
+    - the first reply waited 3.5 s for the voice (loaded at startup now);
+    - a one-sentence answer was drawn twice.
+  - **Fixed, not seen live:** M36's "clipboard unchanged" label had never been sent (a planner
+    per job); the memory is now the runner's.
+  - **Queued:**
+    - Windows 11 Notepad pointing lands on "View";
+    - the pointing narration guesses a menu;
+    - the caption shows the speech form of the text;
+    - the taskbar cannot be pointed at (next).
+
+  `npm test`: 4351 across 185 files, 131 skipped (a scratch node build of SQLite again).
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.
@@ -281,7 +301,8 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
 2. `PROJECT_CONTEXT_UPDATE_10.md` — status through M36, and what M37 needs
-3. `spec.md` §9 (M20 to M36) and the checklists above — the detail behind it
+3. `spec.md` §9 (M20 to M37) and the checklists above — the detail behind it (M37 is newer than
+   `PROJECT_CONTEXT_UPDATE_10.md`: read its entry in §9)
 4. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
 5. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
    through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus

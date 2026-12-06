@@ -818,7 +818,10 @@ flowchart LR
 
 - **What the socket carries, in order:** transcription settings at the press; the recording at
   Enter; then one out-of-band response (`conversation: "none"`) per planning call, with the same
-  `renderRequest` text and screenshot the chat model would get. Escape, typing over the
+  `renderRequest` text and screenshot the chat model would get, then `REALTIME_CLOSING`: the
+  instruction again, and one line on context, pointAt and answer length. The Realtime model
+  answers whatever the request ends with; without it, it answered the clipboard or the screenshot
+  (Sejal's H1, M37b). Escape, typing over the
   recording, or nothing heard closes it with only the settings sent.
 - **The planner is unchanged.** `RealtimePlanningClient implements LLMClient`: `chooseTool` goes
   over the socket, `complete` (summaries, rewrites, the pointing chooser) to the chat model.
@@ -832,8 +835,12 @@ flowchart LR
 - **Local mode** (or no OpenAI key, or another provider) is the M7/M14 path, untouched. Dictation
   is always local.
 - **Speech** (both modes): `splitForSpeech` makes one clip per sentence; the next sentence is
-  synthesized while one plays; `onSpeaking` sends each sentence to the bar as `commandbar:caption`;
-  the 12 s auto-hide waits for the voice to stop.
+  synthesized while one plays; `onSpeaking` sends each sentence to the bar as `commandbar:caption`,
+  which the bar leaves out when it would repeat the whole result; the 12 s auto-hide waits for
+  the voice to stop. Piper's voice is loaded at startup (`PiperSynthesizer.warmUp`).
+- **The clipboard memory is the runner's, not a planner's** (`core/clipboardMemory.ts`). The app
+  builds a planner per job (M23), so M36's "not copied since the previous request" label needs
+  one memory shared by every job; through M36 it lived on the planner and was never sent.
 
 ## 5. Memory data model
 

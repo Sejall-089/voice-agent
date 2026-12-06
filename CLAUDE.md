@@ -10,10 +10,12 @@ truth for scope, stack, and decisions.
   M34. **M35, the public beta release, is paused after B7b** (B8–B10 and H-B7b still owed;
   checklist `docs/M35-release-checklist.md`). **M36, screen talk, closed 2026-12-05** with
   named gaps (`docs/M36-live-checklist.md`: 7 of 13 ticked, six run by script only): the first
-  slice of the HeyClicky direction. **M37 (realtime voice, captions) is in progress**: M37a
-  (measure) is done; **M37b is built (2026-12-05) and waits for Sejal's live pass**
-  (`docs/M37-live-checklist.md`): OpenAI Realtime hears and plans in text, Piper speaks sentence
-  by sentence, the bar captions it. Then M38 (a top-centre island, chat history). M34's seven open findings stay queued behind that: memory
+  slice of the HeyClicky direction. **M37, realtime voice and captions, closed 2026-12-06**
+  (`docs/M37-live-checklist.md`: 11 of 11 ticked): OpenAI Realtime hears and plans in text, Piper
+  speaks sentence by sentence, the bar captions it. Its four findings are queued (spec.md §9 M37
+  close-out). **Next: pointing at the taskbar**, planned first, because it reverses M16's
+  "foreground window only" line. Then M38 (a top-centre island, chat history). M34's seven open
+  findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do

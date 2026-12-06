@@ -7770,7 +7770,9 @@ Post-v0:
       - **Next:** M37 (realtime voice, captions) is the next Phase 1 slice, and needs its own
         plan. M35's B8–B10 and H-B7b stay paused, and M34's seven findings stay queued behind
         Phase 1.
-- [ ] **M37 — realtime voice and captions (Phase 1, second slice).** Planned and approved
+- [x] **M37 — realtime voice and captions (Phase 1, second slice). Closed 2026-12-06: Sejal
+      ticked 11 of 11** (`docs/M37-live-checklist.md`), with four findings queued (the close-out
+      record at the end of this entry). Planned and approved
       2026-12-05. Sejal's decisions:
       - take OpenAI Realtime **if it gives results**, so it is measured first (M37a) and built
         only after she sees the numbers (M37b);
@@ -7863,8 +7865,8 @@ Post-v0:
       under the mutation. `tests/realModelGuard.test.ts` refused the recon until it went
       through the gate, and it now passes.
     - **Suite:** 4250 tests green across 181 files, 125 skipped; typecheck and build clean.
-  - [ ] **M37b — build. Built 2026-12-05; Sejal's live pass is owed**
-        (`docs/M37-live-checklist.md`, H1–H11). The design is in §2 "Added after v0 (M37)" and
+  - [x] **M37b — build. Built 2026-12-05; Sejal's live pass 2026-12-06: H1–H11 all ticked**
+        (`docs/M37-live-checklist.md`; H1 failed first, was fixed and re-watched). The design is in §2 "Added after v0 (M37)" and
         ARCHITECTURE §4i.
     - **What was built:**
       - **A press.** At the hotkey, `RealtimeSlot.begin()` makes a `RealtimePress`: a socket
@@ -8005,7 +8007,46 @@ Post-v0:
       - Windows 11 Notepad pointing still lands on "View" and claims the font is there;
       - `pointAt`'s spoken narration names a menu that was guessed before the window was read;
       - the caption shows the speech form of the text (": (15/100)" became ":, 15/100");
-      - the taskbar and tray cannot be pointed at, which is known.
+      - the taskbar and tray cannot be pointed at: M16's scope line, not a Windows limit. A
+        read-only recon read her taskbar through UI Automation (31 named controls, 106 ms).
+        Pointing at it is the next piece of work, planned before M38.
+  - **M37 close-out (2026-12-06).**
+    - **Suite:** 4351 passed, 131 skipped, across 185 files (one more skipped); typecheck
+      clean.
+    - **Mutation pass: 32 mutations, all caught**, each done and undone with Edit as the rule was
+      built:
+      - M37b: 21;
+      - the voice warm-up: 3 (`tests/piper.test.ts`);
+      - the H1 fix: 5 (`tests/realtime.test.ts`, `tests/clipboardUnchanged.test.ts`,
+        `tests/contextHints.test.ts`);
+      - the caption rule: 3 (`src/renderer/CommandBar.test.tsx`).
+    - **Re-justified, not just re-run:**
+      - The planning client's request test now asserts the closing. Its old form would pass
+        with no closing at all.
+      - The M36 clipboard-unchanged tests all reused one planner, so they pass whether the memory
+        lives on a planner or on the runner. A test through the real JobRunner (a planner per
+        job) tells the two apart; the "fresh memory per job" mutation failed it.
+    - **Evals (run at Sejal's request):**
+      - the H1 reproduction: 56 calls, about $0.14;
+      - the screen-talk eval through Realtime with the H1 case: run twice, about $0.10 each.
+        The first wording broke pointing; the final run was 42 of 42.
+    - **Proven live by a person:** H1–H11. Two parts of that:
+      - first audio about 2.4–2.9 s after Enter, against 5.8 s before M37;
+      - H10 in her words: "OpenAI Realtime is noticeably faster".
+    - **Proven by tests and evals only:** the "unchanged since the last request" label. Her
+      clipboard was empty in every live ask.
+    - **Findings queued** (details in the checklist's Findings):
+      1. Windows 11 Notepad pointing still lands on "View" and says the font is there. It is the
+         M36 live miss again; the chooser eval's case did not hold live.
+      2. `pointAt`'s narration speaks a target the model guessed before the window was read
+         ("the Font or Format menu in the Notepad ribbon").
+      3. The caption shows the text as prepared for speech ("check:, 15/100" for "check:
+         (15/100)").
+      4. The taskbar and tray cannot be pointed at.
+    - **What comes next:**
+      - taskbar pointing (plan first: it reverses an M16 scope line);
+      - then M38 (a top-centre island, chat history);
+      - M34's seven findings stay queued behind them.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

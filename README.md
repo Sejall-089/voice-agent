@@ -1298,8 +1298,15 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
-**M37b (realtime voice, captions) is built (5 Dec 2026) and waits for a person's live pass**
-(`docs/M37-live-checklist.md`). By default a spoken instruction is now heard by **OpenAI
+**M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**
+(`docs/M37-live-checklist.md`).
+- Her words: "OpenAI Realtime is noticeably faster".
+- Four findings are queued: Windows 11 Notepad pointing still lands on "View"; the pointing
+  narration guesses a menu; the caption shows the speech form of the text; the taskbar cannot be
+  pointed at.
+- **Next:** pointing at the taskbar (planned first), then M38.
+
+ By default a spoken instruction is now heard by **OpenAI
 Realtime**: the recording is sent at Enter, transcribed, and the same connection decides what to
 do, in text. Every gate and confirm is unchanged, and the words the model writes beside a tool
 call ("Got it, sending…") are dropped. Piper speaks the reply one sentence at a time, and the bar
@@ -1309,7 +1316,7 @@ on this PC; dictation is always local.
   Enter**, against 5.8 s before.
 - M36's screen-talk eval through Realtime: **39 of 39**; 20 of the 39 responses carried the
   announcing words beside a call, all dropped.
-- **4348 tests green across 185 files, 131 skipped.** See `spec.md` §9 (M37).
+- **4351 tests green across 185 files, 131 skipped** (at M37 close). See `spec.md` §9 (M37).
 - **The first live check (H1, 6 Dec) did not pass.** Asked "what is the capital of India?",
   the Realtime model sometimes answered the clipboard instead. A reproduction showed the cause: it
   answers whatever the request ends with (the clipboard, or the screenshot). The Realtime request
