@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ElementNotFoundError } from "../../core/errors.ts";
+import { ReplyQueue } from "./replyQueue.ts";
 import type {
   ElementSurface,
   TargetCheck,
@@ -262,10 +263,9 @@ export class WindowsElements implements ElementSurface {
   private scriptDir: string | null = null;
   private ready: Promise<void> | null = null;
   private buffer = "";
-  private readonly waiters: {
-    onLine: (line: string) => void;
-    onExit: (error: Error) => void;
-  }[] = [];
+  // The host's replies, in order. A request that times out keeps its place (replyQueue.ts), so
+  // its late reply is never handed to the next request.
+  private readonly replies = new ReplyQueue();
   private disposed = false;
 
   constructor(private readonly options: WindowsElementsOptions) {}
@@ -394,31 +394,13 @@ export class WindowsElements implements ElementSurface {
       throw new ElementNotFoundError("unreadable", "The window reader is not running.");
     }
 
-    return new Promise<string>((resolve, reject) => {
-      const entry = {
-        onLine: (line: string) => {
-          clearTimeout(timer);
-          resolve(line);
-        },
-        onExit: (error: Error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-      };
-      const timer = setTimeout(() => {
-        const index = this.waiters.indexOf(entry);
-        if (index >= 0) this.waiters.splice(index, 1);
-        reject(
-          new ElementNotFoundError(
-            "unreadable",
-            "Reading that window's controls took too long.",
-          ),
-        );
-      }, timeoutMs);
-
-      this.waiters.push(entry);
-      child.stdin.write(`${command}\n`);
+    const reply = this.replies.next(timeoutMs, () => {
+      // The command's verb only: an ENUM's handle or FG's list says nothing worth logging.
+      console.log(`[pointing] reader: ${command.split(" ")[0]} took over ${timeoutMs} ms`);
+      return new ElementNotFoundError("unreadable", "Reading that window's controls took too long.");
     });
+    child.stdin.write(`${command}\n`);
+    return reply;
   }
 
   // Lazy: spawned on first use, not at construction, so an install where pointing is configured
@@ -440,11 +422,24 @@ export class WindowsElements implements ElementSurface {
       );
       this.child = child;
 
-      const timer = setTimeout(() => {
-        reject(
-          new ElementNotFoundError("unreadable", "The window reader did not start in time."),
-        );
-      }, STARTUP_TIMEOUT_MS);
+      // The first line the host writes is READY, and it is owed to this wait.
+      const greeting = this.replies.next(
+        STARTUP_TIMEOUT_MS,
+        () => new ElementNotFoundError("unreadable", "The window reader did not start in time."),
+      );
+      greeting.then(
+        (line) => {
+          if (line === "READY") resolve();
+          else
+            reject(
+              new ElementNotFoundError(
+                "unreadable",
+                `The window reader did not start cleanly: ${line}`,
+              ),
+            );
+        },
+        reject,
+      );
 
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk: string) => this.onData(chunk));
@@ -455,7 +450,6 @@ export class WindowsElements implements ElementSurface {
       });
 
       child.on("error", (error) => {
-        clearTimeout(timer);
         reject(
           new ElementNotFoundError(
             "unreadable",
@@ -467,29 +461,11 @@ export class WindowsElements implements ElementSurface {
       // M14's Piper lesson: a warm helper that has died must not leave callers waiting on a line
       // that will never come, and the next call must respawn rather than write into a dead pipe.
       child.on("exit", () => {
-        this.failAllWaiters(
+        this.replies.failAll(
           new ElementNotFoundError("unreadable", "The window reader stopped unexpectedly."),
         );
         this.child = null;
         this.ready = null;
-      });
-
-      this.waiters.push({
-        onLine: (line) => {
-          clearTimeout(timer);
-          if (line === "READY") resolve();
-          else
-            reject(
-              new ElementNotFoundError(
-                "unreadable",
-                `The window reader did not start cleanly: ${line}`,
-              ),
-            );
-        },
-        onExit: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
       });
 
       // Nothing is written to stdin here. With `-File` the script is already loaded, and stdin
@@ -506,12 +482,8 @@ export class WindowsElements implements ElementSurface {
       const line = this.buffer.slice(0, index).replace(/\r$/, "");
       this.buffer = this.buffer.slice(index + 1);
       if (line.length === 0) continue;
-      this.waiters.shift()?.onLine(line);
+      this.replies.deliver(line);
     }
-  }
-
-  private failAllWaiters(error: Error): void {
-    while (this.waiters.length > 0) this.waiters.shift()?.onExit(error);
   }
 }
 

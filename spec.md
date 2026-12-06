@@ -8130,6 +8130,21 @@ Post-v0:
       304,305,306,307 Internet access"). The live pass will say whether that reads badly.
   - **Proven by tests and the eval:** everything above. **Live-only:** the marker visible above
     the taskbar, the real chooser on her real screen, and the desktop case end to end.
+  - **Live finding 0.1 (2026-12-06): a reader bug from M16, exposed by the taskbar read.** In
+    Notepad, "where's the file menu?" answered "I can't point inside this window yet", with
+    `[pointing] taskbar not read`, on a PC so loaded Piper took 9.3 s for a line.
+    - **Cause:** the UIA host answers in order with no id. A request that timed out was removed
+      from the queue and its late reply went to the next request: the window read got another
+      command's answer, the taskbar read got the probe's. Before the taskbar read, nothing was
+      sent right after a timeout, so the late reply was dropped. M19's lesson again: a new path
+      that does not pass through the accident.
+    - **Fix:** `src/main/uia/replyQueue.ts`: a timed-out request keeps its place and swallows
+      its late reply, and the reader logs which request was slow. `tests/replyQueue.test.ts` (5
+      tests); restoring the old removal fails 3. `scripts/taskbar-host-repro.ts` (read-only)
+      drives the real host the way pointAt does: Notepad 26, taskbar 34, every round.
+    - **Re-watch owed:** 0.1. **Queued:** a slow read refuses as `unreadable`, so the answer says
+      "I can't point inside this window yet" when the truth was "it took too long".
+    - `npm test`: 4387 passed, 139 skipped, across 188 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

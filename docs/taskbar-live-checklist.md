@@ -80,3 +80,26 @@ after pulling: the main process is built once at startup.
 - [ ] **4.1** In Notepad, ask **"where's the recycle bin?"**
       **Expect:** "I couldn't find … among the N controls I can see in … and on the taskbar."
       No marker.
+
+## Findings
+
+- **0.1 failed live (2026-12-06), and was a bug in the window reader, now fixed; the fix is not
+  re-watched yet.** "where's the file menu?" in Notepad answered "Click File at the top left…
+  I can't point inside this window yet, so look for it there." The terminal said
+  `[pointing] taskbar not read`; the step took about 9 s, and Piper took 9.3 s for one line in
+  the same run (the PC was heavily loaded).
+  - **Cause:** the UIA host answers in order with no id. A request that timed out was removed
+    from the queue, and its late reply went to the next request. So the window read got another
+    command's answer and refused, and the taskbar read got the probe's answer. Before taskbar
+    pointing nothing was sent right after a timeout, so the late reply found an empty queue and
+    was dropped, which hid the bug since M16.
+  - **Not the cause:** the host itself. `scripts/taskbar-host-repro.ts`, through the same code,
+    read Notepad (26) and the taskbar (34) on every round.
+  - **Fix:** `src/main/uia/replyQueue.ts`. A timed-out request keeps its place and swallows its
+    own late reply; the reader logs `[pointing] reader: <VERB> took over N ms` when one does.
+    `tests/replyQueue.test.ts` (5); putting the old removal back fails 3 of them.
+  - **Re-watch:** 0.1 again. If the PC is that loaded again, the terminal now says which request
+    was slow, and the answer should still be the marker or an honest "took too long".
+  - **Seen, not fixed:** a slow read is an `unreadable` refusal, so with the planner's `say` the
+    answer ends "I can't point inside this window yet", a claim about the window when the truth
+    was "it took too long". Queued.

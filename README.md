@@ -1311,8 +1311,11 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 "where's the clock?" draw the marker on the taskbar, from any window or the desktop. Bluetooth
 lives in a popup, so it points at the button that opens it and says what to click next. Nothing is
 clicked. The taskbar's button names now go to the model with the window's.
-- **4380 tests green across 186 files, 131 skipped.** The chooser eval (gpt-5-mini): 27 of 27,
+- **4387 tests green across 188 files, 139 skipped.** The chooser eval (gpt-5-mini): 27 of 27,
   controls included. See `spec.md` §9 (taskbar pointing).
+- **First live check (0.1) failed**: on a heavily loaded PC a slow reply from the window reader
+  was handed to the next request, so Notepad's File menu was not pointed at. Fixed (a late reply
+  now goes to the request that asked); 0.1 is to be re-watched.
 
  By default a spoken instruction is now heard by **OpenAI
 Realtime**: the recording is sent at Enter, transcribed, and the same connection decides what to
