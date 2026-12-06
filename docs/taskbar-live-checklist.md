@@ -199,5 +199,10 @@ after pulling: the main process is built once at startup.
     wait, enumerate until the list stops moving), reads the taskbar, asks the chooser, then reads
     the taskbar again. Nothing in the log says which took the time: no
     `[pointing] reader: … took over` line, so no single request hit its limit.
-  - **Cause unknown; not fixed.** Next step: per-stage timings on the `[pointing]` line, then
-    reproduce with the same window in front.
+  - **Cause unknown; not fixed.** Every reader and chooser call the planner makes now logs its
+    own line (`src/main/uia/timedPointing.ts`, 2026-12-06), for example
+    `[pointing] enumerate 18400 ms (380 elements)` or `[pointing] chooser 2100 ms (45 candidates)`.
+    Durations and counts only; a failure is logged by its code, never its message. Each enumerate
+    is allowed 20 s (`ENUM_TIMEOUT_MS`), so two slow ones would explain the time without any
+    "took over" line: a hypothesis for the timings to settle.
+  - **Next:** repeat 1.2 with the same window in front and read the `[pointing]` lines.

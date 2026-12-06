@@ -286,10 +286,11 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
 
   `npm test`: 4351 across 185 files, 131 skipped (a scratch node build of SQLite again).
 - **Taskbar pointing (after M37, before M38).** Built 2026-12-06; the live pass is owed.
-  `docs/taskbar-live-checklist.md`: 4 ticked of 11 (1.2 took 41 s: a finding, cause unknown). Pointing reads the Windows taskbar as well as
+  `docs/taskbar-live-checklist.md`: 4 ticked of 11 (1.2 took 41 s: a finding, cause unknown;
+  every pointing stage now logs its time). Pointing reads the Windows taskbar as well as
   the window in front, so "where's the volume?" works from any window or the desktop. Reverses
   M16's "foreground window only" line for the taskbar alone (spec.md §2, §6d, §9).
-  `npm test`: 4423 across 189 files, 139 skipped. Live finding 0.1 (a late reply from the
+  `npm test`: 4428 across 190 files, 139 skipped. Live finding 0.1 (a late reply from the
   window reader handed to the next request, since M16) is fixed and re-watched (0.1 ticked).
   1.1's two findings (the previous marker flashing; an answer too long to hear) are fixed and
   were seen in R.1. R.1 also found the box on the battery: a display-sized marker window turns on

@@ -8208,6 +8208,13 @@ Post-v0:
   - **1.2 ticked by Sejal (2026-12-06):** the marker on the clock. Finding: the run took 41.3 s
     (planning 1.9 s, so about 39 s inside `pointAt`), with no request over its limit. Which
     stage is not logged; cause unknown, not fixed. Checklist: 4 of 11.
+    - **Per-stage timings added** (`src/main/uia/timedPointing.ts`): main wraps the reader and
+      chooser it gives the planner, and each call logs `[pointing] <stage> N ms (count)`, or
+      `<stage> failed after N ms (<code>)`. Durations and counts only: no name, title or error
+      message, and the error is rethrown as the same object. `tests/timedPointing.test.ts` (5);
+      four mutations (the chooser dropping the user's words, logging a failure's message,
+      rethrowing a new error, logging the window title) each fail 1-2 of them.
+    - `npm test`: 4428 passed, 139 skipped, across 190 files.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the

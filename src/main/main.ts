@@ -92,6 +92,7 @@ import { UnavailableCalendar } from "../core/calendar/UnavailableCalendar.ts";
 import { WindowsScreen } from "./screen/WindowsScreen.ts";
 import { UnavailableScreen } from "../core/screen/UnavailableScreen.ts";
 import { WindowsElements } from "./uia/WindowsElements.ts";
+import { timedChooser, timedElements } from "./uia/timedPointing.ts";
 import { ModelElementChooser } from "../core/screen/ModelElementChooser.ts";
 import { UnavailableElements } from "../core/screen/UnavailableElements.ts";
 import { UnavailableChooser } from "../core/screen/UnavailableChooser.ts";
@@ -726,8 +727,10 @@ app.whenReady().then(() => {
       calendar ?? new UnavailableCalendar(),
       parts.speech,
       screenSurfaceOrNull ?? new UnavailableScreen(),
-      elements ?? new UnavailableElements(),
-      chooser ?? new UnavailableChooser(),
+      // Taskbar finding 1.2: every reader and chooser call the planner makes is timed on its own
+      // `[pointing]` line (durations and counts only), so a slow answer says which stage was slow.
+      elements ? timedElements(elements, Date.now, console.log) : new UnavailableElements(),
+      chooser ? timedChooser(chooser, Date.now, console.log) : new UnavailableChooser(),
       undefined, // sleep — the real clock; only tests need to skip the settle delays
       parts.chain,
       // M22. Bot mode only: the same directory the bot sender uses, so the check before a dialog
