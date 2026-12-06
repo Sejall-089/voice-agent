@@ -12,8 +12,9 @@ a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed
 all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-12-07 with
 all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). Next:
 M38. M34's seven open findings stay queued behind Phase 1.**
-The newest context file is `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05), a summary of M20 to M36
-and what the next session needs. The detail for M20 to M36 lives in `spec.md` (§9's entry for
+The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
+taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
+to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for
 each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live checklist:
 
 - **M20 - GitHub issues, the second connector.** `docs/M20-live-checklist.md`: 15 boxes
@@ -318,11 +319,11 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
-2. `PROJECT_CONTEXT_UPDATE_10.md` — status through M36, and what M37 needs
-3. `spec.md` §9 (M20 to M37) and the checklists above — the detail behind it (M37 is newer than
-   `PROJECT_CONTEXT_UPDATE_10.md`: read its entry in §9)
-4. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
-5. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
+2. `PROJECT_CONTEXT_UPDATE_11.md` — status through taskbar pointing, and what M38 needs
+3. `PROJECT_CONTEXT_UPDATE_10.md` — M20 to M36
+4. `spec.md` §9 (M20 to M37, taskbar pointing) and the checklists above — the detail behind them
+5. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
+6. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
    through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus
    `future_scope_post_m14.md`
 
@@ -350,3 +351,6 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
   covered by `PROJECT_CONTEXT_UPDATE_9.md`.
 - `PROJECT_CONTEXT_UPDATE_9.md`: M17 to M19 - still accurate about them, but its "what the next
   session needs" is long done. M20 to M36 are covered by `PROJECT_CONTEXT_UPDATE_10.md`.
+- `PROJECT_CONTEXT_UPDATE_10.md`: M20 to M36 - still accurate about them, but its status and
+  "what the next session needs" (M37) are done. M37 and taskbar pointing are covered by
+  `PROJECT_CONTEXT_UPDATE_11.md`.
