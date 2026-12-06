@@ -1316,9 +1316,11 @@ clicked. The taskbar's button names now go to the model with the window's.
 - **First live check (0.1) failed**: on a heavily loaded PC a slow reply from the window reader
   was handed to the next request, so Notepad's File menu was not pointed at. Fixed (a late reply
   now goes to the request that asked) and re-watched: the marker landed on File.
-- **1.1 passed** (the marker above the taskbar), with two findings, both fixed and owed a
-  re-watch (R.1). The previous marker no longer flashes before the new one: each answer gets a new
-  marker window. The answer is shorter: "Checking the controls on screen…" without the model's
+- **1.1 was ticked and is reopened**: zoomed, its photo shows the box on the battery. A marker
+  window the size of the display turns on Windows' Do Not Disturb, whose bell shifts the tray
+  icons left after they were read (finding R.1, not fixed yet). 1.1's two other findings are
+  fixed and were seen working in R.1. The previous marker no longer flashes before the new one:
+  each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" without the model's
   guess at the target, and "Volume Speakers" without "(Realtek(R) Audio): 88%".
 
  By default a spoken instruction is now heard by **OpenAI

@@ -8187,6 +8187,19 @@ Post-v0:
       `MarkerWindow`, which has no hide. That is the point of the fix, but it means the test
       cannot show the flash itself; the recon and R.1 do.
     - `npm test`: 4417 passed, 139 skipped, across 189 files.
+  - **R.1 (2026-12-06): no flash, the short wording heard, and the marker on the wrong button.**
+    Sejal's photos show the box on the battery, labelled "Volume Speakers", and the 1.1 photo shows
+    the same: **1.1 is reopened.**
+    - **Cause, measured** (`scripts/overlay-tray-recon.cjs`): the marker window is exactly the
+      size of the display. Windows takes it for a full-screen app and turns on Do Not Disturb,
+      and the taskbar gains a "Notifications" button that moves every tray icon left 42 px
+      (Volume 1705 -> 1663, Power 1747 -> 1705). The marker is drawn where Volume was read, before
+      the window existed: on the battery. One DIP shorter than the display, the tray is
+      unchanged.
+    - **Why nothing caught it:** both taskbar reads come before the marker exists; drawing the
+      answer is what moves the target. A window's controls do not move, so window pointing was
+      right throughout. Every marker has also been switching Do Not Disturb on while it is up.
+    - **Not fixed yet.**
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

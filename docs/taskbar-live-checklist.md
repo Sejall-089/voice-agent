@@ -1,7 +1,7 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-06, by Sejal: 2 of 11 ticked (0.1 after a fix, 1.1). 1.1's two
-> findings are fixed; R.1 re-watches them.** A ticked box means **a person at the keyboard watched it happen in the
+> **PARTLY RUN, 2026-12-06, by Sejal: 1 of 11 ticked (0.1 after a fix). 1.1 was ticked and is
+> reopened: its photo, zoomed, shows the box on the battery (finding R.1, not fixed yet).** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
 >
@@ -40,8 +40,9 @@ after pulling: the main process is built once at startup.
 
 ## 1. The taskbar, from a window
 
-- [x] **1.1** *(Sejal, 2026-12-06: "marker on volume above taskbar"; terminal
-      `[pointing] taskbar: 33 controls`. Two findings below.)* With Notepad in front, ask **"where's the volume?"**
+- [ ] **1.1** *(Ticked 2026-12-06 from Sejal's "marker on volume above taskbar", REOPENED the
+      same day: the photo, zoomed, shows the box on the battery with the label "Volume Speakers
+      (Realtek(R) Audio): 88%". Finding R.1. Two other findings below, fixed.)* With Notepad in front, ask **"where's the volume?"**
       **Expect:** the marker on the speaker icon at the right end of the taskbar, drawn **above**
       the taskbar, and "Pointing at "Volume …" — right end of the taskbar." What could be wrong:
       the marker hidden under the taskbar (both are always-on-top windows). *(Script-verified
@@ -54,7 +55,10 @@ after pulling: the main process is built once at startup.
       **Expect:** the marker on that app's button, "middle of the taskbar" on Windows 11.
 - [ ] **1.4** Ask **"where's the start button?"**
       **Expect:** the marker on Start.
-- [ ] **R.1** *(Re-watch of 1.1's two findings, fixed 2026-12-06.)* In Notepad, ask **"where's
+- [ ] **R.1** *(Re-watch of 1.1's two findings, fixed 2026-12-06. Run by Sejal 2026-12-06: "R.1
+      worked, no fla[sh]"; the photos show the new narration and "Pointing at "Volume
+      Speakers" — right end of the taskbar.", and the box on the BATTERY. Left open for the
+      marker; see finding R.1.)* In Notepad, ask **"where's
       the file menu?"**, wait for the marker, then ask **"where's the volume?"**
       **Expect:**
       - nothing on File at any moment of the second ask: the marker appears only on the volume
@@ -152,3 +156,24 @@ after pulling: the main process is built once at startup.
      (`taskbarShortName`: "Volume Speakers", "Clock", "Brave"). The chooser still sees the full
      names, so the 27-of-27 eval's input is unchanged. The chooser's SAY is kept: it is the part
      written after the controls were read, and it is capped at 300 characters.
+
+- **R.1 (2026-12-06): the flash is gone and the words are right, but the box was on the BATTERY,
+  and so was 1.1's.** Sejal: "R.1 worked, no fla[sh]". Her photos confirm the narration ("Checking
+  the controls on screen…") and the answer ("Pointing at "Volume Speakers" — right end of the
+  taskbar."). Zoomed in, though, the pink box surrounds the battery icon, with the speaker icon to
+  its left. The 1.1 photo (6:44 PM) shows the same: box on the battery, label "Volume Speakers
+  (Realtek(R) Audio): 88%". In both photos a Do Not Disturb bell sits after the clock.
+  - **Cause, measured** (`scripts/overlay-tray-recon.cjs`): a window exactly the size of the
+    display, which is what the marker window is, makes Windows treat it as a full-screen app and
+    turn on Do Not Disturb. The taskbar gains a "Notifications" button at 1860 and every tray icon
+    moves left 42 px: Volume 1705 -> 1663, Power 1747 -> 1705. The marker is drawn at the rect
+    read BEFORE the window was shown, which is now the battery's. With the window one DIP shorter
+    than the display, the tray does not change. After the window goes, the tray goes back: a
+    capture with UIA's rects drawn on it matched the pixels exactly.
+  - **Why the checks missed it:** both taskbar reads happen before the marker exists (the re-read
+    passed, Volume was at 1705 both times). The change is caused by drawing the answer. And it was
+    never a window-pointing bug, because a window's controls do not move when the bell appears.
+  - **Side effect, also real:** every marker, window or taskbar, has been switching her Do Not
+    Disturb on while it is up.
+  - **1.1 reopened:** its tick recorded "marker on volume", and its own photo shows the battery.
+  - **Not fixed yet.**
