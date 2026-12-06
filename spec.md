@@ -7990,6 +7990,15 @@ Post-v0:
         the app's prices.
       - Both runs together cost about $0.19.
       - **H1 ticked live by Sejal the same day:** first audio 2404 and 2500 ms; the clipboard was empty, so the unchanged label was not seen live.
+    - **Sejal, from the H1 photo: "why 2 same line of ans".** A one-sentence answer was drawn
+      twice while it was spoken: once as the caption, once as the result. The caption is the
+      sentence being said, and a one-sentence answer is its only sentence. **Changed:** the bar
+      draws the caption only when it differs from the result (`captionAddsSomething` in
+      `CommandBar.tsx`; whitespace runs compared as one space). A longer answer still gets it.
+      - 3 tests, 3 mutations caught: always drawn (2), spacing compared exactly (1), never drawn
+        beside a result (2).
+      - `scripts/caption-recon.cjs`, built page, real window: 10 of 10. The one-sentence answer
+        is drawn once, with no caption, while its clip plays.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

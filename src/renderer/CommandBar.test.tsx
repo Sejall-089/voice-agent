@@ -351,6 +351,28 @@ describe("the caption (M37b)", () => {
     expect(host.querySelector(".command-echo")?.textContent).toContain("Paris");
   });
 
+  // Sejal's live H1 (2026-12-06): a one-sentence answer was shown twice while it was spoken.
+  it("is not drawn when it is the whole result again (a one-sentence answer)", () => {
+    bridge.fire("echo", "The capital of Maharashtra is Mumbai.");
+    bridge.fire("caption", "The capital of Maharashtra is Mumbai.");
+
+    expect(caption()).toBeNull();
+    // Precondition: the result itself is there, once.
+    expect(host.querySelector(".command-echo")?.textContent).toBe("The capital of Maharashtra is Mumbai.");
+  });
+
+  it("the same, when the result's spacing differs from the sentence spoken", () => {
+    bridge.fire("echo", "The capital of India\nis New Delhi. ");
+    bridge.fire("caption", "The capital of India is New Delhi.");
+    expect(caption()).toBeNull();
+  });
+
+  it("is still drawn when the result says more than the sentence (a longer answer)", () => {
+    bridge.fire("echo", "The capital of India is New Delhi. It is the seat of the government.");
+    bridge.fire("caption", "The capital of India is New Delhi.");
+    expect(caption()).toBe("The capital of India is New Delhi.");
+  });
+
   it("is cleared when the bar opens again or is reset, even if the stop never arrived", () => {
     bridge.fire("caption", "Still talking.");
     bridge.fire("show");

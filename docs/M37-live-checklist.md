@@ -72,7 +72,8 @@ For each spoken check, note three lines in the terminal:
       does this chart say?"** or **"explain what a DNS server does"**.
       Expect: under the input, a line with a blue bar on its left shows **the sentence being
       said**, changing as the voice moves on, and **gone when the voice stops**. The full answer
-      stays below it. The bar does not vanish while it is still speaking; it hides about 12 s
+      stays below it. A one-sentence answer has **no caption**, only the answer, once (changed
+      after H1's photo showed it twice). The bar does not vanish while it is still speaking; it hides about 12 s
       after the voice stops (if you never clicked into it).
 
 - [ ] **H5. Escape before Enter sends nothing.** Press the hotkey, say a few words, then press

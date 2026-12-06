@@ -6,7 +6,7 @@
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
-// IT SHOWS THE BAR'S WINDOW FOR ABOUT TEN SECONDS, without focus (showInactive), with audio
+// IT SHOWS THE BAR'S WINDOW FOR ABOUT TWELVE SECONDS, without focus (showInactive), with audio
 // MUTED (Chromium's --mute-audio: the clips play and end as usual, and nothing is heard). No
 // mouse, no keys. Main here is a stand-in for WindowsShell + SpeechSession: it sends the result,
 // then for each sentence the caption and the clip, over the same channels, and waits for the
@@ -128,6 +128,24 @@ app.whenReady().then(async () => {
   await sleep(300);
   check("after the voice: the caption is gone", (await win.webContents.executeJavaScript(READ)) === null, null);
   check("after the voice: the result is still there", (await win.webContents.executeJavaScript(ECHO)) === RESULT, await win.webContents.executeJavaScript(ECHO));
+
+  // Sejal's live H1 (2026-12-06): a one-sentence answer was drawn twice while it was spoken, as
+  // the caption and as the result. Now the caption is left out when it is the whole result again.
+  const ONE = "The capital of Maharashtra is Mumbai.";
+  win.webContents.send("commandbar:echo", ONE);
+  await sleep(300);
+  id += 1;
+  const oneFinished = new Promise((r) => ended.set(id, r));
+  win.webContents.send("commandbar:caption", ONE);
+  win.webContents.send("speech:play", wav(CLIP_MS), id);
+  await sleep(CLIP_MS / 2);
+  check("one-sentence answer, mid-clip: no caption repeating it", (await win.webContents.executeJavaScript(READ)) === null, await win.webContents.executeJavaScript(READ));
+  const echoes = await win.webContents.executeJavaScript(`[...document.querySelectorAll(".command-echo")].map((el) => el.textContent)`);
+  check("one-sentence answer, mid-clip: the result drawn once", JSON.stringify(echoes) === JSON.stringify([ONE]), echoes);
+  if (pngDir !== null) writeFileSync(join(pngDir, "caption-one-sentence.png"), (await win.webContents.capturePage()).toPNG());
+  const oneError = await Promise.race([oneFinished, sleep(CLIP_MS + 3000).then(() => "no speech:ended")]);
+  check("one-sentence clip played to its end", oneError === null, oneError);
+  win.webContents.send("commandbar:caption", null);
 
   const failed = checks.filter((c) => !c.ok).length;
   console.log(`${checks.length - failed} of ${checks.length} passed`);

@@ -1303,7 +1303,7 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 Realtime**: the recording is sent at Enter, transcribed, and the same connection decides what to
 do, in text. Every gate and confirm is unchanged, and the words the model writes beside a tool
 call ("Got it, sending…") are dropped. Piper speaks the reply one sentence at a time, and the bar
-shows the sentence being said. Settings → Privacy → *How it hears you* switches back to whisper
+shows the sentence being said (not for a one-sentence answer, which would only repeat it). Settings → Privacy → *How it hears you* switches back to whisper
 on this PC; dictation is always local.
 - Measured through the app's own code (12 trials, 12 right): **first audio about 2.4 s after
   Enter**, against 5.8 s before.

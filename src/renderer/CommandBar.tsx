@@ -304,8 +304,9 @@ export function CommandBar(): JSX.Element {
       )}
 
       {heard !== null && <div className="voice-heard">heard: “{heard}”</div>}
-      {/* M37b. What the voice is saying, sentence by sentence, only while it is saying it. */}
-      {caption !== null && (
+      {/* M37b. What the voice is saying, sentence by sentence, only while it is saying it — and
+          not when it is the whole result again (captionAddsSomething). */}
+      {caption !== null && captionAddsSomething(caption, echo) && (
         <div className="command-caption" aria-live="polite">
           {caption}
         </div>
@@ -319,6 +320,17 @@ export function CommandBar(): JSX.Element {
       )}
     </div>
   );
+}
+
+// M37b, from Sejal's live H1 (2026-12-06): "The capital of Maharashtra is Mumbai." was shown twice,
+// as the caption and as the result under it, for as long as the voice spoke. A one-sentence answer
+// IS its only spoken sentence, so the caption repeated it and added nothing. So the caption is drawn
+// only when it differs from the result, compared with runs of whitespace treated as one space (the
+// result may be laid out over lines that the voice reads as one). A longer answer still gets it.
+export function captionAddsSomething(caption: string, result: string | null): boolean {
+  if (result === null) return true;
+  const squeeze = (text: string): string => text.replace(/\s+/g, " ").trim();
+  return squeeze(caption) !== squeeze(result);
 }
 
 // What the buddy looks like: listening, working (thinking or transcribing) or at rest.
