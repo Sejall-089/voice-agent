@@ -12,7 +12,9 @@
 // produce a dialog a person can read. CLAUDE.md: a log line proves what the app decided, not
 // what the user saw.
 //
-// It builds a window with main.ts's exact options (640x640, frameless, transparent,
+// It builds a window with main.ts's exact options (since M38 the island: top centre, here at its
+// tallest, 70% of the work area, so it still reaches the middle where the dialog opens; until M38
+// a 640x640 window in the middle of the screen; frameless, transparent,
 // alwaysOnTop) and opens a dialog with WindowsShell.confirm()'s exact options, in each
 // arrangement below. For each it asks Windows what is actually at nine points across the
 // dialog's rectangle (WindowFromPoint) — "9/9" means the dialog is the top window at every one.
@@ -118,9 +120,9 @@ app.whenReady().then(async () => {
   const { workArea } = screen.getPrimaryDisplay();
   const bar = new BrowserWindow({
     width: 640,
-    height: 640,
+    height: Math.floor(workArea.height * 0.7), /* M38: the island at its tallest */
     x: Math.round(workArea.x + (workArea.width - 640) / 2),
-    y: Math.round(workArea.y + (workArea.height - 640) / 2),
+    y: Math.round(workArea.y + 8) /* M38: the island, at the top centre */,
     show: false,
     frame: false,
     transparent: true,

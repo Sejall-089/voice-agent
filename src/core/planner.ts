@@ -19,7 +19,7 @@ import { CANCELLED_BEFORE_START, CANCELLED_BY_YOU, EXPIRED } from "./jobs/messag
 import { jobsLead } from "./jobs/answerLead.ts";
 import { toSpokenConfirm, toSpokenNarration, toSpokenResult, toSpokenWithLead } from "./speech.ts";
 import { emailOpenHint } from "./contextHints.ts";
-import { EARLIER_TURNS_FETCH, selectEarlierTurns } from "./recentTurns.ts";
+import { EARLIER_TURNS_FETCH, followUpTurns } from "./recentTurns.ts";
 import {
   isScreenQuestionRefusal,
   rewritesForAScreenQuestion,
@@ -100,6 +100,21 @@ const REFUSAL = "I can't do that yet — I don't have a tool for that.";
 // hours ago is only somebody else's words. Rows 647 and 667, both answered in prose about their
 // previous turn, had turns 76 and 152 minutes old.
 export const PREVIOUS_TURN_MAX_AGE_MS = 10 * 60 * 1000;
+
+// The kinds of turn never handed to the model as a previous or earlier turn, for the reasons
+// `decide` gives (an unknown reference, unread content, an unfilled blank, an unasked step, a
+// dropped send, a screen question refused). M38b: exported so the island's history thread marks
+// follow-up turns by the very rule the planner applies.
+export function withheldFromFollowUps(entry: ActionLogEntry): boolean {
+  return (
+    isUnknownReferenceRefusal(entry) ||
+    isUnreadContentRefusal(entry) ||
+    isUnfilledBlankRefusal(entry) ||
+    isUnaskedStepRefusal(entry) ||
+    isDroppedSendRefusal(entry) ||
+    isScreenQuestionRefusal(entry)
+  );
+}
 const TRUNCATED =
   "I couldn't work out what to do — the model ran out of room before it answered. " +
   "Try a shorter, more direct instruction.";
@@ -380,23 +395,18 @@ export class Planner {
     //
     //    And a turn older than PREVIOUS_TURN_MAX_AGE_MS (M32), whatever it was. At the cutoff it
     //    is still sent; a moment past it, not. A timestamp that cannot be read is judged as before.
-    const withheld = (entry: ActionLogEntry): boolean =>
-      isUnknownReferenceRefusal(entry) ||
-      isUnreadContentRefusal(entry) ||
-      isUnfilledBlankRefusal(entry) ||
-      isUnaskedStepRefusal(entry) ||
-      isDroppedSendRefusal(entry) ||
-      isScreenQuestionRefusal(entry);
-    const recent = this.log.getRecent(EARLIER_TURNS_FETCH);
-    const last = recent.at(-1) ?? null;
-    const stale = last !== null && this.now() - Date.parse(last.ts) > PREVIOUS_TURN_MAX_AGE_MS;
-    const previousTurn = last !== null && (stale || withheld(last)) ? null : last;
-    // M36. And up to two turns before it, for follow-up questions (core/recentTurns.ts): only
-    // when there is a previous turn, under the same age limit and the same exclusions.
-    const earlierTurns =
-      previousTurn === null
-        ? []
-        : selectEarlierTurns(recent, previousTurn, this.now(), PREVIOUS_TURN_MAX_AGE_MS, withheld);
+    //
+    //    M36. And up to two turns before it, for follow-up questions (core/recentTurns.ts): only
+    //    when there is a previous turn, under the same age limit and the same exclusions.
+    //
+    //    M38b: the choice is `followUpTurns`, which the island's history thread also calls to
+    //    mark the turns a follow-up can use, so what it shows is what this sends.
+    const { previous: previousTurn, earlier: earlierTurns } = followUpTurns(
+      this.log.getRecent(EARLIER_TURNS_FETCH),
+      this.now(),
+      PREVIOUS_TURN_MAX_AGE_MS,
+      withheldFromFollowUps,
+    );
     // M36 fix. Whether the clipboard is the very text the previous request had, as a fact for
     // the MODEL only: `asked` goes to the two planning calls below, and every tool, `prepare`
     // and gate keeps `context` exactly as captured.

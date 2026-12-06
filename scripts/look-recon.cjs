@@ -155,9 +155,9 @@ async function commandBar(theme) {
   const { workArea } = screen.getPrimaryDisplay();
   const win = new BrowserWindow({
     width: 640,
-    height: 640,
+    height: Math.floor(workArea.height * 0.7), /* M38: the island at its tallest */
     x: Math.round(workArea.x + (workArea.width - 640) / 2),
-    y: Math.round(workArea.y + (workArea.height - 640) / 2),
+    y: Math.round(workArea.y + 8) /* M38: the island, at the top centre */,
     show: false,
     frame: false,
     transparent: true,

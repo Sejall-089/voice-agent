@@ -15,6 +15,26 @@ export const EARLIER_TURNS_MAX = 2;
 // alone is three rows; this leaves room for two such chains and the previous turn.
 export const EARLIER_TURNS_FETCH = 10;
 
+// The turns a planning call is sent: the previous one, and up to EARLIER_TURNS_MAX before it.
+//
+// The previous turn is the last row the user was in front of, unless it is older than
+// `maxAgeMs` (M32) or `withheld` says the model must not see it; a timestamp that cannot be read
+// is not judged stale. Earlier turns go only with a previous one: a follow-up to nothing is not
+// one. Moved here from the planner at M38b, unchanged, so that the island's history thread can
+// mark the turns a follow-up can use by calling the same code the planner does.
+export function followUpTurns(
+  recent: readonly ActionLogEntry[],
+  now: number,
+  maxAgeMs: number,
+  withheld: (entry: ActionLogEntry) => boolean,
+): { previous: ActionLogEntry | null; earlier: ActionLogEntry[] } {
+  const last = recent.at(-1) ?? null;
+  const stale = last !== null && now - Date.parse(last.ts) > maxAgeMs;
+  const previous = last !== null && (stale || withheld(last)) ? null : last;
+  const earlier = previous === null ? [] : selectEarlierTurns(recent, previous, now, maxAgeMs, withheld);
+  return { previous, earlier };
+}
+
 // From the recent rows (oldest first, as ActionLog.getRecent gives them), the turns before
 // `previous`:
 //   - only rows strictly BEFORE `previous` in the list, and none of the steps of `previous`'s own

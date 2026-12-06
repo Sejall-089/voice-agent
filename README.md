@@ -1298,6 +1298,13 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
+**M38 (the island, chat history, Clear history) is being built (7 Dec 2026).** The command bar is
+now an island at the top centre of the screen, as tall as what it shows: it grows downward with an
+answer, and a click below it reaches the app beneath. It is still the same window and appears only
+when you press the hotkey. Next in M38: a thread of your earlier instructions and answers inside it,
+then "Clear history" in Settings. 4491 tests green across 193 files run (139 skipped). The live
+pass is owed. See `spec.md` §9 (M38).
+
 **M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**
 (`docs/M37-live-checklist.md`).
 - Her words: "OpenAI Realtime is noticeably faster".

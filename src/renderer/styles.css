@@ -10,17 +10,20 @@ body {
   font-family: var(--font);
 }
 
-#root {
+/* M38a: the island. The window is exactly as tall as .island (main sizes it to the page's report),
+   so nothing here may depend on the window's height: no 100vh. Until M38 #root filled a fixed
+   640x640 window and centred the card in it, so the card grew up and down from the middle. */
+.island {
   display: flex;
-  align-items: center;
   justify-content: center;
-  height: 100vh;
   box-sizing: border-box;
 }
 
 .command-bar {
   width: 560px;
-  max-height: calc(100vh - 48px);
+  /* The island's ceiling less the room around the card (core/island.ts, cardMaxHeight), set by the
+     page from the screen's height. Past it, the result scrolls inside the card. */
+  max-height: var(--card-max, 400px);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -30,7 +33,7 @@ body {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow);
   padding: 16px 18px;
-  -webkit-app-region: drag;
+  /* M38a: anchored at the top centre, so no longer draggable by its card. */
   position: relative;
 }
 
@@ -39,9 +42,10 @@ body {
   animation: bar-pop 260ms var(--ease-pop);
 }
 
+/* M38a: the island drops in from the top edge it hangs from. */
 @keyframes bar-pop {
   from {
-    transform: translateY(6px) scale(0.97);
+    transform: translateY(-8px) scale(0.97);
   }
   to {
     transform: none;

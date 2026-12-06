@@ -10,7 +10,7 @@ export class InMemoryActionLog implements ActionLog {
     this.entries.push(entry);
   }
 
-  logMiss(instruction: string): void {
+  logMiss(instruction: string, stamp?: { jobId: string; detached: boolean }): void {
     this.misses.push(instruction);
     this.entries.push({
       ts: new Date().toISOString(),
@@ -19,6 +19,7 @@ export class InMemoryActionLog implements ActionLog {
       arguments: null,
       result: null,
       status: "no_tool",
+      ...(stamp ?? {}),
     });
   }
 

@@ -33,6 +33,8 @@ import { DictationSession } from "./shell/DictationSession.ts";
 import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
 import { combineInstructionBusy, createOnDictateHotkey } from "./dictate.ts";
 import { onSettingsGear } from "./settingsGear.ts";
+import { IslandPlacement } from "./islandPlacement.ts";
+import { islandBounds, islandSize } from "../core/island.ts";
 import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
@@ -174,27 +176,22 @@ let statusPill: PillWindow<BrowserWindow> | null = null;
 let pointerWatcher: WindowsPointerWatcher | null = null;
 let pillTimer: ReturnType<typeof setInterval> | null = null;
 
-const WINDOW_WIDTH = 640;
-const WINDOW_HEIGHT = 640;
-
 function createCommandBar(): BrowserWindow {
-  // Center explicitly — Electron's default placement for a frameless window isn't
-  // reliably centered on Windows, so it can end up hugging the top of the screen.
-  // Use workArea (not workAreaSize): it carries the display's x/y origin, which matters
-  // on multi-monitor setups where the primary display doesn't start at (0, 0).
+  // M38a: the island. The top centre of the primary display's WORK AREA (it carries the
+  // display's origin, which matters when the primary display does not start at (0, 0)), at a
+  // starting height; from then on the page reports the height it needs and IslandPlacement
+  // follows it (src/main/islandPlacement.ts). Until M38 this was a fixed 640x640 window centred
+  // on the screen, draggable by its card. The island is anchored: not movable.
   const { workArea } = screen.getPrimaryDisplay();
-  const x = Math.round(workArea.x + (workArea.width - WINDOW_WIDTH) / 2);
-  const y = Math.round(workArea.y + (workArea.height - WINDOW_HEIGHT) / 2);
+  const start = islandBounds(workArea, islandSize(null, workArea));
 
   const win = new BrowserWindow({
-    width: WINDOW_WIDTH,
-    height: WINDOW_HEIGHT,
-    x,
-    y,
+    ...start,
     show: false,
     frame: false,
     transparent: true,
     resizable: false,
+    movable: false,
     alwaysOnTop: true,
     skipTaskbar: true,
     webPreferences: {
@@ -277,7 +274,14 @@ app.whenReady().then(() => {
   if (!isPrimaryInstance) return;
   commandBar = createCommandBar();
 
-  // M15. The bar is a 640x640 always-on-top window in the middle of the screen, and `pointAt`
+  // M38a. The island's size follows its page; a display change re-places it.
+  const island = new IslandPlacement(commandBar, () => screen.getPrimaryDisplay().workArea);
+  ipcMain.on("commandbar:height", (event, height: unknown) => {
+    island.onHeight(event.sender === commandBar?.webContents, height);
+  });
+  screen.on("display-metrics-changed", () => island.reposition());
+
+  // M15. The bar is an always-on-top window (M38: the island at the top centre), and `pointAt`
   // photographs the screen while it is open — so without this the app would hand the vision
   // model a picture of its own UI sitting on top of whatever the user was asking about.
   //

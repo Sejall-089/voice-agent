@@ -123,7 +123,7 @@ export class SqliteMemory implements Memory, ActionLog {
       );
   }
 
-  logMiss(instruction: string): void {
+  logMiss(instruction: string, stamp?: { jobId: string; detached: boolean }): void {
     this.logAction({
       ts: new Date().toISOString(),
       instruction,
@@ -131,6 +131,7 @@ export class SqliteMemory implements Memory, ActionLog {
       arguments: null,
       result: null,
       status: "no_tool",
+      ...(stamp ?? {}),
     });
   }
 
@@ -153,9 +154,10 @@ export class SqliteMemory implements Memory, ActionLog {
           arguments: string | null;
           result: string | null;
           status: ActionLogEntry["status"];
+          job_id: string | null;
         }
       >(
-        `SELECT ts, instruction, tool, arguments, result, status FROM action_log
+        `SELECT ts, instruction, tool, arguments, result, status, job_id FROM action_log
           WHERE detached IS NULL OR detached = 0
           ORDER BY id DESC LIMIT ?`,
       )
@@ -167,6 +169,10 @@ export class SqliteMemory implements Memory, ActionLog {
       arguments: row.arguments ? (JSON.parse(row.arguments) as ToolInput) : null,
       result: row.result,
       status: row.status,
+      // M38b: which job wrote it, so the history thread can mark the turns a follow-up can use.
+      // Left off a row no job wrote (every row from before M23). Never rendered to the model:
+      // the prompt names a turn's instruction, tool, arguments and result only.
+      ...(row.job_id !== null ? { jobId: row.job_id } : {}),
     }));
   }
 

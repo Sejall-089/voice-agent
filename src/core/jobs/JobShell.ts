@@ -137,7 +137,9 @@ export class JobLog implements ActionLog {
   logMiss(instruction: string): void {
     // Attached, this is the miss it always was — the ranked backlog of spec §8 included.
     if (this.job.isAttached()) {
-      this.real.logMiss(instruction);
+      // M38b: stamped, so the history thread can tell this refusal is the turn a follow-up
+      // would be sent with (core/history.ts).
+      this.real.logMiss(instruction, { jobId: this.job.id, detached: false });
       return;
     }
     this.logAction({

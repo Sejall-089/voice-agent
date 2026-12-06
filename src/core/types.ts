@@ -1067,7 +1067,9 @@ export interface ActionLogEntry {
 
 export interface ActionLog {
   logAction(entry: ActionLogEntry): void;
-  logMiss(instruction: string): void; // records a "no_tool" miss
+  // Records a "no_tool" miss. M38b: `stamp` says which job's it is (JobLog passes it), so the
+  // row carries the job's id like every other row a job writes.
+  logMiss(instruction: string, stamp?: { jobId: string; detached: boolean }): void;
   // The single most recently logged entry, or null on a fresh session — the planner's
   // one turn of state, fed back into the next chooseTool call. Rows a DETACHED job wrote are
   // skipped (M23): the previous turn is what the user last did in front of the bar.

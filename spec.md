@@ -250,6 +250,22 @@ sovlable"), planned and approved the same day.** One M16 line is reversed on pur
   close when the bar takes focus, so "Bluetooth" points at the button that opens one and says
   what to click next); desktop icons; a second monitor's taskbar (`Shell_SecondaryTrayWnd`).
 
+**Added after v0 (M38: the island, chat history, Clear history) — asked for by Sejal 2026-12-07,
+planned and approved the same day.** No new window: the command bar becomes the island.
+- **The bar is an island at the top centre** of the primary display's work area: the same
+  window (it also plays every sound and records the microphone, so it is never recreated), no
+  longer centred or draggable, and exactly as tall as its content: it grows downward, and a
+  click below it reaches the app beneath. It appears only when summoned and hides as the bar
+  always has.
+- **It shows earlier turns**: a thread of past instructions and the text shown as their
+  answers, read from the `jobs` table already in `memory.db` (every instruction since M23 has a
+  row). Nothing new is stored. The turns a follow-up question would be sent with are marked, by
+  the planner's own rule.
+- **Settings → Your data gains "Clear history"**: past instructions and answers, and the log
+  file, deleted; remembered facts, settings and keys kept.
+- **Still out**: an always-visible idle island, a buddy that follows the cursor, a separate
+  history window, history search, and placing the island on a second monitor.
+
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
   live-verified. It was out of v0 deliberately — voice is a second way to produce the
@@ -328,7 +344,8 @@ sovlable"), planned and approved the same day.** One M16 line is reversed on pur
   clicks — to open a waiting confirm's dialog, cancel a job, or mute the chime — and that is
   the whole of what it may do. Anything beyond those two windows and the bar is still out.
   **M35 adds the settings window, asked for** (see "Added after v0 (M35)" above); anything
-  beyond those three windows and the bar is still out.
+  beyond those three windows and the bar is still out. **M38 adds no window**: the bar itself
+  becomes the top-centre island, with a history thread inside it ("Added after v0 (M38)").
 - Auth systems, accounts, cloud sync.
 
 If a task seems to require anything in the OUT list, stop and flag it.
@@ -8288,6 +8305,67 @@ Post-v0:
       **Queued next:** M38 (a top-centre island, chat history); M37's findings 1 and 3 and
       M34's seven stay queued.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
+- [ ] **M38 — the top-centre island, chat history, and Clear history (Phase 1, last slice).**
+      Planned and approved 2026-12-07. Sejal's decisions: the island appears only when summoned
+      (it grows downward and hides as the bar did); history lives in the island, as a thread above
+      the new instruction, scrollable back; Settings gains "Clear history". The design and its
+      limits are in §2 "Added after v0 (M38)". Built in three parts.
+  - [ ] **M38a — the island. Built 2026-12-07; the live pass is owed.**
+    - **Recon first** (`scripts/island-recon.cjs`, read-only: a bar-like window at the top
+      centre, pixels read from the composed desktop, takes no focus):
+      - **Resizing while hidden shows the old answer.** Shrinking the window to its collapsed
+        size before hiding (the plan) put the previous answer back on screen for one sample
+        (about 20 ms) after the next show in 3 of 16 rounds. Leaving its size alone and letting
+        the page's first report after the show shrink it did so in 0 of 24 (reset awaited or
+        not); blanking the page first, 0 of 8. **So the plan changed: nothing is resized on
+        hide.** Taskbar finding 1.1's lesson again: a hidden window keeps its last picture.
+      - **Growing and shrinking while shown:** the new size drawn 20-36 ms after `setBounds`,
+        no black or white frame below the old edge (24 grows and shrinks).
+      - **Below the island is not the island:** `WindowFromPoint` under the collapsed card
+        answers another process.
+      - **The tray is unchanged** with the island at its tallest (600x470 DIP): no Do Not
+        Disturb bell (taskbar finding R.1).
+    - **Built:**
+      - `src/core/island.ts`: `islandBounds` (top centre of the work area, inset 8 DIP, the
+        origin carried, shrunk to fit), `islandSize` (the page's height, clamped between 64 and
+        70% of the work area), `cardMaxHeight`, `readIslandHeight`, the room around the card
+        (8 above, 72 below for its shadow: the first screenshots showed a 48 DIP room cutting
+        the shadow in a hard line).
+      - `src/main/islandPlacement.ts`: the window follows `commandbar:height`, only from the
+        bar's own page and only a finite positive number; a display change re-places it at the
+        height it had. `main.ts` creates the window there, `movable: false`.
+      - The page: `.island` wraps the card and is measured (`src/renderer/islandHeight.ts`, a
+        ResizeObserver); `#root` no longer fills a fixed window; the card is not draggable and
+        drops in from the top.
+    - **Recons updated** to the island's place at its tallest: `confirm-zorder`, `look`,
+      `pill-click` and the five `ask-recon` cases that build the bar. Re-run (each sends no key
+      or click):
+      - `confirm-zorder-recon`: unchanged: an unparented dialog under a visible island 0 of 9
+        points on top, the parented arrangements 9 of 9;
+      - `blur-recon`: unchanged (an outside click blurs with the bar still visible, the app's own
+        hide blurs with it hidden);
+      - `screen-talk-recon` 10 of 10;
+      - `caption-recon` 10 of 10;
+      - `look-recon`: the bar's five pictures (light) taken and the island looked at; the run then
+        hung at the Settings picture on a scratch build, which M38 does not touch, and was stopped.
+    - **Not run** (they send keys or clicks to the desktop, so a person must be away from it and
+      ask): `pill-click-recon` and the `ask-recon` cases.
+    - **Mutations, each with the Edit tool and reverted:** a vertically centred island (5 tests
+      failed), the work area's origin dropped (3), no ceiling (1), any number taken as a height
+      (1), the sender check removed (1), the reported height ignored (3).
+  - [ ] **M38b — the thread.** In progress. Built so far:
+    - `JobStore.listHistory` (work only, ended only, newest first, paged by `before`), an index
+      on `jobs(created_at)`;
+    - `followUpTurns` (core/recentTurns.ts), moved out of the planner unchanged, and
+      `withheldFromFollowUps` (core/planner.ts): the planner and the thread call the same code;
+    - `historyPage` (core/history.ts) marks `followUp` (the turns a follow-up would be sent with
+      now) and `recent` (inside the 10-minute window);
+    - `getRecent` returns each row's job id, and an attached job's miss is now stamped with it
+      (it was the one row a job wrote without it, and it can be the previous turn).
+    - Mutations: marks by age alone (3 tests failed), live jobs listed (1), the miss unstamped
+      (1), the job id dropped (1).
+  - [ ] **M38c — Clear history.** Not started.
+  - `npm test`: 4491 passed, 139 skipped, across 194 files (193 run). Typecheck clean.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

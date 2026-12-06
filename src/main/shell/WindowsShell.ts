@@ -1103,8 +1103,10 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     } else {
       // THE BAR GETS OUT OF THE WAY, DELIBERATELY (M19 live fix).
       //
-      // The bar is a 640x640 always-on-top window in the middle of the screen, and the dialog
-      // opens in the same place. Until M19 the only thing keeping one off the other was a side
+      // Until M38 the bar was a 640x640 always-on-top window in the middle of the screen, and
+      // the dialog opened in the same place. (Since M38 it is the island at the top centre, as
+      // tall as its content; a tall answer still reaches the middle, and nothing below may assume
+      // the two do not overlap.) Until M19 the only thing keeping one off the other was a side
       // effect: the dialog took focus, the bar blurred, and the blur handler hid it. That works
       // only when the bar HAD focus. In a chain it does not — step 2's result re-shows the bar
       // with showInactive(), an unfocused window never blurs, and step 3's dialog opened

@@ -75,7 +75,32 @@ export interface JobStore {
   // Those wait for the user (core/jobs/pill.ts): one that happened last week and was never seen
   // is still owed.
   loadUnacknowledged(since: number): JobRecord[];
+  // M38b. Past instructions for the island's history thread, NEWEST FIRST: work only (a question
+  // about the jobs themselves is not a turn), ended only (a live job is still in the bar or the
+  // pill), and created strictly before `before` when it is given — the page after one ending at
+  // that time. Read-only.
+  listHistory(options: { before?: number; limit: number }): HistoryEntry[];
 }
+
+// M38b. What the history thread shows of a job: what was asked, how, when, how it ended, and
+// the text that was shown as its answer (null when a confirm was declined).
+export interface HistoryEntry {
+  id: string;
+  instruction: string;
+  result: string | null;
+  state: JobState;
+  input: InstructionInput | null;
+  createdAt: number;
+}
+
+const toHistory = (record: JobRecord): HistoryEntry => ({
+  id: record.id,
+  instruction: record.instruction,
+  result: record.result,
+  state: record.state,
+  input: record.input,
+  createdAt: record.createdAt,
+});
 
 const LIVE: readonly JobState[] = ["queued", "running", "needs-you"];
 
@@ -123,6 +148,20 @@ export class InMemoryJobStore implements JobStore {
             (record.state === "cancelled" && record.stepsRun > 0 && record.seenAt === null)),
       )
       .map((record) => ({ ...record }));
+  }
+
+  listHistory(options: { before?: number; limit: number }): HistoryEntry[] {
+    const before = options.before;
+    return [...this.records.values()]
+      .filter(
+        (record) =>
+          record.kind === "work" &&
+          !LIVE.includes(record.state) &&
+          (before === undefined || record.createdAt < before),
+      )
+      .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+      .slice(0, Math.max(0, Math.floor(options.limit)))
+      .map(toHistory);
   }
 }
 
@@ -240,5 +279,20 @@ export class SqliteJobStore implements JobStore {
       )
       .all(since)
       .map(fromRow);
+  }
+
+  listHistory(options: { before?: number; limit: number }): HistoryEntry[] {
+    const limit = Math.max(0, Math.floor(options.limit));
+    const before = options.before ?? Number.MAX_SAFE_INTEGER;
+    return this.db
+      .prepare<[number, number], Row>(
+        `SELECT * FROM jobs
+          WHERE kind = 'work' AND state NOT IN ('queued', 'running', 'needs-you')
+            AND created_at < ?
+          ORDER BY created_at DESC, id DESC
+          LIMIT ?`,
+      )
+      .all(before, limit)
+      .map((row) => toHistory(fromRow(row)));
   }
 }

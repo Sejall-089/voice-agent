@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { cardMaxHeight, ISLAND_PAD_BOTTOM, ISLAND_PAD_TOP } from "../core/island.ts";
+import { observeIslandHeight } from "./islandHeight.ts";
 import { MicRecorder } from "./audio/recorder.ts";
 import { SpeechPlayer } from "./audio/player.ts";
 import { ChimePlayer } from "./audio/chime.ts";
@@ -25,6 +27,13 @@ export function CommandBar(): JSX.Element {
   const [question, setQuestion] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const islandRef = useRef<HTMLDivElement>(null);
+  // M38a: main sizes the window to whatever height the island reports.
+  useEffect(() => {
+    const island = islandRef.current;
+    if (island === null) return undefined;
+    return observeIslandHeight(island, (height) => window.api.reportHeight(height));
+  }, []);
   // One recorder for the window's lifetime — the mic is opened and released per recording.
   // useRef(null) + lazy init, not useRef(new MicRecorder()): the latter constructs a
   // throwaway recorder on every single render.
@@ -233,91 +242,105 @@ export function CommandBar(): JSX.Element {
   };
 
   return (
-    <div className="command-bar" ref={barRef}>
-      {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
-      <button
-        type="button"
-        className="settings-gear"
-        aria-label="Settings"
-        title="Settings"
-        onClick={() => window.api.openSettings()}
-      >
-        <GearIcon />
-      </button>
-      {/* What the app is waiting to be told. Above the input, because the input is its answer. */}
-      {question !== null && <div className="command-question">{question}</div>}
-      <div className="command-row">
-        {/* B7b: the app's face. Decorative; its colour and motion follow what the bar is doing. */}
-        <span className={`buddy buddy-${mood(voice, thinking && question === null)}`} aria-hidden="true" />
-        <textarea
-          ref={inputRef}
-          className="command-input"
-          rows={1}
-          placeholder={question !== null ? "type your answer…" : "ask me anything, or just talk…"}
-          value={text}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
-          autoFocus
-        />
+    // M38a: the island. The wrapper leaves room above the card and below it for its shadow, and
+    // is what is measured: the window main sizes to it is exactly this tall (islandHeight.ts).
+    <div
+      className="island"
+      ref={islandRef}
+      style={
+        {
+          paddingTop: ISLAND_PAD_TOP,
+          paddingBottom: ISLAND_PAD_BOTTOM,
+          "--card-max": `${cardMaxHeight(window.screen.availHeight)}px`,
+        } as CSSProperties
+      }
+    >
+      <div className="command-bar" ref={barRef}>
+        {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
+        <button
+          type="button"
+          className="settings-gear"
+          aria-label="Settings"
+          title="Settings"
+          onClick={() => window.api.openSettings()}
+        >
+          <GearIcon />
+        </button>
+        {/* What the app is waiting to be told. Above the input, because the input is its answer. */}
+        {question !== null && <div className="command-question">{question}</div>}
+        <div className="command-row">
+          {/* B7b: the app's face. Decorative; its colour and motion follow what the bar is doing. */}
+          <span className={`buddy buddy-${mood(voice, thinking && question === null)}`} aria-hidden="true" />
+          <textarea
+            ref={inputRef}
+            className="command-input"
+            rows={1}
+            placeholder={question !== null ? "type your answer…" : "ask me anything, or just talk…"}
+            value={text}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            autoFocus
+          />
+        </div>
+  
+        {/* B7b: the keys, under the box rather than in its placeholder (where they wrapped onto a
+            second line). Only while nothing else is shown below the box. */}
+        {voice === "idle" && !thinking && status === null && echo === null && heard === null && (
+          <div className="bar-hint">
+            {question !== null ? "enter to answer · esc to cancel" : "enter to run · esc to cancel"}
+          </div>
+        )}
+  
+        {/* The "it is listening right now" cue, and what to do about it. */}
+        {voice === "recording" && (
+          <div className="voice-indicator recording">
+            <Waveform read={readLevel} />
+            listening…{" "}
+            <span className="voice-hint">enter to run · type to cancel · esc to close</span>
+          </div>
+        )}
+        {voice === "stopped" && (
+          <div className="voice-indicator stopped">
+            <StopIcon />
+            stopped at 90 seconds.{" "}
+            <span className="voice-hint">enter to run what you said · esc to discard</span>
+          </div>
+        )}
+        {/* The planner is working. 6-13s of it is the model, and an empty bar during that
+            is indistinguishable from a hang. Shown for typed and dictated runs alike. */}
+        {/* ...but not while it is waiting on a question: then it is the USER it is waiting for. */}
+        {thinking && question === null && (
+          <div className="voice-indicator thinking">
+            <Dots />
+            thinking…
+          </div>
+        )}
+        {/* What the app is about to do inside another app, said before it does it. There is no
+            undo for opening someone's reply box, so being told is the protection. */}
+        {status !== null && <div className="command-status">{status}</div>}
+        {voice === "transcribing" && (
+          <div className="voice-indicator transcribing">
+            <Dots />
+            writing down what you said…
+          </div>
+        )}
+  
+        {heard !== null && <div className="voice-heard">heard: “{heard}”</div>}
+        {/* M37b. What the voice is saying, sentence by sentence, only while it is saying it — and
+            not when it is the whole result again (captionAddsSomething). */}
+        {caption !== null && captionAddsSomething(caption, echo) && (
+          <div className="command-caption" aria-live="polite">
+            {caption}
+          </div>
+        )}
+        {/* The result. Plain text, except that the issue links this app itself hands back are
+            drawn as links — see ResultText for which, and for what a click does. */}
+        {echo !== null && (
+          <div className="command-echo">
+            <ResultText text={echo} />
+          </div>
+        )}
       </div>
-
-      {/* B7b: the keys, under the box rather than in its placeholder (where they wrapped onto a
-          second line). Only while nothing else is shown below the box. */}
-      {voice === "idle" && !thinking && status === null && echo === null && heard === null && (
-        <div className="bar-hint">
-          {question !== null ? "enter to answer · esc to cancel" : "enter to run · esc to cancel"}
-        </div>
-      )}
-
-      {/* The "it is listening right now" cue, and what to do about it. */}
-      {voice === "recording" && (
-        <div className="voice-indicator recording">
-          <Waveform read={readLevel} />
-          listening…{" "}
-          <span className="voice-hint">enter to run · type to cancel · esc to close</span>
-        </div>
-      )}
-      {voice === "stopped" && (
-        <div className="voice-indicator stopped">
-          <StopIcon />
-          stopped at 90 seconds.{" "}
-          <span className="voice-hint">enter to run what you said · esc to discard</span>
-        </div>
-      )}
-      {/* The planner is working. 6-13s of it is the model, and an empty bar during that
-          is indistinguishable from a hang. Shown for typed and dictated runs alike. */}
-      {/* ...but not while it is waiting on a question: then it is the USER it is waiting for. */}
-      {thinking && question === null && (
-        <div className="voice-indicator thinking">
-          <Dots />
-          thinking…
-        </div>
-      )}
-      {/* What the app is about to do inside another app, said before it does it. There is no
-          undo for opening someone's reply box, so being told is the protection. */}
-      {status !== null && <div className="command-status">{status}</div>}
-      {voice === "transcribing" && (
-        <div className="voice-indicator transcribing">
-          <Dots />
-          writing down what you said…
-        </div>
-      )}
-
-      {heard !== null && <div className="voice-heard">heard: “{heard}”</div>}
-      {/* M37b. What the voice is saying, sentence by sentence, only while it is saying it — and
-          not when it is the whole result again (captionAddsSomething). */}
-      {caption !== null && captionAddsSomething(caption, echo) && (
-        <div className="command-caption" aria-live="polite">
-          {caption}
-        </div>
-      )}
-      {/* The result. Plain text, except that the issue links this app itself hands back are
-          drawn as links — see ResultText for which, and for what a click does. */}
-      {echo !== null && (
-        <div className="command-echo">
-          <ResultText text={echo} />
-        </div>
-      )}
     </div>
   );
 }

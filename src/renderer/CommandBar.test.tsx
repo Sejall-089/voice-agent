@@ -46,6 +46,7 @@ function fakeApi() {
     submit: (text: string) => void sent.push(`submit:${JSON.stringify(text)}`),
     close: () => void sent.push("close"),
     openSettings: () => void sent.push("openSettings"),
+    reportHeight: (height: number) => void sent.push(`height:${height}`),
     notifyTyping: () => void sent.push("typing"),
     openResultLink: () => undefined,
     voiceStarted: () => undefined,

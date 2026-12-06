@@ -53,6 +53,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   result         TEXT
 );
 
+-- M38b. The island's history thread pages through jobs newest first. IF NOT EXISTS: this whole
+-- script runs on every start, on an install that already has the table.
+CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON jobs (created_at);
+
 -- M23. App settings (the chime's mute). NOT the facts table: a fact is something the user
 -- taught the app and \`recall\` reads back; a setting is neither.
 CREATE TABLE IF NOT EXISTS settings (

@@ -63,6 +63,11 @@ const api = {
   openSettings(): void {
     ipcRenderer.send("commandbar:open-settings");
   },
+  // renderer → main (M38a): the height the island needs, card and shadow room included. Main
+  // checks it is this page and a finite positive number before sizing the window to it.
+  reportHeight(height: number): void {
+    ipcRenderer.send("commandbar:height", height);
+  },
 
   // --- Voice (M7). Audio is captured here in the renderer; main only orchestrates. ---
 

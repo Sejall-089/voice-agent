@@ -106,8 +106,8 @@ void app.whenReady().then(async () => {
   const { workArea } = screen.getPrimaryDisplay();
   // The real command bar, with main.ts's options, page and preload.
   const bar = new BrowserWindow({
-    width: 640, height: 640,
-    x: Math.round(workArea.x + (workArea.width - 640) / 2), y: Math.round(workArea.y + (workArea.height - 640) / 2),
+    width: 640, height: Math.floor(workArea.height * 0.7), /* M38: the island at its tallest */
+    x: Math.round(workArea.x + (workArea.width - 640) / 2), y: Math.round(workArea.y + 8) /* M38: the island, at the top centre */,
     show: false, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true,
     webPreferences: { preload: join(buildDir, "preload/preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
