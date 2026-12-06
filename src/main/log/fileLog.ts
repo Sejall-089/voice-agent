@@ -43,6 +43,9 @@ export interface FileLog {
   knownSecrets(): readonly string[];
   // The log files' text, oldest first, for the export. A missing file is skipped.
   read(): string[];
+  // M38c, "Clear history": removes both files. True only when neither is there afterwards
+  // (checked by looking again, not by trusting the removal). The next line starts a new file.
+  clear(): boolean;
 }
 
 export function createFileLog(options: {
@@ -106,6 +109,27 @@ export function createFileLog(options: {
         }
       }
       return texts;
+    },
+    clear() {
+      for (const path of [rotated, current]) {
+        try {
+          options.fs.rmSync(path, { force: true });
+        } catch {
+          // still there: the read-back below says so
+        }
+      }
+      // Counted again from the disk at the next write, as at start.
+      size = null;
+      let gone = true;
+      for (const path of [rotated, current]) {
+        try {
+          options.fs.statSync(path);
+          gone = false;
+        } catch {
+          // not there: what was asked for
+        }
+      }
+      return gone;
     },
   };
 }

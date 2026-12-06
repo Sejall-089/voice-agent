@@ -42,6 +42,7 @@ export function Settings(): JSX.Element {
   const [includeContent, setIncludeContent] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [deleteNote, setDeleteNote] = useState<string | null>(null);
+  const [clearNote, setClearNote] = useState<string | null>(null);
   const [wipedNote, setWipedNote] = useState<string | null>(null);
 
   const load = useCallback(async (keepTyped: boolean) => {
@@ -156,6 +157,12 @@ export function Settings(): JSX.Element {
     setExportNote("Exporting…");
     const reply = await window.settings.exportLog(includeContent);
     setExportNote(reply?.sentence ?? "The log couldn't be exported.");
+  };
+
+  // M38c. Main shows the native confirm; the page only asks, and shows main's sentence.
+  const onClearHistory = async (): Promise<void> => {
+    const reply = await window.settings.clearHistory();
+    setClearNote(reply?.sentence ?? null);
   };
 
   const onDeleteAll = async (): Promise<void> => {
@@ -360,6 +367,21 @@ export function Settings(): JSX.Element {
           {exportNote !== null && (
             <span className="test-result" role="status">
               {exportNote}
+            </span>
+          )}
+        </div>
+        <p className="intro">
+          Your past instructions and their answers are kept so the bar can show them and a follow-up
+          question can refer to them. Clear history deletes them and empties the log; remembered facts
+          and settings stay.
+        </p>
+        <div className="section-actions">
+          <button type="button" onClick={() => void onClearHistory()}>
+            Clear history…
+          </button>
+          {clearNote !== null && (
+            <span className="test-result" role="status">
+              {clearNote}
             </span>
           )}
         </div>

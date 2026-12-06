@@ -8392,8 +8392,38 @@ Post-v0:
       "Earlier" paging from the newest item (1), the late-read guard removed (1), a link click
       opening the answer (1), a state word on a finished turn (1), a full page not counted as
       "more" (1), a question's answer re-reading the thread (1), no re-read on open (1).
-  - [ ] **M38c — Clear history.** Not started.
-  - `npm test`: 4516 passed, 139 skipped, across 196 files (195 run). Typecheck clean.
+  - [ ] **M38c — Clear history.** Built; the live pass is owed.
+    - `clearHistory(db)` (core/memory/clearHistory.ts), one transaction: deletes every ended job
+      except an unacknowledged background one (the pill's: the job manager still holds it and would
+      write its row back when it is seen or dismissed), then every action-log row whose job is
+      gone or that has no job. Live jobs and their rows stay; facts and settings are not touched.
+      Then VACUUM and `wal_checkpoint(TRUNCATE)`, because a deleted row's text stays in free pages
+      and in the -wal file. A failure there is reported (`compacted: false`), not thrown: the rows
+      are already gone. A throw means the transaction rolled back and nothing was deleted.
+    - Read back from disk (tests/clearHistory.test.ts, real SQLite in WAL mode): a marker string is
+      in the file's bytes before and gone after. A second connection mid-read makes the checkpoint
+      busy (`compacted: false`, after SQLite's 5 s busy wait); a VACUUM throwing better-sqlite3's
+      own `SqliteError` does too.
+    - `fileLog.clear()`: removes `voice-agent.log` and `voice-agent.1.log`, then looks again; true
+      only if neither is there. The next line starts a new file, counted from zero.
+    - `settings:clear-history` (settingsHandlers.ts), sender-checked like every Settings channel: a
+      native confirm with fixed text (`CLEAR_HISTORY_CONFIRM`: what goes, what stays, that
+      follow-ups lose it, the pill's jobs kept, can't be undone) → the database → the log → one line
+      with counts only, the first line of the new log. If the database refuses, the log is left too
+      and the sentence says nothing was deleted. What could not be finished is named
+      (`clearedSentence`). main.ts shares one `confirmInSettings` for this and Delete all.
+    - Settings → Your data: "Clear history…" beside "Delete all my data…", with a sentence on what
+      is kept and why. PRIVACY.md: a "Your history" entry and a "Clearing your history" section.
+    - Mutations: VACUUM skipped (the read-back failed), the checkpoint skipped (read-back), the
+      pill's jobs deleted (2 tests), rows with no job kept (1), a failed VACUUM reported as
+      compacted (1, after a test was added: it first SURVIVED, because the busy reader makes the
+      checkpoint busy, not VACUUM), the checkpoint's busy flag ignored (1), the rotated log left
+      (2), the log's size counter not reset (1), "cleared" said without looking again (1), the
+      confirm's answer ignored (1), the log cleared after the database refused (1), an uncompacted
+      file reported as clean (1), the Settings button calling Delete all (1).
+    - Not testable here: main.ts's three lines that hand the real database and log to the handler.
+      The live checklist covers them.
+  - `npm test`: 4534 passed, 139 skipped, across 197 files (196 run). Typecheck clean.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

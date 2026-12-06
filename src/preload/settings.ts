@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   ChromeReply,
+  ClearReply,
   DeleteReply,
   ExportReply,
   HelpId,
@@ -67,6 +68,10 @@ const settings = {
   // Main asks for the confirm in a NATIVE dialog; the page can only ask main to ask.
   deleteAll(): Promise<DeleteReply> {
     return ipcRenderer.invoke("settings:delete-all");
+  },
+  // M38c. Same: main shows the native confirm, and clears only if it was answered there.
+  clearHistory(): Promise<ClearReply> {
+    return ipcRenderer.invoke("settings:clear-history");
   },
   // M35 (B7). The optional voice download. Main holds the URLs and the paths; the page polls.
   voiceStart(): Promise<VoiceReply> {

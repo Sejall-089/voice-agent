@@ -34,6 +34,8 @@ export interface SettingsPayload {
 // beyond the file's own name.
 export type ExportReply = { saved: boolean; sentence: string } | null;
 export type DeleteReply = { started: boolean; sentence: string } | null;
+// M38c. Clear history: whether anything was deleted, and the sentence saying what.
+export type ClearReply = { cleared: boolean; sentence: string } | null;
 export type VoiceReply = VoiceState | null;
 
 export type SaveReply = { ok: true; restart: "button" | "manual" } | { ok: false; error: string };

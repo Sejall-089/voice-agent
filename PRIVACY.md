@@ -26,6 +26,13 @@ your PC to the services you configured, under your own account with each.
 - **The action log.** Each instruction, the tool it ran, its arguments and the result are kept in
   the same database, so you can see what the app did. Results can include text it read, such as
   an email summary.
+- **Your history.** Each instruction you give, how you gave it (typed or spoken) and the text the
+  app showed as its answer are kept in the same database, one row per instruction. The command
+  bar shows them as a thread above where you type (the last 10 minutes when it opens; older ones
+  behind *Earlier*), and a follow-up question ("and the second one?") is sent to the model with
+  the few most recent of them, as it was before the thread existed. The clipboard and screenshots
+  are never stored, so they are never in it. Nothing is deleted on its own: use **Clear history**
+  (below).
 - **Logs.** The app writes a diagnostic log to `logs\voice-agent.log` in its data folder (at most
   two files of 1 MB each; the older one is replaced). It holds what the app decided and did, and
   the results it showed you, much like the action log. Keys and tokens are masked before anything
@@ -121,6 +128,21 @@ text in a confirm dialog:
 
 The risk tiers and confirm gates that bound all of this are described in
 [SECURITY.md](SECURITY.md).
+
+## Clearing your history
+
+**Clear history** (Settings → *Your data*) deletes your past instructions and their answers from
+the database, and empties the log files. After it, the bar's thread is empty and a follow-up
+question can't refer to anything from before. It asks first, in a Windows dialog.
+
+It keeps:
+- remembered facts, your settings and your saved keys;
+- anything still running, or still waiting in the status pill: those are cleared by the next
+  Clear history after they are dismissed.
+
+Deleting a row in a database leaves its text in the file until something overwrites it, so the
+app also rebuilds the file. If another program has the database open, that step can't finish and
+the app says so: some text may stay in the file until you clear history again.
 
 ## Deleting your data
 

@@ -55,6 +55,11 @@ function world(
     writeThrows?: boolean;
     wiped?: string | null;
     stopThrows?: boolean;
+    // M38c
+    clearConfirm?: boolean;
+    cleared?: { jobs: number; rows: number; compacted: boolean };
+    clearThrows?: boolean;
+    logCleared?: boolean;
     // M35 (B7)
     voice?: VoiceState;
   } = {},
@@ -146,6 +151,22 @@ function world(
           return Promise.resolve();
         },
         markWipe: () => void calls.push("data:mark"),
+        confirmClearHistory: (text) => {
+          calls.push(`data:confirm-clear:${text.confirm}/${text.cancel}`);
+          return Promise.resolve(options.clearConfirm ?? false);
+        },
+        clearHistory: () => {
+          calls.push("data:clear-history");
+          if (options.clearThrows === true) {
+            // What better-sqlite3 throws when the file is locked: its own SqliteError, with a code.
+            throw Object.assign(new Error("database is locked"), { name: "SqliteError", code: "SQLITE_BUSY" });
+          }
+          return options.cleared ?? { jobs: 12, rows: 30, compacted: true };
+        },
+        clearLog: () => {
+          calls.push("data:clear-log");
+          return options.logCleared ?? true;
+        },
         quit: () => void calls.push("quit"),
         now: () => new Date(2026, 10, 20, 14, 5),
       },
@@ -186,6 +207,7 @@ describe("every channel answers the settings window only", () => {
     ["settings:open-data-folder", []],
     ["settings:export-log", [{ includeContent: true }]],
     ["settings:delete-all", []],
+    ["settings:clear-history", []],
     ["settings:voice-start", []],
     ["settings:voice-status", []],
     ["settings:voice-cancel", []],
@@ -204,10 +226,11 @@ describe("every channel answers the settings window only", () => {
     expect(w.logged.at(-1)).toMatch(/ignored .* from a window that is not Settings/);
   });
 
-  it("lists exactly these seventeen channels", () => {
+  it("lists exactly these eighteen channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
+      "settings:clear-history",
       "settings:delete-all",
       "settings:export-log",
       "settings:get",
@@ -632,6 +655,66 @@ describe("settings:delete-all", () => {
     const { DELETE_CONFIRM } = await import("../src/main/settings/settingsHandlers.ts");
     for (const thing of ["memory", "action log", "saved keys", "logs", "Chrome profile", "signs that Chrome out", "can't be undone"]) {
       expect(DELETE_CONFIRM.detail).toContain(thing);
+    }
+  });
+});
+
+// M38c. "Clear history": past instructions and answers, and the log file. Facts, settings and keys
+// stay; so do live jobs and the pill's.
+describe("settings:clear-history", () => {
+  it("asks main for a NATIVE confirm with the fixed wording; Cancel clears nothing", async () => {
+    const w = world({ clearConfirm: false });
+    expect(await w.call("settings:clear-history")).toEqual({ cleared: false, sentence: "Nothing was cleared." });
+    expect(w.calls).toEqual(["data:confirm-clear:Clear history/Cancel"]);
+  });
+
+  it("confirmed: the database, then the log file, then one line saying how much — with no text of any turn", async () => {
+    const w = world({ clearConfirm: true });
+    expect(await w.call("settings:clear-history")).toEqual({ cleared: true, sentence: "History cleared." });
+    expect(w.calls).toEqual(["data:confirm-clear:Clear history/Cancel", "data:clear-history", "data:clear-log"]);
+    expect(w.logged.at(-1)).toBe("[settings] cleared history: 12 turns, 30 log rows");
+  });
+
+  it("the file not rebuilt: says its text may still be in the data file", async () => {
+    const w = world({ clearConfirm: true, cleared: { jobs: 2, rows: 3, compacted: false } });
+    const reply = (await w.call("settings:clear-history")) as { cleared: boolean; sentence: string };
+    expect(reply.cleared).toBe(true);
+    expect(reply.sentence).toMatch(/^History cleared, but .*data file/);
+    expect(w.logged.at(-1)).toBe("[settings] cleared history: 2 turns, 3 log rows; the file was not compacted");
+  });
+
+  it("the log file not removed: says so", async () => {
+    const w = world({ clearConfirm: true, logCleared: false });
+    const reply = (await w.call("settings:clear-history")) as { cleared: boolean; sentence: string };
+    expect(reply.cleared).toBe(true);
+    expect(reply.sentence).toMatch(/^History cleared, but .*log file/);
+  });
+
+  it("the database refuses: NOTHING was deleted, so the log is left too, and the line names the cause, never the message", async () => {
+    const w = world({ clearConfirm: true, clearThrows: true });
+    const reply = (await w.call("settings:clear-history")) as { cleared: boolean; sentence: string };
+    expect(reply.cleared).toBe(false);
+    expect(reply.sentence).toMatch(/nothing was deleted/i);
+    expect(w.calls).not.toContain("data:clear-log");
+    const line = w.logged.find((entry) => entry.startsWith("[settings] clear history failed:"));
+    expect(line).toBeDefined();
+    expect(line).not.toContain("database is locked");
+  });
+
+  it("the confirm's wording says what goes, what stays, and that follow-ups lose it", async () => {
+    const { CLEAR_HISTORY_CONFIRM } = await import("../src/main/settings/settingsHandlers.ts");
+    for (const thing of [
+      "past instructions",
+      "answers",
+      "log file",
+      "Follow-up questions",
+      "Remembered facts",
+      "settings",
+      "keys",
+      "status pill",
+      "can't be undone",
+    ]) {
+      expect(CLEAR_HISTORY_CONFIRM.detail).toContain(thing);
     }
   });
 });

@@ -70,6 +70,7 @@ import { createLLMClient, modelSettingsFor } from "../core/llm/factory.ts";
 import { describeModelSettings } from "../core/llm/modelSettings.ts";
 import { createUsageLog } from "../core/llm/usage.ts";
 import { createDatabase } from "../core/memory/db.ts";
+import { clearHistory } from "../core/memory/clearHistory.ts";
 import { SqliteMemory } from "../core/memory/SqliteMemory.ts";
 import { SlackSender, webhookChannelWarning } from "../core/senders/SlackSender.ts";
 import { SlackBotSender } from "../core/senders/SlackBotSender.ts";
@@ -302,6 +303,29 @@ app.whenReady().then(() => {
   // running) opens it — through M34 it only said "I'm already running".
   const settingsWindow = new SettingsWindow({ outDir: join(__dirname, "..") });
   onSecondLaunch = () => void settingsWindow.open();
+  // M35 (B5), M38c. A native confirm over Settings, with fixed text from settingsHandlers.ts. The
+  // page can ask for it and never answer it; Cancel is the default button.
+  const confirmInSettings = async (text: {
+    title: string;
+    message: string;
+    detail: string;
+    confirm: string;
+    cancel: string;
+  }): Promise<boolean> => {
+    const options = {
+      type: "warning" as const,
+      title: text.title,
+      message: text.message,
+      detail: text.detail,
+      buttons: [text.confirm, text.cancel],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    };
+    const parent = settingsWindow.window();
+    const answer = parent === null ? await dialog.showMessageBox(options) : await dialog.showMessageBox(parent, options);
+    return answer.response === 0;
+  };
 
   // M35. THE CONFIGURATION, decided once, here, before anything reads it: the app's own saved
   // settings (keys encrypted with safeStorage — Windows DPAPI), with `.env` as the developer
@@ -669,21 +693,11 @@ app.whenReady().then(() => {
             return answer.canceled || answer.filePath === undefined || answer.filePath === "" ? null : answer.filePath;
           },
           writeFile: (path, text) => nodeFs.writeFileSync(path, text, "utf8"),
-          confirmDelete: async (text) => {
-            const options = {
-              type: "warning" as const,
-              title: text.title,
-              message: text.message,
-              detail: text.detail,
-              buttons: [text.confirm, text.cancel],
-              defaultId: 1,
-              cancelId: 1,
-              noLink: true,
-            };
-            const parent = settingsWindow.window();
-            const answer = parent === null ? await dialog.showMessageBox(options) : await dialog.showMessageBox(parent, options);
-            return answer.response === 0;
-          },
+          confirmDelete: (text) => confirmInSettings(text),
+          // M38c. The same native dialog, its own fixed text; Cancel is the default.
+          confirmClearHistory: (text) => confirmInSettings(text),
+          clearHistory: () => clearHistory(db),
+          clearLog: () => fileLog.clear(),
           stopAgentChrome: () => chromeLauncher.stop(),
           clearWebData: async () => {
             await session.defaultSession.clearStorageData();

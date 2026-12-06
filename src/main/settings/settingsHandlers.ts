@@ -21,9 +21,11 @@ import {
 } from "../../core/secrets.ts";
 import type { SettingsStore } from "../../core/settings.ts";
 import { realtimeAvailability } from "../../core/llm/realtime/availability.ts";
+import type { Cleared } from "../../core/memory/clearHistory.ts";
 import {
   featureStatus,
   validateChanges,
+  type ClearReply,
   type DeleteReply,
   type ExportReply,
   type VoiceReply,
@@ -113,6 +115,12 @@ export interface DataDeps {
   stopAgentChrome(): Promise<string>;
   clearWebData(): Promise<void>;
   markWipe(): void;
+  // M38c. "Clear history". A NATIVE confirm with the fixed text below; then the database
+  // (core/memory/clearHistory.ts, which throws only when nothing was deleted) and the log file
+  // (fileLog.clear(): true when neither file is left).
+  confirmClearHistory(text: typeof CLEAR_HISTORY_CONFIRM): Promise<boolean>;
+  clearHistory(): Cleared;
+  clearLog(): boolean;
   // Used instead of `relaunch` when this run cannot relaunch itself (the dev server).
   quit(): void;
   now(): Date;
@@ -128,6 +136,34 @@ export const DELETE_CONFIRM = {
   confirm: "Delete everything",
   cancel: "Cancel",
 } as const;
+
+// M38c. Says what goes and what stays, and the one thing that changes how the app behaves after:
+// a follow-up cannot reach back past it. Kept jobs are named because they will still be listed.
+export const CLEAR_HISTORY_CONFIRM = {
+  title: "Clear history?",
+  message: "Clear your history?",
+  detail:
+    "This deletes your past instructions and their answers, and empties the app's log file. " +
+    "Follow-up questions can't refer to anything from before. " +
+    "Remembered facts, your settings and your keys are kept, and so is anything still running or still in the status pill. " +
+    "This can't be undone.",
+  confirm: "Clear history",
+  cancel: "Cancel",
+} as const;
+
+export const CLEAR_CANCELLED = "Nothing was cleared.";
+export const CLEARED = "History cleared.";
+export const CLEAR_FAILED =
+  "History couldn't be cleared, and nothing was deleted. Close any other program that has the app's data open and try again.";
+
+// What could not be finished, after the rows themselves were deleted.
+export function clearedSentence(compacted: boolean, logGone: boolean): string {
+  const left: string[] = [];
+  if (!compacted) left.push("some of its text may stay in the data file until you clear it again");
+  if (!logGone) left.push("the log file couldn't be emptied");
+  if (left.length === 0) return CLEARED;
+  return `History cleared, but ${left.join(", and ")}: another program had it open.`;
+}
 
 export const EXPORT_CANCELLED = "Not saved.";
 export const EXPORT_FAILED = "The log couldn't be saved there. Choose another folder and try again.";
@@ -361,6 +397,31 @@ export function createSettingsIpc(
       }
       deps.data.quit();
       return { started: true, sentence: DELETE_DEV_SERVER } satisfies DeleteReply;
+    }),
+
+    // M38c. Confirm (native, fixed text) → the database → the log file → one line with counts
+    // only, which is then the first line of the new log. If the database refuses, it rolled back:
+    // nothing was deleted, so the log is left alone too and the sentence says nothing was.
+    "settings:clear-history": guarded("clear-history", async () => {
+      if (!(await deps.data.confirmClearHistory(CLEAR_HISTORY_CONFIRM))) {
+        return { cleared: false, sentence: CLEAR_CANCELLED } satisfies ClearReply;
+      }
+      let cleared: Cleared;
+      try {
+        cleared = deps.data.clearHistory();
+      } catch (error) {
+        deps.log(`[settings] clear history failed: ${describeFailure(error)}`);
+        return { cleared: false, sentence: CLEAR_FAILED } satisfies ClearReply;
+      }
+      const logGone = deps.data.clearLog();
+      const notes = [
+        ...(cleared.compacted ? [] : ["the file was not compacted"]),
+        ...(logGone ? [] : ["the log file was not removed"]),
+      ];
+      deps.log(
+        `[settings] cleared history: ${cleared.jobs} turns, ${cleared.rows} log rows${notes.length > 0 ? `; ${notes.join("; ")}` : ""}`,
+      );
+      return { cleared: true, sentence: clearedSentence(cleared.compacted, logGone) } satisfies ClearReply;
     }),
 
     // M35 (B7). The voice download: start (the page then polls status), cancel, and - after the

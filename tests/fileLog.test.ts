@@ -110,6 +110,49 @@ describe("rotation", () => {
   });
 });
 
+// M38c. "Clear history" empties the log too: its [main] lines hold what instructions returned.
+describe("clear()", () => {
+  const rotatedPath = (): string => join(userData, LOG_FOLDER, ROTATED_FILE);
+
+  it("removes the current file AND the rotated one, and says so by reading back", () => {
+    const log = createFileLog({ userData, fs, now: fixedNow, maxBytes: 200 });
+    for (let i = 0; i < 12; i++) log.write("INFO", `[main] result: answer ${i} ${"x".repeat(30)}`);
+    expect(existsSync(logPath()) && existsSync(rotatedPath())).toBe(true);
+
+    expect(log.clear()).toBe(true);
+    expect(existsSync(logPath())).toBe(false);
+    expect(existsSync(rotatedPath())).toBe(false);
+    expect(log.read()).toEqual([]);
+  });
+
+  it("the next line starts a new file, counted from nothing (no rotation, nothing dropped)", () => {
+    const log = createFileLog({ userData, fs, now: fixedNow, maxBytes: 200 });
+    for (let i = 0; i < 4; i++) log.write("INFO", `[main] line ${i} ${"x".repeat(30)}`);
+    log.clear();
+    log.write("INFO", "[settings] cleared history");
+    expect(readFileSync(logPath(), "utf8")).toBe("2026-11-20T10:00:00.000Z INFO [settings] cleared history\n");
+    expect(existsSync(rotatedPath())).toBe(false);
+  });
+
+  it("with no log yet, is true and does nothing", () => {
+    expect(createFileLog({ userData, fs, now: fixedNow }).clear()).toBe(true);
+  });
+
+  it("a file that cannot be removed (the real fs error shape) makes it false, and throws nothing", () => {
+    const log = createFileLog({ userData, fs, now: fixedNow });
+    log.write("INFO", "[main] result: something");
+    const locked: LogFs = {
+      ...fs,
+      rmSync: () => {
+        throw Object.assign(new Error("EBUSY: resource busy or locked, unlink"), { code: "EBUSY", syscall: "unlink" });
+      },
+    };
+    const lockedLog = createFileLog({ userData, fs: locked, now: fixedNow });
+    expect(lockedLog.clear()).toBe(false);
+    expect(existsSync(logPath())).toBe(true);
+  });
+});
+
 describe("a log never breaks the app", () => {
   it("a write that fails (the real fs error shape) is dropped, with ONE warning naming the cause", () => {
     const failing: LogFs = {

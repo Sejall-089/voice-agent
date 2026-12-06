@@ -123,6 +123,10 @@ function fakeBridge(
       calls.push(["deleteAll", ...args]);
       return Promise.resolve({ started: false, sentence: "Nothing was deleted." });
     },
+    clearHistory: (...args: unknown[]) => {
+      calls.push(["clearHistory", ...args]);
+      return Promise.resolve({ cleared: true, sentence: "History cleared." });
+    },
     // M35 (B7): a scripted download — each status poll returns the next state.
     voiceSteps: [] as unknown[],
     voiceStart: (...args: unknown[]) => {
@@ -319,6 +323,16 @@ describe("Your data", () => {
     await click(button("Delete all my data…"));
     expect(calls.filter((c) => c[0] === "deleteAll")).toEqual([["deleteAll"]]);
     expect(dataSection().textContent).toContain("Nothing was deleted.");
+    expect(host.querySelector("dialog, [role=dialog], [role=alertdialog]")).toBeNull();
+  });
+
+  it("Clear history (M38c) asks main (which shows the native confirm) and shows its answer; the page confirms nothing itself", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await click(button("Clear history…"));
+    expect(calls.filter((c) => c[0] === "clearHistory")).toEqual([["clearHistory"]]);
+    expect(calls.filter((c) => c[0] === "deleteAll")).toEqual([]);
+    expect(dataSection().textContent).toContain("History cleared.");
     expect(host.querySelector("dialog, [role=dialog], [role=alertdialog]")).toBeNull();
   });
 
