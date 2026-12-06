@@ -245,9 +245,26 @@ after pulling: the main process is built once at startup.
     tokens); it was refused only because she had switched away. Had she not, a marker could have
     gone on a control in Claude that mentions Brave. Once the re-read was empty, refused as
     "changed" (correct).
-  - **Cause unknown.** A hypothesis to test: a window covering the taskbar (the app she opened
-    filled the screen in her photos) makes every button off screen, and those are filtered out.
-    It was not reproduced or measured.
+  - **Cause found (2026-12-06): opening Start or Search empties the taskbar's whole UI Automation
+    tree for about 5-10 s.** Not the app: `scripts/taskbar-watch.ps1`, a separate read-only
+    process reading Shell_TrayWnd every 100 ms while Sejal clicked around, saw five empty runs,
+    and **every one began the moment SearchHost (the Start or Search flyout) came to the front**
+    with the cursor on the taskbar's Start or Search button. They lasted 10.4, 7.7, 7.3, 4.8 and
+    over 7 s, whatever app was in front meanwhile (Telegram, Claude, Terminal, Explorer), then
+    came back at once. While empty, the tree has nothing at all: 0 controls with off-screen ones
+    counted, 0 raw elements, 0 children, the tray window visible at its usual rect, and an
+    immediate second read is still 0. In the same minutes the app's own reads went empty too.
+  - **Ruled out first** (`scripts/taskbar-empty-recon.cjs`): a maximized, a full-screen and a
+    display-sized window over the taskbar all read 33-35. Flipping focus between test windows for
+    40 s, and reading Claude's window then the taskbar in one process for 60 s: 499 reads, none
+    empty.
+  - **Also seen once:** with the Start flyout open, one read of Shell_TrayWnd returned **495**
+    controls in 390 ms, so the Start menu's contents can appear under the taskbar for a moment.
+    A pick from those would be refused by the re-read only if the flyout closed in between. Not
+    fixed.
+  - **Not fixed yet.** Proposed: a taskbar that is there but reads empty is "the taskbar can't be
+    read right now", told to the chooser and said in the refusal ("ask again in a few seconds"),
+    and not "The taskbar changed".
 
 - **Seen, not explained: one "changed" refusal on the desktop with both reads at 33.** Before the
   2.2 photo's runs; `sameButtonStill` failed on the picked button with the count unchanged. A

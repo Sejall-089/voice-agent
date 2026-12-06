@@ -8226,8 +8226,15 @@ Post-v0:
     - **The taskbar sometimes reads empty**: `taskbar: 0 controls` in 4-6 ms, four times, while she
       opened or switched apps with Claude in front. A taskbar question then got only Claude's
       controls: twice a not-found sentence that does not say the taskbar was unreadable, and once
-      a pick of a Claude control, refused only because she had switched away. Cause unknown; the
-      hypothesis to test is a window covering the taskbar, which marks every button off screen.
+      a pick of a Claude control, refused only because she had switched away. **Cause found
+      (2026-12-06): opening Start or Search empties the taskbar's whole UI Automation tree for
+      about 5-10 s** (0 elements of any kind, the tray window visible), whatever app is in front.
+      `scripts/taskbar-watch.ps1`, a separate read-only process, saw five such runs, each
+      starting as the Start/Search flyout came forward. A covering window was ruled out
+      (`scripts/taskbar-empty-recon.cjs`: maximized, full screen, display-sized all read 33-35).
+      Once, with Start open, the read returned 495 controls (the Start menu's). Not fixed;
+      proposed: an empty taskbar is said to be unreadable for now, to the chooser and in the
+      refusal, not "changed".
     - **One "changed" refusal on the desktop with both reads at 33**: unexplained, a refusal only.
     - **Not closed:** whether taskbar pointing closes with these queued is Sejal's call.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
