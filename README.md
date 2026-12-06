@@ -1326,7 +1326,7 @@ clicked. The taskbar's button names now go to the model with the window's.
 - **The live pass is done: 11 of 11 ticked** (`docs/taskbar-live-checklist.md`). Queued: the
   taskbar sometimes reads empty (a taskbar question then sees only the window's controls); the
   cause is Windows: opening Start or Search empties the taskbar's UI Automation tree for about
-  5-13 s (`scripts/taskbar-watch.ps1`). Fixed 2026-12-07 (re-watch R.2 open): the app now says
+  5-13 s (`scripts/taskbar-watch.ps1`). Fixed 2026-12-07 and re-watched (R.2): the app now says
   it couldn't read the taskbar just now and to ask again in a moment, and tells the chooser so.
   Also one unexplained "changed" refusal. 1.1's two other findings are
   fixed and were seen working in R.1. The previous marker no longer flashes before the new one:

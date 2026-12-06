@@ -8233,7 +8233,9 @@ Post-v0:
       starting as the Start/Search flyout came forward. A covering window was ruled out
       (`scripts/taskbar-empty-recon.cjs`: maximized, full screen, display-sized all read 33-35).
       Once, with Start open, the read returned 495 controls (the Start menu's): not fixed.
-      **Fixed 2026-12-07, re-watch R.2 open:** a taskbar that is there but reads empty is "can't
+      **Fixed 2026-12-07 and re-watched (R.2, Sejal, 2026-12-07: 4 refusals with the new
+      sentence and no marker, then the marker on Brave; the fourth ask, after a 15 s wait, was
+      still empty, so the stretch can run past 13 s: queued):** a taskbar that is there but reads empty is "can't
       be read just now", not "no taskbar". The chooser's request says so (`Taskbar: could not be
       read just now.`) and its prompt says to answer NONE for a taskbar question then. That is a
       prompt rule, not a code check. A not-found answer, the desktop refusal and an empty re-read

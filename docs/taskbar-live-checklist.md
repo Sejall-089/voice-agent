@@ -1,8 +1,9 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **RUN, 2026-12-06, by Sejal: 11 of 12 ticked (0.1, 1.1 and R.1 each after a fix). The taskbar
-> reading empty (3.2 runs) was traced to Windows and fixed 2026-12-07; its re-watch, R.2, is
-> open. Queued: one unexplained "changed" refusal, and one 495-control read with Start open.**
+> **RUN, 2026-12-06/07, by Sejal: 12 of 12 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
+> taskbar reading empty (3.2 runs) was traced to Windows, fixed 2026-12-07 and re-watched (R.2).
+> Queued: one unexplained "changed" refusal, one 495-control read with Start open, and an empty
+> stretch longer than the watcher measured (R.2's fourth ask, after a 15 s wait).**
 > *(Earlier banner: 4 of 11 ticked (0.1, 1.1 and R.1, each after a fix; 1.2).*
 > 1.1 was first ticked from a photo that, zoomed, showed the box on the battery; it was reopened,
 > fixed (finding R.1) and re-watched.** A ticked box means **a person at the keyboard watched it happen in the
@@ -105,7 +106,12 @@ after pulling: the main process is built once at startup.
       empty.)* Ask about an app's taskbar button and open a new app while it is thinking.
       **Expect:** either the marker on the right button, or "The taskbar changed while I was
       looking — ask me again…". Never a marker on the wrong button.
-- [ ] **R.2** *(Re-watch of finding 3.2, fixed 2026-12-07; not yet watched.)* With Claude in
+- [x] **R.2** *(Re-watch of finding 3.2, fixed 2026-12-07. Sejal, 2026-12-07: four asks after
+      opening Start each got "I couldn't find "the Brave icon on the taskbar" among the 7x
+      controls I can see in Claude. I couldn't read the taskbar just now — …" (terminal: taskbar
+      0 controls; the chooser said NONE all four times, no marker). "last time i waited for 15 sec
+      before trying": the fourth was still empty. The fifth, later: "it pointed to brave
+      correctly" (33 controls).)* With Claude in
       front, open the Start menu (or Search), close it, and within about 3 s ask **"where is Brave
       on the taskbar?"**.
       **Expect:** a refusal ending "I couldn't read the taskbar just now — Windows hides its
@@ -273,7 +279,12 @@ after pulling: the main process is built once at startup.
     controls in 390 ms, so the Start menu's contents can appear under the taskbar for a moment.
     A pick from those would be refused by the re-read only if the flyout closed in between. Not
     fixed.
-  - **Fixed 2026-12-07, not yet re-watched (R.2).** A taskbar that is there but reads empty is
+  - **Fixed 2026-12-07, re-watched by Sejal (R.2, ticked 2026-12-07).** Seen in R.2 and not
+    fixed: the fourth ask, made after she waited 15 s, still read 0 controls, so an empty stretch
+    can last longer than the 5-13 s the watcher saw (the fourth ask came after three earlier ones
+    and a 15 s wait). Whether the app's reader recovers later than Windows does is not known: a
+    separate process read 33 shortly before her fifth ask, which then read 33 too.
+    "Ask me again in a moment" may undersell it. A taskbar that is there but reads empty is
     now "can't be read just now", not "no taskbar" (`src/core/tools/pointAt.ts`):
     - the chooser's request says `Taskbar: could not be read just now.`, and its system prompt
       says to answer NONE for a taskbar question then, never a window control. This is a prompt
