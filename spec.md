@@ -8142,7 +8142,7 @@ Post-v0:
       its late reply, and the reader logs which request was slow. `tests/replyQueue.test.ts` (5
       tests); restoring the old removal fails 3. `scripts/taskbar-host-repro.ts` (read-only)
       drives the real host the way pointAt does: Notepad 26, taskbar 34, every round.
-    - **Re-watch owed:** 0.1. **Queued:** a slow read refuses as `unreadable`, so the answer says
+    - **Re-watched by Sejal:** 0.1, "marker on File". **Queued:** a slow read refuses as `unreadable`, so the answer says
       "I can't point inside this window yet" when the truth was "it took too long".
     - `npm test`: 4387 passed, 139 skipped, across 188 files.
 

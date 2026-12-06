@@ -1,6 +1,6 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the
+> **PARTLY RUN, 2026-12-06, by Sejal: 1 of 10 ticked (0.1, after a fix).** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
 >
@@ -31,7 +31,8 @@ after pulling: the main process is built once at startup.
 
 ## 0. Before anything: the regression check
 
-- [ ] **0.1** In Notepad, ask **"where's the File menu?"**
+- [x] **0.1** *(Sejal, 2026-12-06: failed first, see Findings; after the fix, "marker on
+      File".)* In Notepad, ask **"where's the File menu?"**
       **Expect:** the marker on Notepad's File menu, and "Pointing at "File" — top left of …".
       What could be wrong: a window control now losing to a taskbar button, or the list's new
       second block confusing the chooser.
@@ -83,8 +84,8 @@ after pulling: the main process is built once at startup.
 
 ## Findings
 
-- **0.1 failed live (2026-12-06), and was a bug in the window reader, now fixed; the fix is not
-  re-watched yet.** "where's the file menu?" in Notepad answered "Click File at the top left…
+- **0.1 failed live (2026-12-06), and was a bug in the window reader, now fixed and re-watched
+  (Sejal: "0.1 worked now, marker on File").** "where's the file menu?" in Notepad answered "Click File at the top left…
   I can't point inside this window yet, so look for it there." The terminal said
   `[pointing] taskbar not read`; the step took about 9 s, and Piper took 9.3 s for one line in
   the same run (the PC was heavily loaded).

@@ -1315,7 +1315,7 @@ clicked. The taskbar's button names now go to the model with the window's.
   controls included. See `spec.md` §9 (taskbar pointing).
 - **First live check (0.1) failed**: on a heavily loaded PC a slow reply from the window reader
   was handed to the next request, so Notepad's File menu was not pointed at. Fixed (a late reply
-  now goes to the request that asked); 0.1 is to be re-watched.
+  now goes to the request that asked) and re-watched: the marker landed on File.
 
  By default a spoken instruction is now heard by **OpenAI
 Realtime**: the recording is sent at Enter, transcribed, and the same connection decides what to
