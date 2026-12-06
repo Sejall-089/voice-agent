@@ -473,6 +473,13 @@ app.whenReady().then(() => {
   // M14: same gate shape again — a capability the app cannot exercise is never offered.
   const synthesizer = createSynthesizer(config);
   speechEngine = synthesizer;
+  // M37b fix (Sejal's live H1): load the voice now, not on the first reply, which waited 3.46 s
+  // for it. Not awaited: startup goes on, and a reply that comes first queues behind it.
+  if (synthesizer !== null) {
+    void synthesizer.warmUp().then((took) => {
+      console.log(took === null ? "[speech] voice not warmed; the first reply will start it" : `[speech] voice warmed in ${took} ms`);
+    });
+  }
   // M16. POINTING is now its own opt-in, separate from VISION.
   //
   // The two are no longer the same capability. Vision photographed the screen and sent the

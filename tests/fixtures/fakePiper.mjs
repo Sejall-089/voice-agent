@@ -138,14 +138,27 @@ if (outDir !== null) {
     }
   };
 
-  process.stdin.setEncoding("utf8");
-  process.stdin.on("data", (chunk) => {
-    buf += chunk;
+  // FAKE_PIPER_LOAD_MS (M37b): the voice model loading. The real engine loads it at startup
+  // (about 2.9 s on Sejal's machine, measured post-M14) and answers no line before that is done.
+  // Lines that arrive sooner wait, in order. With it unset, nothing waits, as before.
+  const readyAt = Date.now() + Number(process.env.FAKE_PIPER_LOAD_MS ?? 0);
+  const drain = () => {
+    const early = readyAt - Date.now();
+    if (early > 0) {
+      setTimeout(drain, early);
+      return;
+    }
     let nl;
     while ((nl = buf.indexOf("\n")) !== -1) {
       handleLine(buf.slice(0, nl));
       buf = buf.slice(nl + 1);
     }
+  };
+
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => {
+    buf += chunk;
+    drain();
   });
   process.stdin.on("end", () => process.exit(0));
 

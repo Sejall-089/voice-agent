@@ -162,6 +162,84 @@ describe("PiperSynthesizer — the happy path (warm process)", () => {
   });
 });
 
+// M37b fix, from Sejal's live H1 (2026-12-06): the session's first reply took 5.75 s to be heard,
+// 3.46 s of it the engine loading its voice, because the warm process was only started by the
+// first reply. `warmUp()` (called once by main at startup) loads it ahead.
+//
+// The stand-in's FAKE_PIPER_LOAD_MS makes it answer no line until its "model" has loaded, so the
+// load is real time a test can measure — and the control below shows the first reply DOES pay it
+// without a warm-up, so the warm-up test can fail.
+describe("PiperSynthesizer — warm-up at startup (M37b)", () => {
+  const LOAD_MS = 900;
+  const loading = () => piper(undefined, { env: { FAKE_PIPER_LOAD_MS: String(LOAD_MS) } });
+  // The stand-in writes 100 samples (200 bytes) per character of the line, so a WAV's size says
+  // WHICH line it was made from.
+  const wavBytesFor = (line: string) => 44 + line.length * 200;
+
+  it("control: without a warm-up, the first reply waits for the voice to load", async () => {
+    const instance = loading();
+    const started = Date.now();
+    await instance.synthesize("The capital of India is New Delhi.");
+
+    expect(Date.now() - started).toBeGreaterThanOrEqual(LOAD_MS - 100);
+  });
+
+  it("after the warm-up, the first reply does not wait for the voice to load", async () => {
+    const instance = loading();
+    const took = await instance.warmUp();
+    expect(took).not.toBeNull();
+    expect(took!).toBeGreaterThanOrEqual(LOAD_MS - 100);
+
+    const started = Date.now();
+    const wav = await instance.synthesize("The capital of India is New Delhi.");
+
+    expect(Date.now() - started).toBeLessThan(LOAD_MS / 2);
+    expect(wav.byteLength).toBe(wavBytesFor("The capital of India is New Delhi."));
+  });
+
+  it("a reply asked for while the voice is still loading waits behind the warm-up and gets its own audio", async () => {
+    const instance = loading();
+    const warm = instance.warmUp();
+    const reply = await instance.synthesize("The capital of India is New Delhi.");
+
+    // Its own WAV, not the warm-up's "Ready." — the two share one queue and one process.
+    expect(reply.byteLength).toBe(wavBytesFor("The capital of India is New Delhi."));
+    expect(await warm).not.toBeNull();
+  });
+
+  it("never rejects: a missing engine resolves null, and the first reply still says what is wrong", async () => {
+    const broken = new PiperSynthesizer({
+      exePath: join(tmpdir(), "definitely-not-piper.exe"),
+      modelPath: "voice.onnx",
+    });
+    instances.push(broken);
+
+    expect(await broken.warmUp()).toBeNull();
+    const error = await broken.synthesize("Anything.").catch((e: unknown) => e);
+    expect((error as SpeechEngineError).reason).toBe("missing-binary");
+  });
+
+  it("never rejects: an engine that dies on its first line resolves null", async () => {
+    // "fail" mode exits 1 on any first line, as the real engine does on a voice it cannot find.
+    await expect(piper("fail").warmUp()).resolves.toBeNull();
+  });
+
+  it("the warm-up line has letters in it (a line with nothing to say kills the real engine)", async () => {
+    const instance = piper("crash-on-dots");
+    expect(await instance.warmUp()).not.toBeNull();
+    expect(isUsableWav(await instance.synthesize("Still the same process."))).toBe(true);
+  });
+
+  it("the legacy build is not warmed (it spawns per utterance, so there is nothing to keep)", async () => {
+    // "hang" would hold a warm-up for the whole 5 s timeout; resolving at once means nothing ran.
+    const instance = legacyPiper("hang");
+    const started = Date.now();
+
+    expect(await instance.warmUp()).toBeNull();
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+});
+
 describe("PiperSynthesizer — what the user is told when it breaks", () => {
   it("names the path when the binary is not there", async () => {
     const broken = new PiperSynthesizer({

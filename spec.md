@@ -7933,6 +7933,38 @@ Post-v0:
       bar staying up while the voice speaks, and hiding 12 s after.
     - **Suite:** 4332 tests green across 184 files (one more skipped), 125 skipped; typecheck
       and build clean.
+    - **Sejal's H1, 2026-12-06: NOT passed** (action log rows 727–731). "What is the capital of
+      India?" five times by voice, with a 326-character note on the clipboard and the screen on.
+      Every transcript was exact.
+      - Runs 2 and 3 answered the clipboard.
+      - Run 4 was an empty reply (the fixed refusal).
+      - Run 5 added small talk.
+      - First audio was 5.75 s on run 1, then 2.6–3.7 s.
+    - **Fixed: the voice loads at startup.** Run 1's first sentence waited 3.46 s for Piper to
+      load. That load was started by the first reply. `PiperSynthesizer.warmUp()` now runs at
+      startup: one throwaway line through the same queue, it never rejects, and it does nothing
+      on the legacy build. Main logs `[speech] voice warmed in N ms`. 6 tests use a stand-in that
+      takes real time to load (`FAKE_PIPER_LOAD_MS`); 3 mutations, all caught.
+    - **The reproduction** (`tests/eval/realtimeH1.eval.test.ts`, a measurement; 56 Realtime calls,
+      about $0.14 at the app's prices):
+      - **The request as built answers the CONTEXT, not the question:** 0 of 12 on the capital
+        question across the "as sent" cases, the one with nothing on the clipboard included. With
+        M36's error-dialog screenshot attached, it explained the error every time. Live, it
+        explained the clipboard.
+      - **The cause is the request's order.** The instruction comes first, then the clipboard,
+        then the picture, and the Realtime model answers what it read last.
+      - **The case no eval had:** a plain question WITH a screenshot. M37b's 13 cases asked a
+        plain fact only without one.
+      - **Ending the request with the instruction again**, plus one line saying the context is
+        used only when asked about and a question gets one to three sentences: **20 of 20**, the
+        clipboard controls ("summarize this", "what does the text I copied say?") 8 of 8.
+      - Not yet measured with that change: questions about the screen, pointing, and actions. No
+        empty reply came in 56 calls.
+    - **Found on the way, not fixed yet: the M36 "clipboard unchanged" label is never sent in the
+      app.** `Planner.lastClipboardHash` lives on the planner, and since M23 the app builds a
+      planner per job. So every job starts with nothing to compare against.
+      `tests/clipboardUnchanged.test.ts` reuses one planner, so it could not see this. The label
+      alone did not change the H1 result (7 of 16 against 8 of 20).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -84,6 +84,10 @@ const UTF8_ENV: Record<string, string> = {
   PYTHONIOENCODING: "utf-8",
 };
 
+// What `warmUp` says to the engine. Never played: the WAV is read, checked and discarded. Letters
+// on purpose — a line with nothing phonemizable kills the process (see above).
+const WARM_UP_LINE = "Ready.";
+
 // One line of the warm process's stderr, once it has actually finished writing a file.
 const WROTE_LINE = /Wrote (.+\.wav)\s*$/;
 
@@ -143,6 +147,28 @@ export class PiperSynthesizer implements SpeechSynthesizer {
       () => undefined,
     );
     return call;
+  }
+
+  // M37b fix, from Sejal's live H1 (2026-12-06): the first reply of a session took 5.75 s to be
+  // heard where the rest took 2.6–3.7 s, and 3.46 s of it was this engine loading its voice — the
+  // warm process was only started by the first thing the app had to say. So main calls this once
+  // at startup: one throwaway line through the SAME queue a reply uses, so a reply that arrives
+  // while it is still loading waits behind it rather than racing it, and the model is loaded by
+  // whatever the real engine does on its first line (spawn and first synthesis both).
+  //
+  // NEVER REJECTS. A missing exe or a dead engine is reported by the first real reply, exactly as
+  // before; a warm-up must not turn a broken voice into a startup error. Resolves with how long it
+  // took, or null if it failed (or there is no warm process to start: the legacy build spawns per
+  // utterance, so warming it would load a model only to throw the process away).
+  async warmUp(): Promise<number | null> {
+    if (this.options.legacyFlags === true) return null;
+    const started = Date.now();
+    try {
+      await this.synthesize(WARM_UP_LINE);
+      return Date.now() - started;
+    } catch {
+      return null;
+    }
   }
 
   // Releases the warm process and its temp dir. Mirrors WindowsInputInjector's `dispose()` —

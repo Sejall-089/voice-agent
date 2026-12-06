@@ -344,6 +344,18 @@ patterns behind them — each cost a real debugging session.
   depends on a state (recording, focused, waiting), set the state up directly. Then assert it
   still holds at the moment of the action under test.
 
+### M37
+
+- **Swapping the model re-opens every case the old model got right by default (M37b).** The plain
+  question with a screenshot attached was in no eval, because gpt-5-mini always answered the
+  question. The Realtime model answered the screenshot 12 times in 12 (the clipboard, live).
+  When the model changes, include in the eval a plain request carrying EVERY kind of context the
+  app attaches. The new model may answer that context instead.
+- **State a test keeps on one instance may be per-job in the app (M37b).** The M36 "clipboard
+  unchanged" label was remembered on the planner, and its test reused one planner. The app has
+  built a planner per job since M23, so the label was never sent. Before trusting a test of
+  remembered state, check how many instances the app really makes and how long each lives.
+
 ## Scope added mid-milestone
 
 If something is added to a milestone's plan AFTER its build order is written, **fold it into the
