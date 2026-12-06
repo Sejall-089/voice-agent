@@ -8145,6 +8145,10 @@ Post-v0:
     - **Re-watched by Sejal:** 0.1, "marker on File". **Queued:** a slow read refuses as `unreadable`, so the answer says
       "I can't point inside this window yet" when the truth was "it took too long".
     - `npm test`: 4387 passed, 139 skipped, across 188 files.
+  - **1.1 ticked by Sejal (2026-12-06):** the marker on the volume icon, above the taskbar. That
+    is the z-order case the recon could not cover. Two findings queued (checklist Findings): the
+    previous marker flashing for a frame before the new one, and an answer too long to hear
+    (the narration's model-written target, the chooser's SAY, the full UIA name).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

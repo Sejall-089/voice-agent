@@ -1,6 +1,6 @@
 # Taskbar pointing — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-06, by Sejal: 1 of 10 ticked (0.1, after a fix).** A ticked box means **a person at the keyboard watched it happen in the
+> **PARTLY RUN, 2026-12-06, by Sejal: 2 of 10 ticked (0.1 after a fix, 1.1).** A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
 >
@@ -39,7 +39,8 @@ after pulling: the main process is built once at startup.
 
 ## 1. The taskbar, from a window
 
-- [ ] **1.1** With Notepad in front, ask **"where's the volume?"**
+- [x] **1.1** *(Sejal, 2026-12-06: "marker on volume above taskbar"; terminal
+      `[pointing] taskbar: 33 controls`. Two findings below.)* With Notepad in front, ask **"where's the volume?"**
       **Expect:** the marker on the speaker icon at the right end of the taskbar, drawn **above**
       the taskbar, and "Pointing at "Volume …" — right end of the taskbar." What could be wrong:
       the marker hidden under the taskbar (both are always-on-top windows). *(Script-verified
@@ -104,3 +105,16 @@ after pulling: the main process is built once at startup.
   - **Seen, not fixed:** a slow read is an `unreadable` refusal, so with the planner's `say` the
     answer ends "I can't point inside this window yet", a claim about the window when the truth
     was "it took too long". Queued.
+
+- **Seen in 1.1 (2026-12-06), queued, not fixed:**
+  1. **The previous marker flashed first.** "Before pointing to volume, the pointer appeared in
+     File menu for a milli sec." Likely cause (not yet reproduced): the overlay window keeps its
+     last painted frame while hidden; `PointerOverlay.point()` loads the new page and then shows
+     the window, which can display the old frame (0.1's File marker) before the new one paints.
+     M16.11's stale-marker class, for a frame instead of a whole answer.
+  2. **The answer is too long.** "Checking the controls line whole sentence and then actual long
+     ans". Three parts stack up:
+     - the narration repeats the planner's `target` ("…the system volume control icon or slider
+       in the system tray or control area, often near the clock"): M37's queued finding 2;
+     - the chooser's SAY;
+     - the pointing sentence with the full UIA name ("Volume Speakers (Realtek(R) Audio): 88%").
