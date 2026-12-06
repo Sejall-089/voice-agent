@@ -1,5 +1,6 @@
 import { content } from "../../core/logRedact.ts";
 import { InMemoryChainState } from "../../core/chainState.ts";
+import { ClipboardMemory } from "../../core/clipboardMemory.ts";
 import type { ChainState } from "../../core/chainState.ts";
 import type { JobGate } from "../../core/jobs/gate.ts";
 import type { JobManager } from "../../core/jobs/JobManager.ts";
@@ -44,6 +45,9 @@ export interface JobPlannerParts {
   // M37b. This instruction's own planning model (the Realtime client over its press), when it
   // has one. Absent: the builder's shared model.
   llm?: LLMClient;
+  // M37b fix. What the clipboard held at the previous request: ONE for the runner, the same for
+  // every job, so the M36 "not copied since the previous request" label can be sent at all.
+  clipboard: ClipboardMemory;
 }
 
 // A press's Realtime session, as the runner handles it: turned into a planning model, and closed.
@@ -87,6 +91,8 @@ export function createJobRunner(
   press?: RunnerPress | null,
 ) => Promise<void> {
   const { manager } = deps;
+  // M37b fix: one for every job this runner starts (see JobPlannerParts.clipboard).
+  const clipboard = new ClipboardMemory();
 
   // Two things the bar has to be told when a job's standing changes, and only then.
   manager.onChange((change) => {
@@ -160,6 +166,7 @@ export function createJobRunner(
       chain: new InMemoryChainState(),
       speech: new JobSpeechStore(deps.speech, handle),
       gate: manager.gateFor(id),
+      clipboard,
       ...(press !== null && deps.planningFor !== undefined ? { llm: deps.planningFor(press) } : {}),
     });
 

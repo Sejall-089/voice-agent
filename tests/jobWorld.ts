@@ -187,6 +187,8 @@ export function jobWorld(options: WorldOptions) {
         parts.gate,
         manager,
         timed === undefined ? undefined : () => clock.now,
+        // As main.ts does (M37b fix): the runner's one clipboard memory, shared by every job.
+        parts.clipboard,
       );
     },
   });

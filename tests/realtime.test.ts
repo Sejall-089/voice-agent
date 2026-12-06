@@ -3,7 +3,7 @@ import { RealtimeError } from "../src/core/errors.ts";
 import { choiceFromRealtime, type RealtimeResponse } from "../src/core/llm/realtime/parseResponse.ts";
 import { RealtimePlanningClient } from "../src/core/llm/realtime/RealtimePlanningClient.ts";
 import { RealtimePress, RealtimeSlot } from "../src/core/llm/realtime/press.ts";
-import { APPEND_CHUNK_SAMPLES, audioEvents } from "../src/core/llm/realtime/protocol.ts";
+import { APPEND_CHUNK_SAMPLES, REALTIME_CLOSING, audioEvents } from "../src/core/llm/realtime/protocol.ts";
 import {
   LOCAL_VOICE_MISSING,
   REALTIME_NOT_USED,
@@ -327,12 +327,45 @@ describe("the planning client", () => {
     expect(response["instructions"]).toBe(CHOOSE_SYSTEM);
     expect((response["tools"] as { name: string }[]).map((t) => t.name)).toEqual(["sendMessage", PLAN_TOOL_NAME]);
     const content = (response["input"] as { content: Record<string, unknown>[] }[])[0]!.content;
+    // The chat client's request text, then the Realtime closing (REALTIME_CLOSING, below).
     expect(content).toEqual([
-      { type: "input_text", text: renderRequest("send hello to #social on Slack", context, previous, undefined, undefined, []) },
+      {
+        type: "input_text",
+        text:
+          renderRequest("send hello to #social on Slack", context, previous, undefined, undefined, []) +
+          REALTIME_CLOSING("send hello to #social on Slack"),
+      },
       { type: "input_image", image_url: "data:image/jpeg;base64,QUJD" },
     ]);
     // Typed: no audio of any kind was sent.
     expect(transport.sentTypes()).toEqual(["session.update", "response.create"]);
+  });
+
+  // M37b fix (Sejal's live H1): the Realtime model answers what the request ENDS with — her
+  // clipboard live, the screenshot in the reproduction. Literal strings, not REALTIME_CLOSING's
+  // own output, so a change to the wording or the order has to be made here on purpose.
+  it("the request text ENDS with the instruction again and the context line, after the clipboard", async () => {
+    const { press, transport } = fakePress({ responses: [recorded("fact").events] });
+    const context: CapturedContext = { ...NO_CONTEXT, selectedText: "Checklist note: the copied text stays on the clipboard." };
+
+    await client(press).chooseTool("What is the capital of India?", context, [SEND_TOOL], null);
+
+    const create = transport.sent.find((e) => e["type"] === "response.create")!;
+    const text = ((create["response"] as { input: { content: { text?: string }[] }[] }).input[0]!.content[0]!.text)!;
+    expect(text.startsWith(renderRequest("What is the capital of India?", context, null, undefined, undefined, []))).toBe(true);
+    expect(text.indexOf("Checklist note")).toBeLessThan(text.lastIndexOf("Reply to this instruction"));
+    expect(
+      text.endsWith(
+        "\n\nReply to this instruction: What is the capital of India?\n" +
+          "The clipboard text, the screenshot and the earlier turns are context: use them only when the " +
+          "instruction is about them. When it asks where something is on the screen, call pointAt. When " +
+          "you answer in words, use one to three short sentences, with no small talk and no offer of more help.",
+      ),
+    ).toBe(true);
+  });
+
+  it("the chat client's request is unchanged: the closing is Realtime's alone", () => {
+    expect(renderRequest("What is the capital of India?", NO_CONTEXT, null)).not.toContain("Reply to this instruction");
   });
 
   it("returns the recorded call, and reports the usage on the realtime model, for its purpose", async () => {

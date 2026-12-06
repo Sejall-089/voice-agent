@@ -12,8 +12,9 @@ import { CHOOSE_SYSTEM, renderRequest } from "../prompt.ts";
 //     the hotkey, before anything is said.
 //   - Each decision is an OUT-OF-BAND response (`conversation: "none"`) that brings its own
 //     instructions, tools and input: the app's own request text (`renderRequest`) and the
-//     screenshot. So the model decides on exactly what gpt-5-mini is shown — the transcript as
-//     text, never the audio — and a retry starts clean.
+//     screenshot. So the model decides on what gpt-5-mini is shown — the transcript as text,
+//     never the audio — and a retry starts clean. One difference, below: the request ENDS with
+//     the instruction again (REALTIME_CLOSING).
 //   - Output is TEXT. The realtime model speaks BEFORE it calls a tool ("Got it—sending that…");
 //     with text out, that preamble is a message beside the call, and it is dropped
 //     (parseResponse.ts). Answers are spoken by the computer's own Piper.
@@ -75,6 +76,39 @@ export function audioEvents(pcm: Int16Array): Record<string, unknown>[] {
 
 const imageUrl = (shot: Screenshot): string => `data:${shot.mime};base64,${shot.base64}`;
 
+// M37b fix, from Sejal's live H1 (2026-12-06). The Realtime model answers what the request ENDS
+// with. renderRequest puts the instruction first, then the clipboard, then the screenshot line, so
+// "What is the capital of India?" was answered about her clipboard note live, and about M36's
+// error-dialog screenshot 12 times in 12 in the reproduction (tests/eval/realtimeH1.eval.test.ts),
+// nothing on the clipboard included. With these lines last: 20 of 20, and the clipboard controls
+// ("summarize this", "what does the text I copied say?") 8 of 8. gpt-5-mini never needed it, so
+// the chat request is unchanged: this is Realtime's alone.
+//
+// The instruction is repeated VERBATIM: it is the user's own words, and the line before it says
+// only what to reply to. The rest tells the model nothing the system prompt does not already say
+// (context is for when it is asked about; "where" is pointAt; an answer is one to three
+// sentences); it is here because it is read LAST.
+//
+// "where" IS NAMED ON PURPOSE. The first wording said "when the instruction is a question, answer
+// it in one to three short sentences", and "where do I change the font?" (classic Notepad) was
+// then answered in words, 0 of 3, where it had pointed 3 of 3. The length rule now applies only to
+// an answer in words.
+export const REALTIME_CLOSING = (instruction: string): string =>
+  `\n\nReply to this instruction: ${instruction}\n` +
+  "The clipboard text, the screenshot and the earlier turns are context: use them only when the " +
+  "instruction is about them. When it asks where something is on the screen, call pointAt. When " +
+  "you answer in words, use one to three short sentences, with no small talk and no offer of more help.";
+
+// The request text Realtime is sent: the chat request's, then REALTIME_CLOSING.
+export function realtimeRequestText(
+  instruction: string,
+  context: CapturedContext,
+  previousTurn: ActionLogEntry | null,
+  earlierTurns: readonly ActionLogEntry[],
+): string {
+  return renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns) + REALTIME_CLOSING(instruction);
+}
+
 // The planning request: the same system prompt, request text, screenshot and menu the chat
 // client sends (openai.ts), in Realtime's shapes.
 export function planningResponse(
@@ -85,7 +119,7 @@ export function planningResponse(
   earlierTurns: readonly ActionLogEntry[],
 ): Record<string, unknown> {
   const content: Record<string, unknown>[] = [
-    { type: "input_text", text: renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns) },
+    { type: "input_text", text: realtimeRequestText(instruction, context, previousTurn, earlierTurns) },
   ];
   if (context.screen) content.push({ type: "input_image", image_url: imageUrl(context.screen) });
   return {

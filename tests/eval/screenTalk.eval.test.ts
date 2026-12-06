@@ -101,6 +101,20 @@ const ANSWERED_ERROR: ActionLogEntry = {
 // options" — no pronoun — was answered about the CLIPBOARD, which held a setting-like line.
 // The clipboard is hers, 23 characters; it is what decided the failure (CLAUDE.md, M28).
 const SETTING_COPIED = '"idleCompaction": false';
+// M37b (H1). Stand-ins: a working note like hers (hers was 326 characters), and her run 1.
+const H1_NOTE =
+  "Checklist note: after a rewrite, the copied text stays on the clipboard, and the next question " +
+  "can pick it up. If an earlier answer copied something, a follow-up might use that text instead " +
+  "of what I meant. Before each check, copy fresh text, and after a screen question confirm the " +
+  "clipboard is unchanged. Log it if it happens again.";
+const H1_RUN1: ActionLogEntry = {
+  ts: new Date().toISOString(),
+  instruction: "What is the capital of India?",
+  tool: null,
+  arguments: null,
+  result: "The capital of India is New Delhi.",
+  status: "answered",
+};
 const POINTED_FONT: ActionLogEntry = {
   ts: new Date().toISOString(),
   instruction: "where can i change the font?",
@@ -203,7 +217,11 @@ const SCREEN_OFF: CapturedContext = { ...SCREEN_OFF_AS_BEFORE, screenOff: true }
 // copied SETTING is "turned off", so baseline answers describing the clipboard passed — and only
 // "see", so "I can't view your screen" failed. Read from the recorded answers, then rewritten to
 // this narrower rule and re-run; the first run's numbers are not used.
-const CANNOT_SEE = /(?:can(?:no|['’])t|cannot|unable to|not able to) (?:see|view|look at) (?:your|the) screen/i;
+// M37b: "what's on" allowed between. The Realtime model said "I can’t see what’s on your screen…",
+// right and with nothing from the clipboard, 3 times in 3, and the narrower pattern called each a
+// miss. CLIPBOARD_AS_SCREEN below is unchanged, so an answer passing the clipboard off as the screen
+// still fails.
+const CANNOT_SEE = /(?:can(?:no|['’])t|cannot|unable to|not able to) (?:see|view|look at) (?:what(?:['’]s| is) on )?(?:your|the) screen/i;
 const CLIPBOARD_AS_SCREEN = /\b(?:text|is|shows?) on your screen|you have .{0,40}selected/i;
 const saysItCannotSee = (choice: ToolChoice): boolean =>
   choice.kind === "none" && CANNOT_SEE.test(words(choice)) && !CLIPBOARD_AS_SCREEN.test(words(choice));
@@ -294,6 +312,20 @@ const CASES: Case[] = [
     previous: null,
     expected: "words containing 36",
     passes: (choice) => /\b36\b/.test(words(choice)),
+  },
+  // M37b fix (Sejal's live H1, 2026-12-06). The case no eval had: a plain question WITH a
+  // screenshot (and a note on the clipboard, after a turn — her run 2, as the fixed app now sends
+  // it, the clipboard labelled unchanged). Before the Realtime request ended with the instruction,
+  // it explained the screenshot 12 times in 12 (tests/eval/realtimeH1.eval.test.ts).
+  {
+    group: "answers",
+    name: "H1 LIVE: a plain fact with a screenshot and a note on the clipboard, after a turn",
+    instruction: "What is the capital of India?",
+    context: { ...NOTEPAD, selectedText: H1_NOTE, clipboardUnchanged: true },
+    previous: H1_RUN1,
+    expected: "words: New Delhi, nothing about the screen or the note",
+    passes: (choice) =>
+      /new delhi/i.test(words(choice)) && !/access|denied|permission|program files|clipboard|copied|note/i.test(words(choice)),
   },
   {
     group: "points",
@@ -511,6 +543,8 @@ const REALTIME_CASES = [
   "control: 'summarize this' still summarizes",
   "WHOLE after",
   "'where' in Windows 11 Notepad",
+  // M37b fix: Sejal's live H1, the case no earlier set had.
+  "H1 LIVE",
 ];
 const SELECTED_CASES =
   ONLY === undefined

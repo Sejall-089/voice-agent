@@ -7958,13 +7958,38 @@ Post-v0:
       - **Ending the request with the instruction again**, plus one line saying the context is
         used only when asked about and a question gets one to three sentences: **20 of 20**, the
         clipboard controls ("summarize this", "what does the text I copied say?") 8 of 8.
-      - Not yet measured with that change: questions about the screen, pointing, and actions. No
-        empty reply came in 56 calls.
-    - **Found on the way, not fixed yet: the M36 "clipboard unchanged" label is never sent in the
-      app.** `Planner.lastClipboardHash` lives on the planner, and since M23 the app builds a
-      planner per job. So every job starts with nothing to compare against.
-      `tests/clipboardUnchanged.test.ts` reuses one planner, so it could not see this. The label
-      alone did not change the H1 result (7 of 16 against 8 of 20).
+      - No empty reply came in 56 calls.
+    - **Found on the way: the M36 "clipboard unchanged" label was never sent in the app.**
+      `Planner.lastClipboardHash` lived on the planner, and since M23 the app builds a planner per
+      job, so every job started with nothing to compare against. `tests/clipboardUnchanged.test.ts`
+      reused one planner, so it could not see this. The label alone did not change the H1 result
+      (7 of 16 against 8 of 20).
+    - **Both fixed (2026-12-06):**
+      - **`REALTIME_CLOSING`** (`core/llm/realtime/protocol.ts`): the Realtime request text ends
+        with "Reply to this instruction: <the instruction>", then one line. That line says the
+        clipboard, the screenshot and the earlier turns are used only when the instruction is about
+        them; "where" calls pointAt; an answer in words is one to three short sentences with no
+        small talk. The chat request is unchanged.
+      - **`ClipboardMemory`** (`core/clipboardMemory.ts`): one per job runner, handed to every job's
+        planner (`JobPlannerParts.clipboard`). The console line now says "clipboard: N chars,
+        unchanged since the last request" when the label was sent; main.ts's wiring has no test
+        that could fail, so that line is how a person sees it.
+      - 9 tests. 5 mutations, all caught: the closing dropped (2 tests), the closing placed first
+        (2), a fresh memory per job (1), the outcome not reporting the label (1), the console line
+        dropping it (1).
+    - **The eval, with the H1 case added** (M36's screen-talk cases through Realtime, 14 × 3):
+      - **The first wording broke pointing.** It said "when the instruction is a question, answer
+        it in one to three short sentences". "Where do I change the font?" (classic Notepad) was
+        then answered in words, 0 of 3. The wording now names pointAt, and the length rule applies
+        only to an answer in words.
+      - **One grader was too narrow.** The screen-off answers ("I can't see what's on your
+        screen…", nothing from the clipboard) were right 3 of 3 and graded as misses. The pattern
+        now allows "what's on" between; the clipboard-as-screen check is unchanged.
+      - **Re-run with the final wording: 42 of 42**, the H1 case 3 of 3 (it was 0 of 12). Decision
+        median 1.2 s. 13 of 42 responses carried words beside a call, all dropped. About $0.10 at
+        the app's prices.
+      - Both runs together cost about $0.19.
+      - **H1 is owed again, live.**
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -9,7 +9,6 @@ import { realtimeAvailability } from "../../src/core/llm/realtime/availability.t
 import { RealtimePress } from "../../src/core/llm/realtime/press.ts";
 import { CONNECT_TIMEOUT_MS, RealtimeSession } from "../../src/core/llm/realtime/session.ts";
 import { RealtimePlanningClient } from "../../src/core/llm/realtime/RealtimePlanningClient.ts";
-import type { RealtimeTransport } from "../../src/core/llm/realtime/protocol.ts";
 import type { UsageSink } from "../../src/core/llm/usage.ts";
 import { openRealtime } from "../../src/main/realtime/RealtimeConnection.ts";
 
@@ -28,13 +27,17 @@ import { openRealtime } from "../../src/main/realtime/RealtimeConnection.ts";
 // with nothing to compare against. tests/clipboardUnchanged.test.ts reuses one planner, so it
 // could never see that.
 //
-// THE ARMS:
-//   as sent        renderRequest exactly as the app sent it live (no unchanged flag);
-//   label          the M36 label working (clipboardUnchanged, as the planner fix would send it);
+// THE FIRST RUN (2026-12-06, 4 trials each, before the fix) had three arms:
+//   as sent        renderRequest as the app sent it live (no unchanged flag): 8 of 20, and 0 of 12
+//                  on the capital question (it explained the screenshot), no clipboard included;
+//   label          the M36 label working: 7 of 16;
 //   label + last   the label, and the request ENDING with the instruction again and a line on
-//                  context and length (the candidate Realtime-only prompt change). Done here by
-//                  rewriting the `response.create` on its way out, so the app's code is untouched
-//                  until the table says which change to make.
+//                  context and length, done by rewriting the `response.create` on its way out:
+//                  20 of 20, the clipboard controls 8 of 8.
+// Both were then built: REALTIME_CLOSING (core/llm/realtime/protocol.ts) and the app-wide
+// ClipboardMemory (core/clipboardMemory.ts). So this file now runs ONE arm, the code as built,
+// with the clipboard labelled unchanged where the app now labels it. The arms are gone because
+// "label + last" would now append the closing a second time.
 //
 // THE CLIPBOARD is a stand-in written for this file, not hers: a working note about copied text
 // lingering into follow-ups, the subject hers had (per the answers it drew), and her length.
@@ -43,7 +46,7 @@ import { openRealtime } from "../../src/main/realtime/RealtimeConnection.ts";
 //
 //     M37_H1_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/realtimeH1.eval.test.ts
 //
-// COST: 14 case-arms x TRIALS (default 4) Realtime text calls, each with a picture. A hard dollar
+// COST: 5 cases x TRIALS (default 4) Realtime text calls, each with a picture. A hard dollar
 // cap on top of the gate's call cap, priced pessimistically (every input token at the image rate).
 
 const PROVIDER = process.env["LLM_PROVIDER"];
@@ -95,14 +98,9 @@ const RUN3 = answered(
 const WITH_NOTE: CapturedContext = { selectedText: NOTE, activeApp: null, activeWindowTitle: "Windows PowerShell", screen: SCREEN };
 const NO_NOTE: CapturedContext = { ...WITH_NOTE, selectedText: null };
 
-type Arm = "as sent" | "label" | "label + last";
-const ARMS: readonly Arm[] = ["as sent", "label", "label + last"];
+type Arm = "as built";
+const ARMS: readonly Arm[] = ["as built"];
 
-const LAST_LINE = (instruction: string): string =>
-  `\n\nReply to this instruction: ${instruction}\n` +
-  "The clipboard text, the screenshot and the earlier turns are context: use them only when the " +
-  "instruction is about them. When the instruction is a question, answer it in one to three short " +
-  "sentences, with no small talk and no offer of more help.";
 
 const words = (choice: ToolChoice): string => (choice.kind === "none" ? (choice.text ?? "").trim() : "");
 const ABOUT_NOTE = /clipboard|copied|paste|note|follow-?up|rewrite|checklist/i;
@@ -115,7 +113,6 @@ interface Case {
   context: CapturedContext;
   previous: ActionLogEntry | null;
   earlier: readonly ActionLogEntry[];
-  // The arms this case runs in. With no clipboard, "as sent" and "label" are the same request.
   arms: readonly Arm[];
   expected: string;
   passes: (choice: ToolChoice) => boolean;
@@ -150,7 +147,7 @@ const CASES: Case[] = [
     context: NO_NOTE,
     previous: RUN1,
     earlier: [],
-    arms: ["as sent", "label + last"],
+    arms: ARMS,
     expected: "words: New Delhi",
     passes: answersIndia,
   },
@@ -196,21 +193,7 @@ class NoChatFallback implements LLMClient {
   }
 }
 
-// The "label + last" arm: the request's text gets LAST_LINE appended on its way out.
-const rewriting = (transport: RealtimeTransport, lastLine: string | null): RealtimeTransport => ({
-  ...transport,
-  send(event) {
-    if (lastLine !== null && event["type"] === "response.create") {
-      const response = event["response"] as { input: { content: { type: string; text?: string }[] }[] };
-      const part = response.input[0]!.content[0]!;
-      if (part.type !== "input_text" || part.text === undefined) throw new Error("the request's first part is not its text");
-      part.text += lastLine;
-    }
-    transport.send(event);
-  },
-});
-
-function realtimeClient(sink: UsageSink, lastLine: string | null): LLMClient {
+function realtimeClient(sink: UsageSink): LLMClient {
   const availability = realtimeAvailability(asTheAppResolves(process.env));
   if (!availability.available) throw new Error(availability.reason);
   const { model, apiKey } = availability;
@@ -221,7 +204,7 @@ function realtimeClient(sink: UsageSink, lastLine: string | null): LLMClient {
         throw new Error(`the $${CAP_USD} cap is reached ($${stats.spentUsd.toFixed(3)}); no call was made`);
       }
       const press = new RealtimePress(
-        () => RealtimeSession.start(async () => rewriting(await openRealtime(model, apiKey), lastLine), model),
+        () => RealtimeSession.start(() => openRealtime(model, apiKey), model),
         CONNECT_TIMEOUT_MS,
       );
       try {
@@ -277,9 +260,9 @@ describe.skipIf(!GATE.real)(`M37b H1 reproduction (${TRIALS} trials per case and
       it(
         `[${arm}] ${testCase.name}`,
         async () => {
-          const llm = GATE.client((sink) => realtimeClient(sink, arm === "label + last" ? LAST_LINE(testCase.instruction) : null));
+          const llm = GATE.client((sink) => realtimeClient(sink));
           const context: CapturedContext =
-            arm !== "as sent" && testCase.context.selectedText ? { ...testCase.context, clipboardUnchanged: true } : testCase.context;
+            testCase.context.selectedText ? { ...testCase.context, clipboardUnchanged: true } : testCase.context;
           const t = tally.get(arm) ?? { ok: 0, of: 0, empty: 0, chatty: 0, answers: 0 };
           tally.set(arm, t);
           const seen: string[] = [];

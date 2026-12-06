@@ -736,6 +736,9 @@ app.whenReady().then(() => {
       parts.gate,
       // Read-only, for `jobStatus`.
       jobs,
+      undefined, // now — the real clock
+      // M37b fix: the runner's one clipboard memory, not a fresh one per job (core/clipboardMemory.ts).
+      parts.clipboard,
     );
 
   // The speech queue, wired both ways: the session plays THROUGH the shell, and the shell

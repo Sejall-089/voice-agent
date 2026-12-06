@@ -35,7 +35,7 @@ For each spoken check, note three lines in the terminal:
 
 ## Already shown by machines (not ticks)
 
-- `npm test`: 4341 passed, 139 skipped, across 185 files (one more skipped). Typecheck and build clean.
+- `npm test`: 4348 passed, 131 skipped, across 185 files (one more skipped). Typecheck and build clean.
 - **The screen-talk eval through `RealtimePlanningClient`** (`tests/eval/screenTalk.eval.test.ts`,
   `M37_REALTIME_EVAL=1`, 13 cases × 3, a fresh real session per trial, 2026-12-05): **39 of 39**.
   Decision median 1.2 s once connected (0.6–2.4). **20 of the 39 responses came with words beside a
@@ -116,4 +116,9 @@ For each spoken check, note three lines in the terminal:
     refusal (an empty reply).
   - First audio: 5754, 3713, 3291, 2911, 2562 ms. Run 1 waited 3.46 s for the voice to load, now
     done at startup.
-  - The answers are being fixed (spec.md §9 M37b). H1 is to be asked again after that.
+  - **Fixed the same day** (spec.md §9 M37b): the Realtime request now ends with the question,
+    and the eval with her question added passes 42 of 42. **Ask H1 again** after pulling and
+    restarting. Also look for the following:
+    - `[speech] voice warmed in N ms` at startup;
+    - on the second ask with the same clipboard, `clipboard: N chars, unchanged since the last
+      request` on the `[main]` line.

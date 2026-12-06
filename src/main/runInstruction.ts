@@ -139,7 +139,7 @@ export function createRunInstruction(
       // characters of clipboard went with it. Numbers and a flag — never the clipboard itself.
       const told = outcome.planning
         ? ` [email hint: ${outcome.planning.emailHint ? "sent" : "not sent"}, ` +
-          `check ${outcome.planning.emailCheckMs}ms; clipboard: ${outcome.planning.clipboardWithheld === true ? "withheld (screen question, screen off)" : `${outcome.planning.clipboardChars} chars`}; ` +
+          `check ${outcome.planning.emailCheckMs}ms; clipboard: ${outcome.planning.clipboardWithheld === true ? "withheld (screen question, screen off)" : `${outcome.planning.clipboardChars} chars${outcome.planning.clipboardUnchanged === true ? ", unchanged since the last request" : ""}`}; ` +
           `screen: ${outcome.planning.screenOff === true ? "off" : outcome.planning.screenBytes > 0 ? `${Math.max(1, Math.round(outcome.planning.screenBytes / 1024))} KB` : "none"}]`
         : "";
       // M32. A `no_tool` answer says which it was: the model's prose, or the fixed refusal.

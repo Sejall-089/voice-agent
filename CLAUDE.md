@@ -355,6 +355,10 @@ patterns behind them — each cost a real debugging session.
   unchanged" label was remembered on the planner, and its test reused one planner. The app has
   built a planner per job since M23, so the label was never sent. Before trusting a test of
   remembered state, check how many instances the app really makes and how long each lives.
+- **A line written for one case is read by every case (M37b).** "When the instruction is a
+  question, answer it in one to three sentences" fixed H1, and turned "where do I change the
+  font?" into words (0 of 3, from 3 of 3): "where" is a question too. Only the control cases in
+  the same run showed it. It is M28's lesson again, on a new model.
 
 ## Scope added mid-milestone
 

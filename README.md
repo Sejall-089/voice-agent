@@ -1309,12 +1309,14 @@ on this PC; dictation is always local.
   Enter**, against 5.8 s before.
 - M36's screen-talk eval through Realtime: **39 of 39**; 20 of the 39 responses carried the
   announcing words beside a call, all dropped.
-- **4341 tests green across 185 files, 139 skipped.** See `spec.md` §9 (M37).
+- **4348 tests green across 185 files, 131 skipped.** See `spec.md` §9 (M37).
 - **The first live check (H1, 6 Dec) did not pass.** Asked "what is the capital of India?",
   the Realtime model sometimes answered the clipboard instead. A reproduction showed the cause: it
-  answers whatever the request ends with (the clipboard, or the screenshot). Ending the request
-  with the question fixed 20 of 20, and the fix is next. The voice now loads at startup, so the
-  first reply no longer waits about 3.5 s for it.
+  answers whatever the request ends with (the clipboard, or the screenshot). The Realtime request
+  now ends with the question, and M36's screen-talk eval through Realtime, with that case added,
+  passes **42 of 42**. The "clipboard unchanged" label from M36 is now actually sent: it had been
+  lost because each instruction gets its own planner. The voice now loads at startup, so the
+  first reply no longer waits about 3.5 s for it. H1 waits to be asked again.
 
 **M37a (measuring realtime voice) was done on 5 Dec 2026.** The pipeline before M37b took
 **5.8 s** from Enter to first sound (median). Nearly 4.2 s of that was the planning call, and

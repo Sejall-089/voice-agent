@@ -61,6 +61,7 @@ import { InMemoryChainState } from "./chainState.ts";
 import type { ChainState } from "./chainState.ts";
 import type { DraftStore } from "./draft.ts";
 import type { SpokenText } from "./speech.ts";
+import { ClipboardMemory } from "./clipboardMemory.ts";
 import type { SpeechStore } from "./speechStore.ts";
 import type {
   ActionLog,
@@ -201,14 +202,12 @@ export async function captureContext(
 // PROPOSES a tool; the planner DISPOSES — registry check, resolve, validate, confirm gate,
 // execute, record. Dependencies are injected so the whole loop runs headless in tests.
 export class Planner {
-  // M36 fix. A sha256 of the clipboard text the previous `decide()` was given (null: none was).
-  // Memory only, never persisted or logged, and a hash so the text is not kept past its request.
-  // Read and replaced at every `decide()`, whatever the outcome (`clipboardFact`).
-  private lastClipboardHash: string | null = null;
   // M37a. This run's time waiting on the planning model (`chooseTool` only), on `now`. Reset at
   // the start of every `run()`; read into the outcome at its end (core/timing.ts).
   private planMs = 0;
   private planCalls = 0;
+  // M37b fix. Whether this run's request was sent with the "unchanged" label (`clipboardFact`).
+  private clipboardFlagged = false;
 
   constructor(
     private readonly llm: LLMClient,
@@ -263,6 +262,10 @@ export class Planner {
     private readonly jobs?: JobsReader,
     // M32. The clock the previous turn's age is judged by. Tests pass a fixed one.
     private readonly now: () => number = () => Date.now(),
+    // M36 fix, moved out of the planner by M37b: what the clipboard held at the previous request,
+    // app-wide. A planner per job (M23) must be handed the app's one (main/jobs/JobRunner.ts); the
+    // default is this planner's own, which is right only for a planner that runs every request.
+    private readonly clipboardMemory: ClipboardMemory = new ClipboardMemory(),
   ) {}
 
   // `captured` is what was on the clipboard, and whether an email was open, WHEN THE
@@ -273,6 +276,7 @@ export class Planner {
     // 1. Capture context (see `captureContext`), unless the caller already did.
     this.planMs = 0;
     this.planCalls = 0;
+    this.clipboardFlagged = false;
     const { context: taken, planning: told } = captured ?? (await captureContext(this.shell, this.gmail));
     // M36 fix (Sejal's H5b). With the screen off, a question about the screen goes without the
     // clipboard — to the model AND to every tool (core/screenQuestion.ts). The record says so.
@@ -280,7 +284,11 @@ export class Planner {
     const planning =
       context === taken ? told : { ...told, clipboardChars: 0, clipboardWithheld: true as const };
     const outcome = await this.decide(instruction, context);
-    return { ...outcome, planning, timing: { planMs: this.planMs, planCalls: this.planCalls } };
+    return {
+      ...outcome,
+      planning: this.clipboardFlagged ? { ...planning, clipboardUnchanged: true as const } : planning,
+      timing: { planMs: this.planMs, planCalls: this.planCalls },
+    };
   }
 
   // The planning call, timed (M37a). Every `chooseTool` goes through here, so the time counted is
@@ -343,8 +351,9 @@ export class Planner {
   private clipboardFact(context: CapturedContext, previousTurn: ActionLogEntry | null): CapturedContext {
     const text = context.selectedText;
     const hash = text ? createHash("sha256").update(text).digest("hex") : null;
-    const unchanged = previousTurn !== null && hash !== null && hash === this.lastClipboardHash;
-    this.lastClipboardHash = hash;
+    const before = this.clipboardMemory.swap(hash);
+    const unchanged = previousTurn !== null && hash !== null && hash === before;
+    if (unchanged) this.clipboardFlagged = true;
     return unchanged ? { ...context, clipboardUnchanged: true } : context;
   }
 

@@ -443,6 +443,20 @@ describe("runInstruction prints what the model sent when it was refused", () => 
     ]);
   });
 
+  // M37b fix: the only way a person can see the app's shared clipboard memory work (main.ts's
+  // wiring has no test that could fail).
+  it("says when the clipboard was sent labelled unchanged since the last request", async () => {
+    const lines = await run({
+      status: "answered",
+      tool: null,
+      result: "New Delhi.",
+      planning: { emailHint: false, emailCheckMs: 3, clipboardChars: 326, screenBytes: 0, clipboardUnchanged: true },
+    });
+    expect(lines).toEqual([
+      "[main] answered [email hint: not sent, check 3ms; clipboard: 326 chars, unchanged since the last request; screen: none]: ⁣New Delhi.",
+    ]);
+  });
+
   it("says plainly when the hint was not sent", async () => {
     const lines = await run({
       status: "ok",

@@ -5,6 +5,7 @@ import { CLIPBOARD_LABEL_UNCHANGED, renderRequest } from "../src/core/llm/prompt
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { type Captured, PREVIOUS_TURN_MAX_AGE_MS, Planner } from "../src/core/planner.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
+import { jobWorld, settle } from "./jobWorld.ts";
 import type {
   ActionLogEntry,
   CapturedContext,
@@ -141,6 +142,66 @@ function harness(answers: ToolChoice[], clock: { now: number } = { now: Date.now
 }
 
 const flagged = (context: CapturedContext | undefined): boolean => context?.clipboardUnchanged === true;
+
+// M37b fix, found reproducing Sejal's live H1. Everything above reuses ONE planner. The app builds a
+// planner PER JOB (M23), and through M36 the memory lived on the planner, so the label was never
+// sent in the app. These run through the real JobRunner (tests/jobWorld.ts), which builds a planner
+// per job exactly as main.ts does, and shares the runner's one ClipboardMemory.
+describe("as the app runs it: a planner per job, one clipboard memory for the runner (M37b fix)", () => {
+  const ANSWERED: ToolChoice = { kind: "none", text: "The capital of India is New Delhi." };
+
+  it("the same text at the next job's request is flagged", async () => {
+    const w = jobWorld({ script: { "what is the capital of india": ANSWERED, "and of france": ANSWERED }, tools: [], shell: { clipboard: SETTING } });
+    await w.run("what is the capital of india");
+    await settle();
+    await w.run("and of france");
+    await settle();
+
+    // Preconditions: two jobs, so two planners were built; the second sent a previous turn.
+    expect(w.chains).toHaveLength(2);
+    expect(w.llm.previousTurns[1]).toMatchObject({ instruction: "what is the capital of india" });
+    expect(flagged(w.llm.contexts[0])).toBe(false);
+    expect(flagged(w.llm.contexts[1])).toBe(true);
+  });
+
+  it("the outcome says the label was sent, so the console can (the first request's does not)", async () => {
+    const h = harness([READ, ANSWER]);
+    const first = (await h.run("where do i change the font", SETTING)) as { planning?: { clipboardUnchanged?: true } };
+    const second = (await h.run("what are the other options", SETTING)) as { planning?: { clipboardUnchanged?: true } };
+    expect(first.planning?.clipboardUnchanged).toBeUndefined();
+    expect(second.planning?.clipboardUnchanged).toBe(true);
+  });
+
+  it("a text copied between the two jobs is not flagged", async () => {
+    const w = jobWorld({ script: { "what is the capital of india": ANSWERED, "and of france": ANSWERED }, tools: [], shell: { clipboard: SETTING } });
+    await w.run("what is the capital of india");
+    await settle();
+    w.shell.clipboard = "something copied since";
+    await w.run("and of france");
+    await settle();
+
+    expect(w.llm.previousTurns[1]).not.toBeNull();
+    expect(flagged(w.llm.contexts[1])).toBe(false);
+  });
+
+  it("two planners that do NOT share a memory cannot flag it (the M36 shape, and why the fix is the runner's)", async () => {
+    const llm = new RecordingLLM([READ, ANSWER]);
+    const shell = new MockShell({ context: ctx(SETTING), confirms: [] });
+    const log = new InMemoryActionLog();
+    const planner = () =>
+      new Planner(llm, shell, tools(), new NoopMemoryResolver(), log, undefined, undefined, undefined, undefined, undefined,
+        undefined, undefined, undefined, undefined, () => Promise.resolve());
+    const captured = (): Captured => ({
+      context: ctx(SETTING),
+      planning: { emailHint: false, emailCheckMs: 0, clipboardChars: SETTING.length, screenBytes: 0 },
+    });
+    await planner().run("where do i change the font", captured());
+    await planner().run("what are the other options", captured());
+
+    expect(llm.previous[1]).not.toBeNull();
+    expect(flagged(llm.contexts[1])).toBe(false);
+  });
+});
 
 describe("the planner sets it only when the clipboard is exactly what the previous request had", () => {
   it("the first instruction ever: no flag (there is nothing to compare with)", async () => {

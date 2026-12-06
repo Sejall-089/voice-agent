@@ -1127,5 +1127,9 @@ export interface PlannerOutcome {
     // about the screen with the screen setting off (core/screenQuestion.ts). `clipboardChars` is
     // then 0, and the console says so.
     clipboardWithheld?: true;
+    // M37b fix. Present only when the model was told the clipboard is the text the previous request
+    // had (CLIPBOARD_LABEL_UNCHANGED). The console says so: main.ts's wiring of the shared memory
+    // has no test that could fail, and this is how a person sees it work.
+    clipboardUnchanged?: true;
   };
 }
