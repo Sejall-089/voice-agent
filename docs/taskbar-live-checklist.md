@@ -1,5 +1,7 @@
 # Taskbar pointing — live verification checklist (by hand)
 
+> **CLOSED 2026-12-07 by Sejal ("Yes, close it"), with the gaps named in spec.md §9 (taskbar
+> pointing, "Closed").**
 > **RUN, 2026-12-06/07, by Sejal: 14 of 14 ticked (0.1, 1.1, R.1 and R.2 each after a fix). The
 > taskbar reading empty (3.2 runs) was traced to Windows, fixed and re-watched (R.2), then fixed
 > properly 2026-12-07: an empty taskbar is read again through its content window (R.3 ticked on

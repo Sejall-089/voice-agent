@@ -8074,8 +8074,9 @@ Post-v0:
       - taskbar pointing (plan first: it reverses an M16 scope line);
       - then M38 (a top-centre island, chat history);
       - M34's seven findings stay queued behind them.
-- [ ] **Taskbar pointing (after M37, before M38).** Planned and approved 2026-12-06. Built
-      2026-12-06; **Sejal's live pass is owed** (`docs/taskbar-live-checklist.md`). From M37's
+- [x] **Taskbar pointing (after M37, before M38).** Planned and approved 2026-12-06. Built
+      2026-12-06; **closed 2026-12-07 by Sejal after her live pass, 14 of 14 ticked**
+      (`docs/taskbar-live-checklist.md`), with the gaps named under "Closed" below. From M37's
       finding 4: on the desktop, "point out the Bluetooth icon" answered "I can't point inside
       this window yet". The design and its limits are in §2 "Added after v0 (taskbar pointing)"
       and §6d.
@@ -8264,7 +8265,28 @@ Post-v0:
       both "show": a pick of either was always refused (`scripts/taskbar-diff-recon.ps1`, 39 of 39
       reads). The identity is now the name's label (`taskbarShortName`). `npm test`: 4443 passed,
       139 skipped, across 190 files.
-    - **Not closed:** whether taskbar pointing closes with these queued is Sejal's call.
+    - **Closed 2026-12-07 by Sejal ("Yes, close it")**, after R.3 passed: 14 of 14 live boxes
+      ticked. `npm test` at close: 4448 passed, 139 skipped, across 190 files; typecheck clean.
+      **Proven live:** pointing at taskbar buttons from a window and from the desktop, the
+      Bluetooth answer (the button that opens it, and what to click next), the marker above the
+      taskbar, a taskbar pick surviving an app switch, window pointing unchanged, the
+      "couldn't read the taskbar" refusal (R.2), the empty taskbar read through its content
+      window (R.3), and Show Desktop / Show Hidden Icons no longer refused as "changed" (R.4).
+      **Closed with these gaps:**
+      - Start menu entries kept out of the taskbar's candidates: by a test only, never watched
+        (it needs Start open at the moment of the read).
+      - "Answer NONE for a taskbar question while the taskbar can't be read" is a prompt rule,
+        not a code check.
+      - A slow window read is an `unreadable` refusal, so with the planner's `say` it ends "I
+        can't point inside this window yet" when the truth was "it took too long". Queued.
+      - The chooser is about half of a pointing answer (4.5 s with 123 candidates). A possible
+        speed-up, not a bug.
+      - The desktop-in-front recon (`taskbar-recon.ps1 -WaitForDesktop 5`) was never run.
+      - R.3's photo shows the box's top edge over Brave and its other sides not at all;
+        recorded, not investigated.
+      - Still out of scope: open popups, desktop icons, a second monitor's taskbar, clicking.
+      **Queued next:** M38 (a top-centre island, chat history); M37's findings 1 and 3 and
+      M34's seven stay queued.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the

@@ -13,9 +13,9 @@ truth for scope, stack, and decisions.
   slice of the HeyClicky direction. **M37, realtime voice and captions, closed 2026-12-06**
   (`docs/M37-live-checklist.md`: 11 of 11 ticked): OpenAI Realtime hears and plans in text, Piper
   speaks sentence by sentence, the bar captions it. Of its four findings, 4 became taskbar
-  pointing and 2 was fixed with it; 1 and 3 are queued (spec.md §9 M37 close-out). **Pointing at the taskbar is built and live-run (2026-12-06, 11 of 11 ticked; its queue fixed
-  2026-12-07, R.3 and R.4 re-watched, 14 of 14 ticked; closing it is Sejal's call)** (`docs/taskbar-live-checklist.md`): it reverses M16's "foreground window only" line for the
-  taskbar alone. Then M38 (a top-centre island, chat history). M34's seven open
+  pointing and 2 was fixed with it; 1 and 3 are queued (spec.md §9 M37 close-out). **Pointing at the taskbar closed 2026-12-07** (`docs/taskbar-live-checklist.md`: 14 of 14
+  ticked, with named gaps in spec.md §9): it reverses M16's "foreground window only" line for the
+  taskbar alone. **Next: M38** (a top-centre island, chat history). M34's seven open
   findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
@@ -381,6 +381,18 @@ patterns behind them — each cost a real debugging session.
   a person reports a pass from a photo, zoom the photo and check the box sits on the thing named;
   and when what is drawn could change what it is drawn over, measure the target with the drawing
   up (`scripts/overlay-tray-recon.cjs`).
+- **When a recon finds a way in, build the fix the way the recon did it (finding 3.2, R.3).** The
+  watcher read 29 taskbar controls while the taskbar read empty, by walking every window nested
+  in it. The fix asked for one child by class instead (`FindWindowEx`), which looked like the same
+  thing and read 0 on her desktop, and the first live re-watch failed. A fallback built by a
+  different method from the one measured is a new, untested guess. Copy the recon's method, check
+  it through the app's real host script, and have the log say which way the fallback went
+  (`through its content window`, `its nested windows: none / empty / failed`), so a failed
+  re-watch names its own cause.
+- **A re-watch that never reaches the fixed path is not a pass (R.3).** R.3's first try put the
+  marker on Brave, but the taskbar read normally that time, so the fallback never ran. Only the
+  log line showed this. A re-watch box must name the log line that proves the fix's path ran, and
+  stays open until a run shows it.
 
 ## Scope added mid-milestone
 

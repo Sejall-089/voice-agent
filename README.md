@@ -1306,8 +1306,9 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
   pointed at.
 - **Next:** pointing at the taskbar (planned first), then M38.
 
-**Taskbar pointing is built (6 Dec 2026) and waits for a person's live pass**
-(`docs/taskbar-live-checklist.md`). "Where's the volume?", "point at Brave on my taskbar" and
+**Taskbar pointing is closed (7 Dec 2026): a person ticked all 14 live checks**
+(`docs/taskbar-live-checklist.md`; the gaps it closed with are in `spec.md` §9). **Next: M38**
+(a top-centre island, chat history). "Where's the volume?", "point at Brave on my taskbar" and
 "where's the clock?" draw the marker on the taskbar, from any window or the desktop. Bluetooth
 lives in a popup, so it points at the button that opens it and says what to click next. Nothing is
 clicked. The taskbar's button names now go to the model with the window's.
