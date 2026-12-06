@@ -1,0 +1,79 @@
+# Taskbar pointing — live verification checklist (by hand)
+
+> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the
+> running app**: no test, eval or recon script earns a tick here. An open box means *not seen
+> by a person*, not *failing*.
+>
+> Taskbar pointing (after M37, before M38) lets "where is X" land on the Windows taskbar, from
+> any window or the desktop. `spec.md` §2 "Added after v0 (taskbar pointing)" and §6d have the
+> design and the limits; §9 has the build record.
+>
+> Written before the live pass: each item names what could actually be wrong. Every milestone
+> since M10 has produced at least one live bug no fixture caught.
+>
+> **How results are marked:**
+>
+> - `[x]` **Human-verified**: a person saw it in the running app.
+> - `[ ]` **Not yet watched**, including what only a test or recon script has shown.
+>
+> Nothing here creates, posts or sends anything. Pointing never clicks.
+
+Run `npm run dev`. (The sandbox sets `ELECTRON_RUN_AS_NODE=1`; clear it first.) Restart it
+after pulling: the main process is built once at startup.
+
+**Before you start**
+
+- Pointing is on (Settings, or `POINTING_ENABLED=1` from source).
+- Watch the terminal: each pointing ask prints `[pointing] taskbar: N controls`.
+- Have Notepad open, and VS Code or a browser.
+
+---
+
+## 0. Before anything: the regression check
+
+- [ ] **0.1** In Notepad, ask **"where's the File menu?"**
+      **Expect:** the marker on Notepad's File menu, and "Pointing at "File" — top left of …".
+      What could be wrong: a window control now losing to a taskbar button, or the list's new
+      second block confusing the chooser.
+
+## 1. The taskbar, from a window
+
+- [ ] **1.1** With Notepad in front, ask **"where's the volume?"**
+      **Expect:** the marker on the speaker icon at the right end of the taskbar, drawn **above**
+      the taskbar, and "Pointing at "Volume …" — right end of the taskbar." What could be wrong:
+      the marker hidden under the taskbar (both are always-on-top windows). *(Script-verified
+      only: `scripts/taskbar-zorder-recon.cjs` put the marker above the taskbar for 12 s, but the
+      taskbar was not topmost during that run.)*
+- [ ] **1.2** With VS Code (or a browser) in front, ask **"point at the clock"**.
+      **Expect:** the marker on the clock, right end. What could be wrong: a minute ticking
+      between the two reads refusing it (the re-check matches the clock by its first word).
+- [ ] **1.3** Ask **"where is Brave on my taskbar?"** (or any app pinned or running there).
+      **Expect:** the marker on that app's button, "middle of the taskbar" on Windows 11.
+- [ ] **1.4** Ask **"where's the start button?"**
+      **Expect:** the marker on Start.
+
+## 2. The desktop (the M37 finding)
+
+- [ ] **2.1** Press Win+D to show the desktop, then press the hotkey and ask **"where's the
+      volume?"**
+      **Expect:** the marker on the speaker icon, not "I can't point inside this window yet".
+- [ ] **2.2** From the desktop, ask **"point out the Bluetooth icon"**.
+      **Expect:** the marker on the Network/Volume/Battery button (or Show Hidden Icons), with a
+      sentence saying Bluetooth is usually inside, and what to click after. What could be wrong:
+      the chooser saying NONE, or a sentence claiming something your PC does not have.
+
+## 3. When things change mid-ask
+
+- [ ] **3.1** Ask **"where's the volume?"** and, before the marker appears, switch to another
+      window (Alt+Tab).
+      **Expect:** the marker still drawn on the taskbar. (A window control in the same case is
+      refused with "You've switched away…", which is unchanged.)
+- [ ] **3.2** Ask about an app's taskbar button and open a new app while it is thinking.
+      **Expect:** either the marker on the right button, or "The taskbar changed while I was
+      looking — ask me again…". Never a marker on the wrong button.
+
+## 4. Refusals
+
+- [ ] **4.1** In Notepad, ask **"where's the recycle bin?"**
+      **Expect:** "I couldn't find … among the N controls I can see in … and on the taskbar."
+      No marker.

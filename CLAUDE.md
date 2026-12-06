@@ -13,8 +13,9 @@ truth for scope, stack, and decisions.
   slice of the HeyClicky direction. **M37, realtime voice and captions, closed 2026-12-06**
   (`docs/M37-live-checklist.md`: 11 of 11 ticked): OpenAI Realtime hears and plans in text, Piper
   speaks sentence by sentence, the bar captions it. Its four findings are queued (spec.md §9 M37
-  close-out). **Next: pointing at the taskbar**, planned first, because it reverses M16's
-  "foreground window only" line. Then M38 (a top-centre island, chat history). M34's seven open
+  close-out). **Pointing at the taskbar is built (2026-12-06) and waits for Sejal's live pass**
+  (`docs/taskbar-live-checklist.md`): it reverses M16's "foreground window only" line for the
+  taskbar alone. Then M38 (a top-centre island, chat history). M34's seven open
   findings stay queued behind that: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H

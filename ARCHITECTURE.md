@@ -612,6 +612,11 @@ not merely unused. *Since M36 a picture does go with each instruction again (§4
 chooser sees it to understand the question; the rectangle still comes only from UI Automation,
 and a coordinate never comes from a model.
 
+**The taskbar is read too (after M37).** `ElementSurface.readTaskbar()` reads `Shell_TrayWnd` the
+way a window is read, and its buttons join the list after the window's (`core/screen/taskbar.ts`,
+`Candidate.surface`). A taskbar pick skips the "still in front" check and re-reads the taskbar
+instead; an unreadable window falls through to the taskbar alone. spec.md §6d has the rules.
+
 **Two pixel spaces are live, native and DIP, and the mapping is derived, never stored.**
 `display.width / display.nativeWidth` spans them, the same shape M15's
 `display.width / shot.width` used for image-px → DIP. `DisplayBounds` still carries no

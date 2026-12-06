@@ -1,8 +1,9 @@
 import { toScreenRect } from "../screen/geometry.ts";
 import { readSettledWindow } from "../screen/pointing.ts";
 import { resolveChoice } from "../screen/resolve.ts";
+import { sameButtonStill, taskbarCandidates } from "../screen/taskbar.ts";
 import { ElementNotFoundError, type PointingRefusal } from "../errors.ts";
-import type { Tool, ToolDeps, ToolInput } from "../types.ts";
+import type { Candidate, DisplayBounds, Tool, ToolDeps, ToolInput, WindowElements } from "../types.ts";
 
 // M16: show the user where something is on their screen, so THEY can click it.
 //
@@ -101,14 +102,33 @@ export const pointAtTool: Tool = {
     //    M36: with something to SAY, those two refusals become the answer plus one sentence about
     //    the pointer. A canvas app (a game, a design tool, a remote desktop) exposes no controls,
     //    and the explanation is still worth hearing; nothing is drawn, so nothing can be wrong.
-    let read: Awaited<ReturnType<typeof readSettledWindow>>;
+    //
+    //    TASKBAR POINTING: an unreadable or unsettled window no longer ends the call on its own.
+    //    The taskbar is read next, and if it has buttons the list is the taskbar alone. That is
+    //    the live case it was built for: on the desktop, "point out the Bluetooth icon" answered
+    //    "I can't point inside this window yet". Without taskbar buttons, or if the chooser finds
+    //    nothing among them, the refusal below is exactly the one before.
+    let read: Awaited<ReturnType<typeof readSettledWindow>> | null = null;
+    let windowRefusal: unknown = null;
     try {
       read = await readSettledWindow({ elements: deps.elements, sleep: deps.sleep });
     } catch (error) {
-      if (say !== null && isRefusal(error, "unreadable", "unsettled")) return `${say} ${CANNOT_POINT_HERE}`;
-      throw error;
+      if (!isRefusal(error, "unreadable", "unsettled")) throw error;
+      windowRefusal = error;
     }
-    const { window, candidates } = read;
+    const refuseAsBefore = (): string => {
+      if (say !== null) return `${say} ${CANNOT_POINT_HERE}`;
+      throw windowRefusal;
+    };
+
+    // 1b. The taskbar (taskbar pointing). One read, no settle loop: the recon measured its count
+    //     stable from the first touch. Numbered on from the window's controls. A taskbar that
+    //     cannot be read never breaks pointing at the window: it is simply left out.
+    const windowCandidates = read?.candidates ?? [];
+    const bar = await readTaskbarCandidates(deps, windowCandidates.length + 1);
+    if (read === null && bar === null) return refuseAsBefore();
+    const candidates: Candidate[] = [...windowCandidates, ...(bar?.candidates ?? [])];
+    const windowTitle = read?.window.windowTitle ?? "the window in front";
 
     // 2. Ask which one. The model sees names, control types and code-computed position phrases —
     //    never a coordinate. Since M36 it may also see the screenshot, to tell similar entries
@@ -118,7 +138,7 @@ export const pointAtTool: Tool = {
     const choice = await deps.chooser.choose(
       candidates,
       target,
-      window.windowTitle,
+      windowTitle,
       deps.context.screen ?? null,
       deps.instruction ?? null,
     );
@@ -126,10 +146,31 @@ export const pointAtTool: Tool = {
     // 3. The deterministic gate. Out of range, "none of these", and two candidates the model
     //    could not have told apart all refuse here rather than becoming a marker. Every refusal
     //    is the pre-M36 one: the planner's `say` is about a window it had not read.
-    const chosen = resolveChoice(candidates, choice, target, window.windowTitle);
+    if (read === null && choice.kind === "none") return refuseAsBefore();
+    const chosen = resolveChoice(candidates, choice, target, windowTitle);
     const explained = choice.kind === "picked" && choice.say !== undefined && choice.say.trim().length > 0
       ? choice.say.trim()
       : null;
+
+    // 4 (taskbar). A taskbar button: no "still in front" check, because the taskbar stays where
+    //    it is when the user switches apps, and a marker on it is right whatever is in front. What
+    //    CAN change is the taskbar itself (an app opening shifts the buttons after it; an
+    //    auto-hidden one slides away), so it is read again and the button must be where it was.
+    if (chosen.surface === "taskbar" && bar !== null) {
+      const again = await deps.elements.readTaskbar().catch(() => null);
+      if (!sameButtonStill(chosen, bar.taskbar, again)) {
+        throw new ElementNotFoundError(
+          "stale",
+          "The taskbar changed while I was looking — ask me again and I'll read it fresh.",
+        );
+      }
+      await deps.screen.point({ rect: toScreenRect(chosen.rect, bar.display), label: chosen.name });
+      const pointing = `Pointing at "${chosen.name}" — ${chosen.position} of the taskbar.`;
+      return explained === null ? pointing : `${explained} ${pointing}`;
+    }
+    // Only a window's controls are left, and those exist only when the window was read.
+    if (read === null) return refuseAsBefore();
+    const { window } = read;
 
     // 4. IS THIS STILL ABOUT THE RIGHT WINDOW?
     //
@@ -190,6 +231,25 @@ export const pointAtTool: Tool = {
     return explained === null ? pointing : `${explained} ${pointing}`;
   },
 };
+
+// The taskbar's buttons, numbered from `firstNumber`, with the taskbar read and its display; null
+// when there is no taskbar, it could not be read, or none of its buttons is wholly on screen.
+async function readTaskbarCandidates(
+  deps: ToolDeps,
+  firstNumber: number,
+): Promise<{ taskbar: WindowElements; display: DisplayBounds; candidates: Candidate[] } | null> {
+  let taskbar: WindowElements | null;
+  try {
+    taskbar = await deps.elements.readTaskbar();
+  } catch {
+    // The reader says why on its own console line; the window is still worth pointing in.
+    return null;
+  }
+  if (taskbar === null) return null;
+  const display = await deps.screen.displayForNative(taskbar.windowRect);
+  const candidates = taskbarCandidates(taskbar, display, firstNumber);
+  return candidates.length === 0 ? null : { taskbar, display, candidates };
+}
 
 // M36. Said after the explanation when nothing could be drawn. Fixed, from code.
 export const CANNOT_POINT_HERE = "I can't point inside this window yet, so look for it there.";

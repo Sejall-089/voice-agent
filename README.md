@@ -1306,6 +1306,13 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
   pointed at.
 - **Next:** pointing at the taskbar (planned first), then M38.
 
+**Taskbar pointing is built (6 Dec 2026) and waits for a person's live pass**
+(`docs/taskbar-live-checklist.md`). "Where's the volume?", "point at Brave on my taskbar" and
+"where's the clock?" draw the marker on the taskbar, from any window or the desktop. Bluetooth
+lives in a popup, so it points at the button that opens it and says what to click next. Nothing is
+clicked. The taskbar's button names now go to the model with the window's.
+- **4380 tests green across 186 files, 131 skipped.** See `spec.md` §9 (taskbar pointing).
+
  By default a spoken instruction is now heard by **OpenAI
 Realtime**: the recording is sent at Enter, transcribed, and the same connection decides what to
 do, in text. Every gate and confirm is unchanged, and the words the model writes beside a tool

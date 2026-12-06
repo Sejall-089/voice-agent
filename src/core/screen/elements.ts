@@ -81,7 +81,7 @@ const WINDOW_CHROME = new Set([
   "application",
 ]);
 
-export function buildCandidates(window: WindowElements): Candidate[] {
+export function buildCandidates(window: WindowElements, firstNumber = 1): Candidate[] {
   const kept = window.elements.filter((element) => isPointable(element, window.windowRect));
   const deduped = kept.filter((element, index) => !isRedundant(element, index, kept));
 
@@ -91,14 +91,43 @@ export function buildCandidates(window: WindowElements): Candidate[] {
   // together, every toolbar button together — which reads far better in a prompt than a
   // spatial sort that would interleave a toolbar with the tab strip whenever they share a row.
   // It is also stable for a given tree, which is what the tests need.
+  //
+  // `firstNumber` (taskbar pointing): the taskbar's buttons are numbered on from the window's,
+  // so one list holds both and the model still answers with a single number.
   return deduped.map((element, index) => ({
-    number: index + 1,
-    name: truncateName(element.name.trim()),
+    number: firstNumber + index,
+    name: candidateName(element.name),
     controlType: element.controlType,
     position: positionIn(element.rect, window.windowRect),
     enabled: element.enabled,
     rect: element.rect,
   }));
+}
+
+// One line, no invisible marks (taskbar pointing). The recon found taskbar names spanning lines
+// ("Clock 6:15 PM\n12/6/2026", the input indicator over four) and carrying U+200E marks around
+// the date. The choose prompt is one entry per line, so a newline inside a name would split an
+// entry in two; and the name is the marker's label and may be spoken, where M14 measured the
+// speech engine mangling non-ASCII.
+export function cleanName(name: string): string {
+  return name.replace(INVISIBLE_MARKS, "").replace(/\s+/g, " ").trim();
+}
+
+// Zero-width spaces and joiners, the direction marks (U+200B-U+200F), the bidi embeddings and
+// overrides (U+202A-U+202E) and the bidi isolates (U+2066-U+2069). Built from code points so the
+// source holds no invisible characters of its own.
+const INVISIBLE_MARKS = new RegExp(
+  `[${span(0x200b, 0x200f)}${span(0x202a, 0x202e)}${span(0x2066, 0x2069)}]`,
+  "g",
+);
+
+function span(from: number, to: number): string {
+  return `${String.fromCharCode(from)}-${String.fromCharCode(to)}`;
+}
+
+// The name a candidate carries for a raw UIA name: cleaned, then cut to MAX_NAME_CHARS.
+export function candidateName(raw: string): string {
+  return truncateName(cleanName(raw));
 }
 
 // Is there anything here except the window frame?

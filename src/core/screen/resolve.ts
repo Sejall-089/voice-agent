@@ -33,10 +33,13 @@ export function resolveChoice(
   // taken on trust. Here the app has read the window's controls and can say how many it saw and
   // where it looked, which makes the claim checkable by the person reading it.
   if (choice.kind === "none") {
+    // Taskbar pointing: when the taskbar's buttons were in the list too, the sentence says it
+    // looked there as well, so the count matches the places named.
+    const onTaskbar = candidates.some((c) => c.surface === "taskbar");
     throw new ElementNotFoundError(
       "not-found",
       `I couldn't find ${quoted} among the ${candidates.length} controls I can see in ` +
-        `${windowTitle}.`,
+        `${windowTitle}${onTaskbar ? " and on the taskbar" : ""}.`,
     );
   }
 
@@ -83,7 +86,7 @@ export function resolveChoice(
   if (!candidate.enabled) {
     throw new ElementNotFoundError(
       "disabled",
-      `${quoted} is there in ${windowTitle}, but it's greyed out right now — so there's ` +
+      `${quoted} is there ${candidate.surface === "taskbar" ? "on the taskbar" : `in ${windowTitle}`}, but it's greyed out right now — so there's ` +
         `nothing to click yet.`,
     );
   }
@@ -127,11 +130,13 @@ export function resolveChoice(
   return candidate;
 }
 
-// Are these two entries the same as far as the model could tell? Compares exactly the three
-// fields renderChooseRequest puts on the line, and nothing else — the rect is deliberately not
-// consulted, because the model never saw it.
+// Are these two entries the same as far as the model could tell? Compares exactly the fields
+// renderChooseRequest shows, and nothing else — the rect is deliberately not consulted, because
+// the model never saw it. Which block an entry is in (the window's or the taskbar's) is one of
+// them: a window's "Search" and the taskbar's "Search" were told apart by the list itself.
 function indistinguishable(a: Candidate, b: Candidate): boolean {
   return (
+    a.surface === b.surface &&
     a.name.trim().toLowerCase() === b.name.trim().toLowerCase() &&
     a.controlType === b.controlType &&
     a.position === b.position

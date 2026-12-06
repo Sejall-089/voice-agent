@@ -9,7 +9,8 @@ for *status*, not for reasoning or philosophy.
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
-all 11 live checks ticked (see M37 below). Next: pointing at the taskbar (planned first), then
+all 11 live checks ticked (see M37 below). Pointing at the taskbar is built (2026-12-06) and
+waits for Sejal's live pass (`docs/taskbar-live-checklist.md`; spec.md §9), then
 M38. M34's seven open findings stay queued behind Phase 1.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05), a summary of M20 to M36
 and what the next session needs. The detail for M20 to M36 lives in `spec.md` (§9's entry for
@@ -284,6 +285,11 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
     - the taskbar cannot be pointed at (next).
 
   `npm test`: 4351 across 185 files, 131 skipped (a scratch node build of SQLite again).
+- **Taskbar pointing (after M37, before M38).** Built 2026-12-06; the live pass is owed.
+  `docs/taskbar-live-checklist.md`: 0 ticked of 10. Pointing reads the Windows taskbar as well as
+  the window in front, so "where's the volume?" works from any window or the desktop. Reverses
+  M16's "foreground window only" line for the taskbar alone (spec.md §2, §6d, §9).
+  `npm test`: 4380 across 186 files, 131 skipped.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

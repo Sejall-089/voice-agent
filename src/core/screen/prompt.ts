@@ -50,6 +50,16 @@ export const CHOOSE_CONTROL_SYSTEM = [
   "Base it only on the list and the screenshot. Never say where it is on screen; the marker shows",
   "that. Never add a line after NONE or AMBIGUOUS.",
   "",
+  // Taskbar pointing (after M37). The list may carry the taskbar as a second block.
+  "The list may also include the Windows taskbar, as a second block after the window's controls.",
+  "Pick a taskbar entry only when they asked about the taskbar or something on it (an app's",
+  "taskbar button, Start, Search, the clock, Wi-Fi or the network, the volume, the battery, the",
+  "hidden icons), or for something the window does not have and the taskbar does.",
+  "Some things sit inside a taskbar popup that is not open now: Bluetooth, Wi-Fi networks and",
+  "airplane mode are usually in Quick Settings, behind the Network, Volume or Battery button;",
+  "small app icons are behind Show Hidden Icons. For one of those, PICK the button that opens",
+  "the popup and SAY what to click after it, saying 'usually', because it differs between PCs.",
+  "",
   "Some entries are marked `disabled`. Prefer an enabled entry when one matches. If the only",
   "thing that matches is disabled, still pick it — the app will tell them it is greyed out,",
   "which is a better answer than pretending it is not there.",
@@ -74,15 +84,26 @@ export function renderChooseRequest(
   // Disabled controls are LISTED, marked. They are still the answer to "where is X" — the app
   // just will not point at one, and it needs to know which entry the person meant in order to
   // say so. See core/screen/elements.ts for the live finding behind this.
-  const lines = candidates.map(
-    (c) =>
-      `${c.number}. "${c.name}" (${c.controlType}, ${c.position}${c.enabled ? "" : ", disabled"})`,
-  );
+  const line = (c: Candidate): string =>
+    `${c.number}. "${c.name}" (${c.controlType}, ${c.position}${c.enabled ? "" : ", disabled"})`;
+  // Taskbar pointing: the window's controls, then the taskbar's, numbered on. A list with no
+  // window entries means the window could not be read (pointAt carries on with the taskbar alone
+  // only then), and the request says so rather than showing an empty block.
+  const own = candidates.filter((c) => c.surface !== "taskbar");
+  const taskbar = candidates.filter((c) => c.surface === "taskbar");
+  const windowBlock =
+    own.length > 0 || taskbar.length === 0
+      ? ["Controls:", ...own.map(line)]
+      : ["Its controls could not be read just now."];
+  const taskbarBlock =
+    taskbar.length > 0
+      ? ["", "Taskbar (at the bottom of the screen, not part of the window):", ...taskbar.map(line)]
+      : [];
   return [
     `Window: ${windowTitle}`,
     "",
-    "Controls:",
-    ...lines,
+    ...windowBlock,
+    ...taskbarBlock,
     "",
     `They are looking for: ${target.trim()}`,
     // M36 fix. Their own words, when known: `target` is the planner's paraphrase.

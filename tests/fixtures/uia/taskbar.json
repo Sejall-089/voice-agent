@@ -1,0 +1,446 @@
+{
+    "windowTitle":  "",
+    "windowClass":  "Shell_TrayWnd",
+    "windowRect":  {
+                       "x":  0,
+                       "y":  1008,
+                       "width":  1920,
+                       "height":  72
+                   },
+    "elements":  [
+                     {
+                         "controlType":  "Pane",
+                         "name":  "",
+                         "rect":  {
+                                      "x":  0,
+                                      "y":  1008,
+                                      "width":  1280,
+                                      "height":  48
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Pane",
+                         "name":  "",
+                         "rect":  {
+                                      "x":  0,
+                                      "y":  1008,
+                                      "width":  1920,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  "TaskbarFrame"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Widgets 31°C Sunny",
+                         "rect":  {
+                                      "x":  9,
+                                      "y":  1008,
+                                      "width":  228,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "WidgetsButton"
+                     },
+                     {
+                         "controlType":  "Group",
+                         "name":  "26°C Clear",
+                         "rect":  {
+                                      "x":  24,
+                                      "y":  1014,
+                                      "width":  204,
+                                      "height":  60
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Image",
+                         "name":  "",
+                         "rect":  {
+                                      "x":  28,
+                                      "y":  1025,
+                                      "width":  36,
+                                      "height":  36
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  "BadgeAnchorLargeTicker"
+                     },
+                     {
+                         "controlType":  "Text",
+                         "name":  "26°C",
+                         "rect":  {
+                                      "x":  77,
+                                      "y":  1019,
+                                      "width":  37,
+                                      "height":  24
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Text",
+                         "name":  "Clear",
+                         "rect":  {
+                                      "x":  77,
+                                      "y":  1043,
+                                      "width":  41,
+                                      "height":  24
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Group",
+                         "name":  "31°C Sunny",
+                         "rect":  {
+                                      "x":  24,
+                                      "y":  1014,
+                                      "width":  204,
+                                      "height":  60
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Image",
+                         "name":  "",
+                         "rect":  {
+                                      "x":  28,
+                                      "y":  1025,
+                                      "width":  36,
+                                      "height":  36
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  "BadgeAnchorLargeTicker"
+                     },
+                     {
+                         "controlType":  "Text",
+                         "name":  "31°C",
+                         "rect":  {
+                                      "x":  77,
+                                      "y":  1019,
+                                      "width":  34,
+                                      "height":  24
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Text",
+                         "name":  "Sunny",
+                         "rect":  {
+                                      "x":  77,
+                                      "y":  1043,
+                                      "width":  50,
+                                      "height":  24
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Start",
+                         "rect":  {
+                                      "x":  695,
+                                      "y":  1008,
+                                      "width":  68,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "StartButton"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Search",
+                         "rect":  {
+                                      "x":  763,
+                                      "y":  1008,
+                                      "width":  65,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SearchButton"
+                     },
+                     {
+                         "controlType":  "Image",
+                         "name":  "",
+                         "rect":  {
+                                      "x":  777,
+                                      "y":  1026,
+                                      "width":  36,
+                                      "height":  36
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  "Icon"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Task View",
+                         "rect":  {
+                                      "x":  829,
+                                      "y":  1008,
+                                      "width":  66,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "TaskViewButton"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Chromium pinned",
+                         "rect":  {
+                                      "x":  895,
+                                      "y":  1008,
+                                      "width":  66,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "Appid: Chromium.65G3WOBHF72CSDGKW5AZW4BG2Q"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "File Explorer - 1 running window pinned",
+                         "rect":  {
+                                      "x":  961,
+                                      "y":  1008,
+                                      "width":  66,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "Appid: Microsoft.Windows.Explorer"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Claude - 1 running window",
+                         "rect":  {
+                                      "x":  1027,
+                                      "y":  1008,
+                                      "width":  66,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "Appid: com.squirrel.AnthropicClaude.claude"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Brave - 1 running window",
+                         "rect":  {
+                                      "x":  1093,
+                                      "y":  1008,
+                                      "width":  66,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "Appid: Brave"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "WhatsApp - 1 running window",
+                         "rect":  {
+                                      "x":  1159,
+                                      "y":  1008,
+                                      "width":  66,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "Appid: 5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"
+                     },
+                     {
+                         "controlType":  "Text",
+                         "name":  "53",
+                         "rect":  {
+                                      "x":  1188,
+                                      "y":  1022,
+                                      "width":  31,
+                                      "height":  11
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  "BadgeText"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Show Hidden Icons",
+                         "rect":  {
+                                      "x":  1543,
+                                      "y":  1008,
+                                      "width":  48,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SystemTrayIcon"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Tray Input Indicator English (United States)\r\nUS\r\n\r\nTo switch input methods, press Windows key + space.",
+                         "rect":  {
+                                      "x":  1591,
+                                      "y":  1008,
+                                      "width":  66,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SystemTrayIcon"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Network 304,305,306,307\nInternet access",
+                         "rect":  {
+                                      "x":  1663,
+                                      "y":  1008,
+                                      "width":  36,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SystemTrayIcon"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Volume Speakers (Realtek(R) Audio): 88%",
+                         "rect":  {
+                                      "x":  1705,
+                                      "y":  1008,
+                                      "width":  36,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SystemTrayIcon"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Power Battery status: fully charged 100%",
+                         "rect":  {
+                                      "x":  1747,
+                                      "y":  1008,
+                                      "width":  42,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SystemTrayIcon"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Clock 6:15 PM\n‎12/‎6/‎2026",
+                         "rect":  {
+                                      "x":  1801,
+                                      "y":  1008,
+                                      "width":  95,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SystemTrayIcon"
+                     },
+                     {
+                         "controlType":  "Button",
+                         "name":  "Show Desktop",
+                         "rect":  {
+                                      "x":  1902,
+                                      "y":  1008,
+                                      "width":  18,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  true,
+                         "automationId":  "SystemTrayIcon"
+                     },
+                     {
+                         "controlType":  "Pane",
+                         "name":  "",
+                         "rect":  {
+                                      "x":  1543,
+                                      "y":  1008,
+                                      "width":  377,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     },
+                     {
+                         "controlType":  "Pane",
+                         "name":  "",
+                         "rect":  {
+                                      "x":  695,
+                                      "y":  1008,
+                                      "width":  331,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  "40965"
+                     },
+                     {
+                         "controlType":  "Pane",
+                         "name":  "Running applications",
+                         "rect":  {
+                                      "x":  695,
+                                      "y":  1008,
+                                      "width":  331,
+                                      "height":  72
+                                  },
+                         "enabled":  true,
+                         "offscreen":  false,
+                         "focusable":  false,
+                         "automationId":  ""
+                     }
+                 ]
+}

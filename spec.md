@@ -238,6 +238,18 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
   failure falls back to whisper with "Nothing was sent"; a transcription failure after the audio
   went falls back to whisper and says the recording reached OpenAI.
 
+**Added after v0 (taskbar pointing, after M37) — asked for by Sejal 2026-12-06 ("why this is not
+sovlable"), planned and approved the same day.** One M16 line is reversed on purpose:
+- **Pointing reaches the Windows taskbar.** M16 scoped pointing to the foreground window ("The
+  taskbar, the desktop, and open popup menus are out of scope"). The taskbar (`Shell_TrayWnd`)
+  is now read too, every time pointing runs, and its buttons join the list after the window's.
+  The chooser still answers with one number; the rect still comes from UI Automation.
+- **What is sent**: the taskbar's control names (Start, Search, pinned and running apps, Network,
+  Volume, Battery, the clock and its date, the weather) go to the model with the window's.
+- **Still out**: clicking anything; open popups (Quick Settings, the hidden-icons overflow: they
+  close when the bar takes focus, so "Bluetooth" points at the button that opens one and says
+  what to click next); desktop icons; a second monitor's taskbar (`Shell_SecondaryTrayWnd`).
+
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
   live-verified. It was out of v0 deliberately — voice is a second way to produce the
@@ -3193,6 +3205,18 @@ naming what the app *thinks* it found makes a marker sitting on "Discard" while 
 "Send" visible as a disagreement rather than trusted as an answer. Now it also names the
 *window*, not just a screen quadrant — because a candidate list is scoped to one window, "top
 right" of which window is part of the claim being made.
+
+**The taskbar (after M37).** The taskbar is read once per call (`ElementSurface.readTaskbar`,
+the host's `TRAY`: no settle loop, its count is stable from the first read) and its buttons are
+numbered on after the window's, marked `surface: "taskbar"` (`core/screen/taskbar.ts`). Only
+buttons wholly on the display count, so an auto-hidden taskbar adds none. The chooser sees them
+as a second block. A taskbar pick skips the "still in front" check (the taskbar does not move
+when the user switches apps) and instead reads the taskbar again: the button must be where it
+was, found by its AutomationId or, for tray icons that share one, the first word of its name,
+since names carry live values ("Clock 6:15 PM"). An unreadable or unsettled window no longer
+ends the call when the taskbar has buttons; if the chooser finds nothing there either, the
+refusal is the one from before. A taskbar that cannot be read leaves window pointing as it was.
+The sentence is `Pointing at "Volume" — right end of the taskbar.`
 
 **What is deliberately not here:** clicking, typing, dragging, scrolling to find something
 off-screen, or pointing at more than one thing. No fallback to vision for a window with no usable
@@ -8047,6 +8071,56 @@ Post-v0:
       - taskbar pointing (plan first: it reverses an M16 scope line);
       - then M38 (a top-centre island, chat history);
       - M34's seven findings stay queued behind them.
+- [ ] **Taskbar pointing (after M37, before M38).** Planned and approved 2026-12-06. Built
+      2026-12-06; **Sejal's live pass is owed** (`docs/taskbar-live-checklist.md`). From M37's
+      finding 4: on the desktop, "point out the Bluetooth icon" answered "I can't point inside
+      this window yet". The design and its limits are in §2 "Added after v0 (taskbar pointing)"
+      and §6d.
+  - **Recon, read-only** (`scripts/taskbar-recon.ps1`): her taskbar, 31 controls, 183 ms cold
+    then about 50 ms, the same count on all five reads. No `Shell_SecondaryTrayWnd`. Names carry
+    newlines and U+200E marks (the clock), so candidate names are now put on one line with the
+    marks removed, for windows too (`cleanName`). The read is `tests/fixtures/uia/taskbar.json`.
+    The desktop-in-front case (`-WaitForDesktop 5`, Sejal pressing Win+D) is not run yet: it
+    would say why the desktop answered "unreadable".
+  - **Z-order recon** (`scripts/taskbar-zorder-recon.cjs`, a click-through window over the
+    taskbar): the marker above the taskbar at 0.5, 3, 8 and 12 s (z=15 against z=193). The
+    taskbar was not topmost during that run, so the case where it is (no full-screen window in
+    front) rests on the live check.
+  - **Built:**
+    - `Candidate.surface`, `ElementSurface.readTaskbar`;
+    - `core/screen/taskbar.ts` (which buttons, their place words, the re-check);
+    - the chooser's two blocks and two rules (when to pick the taskbar; popups);
+    - the gate (`surface` tells twins apart; not-found names the taskbar);
+    - `pointAt`'s flow, and the host's `TRAY` command with `parseTrayLine`.
+  - **Tests:** 29 new in `tests/taskbarPointing.test.ts`; `npm test` 4380 passed, 131 skipped,
+    across 186 files. Typecheck clean.
+  - **Mutation pass: 14 mutations, all caught**, each made and undone with Edit:
+
+    | Rule broken | Caught by |
+    | --- | --- |
+    | taskbar numbered from 1 again | "numbers on from the window's controls" and 5 pipeline tests |
+    | the taskbar block dropped from the request | "the window's controls, then the taskbar's…", "an unreadable window says so…" |
+    | no "wholly on the display" filter | "an auto-hidden taskbar…", "a button partly off the display…" |
+    | `surface` left out of the twin rule | "a window's Search and the taskbar's Search are not twins" |
+    | "still in front" applied to a taskbar pick | "still draws when the user has switched apps" |
+    | names not put on one line | "puts every name on one line…", "draws when only the clock ticked" |
+    | invisible marks kept | "puts every name on one line…" (and 2 more) |
+    | the re-read skipped | "refuses, drawing nothing, when the buttons moved" |
+    | buttons identified by full name | "yes, when the clock has ticked…", "draws when only the clock ticked" |
+    | an unreadable window refuses before the taskbar | "points at the taskbar instead of refusing" |
+    | a taskbar read failure escapes | "a taskbar that cannot be read leaves window pointing…" |
+    | a window's nine-way position words on the taskbar | "names each place on the strip…" and 5 more |
+    | the not-found sentence without the taskbar | "nothing found: the sentence says the taskbar was looked at too" |
+    | `TRAY none` read as a failure | "parses a taskbar, 'none', and refuses anything else" |
+
+    One more, re-justifying an old test rather than a new rule: skipping the window's "still in
+    front" check for every pick fails `pointAt.test.ts`'s two stale tests and the new "a WINDOW
+    pick still refuses when the user switched apps, with the taskbar in the list".
+  - **Eval skipped** (not run against the real model). The chooser prompt gained two rules, and a
+    rule is read by every case (M28, M37), so the chooser cases in `screenTalk.eval.test.ts`
+    should be re-run with taskbar cases added before this is closed; estimated ~$0.05, cap $0.15.
+  - **Proven by tests only:** everything above. **Live-only:** the marker visible above the
+    taskbar, the chooser's choices, the Bluetooth SAY, and the desktop case.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
@@ -8238,7 +8312,9 @@ have to rediscover.
   are in `src/main/shell/WindowsInputInjector.ts`.
 
 - **The taskbar, the desktop, and open popup menus are out of scope.** They are separate
-  top-level windows, and enumeration is scoped to the foreground window.
+  top-level windows, and enumeration is scoped to the foreground window. *Reversed for the
+  taskbar after M37 (2026-12-06; §2 "Added after v0 (taskbar pointing)", §6d). The desktop's
+  icons, open popups and a second monitor's taskbar are still out.*
 
 ### M19 — proven vs. live-only
 

@@ -145,6 +145,32 @@ export const TREES: Record<string, WindowElements> = {
   ),
 };
 
+// Taskbar pointing. Her taskbar as scripts/taskbar-recon.ps1 read it on 2026-12-06: Shell_TrayWnd
+// at 0,1008 1920x72 on the 1920x1080 panel, 31 rows, Windows 11 with its icons centred. The names
+// are as read (a clock, the weather, an unread badge "53", lines inside the input indicator's
+// name and U+200E marks around the date), because those are what the cleaning and the identity
+// rule in core/screen/taskbar.ts exist for.
+export const TASKBAR: WindowElements = JSON.parse(
+  readFileSync(here("taskbar.json"), "utf8"),
+) as WindowElements;
+
+// The same taskbar with every element's rect shifted right by `dx`: an app opened and pushed the
+// buttons along.
+export function taskbarShifted(dx: number, from: WindowElements = TASKBAR): WindowElements {
+  return {
+    ...from,
+    elements: from.elements.map((e) => ({ ...e, rect: { ...e.rect, x: e.rect.x + dx } })),
+  };
+}
+
+// The same taskbar with each element's name rewritten, keeping rects and ids: the clock ticking.
+export function taskbarRenamed(
+  rename: (name: string) => string,
+  from: WindowElements = TASKBAR,
+): WindowElements {
+  return { ...from, elements: from.elements.map((e) => ({ ...e, name: rename(e.name) })) };
+}
+
 // The 10,973-character finding, as a rule rather than as a wall of TypeScript. The LENGTH is the
 // real datum; the specific source file it happened to be is not, so it is not reproduced here.
 export const GIANT_NAME = "x".repeat(10_973);
@@ -185,6 +211,11 @@ export interface FakeElementsOptions {
   // M16.9. Set to make verifyTarget report the user has switched away, or that the window moved.
   switchedAway?: boolean;
   movedTo?: NativeRect;
+  // Taskbar pointing. Successive answers from readTaskbar() (the last repeats); absent means
+  // "no taskbar" (null), which is every test written before taskbar pointing.
+  taskbar?: (WindowElements | null)[];
+  // Thrown by readTaskbar(): the real reader throws an ElementNotFoundError("unreadable").
+  failTaskbar?: Error;
 }
 
 export class FakeElements implements ElementSurface {
@@ -199,7 +230,10 @@ export class FakeElements implements ElementSurface {
   private readonly failProbe: Error | undefined;
   private readonly switchedAway: boolean;
   private readonly movedTo: NativeRect | undefined;
+  private readonly taskbar: (WindowElements | null)[];
+  private readonly failTaskbar: Error | undefined;
   public verifications = 0;
+  public taskbarReads = 0;
 
   constructor(options: FakeElementsOptions | WindowElements) {
     const opts: FakeElementsOptions =
@@ -210,6 +244,15 @@ export class FakeElements implements ElementSurface {
     this.failProbe = opts.failProbe;
     this.switchedAway = opts.switchedAway ?? false;
     this.movedTo = opts.movedTo;
+    this.taskbar = opts.taskbar ?? [null];
+    this.failTaskbar = opts.failTaskbar;
+  }
+
+  readTaskbar(): Promise<WindowElements | null> {
+    const call = this.taskbarReads;
+    this.taskbarReads += 1;
+    if (this.failTaskbar) return Promise.reject(this.failTaskbar);
+    return Promise.resolve(this.taskbar[Math.min(call, this.taskbar.length - 1)] ?? null);
   }
 
   probe(): Promise<WindowProbe> {

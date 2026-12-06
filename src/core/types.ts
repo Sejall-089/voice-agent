@@ -545,6 +545,11 @@ export interface Candidate {
   enabled: boolean;
   // Never shown to the model. Resolved by code once a number comes back.
   rect: NativeRect;
+  // Taskbar pointing (after M37). Set on the Windows taskbar's buttons, which are listed after
+  // the window's own controls in the same numbered list; absent on the window's. It decides which
+  // checks run before drawing (the taskbar stays put when the user switches apps) and how the
+  // result names the place. Shown to the model as the list's second block.
+  surface?: "taskbar";
 }
 
 // Which candidate did they mean? Three outcomes for the same reason M15's `LocateResult` had three and
@@ -584,6 +589,10 @@ export interface ElementSurface {
   verifyTarget(): Promise<TargetCheck>;
   // SAFE. Everything pointable in the target window. Reads only; never invokes a control.
   enumerate(): Promise<WindowElements>;
+  // SAFE. The Windows taskbar's controls (Shell_TrayWnd), read the same way; null when there is
+  // no taskbar to read. Taskbar pointing reverses M16's "foreground window only" line for the
+  // taskbar alone: it is always on screen, whatever window is in front.
+  readTaskbar(): Promise<WindowElements | null>;
 }
 
 // Which of these did they mean? Its own interface rather than a widening of `LLMClient`, for the

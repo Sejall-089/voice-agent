@@ -31,6 +31,12 @@ export class UnavailableElements implements ElementSurface {
   verifyTarget(): Promise<TargetCheck> {
     return Promise.reject(unavailable());
   }
+
+  // No taskbar to offer: pointAt then refuses exactly as it did before taskbar pointing, with the
+  // window read's own sentence above.
+  readTaskbar(): Promise<WindowElements | null> {
+    return Promise.resolve(null);
+  }
 }
 
 function unavailable(): ElementNotFoundError {

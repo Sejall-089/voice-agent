@@ -71,8 +71,9 @@ Some tools then make a second call with more:
 - **the text being summarized, rewritten or formatted for Slack;**
 - **facts from memory the task needs,** such as your preferred tone and your name for a reply;
 - **pointing** (off unless you turn it on): the names of the controls in one window ("File",
-  "Send", a tab title), your question as you asked it, and the same picture of the screen when
-  that setting is on. Where the
+  "Send", a tab title), the names on your taskbar (pinned and running apps, Network, Volume,
+  Battery, the clock and date, the weather), your question as you asked it, and the same picture
+  of the screen when that setting is on. Where the
   pointer goes still comes from Windows, never from the picture.
 
 Model providers have their own data policies for API traffic. Check your provider's.
@@ -111,8 +112,8 @@ text in a confirm dialog:
 ## What the app can do on screen
 
 - **Dictation** types the words you just spoke into the focused window, using keystrokes.
-- **Pointing** reads one window's controls through Windows UI Automation and draws a marker and
-  an arrow. It never clicks.
+- **Pointing** reads one window's controls and the taskbar's through Windows UI Automation and
+  draws a marker and an arrow. It never clicks.
 - **Screen pictures** are taken only when you press the hotkey, one per instruction, and only
   while **Let it see my screen when I ask** is on.
 - **Gmail / Notion** automation happens only inside the agent's own Chrome profile. See

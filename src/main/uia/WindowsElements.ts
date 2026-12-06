@@ -52,6 +52,7 @@ import type {
 //   ENUM  <hwnd>  -> "ENUM <base64 json>"                   or  "ERR <base64 message>"
 //   FG            -> "FG <hwnd>"                            (the foreground window right now)
 //   CHECK <hwnd>  -> "CHECK <fgHwnd> <x> <y> <w> <h>"       or  "ERR <base64 message>"
+//   TRAY          -> "TRAY <base64 json>" or "TRAY none"    or  "ERR <code>"   (taskbar pointing)
 //
 // `<hwnd>` of 0 means "whatever is in the foreground right now", which is only correct before
 // this app's own window takes focus — M16.9 supplies the snapshot taken at hotkey time.
@@ -76,6 +77,7 @@ public static class VaUia {
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
     public static IntPtr PerMonitorV2 = new IntPtr(-4);
     public const uint GW_HWNDNEXT = 2;
 }
@@ -151,8 +153,19 @@ while ($true) {
       try { $cls = $el.Current.ClassName } catch { }
       Write-Output ("PROBE {0} {1}" -f $n, (To-B64 $cls))
     }
-    elseif ($cmd -eq "ENUM") {
-      $el = Get-Target $arg
+    elseif ($cmd -eq "ENUM" -or $cmd -eq "TRAY") {
+      # TRAY (taskbar pointing): the Windows taskbar, read exactly as ENUM reads a window. It is a
+      # top-level window of its own (Shell_TrayWnd), on screen whatever is in front, so it is
+      # found by class rather than by the snapshot. Recon (scripts/taskbar-recon.ps1): 31 controls,
+      # ~180 ms cold and ~50 ms warm, the same count from the first read.
+      if ($cmd -eq "TRAY") {
+        $tray = [VaUia]::FindWindow("Shell_TrayWnd", $null)
+        if ($tray -eq [IntPtr]::Zero) { Write-Output "TRAY none"; continue }
+        $el = $AE::FromHandle($tray)
+        if ($null -eq $el) { Write-Output "TRAY none"; continue }
+      } else {
+        $el = Get-Target $arg
+      }
       # NARROWED AT THE SOURCE, and this is the single biggest cost in the milestone.
       # Measured on a real VS Code window at M16.8: pulling the whole tree took 9541ms for 3026
       # elements; the same window through this condition took 826ms for 174 — and produced a
@@ -182,7 +195,7 @@ while ($true) {
         elements    = $rows.ToArray()
       }
       $json = $payload | ConvertTo-Json -Depth 6 -Compress
-      Write-Output ("ENUM {0}" -f (To-B64 $json))
+      Write-Output ("{0} {1}" -f $cmd, (To-B64 $json))
     }
     elseif ($cmd -eq "FG") {
       # ARG IS A COMMA-SEPARATED LIST OF THIS APP'S OWN WINDOW HANDLES, AND SKIPPING THEM IS
@@ -307,6 +320,19 @@ export class WindowsElements implements ElementSurface {
     const parts = line.split(" ");
     if (parts[0] !== "ENUM") throw this.hostError(line);
     return parseWindow(decode(parts[1] ?? ""));
+  }
+
+  // Taskbar pointing. Null when there is no taskbar. A failure is thrown as the same refusal
+  // class the window read uses; pointAt leaves the taskbar out rather than failing the call.
+  async readTaskbar(): Promise<WindowElements | null> {
+    const line = await this.send("TRAY", ENUM_TIMEOUT_MS);
+    const taskbar = parseTrayLine(line);
+    if (taskbar === undefined) {
+      console.log("[pointing] taskbar not read");
+      throw this.hostError(line);
+    }
+    console.log(taskbar === null ? "[pointing] no taskbar" : `[pointing] taskbar: ${taskbar.elements.length} controls`);
+    return taskbar;
   }
 
   dispose(): void {
@@ -495,6 +521,15 @@ function decode(b64: string): string {
   } catch {
     return "";
   }
+}
+
+// One TRAY reply: the taskbar, null for "TRAY none", or undefined for anything else (an ERR line,
+// or a reply to some other command), which the caller turns into a refusal. Pure, so the three
+// shapes are tested from literal lines.
+export function parseTrayLine(line: string): WindowElements | null | undefined {
+  if (line === "TRAY none") return null;
+  if (!line.startsWith("TRAY ")) return undefined;
+  return parseWindow(decode(line.slice(5).trim()));
 }
 
 // THE PARSING IS SEPARATED FROM THE TRANSPORT ON PURPOSE — M13's lesson, applied again. The
