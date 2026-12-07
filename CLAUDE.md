@@ -18,8 +18,9 @@ truth for scope, stack, and decisions.
   taskbar alone. **M38 (the top-centre island, the history thread, Clear history) closed 2026-12-07**
   (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). Nothing
   after it is started without a person's say. **F7 (speech heard in another language) is built
-  and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: M37's
-  findings 1 and 3, and M34's seven open findings: memory
+  and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
+  Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
+  (spec.md §9 F7), M37's findings 1 and 3, and M34's seven open findings: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do

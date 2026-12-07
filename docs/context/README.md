@@ -15,7 +15,8 @@ all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec
 checks ticked and named gaps (`docs/M38-live-checklist.md`; spec.md §9; see M38 below). That ends
 Phase 1. F7 (speech heard in another language) is built and its re-watch is owed
 (`docs/F7-live-checklist.md`, 0 of 2 ticked; spec.md §9 F7). Queued, nothing started without a
-person's say: M37's findings 1 and 3, M34's seven open findings.**
+person's say: moving the Realtime transcription off `gpt-4o-mini-transcribe` before its
+2027-02-26 shutdown, M37's findings 1 and 3, M34's seven open findings.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
 taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
 to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for

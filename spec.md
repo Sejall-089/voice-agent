@@ -8583,8 +8583,13 @@ Post-v0:
   - Tests: 4610 passed, 139 skipped, across 199 files (198 run), against a scratch node build of
     SQLite while the dev app ran (plain `npm test` still wants one run with the app closed).
     Typecheck clean.
-  - **Not done here, queued:** OpenAI's docs say `gpt-4o-mini-transcribe` and `whisper-1` shut
-    down on 2027-02-26; M37b's Realtime voice transcribes with the first.
+  - **Not done here, queued (Sejal, 2026-12-07: "queue this task for later"):** OpenAI's docs say
+    `gpt-4o-mini-transcribe` and `whisper-1` shut down on 2027-02-26; M37b's Realtime voice
+    transcribes with the first. The move to its replacement starts with a recon (the replacement's
+    name, whether it takes `language`, its accuracy and latency through
+    `scripts/transcribe-language-recon.ts`), then a plan for approval, then the change to
+    `TRANSCRIBE_MODEL` with tests, a mutation pass and a live box. It must be done before
+    2027-02-26.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
