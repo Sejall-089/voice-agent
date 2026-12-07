@@ -1298,7 +1298,8 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
-**M38 (the island, chat history, Clear history) is being built (7 Dec 2026).** The command bar is
+**M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
+live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is
 now an island at the top centre of the screen, as tall as what it shows: it grows downward with an
 answer, and a click below it reaches the app beneath. It is still the same window and appears only
 when you press the hotkey. Above the input it now shows a thread of your earlier instructions and
@@ -1307,8 +1308,8 @@ this" mark on the turns a follow-up question would be sent with. Settings → Yo
 history…", which deletes them (and empties the log) after a confirm, keeping remembered facts and
 settings. A line typed into the open island after an answer runs as the next instruction, and
 time and "what's running" questions appear in the thread too. 4579 tests green across 197 files
-run (139 skipped). The live pass is owed:
-`docs/M38-live-checklist.md`. See `spec.md` §9 (M38).
+run (139 skipped). Nothing after it is started yet. Queued: speech sometimes transcribed in
+Japanese (F7), and the earlier findings listed in `spec.md` §9.
 
 **M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**
 (`docs/M37-live-checklist.md`).

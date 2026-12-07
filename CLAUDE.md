@@ -15,10 +15,10 @@ truth for scope, stack, and decisions.
   speaks sentence by sentence, the bar captions it. Of its four findings, 4 became taskbar
   pointing and 2 was fixed with it; 1 and 3 are queued (spec.md §9 M37 close-out). **Pointing at the taskbar closed 2026-12-07** (`docs/taskbar-live-checklist.md`: 14 of 14
   ticked, with named gaps in spec.md §9): it reverses M16's "foreground window only" line for the
-  taskbar alone. **M38 (the top-centre island, the history thread, Clear history) is built and
-  its live pass is owed** (`docs/M38-live-checklist.md`, written 2026-12-07; spec.md §9 M38a/b/c).
-  Do not start anything after it until a person has run that checklist. M34's seven open
-  findings stay queued behind that: memory
+  taskbar alone. **M38 (the top-centre island, the history thread, Clear history) closed 2026-12-07**
+  (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). Nothing
+  after it is started without a person's say. Queued: F7 (speech transcribed in Japanese), M37's
+  findings 1 and 3, and M34's seven open findings: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do
@@ -395,6 +395,28 @@ patterns behind them — each cost a real debugging session.
   marker on Brave, but the taskbar read normally that time, so the fallback never ran. Only the
   log line showed this. A re-watch box must name the log line that proves the fix's path ran, and
   stays open until a run shows it.
+
+### M38
+
+- **A rule restated by a second feature drifts from the first — call the owner's rule (finding
+  F1).** Clear history's dialog promised to keep "jobs still in the status pill", and its query
+  kept "background and not dismissed", which read the same and was wider: 24 jobs the pill had
+  long stopped showing survived the clear on her machine, and no test noticed: none had a job the
+  two rules disagreed on. Now the clear asks the pill's own `isShown`. When one
+  feature acts on what another shows, use that feature's function, never a query that describes
+  it.
+- **A fix applied on an event can miss the state the event finds the thing in (finding F6).** The
+  island is re-placed on `display-metrics-changed`, which works for a window on screen; a hidden
+  one has its position converted to the new scale afterwards, and the re-placement is lost, so the
+  next hotkey opened it off-centre. Measured with `scripts/scale-recon.cjs`, not guessed. Make the
+  property hold at the moment it is needed (the bar is placed before every show), not at the
+  moment something changed.
+- **A recon whose timing decides what it measures must fix that timing and say when a run is
+  invalid (R.4).** R.4's first run changed the scale during the one second the "hidden" windows
+  were shown, so it measured the visible case and could not tell the fix from the bug. The script
+  now keeps them hidden until the change and prints which windows were on screen at it, with a
+  NOTE when the run must be repeated. A recon that can silently test the wrong case is R.3's
+  lesson one level down.
 
 ## Scope added mid-milestone
 

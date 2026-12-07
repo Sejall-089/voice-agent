@@ -17,6 +17,9 @@
 > Open: 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
 > re-watches).
 >
+> **M38 closed 2026-12-07 by Sejal ("Yes, close M38")**, with these open boxes as named gaps
+> (spec.md §9 M38).
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.

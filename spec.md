@@ -8305,13 +8305,15 @@ Post-v0:
       **Queued next:** M38 (a top-centre island, chat history); M37's findings 1 and 3 and
       M34's seven stay queued.
     - `npm test`: 4423 passed, 139 skipped, across 189 files.
-- [ ] **M38 — the top-centre island, chat history, and Clear history (Phase 1, last slice).**
-      Planned and approved 2026-12-07. Sejal's decisions: the island appears only when summoned
+- [x] **M38 — the top-centre island, chat history, and Clear history (Phase 1, last slice).**
+      Planned and approved 2026-12-07. **Closed 2026-12-07 by Sejal ("Yes, close M38") after her
+      live pass, 32 of 35 ticked** (`docs/M38-live-checklist.md`), with the gaps named under
+      "Closed" at the end of this entry. Sejal's decisions: the island appears only when summoned
       (it grows downward and hides as the bar did); history lives in the island, as a thread above
       the new instruction, scrollable back; Settings gains "Clear history". The design and its
       limits are in §2 "Added after v0 (M38)". Built in three parts.
-  - [ ] **M38a — the island. Built 2026-12-07; the live pass is owed.**
-    - **Live finding F6, 2026-12-07 (Sejal, checklist box 1.7), open:** after raising Windows'
+  - [x] **M38a — the island. Built 2026-12-07; closed with M38.**
+    - **Live finding F6, 2026-12-07 (Sejal, checklist box 1.7); off-centre placement fixed and re-watched (R.4):** after raising Windows'
       display scale with the app running, the island "didn't grow". Every size here is in DIP, so
       it should have. Cause not found: either electron missed the new scale for a window open (and
       hidden) through the change, or something re-sized it with the old one. A bar-like window made
@@ -8376,7 +8378,7 @@ Post-v0:
     - **Mutations, each with the Edit tool and reverted:** a vertically centred island (5 tests
       failed), the work area's origin dropped (3), no ceiling (1), any number taken as a height
       (1), the sender check removed (1), the reported height ignored (3).
-  - [ ] **M38b — the thread.** Built; the live pass is owed.
+  - [x] **M38b — the thread.** Built; closed with M38.
     - **Live findings, 2026-12-07 (Sejal, checklist box 3.4). Both fixed the same day and
       re-watched by Sejal (checklist R.2, R.3: "worked right"):**
       - **F3.** A second instruction typed into the open island and sent with Enter is dropped,
@@ -8456,7 +8458,7 @@ Post-v0:
       "Earlier" paging from the newest item (1), the late-read guard removed (1), a link click
       opening the answer (1), a state word on a finished turn (1), a full page not counted as
       "more" (1), a question's answer re-reading the thread (1), no re-read on open (1).
-  - [ ] **M38c — Clear history.** Built; the live pass is owed.
+  - [x] **M38c — Clear history.** Built; closed with M38.
     - `clearHistory(db, now)` (core/memory/clearHistory.ts), one transaction: deletes every ended
       job except one the status pill still shows, decided by the pill's own `isShown`
       (core/jobs/pill.ts, exported for this) on the row as the store reads it (`fromRow`). The
@@ -8499,6 +8501,41 @@ Post-v0:
       The live checklist covers them.
   - `npm test`: 4535 passed, 139 skipped, across 197 files (196 run). Typecheck clean. After the
     F3/F4 fix: 4563 passed, 139 skipped, across 198 files (197 run).
+  - **Closed 2026-12-07 by Sejal ("Yes, close M38")**: 32 of 35 live boxes ticked. At close: 4579
+    passed, 139 skipped, across 198 files (197 run); typecheck clean.
+    - **Proven live:**
+      - the island at the top centre, growing downward, clicks below it landing underneath, the
+        gear, pointing and the tray box unchanged, and the island kept out of a snip;
+      - an outside click while thinking sending the job to the pill, and the confirm dialog in
+        front from the bar and from the pill;
+      - the thread: oldest at the top, the clamp and open/close, "Earlier", the follow-up mark and
+        a follow-up using it, a background job's answer kept, "didn't work" on a failure, the
+        thread scrolling inside the card, and a held-hotkey voice instruction with it showing;
+      - Clear history: the confirm, "Nothing was cleared.", the clear itself (after F1's fix), the
+        log restarted, facts and pill jobs kept, a follow-up not answering from before it (6.3,
+        once its steps were corrected);
+      - the chat-like island (F3: R.2), status questions in the thread (F4: R.3), the grey
+        answered line (R.5), and the island centred and larger after a scale change (1.7, R.4).
+    - **Findings:** F1, F3, F4 and F6 were the app's, each fixed and re-watched. F2 and F5 were
+      the checklist's own wrong expectations, corrected in place.
+    - **Closed with these gaps:**
+      - 3.2's link half (a link in a thread answer opens in the browser, and a click on it does not
+        open or close the answer): never watched; it needs a real issue created by hand.
+        `history-recon` covers it with fixture turns.
+      - The "cancelled" word in the thread: by test only (3.5 showed "didn't work").
+      - `pill-click-recon` and the `ask-recon` cases were not re-run for the island; section 2's
+        boxes, watched by Sejal, cover them.
+      - Sejal's first 1.7 report ("didn't grow") is not explained by any measurement; after the
+        F6 fix she watched it grow, centred.
+      - Clear history with another program holding the file (`compacted: false`): by test only.
+      - main.ts's wiring (the database and log into the clear handler, the placement into the
+        shell, the island handler into the shell) has no test that could fail; the live boxes
+        covered each.
+    - **Observed, not M38's, queued:** F7, a spoken "what is this?" transcribed and answered in
+      Japanese (Realtime voice, `gpt-4o-mini-transcribe`, already asked for English); "Post my
+      notes to Slack" taking "Slack" as the channel's name (M34's unknown-channel gap).
+    - **Queued next:** nothing is started after M38 without Sejal's say. Waiting: F7, M34's seven
+      findings, M37's findings 1 and 3, and M35's paused release (B8 to B10, H-B7b).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

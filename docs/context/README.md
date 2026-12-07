@@ -5,18 +5,16 @@ philosophy, and design principles — those are still accurate and don't go
 stale. Everything else is a dated log; later files supersede earlier ones
 for *status*, not for reasoning or philosophy.
 
-**Current status (as of 2026-12-07): M0-M34, M36, M37 and taskbar pointing shipped; M35, the public beta release, is
+**Current status (as of 2026-12-07): M0-M34, M36, M37, taskbar pointing and M38 shipped; M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
 all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-12-07 with
 all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). M38
-(the top-centre island, the history thread, Clear history) is built; its live pass is owed
-(`docs/M38-live-checklist.md`, run 2026-12-07: 32 of 35 ticked; 6.2 failed, finding F1 fixed and
-re-watched (R.1); 3.4 failed: F3, a second typed instruction was dropped, and F4, status questions
-never reached the thread; both fixed and re-watched (R.2, R.3); 1.7 failed: F6, the island did not
-grow with the display scale, cause not found, `scripts/scale-recon.cjs` written to measure it). M34's seven open findings stay queued behind
-Phase 1.**
+(the top-centre island, the history thread, Clear history) closed 2026-12-07 with 32 of 35 live
+checks ticked and named gaps (`docs/M38-live-checklist.md`; spec.md §9; see M38 below). That ends
+Phase 1. Queued, nothing started without a person's say: F7 (speech transcribed in Japanese),
+M37's findings 1 and 3, M34's seven open findings.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
 taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
 to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for
@@ -309,10 +307,12 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   Do Not Disturb and the tray shifts; fixed (the window is one DIP shorter) and re-watched (1.1
   ticked again).
 - **M38 (the island, the history thread, Clear history).** Built 2026-12-07, in three commits
-  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 32 ticked of 35 (run
-  2026-12-07). 3.4 failed (F3: a second typed instruction was dropped and the shown answer vanished;
+  (M38a, b, c); closed 2026-12-07 by Sejal. `docs/M38-live-checklist.md`: 32 ticked of 35 (run
+  2026-12-07; open: 3.2's link half, never watched, and 3.4 and 6.2, failed and superseded by
+  their re-watches). 3.4 failed (F3: a second typed instruction was dropped and the shown answer vanished;
   F4: status questions never reached the thread; both fixed the same day and re-watched, R.2 and
-  R.3). 1.7 failed (F6: the island did not grow with the display scale; open). 6.2 failed: Clear history kept old background jobs the pill no longer shows (F1,
+  R.3). 1.7 failed (F6: the island did not grow with the display scale; it was off-centre after a
+  scale change while hidden, fixed by placing it before every show; 1.7 then ticked). 6.2 failed: Clear history kept old background jobs the pill no longer shows (F1,
   fixed the same day by using the pill's own rule; re-watched, R.1 ticked). The command bar is now an island at the top centre, as tall as what it
   shows. Above its input is a thread of past turns read from the `jobs` table, with the turns a
   follow-up would use marked by the planner's own function. Settings → Your data has "Clear
