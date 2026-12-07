@@ -8400,7 +8400,7 @@ Post-v0:
           highlight "doesn't look good". The grey line's mutations, each caught: the selection put
           back (5 tests), grey whatever the box holds (3), every key replacing (2), a click not
           keeping it (1), a lone modifier ending it (1). `history-recon` 18 of 18: a real key sent
-          to the real page replaces the line. `npm test`: 4579 passed, 139 skipped. Re-watch R.5.)
+          to the real page replaces the line. `npm test`: 4579 passed, 139 skipped. Re-watched by Sejal, R.5 ticked.)
 
         Tests: tests/islandInstruction.test.ts (16, one case table run through BOTH handlers),
         tests/WindowsShell.capture.test.ts (+6), CommandBar.test.tsx (+5). Two renderer tests (a

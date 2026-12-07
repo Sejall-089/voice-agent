@@ -12,7 +12,7 @@ a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed
 all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-12-07 with
 all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). M38
 (the top-centre island, the history thread, Clear history) is built; its live pass is owed
-(`docs/M38-live-checklist.md`, run 2026-12-07: 31 of 35 ticked; 6.2 failed, finding F1 fixed and
+(`docs/M38-live-checklist.md`, run 2026-12-07: 32 of 35 ticked; 6.2 failed, finding F1 fixed and
 re-watched (R.1); 3.4 failed: F3, a second typed instruction was dropped, and F4, status questions
 never reached the thread; both fixed and re-watched (R.2, R.3); 1.7 failed: F6, the island did not
 grow with the display scale, cause not found, `scripts/scale-recon.cjs` written to measure it). M34's seven open findings stay queued behind
@@ -309,7 +309,7 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   Do Not Disturb and the tray shifts; fixed (the window is one DIP shorter) and re-watched (1.1
   ticked again).
 - **M38 (the island, the history thread, Clear history).** Built 2026-12-07, in three commits
-  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 31 ticked of 35 (run
+  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 32 ticked of 35 (run
   2026-12-07). 3.4 failed (F3: a second typed instruction was dropped and the shown answer vanished;
   F4: status questions never reached the thread; both fixed the same day and re-watched, R.2 and
   R.3). 1.7 failed (F6: the island did not grow with the display scale; open). 6.2 failed: Clear history kept old background jobs the pill no longer shows (F1,
@@ -322,7 +322,7 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   scroll. F3 and F4 fixed 2026-12-07 (the island takes the next typed instruction; status
   questions are in the thread), re-watched (R.2, R.3). F6's off-centre placement after a scale change fixed the same day
   and re-watched (R.4). The answered line turns grey instead of
-  blue-selected (Sejal found the highlight ugly), re-watch R.5 owed. `npm test`: 4579 across 198 files
+  blue-selected (Sejal found the highlight ugly), re-watched (R.5). `npm test`: 4579 across 198 files
   (197 run), 139 skipped.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says

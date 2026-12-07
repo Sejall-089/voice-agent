@@ -1,6 +1,6 @@
 # M38 — live verification checklist (by hand)
 
-> **RUN, 2026-12-07, by Sejal: 31 of 35 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4,
+> **RUN, 2026-12-07, by Sejal: 32 of 35 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4,
 > R.4 for F6, and R.5 for the grey line that replaced the blue highlight). Failures:
 > - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed and
 >   re-watched, R.1 ticked);
@@ -14,7 +14,7 @@
 > Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
 > were wrong too (finding F5), and it passed once corrected.
 >
-> Open: R.5 (the grey line, not yet watched); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
+> Open: 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
 > re-watches).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
@@ -262,12 +262,13 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       RAW-VISIBLE and APP-VISIBLE were on screen. Shown 2 s after it, APP-HIDDEN (no fix) opened
       at **x 373, y 256**, off-centre, and FIXED-HIDDEN (placed before the show, as the bar now is)
       at **x 320, y 408**, where it belongs. With part 2 watched, R.4 is ticked.
-- [ ] **R.5** (the blue highlight, Sejal 2026-12-07: "doesn't look good") Restart `npm run dev`.
+- [x] **R.5** (the blue highlight, Sejal 2026-12-07: "doesn't look good") Restart `npm run dev`.
       Ask "what time is it?" by typing, Enter. **Expect:** when the answer arrives, the line you
       typed turns **grey**, with **no blue highlight**. Type "what's the date?" straight away:
       **the first letter replaces the grey line** (you never delete it by hand), and the text is
       normal again. Then, once more: after an answer, **click** into the grey line instead, or
       press an arrow key. **Expect:** it turns normal and stays, so you can edit it.
+      **Watched 2026-12-07, Sejal: "worked right".**
 
 ---
 
