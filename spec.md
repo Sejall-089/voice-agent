@@ -8318,8 +8318,12 @@ Post-v0:
       fresh at 150% reports devicePixelRatio 1.5 at 640 DIP. `scripts/scale-recon.cjs`, first run
       (Sejal, 125% to 150%): a plain window ON SCREEN keeps its physical size (640 DIP became 534,
       800 px either way, narrower than the 560 px card); a HIDDEN one keeps 640 DIP and grows. The
-      script now also has two windows made like the bar and re-placed as IslandPlacement does;
-      its second run is owed.
+      script now also has two windows made like the bar and re-placed as IslandPlacement does.
+      Second run: on screen, IslandPlacement's re-placement holds (640 DIP, centred, grown);
+      hidden, the window grows (641 DIP) but the re-placement is lost: it keeps its old position
+      converted to the new scale, about 53 DIP right of centre. So the island should grow either
+      way; what Sejal saw is to be looked at again, and the off-centre placement is a fault found
+      by the recon, not yet seen live.
       Possibly older than M38: the bar was the same window, sized in the same DIP.
     - **Recon first** (`scripts/island-recon.cjs`, read-only: a bar-like window at the top
       centre, pixels read from the composed desktop, takes no focus):

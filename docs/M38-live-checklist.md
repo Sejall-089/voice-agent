@@ -308,7 +308,24 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   than the 560 px card); the HIDDEN one kept its DIP size (640 DIP, 960 px) and grew. So electron
   keeps a visible window's pixels through a scale change. The script now adds two windows made
   with the bar's own options and re-placed on `display-metrics-changed` as IslandPlacement does,
-  to measure whether that re-placement holds or is undone; second run owed. **Not fixed; cause not found.** It may
+  to measure whether that re-placement holds or is undone.
+
+  Second run (Sejal, 125% to 150%, 2026-12-07), with windows made and re-placed like the bar:
+  - **ON SCREEN, the app's re-placement holds.** By the time `display-metrics-changed` fired,
+    Windows had already shrunk the window to its old pixels (92 DIP tall became 77). The
+    re-placement set 640 DIP, and 40 ms later it read 640 DIP at devicePixelRatio 1.5, centred. It
+    grew.
+  - **HIDDEN, the size is right but the re-placement is lost.** It read 641 DIP wide (grown), but
+    at x 373, y 256: its old position converted to the new scale, not the re-placed x 320, y 308.
+    So a bar hidden through a scale change opens about 53 DIP right of centre (373 + 641 against a
+    1280-wide work area), and a little higher than 8 DIP down, until something re-places it. The
+    app re-places it only when the page reports a new height, which a show with the same content
+    may not do.
+
+  So the measurement says the island should GROW either way, which does not explain "didn't grow";
+  it found a different fault (off-centre after a scale change, when hidden). Open: what Sejal saw
+  needs a second look with a concrete measure (at 125% the 560 px card is about 36% of a
+  1920 px-wide screen, at 150% about 44%), and whether it was centred. **Not fixed; cause not found.** It may
   predate M38: the old bar was the same window, sized in the same DIP.
 - **F7, observed, not M38's: speech heard in another language.** Sejal's 2026-12-07 photo: a
   spoken "what is this?" became "これは何ですか?" in the thread, and was answered in Japanese.
