@@ -1,18 +1,20 @@
 # M38 — live verification checklist (by hand)
 
-> **RUN, 2026-12-07, by Sejal: 26 of 33 ticked** (31, plus the two re-watches R.2 and R.3 added after the fix). Two failures:
-> - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed
->   2026-12-07 and re-watched, R.1 ticked);
-> - 3.4 (finding F3: a second instruction typed into the open island is dropped, and since M38b
->   the answer that was showing vanishes with it). Finding F4 came from the same box: "what time
->   is it" never appears in the thread. Both fixed 2026-12-07; re-watch R.2 and R.3 owed.
+> **RUN, 2026-12-07, by Sejal: 29 of 33 ticked** (31, plus the two re-watches R.2 and R.3 added
+> after the F3/F4 fix). Failures:
+> - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed and
+>   re-watched, R.1 ticked);
+> - 3.4 (finding F3: a second instruction typed into the open island was dropped and the answer
+>   vanished; F4: status questions never reached the thread; both fixed and re-watched, R.2 and
+>   R.3 ticked);
+> - 1.7 (finding F6: after raising the display scale the island "didn't grow"; cause not yet
+>   known, `scripts/scale-recon.cjs` written to measure it; open).
 >
 > Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
-> were wrong too (finding F5: what it showed was the clipboard, not history).
+> were wrong too (finding F5), and it passed once corrected.
 >
-> Open: 1.7 (result unclear, question asked); 3.2 (link half skipped); 3.4 (failed, superseded by
-> R.2 and R.3); 6.2 (failed, superseded by R.1); 6.3 (to run again with the corrected steps);
-> R.2, R.3 (re-watches of the 3.4 fixes).
+> Open: 1.7 (failed, F6); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
+> re-watches).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -95,7 +97,9 @@ pulling: the main process is built once at startup.
       of changing the scale, the bar remains intact and in its original size". Not ticked: unclear
       whether that is right. At a larger scale the island and its text should grow along with the
       rest of Windows' text (it is sized in scaled units), and still sit top-centre. Asked: did it
-      grow with everything else, or stay the same physical size while the rest grew?**
+      grow with everything else, or stay the same physical size while the rest grew?** **Answered
+      2026-12-07 (Sejal): "i increased the scale, the bar and contents didn't grew and remains as it
+      is". FAILED as far as it can be told: finding F6.**
 
 ## 2. Questions and confirms, with the island at the top
 
@@ -189,7 +193,7 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
 - [ ] **6.2** Press the hotkey. **Expect:** **the thread is empty**: no turns and no "Earlier".
       **FAILED 2026-12-07 (Sejal): the thread was empty, but "Earlier" showed past turns.** Finding
       F1.
-- [ ] **6.3** Ask a follow-up ("and the second one?"). **Expect:** the app does not answer from
+- [x] **6.3** Ask a follow-up ("and the second one?"). **Expect:** the app does not answer from
       anything before the clear. How: before clearing, ask "summarize this" on some copied text.
       Clear history. Then ask **"make it shorter"**. It should not shorten the old summary: it
       should say it has nothing to shorten, or work on what is on the clipboard now.
@@ -199,7 +203,8 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       clipboard still held it. Clear history does not touch the clipboard, rightly.**
       **Corrected steps:** after the clear, copy something unrelated (select "hello world" in
       Notepad, Ctrl+C), then ask **"make it shorter"**. Expect it to work on "hello world" or say
-      there is nothing to shorten, never on the summary. Not ticked until run that way.
+      there is nothing to shorten, never on the summary. **Watched 2026-12-07, Sejal, with the corrected
+      steps: "worked right".**
 - [x] **6.4** Ask **"what's the team channel?"** **Expect:** the fact you remembered before is still
       there.
 - [x] **6.5** Open the data folder (Settings → Open data folder → `logs`). **Expect:** the log
@@ -217,16 +222,18 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       (the 24 old jobs the first version kept). A small N with "Earlier" still there means the fix
       did not reach them. **Watched 2026-12-07, Sejal: "cleared 26 turns, no Earlier now".** 26 is
       the 24 old jobs plus two from her own runs since, so the fixed path reached them.
-- [ ] **R.2** (F3) Restart `npm run dev` after pulling. Press the hotkey, type **"what time is it?"**,
+- [x] **R.2** (F3) Restart `npm run dev` after pulling. Press the hotkey, type **"what time is it?"**,
       Enter, and wait for the answer. **Expect:** the line you typed is now highlighted (selected).
       Type **"what's the date?"** straight away (it replaces the old line) and press Enter.
       **Expect:** the time's answer leaves at once, the date's answer arrives, and the time's turn
       is in the thread above, once. **The log line that proves the fixed path ran:**
       `[main] island instruction accepted` for the second one, NOT `instruction hotkey accepted`.
-      Also try a third line after that one: it should run too.
-- [ ] **R.3** (F4) Press the hotkey after R.2. **Expect:** "what time is it?" and "what's the
+      Also try a third line after that one: it should run too. **Watched 2026-12-07, Sejal: "worked right".**
+      She asked why the line turns blue after the answer: that is the selection, on purpose, so
+      typing the next instruction replaces it.
+- [x] **R.3** (F4) Press the hotkey after R.2. **Expect:** "what time is it?" and "what's the
       date?" are both in the thread, with their answers. (A question about the jobs, "what's
-      running?", now appears there too.)
+      running?", now appears there too.) **Watched 2026-12-07, Sejal: "worked right".**
 
 ---
 
@@ -289,6 +296,22 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   on the clipboard, which still held 3.3's rewrite of the summary (`rewrite` copies its result
   over the clipboard; `summarize` does not). The log after the clear has that one run and nothing
   from before. Steps corrected in place; the box stays open until run that way.
+- **F6 (1.7): after raising Windows' display scale, the island "didn't grow".** Seen by Sejal
+  2026-12-07 ("the bar and contents didn't grew and remains as it is"). Every size in
+  core/island.ts is in DIP, and DIP grow with the scale, so it should have grown about 20% (125% to
+  150%). Not known yet whether electron missed the new scale for a window that was open (and
+  hidden) through the change, or whether something re-sized it with the old one. A freshly made
+  bar-like window at her 150% reports devicePixelRatio 1.5 and 640 DIP (`scripts/scale-recon.cjs`,
+  2026-12-07), so the open question is the window that lived through the change. That script shows
+  two bar-like windows, one always visible and one hidden between brief shows, and prints the
+  scale each one sees while a person changes the scale. **Not fixed; cause not found.** It may
+  predate M38: the old bar was the same window, sized in the same DIP.
+- **F7, observed, not M38's: speech heard in another language.** Sejal's 2026-12-07 photo: a
+  spoken "what is this?" became "これは何ですか?" in the thread, and was answered in Japanese.
+  Realtime voice transcribes with `gpt-4o-mini-transcribe` and already asks for English
+  (`language: "en"`, core/llm/realtime/protocol.ts); the model still wrote Japanese, which
+  translates the same question. The log for that run was gone (cleared), so which path heard it is
+  inferred from the setting, not read. Not fixed; M37b's area.
 - **Observed, not M38's:** "Post my notes to Slack" took "Slack" as the channel's name (2.1; the
   unknown-channel gap queued from M34). An outside click while the answer is being spoken hides
   the island and the voice goes on (1.5); M38 changed nothing there.

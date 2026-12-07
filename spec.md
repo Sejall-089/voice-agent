@@ -8311,6 +8311,13 @@ Post-v0:
       the new instruction, scrollable back; Settings gains "Clear history". The design and its
       limits are in §2 "Added after v0 (M38)". Built in three parts.
   - [ ] **M38a — the island. Built 2026-12-07; the live pass is owed.**
+    - **Live finding F6, 2026-12-07 (Sejal, checklist box 1.7), open:** after raising Windows'
+      display scale with the app running, the island "didn't grow". Every size here is in DIP, so
+      it should have. Cause not found: either electron missed the new scale for a window open (and
+      hidden) through the change, or something re-sized it with the old one. A bar-like window made
+      fresh at 150% reports devicePixelRatio 1.5 at 640 DIP. `scripts/scale-recon.cjs` measures a
+      window that lives through the change, visible and hidden, while a person changes the scale.
+      Possibly older than M38: the bar was the same window, sized in the same DIP.
     - **Recon first** (`scripts/island-recon.cjs`, read-only: a bar-like window at the top
       centre, pixels read from the composed desktop, takes no focus):
       - **Resizing while hidden shows the old answer.** Shrinking the window to its collapsed
@@ -8354,8 +8361,8 @@ Post-v0:
       failed), the work area's origin dropped (3), no ceiling (1), any number taken as a height
       (1), the sender check removed (1), the reported height ignored (3).
   - [ ] **M38b — the thread.** Built; the live pass is owed.
-    - **Live findings, 2026-12-07 (Sejal, checklist box 3.4). Both fixed the same day, NOT yet
-      re-watched (checklist R.2, R.3):**
+    - **Live findings, 2026-12-07 (Sejal, checklist box 3.4). Both fixed the same day and
+      re-watched by Sejal (checklist R.2, R.3: "worked right"):**
       - **F3.** A second instruction typed into the open island and sent with Enter is dropped,
         and the answer that was showing vanishes. Main takes one instruction per hotkey press: a
         submit is accepted only while `showInput()` has a capture pending, and that much is as old

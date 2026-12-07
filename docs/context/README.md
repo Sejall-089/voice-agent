@@ -12,9 +12,10 @@ a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed
 all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-12-07 with
 all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). M38
 (the top-centre island, the history thread, Clear history) is built; its live pass is owed
-(`docs/M38-live-checklist.md`, run 2026-12-07: 26 of 33 ticked; 6.2 failed, finding F1 fixed and
-re-watched (R.1); 3.4 failed: F3, a second typed instruction is dropped and the shown answer vanishes,
-and F4, status questions never reach the thread; both fixed, re-watch R.2 and R.3 owed). M34's seven open findings stay queued behind
+(`docs/M38-live-checklist.md`, run 2026-12-07: 29 of 33 ticked; 6.2 failed, finding F1 fixed and
+re-watched (R.1); 3.4 failed: F3, a second typed instruction was dropped, and F4, status questions
+never reached the thread; both fixed and re-watched (R.2, R.3); 1.7 failed: F6, the island did not
+grow with the display scale, cause not found, `scripts/scale-recon.cjs` written to measure it). M34's seven open findings stay queued behind
 Phase 1.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
 taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
@@ -308,9 +309,10 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   Do Not Disturb and the tray shifts; fixed (the window is one DIP shorter) and re-watched (1.1
   ticked again).
 - **M38 (the island, the history thread, Clear history).** Built 2026-12-07, in three commits
-  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 26 ticked of 33 (run
-  2026-12-07). 3.4 failed (F3: a second typed instruction is dropped and the shown answer vanishes;
-  F4: status questions never reach the thread; both fixed the same day, re-watch R.2 and R.3 owed). 6.2 failed: Clear history kept old background jobs the pill no longer shows (F1,
+  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 29 ticked of 33 (run
+  2026-12-07). 3.4 failed (F3: a second typed instruction was dropped and the shown answer vanished;
+  F4: status questions never reached the thread; both fixed the same day and re-watched, R.2 and
+  R.3). 1.7 failed (F6: the island did not grow with the display scale; open). 6.2 failed: Clear history kept old background jobs the pill no longer shows (F1,
   fixed the same day by using the pill's own rule; re-watched, R.1 ticked). The command bar is now an island at the top centre, as tall as what it
   shows. Above its input is a thread of past turns read from the `jobs` table, with the turns a
   follow-up would use marked by the planner's own function. Settings → Your data has "Clear
@@ -318,7 +320,7 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   Deviations from the plan, both recorded in spec.md §9: nothing is resized on hide (a recon
   showed that flashing the old answer), and older turns load from an "Earlier" button, not on
   scroll. F3 and F4 fixed 2026-12-07 (the island takes the next typed instruction; status
-  questions are in the thread), not yet re-watched (R.2, R.3). `npm test`: 4563 across 198 files
+  questions are in the thread), re-watched (R.2, R.3). `npm test`: 4563 across 198 files
   (197 run), 139 skipped.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
