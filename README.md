@@ -1063,7 +1063,9 @@ other people's calendars; reads all-day events but won't write one.
 `OPENAI_API_KEY` and sends the recording to OpenAI. The setup below is for transcription **on
 this PC** (whisper.cpp): audio never leaves the machine and there's no STT API key. It is used
 when Settings → Privacy → *How it hears you* is **On this computer**, as the fallback when
-Realtime can't be reached, and always for dictation.
+Realtime can't be reached, and always for dictation. Since F7 it also hears a recording again
+when Realtime returns it in another script (Japanese, say) although English was asked for; with
+no whisper set up, the bar asks you to say it again.
 
 **The installed app downloads everything itself** (Settings → Voice, above). The paths below
 are for running from source. A `.env` value still wins over the downloaded pack, which fills
@@ -1308,8 +1310,14 @@ this" mark on the turns a follow-up question would be sent with. Settings → Yo
 history…", which deletes them (and empties the log) after a confirm, keeping remembered facts and
 settings. A line typed into the open island after an answer runs as the next instruction, and
 time and "what's running" questions appear in the thread too. 4579 tests green across 197 files
-run (139 skipped). Nothing after it is started yet. Queued: speech sometimes transcribed in
-Japanese (F7), and the earlier findings listed in `spec.md` §9.
+run (139 skipped) at its close.
+
+**F7 (speech heard in another language) is built (7 Dec 2026); its re-watch is owed**
+(`docs/F7-live-checklist.md`). A spoken "what is this?" once came back from OpenAI Realtime as
+Japanese, though English is asked for. A recon could not make it happen again (180 short clips,
+all in English), so the fix holds whatever the model does: a line with any non-Latin letter is
+heard again by whisper on this computer, and the bar says so. The console now names which path
+heard each spoken line (never its words). The earlier findings in `spec.md` §9 stay queued.
 
 **M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**
 (`docs/M37-live-checklist.md`).

@@ -8536,6 +8536,55 @@ Post-v0:
       notes to Slack" taking "Slack" as the channel's name (M34's unknown-channel gap).
     - **Queued next:** nothing is started after M38 without Sejal's say. Waiting: F7, M34's seven
       findings, M37's findings 1 and 3, and M35's paused release (B8 to B10, H-B7b).
+- [ ] **F7 — speech heard in another language.** Started 2026-12-07 on Sejal's say ("Yes, start
+      F7"; plan approved, "go ahead", including the paid recon). Built; the re-watch is owed
+      (`docs/F7-live-checklist.md`).
+  - **Seen:** in M38's live pass, a spoken "what is this?" became "これは何ですか?" in the thread
+    and was answered in Japanese. The run's log was gone (Clear history), and a Realtime
+    transcript that came back fine was never logged, so which path heard it could not be read.
+    Both paths ask for English: Realtime sends `language: "en"` to `gpt-4o-mini-transcribe`, and
+    whisper gets `-l en` (`WHISPER_LANGUAGE` unset). Others report this model ignoring the language
+    on short clips (OpenAI community, Microsoft Q&A): the setting is a bias, not a guarantee.
+  - **Recon** (`scripts/transcribe-language-recon.ts`, the app's own socket, session.update, audio
+    events and resampler, a fresh session per trial; paid, about $0.02):
+    - `session.updated` echoes `{"model":"gpt-4o-mini-transcribe","language":"en","prompt":null}`:
+      the server keeps the language.
+    - 6 short phrases spoken by local Piper, each plain, with 1.5 s of silence either side, and at
+      a fifth of the volume, 5 trials each, with and without an English hint in the transcription
+      prompt: **180 of 180 in English, every one word for word.** Whisper heard all 18 clips in
+      Latin script.
+    - **It did not reproduce.** What the live failure had and the recon does not: Sejal's own
+      voice and microphone (no recording of it exists). The hint showed nothing to improve, so it
+      was NOT added.
+  - **Fix, deterministic, so it holds whatever the model does** (core/llm/realtime/
+    RealtimeTranscriber.ts, core/speech/heardScript.ts):
+    - `heardScript(text)`: `none` (no letters), `latin` (every letter Latin script, so "café"
+      passes), or `other` (any letter in another script, so a half-translated line counts).
+    - A Realtime line that is `other`, while the language asked for is English
+      (`TRANSCRIBE_LANGUAGE`, protocol.ts), is not used: whisper hears the same recording, and the
+      bar says "OpenAI Realtime heard that in another language, so I listened again on this
+      computer." The press is kept: the realtime model still plans, on whisper's words. With no
+      whisper, the bar asks to say it again, and the foreign line is never returned.
+    - The check sits outside the transcription's try on purpose: a whisper failure while hearing it
+      again is not a Realtime failure, and must not give up the press or run whisper twice.
+    - **The log** now names the path that heard every spoken line, its length in characters and
+      its script, never its words: `[voice] heard by gpt-4o-mini-transcribe: 8 chars, other`,
+      `[voice] not English: whisper hears it again`, `[voice] heard by whisper: 13 chars, latin`.
+      (With Realtime unavailable at startup the bar's transcriber is whisper itself and logs
+      nothing new: the `voice:` startup line already says which.)
+  - **Mutations, each with the Edit tool and reverted:** any Latin letter making a line Latin (3
+    tests failed), no letters counted as Latin (5), the guard never firing (4), the press given up
+    (1), the foreign line returned with no whisper (1), the words in the log (3), the length in
+    UTF-16 units (1), whisper's line not logged (1), the guard awaited inside the try (3, after a
+    test was added for it).
+  - The recon script goes through the real-model gate (`tests/realModelGuard.test.ts` caught it
+    ungated; the paid run had already been started on Sejal's go-ahead): no `REAL_MODEL=1`, no
+    audio sent; its own `--cap` (default $0.10) stops it on the estimate.
+  - Tests: 4610 passed, 139 skipped, across 199 files (198 run), against a scratch node build of
+    SQLite while the dev app ran (plain `npm test` still wants one run with the app closed).
+    Typecheck clean.
+  - **Not done here, queued:** OpenAI's docs say `gpt-4o-mini-transcribe` and `whisper-1` shut
+    down on 2027-02-26; M37b's Realtime voice transcribes with the first.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

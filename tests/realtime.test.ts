@@ -6,6 +6,8 @@ import { RealtimePress, RealtimeSlot } from "../src/core/llm/realtime/press.ts";
 import { APPEND_CHUNK_SAMPLES, REALTIME_CLOSING, audioEvents } from "../src/core/llm/realtime/protocol.ts";
 import {
   LOCAL_VOICE_MISSING,
+  REALTIME_NOT_ENGLISH,
+  REALTIME_NOT_ENGLISH_NO_WHISPER,
   REALTIME_NOT_USED,
   REALTIME_SENT_FAILED,
   RealtimeTranscriber,
@@ -481,6 +483,120 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
     const { transcriber, lines } = setup({ connect: "bad_key" }, { whisper: false });
     await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("OpenAI Realtime failed while connecting (unavailable).");
     expect(lines).toEqual([]);
+  });
+
+  // F7: Sejal's "what is this?" came back from the model as Japanese, though English was asked for.
+  describe("a line heard in another script is heard again by whisper (F7)", () => {
+    it("the photo's line: whisper hears the recording, the bar says why, the press is KEPT", async () => {
+      const { transcriber, whisper, lines, press } = setup({ transcript: "これは何ですか?" });
+      expect(await transcriber.transcribe(clip(SPEECH))).toBe("heard by whisper");
+      expect(whisper.calls).toBe(1);
+      expect(lines).toEqual([REALTIME_NOT_ENGLISH]);
+      // the transcription worked as a request: the realtime model still plans
+      expect(await press.ready()).not.toBeNull();
+    });
+
+    it("half-translated is not trusted either", async () => {
+      const { transcriber, whisper } = setup({ transcript: "what is これ" });
+      expect(await transcriber.transcribe(clip(SPEECH))).toBe("heard by whisper");
+      expect(whisper.calls).toBe(1);
+    });
+
+    it.each(["what is this?", "open the café menu", "", "123"])("%j is kept: whisper not run, nothing said", async (heard) => {
+      const { transcriber, whisper, lines } = setup({ transcript: heard });
+      expect(await transcriber.transcribe(clip(SPEECH))).toBe(heard);
+      expect(whisper.calls).toBe(0);
+      expect(lines).toEqual([]);
+    });
+
+    it("no whisper: asks to say it again, and never returns the foreign line", async () => {
+      const { transcriber, lines } = setup({ transcript: "これは何ですか?" }, { whisper: false });
+      await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow(REALTIME_NOT_ENGLISH_NO_WHISPER);
+      expect(lines).toEqual([]);
+    });
+
+    it("whisper failing while it hears it again: whisper's error, run once, the press kept, no 'reached OpenAI' line", async () => {
+      const { press } = fakePress({ transcript: "これは何ですか?" });
+      let calls = 0;
+      const broken: Transcriber = {
+        async transcribe(): Promise<string> {
+          await Promise.resolve();
+          calls += 1;
+          throw new Error("whisper-cli exited 1");
+        },
+      };
+      const lines: string[] = [];
+      const transcriber = new RealtimeTranscriber({ press: () => press, local: broken, notify: (l) => lines.push(l) });
+      await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("whisper-cli exited 1");
+      expect(calls).toBe(1);
+      expect(lines).toEqual([REALTIME_NOT_ENGLISH]);
+      expect(await press.ready()).not.toBeNull();
+    });
+
+    it("the log says what happened, in order, without the words", async () => {
+      const { press } = fakePress({ transcript: "これは何ですか?" });
+      const log: string[] = [];
+      const transcriber = new RealtimeTranscriber({
+        press: () => press,
+        local: new RecordingWhisper(),
+        notify: () => undefined,
+        log: (line) => log.push(line),
+      });
+      await transcriber.transcribe(clip(SPEECH));
+      expect(log).toEqual([
+        "[voice] heard by gpt-4o-mini-transcribe: 8 chars, other",
+        "[voice] not English: whisper hears it again",
+        "[voice] heard by whisper: 16 chars, latin",
+      ]);
+    });
+
+    it("the bar's lines differ from the failure lines, and say nothing about what was sent", () => {
+      expect(REALTIME_NOT_ENGLISH).toContain("another language");
+      expect(REALTIME_NOT_ENGLISH).not.toBe(REALTIME_SENT_FAILED);
+      expect(REALTIME_NOT_ENGLISH_NO_WHISPER).toContain("say it again");
+    });
+  });
+
+  // F7: the next line heard in the wrong language must name the path that heard it.
+  describe("the log names which path heard each line, never its words (F7)", () => {
+    function logged(script: Parameters<typeof fakePress>[0], options: { noPress?: boolean } = {}) {
+      const { press } = fakePress(script);
+      const log: string[] = [];
+      const transcriber = new RealtimeTranscriber({
+        press: () => (options.noPress === true ? null : press),
+        local: new RecordingWhisper(),
+        notify: () => undefined,
+        log: (line) => log.push(line),
+      });
+      return { transcriber, log };
+    }
+
+    it("heard by Realtime: the model, the length and the script", async () => {
+      const { transcriber, log } = logged({ transcript: "what does this chart say?" });
+      await transcriber.transcribe(clip(SPEECH));
+      expect(log).toEqual(["[voice] heard by gpt-4o-mini-transcribe: 25 chars, latin"]);
+    });
+
+    it("heard by whisper (local voice chosen): says whisper", async () => {
+      const { transcriber, log } = logged({}, { noPress: true });
+      await transcriber.transcribe(clip(SPEECH));
+      expect(log).toEqual(["[voice] heard by whisper: 16 chars, latin"]);
+    });
+
+    it("Realtime failed after sending: the failure, then whisper's line", async () => {
+      const { transcriber, log } = logged({ transcript: "fail" });
+      await transcriber.transcribe(clip(SPEECH));
+      expect(log).toEqual([
+        "[realtime] transcription failed (audio_unintelligible): used whisper",
+        "[voice] heard by whisper: 16 chars, latin",
+      ]);
+    });
+
+    it("no line holds the words heard", async () => {
+      const { transcriber, log } = logged({ transcript: "post the launch plan to #secret" });
+      await transcriber.transcribe(clip(SPEECH));
+      expect(log.join("\n")).not.toMatch(/launch|secret/);
+    });
   });
 
   it("local voice chosen and no whisper: says how to fix it", async () => {

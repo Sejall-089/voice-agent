@@ -20,6 +20,10 @@ import { CHOOSE_SYSTEM, renderRequest } from "../prompt.ts";
 //     (parseResponse.ts). Answers are spoken by the computer's own Piper.
 
 export const TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
+// The language the transcription is asked for. A bias, not a guarantee (F7): a line that comes
+// back in another script is heard again by whisper (RealtimeTranscriber.ts), a rule that assumes
+// this is English.
+export const TRANSCRIBE_LANGUAGE = "en";
 export const REALTIME_SAMPLE_RATE = 24_000;
 // The planning model's output allowance. A tool call or a plan is a few hundred tokens; the
 // realtime models reason briefly (14–58 tokens in M37a's fixtures).
@@ -54,7 +58,7 @@ export function transcriptionSession(model: string): Record<string, unknown> {
           format: { type: "audio/pcm", rate: REALTIME_SAMPLE_RATE },
           // Push to talk: the app commits when Enter is pressed. Nothing is decided by silence.
           turn_detection: null,
-          transcription: { model: TRANSCRIBE_MODEL, language: "en" },
+          transcription: { model: TRANSCRIBE_MODEL, language: TRANSCRIBE_LANGUAGE },
         },
       },
     },
