@@ -253,6 +253,10 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       apart. Nor can part 2 prove the fix's path: the page's first height report after a show also
       re-places the island, and no log line says which did it. The script now prints which windows
       were on screen at the change, and says when a run must be repeated. Part 1 to run again.
+      **Script changed the same day so no run can miss:** the HIDDEN windows are shown once at the
+      start, then stay hidden until the scale changes, and are shown 2 s after it. Wait for
+      "Ready.", change the scale, and read the `[shown after the change]` lines: FIXED-HIDDEN at
+      x 320, APP-HIDDEN at about x 373.
 
 ---
 

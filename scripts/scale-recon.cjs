@@ -22,8 +22,11 @@
 //   - FIXED-HIDDEN (added with the F6 fix): like APP-HIDDEN, and ALSO placed before every show, as
 //     WindowsShell.showWindow now places the bar. After the scale change it should open centred
 //     (x 320 at 150% on a 1280-wide work area), where APP-HIDDEN opened at x 373;
-//   - the HIDDEN ones are hidden, and shown for one second every 6 s (as the bar is hidden between
-//     presses, and was hidden when the scale changed).
+//   - the HIDDEN ones are shown once at the start (the bar has been shown before), then stay
+//     HIDDEN until the scale changes, and are shown 2 s after it, as the bar is when the hotkey is
+//     next pressed. (Until 2026-12-07 they were shown for one second every 6 s, and R.4's first
+//     run changed the scale during one of those seconds, so it tested the visible case instead:
+//     now no run can.)
 // No keys, no clicks, nothing read or written outside this script. It changes NO setting: YOU
 // change the scale (Settings → System → Display → Scale) while it runs, then stop it with Ctrl+C
 // after about 20 s more. It runs for 3 minutes at most.
@@ -86,8 +89,12 @@ app.whenReady().then(async () => {
     make("FIXED-HIDDEN", 400, "fixed"),
   ];
   const visible = (w) => w.name.endsWith("VISIBLE");
+  const hiddenOnes = windows.filter((w) => !visible(w));
   await new Promise((r) => setTimeout(r, 800));
-  for (const w of windows) if (visible(w)) w.win.showInactive();
+  for (const w of windows) w.win.showInactive();
+  // The hidden ones have been shown once, as the bar has; from now until the scale changes, hidden.
+  await new Promise((r) => setTimeout(r, 1000));
+  for (const w of hiddenOnes) w.win.hide();
 
   const last = new Map();
   const report = (key, value, note = "") => {
@@ -130,24 +137,24 @@ app.whenReady().then(async () => {
     for (const ms of [0, 100, 500, 1500]) {
       setTimeout(() => void sample(`[+${Date.now() - at} ms] `), ms);
     }
-  });
-
-  let tick = 0;
-  const timer = setInterval(() => {
-    tick += 1;
-    if (tick % 3 === 0) {
-      const hidden = windows.filter((w) => !visible(w));
-      for (const w of hidden) {
-        // The fix: placed before the show, with the height it has (WindowsShell.showWindow).
+    // 2 s later, the hidden ones are shown, as the hotkey shows the bar: FIXED-HIDDEN placed first,
+    // as WindowsShell.showWindow places the bar. Once, however many events one change sends.
+    if (showScheduled) return;
+    showScheduled = true;
+    setTimeout(() => {
+      for (const w of hiddenOnes) {
         if (w.fixed) w.win.setBounds(islandRect(w.win.getBounds().height, w.offset));
         w.win.showInactive();
       }
-      setTimeout(() => void sample().then(() => hidden.forEach((w) => w.win.hide())), 1000);
-    } else {
-      void sample();
-    }
-  }, 2000);
-  console.log("Running. Change Windows' display scale now; Ctrl+C to stop (3 minutes at most).");
+      void sample("[shown after the change] ").then(() => {
+        console.log("Done: the line to read is FIXED-HIDDEN against APP-HIDDEN just above. Ctrl+C to stop.");
+      });
+    }, 2000);
+  });
+  let showScheduled = false;
+
+  const timer = setInterval(() => void sample(), 2000);
+  console.log("Ready. Change Windows' display scale now; Ctrl+C to stop (3 minutes at most).");
   setTimeout(() => {
     clearInterval(timer);
     app.exit(0);
