@@ -8402,7 +8402,7 @@ Post-v0:
       rule; 24 weeks-old jobs (15 cancelled before any step, 9 done and seen) survived her clear
       and showed behind "Earlier". Fixed the same day; a test walks each branch of the pill's rule,
       kept or gone; mutations caught: the old rule put back (1 test), the clock ignored (1),
-      nothing kept (5). Re-watch box R.1 in the checklist. Then every action-log row whose job is
+      nothing kept (5). Re-watched by Sejal 2026-12-07 (R.1): "cleared 26 turns", no "Earlier". Then every action-log row whose job is
       gone or that has no job. Live jobs and their rows stay; facts and settings are not touched.
       Then VACUUM and `wal_checkpoint(TRUNCATE)`, because a deleted row's text stays in free pages
       and in the -wal file. A failure there is reported (`compacted: false`), not thrown: the rows
