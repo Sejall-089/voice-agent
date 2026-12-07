@@ -1,94 +1,132 @@
-// M38 live box 1.7: DOES A BAR-LIKE WINDOW FOLLOW A CHANGE OF WINDOWS' DISPLAY SCALE?
+// M38 live box 1.7 (finding F6): DOES A BAR-LIKE WINDOW FOLLOW A CHANGE OF WINDOWS' DISPLAY SCALE?
 //
 //   npx electron scripts/scale-recon.cjs
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
 // Sejal, 2026-12-07: with the app running, she raised the scale and "the bar and contents didn't
-// grow". Every size in core/island.ts is in DIP, so the island SHOULD grow with the scale: either
-// electron did not pick up the new scale for the bar's window, or something re-sized it with the
-// old one. Which, nobody has measured. This measures it.
+// grow". Every size in core/island.ts is in DIP, so the island SHOULD grow with the scale.
 //
-// IT SHOWS TWO SMALL WINDOWS for as long as it runs, without focus, made like the bar
-// (transparent, frameless, 640 DIP wide), each drawing a card with its own name:
-//   - VISIBLE stays on screen the whole time;
-//   - HIDDEN is hidden, and shown for one second every 6 s (as the bar is hidden between
+// FIRST RUN (Sejal, 2026-12-07, 125% to 150%), two plain windows and no handler:
+//   - VISIBLE kept its PHYSICAL size: 640x92 DIP at 1.25 became 534x78 DIP at 1.5 (800 px wide
+//     either way), so its page shrank to 534 CSS px, narrower than the bar's 560 px card;
+//   - HIDDEN kept its DIP size: 640 DIP at 1.5, 960 px wide. It grew.
+// The app differs from those two in what this run adds: the bar is focusable, not movable,
+// content-protected, and re-placed on `display-metrics-changed` (main.ts, IslandPlacement).
+//
+// IT SHOWS WINDOWS for as long as it runs, without focus (showInactive), each a card with its name:
+//   - RAW-VISIBLE, RAW-HIDDEN: the first run's two, as a baseline;
+//   - APP-VISIBLE, APP-HIDDEN: made with the bar's own options, and re-placed on
+//     `display-metrics-changed` exactly as IslandPlacement does (640 DIP wide, top centre of the
+//     primary work area, 8 DIP down, the height it had);
+//   - the HIDDEN ones are hidden, and shown for one second every 6 s (as the bar is hidden between
 //     presses, and was hidden when the scale changed).
 // No keys, no clicks, nothing read or written outside this script. It changes NO setting: YOU
-// change the scale (Settings → System → Display → Scale) while it runs, then close it with Ctrl+C
-// in its terminal after about 20 s more. It runs for 3 minutes at most.
+// change the scale (Settings → System → Display → Scale) while it runs, then stop it with Ctrl+C
+// after about 20 s more. It runs for 3 minutes at most.
 //
-// Every 2 s it prints, for the display and for each window: the scale factor electron reports,
-// the window's bounds in DIP, and what its page sees (devicePixelRatio, innerWidth). After a scale
-// change from 125% to 150%, a window that FOLLOWED shows devicePixelRatio 1.5 and still 640 wide;
-// one that did not keeps 1.25. Any line that changes is printed with what it changed from.
+// Printed: every change in a window's bounds (DIP), the scale its page sees (devicePixelRatio) and
+// its page width (innerWidth), sampled every 2 s, and at 0, 100, 500 and 1500 ms after the display
+// event, so a re-placement that a later resize undoes shows up. A window that FOLLOWED the change
+// to 150% reads 640 wide at devicePixelRatio 1.5; one that did not reads about 534.
 
 const { app, BrowserWindow, screen } = require("electron");
+
+const WIDTH = 640;
+const MARGIN = 8;
 
 const page = (name) =>
   "data:text/html;charset=utf-8," +
   encodeURIComponent(
     `<!doctype html><body style="margin:0;background:transparent;font:16px system-ui">` +
-      `<div style="margin:8px;padding:16px;background:#fff;border-radius:14px;box-shadow:0 4px 20px #0004">` +
-      `${name}: this card is 560 px wide in CSS px</div></body>`,
+      `<div style="margin:8px;width:560px;padding:16px;box-sizing:border-box;background:#fff;border-radius:14px;box-shadow:0 4px 20px #0004">` +
+      `${name}: a 560 px card</div></body>`,
   );
 
-function make(name, y) {
-  const work = screen.getPrimaryDisplay().workArea;
+// The island's rectangle, as core/island.ts islandBounds computes it (copied: this is a .cjs
+// script and cannot import the TypeScript).
+function islandRect(height, offset) {
+  const area = screen.getPrimaryDisplay().workArea;
+  return {
+    x: Math.round(area.x + (area.width - WIDTH) / 2),
+    y: Math.round(area.y + MARGIN + offset),
+    width: WIDTH,
+    height,
+  };
+}
+
+function make(name, offset, kind) {
+  const app = kind === "app";
   const win = new BrowserWindow({
-    x: work.x + Math.round((work.width - 640) / 2),
-    y: work.y + y,
-    width: 640,
-    height: 90,
+    ...islandRect(90, offset),
     frame: false,
     transparent: true,
     resizable: false,
     show: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    focusable: false,
+    // The bar's own options (main.ts createCommandBar): movable false, focusable by default.
+    ...(app ? { movable: false } : { focusable: false }),
     webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
+  if (app) win.setContentProtection(true);
   void win.loadURL(page(name));
-  return win;
+  return { name, win, offset, app };
 }
 
 app.whenReady().then(async () => {
-  const visible = make("VISIBLE", 8);
-  const hidden = make("HIDDEN", 110);
+  const windows = [
+    make("RAW-VISIBLE", 0, "raw"),
+    make("RAW-HIDDEN", 100, "raw"),
+    make("APP-VISIBLE", 200, "app"),
+    make("APP-HIDDEN", 300, "app"),
+  ];
+  const visible = (w) => w.name.endsWith("VISIBLE");
   await new Promise((r) => setTimeout(r, 800));
-  visible.showInactive();
-
-  screen.on("display-metrics-changed", (_event, display, changed) => {
-    console.log(`EVENT display-metrics-changed: ${changed.join(", ")} → scaleFactor ${display.scaleFactor}`);
-  });
+  for (const w of windows) if (visible(w)) w.win.showInactive();
 
   const last = new Map();
-  const report = (key, value) => {
+  const report = (key, value, note = "") => {
     const before = last.get(key);
     const text = JSON.stringify(value);
-    if (before !== text) console.log(`${key}: ${text}${before === undefined ? "" : `   (was ${before})`}`);
+    if (before !== text) console.log(`${note}${key}: ${text}${before === undefined ? "" : `   (was ${before})`}`);
     last.set(key, text);
   };
-  const sample = async () => {
+  const sample = async (note = "") => {
     const display = screen.getPrimaryDisplay();
-    report("display", { scaleFactor: display.scaleFactor, workArea: display.workArea });
-    for (const [name, win] of [["VISIBLE", visible], ["HIDDEN", hidden]]) {
-      if (win.isDestroyed()) continue;
-      const seen = await win.webContents.executeJavaScript(
+    report("display", { scaleFactor: display.scaleFactor, workArea: display.workArea }, note);
+    for (const w of windows) {
+      if (w.win.isDestroyed()) continue;
+      const seen = await w.win.webContents.executeJavaScript(
         "({ devicePixelRatio: window.devicePixelRatio, innerWidth: window.innerWidth })",
       );
-      report(name, { shown: win.isVisible(), bounds: win.getBounds(), ...seen });
+      const b = w.win.getBounds();
+      report(w.name, { shown: w.win.isVisible(), x: b.x, y: b.y, width: b.width, height: b.height, ...seen }, note);
     }
   };
+
+  screen.on("display-metrics-changed", (_event, display, changed) => {
+    const at = Date.now();
+    console.log(`EVENT display-metrics-changed: ${changed.join(", ")}, scaleFactor ${display.scaleFactor}`);
+    // What IslandPlacement.reposition does: the same height, placed on the work area as it is now.
+    for (const w of windows) {
+      if (!w.app) continue;
+      const rect = islandRect(w.win.getBounds().height, w.offset);
+      w.win.setBounds(rect);
+      console.log(`  re-placed ${w.name} to ${JSON.stringify(rect)}`);
+    }
+    for (const ms of [0, 100, 500, 1500]) {
+      setTimeout(() => void sample(`[+${Date.now() - at} ms] `), ms);
+    }
+  });
 
   let tick = 0;
   const timer = setInterval(() => {
     tick += 1;
-    // The hidden one: shown for a second every 6 s, sampled while shown.
     if (tick % 3 === 0) {
-      hidden.showInactive();
-      setTimeout(() => void sample().then(() => hidden.hide()), 1000);
+      const hidden = windows.filter((w) => !visible(w));
+      for (const w of hidden) w.win.showInactive();
+      setTimeout(() => void sample().then(() => hidden.forEach((w) => w.win.hide())), 1000);
     } else {
       void sample();
     }

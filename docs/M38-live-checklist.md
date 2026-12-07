@@ -301,10 +301,14 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   core/island.ts is in DIP, and DIP grow with the scale, so it should have grown about 20% (125% to
   150%). Not known yet whether electron missed the new scale for a window that was open (and
   hidden) through the change, or whether something re-sized it with the old one. A freshly made
-  bar-like window at her 150% reports devicePixelRatio 1.5 and 640 DIP (`scripts/scale-recon.cjs`,
-  2026-12-07), so the open question is the window that lived through the change. That script shows
-  two bar-like windows, one always visible and one hidden between brief shows, and prints the
-  scale each one sees while a person changes the scale. **Not fixed; cause not found.** It may
+  bar-like window at her 150% reports devicePixelRatio 1.5 and 640 DIP, so the open question is
+  the window that lived through the change. First measurement (Sejal ran `scripts/scale-recon.cjs`, 125% to 150%, 2026-12-07), two
+  plain bar-like windows with no handler: the one ON SCREEN kept its physical size (640 DIP at
+  1.25 became 534 DIP at 1.5, 800 px wide either way, so its page shrank to 534 CSS px, narrower
+  than the 560 px card); the HIDDEN one kept its DIP size (640 DIP, 960 px) and grew. So electron
+  keeps a visible window's pixels through a scale change. The script now adds two windows made
+  with the bar's own options and re-placed on `display-metrics-changed` as IslandPlacement does,
+  to measure whether that re-placement holds or is undone; second run owed. **Not fixed; cause not found.** It may
   predate M38: the old bar was the same window, sized in the same DIP.
 - **F7, observed, not M38's: speech heard in another language.** Sejal's 2026-12-07 photo: a
   spoken "what is this?" became "これは何ですか?" in the thread, and was answered in Japanese.

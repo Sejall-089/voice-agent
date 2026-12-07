@@ -8315,8 +8315,11 @@ Post-v0:
       display scale with the app running, the island "didn't grow". Every size here is in DIP, so
       it should have. Cause not found: either electron missed the new scale for a window open (and
       hidden) through the change, or something re-sized it with the old one. A bar-like window made
-      fresh at 150% reports devicePixelRatio 1.5 at 640 DIP. `scripts/scale-recon.cjs` measures a
-      window that lives through the change, visible and hidden, while a person changes the scale.
+      fresh at 150% reports devicePixelRatio 1.5 at 640 DIP. `scripts/scale-recon.cjs`, first run
+      (Sejal, 125% to 150%): a plain window ON SCREEN keeps its physical size (640 DIP became 534,
+      800 px either way, narrower than the 560 px card); a HIDDEN one keeps 640 DIP and grows. The
+      script now also has two windows made like the bar and re-placed as IslandPlacement does;
+      its second run is owed.
       Possibly older than M38: the bar was the same window, sized in the same DIP.
     - **Recon first** (`scripts/island-recon.cjs`, read-only: a bar-like window at the top
       centre, pixels read from the composed desktop, takes no focus):
