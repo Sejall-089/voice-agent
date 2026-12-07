@@ -28,7 +28,7 @@ export interface StartingSomethingElseDeps {
 // hotkey it was (M25), so the word in the detach log is decided where a test can see it.
 export function createStartingSomethingElse(
   deps: StartingSomethingElseDeps,
-): (trigger: "hotkey" | "dictation") => void {
+): (trigger: "hotkey" | "dictation" | "island") => void {
   return (trigger): void => {
     deps.jobs.detachAttached(trigger);
     deps.pill()?.collapse();

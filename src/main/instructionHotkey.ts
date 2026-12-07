@@ -112,7 +112,7 @@ export interface InstructionHotkeyDeps {
   // attached to the bar carries on in the background from here. Called once per accepted
   // press, after every guard and before the bar is touched. Absent before M23 and in any
   // install without jobs. Told it was THIS hotkey (M25), for the detach log line.
-  detach?: (trigger: "hotkey") => void;
+  detach?: (trigger: "hotkey" | "island") => void;
   // M34. Told which path the instruction took — the typed text or the transcript — so the job's
   // record can say so. That is for a person reading the log (M33's missing "#": the log could
   // not say whether the bar was typed into or spoken to); nothing passes it to the planner.
@@ -142,104 +142,119 @@ export interface PressLike {
   close(): void;
 }
 
+// THE GUARDS, ONE COPY (M38 F3). Both ways a typed instruction can start, the hotkey and a line
+// typed into the open island, are refused by the same checks in the same order: a confirm on
+// screen, a question waiting, a job that holds the foreground. Written once so they cannot drift
+// apart: a guard added to one path and not the other is the M14 §8 failure again, one path over.
+// True when nothing blocked; when something did, it has already said so (or refocused) and
+// logged why, naming `who`.
+function passesGuards(
+  deps: Pick<InstructionHotkeyDeps, "shell" | "dictation" | "voice" | "speech" | "chain">,
+  who: "instruction hotkey" | "island instruction",
+): boolean {
+  const { shell, dictation, voice, speech, chain } = deps;
+  // 1. Dictation and the instruction bar share one microphone AND, while dictation is
+  //    running, the same window (shown via showInactive() so it never steals focus from
+  //    whatever is being dictated into) — showInput() calling window.focus() mid-dictation
+  //    would defeat the entire point. See dictate.ts for the reverse guard.
+  if (dictationIsBusy(dictation)) {
+    console.log(`[main] ${who} ignored - dictation is in progress`);
+    return false;
+  }
+
+  // 1a. (M32) The bar's OWN voice capture is under way — recording, held at the cap, or
+  //     transcribing. Without this a second press got through every guard below: it detached
+  //     the attached job, and showInput() resolved the first bar's promise with "", so the first
+  //     capture was cut off and whatever had been said so far ran as the instruction; the new
+  //     bar's begin() then did nothing (the session was not idle), so it was deaf. Ignored and
+  //     logged, nothing else: no narration, no detach. A bar open for typing, with the
+  //     microphone idle, keeps its old meaning — a press starts over.
+  //
+  //     (M36 fix) Except the keyboard. A recording bar that lost focus stays on screen and keeps
+  //     listening, and with every press refused the only ways out were Escape or a click: live,
+  //     Notepad's modal dialog took activation back and the hotkey was dead for the 90 s cap and
+  //     after it. So a press now gives an UNFOCUSED capturing bar the keyboard back — the
+  //     capture itself untouched — and is ignored, as before, while the bar already has it.
+  const capturing = voice?.getState() ?? "idle";
+  if (capturing !== "idle") {
+    if (shell.refocusCapture()) {
+      console.log(`[main] ${who} refocused the ${capturing} bar`);
+    } else {
+      console.log(`[main] ${who} ignored - voice is ${capturing}`);
+    }
+    return false;
+  }
+
+  // 2. A `dangerous` action is on screen waiting for a yes or no (M14 §8).
+  //
+  //    Without this, the press starts a SECOND concurrent planner run while the first is
+  //    still parked at the confirm gate — and it does real damage on the way: showInput()
+  //    calls window.focus(), taking focus off the dialog, and window.show() re-registers the
+  //    global Escape that confirm() deliberately released so the dialog's own cancel would
+  //    work. Confirmed live: a createEvent invite sat unanswered while a whole second
+  //    instruction ran, was spoken, and was displayed over it.
+  //
+  //    Answering a confirm BY VOICE is deliberately not the fix. That would put speech
+  //    recognition on the one gate that must never be bypassed, and a mishearing there is a
+  //    worse trade than an incomplete conversational loop — it gets its own milestone with a
+  //    real fail-closed design, or it does not happen.
+  if (shell.isConfirmPending()) {
+    console.log(`[main] ${who} ignored - a confirmation is waiting`);
+    shell.narrate(CONFIRM_WAITING);
+    // Through the same cleaner every other utterance goes through, so this line cannot be
+    // the one that sends an em dash to the engine.
+    speech?.speak(toSpokenLine(CONFIRM_WAITING));
+    return false;
+  }
+
+  // 3. A question is open in the bar, waiting for a typed answer (`shell.askUser`).
+  //
+  //    Without this the press opens a COMPETING capture in the same window: showInput() resets
+  //    the bar and the microphone opens, so the question vanishes and whatever is typed next
+  //    is run as a new instruction instead of being the answer.
+  //
+  //    Unlike its two neighbours it does not say "wait" — there is something more useful to
+  //    do. The question stays up when the user clicks away, so it can be on screen without the
+  //    keyboard; reaching for the hotkey then means "back to that", and it gets focus back.
+  //    Nothing else: no barge-in (the question may still be being read out), no marker
+  //    cleared, no target moved. A press that started nothing changes nothing.
+  //
+  //    AFTER the confirm, because a dialog is modal and is the thing to answer first. BEFORE
+  //    the chain, for the reason the confirm is: a chain parked on a question makes both true,
+  //    and telling someone to wait for a chain that is waiting for THEM is the wrong answer.
+  if (shell.isAskPending()) {
+    console.log(`[main] ${who} refocused the waiting question`);
+    shell.focusAsk();
+    return false;
+  }
+
+  // 4. A chain is partway through (M17).
+  //
+  //    DELIBERATELY AFTER THE CONFIRM CHECK, and the ordering is the load-bearing part. Inside
+  //    a chain, a step parked at its confirm gate makes BOTH conditions true at once — and of
+  //    the two messages, only CONFIRM_WAITING points at something the user can act on. Swap
+  //    these two and the app tells someone to wait for a chain that is, in fact, waiting for
+  //    them.
+  //
+  //    Without this guard the press would start a second concurrent planner run over the top
+  //    of a sequence that is still acting inside Chrome — the same failure M14 §8 found, with
+  //    a much wider window to hit, because a chain is on screen for three steps rather than
+  //    one. Blocking it (rather than queueing it) is the conservative reading: the plan the
+  //    user already approved of finishes, and they repeat themselves once.
+  if (chain?.isRunning() === true) {
+    console.log(`[main] ${who} ignored - a chain is still running`);
+    shell.narrate(CHAIN_RUNNING);
+    speech?.speak(toSpokenLine(CHAIN_RUNNING));
+    return false;
+  }
+  return true;
+}
+
 export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => void {
-  const { shell, dictation, voice, speech, chain, detach, runInstruction, now, submitted, realtime } = deps;
+  const { shell, voice, speech, detach, runInstruction, now, submitted, realtime } = deps;
 
   return (): void => {
-    // 1. Dictation and the instruction bar share one microphone AND, while dictation is
-    //    running, the same window (shown via showInactive() so it never steals focus from
-    //    whatever is being dictated into) — showInput() calling window.focus() mid-dictation
-    //    would defeat the entire point. See dictate.ts for the reverse guard.
-    if (dictationIsBusy(dictation)) {
-      console.log("[main] instruction hotkey ignored - dictation is in progress");
-      return;
-    }
-
-    // 1a. (M32) The bar's OWN voice capture is under way — recording, held at the cap, or
-    //     transcribing. Without this a second press got through every guard below: it detached
-    //     the attached job, and showInput() resolved the first bar's promise with "", so the first
-    //     capture was cut off and whatever had been said so far ran as the instruction; the new
-    //     bar's begin() then did nothing (the session was not idle), so it was deaf. Ignored and
-    //     logged, nothing else: no narration, no detach. A bar open for typing, with the
-    //     microphone idle, keeps its old meaning — a press starts over.
-    //
-    //     (M36 fix) Except the keyboard. A recording bar that lost focus stays on screen and keeps
-    //     listening, and with every press refused the only ways out were Escape or a click: live,
-    //     Notepad's modal dialog took activation back and the hotkey was dead for the 90 s cap and
-    //     after it. So a press now gives an UNFOCUSED capturing bar the keyboard back — the
-    //     capture itself untouched — and is ignored, as before, while the bar already has it.
-    const capturing = voice?.getState() ?? "idle";
-    if (capturing !== "idle") {
-      if (shell.refocusCapture()) {
-        console.log(`[main] instruction hotkey refocused the ${capturing} bar`);
-      } else {
-        console.log(`[main] instruction hotkey ignored - voice is ${capturing}`);
-      }
-      return;
-    }
-
-    // 2. A `dangerous` action is on screen waiting for a yes or no (M14 §8).
-    //
-    //    Without this, the press starts a SECOND concurrent planner run while the first is
-    //    still parked at the confirm gate — and it does real damage on the way: showInput()
-    //    calls window.focus(), taking focus off the dialog, and window.show() re-registers the
-    //    global Escape that confirm() deliberately released so the dialog's own cancel would
-    //    work. Confirmed live: a createEvent invite sat unanswered while a whole second
-    //    instruction ran, was spoken, and was displayed over it.
-    //
-    //    Answering a confirm BY VOICE is deliberately not the fix. That would put speech
-    //    recognition on the one gate that must never be bypassed, and a mishearing there is a
-    //    worse trade than an incomplete conversational loop — it gets its own milestone with a
-    //    real fail-closed design, or it does not happen.
-    if (shell.isConfirmPending()) {
-      console.log("[main] instruction hotkey ignored - a confirmation is waiting");
-      shell.narrate(CONFIRM_WAITING);
-      // Through the same cleaner every other utterance goes through, so this line cannot be
-      // the one that sends an em dash to the engine.
-      speech?.speak(toSpokenLine(CONFIRM_WAITING));
-      return;
-    }
-
-    // 3. A question is open in the bar, waiting for a typed answer (`shell.askUser`).
-    //
-    //    Without this the press opens a COMPETING capture in the same window: showInput() resets
-    //    the bar and the microphone opens, so the question vanishes and whatever is typed next
-    //    is run as a new instruction instead of being the answer.
-    //
-    //    Unlike its two neighbours it does not say "wait" — there is something more useful to
-    //    do. The question stays up when the user clicks away, so it can be on screen without the
-    //    keyboard; reaching for the hotkey then means "back to that", and it gets focus back.
-    //    Nothing else: no barge-in (the question may still be being read out), no marker
-    //    cleared, no target moved. A press that started nothing changes nothing.
-    //
-    //    AFTER the confirm, because a dialog is modal and is the thing to answer first. BEFORE
-    //    the chain, for the reason the confirm is: a chain parked on a question makes both true,
-    //    and telling someone to wait for a chain that is waiting for THEM is the wrong answer.
-    if (shell.isAskPending()) {
-      console.log("[main] instruction hotkey refocused the waiting question");
-      shell.focusAsk();
-      return;
-    }
-
-    // 4. A chain is partway through (M17).
-    //
-    //    DELIBERATELY AFTER THE CONFIRM CHECK, and the ordering is the load-bearing part. Inside
-    //    a chain, a step parked at its confirm gate makes BOTH conditions true at once — and of
-    //    the two messages, only CONFIRM_WAITING points at something the user can act on. Swap
-    //    these two and the app tells someone to wait for a chain that is, in fact, waiting for
-    //    them.
-    //
-    //    Without this guard the press would start a second concurrent planner run over the top
-    //    of a sequence that is still acting inside Chrome — the same failure M14 §8 found, with
-    //    a much wider window to hit, because a chain is on screen for three steps rather than
-    //    one. Blocking it (rather than queueing it) is the conservative reading: the plan the
-    //    user already approved of finishes, and they repeat themselves once.
-    if (chain?.isRunning() === true) {
-      console.log("[main] instruction hotkey ignored - a chain is still running");
-      shell.narrate(CHAIN_RUNNING);
-      speech?.speak(toSpokenLine(CHAIN_RUNNING));
-      return;
-    }
+    if (!passesGuards(deps, "instruction hotkey")) return;
 
     // 4a. (M23) Nothing blocked the press. The job that had the bar — if one is still working —
     //     is detached HERE, before the bar is reset for the new instruction: from this line on
@@ -316,5 +331,35 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
       if (instruction.trim().length > 0) submitted?.set(enteredAt);
       await runInstruction(instruction, input, wasTyped ? {} : { heardMs: now() - enteredAt }, press);
     })();
+  };
+}
+
+// A LINE TYPED INTO THE OPEN ISLAND (M38 F3, live box 3.4). The hotkey opened the island and its
+// one capture has been used; the user types the next instruction and presses Enter. WindowsShell
+// hands that line here (`onIslandSubmit`) instead of dropping it, as it did since M0.
+//
+// The same guards as the hotkey, by the same function. Then the hotkey's own steps, less three
+// that belong only to OPENING the bar:
+//   - no `snapshotPointTarget()`: the island has the keyboard now, so a snapshot would record the
+//     app itself as the window to point into (the M16.11 bug, on a new path). The target taken
+//     when the island opened is kept: it is still the window the user was looking at.
+//   - no `showInput()`: it resets the page. The thread and the new run are shown in place.
+//   - no `voice.begin()`: typing never opens the microphone. Speaking again is a hotkey press.
+export function createOnIslandInstruction(deps: InstructionHotkeyDeps): (text: string) => void {
+  const { shell, speech, detach, runInstruction, now, submitted, realtime } = deps;
+
+  return (text: string): void => {
+    if (text.trim().length === 0) return;
+    if (!passesGuards(deps, "island instruction")) return;
+
+    console.log("[main] island instruction accepted");
+    detach?.("island");
+    speech?.stop();
+    shell.clearPointer();
+    shell.beginScreenCapture();
+    realtime?.begin();
+    const press = realtime?.take() ?? null;
+    if (now !== undefined) submitted?.set(now());
+    void runInstruction(text, "typed", now === undefined ? undefined : {}, press);
   };
 }

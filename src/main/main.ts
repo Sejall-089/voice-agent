@@ -48,7 +48,7 @@ import { SqliteJobStore } from "../core/jobs/JobStore.ts";
 import { isPointInRect, PILL_COLLAPSED } from "../core/jobs/pill.ts";
 import { SqliteSettings } from "../core/settings.ts";
 import { InMemorySpeechStore } from "../core/speechStore.ts";
-import { createOnInstructionHotkey } from "./instructionHotkey.ts";
+import { createOnInstructionHotkey, createOnIslandInstruction } from "./instructionHotkey.ts";
 import { claimSingleInstance } from "./singleInstance.ts";
 import { parseLaunchOptions } from "./launchOptions.ts";
 import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
@@ -898,7 +898,7 @@ app.whenReady().then(() => {
   // One hotkey: open the bar and start listening at the same moment. The handler lives in
   // instructionHotkey.ts rather than here, so its guards are testable without booting electron
   // — which is exactly what the missing M14 §8 guard needed and did not have.
-  const onHotkey = createOnInstructionHotkey({
+  const instructionDeps = {
     shell,
     dictation,
     voice,
@@ -914,8 +914,12 @@ app.whenReady().then(() => {
     submitted,
     // M37b. Each accepted press starts its Realtime session (or nothing, for local voice).
     realtime: realtimeSlot,
-  });
+  };
+  const onHotkey = createOnInstructionHotkey(instructionDeps);
   const hotkey = registerHotkey(shell, onHotkey, config);
+  // M38 F3. A line typed into the open island after its first instruction: the same guards and
+  // the same run, by the same deps (instructionHotkey.ts `createOnIslandInstruction`).
+  shell.onIslandSubmit(createOnIslandInstruction(instructionDeps));
 
   // The dictation hotkey: only registered when dictation can actually work (transcriber +
   // injector both present), mirroring the instruction hotkey's own construction above.

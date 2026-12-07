@@ -75,10 +75,15 @@ export interface JobStore {
   // Those wait for the user (core/jobs/pill.ts): one that happened last week and was never seen
   // is still owed.
   loadUnacknowledged(since: number): JobRecord[];
-  // M38b. Past instructions for the island's history thread, NEWEST FIRST: work only (a question
-  // about the jobs themselves is not a turn), ended only (a live job is still in the bar or the
-  // pill), and created strictly before `before` when it is given — the page after one ending at
-  // that time. Read-only.
+  // M38b. Past instructions for the island's history thread, NEWEST FIRST: work and status
+  // questions alike, ended only (a live job is still in the bar or the pill), and created strictly
+  // before `before` when it is given — the page after one ending at that time. Read-only.
+  //
+  // M38 F4 (live box 3.4, Sejal, 2026-12-07): this listed work only, so "what time is it",
+  // asked many times, never appeared. A status question (`tellTime`, `jobStatus`) is kept out of
+  // the PILL on purpose, as a job nobody needs to track; it is still something the user asked and
+  // was answered, and its action-log row already goes to follow-ups like any other.
+  // `loadUnacknowledged` (the pill) stays work only.
   listHistory(options: { before?: number; limit: number }): HistoryEntry[];
 }
 
@@ -155,7 +160,7 @@ export class InMemoryJobStore implements JobStore {
     return [...this.records.values()]
       .filter(
         (record) =>
-          record.kind === "work" &&
+          (record.kind === "work" || record.kind === "status") &&
           !LIVE.includes(record.state) &&
           (before === undefined || record.createdAt < before),
       )
@@ -289,7 +294,7 @@ export class SqliteJobStore implements JobStore {
     return this.db
       .prepare<[number, number], Row>(
         `SELECT * FROM jobs
-          WHERE kind = 'work' AND state NOT IN ('queued', 'running', 'needs-you')
+          WHERE kind IN ('work', 'status') AND state NOT IN ('queued', 'running', 'needs-you')
             AND created_at < ?
           ORDER BY created_at DESC, id DESC
           LIMIT ?`,

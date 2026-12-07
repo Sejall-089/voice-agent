@@ -861,13 +861,25 @@ the microphone, so it is re-placed and re-sized, never recreated. Since M38 it i
 - **Nothing is resized on hide.** A recon (`scripts/island-recon.cjs`) showed a resize while hidden
   flashing the old answer at the next show (3 of 16); leaving the size alone through the hide and
   letting the next report shrink it gave 0 of 24.
+- **It takes the next typed instruction** (live finding F3). `commandbar:submit` has three routes in
+  `WindowsShell`:
+  1. a waiting question takes it as its answer;
+  2. otherwise the hotkey's capture takes it;
+  3. otherwise, with the bar visible and the line non-empty, `onIslandSubmit` hands it to
+     `createOnIslandInstruction` (`main/instructionHotkey.ts`).
+
+  That handler is refused by the hotkey's own guards (one shared `passesGuards`), then detaches the
+  attached job and runs the line as typed. It takes no new pointing snapshot (the island has the
+  keyboard, so one would record the app itself), does not reset the page, and never opens the
+  microphone. When an answer arrives, the page selects the instruction it answers if the box still
+  holds exactly that, so the next line typed replaces it.
 
 **The thread.** Above the input, `renderer/HistoryThread.tsx` draws past turns from the `jobs`
 table, where every instruction since M23 has a row. Nothing new is stored for it.
 
 ```
 bar opens / new instruction ─► history:page (sender = the bar, `before` finite or absent)
-  main: historyPage() ─► JobStore.listHistory   (work, ended, newest first, 20 a page)
+  main: historyPage() ─► JobStore.listHistory   (work and status questions, ended, newest first, 20 a page)
                       └► followUpTurns(getRecent…, withheldFromFollowUps)   ← the planner's own call
        each item: followUp (a follow-up would be sent with it now), recent (≤ 10 min)
   page: the recent turns, oldest at the top; "Earlier" reveals the rest, then pages by `before`

@@ -2582,3 +2582,72 @@ describe("the caption (M37b)", () => {
     expect(preload).toContain('ipcRenderer.on("commandbar:caption"');
   });
 });
+
+// M38 F3 (live box 3.4, Sejal, 2026-12-07). A submit with nothing waiting for it, the hotkey's one
+// capture already used, used to be dropped here silently, and the island looked broken. It is now
+// handed to main's island handler (instructionHotkey.ts `createOnIslandInstruction`, whose guards
+// tests/islandInstruction.test.ts pins). The routing is decided HERE, so it is tested here: what
+// goes to the handler, and that a capture or a question still gets its own submit and nothing
+// leaks to the handler beside it (the M8 bug's shape: one keystroke, two runs).
+describe("WindowsShell — a line typed into the open island (M38 F3)", () => {
+  function withHandler(): string[] {
+    const seen: string[] = [];
+    shell.onIslandSubmit((text) => seen.push(text));
+    return seen;
+  }
+
+  it("with the hotkey's capture already used, the next submit goes to the island handler", async () => {
+    const seen = withHandler();
+    const capture = shell.showInput();
+    ipcMain.emit("commandbar:submit", {}, "what time is it?");
+    await expect(capture).resolves.toBe("what time is it?");
+    expect(seen).toEqual([]);
+    // The bar is still up, showing the answer; the user types the next line.
+    expect(window.visible).toBe(true);
+    ipcMain.emit("commandbar:submit", {}, "what's the date?");
+    expect(seen).toEqual(["what's the date?"]);
+  });
+
+  it("a submit during a capture resolves the capture and NEVER also reaches the handler", async () => {
+    const seen = withHandler();
+    const capture = shell.showInput();
+    ipcMain.emit("commandbar:submit", {}, "summarize this");
+    await expect(capture).resolves.toBe("summarize this");
+    expect(seen).toEqual([]);
+  });
+
+  it("a submit while a question is waiting is its answer, and NEVER also reaches the handler", async () => {
+    const seen = withHandler();
+    window.show();
+    const asking = shell.askUser("Which channel is the bugs channel?");
+    ipcMain.emit("commandbar:submit", {}, "#bugs");
+    await expect(asking).resolves.toBe("#bugs");
+    expect(seen).toEqual([]);
+  });
+
+  it("an empty or blank line goes nowhere", () => {
+    const seen = withHandler();
+    window.show();
+    ipcMain.emit("commandbar:submit", {}, "");
+    ipcMain.emit("commandbar:submit", {}, "   ");
+    expect(seen).toEqual([]);
+  });
+
+  it("nothing goes to the handler while the bar is hidden", () => {
+    const seen = withHandler();
+    expect(window.visible).toBe(false);
+    ipcMain.emit("commandbar:submit", {}, "what's the date?");
+    expect(seen).toEqual([]);
+    // CONTROL: the same line, the bar visible.
+    window.show();
+    ipcMain.emit("commandbar:submit", {}, "what's the date?");
+    expect(seen).toEqual(["what's the date?"]);
+  });
+
+  it("a non-string submit is an empty line, not a crash", () => {
+    const seen = withHandler();
+    window.show();
+    ipcMain.emit("commandbar:submit", {}, { not: "text" });
+    expect(seen).toEqual([]);
+  });
+});

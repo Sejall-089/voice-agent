@@ -1305,7 +1305,9 @@ when you press the hotkey. Above the input it now shows a thread of your earlier
 answers: the last 10 minutes when it opens, older ones behind "Earlier", and a "follow-ups can use
 this" mark on the turns a follow-up question would be sent with. Settings → Your data has "Clear
 history…", which deletes them (and empties the log) after a confirm, keeping remembered facts and
-settings. 4535 tests green across 196 files run (139 skipped). The live pass is owed:
+settings. A line typed into the open island after an answer runs as the next instruction, and
+time and "what's running" questions appear in the thread too. 4563 tests green across 197 files
+run (139 skipped). The live pass is owed:
 `docs/M38-live-checklist.md`. See `spec.md` §9 (M38).
 
 **M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**

@@ -55,6 +55,10 @@ export function CommandBar(): JSX.Element {
   const readLevel = useCallback(() => recorder.level(), [recorder]);
   // One "I started typing" signal per bar opening, not one per keystroke.
   const typedRef = useRef(false);
+  // M38 F3. The instruction last sent from the box, until its answer arrives: then, if the box
+  // still holds exactly that, it is selected, so the next line typed replaces it. Null when there
+  // is nothing to select (spoken, a question's answer, or the answer has come).
+  const submittedRef = useRef<string | null>(null);
   // Read inside IPC callbacks, which close over the first render's state otherwise.
   const voiceRef = useRef<VoiceState>("idle");
   voiceRef.current = voice;
@@ -74,6 +78,7 @@ export function CommandBar(): JSX.Element {
       setStatus(null);
       setQuestion(null);
       typedRef.current = false;
+      submittedRef.current = null;
       setHistoryKey((key) => key + 1);
       popIn(barRef.current);
       focusInput();
@@ -108,6 +113,14 @@ export function CommandBar(): JSX.Element {
     const offEcho = window.api.onEcho((value) => {
       setStatus(null);
       setEcho(value);
+      // M38 F3: the island takes the next instruction. The one just answered is selected, so
+      // typing replaces it, but ONLY if the box still holds exactly it: anything typed while the
+      // answer was on its way is the user's next line, and a selection would let the next
+      // keystroke wipe it.
+      const sent = submittedRef.current;
+      submittedRef.current = null;
+      const box = inputRef.current;
+      if (sent !== null && box !== null && box.value === sent) box.select();
     });
     const offStatus = window.api.onStatus((value) => setStatus(value));
     const offReset = window.api.onReset(() => {
@@ -245,6 +258,8 @@ export function CommandBar(): JSX.Element {
           setEcho(null);
           setCaption(null);
           setHistoryKey((key) => key + 1);
+          // Typed, not the Enter that ends a recording (an empty box).
+          submittedRef.current = value.length > 0 ? text : null;
         }
       }
     } else if (e.key === "Escape") {

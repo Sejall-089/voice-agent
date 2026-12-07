@@ -8354,15 +8354,42 @@ Post-v0:
       failed), the work area's origin dropped (3), no ceiling (1), any number taken as a height
       (1), the sender check removed (1), the reported height ignored (3).
   - [ ] **M38b — the thread.** Built; the live pass is owed.
-    - **Live findings, 2026-12-07 (Sejal, checklist box 3.4), not fixed:**
+    - **Live findings, 2026-12-07 (Sejal, checklist box 3.4). Both fixed the same day, NOT yet
+      re-watched (checklist R.2, R.3):**
       - **F3.** A second instruction typed into the open island and sent with Enter is dropped,
         and the answer that was showing vanishes. Main takes one instruction per hotkey press: a
         submit is accepted only while `showInput()` has a capture pending, and that much is as old
         as M0. M38b made it worse: the page clears the answer and reloads the thread on every Enter,
         as if a run had started. Which behaviour is right (a chat-like island, or one instruction
-        per press with the answer kept) is Sejal's decision.
+        per press with the answer kept) is Sejal's decision. **She chose the chat-like island.**
+        Fix:
+        - `WindowsShell` routes a submit with no question and no capture pending (the bar visible,
+          the line non-empty) to `onIslandSubmit`;
+        - `createOnIslandInstruction` (main/instructionHotkey.ts) runs the hotkey's guards (now one
+          shared `passesGuards`, so the two paths cannot drift), detaches with the new trigger
+          `"island"`, stops speech, clears the marker, starts the screenshot and the Realtime
+          session, and runs the line as `typed`;
+        - it takes no pointing snapshot (the island has the keyboard: the M16.11 bug on a new
+          path), does not reset the page, and never opens the microphone;
+        - the page selects the answered instruction when its answer arrives, only if the box still
+          holds exactly it.
+
+        Tests: tests/islandInstruction.test.ts (16, one case table run through BOTH handlers),
+        tests/WindowsShell.capture.test.ts (+6), CommandBar.test.tsx (+5). Two renderer tests (a
+        spoken instruction, a question's answer) were written and removed: the box is empty in
+        both, so the unconditional-select mutation passed them. `history-recon` 17 of 17, with
+        the second instruction sent from inside the real page.
       - **F4.** Status questions (`tellTime`, `jobStatus`, `statusOnly`) never reach the thread.
-        They run as `kind = 'status'` jobs, and `listHistory` lists `kind = 'work'` only.
+        They run as `kind = 'status'` jobs, and `listHistory` lists `kind = 'work'` only. Fix:
+        `listHistory` lists `work` and `status` (both stores); the pill's `loadUnacknowledged`
+        stays work only. Their action-log rows were already sent to follow-ups like any turn, so the
+        thread marks them by the same rule (a test pins it); what follow-ups read is unchanged.
+      - Mutations (each caught): the third route removed (2 tests); a capture's submit also sent to
+        the island (2); the shell's empty-line check removed (2); the handler's empty-line check
+        removed (1); the island taking a pointing snapshot (3); the island skipping the chain guard
+        (1); skipping the confirm guard (4); the chain guard moved before the question guard (2, one
+        in each handler's suite); the selection made unconditional (3); `listHistory` back to work
+        only, SQLite (1) and in memory (2).
     - `JobStore.listHistory` (work only, ended only, newest first, paged by `before`), an index
       on `jobs(created_at)`;
     - `followUpTurns` (core/recentTurns.ts), moved out of the planner unchanged, and
@@ -8388,7 +8415,7 @@ Post-v0:
     - **Deviation from the plan:** older turns load from an "Earlier" button only, not by
       scrolling to the top. A load triggered by scrolling moves what you are reading.
     - `scripts/history-recon.cjs` (new, read-only, one window shown inactive, no keys): the built
-      page and real preload against a stand-in main. **13 of 13**: the IPC reaches main, the
+      page and real preload against a stand-in main. **13 of 13** (17 of 17 after F3): the IPC reaches main, the
       recent turns in order, the link, the cues, the state word, a long answer clamped to exactly
       three lines and opened past them by a click, the island's reported height equal to the card
       plus its room, "Earlier" revealing without a read and then paging with the oldest
@@ -8442,7 +8469,8 @@ Post-v0:
       file reported as clean (1), the Settings button calling Delete all (1).
     - Not testable here: main.ts's three lines that hand the real database and log to the handler.
       The live checklist covers them.
-  - `npm test`: 4535 passed, 139 skipped, across 197 files (196 run). Typecheck clean.
+  - `npm test`: 4535 passed, 139 skipped, across 197 files (196 run). Typecheck clean. After the
+    F3/F4 fix: 4563 passed, 139 skipped, across 198 files (197 run).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

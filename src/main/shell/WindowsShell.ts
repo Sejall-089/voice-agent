@@ -73,6 +73,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // Fired when the bar goes away without a submit (Escape, blur, auto-hide) so voice can
   // discard its recording instead of transcribing something the user walked away from.
   private onDismiss: (() => void) | null = null;
+  // M38 F3: a typed instruction sent from the open island with nothing waiting for it (the
+  // capture the hotkey opened was already used). main.ts routes it to `createOnIslandInstruction`.
+  private islandSubmit: ((text: string) => void) | null = null;
   // Whether the global Escape shortcut is currently ours. Scoped to exactly the window's
   // visible lifetime (below) — Escape is not stolen system-wide the rest of the time.
   private escapeRegistered = false;
@@ -178,7 +181,8 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       // ONE submit channel, routed by what is open. The two can never both be: a question is
       // refused while a capture is pending, and the instruction hotkey is blocked by a question.
       if (this.pendingAsk !== null) this.endAsk(typed);
-      else this.resolveInput(typed);
+      else if (this.pendingInput !== null) this.resolveInput(typed);
+      else this.submitFromIsland(typed);
     });
 
     // A click on a link in the result bar (M21). Registered once, like the two above.
@@ -506,6 +510,31 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // main.ts routes this to VoiceSession.abandon().
   onDismissed(handler: () => void): void {
     this.onDismiss = handler;
+  }
+
+  // M38 F3. main.ts routes this to the island's instruction handler (instructionHotkey.ts).
+  onIslandSubmit(handler: (text: string) => void): void {
+    this.islandSubmit = handler;
+  }
+
+  // THE THIRD SUBMIT ROUTE (M38 F3, live box 3.4). The bar took one instruction per hotkey press:
+  // `showInput()` arms one capture and the first Enter uses it, so a second instruction typed into
+  // the open island went nowhere, silently, since M0. The island is a conversation now: a line
+  // typed there with nothing waiting is a new typed instruction, handed to the same guards the
+  // hotkey runs.
+  //
+  // Only a non-empty line, and only into a visible bar: an empty Enter means something only while
+  // dictating or answering (both routed above), and a hidden window has no one typing into it.
+  private submitFromIsland(typed: string): void {
+    if (typed.trim().length === 0) {
+      console.log("[WindowsShell] submit ignored - an empty line with nothing waiting for it");
+      return;
+    }
+    if (!this.window.isVisible()) {
+      console.log("[WindowsShell] submit ignored - the bar is hidden");
+      return;
+    }
+    this.islandSubmit?.(typed);
   }
 
   showResult(text: string): void {

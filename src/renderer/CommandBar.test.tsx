@@ -423,3 +423,64 @@ describe("the history thread (M38b)", () => {
     expect(bridge.historyReads.length).toBe(before + 1);
   });
 });
+
+// M38 F3 (live box 3.4). The island takes the next typed instruction, so the one just answered
+// should not have to be deleted by hand: when its answer arrives it is selected, and the next
+// keystroke replaces it. Never when the box changed after Enter: that text is the user's next line.
+describe("the next instruction in the open island (M38 F3)", () => {
+  const selected = (): string => box().value.slice(box().selectionStart, box().selectionEnd);
+
+  it("when the answer arrives, the instruction it answers is selected whole", () => {
+    enter("what time is it?");
+    press("Enter");
+    expect(selected()).toBe("");
+    bridge.fire("echo", "It's 2:51 PM.");
+    expect(selected()).toBe("what time is it?");
+  });
+
+  it("NOT when the box was changed after Enter: what was typed meanwhile is left alone", () => {
+    enter("what time is it?");
+    press("Enter");
+    enter("what time is it? and the d");
+    act(() => box().setSelectionRange(box().value.length, box().value.length));
+    bridge.fire("echo", "It's 2:51 PM.");
+    expect(selected()).toBe("");
+    expect(box().value).toBe("what time is it? and the d");
+  });
+
+  it("only the FIRST answer selects: a later echo of the same run leaves the caret alone", () => {
+    enter("summarize this");
+    press("Enter");
+    bridge.fire("echo", "Step 1 done.");
+    act(() => box().setSelectionRange(box().value.length, box().value.length));
+    bridge.fire("echo", "Step 2 done.");
+    expect(selected()).toBe("");
+  });
+
+  // No test for a spoken instruction or a question's answer: in both the box is empty when the
+  // answer arrives, so "nothing selected" holds whatever the rule is. Two such tests were written
+  // and removed: the unconditional-select mutation passed them both.
+
+  it("the bar opening again forgets it: an answer arriving after a reopen selects nothing", () => {
+    enter("what time is it?");
+    press("Enter");
+    bridge.fire("show");
+    enter("what time is it?");
+    act(() => box().setSelectionRange(box().value.length, box().value.length));
+    bridge.fire("echo", "It's 2:51 PM.");
+    expect(selected()).toBe("");
+  });
+
+  it("the second instruction is sent, and the first answer leaves the result line", () => {
+    enter("what time is it?");
+    press("Enter");
+    bridge.fire("echo", "It's 2:51 PM.");
+    enter("what's the date?");
+    press("Enter");
+    expect(bridge.sent.filter((line) => line.startsWith("submit:"))).toEqual([
+      'submit:"what time is it?"',
+      'submit:"what\'s the date?"',
+    ]);
+    expect(host.querySelector(".command-echo")).toBeNull();
+  });
+});

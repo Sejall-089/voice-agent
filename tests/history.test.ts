@@ -54,7 +54,10 @@ const stores: [string, () => JobStore][] = [
 ];
 
 describe.each(stores)("listHistory (%s)", (_name, make) => {
-  it("newest first, work only, ended only — a live job and a status question are not turns", () => {
+  // M38 F4 (live box 3.4): re-justified. This asserted that a status question is NOT listed; it
+  // now asserts that it IS, between two work turns, so the old work-only rule fails it, and that a
+  // LIVE status question still is not (the ended-only rule applies to both kinds).
+  it("newest first, work and status questions, ended only — a live job is not a turn yet", () => {
     const store = make();
     store.save(job("a", 1000));
     store.save(job("b", 2000, { state: "failed", result: "Something went wrong: x" }));
@@ -64,7 +67,8 @@ describe.each(stores)("listHistory (%s)", (_name, make) => {
     store.save(job("f", 6000, { state: "queued", result: null }));
     store.save(job("g", 7000, { state: "cancelled", result: null, input: "typed" }));
     store.save(job("h", 8000, { state: "interrupted", result: "interrupted text" }));
-    expect(store.listHistory({ limit: 20 }).map((entry) => entry.id)).toEqual(["h", "g", "b", "a"]);
+    store.save(job("i", 9000, { kind: "status", instruction: "what time is it?", state: "running", result: null }));
+    expect(store.listHistory({ limit: 20 }).map((entry) => entry.id)).toEqual(["h", "g", "c", "b", "a"]);
   });
 
   it("carries what the thread shows, and nothing else", () => {
@@ -130,12 +134,12 @@ const at = (minutesAgo: number): number => NOW - minutesAgo * MIN;
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 // A turn: one job, and the row(s) it wrote to the action log.
-function world(turns: { id: string; minutesAgo: number; state?: JobState; detached?: boolean; rows?: Partial<ActionLogEntry>[] }[]) {
+function world(turns: { id: string; minutesAgo: number; state?: JobState; detached?: boolean; kind?: "work" | "status"; rows?: Partial<ActionLogEntry>[] }[]) {
   const jobs = new InMemoryJobStore();
   const log = new InMemoryActionLog();
   for (const turn of turns) {
     const createdAt = at(turn.minutesAgo);
-    jobs.save(job(turn.id, createdAt, { state: turn.state ?? "done" }));
+    jobs.save(job(turn.id, createdAt, { state: turn.state ?? "done", kind: turn.kind ?? "work" }));
     for (const row of turn.rows ?? [{}]) {
       log.logAction({
         ts: iso(createdAt + 1000),
@@ -156,6 +160,19 @@ const marked = (items: { id: string; followUp: boolean }[]): string[] =>
   items.filter((item) => item.followUp).map((item) => item.id);
 
 describe("historyPage — which turns a follow-up would be sent with", () => {
+  // M38 F4. A status question is in the thread now, and it is marked by the same rule as any
+  // turn: its action-log row is a turn the planner sends, so the mark says so. Nothing about what
+  // a follow-up reads changed; the thread only stopped hiding it.
+  it("a status question is listed and marked like any turn: the planner sends its row too", () => {
+    const { jobs, log } = world([
+      { id: "t1", minutesAgo: 3 },
+      { id: "time", minutesAgo: 1, kind: "status", rows: [{ tool: "tellTime", status: "ok", result: "It's 2:51 PM." }] },
+    ]);
+    const items = historyPage({ jobs, log, now: NOW });
+    expect(items.map((item) => item.id)).toEqual(["time", "t1"]);
+    expect(marked(items)).toEqual(["time", "t1"]);
+  });
+
   it("the previous turn and up to two before it — and NOT a fourth, though it is just as recent", () => {
     const { jobs, log } = world([
       { id: "t1", minutesAgo: 4 },

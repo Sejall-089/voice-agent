@@ -1,17 +1,18 @@
 # M38 — live verification checklist (by hand)
 
-> **RUN, 2026-12-07, by Sejal: 26 of 31 ticked.** Two failures:
+> **RUN, 2026-12-07, by Sejal: 26 of 33 ticked** (31, plus the two re-watches R.2 and R.3 added after the fix). Two failures:
 > - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed
 >   2026-12-07 and re-watched, R.1 ticked);
 > - 3.4 (finding F3: a second instruction typed into the open island is dropped, and since M38b
->   the answer that was showing vanishes with it; not fixed). Finding F4 came from the same box:
->   "what time is it" never appears in the thread.
+>   the answer that was showing vanishes with it). Finding F4 came from the same box: "what time
+>   is it" never appears in the thread. Both fixed 2026-12-07; re-watch R.2 and R.3 owed.
 >
 > Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
 > were wrong too (finding F5: what it showed was the clipboard, not history).
 >
-> Open: 1.7 (result unclear, question asked); 3.2 (link half skipped); 3.4 (failed); 6.2 (failed,
-> superseded by R.1); 6.3 (to run again with the corrected steps).
+> Open: 1.7 (result unclear, question asked); 3.2 (link half skipped); 3.4 (failed, superseded by
+> R.2 and R.3); 6.2 (failed, superseded by R.1); 6.3 (to run again with the corrected steps);
+> R.2, R.3 (re-watches of the 3.4 fixes).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -157,7 +158,7 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
 - [x] **3.6** "Earlier". **Expect:** the button is above the thread when there are turns older than
       10 minutes. Pressing it shows them under "Older — not used for follow-ups"; pressing it again
       (if you have more than 20 turns) loads more, oldest at the top.
-      *(`history-recon`: 13 of 13 with fixture turns. Not watched with real history.)*
+      *(`history-recon`: 13 of 13 with fixture turns, 17 of 17 after F3. Not watched with real history.)*
 - [x] **3.7** A background job's answer. Send something to the background, open the pill, read and
       dismiss it. Press the hotkey. **Expect:** that job's answer is in the thread, so it can still
       be read after the pill has cleared it.
@@ -216,6 +217,16 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       (the 24 old jobs the first version kept). A small N with "Earlier" still there means the fix
       did not reach them. **Watched 2026-12-07, Sejal: "cleared 26 turns, no Earlier now".** 26 is
       the 24 old jobs plus two from her own runs since, so the fixed path reached them.
+- [ ] **R.2** (F3) Restart `npm run dev` after pulling. Press the hotkey, type **"what time is it?"**,
+      Enter, and wait for the answer. **Expect:** the line you typed is now highlighted (selected).
+      Type **"what's the date?"** straight away (it replaces the old line) and press Enter.
+      **Expect:** the time's answer leaves at once, the date's answer arrives, and the time's turn
+      is in the thread above, once. **The log line that proves the fixed path ran:**
+      `[main] island instruction accepted` for the second one, NOT `instruction hotkey accepted`.
+      Also try a third line after that one: it should run too.
+- [ ] **R.3** (F4) Press the hotkey after R.2. **Expect:** "what time is it?" and "what's the
+      date?" are both in the thread, with their answers. (A question about the jobs, "what's
+      running?", now appears there too.)
 
 ---
 
@@ -261,12 +272,19 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   Enter with nothing pending is dropped silently. That much is as old as M0. M38b made it worse:
   the page treats every Enter as a new run, so it clears the answer and asks for the thread again,
   and the answer vanishes while nothing runs. 3.4 assumed a chat-like island, which was never
-  built. **Not fixed**: which behaviour is right is a design decision (Sejal's).
+  built. Sejal chose the chat-like island. **Fixed 2026-12-07:** a line typed into the open island
+  with nothing waiting for it runs as the next typed instruction, refused by exactly the hotkey's
+  guards (one shared function). It takes no new pointing snapshot, so "where is…" still points into
+  the window you were in when the island opened. When an answer arrives, the line it answers is
+  selected, so typing the next one replaces it. Speaking again is still a hotkey press: typing
+  never opens the microphone. Re-watch: R.2.
 - **F4 (3.4): status questions never reach the thread.** "what time is it" and "what's running"
   (`tellTime`, `jobStatus`) are `statusOnly`: the job manager answers them without a work job
   (`kind = 'status'`), and the thread lists `kind = 'work'` only. So they never appear, however
   often they are asked. Deliberate for the pill (a status question is not a job to track), not
-  thought through for the thread. **Not fixed.**
+  thought through for the thread. **Fixed 2026-12-07:** the thread lists status questions too;
+  the pill still does not. Their rows already went to follow-ups like any turn, so the thread marks
+  them by the same rule; nothing about what a follow-up reads changed. Re-watch: R.3.
 - **F5 (6.3): the steps were wrong, not the app.** "make it shorter" after the clear ran `rewrite`
   on the clipboard, which still held 3.3's rewrite of the summary (`rewrite` copies its result
   over the clipboard; `summarize` does not). The log after the clear has that one run and nothing

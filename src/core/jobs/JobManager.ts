@@ -64,7 +64,7 @@ export interface JobView {
 // line main prints for it — so a job found in the pill can be traced to the press, click or
 // submission that put it there. Restoring at startup is not one: it relabels jobs that were live
 // as interrupted, already ended, and detaches nothing.
-export type DetachTrigger = "hotkey" | "dictation" | "outside-click" | "submit" | "escape";
+export type DetachTrigger = "hotkey" | "dictation" | "island" | "outside-click" | "submit" | "escape";
 
 export type JobChange =
   | { type: "state"; job: JobView; previous: JobState | null }

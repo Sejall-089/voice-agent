@@ -66,6 +66,9 @@ app.whenReady().then(async () => {
     return before === undefined ? FIRST : OLDER;
   });
   ipcMain.on("commandbar:height", (_event, height) => heights.push(height));
+  // M38 F3: what the page sends on Enter. The stand-in main runs nothing; it records the line.
+  const submits = [];
+  ipcMain.on("commandbar:submit", (_event, text) => submits.push(text));
 
   const height = Math.floor(work.height * 0.7);
   const win = new BrowserWindow({
@@ -153,6 +156,41 @@ app.whenReady().then(async () => {
   check("a second Earlier asks main for the page before the oldest shown", asked.length === readsAtOpen + 1 && asked.at(-1) === oldestShown, asked);
   check("and draws it at the top", more.instructions[0] === "what's the weather like?", more.instructions[0]);
   if (pngDir) writeFileSync(join(pngDir, "history-earlier.png"), (await win.webContents.capturePage()).toPNG());
+
+  // M38 F3 (live box 3.4): the island takes the next typed instruction. Typed from INSIDE the page
+  // (the value setter and an input event, then a keydown), so no key reaches the OS.
+  const typeAndEnter = (text) =>
+    win.webContents.executeJavaScript(`(() => {
+      const box = document.querySelector(".command-input");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, ${JSON.stringify(text)});
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    })()`);
+  const box = () =>
+    win.webContents.executeJavaScript(`(() => {
+      const box = document.querySelector(".command-input");
+      return {
+        value: box.value,
+        selected: box.value.slice(box.selectionStart, box.selectionEnd),
+        echo: document.querySelector(".command-echo")?.textContent ?? null,
+      };
+    })()`);
+  win.webContents.send("commandbar:show");
+  await sleep(300);
+  await typeAndEnter("what time is it?");
+  await sleep(100);
+  win.webContents.send("commandbar:echo", "It's 2:51 PM.");
+  await sleep(200);
+  const answered = await box();
+  check("the first instruction was sent, and its answer is shown", JSON.stringify(submits) === JSON.stringify(["what time is it?"]) && answered.echo === "It's 2:51 PM.", { submits, echo: answered.echo });
+  check("when the answer came, the instruction it answers was selected", answered.selected === "what time is it?", answered);
+  const readsBefore = asked.length;
+  await typeAndEnter("what's the date?");
+  await sleep(200);
+  const second = await box();
+  check("a second line typed into the open island is SENT (main routes it: tests/WindowsShell.capture.test.ts)", JSON.stringify(submits) === JSON.stringify(["what time is it?", "what's the date?"]), submits);
+  check("the first answer leaves the result line, and the thread is read again", second.echo === null && asked.length === readsBefore + 1, { echo: second.echo, reads: asked.length - readsBefore });
+  if (pngDir) writeFileSync(join(pngDir, "island-second.png"), (await win.webContents.capturePage()).toPNG());
 
   win.destroy();
   const failed = results.filter((ok) => !ok).length;
