@@ -99,4 +99,6 @@ Restart `npm run dev` first. Keep the dev terminal in view: each pointing answer
     both only near the very top or bottom. `islandAnchorFor` then takes the smaller overlap,
     which still covers part of the marker. The gap was named in spec.md §9, and live it is the
     common case once a few turns are in the thread.
-  - Not fixed; needs a plan (the island has to be shorter while the marker is up).
+  - **Left as it is** (Sejal, 2026-12-07: "let it be like this"), a known limit and not queued.
+    The fix offered was to shrink the island to the clear room while the marker is up, with its
+    thread scrolling inside.

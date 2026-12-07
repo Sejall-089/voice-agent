@@ -8690,8 +8690,9 @@ Post-v0:
     tall (its ceiling, 470 of 672 DIP), the top place (8-478) and the bottom place (194-664) share
     the middle of the screen, so a marker there is covered at either place. Live, View was covered
     with the island left at the top (marker area y 312-488), and View's arrow and label were drawn
-    on the island after it moved to the bottom (y 105-281). Not fixed; it needs a plan: the island
-    has to be shorter while the marker is up.
+    on the island after it moved to the bottom (y 105-281). **Left as it is** (Sejal, 2026-12-07:
+    "let it be like this"), a known limit and not queued. The fix offered: shrink the island to the
+    clear room while the marker is up, with the thread scrolling inside.
     - **Seen:** "point to View" in Notepad: the chooser picked View and the marker was drawn there,
       but the island, at the top centre, sat over the View menu, so the box and label were drawn on
       the island and the menu could not be seen. File, left of the island, was clear.

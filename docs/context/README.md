@@ -21,7 +21,7 @@ shows the sentence as written) is built and its re-watch is owed (`docs/caption-
 0 of 4 ticked). M37's finding 1 (Notepad's font points at Settings, not "View") is built and
 re-watched (`docs/notepad-font-live-checklist.md`, 3 of 4 ticked). Its F3 (the island covered
 what was pointed at) is fixed and re-watched; its F4 (a tall island has no clear place) is
-queued.**
+left as a known limit on her say.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
 taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
 to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for
