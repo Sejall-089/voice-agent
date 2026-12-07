@@ -1317,7 +1317,14 @@ run (139 skipped) at its close.
 Japanese, though English is asked for. A recon could not make it happen again (180 short clips,
 all in English), so the fix holds whatever the model does: a line with any non-Latin letter is
 heard again by whisper on this computer, and the bar says so. The console now names which path
-heard each spoken line (never its words). The earlier findings in `spec.md` §9 stay queued.
+heard each spoken line (never its words).
+
+**The caption shows the sentence as written (M37's finding 3), built 7 Dec 2026; its re-watch is
+owed** (`docs/caption-live-checklist.md`). The line under an answer while the voice speaks used to
+show the sentence as rewritten for the voice ("check:, 15/100" for "check: (15/100)", "3 30" for
+"3:30"). Now it shows the answer's own words wherever they match what is being said, and the
+spoken sentence otherwise. The voice says exactly what it said before. 4630 tests green across 199
+files run (139 skipped). The other findings in `spec.md` §9 stay queued.
 
 **M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**
 (`docs/M37-live-checklist.md`).

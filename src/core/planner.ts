@@ -354,7 +354,7 @@ export class Planner {
     });
     if (report) {
       this.shell.showResult(result);
-      await this.say(toSpokenResult(result));
+      await this.say(toSpokenResult(result), result);
     }
     return { status, tool, result };
   }
@@ -782,7 +782,7 @@ export class Planner {
       // it belongs — and a chain's whole premise is that the user can follow along.
       const announced = `${step.label}${narration}`;
       await this.shell.executeAction({ kind: "notify", payload: announced });
-      await this.say(toSpokenNarration(announced));
+      await this.say(toSpokenNarration(announced), announced);
     }
 
     // 6b. Confirm gate — a call that resolved to `dangerous` must pass shell.confirm() first.
@@ -871,7 +871,9 @@ export class Planner {
       // the invariant that a tool whose `speakResult` throws fails the step rather than leaving
       // the screen and the voice disagreeing. Skipping `say` also leaves the SpeechStore alone,
       // so an "and the rest?" after the chain refers to the chain's actual answer.
-      if (step.speak) await this.say(spoken);
+      // M37 finding 3: the caption shows the result as written; a tool's own spoken form has no
+      // written twin, so its captions are the spoken sentences.
+      if (step.speak) await this.say(spoken, tool.speakResult ? undefined : result);
       return { status: "ok", tool: tool.name, result };
     } catch (error) {
       return await this.failOrRefuse(instruction, tool.name, args, error, step.report);
@@ -1005,8 +1007,9 @@ export class Planner {
       const previewShownAt = Date.now();
       const preview = previewPlan(steps, this.registry);
       await this.shell.executeAction({ kind: "notify", payload: note === null ? preview : `${preview}\n${note}` });
-      await this.say(toSpokenNarration(spokenPlan(steps, this.registry)));
-      if (note !== null) await this.say(toSpokenNarration(note));
+      const plan = spokenPlan(steps, this.registry);
+      await this.say(toSpokenNarration(plan), plan);
+      if (note !== null) await this.say(toSpokenNarration(note), note);
 
       // LIVE-TESTING FIX: hold the preview on screen for a minimum read time before step 1 may
       // replace it. Without this, a chain whose steps all finish fast (no real waiting between
@@ -1221,7 +1224,7 @@ export class Planner {
       status: "refused",
     });
     this.shell.showResult(reason);
-    await this.say(toSpokenResult(reason));
+    await this.say(toSpokenResult(reason), reason);
     return { status: "refused", tool: null, result: reason, proposed: { tool: sent } };
   }
 
@@ -1251,7 +1254,7 @@ export class Planner {
       status: "refused",
     });
     this.shell.showResult(reason);
-    await this.say(toSpokenResult(reason));
+    await this.say(toSpokenResult(reason), reason);
     return {
       status: "refused",
       tool: null,
@@ -1273,7 +1276,7 @@ export class Planner {
   ): Promise<PlannerOutcome> {
     const message = stoppedMessage(steps, stoppedAt, reason);
     this.shell.showResult(message);
-    await this.say(toSpokenResult(message));
+    await this.say(toSpokenResult(message), message);
     return {
       status,
       tool,
@@ -1292,12 +1295,17 @@ export class Planner {
   // An answer that holds nothing back no longer CLEARS what an earlier one held (M25): a short
   // "It's 2:51 PM." in the middle of a long summary would throw the summary's remainder away.
   // It is marked instead, so "read the rest" can say whose rest it is.
-  private async say(spoken: SpokenText): Promise<void> {
+  //
+  // `shown` (M37 finding 3) is the WRITTEN text `spoken` was derived from, passed on so the bar can
+  // caption each sentence as written (core/speech.ts captionsFor). Undefined when there is none.
+  private async say(spoken: SpokenText, shown?: string): Promise<void> {
     if (spoken.remainder !== null) this.speech.hold(spoken.remainder);
     else this.speech.passOver();
 
     if (spoken.text.trim().length === 0) return;
-    await this.shell.executeAction({ kind: "speak", payload: spoken.text });
+    await this.shell.executeAction(
+      shown === undefined ? { kind: "speak", payload: spoken.text } : { kind: "speak", payload: spoken.text, shown },
+    );
   }
 
   // Is this a malfunction, or a state of the world the user can change?
@@ -1337,7 +1345,7 @@ export class Planner {
   private async refuse(instruction: string): Promise<PlannerOutcome> {
     this.log.logMiss(instruction);
     this.shell.showResult(REFUSAL);
-    await this.say(toSpokenResult(REFUSAL));
+    await this.say(toSpokenResult(REFUSAL), REFUSAL);
     return { status: "no_tool", tool: null, result: REFUSAL, reply: "fixed refusal" };
   }
 
@@ -1371,7 +1379,7 @@ export class Planner {
       status: "answered",
     });
     this.shell.showResult(shown);
-    await this.say(lead === null ? toSpokenResult(text) : toSpokenWithLead(`${lead} `, text));
+    await this.say(lead === null ? toSpokenResult(text) : toSpokenWithLead(`${lead} `, text), lead === null ? text : `${lead} ${text}`);
     return {
       status: "answered",
       tool: null,
@@ -1407,7 +1415,7 @@ export class Planner {
     });
     const shown = `${reason}\n\nWhat I heard: “${instruction.trim()}”`;
     this.shell.showResult(shown);
-    await this.say(toSpokenResult(reason));
+    await this.say(toSpokenResult(reason), reason);
     return { status: "refused", tool: null, result: shown, proposed: { calls: tools } };
   }
 
@@ -1433,7 +1441,7 @@ export class Planner {
       status: "no_tool",
     });
     this.shell.showResult(shown);
-    await this.say(toSpokenResult(shown));
+    await this.say(toSpokenResult(shown), shown);
     return { status: "no_tool", tool: null, result: shown };
   }
 
@@ -1456,7 +1464,7 @@ export class Planner {
     });
     if (report) {
       this.shell.showResult(message); // verbatim — the tool already phrased it for a human
-      await this.say(toSpokenResult(message));
+      await this.say(toSpokenResult(message), message);
     }
     return { status: "refused", tool, result: message };
   }
@@ -1479,7 +1487,7 @@ export class Planner {
     const shown = `Something went wrong: ${message}`;
     if (report) {
       this.shell.showResult(shown);
-      await this.say(toSpokenResult(shown));
+      await this.say(toSpokenResult(shown), shown);
     }
     // The CHAIN gets the wrapped sentence too, not the bare message: `stoppedMessage` leads with
     // whatever it is handed, and "Something went wrong: ..." is what a person needs to see.

@@ -30,7 +30,8 @@ import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
 // SpeechSession so the dependency runs one way: the session depends on the shell (it plays
 // through it), and the shell only knows this much about the session.
 export interface Speaker {
-  speak(text: string): void;
+  // `shown`: the written text `text` came from, for the caption only (M37 finding 3).
+  speak(text: string, shown?: string): void;
   stop(): void;
   isSpeaking(): boolean;
 }
@@ -1041,7 +1042,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
           // discarded. "The app cannot speak" is a real, supported state — the same one every
           // install is in when PIPER_EXE_PATH is unset — and a planner run must not fail
           // because the machine is silent, exactly as it does not fail with no microphone.
-          this.speech?.speak(action.payload);
+          this.speech?.speak(action.payload, action.shown);
           return { ok: true };
         }
         case "notify": {

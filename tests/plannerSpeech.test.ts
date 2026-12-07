@@ -76,6 +76,52 @@ function run(tool: Tool, confirms: boolean[] = [], speech: SpeechStore = new InM
   return { planner, shell, log, timeline };
 }
 
+// M37 finding 3: each speak action carries the written text it came from, for the caption only.
+describe("what each speak action says it was written from (the caption's source)", () => {
+  function speakActions(shell: MockShell): { payload: string; shown?: string }[] {
+    const seen: { payload: string; shown?: string }[] = [];
+    const action = shell.executeAction.bind(shell);
+    shell.executeAction = async (a) => {
+      if (a.kind === "speak") seen.push(a.shown === undefined ? { payload: a.payload } : { payload: a.payload, shown: a.shown });
+      return action(a);
+    };
+    return seen;
+  }
+
+  it("a result: spoken form as payload, the result as written in `shown`", async () => {
+    const written = "Simple math check: (15/100) × 240 = 36.";
+    const { planner, shell } = run(probe({ handler: () => Promise.resolve(written) }));
+    const seen = speakActions(shell);
+
+    await planner.run("what's 15% of 240?");
+
+    expect(seen).toEqual([{ payload: "Simple math check:, 15/100 × 240 = 36.", shown: written }]);
+  });
+
+  it("a tool with its own spoken form: no `shown`, so the caption is what is said", async () => {
+    const tool = probe({
+      handler: () => Promise.resolve("Mon 7 Dec\n09:00 Standup"),
+      speakResult: () => ({ text: "You have one event today.", remainder: null }),
+    });
+    const { planner, shell } = run(tool);
+    const seen = speakActions(shell);
+
+    await planner.run("what's on today?");
+
+    expect(seen).toEqual([{ payload: "You have one event today." }]);
+  });
+
+  it("a caution tool's narration: the narration as written in `shown`", async () => {
+    const tool = probe({ risk: "caution", narrate: () => "Posting to #design-team…" });
+    const { planner, shell } = run(tool);
+    const seen = speakActions(shell);
+
+    await planner.run("post it");
+
+    expect(seen[0]).toEqual({ payload: "Posting to design-team.", shown: "Posting to #design-team…" });
+  });
+});
+
 describe("the planner says what it shows", () => {
   it("speaks a result once, after showing it", async () => {
     const { planner, shell, timeline } = run(probe());

@@ -843,7 +843,11 @@ flowchart LR
 - **Speech** (both modes): `splitForSpeech` makes one clip per sentence; the next sentence is
   synthesized while one plays; `onSpeaking` sends each sentence to the bar as `commandbar:caption`,
   which the bar leaves out when it would repeat the whole result; the 12 s auto-hide waits for
-  the voice to stop. Piper's voice is loaded at startup (`PiperSynthesizer.warmUp`).
+  the voice to stop. The caption is the sentence **as written** (M37 finding 3): the `speak`
+  action carries the written text it was derived from (`shown`), and `captionsFor` pairs each
+  spoken sentence with the written run that cleans to exactly it; with no exact match (the app's
+  own "Want me to read the rest?", a cut sentence, a tool's own spoken form) the caption is the
+  spoken sentence. `shown` is never spoken. Piper's voice is loaded at startup (`PiperSynthesizer.warmUp`).
 - **The clipboard memory is the runner's, not a planner's** (`core/clipboardMemory.ts`). The app
   builds a planner per job (M23), so M36's "not copied since the previous request" label needs
   one memory shared by every job; through M36 it lived on the planner and was never sent.

@@ -41,7 +41,11 @@ export type LocalAction =
   // accepts it and does nothing — exactly as `notify` did for every milestone before M10 had
   // anything to narrate. The payload is already speakable (core/speech.ts); nothing downstream
   // rewrites it.
-  | { kind: "speak"; payload: string }
+  //
+  // `shown` (M37 finding 3) is the written text the payload was derived from. It is never
+  // spoken: it only lets the bar caption each spoken sentence as written (core/speech.ts
+  // captionsFor). Absent when there is no written twin, and the caption is the spoken sentence.
+  | { kind: "speak"; payload: string; shown?: string }
   // M18. Start an installed application. THE PAYLOAD IS THE NAME THE USER SAID — not a path,
   // not a command, not a protocol URI. The shell owns the catalog (`core/apps.ts` for the
   // names, `appLaunch.ts` for the commands) and resolves the name against it, so the only

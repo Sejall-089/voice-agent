@@ -416,6 +416,70 @@ export function splitForSpeech(text: string): string[] {
   return pieces;
 }
 
+// M37 finding 3: what the bar CAPTIONS while a sentence plays. The spoken sentences come from text
+// already rewritten for the voice, so captioning them showed the rewrite: "Simple math check:,
+// 15/100 × 240 = 36." for the written "Simple math check: (15/100) × 240 = 36.", "3 30 PM" for
+// "3:30 PM", "design-team" for "#design-team". The caption should be the words as written.
+//
+// For each spoken sentence, the written sentence(s) it came from, found by running the written
+// text through the SAME cleaner a sentence at a time and pairing runs that come out equal. An
+// EXACT match or nothing: a spoken sentence with no written run that cleans to it (the app's own
+// "There's more. Want me to read the rest?", a sentence cut in the middle, a tool's own spoken
+// form) is captioned as spoken, which is how every caption looked before. So a caption can only
+// ever be the written words of the sentence being said, or that sentence itself.
+//
+// `shown` is the written text the spoken one was derived from (SpokenText.shown); undefined means
+// there is none, and every caption is the spoken sentence.
+export function captionsFor(parts: readonly string[], shown: string | undefined): string[] {
+  if (shown === undefined) return [...parts];
+  const written = writtenSentences(shown);
+  const keys = written.map((piece) => sentence(speakable(piece)));
+  let from = 0;
+  return parts.map((part) => {
+    const target = comparable(part);
+    for (let start = from; start < written.length; start += 1) {
+      let joined = "";
+      for (let end = start; end < written.length; end += 1) {
+        const key = keys[end]!;
+        if (key.length === 0) continue;
+        joined = joined.length > 0 ? `${joined} ${key}` : key;
+        const candidate = comparable(joined);
+        if (candidate === target) {
+          from = end + 1;
+          return written.slice(start, end + 1).map(forCaption).filter((s) => s.length > 0).join(" ");
+        }
+        if (candidate.length >= target.length) break;
+      }
+    }
+    return part;
+  });
+}
+
+// The written text cut where splitForSpeech cuts the spoken one (line breaks, and after `.`, `?`
+// or `!` before whitespace), without its joining of short pieces: captionsFor joins runs itself.
+function writtenSentences(text: string): string[] {
+  return text
+    .split(/\r?\n|(?<=[.!?])\s+/)
+    .map((piece) => piece.trim())
+    .filter((piece) => piece.length > 0);
+}
+
+// Two cleaned sentences are the same sentence if they differ only in spacing and the stop at
+// the end ("Event A" and "Event A." both come out of a list line).
+function comparable(text: string): string {
+  return text.replace(/\s+/g, " ").trim().replace(/[.,:;!?]+$/, "");
+}
+
+// A written sentence as the caption draws it: plain text, so the markers the result view turns
+// into a list or bold (core/resultFormat.ts) are left out rather than shown as characters.
+function forCaption(text: string): string {
+  return text
+    .replace(/^\s*[•*+\-–—]\s+/, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function isPresent(value: string | null): value is string {
   return value !== null && value.length > 0;
 }

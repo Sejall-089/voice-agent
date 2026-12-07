@@ -13,14 +13,16 @@ truth for scope, stack, and decisions.
   slice of the HeyClicky direction. **M37, realtime voice and captions, closed 2026-12-06**
   (`docs/M37-live-checklist.md`: 11 of 11 ticked): OpenAI Realtime hears and plans in text, Piper
   speaks sentence by sentence, the bar captions it. Of its four findings, 4 became taskbar
-  pointing and 2 was fixed with it; 1 and 3 are queued (spec.md §9 M37 close-out). **Pointing at the taskbar closed 2026-12-07** (`docs/taskbar-live-checklist.md`: 14 of 14
+  pointing and 2 was fixed with it; 1 is queued and 3 is built (spec.md §9 M37 close-out). **Pointing at the taskbar closed 2026-12-07** (`docs/taskbar-live-checklist.md`: 14 of 14
   ticked, with named gaps in spec.md §9): it reverses M16's "foreground window only" line for the
   taskbar alone. **M38 (the top-centre island, the history thread, Clear history) closed 2026-12-07**
   (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). Nothing
   after it is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
-  (spec.md §9 F7), M37's findings 1 and 3, and M34's seven open findings: memory
+  (spec.md §9 F7), M37's finding 1, and M34's seven open findings. **M37's finding 3 (the
+  caption shows the sentence as written) is built and its re-watch is owed**
+  (`docs/caption-live-checklist.md`). M34's seven: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do

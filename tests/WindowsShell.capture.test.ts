@@ -785,7 +785,7 @@ function fakeSpeaker() {
   const calls: string[] = [];
   return {
     calls,
-    speak: (text: string) => calls.push(`speak:${text}`),
+    speak: (text: string, shown?: string) => calls.push(shown === undefined ? `speak:${text}` : `speak:${text} | shown:${shown}`),
     stop: () => calls.push("stop"),
     isSpeaking: () => false,
   };
@@ -802,6 +802,17 @@ describe("WindowsShell — speech output", () => {
 
     expect(result.ok).toBe(true);
     expect(speaker.calls).toEqual(["speak:Done."]);
+  });
+
+  // M37 finding 3: the written text goes to the queue with the spoken one, for the caption.
+  it("hands the written text on with it, untouched", async () => {
+    const shell = new WindowsShell(makeWindow() as never);
+    const speaker = fakeSpeaker();
+    shell.attachSpeech(speaker);
+
+    await shell.executeAction({ kind: "speak", payload: "Posted to design-team.", shown: "Posted to #design-team." });
+
+    expect(speaker.calls).toEqual(["speak:Posted to design-team. | shown:Posted to #design-team."]);
   });
 
   it("accepts a speak action on an install that cannot speak", async () => {

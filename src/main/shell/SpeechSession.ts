@@ -1,4 +1,4 @@
-import { splitForSpeech } from "../../core/speech.ts";
+import { captionsFor, splitForSpeech } from "../../core/speech.ts";
 import { formatSpeechTiming } from "../../core/timing.ts";
 import type { SubmitMark } from "../../core/timing.ts";
 import type { SpeechSynthesizer } from "../../core/types.ts";
@@ -81,6 +81,9 @@ export interface SpeechSessionOptions {
 // One `speak()` call: its sentences, played in order as one unit (M37b).
 interface Utterance {
   parts: string[];
+  // What the bar shows while each part plays: the part as written where it has a written twin
+  // (M37 finding 3), else the part itself. Same length as `parts`.
+  captions: string[];
   at: number;
   playedAt: number;
 }
@@ -147,11 +150,13 @@ export class SpeechSession {
   // M37b: one clip per sentence (core/speech.ts `splitForSpeech`), so the first sentence can be
   // heard while the rest are still being made. The sentences stay one utterance: one entry in the
   // queue, aged and dropped as a whole.
-  speak(text: string): void {
+  //
+  // `shown` is the written text `text` was derived from, for the captions only; never spoken.
+  speak(text: string, shown?: string): void {
     const parts = splitForSpeech(text);
     if (parts.length === 0) return; // the engine exits non-zero on empty input
 
-    this.queue.push({ parts, at: this.now(), playedAt: this.playedSoFar() });
+    this.queue.push({ parts, captions: captionsFor(parts, shown), at: this.now(), playedAt: this.playedSoFar() });
     while (this.queue.length > this.maxQueued) this.queue.shift();
 
     if (this.draining === null) {
@@ -186,7 +191,7 @@ export class SpeechSession {
       // already moved on, which is worse than saying nothing. Time behind a playing clip is
       // not waiting (M24).
       if (this.ageOf(queued) > this.staleAfterMs) continue;
-      await this.say(queued.parts);
+      await this.say(queued.parts, queued.captions);
     }
     this.caption(null);
   }
@@ -194,7 +199,7 @@ export class SpeechSession {
   // One utterance's sentences, in order. Each sentence's synthesis is started as the one before
   // it starts to PLAY (M37b), so the engine works while the person listens: the gap between
   // sentences is whatever synthesis outlasts playback, not all of it.
-  private async say(parts: string[]): Promise<void> {
+  private async say(parts: string[], captions: string[]): Promise<void> {
     const mine = this.generation;
     let timed = false;
     let next: Promise<Synthesis> | null = this.synthesize(parts[0]!);
@@ -231,7 +236,7 @@ export class SpeechSession {
         timed = true;
         this.onTiming?.(formatSpeechTiming(result.ms, this.submitted?.take(this.playingSince) ?? null));
       }
-      this.caption(parts[i]!);
+      this.caption(captions[i] ?? parts[i]!);
       try {
         await this.shell.play(result.wav);
       } catch (error) {

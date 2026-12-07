@@ -48,6 +48,17 @@ async function releaseAll(
 }
 
 describe("SpeechSession — saying things in order", () => {
+  // M37 finding 3: the written text is for the caption only. The strict fake would refuse the
+  // "#" if the written form ever reached the engine.
+  it("the written text is never spoken: the engine gets the spoken form", async () => {
+    const { speech, synth } = session();
+
+    speech.speak("Posted to design-team.", "Posted to #design-team.");
+    await speech.settled();
+
+    expect(synth.spoken).toEqual(["Posted to design-team."]);
+  });
+
   it("says one utterance", async () => {
     const { speech, synth, shell } = session();
 
@@ -527,6 +538,20 @@ describe("SpeechSession — one clip per sentence (M37b)", () => {
       "The third sentence is here.",
       null,
     ]);
+  });
+
+  // M37 finding 3: the caption is the sentence as written; the voice still says the spoken form.
+  it("with the written text: each caption is the written sentence, and the engine gets the spoken one", async () => {
+    const { speech, captions, events, advance } = timedWorld();
+
+    speech.speak(
+      "Your meeting starts at 3 30 PM. Simple math check:, 15/100 × 240 = 36.",
+      "Your meeting starts at 3:30 PM. Simple math check: (15/100) × 240 = 36.",
+    );
+    await advance(2_000);
+
+    expect(captions).toEqual(["Your meeting starts at 3:30 PM.", "Simple math check: (15/100) × 240 = 36.", null]);
+    expect(events.filter((e) => e.includes(" play "))).toHaveLength(2);
   });
 
   it("times the utterance once, on its first sentence", async () => {

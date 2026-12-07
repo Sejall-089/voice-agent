@@ -8085,7 +8085,8 @@ Post-v0:
          ("the Font or Format menu in the Notepad ribbon"). *Fixed 2026-12-06 with taskbar
          finding 1.1: the narration names no target.*
       3. The caption shows the text as prepared for speech ("check:, 15/100" for "check:
-         (15/100)").
+         (15/100)"). *Fixed 2026-12-07: the caption is the sentence as written (see "M37
+         finding 3" below, after F7); re-watch owed.*
       4. The taskbar and tray cannot be pointed at.
     - **What comes next:**
       - taskbar pointing (plan first: it reverses an M16 scope line);
@@ -8590,6 +8591,41 @@ Post-v0:
     `scripts/transcribe-language-recon.ts`), then a plan for approval, then the change to
     `TRANSCRIBE_MODEL` with tests, a mutation pass and a live box. It must be done before
     2027-02-26.
+- [ ] **M37 finding 3 — the caption shows the sentence as written.** Started 2026-12-07 on Sejal's
+      say ("work on other queue task"; plan approved, "Yes, build it"). Built; the re-watch is owed
+      (`docs/caption-live-checklist.md`).
+  - **Seen** (M37 H7's photo): the caption read "Simple math check:, 15/100 × 240 = 36." where the
+    answer said "Simple math check: (15/100) × 240 = 36.".
+  - **Cause:** the caption was the sentence being SPOKEN, cut from text already rewritten for the
+    voice (core/speech.ts `speakable`), and the `speak` action carried nothing else. Brackets were
+    one rewrite of many: "3:30 PM" is spoken "3 30 PM", "#design-team" "design-team", "Wed, 26
+    Aug" "Wednesday 26 August", a URL its host. Fixing the bracket rule alone would have left the
+    rest.
+  - **Fix:**
+    - The `speak` action (OSShell.ts `LocalAction`) gains an optional `shown`: the written text
+      the payload was derived from. The planner's `say(spoken, shown)` passes it for results,
+      narrations, refusals and answers; a tool's own `speakResult` and the confirm's spoken
+      summary pass none. `shown` is never spoken.
+    - `captionsFor(parts, shown)` (core/speech.ts) cuts the written text where `splitForSpeech`
+      cuts, cleans each piece with the same `speakable`, and gives each spoken sentence the
+      written run that cleans to EXACTLY it (spacing and the final stop aside), moving forward
+      through the text. No exact match, and the caption is the spoken sentence, as before: the
+      app's own "There's more. Want me to read the rest?", a sentence cut in the middle, a tool's
+      own spoken form. So a caption is either the written words of the sentence being said, or
+      that sentence. A list bullet and `**` are left out of the caption.
+    - `SpeechSession.speak(text, shown?)` keeps the captions beside the parts; WindowsShell passes
+      `action.shown` on.
+  - **Mutations, each with the Edit tool and reverted:** captions never from the written text (10
+    tests failed), a prefix accepted as a match (1), matching not moving forward (1, after its test
+    was rewritten: the first version used identical text, so reuse and fallback looked the same),
+    the bullet kept (1), `**` kept (1), the planner dropping `shown` (2), a tool's own spoken form
+    given the written result (1), the session captioning the spoken part (1), the shell dropping
+    `shown` (1), the engine given the written text (1: the strict fake refuses the "#").
+  - `scripts/caption-recon.cjs` was NOT re-run: it stands in for SpeechSession with fixed
+    captions, so it cannot exercise this change, and the renderer did not change. The live box is
+    the check on the real path.
+  - Tests: 4630 passed, 139 skipped, across 200 files (199 run), against a scratch node build of
+    SQLite while the dev app ran. Typecheck clean.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
