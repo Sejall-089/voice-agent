@@ -12,8 +12,9 @@ a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed
 all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-12-07 with
 all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). M38
 (the top-centre island, the history thread, Clear history) is built; its live pass is owed
-(`docs/M38-live-checklist.md`, partly run 2026-12-07: 16 of 31 ticked; 6.2 failed, finding F1
-fixed and re-watched (R.1)). M34's seven open findings stay queued behind
+(`docs/M38-live-checklist.md`, run 2026-12-07: 26 of 31 ticked; 6.2 failed, finding F1 fixed and
+re-watched (R.1); 3.4 failed: F3, a second typed instruction is dropped and the shown answer vanishes,
+and F4, status questions never reach the thread, both open). M34's seven open findings stay queued behind
 Phase 1.**
 The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
 taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
@@ -307,8 +308,9 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   Do Not Disturb and the tray shifts; fixed (the window is one DIP shorter) and re-watched (1.1
   ticked again).
 - **M38 (the island, the history thread, Clear history).** Built 2026-12-07, in three commits
-  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 16 ticked of 31 (partly run
-  2026-12-07); 6.2 failed: Clear history kept old background jobs the pill no longer shows (F1,
+  (M38a, b, c); the live pass is owed. `docs/M38-live-checklist.md`: 26 ticked of 31 (run
+  2026-12-07). 3.4 failed (F3: a second typed instruction is dropped and the shown answer vanishes;
+  F4: status questions never reach the thread; both open). 6.2 failed: Clear history kept old background jobs the pill no longer shows (F1,
   fixed the same day by using the pill's own rule; re-watched, R.1 ticked). The command bar is now an island at the top centre, as tall as what it
   shows. Above its input is a thread of past turns read from the `jobs` table, with the turns a
   follow-up would use marked by the planner's own function. Settings → Your data has "Clear

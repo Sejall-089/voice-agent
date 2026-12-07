@@ -8354,6 +8354,15 @@ Post-v0:
       failed), the work area's origin dropped (3), no ceiling (1), any number taken as a height
       (1), the sender check removed (1), the reported height ignored (3).
   - [ ] **M38b — the thread.** Built; the live pass is owed.
+    - **Live findings, 2026-12-07 (Sejal, checklist box 3.4), not fixed:**
+      - **F3.** A second instruction typed into the open island and sent with Enter is dropped,
+        and the answer that was showing vanishes. Main takes one instruction per hotkey press: a
+        submit is accepted only while `showInput()` has a capture pending, and that much is as old
+        as M0. M38b made it worse: the page clears the answer and reloads the thread on every Enter,
+        as if a run had started. Which behaviour is right (a chat-like island, or one instruction
+        per press with the answer kept) is Sejal's decision.
+      - **F4.** Status questions (`tellTime`, `jobStatus`, `statusOnly`) never reach the thread.
+        They run as `kind = 'status'` jobs, and `listHistory` lists `kind = 'work'` only.
     - `JobStore.listHistory` (work only, ended only, newest first, paged by `before`), an index
       on `jobs(created_at)`;
     - `followUpTurns` (core/recentTurns.ts), moved out of the planner unchanged, and
@@ -8402,7 +8411,10 @@ Post-v0:
       rule; 24 weeks-old jobs (15 cancelled before any step, 9 done and seen) survived her clear
       and showed behind "Earlier". Fixed the same day; a test walks each branch of the pill's rule,
       kept or gone; mutations caught: the old rule put back (1 test), the clock ignored (1),
-      nothing kept (5). Re-watched by Sejal 2026-12-07 (R.1): "cleared 26 turns", no "Earlier". Then every action-log row whose job is
+      nothing kept (5). Re-watched by Sejal 2026-12-07 (R.1): "cleared 26 turns", no "Earlier". Box 6.3's steps
+      were wrong (F5): "make it shorter" after the clear shortened the clipboard, which still held
+      3.3's rewrite of the summary. The log held nothing from before the clear. Steps corrected; the
+      box is to be run again. Then every action-log row whose job is
       gone or that has no job. Live jobs and their rows stay; facts and settings are not touched.
       Then VACUUM and `wal_checkpoint(TRUNCATE)`, because a deleted row's text stays in free pages
       and in the -wal file. A failure there is reported (`compacted: false`), not thrown: the rows

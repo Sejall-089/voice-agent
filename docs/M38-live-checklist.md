@@ -1,11 +1,17 @@
 # M38 — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-07, by Sejal: 16 of 31 ticked.** One failure: 6.2 (finding F1, Clear
-> history kept 24 old background jobs the pill no longer shows; fixed 2026-12-07 and re-watched:
-> R.1 ticked). Two
-> expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). Open: 0.3 not
-> run; 1.3, 1.4, 1.5, 1.7, 2.1, 2.2, 2.3, 3.2, 3.3, 3.4, 3.5, 4.1, 6.3 to run again or explain;
-> 6.2 failed.
+> **RUN, 2026-12-07, by Sejal: 26 of 31 ticked.** Two failures:
+> - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed
+>   2026-12-07 and re-watched, R.1 ticked);
+> - 3.4 (finding F3: a second instruction typed into the open island is dropped, and since M38b
+>   the answer that was showing vanishes with it; not fixed). Finding F4 came from the same box:
+>   "what time is it" never appears in the thread.
+>
+> Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
+> were wrong too (finding F5: what it showed was the clipboard, not history).
+>
+> Open: 1.7 (result unclear, question asked); 3.2 (link half skipped); 3.4 (failed); 6.2 (failed,
+> superseded by R.1); 6.3 (to run again with the corrected steps).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -51,9 +57,10 @@ pulling: the main process is built once at startup.
 - [x] **0.2** Ask **"where is the volume?"** **Expect:** the box on the volume icon in the tray, as at
       taskbar pointing's close. The island is never near full-display size, so Do Not Disturb
       should not turn on (finding R.1). **Watched 2026-12-07, Sejal: worked.**
-- [ ] **0.3** Start a screen share (Teams, Meet, or Win+Shift+S). Press the hotkey. **Expect:** the
+- [x] **0.3** Start a screen share (Teams, Meet, or Win+Shift+S). Press the hotkey. **Expect:** the
       island is not in the shared picture or the snip. *(`screen-talk-recon` passed with the island
-      at the top. Not watched.)*
+      at the top.)* **Watched 2026-12-07, Sejal: not in the snip; the island appeared behind the snip
+      overlay and showed once the snip was closed.**
 
 ## 1. The island
 
@@ -63,50 +70,55 @@ pulling: the main process is built once at startup.
       text copied. **Expect:** the island grows **downward** as the answer arrives, its top edge
       staying where it was. A very long answer scrolls inside the card; the card never runs off
       the bottom of the screen.
-- [ ] **1.3** Press Escape, then press the hotkey again. **Expect (corrected 2026-12-07, F2):** the
+- [x] **1.3** Press Escape, then press the hotkey again. **Expect (corrected 2026-12-07, F2):** the
       island opens with the **thread** of recent turns above the input, which is M38b's design,
       and with **no grey result box** below the input. The thing to watch is that the previous
       answer's grey box never appears, not even for a frame (lesson 1.1: a hidden window keeps its
       last picture). *(`island-recon`: 0 flashes in 24 rounds. Sejal, 2026-12-07: "it opens with
-      previous ans on top", which is the thread; whether the grey box flashed was not asked.)*
-- [ ] **1.4** With a short answer showing, click on the desktop or an app **just below the
+      previous ans on top", which is the thread; whether the grey box flashed was not asked.)* **Watched 2026-12-07, Sejal, asked again: "right".**
+- [x] **1.4** With a short answer showing, click on the desktop or an app **just below the
       island's card**. **Expect:** the click lands on what is underneath (a window comes forward, a
       desktop icon is selected); the island hides, as an outside click always hid the bar.
-      *(`island-recon` hit-tested below the card. Not watched: the instruction was unclear.)*
-- [ ] **1.5** Ask something slow ("summarize this" on a long text) and click outside **while it says
+      *(`island-recon` hit-tested below the card.)* **Watched 2026-12-07, Sejal: "right".**
+- [x] **1.5** Ask something slow ("summarize this" on a long text) and click outside **while it says
       thinking…** (before the answer appears). **Expect:** the job goes to the status pill, as
       before M38 (M25). *(Sejal, 2026-12-07, clicked outside while the answer was being SPOKEN:
       the island hid, the voice went on to the end, no pill. That is a different case: the job had
-      already finished, so there is nothing for the pill to hold. The click during "thinking…" was
-      not tried.)*
+      already finished, so there is nothing for the pill to hold.)* **Watched 2026-12-07, Sejal, the click
+      during "thinking…": "right".**
 - [x] **1.6** The settings gear in the island's top-right corner. **Expect:** it opens Settings.
 - [ ] **1.7** Change Windows' display scale or resolution while the app runs (or plug in or
       unplug a monitor, if you can). Press the hotkey. **Expect:** the island is still top-centre on
       the primary display, at the right size. *(One monitor is enough: Windows Settings → System →
-      Display → Scale, e.g. 125% to 150%, with the app running. Not run yet.)*
+      Display → Scale, e.g. 125% to 150%, with the app running.)* **Run 2026-12-07, Sejal: "irrespective
+      of changing the scale, the bar remains intact and in its original size". Not ticked: unclear
+      whether that is right. At a larger scale the island and its text should grow along with the
+      rest of Windows' text (it is sized in scaled units), and still sit top-centre. Asked: did it
+      grow with everything else, or stay the same physical size while the rest grew?**
 
 ## 2. Questions and confirms, with the island at the top
 
-- [ ] **2.1** Ask something that asks you a question (**"post my notes to slack"** with no
+- [x] **2.1** Ask something that asks you a question (**"post my notes to slack"** with no
       channel remembered). **Expect:** the question shows above the input, the input takes your
       answer, and Enter sends it. *(Sejal, 2026-12-07, said "Post my notes to Slack.": the app took
       "Slack" as the channel's name and answered "I couldn't find a Slack channel called #Slack",
       so no question was asked and this box was not exercised. That is the planner's reading of
       the sentence, not the island (M34's queued unknown-channel gap). Try "post my notes to the
-      bugs channel" with no "bugs" fact remembered.)*
-- [ ] **2.2** A send that needs a confirm (**"post this to #bugs"**). **Expect:** the confirm
+      bugs channel" with no "bugs" fact remembered.)* **Watched 2026-12-07, Sejal, again: "worked right".**
+- [x] **2.2** A send that needs a confirm (**"post this to #bugs"**). **Expect:** the confirm
       dialog appears **in front, readable, with both buttons clickable**, not under the island.
       Decline it. **Expect (corrected 2026-12-07, F2):** no line at all: a lone declined send has
       shown nothing since M19 (the bar comes back briefly and hides). Only a declined step inside a
       chain says "You didn't approve that, so I stopped there." Nothing in Slack.
       *(Sejal, 2026-12-07: dialog in front, buttons clickable, declined, no line shown, which
-      matches the corrected expectation. Left open only for: was nothing posted in #social?)*
-- [ ] **2.3** The same send started, then sent to the background (click outside while it plans).
+      matches the corrected expectation.)* **Watched 2026-12-07, Sejal: nothing appeared in Slack.**
+- [x] **2.3** The same send started, then sent to the background (click outside while it plans).
       **Expect:** its confirm opens from the pill, in front and clickable. *(`pill-click-recon` and
       the `ask-recon` cases were NOT run: they send keys and clicks to the desktop.)* How: type
       "post hello to #social", press Enter, and click on your desktop while it still says
       "thinking…". The island hides and the pill (bottom right) turns amber: "needs you". Click the
-      pill; the confirm dialog should open in front of everything. Decline it.
+      pill; the confirm dialog should open in front of everything. Decline it. **Watched 2026-12-07, Sejal:
+      "worked right".**
 
 ## 3. The thread
 
@@ -119,26 +131,29 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       in an answer (from creating an issue) opens in your browser, and clicking it does not open or
       close the answer. *(Sejal, 2026-12-07: open and close worked. The link half was not tried: it
       needs an answer with a GitHub or Linear issue link in it, which only creating an issue makes.
-      Skip it unless you are happy to create a test issue by hand.)*
-- [ ] **3.3** The "follow-ups can use this" mark. **Expect:** it is on your last few turns from the
+      Skip it unless you are happy to create a test issue by hand.)* **Left open: the link half was
+      skipped (2026-12-07). A named gap, not a failure.**
+- [x] **3.3** The "follow-ups can use this" mark. **Expect:** it is on your last few turns from the
       last 10 minutes, and **not** on a turn that ran in the background, or on one older than
       10 minutes. Then ask a follow-up ("and the second one?" after a summary). **Expect:** it uses
       a marked turn. *(The mark is computed by the planner's own function; tests pin that. Whether
       it matches what you expect is yours to say.)* How to follow up: right after "summarize
       this", say or type a question that only makes sense with that answer, such as **"make it
       shorter"** or **"when was it built?"**. The app should answer from the summary (the marked
-      turn), not ask what you mean. *(Sejal, 2026-12-07: the mark was shown; the follow-up was not
-      tried.)*
+      turn), not ask what you mean. *(Sejal, 2026-12-07: the mark was shown.)* **Watched 2026-12-07, Sejal,
+      the follow-up: "worked right".**
 - [ ] **3.4** Type a new instruction while an answer is showing and press Enter. **Expect:** the
       answer that was showing **leaves the result line**, and appears in the thread once that turn
       has ended. It is never shown twice. How: ask "what time is it?" and wait for the grey box
       with the answer. Then type "what's the date?" and press Enter. The grey box with the time
       should vanish at once; when the date's answer arrives, the time's turn is in the thread
-      above, once.
-- [ ] **3.5** A failed or cancelled instruction (press Escape while one runs, or ask for something
+      above, once. **FAILED 2026-12-07 (Sejal): "it answered and then i type on same box 'what's the
+      date' and pressed the enter it shows and heard nothing."** And: "what time is it", asked many
+      times, never appeared in the thread. Findings F3 and F4.
+- [x] **3.5** A failed or cancelled instruction (press Escape while one runs, or ask for something
       with no tool). **Expect:** it is in the thread with a quiet word, *cancelled* or *didn't work*.
-      *(Sejal's 2026-12-07 photo shows "didn't work" under the #Slack failure. Not ticked: she said
-      the step was unclear, so it is hers to confirm. The cancelled case is not shown.)*
+      *(Sejal's 2026-12-07 photo shows "didn't work" under the #Slack failure.)* **Watched 2026-12-07, Sejal:
+      "didn't work" appeared. The cancelled case was not shown; tests cover its word.**
 - [x] **3.6** "Earlier". **Expect:** the button is above the thread when there are turns older than
       10 minutes. Pressing it shows them under "Older — not used for follow-ups"; pressing it again
       (if you have more than 20 turns) loads more, oldest at the top.
@@ -151,10 +166,10 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
 
 ## 4. Speaking, with the thread showing
 
-- [ ] **4.1** Hold the hotkey and speak an instruction while the thread is showing. **Expect:** the
+- [x] **4.1** Hold the hotkey and speak an instruction while the thread is showing. **Expect:** the
       waveform and "listening…" as before; the previous answer leaves the result line; the spoken
-      answer is captioned and shown as before (M37). *(Sejal, 2026-12-07: "kind of right". What
-      was off is not yet known.)*
+      answer is captioned and shown as before (M37). *(Sejal, 2026-12-07, first try: "kind of
+      right".)* **Watched 2026-12-07, Sejal, again: "it's right".**
 
 ## 5. Settings → Your data
 
@@ -177,6 +192,13 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       anything before the clear. How: before clearing, ask "summarize this" on some copied text.
       Clear history. Then ask **"make it shorter"**. It should not shorten the old summary: it
       should say it has nothing to shorten, or work on what is on the clipboard now.
+      **Run 2026-12-07 (Sejal): "it actually shorten the old summary." Not a history leak (finding
+      F5): the log after the clear holds one run, `rewrite` on the clipboard (634 chars). 3.3's
+      "make it shorter" had rewritten the summary and copied the rewrite over the clipboard, so the
+      clipboard still held it. Clear history does not touch the clipboard, rightly.**
+      **Corrected steps:** after the clear, copy something unrelated (select "hello world" in
+      Notepad, Ctrl+C), then ask **"make it shorter"**. Expect it to work on "hello world" or say
+      there is nothing to shorten, never on the summary. Not ticked until run that way.
 - [x] **6.4** Ask **"what's the team channel?"** **Expect:** the fact you remembered before is still
       there.
 - [x] **6.5** Open the data folder (Settings → Open data folder → `logs`). **Expect:** the log
@@ -232,6 +254,23 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   "nothing was sent" line; a lone declined send has shown nothing since M19. Both corrected in
   place. (Whether a declined send SHOULD say something is a separate question; it is not
   changed here.)
+- **F3 (3.4): a second instruction typed into the open island is dropped, and the answer that
+  was showing vanishes.** Seen by Sejal 2026-12-07. Cause, from the code: the bar takes **one
+  instruction per hotkey press**. Main accepts a submit only while a capture is pending
+  (`WindowsShell`: `showInput()` arms it on the hotkey, the first Enter consumes it); a second
+  Enter with nothing pending is dropped silently. That much is as old as M0. M38b made it worse:
+  the page treats every Enter as a new run, so it clears the answer and asks for the thread again,
+  and the answer vanishes while nothing runs. 3.4 assumed a chat-like island, which was never
+  built. **Not fixed**: which behaviour is right is a design decision (Sejal's).
+- **F4 (3.4): status questions never reach the thread.** "what time is it" and "what's running"
+  (`tellTime`, `jobStatus`) are `statusOnly`: the job manager answers them without a work job
+  (`kind = 'status'`), and the thread lists `kind = 'work'` only. So they never appear, however
+  often they are asked. Deliberate for the pill (a status question is not a job to track), not
+  thought through for the thread. **Not fixed.**
+- **F5 (6.3): the steps were wrong, not the app.** "make it shorter" after the clear ran `rewrite`
+  on the clipboard, which still held 3.3's rewrite of the summary (`rewrite` copies its result
+  over the clipboard; `summarize` does not). The log after the clear has that one run and nothing
+  from before. Steps corrected in place; the box stays open until run that way.
 - **Observed, not M38's:** "Post my notes to Slack" took "Slack" as the channel's name (2.1; the
   unknown-channel gap queued from M34). An outside click while the answer is being spoken hides
   the island and the voice goes on (1.5); M38 changed nothing there.
