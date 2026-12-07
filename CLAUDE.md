@@ -16,8 +16,10 @@ truth for scope, stack, and decisions.
   pointing and 2 was fixed with it; 1 is queued and 3 is built (spec.md §9 M37 close-out). **Pointing at the taskbar closed 2026-12-07** (`docs/taskbar-live-checklist.md`: 14 of 14
   ticked, with named gaps in spec.md §9): it reverses M16's "foreground window only" line for the
   taskbar alone. **M38 (the top-centre island, the history thread, Clear history) closed 2026-12-07**
-  (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). Nothing
-  after it is started without a person's say. **F7 (speech heard in another language) is built
+  (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). **M39
+  (the notch) was started 2026-12-08 on Sejal's say**, with the plan approved after a mockup review
+  of every visual. Its design and build order are in `docs/M39-plan.md`; it is built in slices
+  M39a to M39h, recon first. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -35,8 +37,9 @@ truth for scope, stack, and decisions.
 - **Respect the scope guardrails** (spec.md §2, which is the list — this is a summary of it).
   If a task seems to need anything still OUT of scope (auto-clicking or any vision-driven
   clicking, a Mac/Linux shell, an open-ended agent loop where the model sees each result and
-  picks its next move, UI beyond the command bar / result / pointing overlay / status pill
-  (M23), resuming a job after a restart, auth, accounts or cloud sync), stop and ask — don't
+  picks its next move, UI beyond the notch / pointing overlay / jobs notch (the M23 pill's
+  window) / settings window / the app's own confirm dialog (M39), resuming a job after a
+  restart, auth, accounts or cloud sync), stop and ask — don't
   scaffold it "just in case". **A new connector or
   surface is not out of scope, but ask before adding one** (spec.md §2: it is a cost
   question). Voice, DOM-based Gmail/Notion, pointing, fixed chains of up to three tools,

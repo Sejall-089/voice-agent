@@ -264,7 +264,40 @@ planned and approved the same day.** No new window: the command bar becomes the 
 - **Settings → Your data gains "Clear history"**: past instructions and answers, and the log
   file, deleted; remembered facts, settings and keys kept.
 - **Still out**: an always-visible idle island, a buddy that follows the cursor, a separate
-  history window, history search, and placing the island on a second monitor.
+  history window, history search, and placing the island on a second monitor. *(M39 moves history
+  into the Voice Agent window and adds history search: see the next section.)*
+
+**Added after v0 (M39: the notch) — asked for by Sejal 2026-12-08, every visual agreed from
+mockups, plan approved the same day** (`docs/M39-plan.md`). No window is added beyond the confirm
+dialog, which becomes the app's own.
+- **The island becomes a MacBook-style notch**: the same window, which still records and plays
+  every sound. It is drawn as one black shape against the top edge, shows its states inside the
+  shape, and lights each word of an answer as it is spoken. While the island has to sit at the
+  bottom to keep clear of the pointer, it is a plain rounded shape.
+- **The status pill's window becomes the compact notch at the top centre.** It is the same
+  window, still unable to take focus. Its job is wider:
+  - hovering opens the job list;
+  - a row offers Review or Open, and a × that cancels a waiting or running job or dismisses an
+    ended one;
+  - "Clear all" removes ended jobs only, never a waiting one;
+  - the chime's mute moves there as a bell.
+  - "Open" (new) shows a finished job's answer in the notch.
+  - It still never approves anything: Review opens the confirm.
+- **The confirm dialog becomes the app's own window** in place of `dialog.showMessageBox`.
+  - Kept: the gate, one dialog at a time, Cancel as the default, the tool's fixed action label,
+    and the exact text the tool settled before the dialog.
+  - New: it fails closed. Closing it, a crash, or no answer all count as No, and only its own
+    page can answer, once.
+  - It is a new kind of window, asked for.
+- **History moves from the island into the Voice Agent window** (the Settings window, renamed),
+  with search, delete one with a 5 s Undo, copy, and "ask again", which fills the notch and does
+  not run. This reverses M38's "history search" and "a separate history window" exclusions in
+  part: history is a page of the existing window, not a new one.
+- **The pointer flies from the notch**, traces a box around the target, and rests with a name tag.
+  It is drawn when the voice starts the sentence that names the target. The rectangle still
+  comes only from UI Automation; nothing is clicked.
+- **Still out**: an always-visible idle notch, a second monitor, answering a confirm by voice,
+  and everything listed below.
 
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
@@ -346,6 +379,10 @@ planned and approved the same day.** No new window: the command bar becomes the 
   **M35 adds the settings window, asked for** (see "Added after v0 (M35)" above); anything
   beyond those three windows and the bar is still out. **M38 adds no window**: the bar itself
   becomes the top-centre island, with a history thread inside it ("Added after v0 (M38)").
+  **M39 adds one, asked for: the app's own confirm dialog**, in place of the native one. The
+  pill's window becomes the compact notch, and history moves into the settings window ("Added
+  after v0 (M39)"). Anything beyond the bar, the overlay, the jobs notch, the settings window and
+  the confirm dialog is still out.
 - Auth systems, accounts, cloud sync.
 
 If a task seems to require anything in the OUT list, stop and flag it.
@@ -8735,6 +8772,75 @@ Post-v0:
     - **Not covered:** main.ts's wiring has no test (it is in main.ts); the log line is the
       re-watch's proof that the path ran. A second monitor was not tried. A target large enough to
       overlap both places keeps the island where it covers less, so part of it can still be hidden.
+- [ ] **M39 — the notch.** Asked for by Sejal 2026-12-08. Every visual was agreed from mockups, one
+      item at a time, then re-checked in a three-part tour. Plan approved the same day. **The design
+      and the build order are in `docs/M39-plan.md`:** anything added later is folded in there. The
+      scope is in §2, "Added after v0 (M39)".
+      - The island becomes a MacBook-style notch.
+      - The status pill becomes a compact notch at the top centre.
+      - The confirm dialog becomes the app's own window.
+      - The pointer flies from the notch and traces a box around the target, drawn as its sentence
+        is spoken.
+      - Settings becomes the "Voice Agent" window, with History in it.
+
+      Built in slices, each committed before the next: M39a recon, M39b the notch's shape and states,
+      M39c dictation, M39d background jobs, M39e the confirm window and focus style, M39f the pointer,
+      M39g the Voice Agent window, M39h close-out.
+  - [x] **M39a — recon first** (2026-12-08). Five scripts, read-only: no keys or clicks sent, every
+    window shown without focus except Mica's. All run on her PC: a 1280×720 DIP display at 150 %,
+    Windows build 26300. No app code changed. **What changed in the plan is listed in
+    `docs/M39-plan.md`, "What M39a's recon changed".**
+    - **`notch-recon.cjs`** (a light grey backdrop behind; the composed desktop read with BitBlt):
+      - MORPH: the window 588 DIP wide throughout, grown before the shape grows and shrunk after it
+        shrinks. A black or white unpainted area was seen in 0 of 6 grows and 0 of 6 shrinks.
+      - SEAM: none. The shoulders, zoomed 6×, are one clean curve each. The dark line along the
+        pictures' edge is the backdrop window's own Windows 11 border.
+      - HIT: inside the shape is the app's window, as expected. **A transparent pixel beside the
+        shape, inside the window, is also the app's window**: it takes the click. Below the window
+        is not.
+      - TRAY: unchanged with the notch at its tallest (taskbar finding R.1 does not recur).
+    - **`own-confirm-recon.cjs`** (a red 360×240 confirm, centred; nine points read on it):
+      | Arrangement | Points clear |
+      |---|---|
+      | Confirm shown after the island | 9 of 9 |
+      | The pointer overlay shown after the confirm | 0 of 9 |
+      | Confirm at the screen-saver level, shown last | 9 of 9 |
+      | Overlay raised after that confirm | 0 of 9 |
+      | Not owned; the island shown and raised again | 0 of 9 |
+      | Owned by the island; the overlay up | 0 of 9 |
+      | Owned by the island; the island shown and raised again | 9 of 9 |
+      | Owned by the hidden island | 9 of 9 |
+      | Owned; the jobs notch raised after it | 3 of 9 |
+      | Owned; the overlay raised, then the confirm raised again | 9 of 9 |
+
+      Every always-on-top level shares one band on Windows, and the last raised wins. So the
+      confirm is owned by the island, the pointer marker is cleared when it opens, and it is raised
+      again after any jobs-notch or overlay show.
+    - **`mica-recon.cjs`:** Mica works in light and dark, a faint tint behind a transparent page, on
+      a focused window. The native title bar takes the accent colour (blue), so M39g hides it. The
+      pictures were looked at by Claude, not yet by Sejal.
+    - **`flight-recon.cjs`** (a new overlay window per marker, a 900 ms flight, then a 700 ms
+      trace): the previous box was seen in 0 of 6 rounds, and nothing was drawn before release in
+      0 of 6. 586 frames: median 16.7 ms, 95th percentile 17.0 ms, longest 33.4 ms. The box's edge
+      reached the screen 994–1020 ms after release (the trace starts at 900 ms).
+    - **`jobs-notch-recon.cjs`** (both windows transparent, as the app's are; a point inside both):
+      | Order | Desktop seen through |
+      |---|---|
+      | Island shown, then the jobs notch hidden at once | 6 of 6 |
+      | Jobs notch hidden, then the island shown | 6 of 6 |
+      | Island shown, the jobs notch hidden 400 ms later | 0 of 6 (a cross-fade) |
+      | Jobs notch shown, then the island hidden at once | 6 of 6 |
+      | Island hidden, then the jobs notch shown | 6 of 6 |
+      | Jobs notch shown, the island hidden 250 ms later | 0 of 6 |
+
+      A shown transparent window fades in over about 150 ms (from about 60 ms to 210 ms after the
+      show); a hidden one goes at once. The jobs notch shown while the island was up stayed under
+      it. Opaque windows (`--opaque`) gave other numbers, because Windows fades those in and out
+      differently: that was the first run, and it is not what the app does.
+    - **Not measured here:** the seam at 100 % and 125 %, since her display was not re-scaled (to
+      M39h's checklist); the confirm taking focus from the app in front, and Alt+F4 or a taskbar
+      close cancelling, since that needs keys or clicks (to M39e's tests and checklist); hover on a
+      window that cannot take focus, since M23's pill already reports it live.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -1300,6 +1300,20 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
+**M39 (the notch) has started (8 Dec 2026).** The plan is approved and nothing in the app has
+changed yet. The design and build order are in `docs/M39-plan.md`:
+- the island becomes a MacBook-style notch;
+- the status pill becomes a compact notch at the top;
+- the confirm dialog becomes the app's own window;
+- the pointer flies from the notch and traces a box;
+- Settings becomes a "Voice Agent" window with History.
+
+M39a, the recon, is done: five read-only scripts (`scripts/notch-recon.cjs`,
+`own-confirm-recon.cjs`, `jobs-notch-recon.cjs`, `mica-recon.cjs`, `flight-recon.cjs`) measured
+the notch window, the confirm's place in front, the swap between the island and the jobs notch,
+Mica and the pointer's flight on a real desktop. Their results, and the five ways they changed the
+plan, are in `spec.md` §9 M39a and `docs/M39-plan.md`. Still no app code has changed.
+
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is
 now an island at the top centre of the screen, as tall as what it shows: it grows downward with an
