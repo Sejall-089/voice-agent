@@ -8323,7 +8323,13 @@ Post-v0:
       hidden, the window grows (641 DIP) but the re-placement is lost: it keeps its old position
       converted to the new scale, about 53 DIP right of centre. So the island should grow either
       way; what Sejal saw is to be looked at again, and the off-centre placement is a fault found
-      by the recon, not yet seen live.
+      by the recon, not yet seen live. **Off-centre fixed 2026-12-07:** every show of the bar
+      goes through `WindowsShell.showWindow`, which places a hidden bar first
+      (`attachPlacement`, main.ts: `IslandPlacement.reposition`); a visible bar is left alone.
+      Tests in WindowsShell.capture.test.ts (+6, one a source check that the window is shown in
+      exactly one place). Mutations caught: placed after the show (5), placed when visible (1), a
+      show site bypassing the helper (2). Re-watch R.4 (the recon's FIXED-HIDDEN window, then the
+      app) owed. `npm test`: 4570 passed, 139 skipped, 198 files (197 run).
       Possibly older than M38: the bar was the same window, sized in the same DIP.
     - **Recon first** (`scripts/island-recon.cjs`, read-only: a bar-like window at the top
       centre, pixels read from the composed desktop, takes no focus):

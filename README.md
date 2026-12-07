@@ -1306,7 +1306,7 @@ answers: the last 10 minutes when it opens, older ones behind "Earlier", and a "
 this" mark on the turns a follow-up question would be sent with. Settings → Your data has "Clear
 history…", which deletes them (and empties the log) after a confirm, keeping remembered facts and
 settings. A line typed into the open island after an answer runs as the next instruction, and
-time and "what's running" questions appear in the thread too. 4563 tests green across 197 files
+time and "what's running" questions appear in the thread too. 4570 tests green across 197 files
 run (139 skipped). The live pass is owed:
 `docs/M38-live-checklist.md`. See `spec.md` §9 (M38).
 

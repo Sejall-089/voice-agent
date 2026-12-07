@@ -2651,3 +2651,65 @@ describe("WindowsShell — a line typed into the open island (M38 F3)", () => {
     expect(seen).toEqual([]);
   });
 });
+
+// M38 F6. scripts/scale-recon.cjs (Sejal, 2026-12-07): a bar HIDDEN through a change of display
+// scale grew correctly but opened about 53 DIP right of centre, its old position converted to the
+// new scale; main's re-placement on `display-metrics-changed` was lost for it. So a hidden bar is
+// now placed before EVERY show. What is pinned here: each way the shell shows the bar places it
+// first, while it is still hidden; a bar already on screen is not placed again; and no show of the
+// window exists outside the one helper that places it.
+describe("WindowsShell — the island is placed before every show (M38 F6)", () => {
+  // Records whether the window was still hidden at the moment it was placed.
+  function placements(): boolean[] {
+    const seen: boolean[] = [];
+    shell.attachPlacement(() => seen.push(window.visible));
+    return seen;
+  }
+
+  it("showInput places the hidden bar, then shows it", () => {
+    const placed = placements();
+    void shell.showInput();
+    expect(placed).toEqual([false]);
+    expect(window.visible).toBe(true);
+  });
+
+  it("askUser places the hidden bar, then shows it", () => {
+    const placed = placements();
+    void shell.askUser("Which channel?");
+    expect(placed).toEqual([false]);
+    expect(window.visible).toBe(true);
+  });
+
+  it("a result for a hidden bar places it, then shows it (inactive)", () => {
+    const placed = placements();
+    shell.showResult("Done.");
+    expect(placed).toEqual([false]);
+    expect(window.visible).toBe(true);
+  });
+
+  it("narration for a hidden bar places it, then shows it", () => {
+    const placed = placements();
+    shell.narrate("Reading the open email…");
+    expect(placed).toEqual([false]);
+  });
+
+  it("a bar already on screen is NOT placed again (the display event's re-placement holds for it)", () => {
+    void shell.showInput();
+    const placed = placements();
+    void shell.showInput();
+    shell.showResult("Done.");
+    expect(placed).toEqual([]);
+  });
+
+  it("STRUCTURE: the window is shown in exactly one place, the helper that places it first", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("../src/main/shell/WindowsShell.ts", import.meta.url), "utf8");
+    // Comments mention show() and showInactive() in prose; only calls on the window count.
+    expect(source.match(/this\.window\.show\(\)/g)?.length).toBe(1);
+    expect(source.match(/this\.window\.showInactive\(\)/g)?.length).toBe(1);
+    const helper = source.slice(source.indexOf("private showWindow("), source.indexOf("private showWindow(") + 400);
+    expect(helper).toContain("this.placeBeforeShow?.()");
+    expect(helper).toContain("this.window.show()");
+    expect(helper).toContain("this.window.showInactive()");
+  });
+});

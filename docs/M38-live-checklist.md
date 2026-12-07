@@ -1,19 +1,19 @@
 # M38 — live verification checklist (by hand)
 
-> **RUN, 2026-12-07, by Sejal: 29 of 33 ticked** (31, plus the two re-watches R.2 and R.3 added
-> after the F3/F4 fix). Failures:
+> **RUN, 2026-12-07, by Sejal: 29 of 34 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4
+> and R.4 for F6). Failures:
 > - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed and
 >   re-watched, R.1 ticked);
 > - 3.4 (finding F3: a second instruction typed into the open island was dropped and the answer
 >   vanished; F4: status questions never reached the thread; both fixed and re-watched, R.2 and
 >   R.3 ticked);
-> - 1.7 (finding F6: after raising the display scale the island "didn't grow"; cause not yet
->   known, `scripts/scale-recon.cjs` written to measure it; open).
+> - 1.7 (finding F6: after raising the display scale the island "didn't grow". Measured: it should
+>   grow; a bar hidden through the change opened off-centre, fixed, re-watch R.4 owed).
 >
 > Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
 > were wrong too (finding F5), and it passed once corrected.
 >
-> Open: 1.7 (failed, F6); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
+> Open: 1.7 (failed, F6); R.4 (F6's re-watch); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
 > re-watches).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
@@ -234,6 +234,14 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
 - [x] **R.3** (F4) Press the hotkey after R.2. **Expect:** "what time is it?" and "what's the
       date?" are both in the thread, with their answers. (A question about the jobs, "what's
       running?", now appears there too.) **Watched 2026-12-07, Sejal: "worked right".**
+- [ ] **R.4** (F6, and 1.7 again) Two parts.
+      1. **The fix, measured.** Set the scale to 125%. Run `npx electron scripts/scale-recon.cjs`,
+         change the scale to 150%, wait 20 s, Ctrl+C. **Expect:** after the change, FIXED-HIDDEN
+         reads **x 320** when shown (centred), where APP-HIDDEN reads x 373.
+      2. **The app.** Restart `npm run dev` at 125%. Press the hotkey and note how much of the
+         screen's width the card takes (about a third). Press Escape. Change the scale to 150%.
+         Press the hotkey. **Expect:** the card is **centred**, and takes clearly more of the
+         screen's width (a little under half). The page is drawn at the new scale (text larger).
 
 ---
 
@@ -325,7 +333,16 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   So the measurement says the island should GROW either way, which does not explain "didn't grow";
   it found a different fault (off-centre after a scale change, when hidden). Open: what Sejal saw
   needs a second look with a concrete measure (at 125% the 560 px card is about 36% of a
-  1920 px-wide screen, at 150% about 44%), and whether it was centred. **Not fixed; cause not found.** It may
+  1920 px-wide screen, at 150% about 44%), and whether it was centred.
+
+  **Off-centre placement fixed 2026-12-07 (Sejal: "Yes, fix it"):** every show of the bar now goes
+  through one helper (`WindowsShell.showWindow`) that places a hidden bar first
+  (IslandPlacement.reposition), so where it opens cannot be stale. A bar on screen is left alone:
+  its re-placement held. Tests: each show path places the bar while it is still hidden, a visible
+  bar is not placed again, and the window is shown in exactly one place. Mutations caught: placed
+  after the show and also when visible (5 tests), placed when already visible (1), one show site
+  bypassing the helper (2). The recon now has a FIXED-HIDDEN window placed the same way. **Not
+  re-watched: R.4.** The "didn't grow" half of 1.7 is still open. **Not fixed; cause not found.** It may
   predate M38: the old bar was the same window, sized in the same DIP.
 - **F7, observed, not M38's: speech heard in another language.** Sejal's 2026-12-07 photo: a
   spoken "what is this?" became "これは何ですか?" in the thread, and was answered in Japanese.

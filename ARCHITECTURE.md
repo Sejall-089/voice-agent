@@ -858,6 +858,10 @@ the microphone, so it is re-placed and re-sized, never recreated. Since M38 it i
   `renderer/islandHeight.ts`) and sends `commandbar:height`. Main checks the sender and the number,
   and sets the window to that height, clamped to 70% of the work area. Below the card there is no
   window, so a click there reaches the app underneath.
+- **Placed before every show** (live finding F6). Every show of the bar goes through
+  `WindowsShell.showWindow`, which places a hidden bar first (`IslandPlacement.reposition`). A
+  recon showed a bar hidden through a display-scale change keeping its old position converted to
+  the new scale, off-centre, with the re-placement on `display-metrics-changed` lost for it.
 - **Nothing is resized on hide.** A recon (`scripts/island-recon.cjs`) showed a resize while hidden
   flashing the old answer at the next show (3 of 16); leaving the size alone through the hide and
   letting the next report shrink it gave 0 of 24.

@@ -76,6 +76,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // M38 F3: a typed instruction sent from the open island with nothing waiting for it (the
   // capture the hotkey opened was already used). main.ts routes it to `createOnIslandInstruction`.
   private islandSubmit: ((text: string) => void) | null = null;
+  // M38 F6. Puts the island where it belongs (main.ts: IslandPlacement.reposition), called before
+  // every show of a hidden bar. Null in tests that do not attach it.
+  private placeBeforeShow: (() => void) | null = null;
   // Whether the global Escape shortcut is currently ours. Scoped to exactly the window's
   // visible lifetime (below) — Escape is not stolen system-wide the rest of the time.
   private escapeRegistered = false;
@@ -381,7 +384,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.cancelAutoHide();
     // A capture that never resolved must not outlive this one.
     this.resolveInput("");
-    this.window.show();
+    this.showWindow(false);
     this.window.focus();
     this.window.webContents.send("commandbar:show");
     this.barStatus = null; // the renderer clears its status on show
@@ -426,7 +429,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     });
 
     this.cancelAutoHide();
-    this.window.show();
+    this.showWindow(false);
     this.window.focus();
     this.window.webContents.send("commandbar:ask", question);
 
@@ -452,7 +455,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // whatever the user had half-typed as their answer has to survive coming back to it.
   focusAsk(): void {
     if (this.pendingAsk === null) return;
-    if (!this.window.isVisible()) this.window.show();
+    if (!this.window.isVisible()) this.showWindow(false);
     this.window.focus();
     this.window.webContents.send("commandbar:focus");
   }
@@ -560,7 +563,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     if (!this.window.isVisible()) {
       // showInactive, not show: a voice result must not yank focus out of whatever the user
       // is actually working in. A typed run already owns focus, so nothing changes there.
-      this.window.showInactive();
+      this.showWindow(true);
     }
     this.window.webContents.send("commandbar:echo", text);
     this.barStatus = null;
@@ -600,7 +603,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // Not re-shown while a dialog is up — and NOT remembered for afterwards either: the line
     // most often delivered here is the hotkey's own "there's a confirmation waiting", which is
     // stale the instant the dialog is answered.
-    if (!this.window.isVisible() && !this.confirmPending) this.window.showInactive();
+    if (!this.window.isVisible() && !this.confirmPending) this.showWindow(true);
     this.cancelAutoHide();
     this.window.webContents.send("commandbar:status", text);
     this.barStatus = text;
@@ -681,6 +684,25 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // is being handed, not the other way round.
   attachPointer(dismiss: () => void): void {
     this.dismissPointer = dismiss;
+  }
+
+  // M38 F6. main.ts hands in IslandPlacement.reposition.
+  attachPlacement(place: () => void): void {
+    this.placeBeforeShow = place;
+  }
+
+  // EVERY SHOW OF THE BAR GOES THROUGH HERE (M38 F6). A hidden bar is placed first, so where it
+  // opens cannot be stale. Measured (scripts/scale-recon.cjs, Sejal, 2026-12-07): a window hidden
+  // through a change of display scale grew correctly but kept its OLD position converted to the new
+  // scale, about 53 DIP right of centre, and the re-placement main makes on
+  // `display-metrics-changed` was lost for it. A window on screen kept that re-placement, so a
+  // visible bar is left alone here. Placing at show holds by construction, whatever happened while
+  // the bar was hidden; it is the same size the window already has, so nothing is resized while
+  // hidden (the island recon's flash).
+  private showWindow(inactive: boolean): void {
+    if (!this.window.isVisible()) this.placeBeforeShow?.();
+    if (inactive) this.window.showInactive();
+    else this.window.show();
   }
 
   // M25. Same shape as attachPointer: run on an Escape press — and only then, not when a
@@ -834,7 +856,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.voiceState = "recording";
     // showInactive: dictation is about the app you are already in. Stealing focus to show a
     // recording dot would defeat the point of a global hotkey.
-    this.window.showInactive();
+    this.showWindow(true);
 
     const started = this.awaitRenderer<null>("voice:started", (_clip, error) => {
       if (error) throw new Error(error);
@@ -1183,7 +1205,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       if (this.showAfterDetachedDialog) {
         this.showAfterDetachedDialog = false;
         if (!this.window.isVisible()) {
-          this.window.showInactive();
+          this.showWindow(true);
           this.scheduleAutoHide();
         }
       }
@@ -1200,7 +1222,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       // it is given the same auto-hide a voice result gets; a result arriving a moment later
       // simply restarts that timer.
       if (request.barWasVisible && !this.window.isVisible()) {
-        this.window.showInactive();
+        this.showWindow(true);
         this.scheduleAutoHide();
       }
     }

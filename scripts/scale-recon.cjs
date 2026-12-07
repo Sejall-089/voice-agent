@@ -19,6 +19,9 @@
 //   - APP-VISIBLE, APP-HIDDEN: made with the bar's own options, and re-placed on
 //     `display-metrics-changed` exactly as IslandPlacement does (640 DIP wide, top centre of the
 //     primary work area, 8 DIP down, the height it had);
+//   - FIXED-HIDDEN (added with the F6 fix): like APP-HIDDEN, and ALSO placed before every show, as
+//     WindowsShell.showWindow now places the bar. After the scale change it should open centred
+//     (x 320 at 150% on a 1280-wide work area), where APP-HIDDEN opened at x 373;
 //   - the HIDDEN ones are hidden, and shown for one second every 6 s (as the bar is hidden between
 //     presses, and was hidden when the scale changed).
 // No keys, no clicks, nothing read or written outside this script. It changes NO setting: YOU
@@ -56,7 +59,7 @@ function islandRect(height, offset) {
 }
 
 function make(name, offset, kind) {
-  const app = kind === "app";
+  const app = kind === "app" || kind === "fixed";
   const win = new BrowserWindow({
     ...islandRect(90, offset),
     frame: false,
@@ -71,7 +74,7 @@ function make(name, offset, kind) {
   });
   if (app) win.setContentProtection(true);
   void win.loadURL(page(name));
-  return { name, win, offset, app };
+  return { name, win, offset, app, fixed: kind === "fixed" };
 }
 
 app.whenReady().then(async () => {
@@ -80,6 +83,7 @@ app.whenReady().then(async () => {
     make("RAW-HIDDEN", 100, "raw"),
     make("APP-VISIBLE", 200, "app"),
     make("APP-HIDDEN", 300, "app"),
+    make("FIXED-HIDDEN", 400, "fixed"),
   ];
   const visible = (w) => w.name.endsWith("VISIBLE");
   await new Promise((r) => setTimeout(r, 800));
@@ -125,7 +129,11 @@ app.whenReady().then(async () => {
     tick += 1;
     if (tick % 3 === 0) {
       const hidden = windows.filter((w) => !visible(w));
-      for (const w of hidden) w.win.showInactive();
+      for (const w of hidden) {
+        // The fix: placed before the show, with the height it has (WindowsShell.showWindow).
+        if (w.fixed) w.win.setBounds(islandRect(w.win.getBounds().height, w.offset));
+        w.win.showInactive();
+      }
       setTimeout(() => void sample().then(() => hidden.forEach((w) => w.win.hide())), 1000);
     } else {
       void sample();

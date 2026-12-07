@@ -299,6 +299,9 @@ app.whenReady().then(() => {
   keepOutOfCaptures(commandBar);
 
   const shell = new WindowsShell(commandBar);
+  // M38 F6. A hidden bar is placed before each show: a scale change while it was hidden left it
+  // off-centre (scripts/scale-recon.cjs).
+  shell.attachPlacement(() => island.reposition());
   // M35. The settings window. A second launch (the Start-menu entry, while this copy is already
   // running) opens it — through M34 it only said "I'm already running".
   const settingsWindow = new SettingsWindow({ outDir: join(__dirname, "..") });
