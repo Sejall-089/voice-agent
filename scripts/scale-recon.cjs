@@ -112,6 +112,14 @@ app.whenReady().then(async () => {
   screen.on("display-metrics-changed", (_event, display, changed) => {
     const at = Date.now();
     console.log(`EVENT display-metrics-changed: ${changed.join(", ")}, scaleFactor ${display.scaleFactor}`);
+    // Which windows were ON SCREEN when the change landed. A run where the HIDDEN ones were mid-show
+    // measures the visible case for them, and cannot tell FIXED-HIDDEN from APP-HIDDEN (R.4's first
+    // try, 2026-12-07): say so, so the run names its own validity.
+    const onScreen = windows.filter((w) => w.win.isVisible()).map((w) => w.name);
+    console.log(`  on screen at the change: ${onScreen.join(", ")}`);
+    if (onScreen.some((name) => name.endsWith("HIDDEN"))) {
+      console.log("  NOTE: the HIDDEN windows were being shown when the scale changed: this run does not test the hidden case. Run it again.");
+    }
     // What IslandPlacement.reposition does: the same height, placed on the work area as it is now.
     for (const w of windows) {
       if (!w.app) continue;

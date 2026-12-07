@@ -1,6 +1,6 @@
 # M38 — live verification checklist (by hand)
 
-> **RUN, 2026-12-07, by Sejal: 29 of 34 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4
+> **RUN, 2026-12-07, by Sejal: 30 of 34 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4
 > and R.4 for F6). Failures:
 > - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed and
 >   re-watched, R.1 ticked);
@@ -8,12 +8,13 @@
 >   vanished; F4: status questions never reached the thread; both fixed and re-watched, R.2 and
 >   R.3 ticked);
 > - 1.7 (finding F6: after raising the display scale the island "didn't grow". Measured: it should
->   grow; a bar hidden through the change opened off-centre, fixed, re-watch R.4 owed).
+>   grow; a bar hidden through the change opened off-centre, fixed; watched right after the fix,
+>   1.7 ticked; R.4's script part to run again).
 >
 > Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
 > were wrong too (finding F5), and it passed once corrected.
 >
-> Open: 1.7 (failed, F6); R.4 (F6's re-watch); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
+> Open: R.4 (F6's re-watch: the app part watched right, the script part to run again); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
 > re-watches).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
@@ -90,7 +91,7 @@ pulling: the main process is built once at startup.
       already finished, so there is nothing for the pill to hold.)* **Watched 2026-12-07, Sejal, the click
       during "thinking…": "right".**
 - [x] **1.6** The settings gear in the island's top-right corner. **Expect:** it opens Settings.
-- [ ] **1.7** Change Windows' display scale or resolution while the app runs (or plug in or
+- [x] **1.7** Change Windows' display scale or resolution while the app runs (or plug in or
       unplug a monitor, if you can). Press the hotkey. **Expect:** the island is still top-centre on
       the primary display, at the right size. *(One monitor is enough: Windows Settings → System →
       Display → Scale, e.g. 125% to 150%, with the app running.)* **Run 2026-12-07, Sejal: "irrespective
@@ -99,7 +100,10 @@ pulling: the main process is built once at startup.
       rest of Windows' text (it is sized in scaled units), and still sit top-centre. Asked: did it
       grow with everything else, or stay the same physical size while the rest grew?** **Answered
       2026-12-07 (Sejal): "i increased the scale, the bar and contents didn't grew and remains as it
-      is". FAILED as far as it can be told: finding F6.**
+      is". FAILED as far as it can be told: finding F6.** **Watched again 2026-12-07, Sejal, after
+      the F6 fix (R.4 part 2): 125% then 150%, the island centred and larger, "it was right as you
+      mentioned".** What she saw the first time is not explained by any measurement; the recon says
+      the island grows either way.
 
 ## 2. Questions and confirms, with the island at the top
 
@@ -242,6 +246,13 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
          screen's width the card takes (about a third). Press Escape. Change the scale to 150%.
          Press the hotkey. **Expect:** the card is **centred**, and takes clearly more of the
          screen's width (a little under half). The page is drawn at the new scale (text larger).
+      **Part 2 watched 2026-12-07, Sejal: "it was right as you mentioned".** Not ticked: part 1's
+      run did not reach the case the fix is for. The scale changed during the one second the HIDDEN
+      windows are shown (RAW-HIDDEN read `shown: true`, 534 wide, at +68 ms), so APP-HIDDEN was on
+      screen too and came out centred like FIXED-HIDDEN (both x 320): the run cannot tell them
+      apart. Nor can part 2 prove the fix's path: the page's first height report after a show also
+      re-places the island, and no log line says which did it. The script now prints which windows
+      were on screen at the change, and says when a run must be repeated. Part 1 to run again.
 
 ---
 
