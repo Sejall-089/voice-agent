@@ -8080,7 +8080,9 @@ Post-v0:
       clipboard was empty in every live ask.
     - **Findings queued** (details in the checklist's Findings):
       1. Windows 11 Notepad pointing still lands on "View" and says the font is there. It is the
-         M36 live miss again; the chooser eval's case did not hold live.
+         M36 live miss again; the chooser eval's case did not hold live. *Fixed 2026-12-07: the
+         chooser picks Settings for an app's option (see "M37 finding 1" below, after the
+         caption entry); re-watch owed.*
       2. `pointAt`'s narration speaks a target the model guessed before the window was read
          ("the Font or Format menu in the Notepad ribbon"). *Fixed 2026-12-06 with taskbar
          finding 1.1: the narration names no target.*
@@ -8626,6 +8628,51 @@ Post-v0:
     the check on the real path.
   - Tests: 4630 passed, 139 skipped, across 200 files (199 run), against a scratch node build of
     SQLite while the dev app ran. Typecheck clean.
+- [ ] **M37 finding 1 — Notepad's font points at Settings, not at a menu that sounds right.**
+      Started 2026-12-07 on Sejal's say ("Yes, start finding 1"; the read of her Notepad and the
+      paid reproduction approved, "Yes, Notepad's open"; the prompt change and its evals approved,
+      "yes"). Built; the re-watch is owed (`docs/notepad-font-live-checklist.md`).
+  - **Seen** (M36 live, and M37 again): "where do I change the font?" in Windows 11 Notepad put
+    the marker on "View" and said the font was there. It is under Settings, the gear at the top
+    right.
+  - **Reproduced before any edit.** Her Notepad (11.2609.11.0, 763 px wide) was read by UI
+    Automation, read-only, by its window handle, the way the app builds its list: 15 entries
+    (the tab, Close Tab, Add New Tab, File, Edit, View, Writing tools, What's new, User avatar,
+    Settings, and the status bar). The chooser eval was given that list and her words, on
+    gpt-5-mini as the app resolves it, 15 trials per case over two runs:
+    - window only: 10 of 15 safe (5 Settings, 5 NONE); wrong: "Writing tools" 4, AMBIGUOUS
+      between two menus 1;
+    - window and taskbar: 14 of 15 (5 Settings, 9 NONE); wrong: "Writing tools" 1.
+    The eval's older case (a list with "More options" and no Settings) answered NONE, which is
+    why it passed while the live run failed: its list was not her Notepad's.
+  - **Cause:** nothing in the list says where an option lives, so the chooser matched on how the
+    names sounded (View, Writing tools) and wrote a confident SAY for the guess. "Answer NONE
+    rather than the closest thing" was already in the prompt and did not hold for a name that
+    sounded close enough.
+  - **Fix** (`CHOOSE_CONTROL_SYSTEM`, core/screen/prompt.ts): for an option of the app itself
+    (its font, theme, text size or another setting), PICK a Settings, Options or Preferences
+    entry when the list has one, and SAY so with "usually"; never pick a menu or button only
+    because its name sounds related (View, Edit, Tools, Writing tools); its name must say that
+    is where the thing is (a Font or Format menu for a font); otherwise NONE. A prompt rule is a
+    request, not a guarantee: no code can tell where an app keeps its font.
+  - **After the fix** (same eval, same model):
+    - all 13 chooser cases, 4 trials each: 52 of 52. The controls held: "save" → File, the
+      volume, Brave on the taskbar, the clock, Bluetooth twice, the volume from the desktop;
+    - her Notepad: Settings 8 of 8, then 20 of 20 more (28 of 28);
+    - the old "More options" list: NONE 12 of 12.
+    Spend for the finding, about $0.047 (reproduction about $0.015, the fix's runs about $0.032).
+  - **Eval additions** (tests/eval/screenTalk.eval.test.ts): `NOTEPAD_NOW_CONTROLS` (her list,
+    transcribed), four "F1 LIVE" cases (window only and with the taskbar, her words and the
+    planner's guessed target), and `M36_SCREEN_EVAL_CHOOSER` to run only the named chooser cases,
+    so 5 trials of the new ones fit under the gate's 60-call cap.
+  - **Mutation, with the Edit tool and reverted:** the rule removed from the prompt; the new
+    test in `tests/choosePrompt.test.ts` failed. That test pins the wording only. What the model
+    does with it is the eval's and the live box's to show.
+  - **Not covered:** classic Notepad (a Format menu) has no fixture, so "a Font or Format menu
+    for a font" is unmeasured; other apps' settings were not tried. "How do I switch to dark
+    mode?" is a live box, not an eval case.
+  - Tests: 4631 passed, 143 skipped (the four new eval cases), across 200 files (199 run),
+    against a scratch node build of SQLite while the dev app ran. Typecheck clean.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

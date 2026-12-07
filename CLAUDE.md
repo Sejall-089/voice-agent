@@ -20,9 +20,10 @@ truth for scope, stack, and decisions.
   after it is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
-  (spec.md §9 F7), M37's finding 1, and M34's seven open findings. **M37's finding 3 (the
+  (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
   caption shows the sentence as written) is built and its re-watch is owed**
-  (`docs/caption-live-checklist.md`). M34's seven: memory
+  (`docs/caption-live-checklist.md`). **M37's finding 1 (Notepad's font points at Settings, not
+  at "View") is built and its re-watch is owed** (`docs/notepad-font-live-checklist.md`). M34's seven: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do

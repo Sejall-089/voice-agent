@@ -1324,7 +1324,16 @@ owed** (`docs/caption-live-checklist.md`). The line under an answer while the vo
 show the sentence as rewritten for the voice ("check:, 15/100" for "check: (15/100)", "3 30" for
 "3:30"). Now it shows the answer's own words wherever they match what is being said, and the
 spoken sentence otherwise. The voice says exactly what it said before. 4630 tests green across 199
-files run (139 skipped). The other findings in `spec.md` §9 stay queued.
+files run (139 skipped) when it was built.
+
+**Notepad's font points at Settings (M37's finding 1), built 7 Dec 2026; its re-watch is owed**
+(`docs/notepad-font-live-checklist.md`). Asked "where can I change the font?" in Windows 11
+Notepad, the app pointed at "View" and said the font was there; it is under the Settings gear.
+For an option of the app itself (font, theme, text size), the pointing now picks Settings, Options
+or Preferences when the window has one and says that is *usually* where it is, and says "not
+here" rather than pick a menu whose name only sounds related. In the eval, given the controls read
+from her Notepad, Settings came up 28 times in 28, against 10 safe answers in 15 before. 4631 tests
+green across 199 files run (143 skipped). The other findings in `spec.md` §9 stay queued.
 
 **M37 (realtime voice, captions) is closed (6 Dec 2026): a person ticked all 11 live checks**
 (`docs/M37-live-checklist.md`).

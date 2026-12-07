@@ -44,6 +44,15 @@ export const CHOOSE_CONTROL_SYSTEM = [
   "'looking for' description was written before anyone read this window and can name a control",
   "that is not here. If a control in the list is where what they asked for is done, PICK it.",
   "",
+  // M37 finding 1. Asked for the font in Windows 11 Notepad, the chooser picked "View" (live,
+  // M37) and "Writing tools" (eval, 2026-12-07) by how the names sounded, and said the font was
+  // there; it is under Settings. Nothing in the list says where an option lives.
+  "For an option of the app itself (its font, theme, text size or another setting): if the list",
+  "has a Settings, Options or Preferences entry, PICK it, because that is where Windows apps",
+  "usually keep them, and SAY so with 'usually'. Never pick a menu or button only because its",
+  "name sounds related (View, Edit, Tools, Writing tools): its name must say that is where the",
+  "thing is (a Font or Format menu for a font). Otherwise answer NONE.",
+  "",
   "After a PICK line only, you may add ONE more line:",
   "  SAY <one or two short sentences>   - what that control is and what to do with it, e.g.",
   "                                       SAY That is the Attach button - click it, then choose a file.",

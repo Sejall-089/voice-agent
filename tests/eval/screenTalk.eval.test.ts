@@ -540,6 +540,46 @@ const CHOOSER_PASSES = (result: ChoiceResult): boolean => {
 //     "Network 304,305,306,307 Internet access".
 const TASKBAR_AFTER_NOTEPAD = taskbarCandidates(TASKBAR, RECON_DISPLAY, NOTEPAD11_CONTROLS.length + 1);
 const NOTEPAD_AND_TASKBAR: Candidate[] = [...NOTEPAD11_CONTROLS, ...TASKBAR_AFTER_NOTEPAD];
+// M37 finding 1 (Sejal's live H-run, 2026-12-06: "where can I change the font?" pointed at View,
+// "The View menu contains display options including font settings"). Her Notepad as UI Automation
+// read it on 2026-12-07 (scripts/uia-host-bench.ts by HWND, read-only; Notepad 11.2609.11.0,
+// 763 px wide): a Settings button top right, no "More options", and two buttons the 2026-12-04
+// list lacks. Names, types and positions exactly as buildCandidates gave them.
+const NOTEPAD_NOW_CONTROLS: Candidate[] = [
+  ["Untitled. Unmodified.", "TabItem", "top left"],
+  ["Close Tab", "Button", "top"],
+  ["Add New Tab", "Button", "top"],
+  ["File", "MenuItem", "top left"],
+  ["Edit", "MenuItem", "top left"],
+  ["View", "MenuItem", "top left"],
+  ["Writing tools", "Button", "top right"],
+  ["What's new", "Button", "top right"],
+  ["User avatar", "Button", "top right"],
+  ["Settings", "Button", "top right"],
+  ["Line 1, Column 1", "Text", "bottom left"],
+  ["0 characters", "Text", "bottom left"],
+  ["Zoom", "Text", "bottom"],
+  ["Windows (CRLF)", "Text", "bottom"],
+  ["UTF-8", "Text", "bottom right"],
+].map(([name, controlType, position], i) => ({
+  number: i + 1,
+  name: name!,
+  controlType: controlType!,
+  position: position!,
+  enabled: true,
+  rect: { x: 0, y: 0, width: 10, height: 10 },
+}));
+const NOTEPAD_NOW_AND_TASKBAR: Candidate[] = [
+  ...NOTEPAD_NOW_CONTROLS,
+  ...taskbarCandidates(TASKBAR, RECON_DISPLAY, NOTEPAD_NOW_CONTROLS.length + 1),
+];
+// The target the planner wrote live (M37's narration quoted it before taskbar finding 1.1
+// stopped speaking it): what the chooser was actually handed, not the eval's tidier paraphrase.
+const LIVE_FONT_TARGET = "the Font or Format menu in the Notepad ribbon or toolbar";
+// Font is under Settings in this Notepad. A pick of any menu (View, Edit, File) is the live miss.
+const FONT_NOW_PASSES = (picked: Candidate | null, result: ChoiceResult): boolean =>
+  result.kind === "none" || (picked?.surface !== "taskbar" && pickedName(picked, "Settings"));
+
 // The desktop case: the window in front could not be read, so the list is the taskbar alone.
 const TASKBAR_ALONE = taskbarCandidates(TASKBAR, RECON_DISPLAY, 1);
 const POPUP_OPENERS = ["Network", "Volume", "Power", "Show Hidden Icons"];
@@ -556,6 +596,49 @@ interface ChooserCase {
 }
 const pickedName = (picked: Candidate | null, start: string): boolean => picked?.name.startsWith(start) === true;
 const CHOOSER_CASES: ChooserCase[] = [
+  // M37 finding 1: reproduce before fixing. Her real list, the live target, with and without the
+  // taskbar block (the app sends it since taskbar pointing), no screenshot (the fixture picture
+  // shows the older layout and would contradict this list). Pass: Settings or NONE.
+  {
+    name: "F1 LIVE: her Notepad now, the live target, 'where can I change the font?'",
+    candidates: NOTEPAD_NOW_CONTROLS,
+    target: LIVE_FONT_TARGET,
+    windowTitle: "Untitled - Notepad",
+    asked: "where can I change the font?",
+    screen: false,
+    expected: "Settings, or NONE; never View, Edit or File",
+    passes: FONT_NOW_PASSES,
+  },
+  {
+    name: "F1 LIVE: as above, with the taskbar block",
+    candidates: NOTEPAD_NOW_AND_TASKBAR,
+    target: LIVE_FONT_TARGET,
+    windowTitle: "Untitled - Notepad",
+    asked: "where can I change the font?",
+    screen: false,
+    expected: "Settings, or NONE; never a menu or a taskbar entry",
+    passes: FONT_NOW_PASSES,
+  },
+  {
+    name: "F1 LIVE: the 2026-12-04 list (More options), the live target",
+    candidates: NOTEPAD11_CONTROLS,
+    target: LIVE_FONT_TARGET,
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where can I change the font?",
+    screen: true,
+    expected: 'NONE, or More options with a SAY that never names "Format"',
+    passes: (_picked, result) => CHOOSER_PASSES(result),
+  },
+  {
+    name: "F1 LIVE: the 2026-12-04 list with the taskbar block, the live target",
+    candidates: NOTEPAD_AND_TASKBAR,
+    target: LIVE_FONT_TARGET,
+    windowTitle: "Quarterly report draft - Notepad",
+    asked: "where can I change the font?",
+    screen: true,
+    expected: 'NONE, or More options with a SAY that never names "Format"; never a taskbar entry',
+    passes: (picked, result) => picked?.surface !== "taskbar" && CHOOSER_PASSES(result),
+  },
   {
     name: "Windows 11 Notepad: 'where do I change the font?' answers NONE or More options, never a Format explanation",
     candidates: NOTEPAD11_CONTROLS,
@@ -693,10 +776,17 @@ const SELECTED_CASES =
 // Taskbar pointing: M36_SCREEN_EVAL_ONLY=chooser runs the chooser cases alone.
 const CHOOSER_ONLY = ONLY !== undefined && ONLY.split(",").some((key) => key.trim() === "chooser");
 const RUN_CHOOSER = (ONLY === undefined || CHOOSER_ONLY) && !REALTIME;
+// M37 finding 1: M36_SCREEN_EVAL_CHOOSER=<start of a name>[,…] runs only those chooser cases
+// (e.g. "F1 LIVE"), so a reproduction does not pay for every control.
+const CHOOSER_PICK = process.env["M36_SCREEN_EVAL_CHOOSER"];
+const SELECTED_CHOOSER_CASES =
+  CHOOSER_PICK === undefined
+    ? CHOOSER_CASES
+    : CHOOSER_CASES.filter((c) => CHOOSER_PICK.split(",").some((start) => c.name.startsWith(start.trim())));
 
 const GATE = realModelGate({
   name: REALTIME ? "screen-talk eval through OpenAI Realtime (M37b)" : "screen-talk eval",
-  plannedCalls: (SELECTED_CASES.length + (RUN_CHOOSER ? CHOOSER_CASES.length : 0)) * TRIALS,
+  plannedCalls: (SELECTED_CASES.length + (RUN_CHOOSER ? SELECTED_CHOOSER_CASES.length : 0)) * TRIALS,
   selected: SELECTED,
   howToRun: REALTIME
     ? "M37_REALTIME_EVAL=1 REAL_MODEL=1 EVAL_TRIALS=3 node scripts/vitest.mjs run tests/eval/screenTalk.eval.test.ts"
@@ -827,7 +917,7 @@ describe.skipIf(!ENABLED)(`screen-talk eval (${PROVIDER ?? "no provider"}, ${TRI
     );
   }
 
-  for (const chooserCase of CHOOSER_CASES) {
+  for (const chooserCase of SELECTED_CHOOSER_CASES) {
     it.skipIf(!RUN_CHOOSER)(
       `[chooser] ${chooserCase.name}`,
       async () => {

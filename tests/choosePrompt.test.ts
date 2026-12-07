@@ -489,6 +489,17 @@ describe("renderChooseRequest", () => {
     expect(CHOOSE_CONTROL_SYSTEM).toContain("NONE");
     expect(CHOOSE_CONTROL_SYSTEM).toContain("worse in every case");
   });
+
+  // M37 finding 1: the font in Windows 11 Notepad was pointed at "View" (live) and "Writing tools"
+  // (eval) because the names sounded related. What the rule does is measured by the eval
+  // (tests/eval/screenTalk.eval.test.ts, "F1 LIVE": Settings 5 of 30 without it, 28 of 28 with);
+  // this pins that its three parts are still sent.
+  it("an app option goes to Settings when listed, never to a control whose name only sounds related", () => {
+    expect(CHOOSE_CONTROL_SYSTEM).toContain("has a Settings, Options or Preferences entry, PICK it");
+    expect(CHOOSE_CONTROL_SYSTEM).toContain("Never pick a menu or button only because its");
+    expect(CHOOSE_CONTROL_SYSTEM).toMatch(/name sounds related \(View, Edit, Tools, Writing tools\)/);
+    expect(CHOOSE_CONTROL_SYSTEM).toContain("Otherwise answer NONE.");
+  });
 });
 
 // ---------------------------------------------------------------------------
