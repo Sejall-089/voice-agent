@@ -1,7 +1,7 @@
 # M38 — live verification checklist (by hand)
 
-> **RUN, 2026-12-07, by Sejal: 31 of 34 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4
-> and R.4 for F6). Failures:
+> **RUN, 2026-12-07, by Sejal: 31 of 35 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4,
+> R.4 for F6, and R.5 for the grey line that replaced the blue highlight). Failures:
 > - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed and
 >   re-watched, R.1 ticked);
 > - 3.4 (finding F3: a second instruction typed into the open island was dropped and the answer
@@ -14,7 +14,7 @@
 > Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
 > were wrong too (finding F5), and it passed once corrected.
 >
-> Open: 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
+> Open: R.5 (the grey line, not yet watched); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
 > re-watches).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
@@ -234,7 +234,8 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       `[main] island instruction accepted` for the second one, NOT `instruction hotkey accepted`.
       Also try a third line after that one: it should run too. **Watched 2026-12-07, Sejal: "worked right".**
       She asked why the line turns blue after the answer: that is the selection, on purpose, so
-      typing the next instruction replaces it.
+      typing the next instruction replaces it. Then: "this highlight doesn't look good". Changed
+      the same day: no selection; the line turns grey (re-watch R.5).
 - [x] **R.3** (F4) Press the hotkey after R.2. **Expect:** "what time is it?" and "what's the
       date?" are both in the thread, with their answers. (A question about the jobs, "what's
       running?", now appears there too.) **Watched 2026-12-07, Sejal: "worked right".**
@@ -261,6 +262,12 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       RAW-VISIBLE and APP-VISIBLE were on screen. Shown 2 s after it, APP-HIDDEN (no fix) opened
       at **x 373, y 256**, off-centre, and FIXED-HIDDEN (placed before the show, as the bar now is)
       at **x 320, y 408**, where it belongs. With part 2 watched, R.4 is ticked.
+- [ ] **R.5** (the blue highlight, Sejal 2026-12-07: "doesn't look good") Restart `npm run dev`.
+      Ask "what time is it?" by typing, Enter. **Expect:** when the answer arrives, the line you
+      typed turns **grey**, with **no blue highlight**. Type "what's the date?" straight away:
+      **the first letter replaces the grey line** (you never delete it by hand), and the text is
+      normal again. Then, once more: after an answer, **click** into the grey line instead, or
+      press an arrow key. **Expect:** it turns normal and stays, so you can edit it.
 
 ---
 
@@ -309,8 +316,9 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   built. Sejal chose the chat-like island. **Fixed 2026-12-07:** a line typed into the open island
   with nothing waiting for it runs as the next typed instruction, refused by exactly the hotkey's
   guards (one shared function). It takes no new pointing snapshot, so "where is…" still points into
-  the window you were in when the island opened. When an answer arrives, the line it answers is
-  selected, so typing the next one replaces it. Speaking again is still a hotkey press: typing
+  the window you were in when the island opened. When an answer arrives, the line it answers turns
+  grey (it was selected at first; Sejal found the blue highlight ugly), and the first key that
+  types replaces it. Speaking again is still a hotkey press: typing
   never opens the microphone. Re-watch: R.2.
 - **F4 (3.4): status questions never reach the thread.** "what time is it" and "what's running"
   (`tellTime`, `jobStatus`) are `statusOnly`: the job manager answers them without a work job

@@ -172,6 +172,8 @@ app.whenReady().then(async () => {
       return {
         value: box.value,
         selected: box.value.slice(box.selectionStart, box.selectionEnd),
+        grey: box.classList.contains("answered"),
+        colour: getComputedStyle(box).color,
         echo: document.querySelector(".command-echo")?.textContent ?? null,
       };
     })()`);
@@ -183,7 +185,18 @@ app.whenReady().then(async () => {
   await sleep(200);
   const answered = await box();
   check("the first instruction was sent, and its answer is shown", JSON.stringify(submits) === JSON.stringify(["what time is it?"]) && answered.echo === "It's 2:51 PM.", { submits, echo: answered.echo });
-  check("when the answer came, the instruction it answers was selected", answered.selected === "what time is it?", answered);
+  // Sejal, 2026-12-07: a blue selection here "doesn't look good". The answered line is GREY now,
+  // nothing selected, and the first key that types replaces it.
+  check("when the answer came, the instruction it answers is grey, with nothing selected", answered.grey && answered.selected === "", answered);
+  // A REAL key, sent to the page by electron (sendInputEvent: it goes to this window's page, never
+  // to the OS), so the browser's own default action is what replaces the line, as it would be for
+  // a person typing. jsdom cannot run that default; this can.
+  win.webContents.sendInputEvent({ type: "keyDown", keyCode: "w" });
+  win.webContents.sendInputEvent({ type: "char", keyCode: "w" });
+  win.webContents.sendInputEvent({ type: "keyUp", keyCode: "w" });
+  await sleep(200);
+  const typed = await box();
+  check("a real key typed over it REPLACES the whole line, and it is ordinary text again", typed.value === "w" && !typed.grey, typed);
   const readsBefore = asked.length;
   await typeAndEnter("what's the date?");
   await sleep(200);

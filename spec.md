@@ -8394,8 +8394,13 @@ Post-v0:
           session, and runs the line as `typed`;
         - it takes no pointing snapshot (the island has the keyboard: the M16.11 bug on a new
           path), does not reset the page, and never opens the microphone;
-        - the page selects the answered instruction when its answer arrives, only if the box still
-          holds exactly it.
+        - the page greys the answered instruction when its answer arrives, only if the box still
+          holds exactly it; the first key that types, pastes or deletes replaces it, a click or a
+          caret key keeps it for editing. (First built as a selection; Sejal, 2026-12-07: the blue
+          highlight "doesn't look good". The grey line's mutations, each caught: the selection put
+          back (5 tests), grey whatever the box holds (3), every key replacing (2), a click not
+          keeping it (1), a lone modifier ending it (1). `history-recon` 18 of 18: a real key sent
+          to the real page replaces the line. `npm test`: 4579 passed, 139 skipped. Re-watch R.5.)
 
         Tests: tests/islandInstruction.test.ts (16, one case table run through BOTH handlers),
         tests/WindowsShell.capture.test.ts (+6), CommandBar.test.tsx (+5). Two renderer tests (a

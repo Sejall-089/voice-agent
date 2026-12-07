@@ -428,47 +428,105 @@ describe("the history thread (M38b)", () => {
 // should not have to be deleted by hand: when its answer arrives it is selected, and the next
 // keystroke replaces it. Never when the box changed after Enter: that text is the user's next line.
 describe("the next instruction in the open island (M38 F3)", () => {
+  // Sejal, 2026-12-07: the first version SELECTED the answered line, and the blue selection "doesn't
+  // look good". Now it is drawn grey with nothing selected, and the first key that types replaces
+  // it. jsdom runs no key's default action, so what is pinned here is the decision: the class, that
+  // nothing is selected while it waits, and that a typing key selects it all at that keystroke (so
+  // the browser's own default replaces it). scripts/history-recon.cjs presses a real key in the
+  // real page and reads the box back.
   const selected = (): string => box().value.slice(box().selectionStart, box().selectionEnd);
-
-  it("when the answer arrives, the instruction it answers is selected whole", () => {
+  const grey = (): boolean => box().classList.contains("answered");
+  function answeredLine(): void {
     enter("what time is it?");
     press("Enter");
-    expect(selected()).toBe("");
+    act(() => box().setSelectionRange(box().value.length, box().value.length));
     bridge.fire("echo", "It's 2:51 PM.");
-    expect(selected()).toBe("what time is it?");
+  }
+
+  it("when the answer arrives, the instruction it answers turns grey, and NOTHING is selected", () => {
+    enter("what time is it?");
+    press("Enter");
+    expect(grey()).toBe(false);
+    act(() => box().setSelectionRange(box().value.length, box().value.length));
+    bridge.fire("echo", "It's 2:51 PM.");
+    expect(grey()).toBe(true);
+    expect(selected()).toBe("");
+    expect(box().value).toBe("what time is it?");
   });
 
-  it("NOT when the box was changed after Enter: what was typed meanwhile is left alone", () => {
+  it.each([
+    ["a letter", "w", {}],
+    ["Backspace", "Backspace", {}],
+    ["Delete", "Delete", {}],
+    ["a paste", "v", { ctrlKey: true }],
+  ])("%s selects it all at that keystroke (the key's default replaces it), and it is no longer grey", (_name, key, init) => {
+    answeredLine();
+    press(key, init);
+    expect(selected()).toBe("what time is it?");
+    expect(grey()).toBe(false);
+  });
+
+  it.each([
+    ["an arrow key", "ArrowLeft", {}],
+    ["Home", "Home", {}],
+    ["Ctrl+A", "a", { ctrlKey: true }],
+  ])("%s means editing it: nothing is selected for replacing, and it turns ordinary text", (_name, key, init) => {
+    answeredLine();
+    press(key, init);
+    expect(selected()).toBe("");
+    expect(grey()).toBe(false);
+    expect(box().value).toBe("what time is it?");
+  });
+
+  it("a modifier pressed alone (Shift) changes nothing: still grey, still waiting", () => {
+    answeredLine();
+    press("Shift", { shiftKey: true });
+    expect(grey()).toBe(true);
+    expect(selected()).toBe("");
+  });
+
+  it("a click into the box means editing it: it turns ordinary text and is kept", () => {
+    answeredLine();
+    act(() => {
+      box().dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(grey()).toBe(false);
+    expect(box().value).toBe("what time is it?");
+  });
+
+  it("NOT when the box was changed after Enter: what was typed meanwhile is left alone, not grey", () => {
     enter("what time is it?");
     press("Enter");
     enter("what time is it? and the d");
-    act(() => box().setSelectionRange(box().value.length, box().value.length));
     bridge.fire("echo", "It's 2:51 PM.");
+    expect(grey()).toBe(false);
+    press("x");
     expect(selected()).toBe("");
-    expect(box().value).toBe("what time is it? and the d");
   });
 
-  it("only the FIRST answer selects: a later echo of the same run leaves the caret alone", () => {
+  it("only the FIRST answer marks it: once edited, a later echo of the same run leaves it alone", () => {
     enter("summarize this");
     press("Enter");
     bridge.fire("echo", "Step 1 done.");
-    act(() => box().setSelectionRange(box().value.length, box().value.length));
+    press("ArrowLeft");
     bridge.fire("echo", "Step 2 done.");
-    expect(selected()).toBe("");
+    expect(grey()).toBe(false);
   });
 
   // No test for a spoken instruction or a question's answer: in both the box is empty when the
-  // answer arrives, so "nothing selected" holds whatever the rule is. Two such tests were written
-  // and removed: the unconditional-select mutation passed them both.
+  // answer arrives, so "nothing marked" holds whatever the rule is (the select-version's two such
+  // tests passed the unconditional-select mutation, and were removed).
 
-  it("the bar opening again forgets it: an answer arriving after a reopen selects nothing", () => {
-    enter("what time is it?");
-    press("Enter");
+  it("the bar opening again forgets it, and a question clears it", () => {
+    answeredLine();
     bridge.fire("show");
+    expect(grey()).toBe(false);
     enter("what time is it?");
-    act(() => box().setSelectionRange(box().value.length, box().value.length));
     bridge.fire("echo", "It's 2:51 PM.");
-    expect(selected()).toBe("");
+    expect(grey()).toBe(false);
+    answeredLine();
+    bridge.fire("ask", "Which channel?");
+    expect(grey()).toBe(false);
   });
 
   it("the second instruction is sent, and the first answer leaves the result line", () => {

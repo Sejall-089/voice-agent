@@ -12,6 +12,17 @@ import { Dots, GearIcon, StopIcon } from "./icons.tsx";
 
 type VoiceState = "idle" | "recording" | "stopped" | "transcribing";
 
+// M38 F3. Keys that only modify another key: pressing one alone leaves the answered line as it is.
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "AltGraph"]);
+
+// Does this key put text in or take text out, so that it should replace the answered line? A
+// printable character, a paste, Backspace, Delete, or an IME composition ("Process").
+export function replacesAnsweredLine(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): boolean {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) return e.key.toLowerCase() === "v";
+  if (e.key === "Backspace" || e.key === "Delete" || e.key === "Process") return true;
+  return e.key.length === 1;
+}
+
 export function CommandBar(): JSX.Element {
   const [text, setText] = useState("");
   const [echo, setEcho] = useState<string | null>(null);
@@ -56,9 +67,15 @@ export function CommandBar(): JSX.Element {
   // One "I started typing" signal per bar opening, not one per keystroke.
   const typedRef = useRef(false);
   // M38 F3. The instruction last sent from the box, until its answer arrives: then, if the box
-  // still holds exactly that, it is selected, so the next line typed replaces it. Null when there
-  // is nothing to select (spoken, a question's answer, or the answer has come).
+  // still holds exactly that, it is marked `answered`. Null when there is nothing to mark (spoken,
+  // a question's answer, or the answer has come).
   const submittedRef = useRef<string | null>(null);
+  // M38 F3, as Sejal asked (2026-12-07: the blue selection "doesn't look good"). The box holds the
+  // instruction just answered: it is drawn grey, with NO selection, and the first key that types
+  // or deletes replaces all of it (selected at that keystroke, inside the same key event, so the
+  // selection is never drawn). A click or a caret key means the user wants to EDIT it: it turns
+  // ordinary text again, and is kept.
+  const [answered, setAnswered] = useState(false);
   // Read inside IPC callbacks, which close over the first render's state otherwise.
   const voiceRef = useRef<VoiceState>("idle");
   voiceRef.current = voice;
@@ -79,12 +96,14 @@ export function CommandBar(): JSX.Element {
       setQuestion(null);
       typedRef.current = false;
       submittedRef.current = null;
+      setAnswered(false);
       setHistoryKey((key) => key + 1);
       popIn(barRef.current);
       focusInput();
     });
     const offAsk = window.api.onAsk((value) => {
       setQuestion(value);
+      setAnswered(false);
       // Asked or ended, the box starts empty: a half-typed instruction must not become the
       // answer, and a sent answer must not sit there looking like the next instruction.
       setText("");
@@ -113,17 +132,17 @@ export function CommandBar(): JSX.Element {
     const offEcho = window.api.onEcho((value) => {
       setStatus(null);
       setEcho(value);
-      // M38 F3: the island takes the next instruction. The one just answered is selected, so
-      // typing replaces it, but ONLY if the box still holds exactly it: anything typed while the
-      // answer was on its way is the user's next line, and a selection would let the next
-      // keystroke wipe it.
+      // M38 F3: the island takes the next instruction. The one just answered is marked, so typing
+      // replaces it, but ONLY if the box still holds exactly it: anything typed while the answer
+      // was on its way is the user's next line, and must not be wiped by the next keystroke.
       const sent = submittedRef.current;
       submittedRef.current = null;
       const box = inputRef.current;
-      if (sent !== null && box !== null && box.value === sent) box.select();
+      if (sent !== null && box !== null && box.value === sent) setAnswered(true);
     });
     const offStatus = window.api.onStatus((value) => setStatus(value));
     const offReset = window.api.onReset(() => {
+      setAnswered(false);
       setText("");
       setEcho(null);
       setHeard(null);
@@ -236,6 +255,13 @@ export function CommandBar(): JSX.Element {
   }, [text]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (answered && e.key !== "Enter" && e.key !== "Escape" && !MODIFIER_KEYS.has(e.key)) {
+      // A key that types or deletes replaces the answered instruction: select it all now, and the
+      // key's own default action replaces the selection. Any other key (a caret key, Ctrl+A) means
+      // the user is editing it. Either way it is ordinary text from here.
+      if (replacesAnsweredLine(e)) e.currentTarget.select();
+      setAnswered(false);
+    }
     if (e.key === "Enter") {
       // Enter never types a newline into the box — with or without Shift. A textarea's own
       // default would, so it is always prevented.
@@ -305,12 +331,14 @@ export function CommandBar(): JSX.Element {
           <span className={`buddy buddy-${mood(voice, thinking && question === null)}`} aria-hidden="true" />
           <textarea
             ref={inputRef}
-            className="command-input"
+            className={answered ? "command-input answered" : "command-input"}
             rows={1}
             placeholder={question !== null ? "type your answer…" : "ask me anything, or just talk…"}
             value={text}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
+            // A click puts the caret where the user wants to edit: the answered line is kept.
+            onMouseDown={() => setAnswered(false)}
             autoFocus
           />
         </div>

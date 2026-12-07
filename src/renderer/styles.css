@@ -286,6 +286,12 @@ body {
   max-height: calc(4 * 1.4em);
 }
 
+/* M38 F3: the instruction just answered, still in the box. Grey, not selected: the next key that
+   types replaces it (CommandBar). Darker than the placeholder, so it does not read as one. */
+.command-input.answered {
+  color: var(--muted);
+}
+
 .command-input::placeholder {
   color: var(--faint);
   font-weight: 500;

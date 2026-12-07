@@ -875,8 +875,10 @@ the microphone, so it is re-placed and re-sized, never recreated. Since M38 it i
   That handler is refused by the hotkey's own guards (one shared `passesGuards`), then detaches the
   attached job and runs the line as typed. It takes no new pointing snapshot (the island has the
   keyboard, so one would record the app itself), does not reset the page, and never opens the
-  microphone. When an answer arrives, the page selects the instruction it answers if the box still
-  holds exactly that, so the next line typed replaces it.
+  microphone. When an answer arrives, the page greys the instruction it answers if the box still
+  holds exactly that (no selection is drawn), and the first key that types or deletes selects it
+  inside that key's own event, so the key's default replaces it. A click or a caret key keeps it
+  for editing.
 
 **The thread.** Above the input, `renderer/HistoryThread.tsx` draws past turns from the `jobs`
 table, where every instruction since M23 has a row. Nothing new is stored for it.
