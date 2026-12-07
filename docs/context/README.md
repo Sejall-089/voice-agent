@@ -18,8 +18,9 @@ Phase 1. F7 (speech heard in another language) is built and its re-watch is owed
 person's say: moving the Realtime transcription off `gpt-4o-mini-transcribe` before its
 2027-02-26 shutdown, M34's seven open findings. M37's finding 3 (the caption
 shows the sentence as written) is built and its re-watch is owed (`docs/caption-live-checklist.md`,
-0 of 4 ticked). M37's finding 1 (Notepad's font points at Settings, not "View") is built and its
-re-watch is owed (`docs/notepad-font-live-checklist.md`, 0 of 4 ticked).**
+0 of 4 ticked). M37's finding 1 (Notepad's font points at Settings, not "View") is built and
+re-watched (`docs/notepad-font-live-checklist.md`, 3 of 4 ticked; its F3, the island covering
+what is pointed at, is queued).**
 The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
 taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
 to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for

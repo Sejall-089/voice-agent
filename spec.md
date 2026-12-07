@@ -8631,7 +8631,15 @@ Post-v0:
 - [ ] **M37 finding 1 — Notepad's font points at Settings, not at a menu that sounds right.**
       Started 2026-12-07 on Sejal's say ("Yes, start finding 1"; the read of her Notepad and the
       paid reproduction approved, "Yes, Notepad's open"; the prompt change and its evals approved,
-      "yes"). Built; the re-watch is owed (`docs/notepad-font-live-checklist.md`).
+      "yes"). Built; re-watched by Sejal 2026-12-07, 3 of 4 boxes ticked
+      (`docs/notepad-font-live-checklist.md`):
+      - box 1, twice: the marker on the Settings gear, each answer saying "usually";
+      - the controls held: "where do I save this?" → File, "point to View" → View, "where's the
+        volume?" → the taskbar;
+      - box 2 open: "how do I switch to dark mode?" was answered in words, so the chooser never ran
+        (checklist F2);
+      - new: the island covered View while the marker pointed at it (checklist F3), not fixed;
+      - a first try failed before planning, with every OpenAI call failing at that moment.
   - **Seen** (M36 live, and M37 again): "where do I change the font?" in Windows 11 Notepad put
     the marker on "View" and said the font was there. It is under Settings, the gear at the top
     right.

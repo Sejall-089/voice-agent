@@ -1,6 +1,6 @@
 # M37 finding 1 (Notepad's font) — live verification checklist (by hand)
 
-> **Written 2026-12-07; not run yet.** Asked where to change the font in Windows 11 Notepad, the
+> **Written 2026-12-07; run by Sejal the same day: 3 of 4 ticked** (box 2 open, see F2). Asked where to change the font in Windows 11 Notepad, the
 > app pointed at "View" (live, M36 and M37) and said the font was there. The font is under
 > Settings, the gear at the top right. The chooser now picks Settings, Options or Preferences for
 > an option of the app itself when the window has one, says "usually", and answers "not here"
@@ -18,17 +18,17 @@ What the eval showed before you run this (gpt-5-mini, the control list read from
 (4) and an AMBIGUOUS between two menus (1). After it, Settings 28 of 28. An eval is not this
 check: M36's case passed in the eval and still landed on View live.
 
-- [ ] **1.** In Notepad, press the hotkey and say or type **"where can I change the font?"**
+- [x] **1.** *(Sejal, 2026-12-07: "worked right", twice; both answers said "usually".)* In Notepad, press the hotkey and say or type **"where can I change the font?"**
       **Expect:** the marker on the **Settings gear** (top right), and a line saying fonts are
       **usually** set there. **Wrong:** the marker on View, Edit or Writing tools, or a line
       saying the font is definitely somewhere. "It's not here" is not a pass for this box, but
       write it down: it is the safe answer the rule allows.
-- [ ] **2.** In Notepad, **"how do I switch to dark mode?"** **Expect:** Settings again, with
+- [ ] **2.** *(Run 2026-12-07: not pointed, answered in words, see F2.)* In Notepad, **"how do I switch to dark mode?"** **Expect:** Settings again, with
       "usually". (The eval has no case for this one; it checks the rule is not only about fonts.)
-- [ ] **3.** Controls, the rule must not take these over. In Notepad, **"where do I save this?"**
+- [x] **3.** *(Sejal, 2026-12-07: File right; View chosen right, but the island covered it, see F3.)* Controls, the rule must not take these over. In Notepad, **"where do I save this?"**
       points at **File**, and **"point at the View menu"** points at **View** (the name says it
       is the thing asked for).
-- [ ] **4.** On the desktop or in any window, **"where's the volume?"** still points at the
+- [x] **4.** *(Sejal, 2026-12-07: "worked right".)* On the desktop or in any window, **"where's the volume?"** still points at the
       volume on the taskbar, not at a Settings entry.
 
 ## Findings
@@ -39,6 +39,26 @@ check: M36's case passed in the eval and still landed on View live.
   OpenAI failing at that moment: Realtime timed out, and the planning call (`chooseTool`) failed
   with `APIConnectionError` (socket closed) and then `APIConnectionTimeoutError` twice. Planning
   never finished, so the pointing (and the chooser this fix changed) was never reached. A minute
-  later the API answered from this machine (three requests, 0.35–1.4 s). Box 1 stays open, to be
-  run again. Also seen: on the whisper fallback, one try was heard as "Will can I change the
+  later the API answered from this machine (three requests, 0.35–1.4 s). Box 1 was run again
+  after it (below). Also seen: on the whisper fallback, one try was heard as "Will can I change the
   phone?".
+
+The findings below are from the run that followed, 2026-12-07, Sejal's photos and the dev log.
+
+- **F1. Box 1's first answer was slow ("took more time than usual").** First audio 21.2 s after
+  Enter: hearing 11.1 s and planning 9.2 s, just after the outage above; the chooser took 4.4 s.
+  The second try: hearing 6.4 s, planning 1.5 s, chooser 4.2 s, first audio 8.3 s. The chooser
+  took 4.2 to 5.2 s for the font, File and the volume alike (8.5 s once, for View), so the new
+  rule is not what was slow. Not fixed; nothing to fix in this change.
+- **F2. "How do I switch to dark mode?" was answered in words, not pointed.** The log shows
+  `answered [reply: model answer]` and no pointing step: the planner chose a plain answer, so the
+  chooser and this fix's rule never ran. The answer covered both readings (Windows: Settings >
+  Personalization > Colors; Notepad: its Settings gear), with a slip, "a dark or dark theme". Same
+  shape as M37b's lesson: a "how do I" question can go to words or to pointing, and the planner
+  decides. Not fixed; queued for Sejal's say.
+- **F3. The island covered the thing being pointed at.** "Point to View": the chooser picked View
+  (log: `Pointing at "View" — top left of Untitled - Notepad`) and the marker was drawn there, but
+  the island, at the top centre of the screen, sat over Notepad's View menu, so the box and label
+  were drawn on top of the island and the menu itself could not be seen. File, left of the
+  island, was clear. Cause: the island's place is fixed (M38) and pointing does not move it.
+  Not fixed; needs a plan (where the island goes while it points).

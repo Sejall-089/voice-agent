@@ -1326,8 +1326,9 @@ show the sentence as rewritten for the voice ("check:, 15/100" for "check: (15/1
 spoken sentence otherwise. The voice says exactly what it said before. 4630 tests green across 199
 files run (139 skipped) when it was built.
 
-**Notepad's font points at Settings (M37's finding 1), built 7 Dec 2026; its re-watch is owed**
-(`docs/notepad-font-live-checklist.md`). Asked "where can I change the font?" in Windows 11
+**Notepad's font points at Settings (M37's finding 1), built and re-watched 7 Dec 2026, 3 of 4
+live checks ticked** (`docs/notepad-font-live-checklist.md`; open: a "how do I" question answered
+in words, and the island covering what is pointed at). Asked "where can I change the font?" in Windows 11
 Notepad, the app pointed at "View" and said the font was there; it is under the Settings gear.
 For an option of the app itself (font, theme, text size), the pointing now picks Settings, Options
 or Preferences when the window has one and says that is *usually* where it is, and says "not
