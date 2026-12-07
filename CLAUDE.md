@@ -24,8 +24,9 @@ truth for scope, stack, and decisions.
   caption shows the sentence as written) is built and its re-watch is owed**
   (`docs/caption-live-checklist.md`). **M37's finding 1 (Notepad's font points at Settings, not
   at "View") is built and re-watched, 3 of 4** (`docs/notepad-font-live-checklist.md`). Its F3 (the
-  island covered what it pointed at) is fixed and its re-watch, R.1, is owed; its F2 (a "how do I"
-  question answered in words) is queued. M34's seven: memory
+  island covered what it pointed at) is fixed and re-watched; its F4 (a tall island has no clear
+  place, so the marker is still drawn on it) and F2 (a "how do I" question answered in words) are
+  queued. M34's seven: memory
   housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
   paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
   voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do

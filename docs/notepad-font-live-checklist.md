@@ -1,7 +1,8 @@
 # M37 finding 1 (Notepad's font) — live verification checklist (by hand)
 
 > **Written 2026-12-07; run by Sejal the same day: 3 of 4 ticked** (box 2 open, see F2). F3's fix
-> is built and its re-watch box, R.1, is open. Asked where to change the font in Windows 11 Notepad, the
+> was re-watched the same day: R.1 ticked, with a new finding, F4 (a tall island has no clear
+> place). Asked where to change the font in Windows 11 Notepad, the
 > app pointed at "View" (live, M36 and M37) and said the font was there. The font is under
 > Settings, the gear at the top right. The chooser now picks Settings, Options or Preferences for
 > an option of the app itself when the window has one, says "usually", and answers "not here"
@@ -72,7 +73,11 @@ The findings below are from the run that followed, 2026-12-07, Sejal's photos an
 Restart `npm run dev` first. Keep the dev terminal in view: each pointing answer now logs
 `[pointing] island at the top` or `[pointing] island at the bottom`.
 
-- [ ] **R.1** (F3). In Notepad, **"point to the View menu"**. **Expect:**
+- [x] **R.1** (F3). *(Sejal, 2026-12-07: "1,2,3 worked right", photos; log `[pointing] island at
+      the bottom (marker area 386,164 364x176)` for View, `at the top` for the volume. "Where do
+      I save this?" logged `at the bottom` (marker area 285,164 360x176): the File label, at its
+      largest, reaches under the island, so the rule moved it; the expectation below was wrong,
+      not the rule. Two later runs found F4.)* In Notepad, **"point to the View menu"**. **Expect:**
       - the island jumps to the **bottom centre** of the screen just before the marker appears;
       - View, its pink box, the arrow and the "View" label are all visible, with nothing of the
         island over them;
@@ -82,3 +87,16 @@ Restart `npm run dev` first. Keep the dev terminal in view: each pointing answer
       - press the hotkey again: the island opens at the **top**;
       - **"where's the volume?"** leaves it at the top (`island at the top`);
       - **"where do I save this?"** (File, left of the island) leaves it at the top.
+- **F4. A tall island has no clear place, so the marker is still drawn on it.** Sejal, R.1's
+  re-watch (2026-12-07), with the history thread making the island tall:
+  - Notepad moved lower, "where is the View menu?": the log said `island at the top (marker area
+    386,312 364x176)`. The island stayed at the top and the marker was drawn on it (first photo).
+  - Notepad at the top again (`marker area 386,105 364x176`): it moved to the bottom, and the
+    arrow and the "View" label were drawn on the island's top part (second photo).
+  - Cause: the island's height. With the thread it grows to its ceiling, 70% of the work area
+    (470 of 672 DIP), so its top place (8-478) and its bottom place (194-664) share the middle
+    284 DIP of the screen. A marker, about 176 DIP tall with its arrow and label, is clear of
+    both only near the very top or bottom. `islandAnchorFor` then takes the smaller overlap,
+    which still covers part of the marker. The gap was named in spec.md §9, and live it is the
+    common case once a few turns are in the thread.
+  - Not fixed; needs a plan (the island has to be shorter while the marker is up).

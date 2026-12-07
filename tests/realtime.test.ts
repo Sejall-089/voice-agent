@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RealtimeError } from "../src/core/errors.ts";
 import { choiceFromRealtime, type RealtimeResponse } from "../src/core/llm/realtime/parseResponse.ts";
 import { RealtimePlanningClient } from "../src/core/llm/realtime/RealtimePlanningClient.ts";
@@ -310,6 +310,18 @@ describe("a press: started at the hotkey, used by its instruction", () => {
 });
 
 describe("the planning client", () => {
+  // The request text carries the current time to the minute ("Current time: …", core/llm/prompt.ts),
+  // and two of these tests render it twice: once inside the client, once here to compare. A minute
+  // turning over between the two failed the full suite once (2026-12-07, 11:4x PM, under load) and
+  // passed alone 3 of 3. Date alone is frozen; timers stay real for the fake press.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T18:09:59.900Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const usage: LLMUsage[] = [];
   const client = (press: RealtimePress, chat: LLMClient = new RecordingChat()) =>
     new RealtimePlanningClient(press, chat, { model: "gpt-realtime-2.1-mini", onUsage: (u) => usage.push(u) });

@@ -1329,9 +1329,10 @@ files run (139 skipped) when it was built.
 **Notepad's font points at Settings (M37's finding 1), built and re-watched 7 Dec 2026, 3 of 4
 live checks ticked** (`docs/notepad-font-live-checklist.md`; open: a "how do I" question answered
 in words). The re-watch found the island covering the thing being pointed at (Notepad's View
-menu). Fixed the same day; its re-watch is owed: while the marker is up, the island moves to the
-bottom of the screen if its place at the top would cover the marker's box, arrow or label, and
-it opens at the top again the next time. Asked "where can I change the font?" in Windows 11
+menu). Fixed and re-watched the same day: while the marker is up, the island moves to the bottom
+of the screen if its place at the top would cover the marker's box, arrow or label, and it opens
+at the top again the next time. Still open: once the history thread makes the island tall, there is
+no clear place, and the marker can still be drawn on it. Asked "where can I change the font?" in Windows 11
 Notepad, the app pointed at "View" and said the font was there; it is under the Settings gear.
 For an option of the app itself (font, theme, text size), the pointing now picks Settings, Options
 or Preferences when the window has one and says that is *usually* where it is, and says "not
