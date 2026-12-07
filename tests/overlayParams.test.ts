@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overlayParams, overlayPlacement } from "../src/main/screen/PointerOverlay.ts";
+import { overlayParams, overlayPlacement } from "../src/core/screen/markerPlacement.ts";
 import type { PointerTarget, ScreenRect } from "../src/core/types.ts";
 
 // THE STALE-BY-ONE BUG, as a property that can fail (M16.11).

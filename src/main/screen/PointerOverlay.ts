@@ -3,6 +3,10 @@ import { keepOutOfCaptures } from "../contentProtection.ts";
 import { app, BrowserWindow, screen } from "electron";
 import type { PointerTarget } from "../../core/types.ts";
 import { MarkerLifecycle, type MarkerWindow } from "./markerLifecycle.ts";
+import type { Rect } from "../../core/jobs/pill.ts";
+// overlayParams and overlayPlacement live in core since notepad-font F3, beside the footprint the
+// island keeps clear of (core/screen/markerPlacement.ts).
+import { overlayPlacement } from "../../core/screen/markerPlacement.ts";
 
 // The on-screen marker (M15). A transparent, click-through, always-on-top window covering one
 // display, with a highlight drawn over whatever the vision model identified.
@@ -40,7 +44,7 @@ const DISMISS_AFTER_MS = 15_000;
 export class PointerOverlay {
   private readonly lifecycle = new MarkerLifecycle(() => this.openWindow(), DISMISS_AFTER_MS);
   // Where the next window is placed: the display the current answer falls on.
-  private bounds: Bounds | null = null;
+  private bounds: Rect | null = null;
   // Monotonic, so no two navigations ever share a URL. See `load()`. With a new window per answer
   // the same-document case cannot arise any more; the nonce stays, as a second independent reason.
   private nonce = 0;
@@ -177,54 +181,4 @@ export class PointerOverlay {
     return win.loadFile(join(__dirname, "../renderer/overlay.html"), { search });
   }
 
-}
-
-// Building the overlay's URL parameters, extracted so the property that was violated is
-// TESTABLE WITHOUT ELECTRON (M16.11).
-//
-// The stale-by-one bug lived in the difference between two URLs, and there was no test that
-// could see a URL. This makes the two things that matter assertable: the coordinates are
-// window-relative, and NO TWO CALLS EVER PRODUCE THE SAME QUERY STRING — which is what forces
-// Chromium to load the document again instead of treating it as a same-page navigation.
-export function overlayParams(
-  target: PointerTarget,
-  windowOrigin: { x: number; y: number },
-  nonce: number,
-): URLSearchParams {
-  return new URLSearchParams({
-    x: String(target.rect.x - windowOrigin.x),
-    y: String(target.rect.y - windowOrigin.y),
-    w: String(target.rect.width),
-    h: String(target.rect.height),
-    label: target.label,
-    n: String(nonce),
-  });
-}
-
-// WHERE THE MARKER WINDOW GOES, AND THE PAGE'S COORDINATES WITHIN IT (taskbar pointing, live
-// finding R.1). One function for both, so the page can never be given numbers relative to a
-// different origin than the window actually has.
-//
-// THE WINDOW IS ONE DIP SHORTER THAN THE DISPLAY, ON PURPOSE. Exactly the display's size, Windows
-// takes it for a full-screen app and turns on Do Not Disturb, and the taskbar's "Notifications"
-// button then moves every tray icon left 42 px. The taskbar had been read before the window
-// existed, so the box for "Volume Speakers" was drawn on the battery (Sejal's photos, 1.1 and
-// R.1). It also switched her Do Not Disturb on for every marker, window pointing included.
-// scripts/overlay-tray-recon.cjs measured both shapes: display-sized, the tray moved, twice;
-// starting one DIP lower, it did not. The DIP comes off the TOP so the bottom edge, where the
-// taskbar is, stays covered; a control in the top DIP of the display loses one DIP of its frame.
-export function overlayPlacement(
-  target: PointerTarget,
-  display: Bounds,
-  nonce: number,
-): { bounds: Bounds; params: URLSearchParams } {
-  const bounds = { x: display.x, y: display.y + 1, width: display.width, height: display.height - 1 };
-  return { bounds, params: overlayParams(target, bounds, nonce) };
-}
-
-interface Bounds {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
 }

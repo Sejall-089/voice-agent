@@ -7,15 +7,18 @@ import { IslandPlacement } from "../src/main/islandPlacement.ts";
 
 const HERS: Rect = { x: 0, y: 0, width: 1280, height: 672 };
 
-function fakeWindow() {
+function fakeWindow(visible = true) {
   const calls: Rect[] = [];
   let destroyed = false;
+  let shown = visible;
   return {
     calls,
     destroy: () => (destroyed = true),
+    hide: () => (shown = false),
     window: {
       setBounds: (bounds: Rect) => calls.push(bounds),
       isDestroyed: () => destroyed,
+      isVisible: () => shown,
     },
   };
 }
@@ -80,5 +83,78 @@ describe("IslandPlacement", () => {
     expect(placement.onHeight(true, 236)).toBe(false);
     expect(placement.reposition()).toBe(false);
     expect(fake.calls).toEqual([]);
+  });
+});
+
+// Notepad-font F3. While the marker is up the island keeps clear of what it draws. The footprint
+// is the View menu's, under the island's top place on her 1280x672 work area.
+describe("IslandPlacement — out of the marker's way (notepad-font F3)", () => {
+  const VIEW = { x: 405, y: 115, width: 365, height: 176 };
+  const X = (1280 - ISLAND_WIDTH) / 2;
+
+  it("a visible island moves to the bottom when the top covers the marker", () => {
+    const fake = fakeWindow();
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    placement.onHeight(true, 300);
+    expect(placement.avoid(VIEW)).toBe("bottom");
+    expect(fake.calls.at(-1)).toEqual({ x: X, y: 672 - ISLAND_MARGIN - 300, width: ISLAND_WIDTH, height: 300 });
+  });
+
+  it("a marker clear of the top leaves it there", () => {
+    const fake = fakeWindow();
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    placement.onHeight(true, 300);
+    expect(placement.avoid({ x: 300, y: 560, width: 400, height: 100 })).toBe("top");
+    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
+  });
+
+  it("a HIDDEN island is never moved: the next show places it", () => {
+    const fake = fakeWindow(false);
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    expect(placement.avoid(VIEW)).toBeNull();
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("a later height report keeps it at the bottom while the marker is held", () => {
+    const fake = fakeWindow();
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    placement.onHeight(true, 160);
+    placement.avoid(VIEW);
+    placement.onHeight(true, 300);
+    expect(fake.calls.at(-1)).toEqual({ x: X, y: 672 - ISLAND_MARGIN - 300, width: ISLAND_WIDTH, height: 300 });
+  });
+
+  it("a height report re-checks the held marker: an island that grows into it moves", () => {
+    const fake = fakeWindow();
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    placement.onHeight(true, 100);
+    // y 150-250: clear of a 100-tall island at the top (8-108), so it stays there...
+    placement.avoid({ x: 400, y: 150, width: 100, height: 100 });
+    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
+    // ...until the answer makes it 300 tall (8-308), when it goes to the bottom (364-664).
+    placement.onHeight(true, 300);
+    expect(fake.calls.at(-1)?.y).toBe(672 - ISLAND_MARGIN - 300);
+  });
+
+  it("the next show from hidden opens it at the top and forgets the marker", () => {
+    const fake = fakeWindow();
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    placement.onHeight(true, 300);
+    placement.avoid(VIEW);
+    fake.hide();
+    expect(placement.placeForShow()).toBe(true);
+    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
+    // Forgotten: the next height report does not send it back down.
+    placement.onHeight(true, 300);
+    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
+  });
+
+  it("a display change keeps it at the bottom while the marker is held", () => {
+    const fake = fakeWindow();
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    placement.onHeight(true, 300);
+    placement.avoid(VIEW);
+    placement.reposition();
+    expect(fake.calls.at(-1)?.y).toBe(672 - ISLAND_MARGIN - 300);
   });
 });

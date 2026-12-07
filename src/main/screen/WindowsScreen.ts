@@ -1,5 +1,7 @@
 import { screen } from "electron";
 import { PointerOverlay } from "./PointerOverlay.ts";
+import type { Rect } from "../../core/jobs/pill.ts";
+import { markerFootprint } from "../../core/screen/markerPlacement.ts";
 import type {
   DisplayBounds,
   NativeRect,
@@ -20,10 +22,34 @@ import type {
 // it: it also keeps a marker out of screenshots ANY other application takes, which is a property
 // worth having on an always-on-top window that floats over the user's work.
 
+export interface WindowsScreenOptions {
+  // Notepad-font F3. Called with everything the marker is about to draw (screen DIP), before its
+  // window exists, so the island is out of the way before the marker first shows. main.ts hands
+  // in IslandPlacement.avoid.
+  beforePoint?: (footprint: Rect) => void;
+  // For a test only: what draws the marker.
+  overlay?: Pick<PointerOverlay, "point" | "clear" | "dispose">;
+  // For a test only: the display a DIP rect falls on.
+  displayMatching?: (rect: Rect) => Rect;
+}
+
 export class WindowsScreen implements ScreenSurface {
-  private readonly overlay = new PointerOverlay();
+  private readonly overlay: Pick<PointerOverlay, "point" | "clear" | "dispose">;
+  private readonly beforePoint: ((footprint: Rect) => void) | undefined;
+  private readonly displayMatching: (rect: Rect) => Rect;
+
+  constructor(options: WindowsScreenOptions = {}) {
+    this.overlay = options.overlay ?? new PointerOverlay();
+    this.beforePoint = options.beforePoint;
+    // The same lookup PointerOverlay.point places its window with.
+    this.displayMatching = options.displayMatching ?? ((rect) => screen.getDisplayMatching(rect).bounds);
+  }
 
   point(target: PointerTarget): Promise<void> {
+    // Notepad-font F3: the island moves first, synchronously, then the marker is drawn.
+    if (this.beforePoint) {
+      this.beforePoint(markerFootprint(target, this.displayMatching(target.rect)));
+    }
     return this.overlay.point(target);
   }
 

@@ -8,6 +8,7 @@ import {
   ISLAND_MIN_HEIGHT,
   ISLAND_START_HEIGHT,
   ISLAND_WIDTH,
+  islandAnchorFor,
   islandBounds,
   islandSize,
   readIslandHeight,
@@ -117,5 +118,69 @@ describe("readIslandHeight — what the page reports, checked before main uses i
     for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, 0, -5, "300", null, undefined, { height: 300 }, [300]]) {
       expect(readIslandHeight(bad), String(bad)).toBeNull();
     }
+  });
+});
+
+// Notepad-font F3. Live, "point to View" drew the marker on top of the island, which covered
+// Notepad's View menu. Her work area (1280x672 DIP); an island 300 tall spans x 320-960, and y
+// 8-308 at the top or 364-664 at the bottom. The footprints are literal rects, not computed.
+describe("islandBounds — the bottom anchor (notepad-font F3)", () => {
+  it("sits the margin above the work area's bottom, same width and centre as at the top", () => {
+    const top = islandBounds(HERS, { width: ISLAND_WIDTH, height: 300 });
+    const bottom = islandBounds(HERS, { width: ISLAND_WIDTH, height: 300 }, ISLAND_MARGIN, "bottom");
+    expect(bottom).toEqual({ x: top.x, y: 672 - ISLAND_MARGIN - 300, width: top.width, height: 300 });
+  });
+
+  it("grows upward at the bottom: its bottom edge stays put", () => {
+    const short = islandBounds(HERS, { width: ISLAND_WIDTH, height: 120 }, ISLAND_MARGIN, "bottom");
+    const tall = islandBounds(HERS, { width: ISLAND_WIDTH, height: 420 }, ISLAND_MARGIN, "bottom");
+    expect(short.y + short.height).toBe(672 - ISLAND_MARGIN);
+    expect(tall.y + tall.height).toBe(672 - ISLAND_MARGIN);
+  });
+
+  it("the top is still the default", () => {
+    expect(islandBounds(HERS, { width: ISLAND_WIDTH, height: 300 }).y).toBe(ISLAND_MARGIN);
+  });
+});
+
+describe("islandAnchorFor — out of the marker's way (notepad-font F3)", () => {
+  const SIZE = { width: ISLAND_WIDTH, height: 300 };
+
+  it("the View menu under the island at the top: it goes to the bottom", () => {
+    expect(islandAnchorFor({ x: 405, y: 115, width: 365, height: 176 }, HERS, SIZE, "top")).toBe("bottom");
+  });
+
+  it("a status-bar target low on the screen leaves it at the top", () => {
+    expect(islandAnchorFor({ x: 300, y: 560, width: 400, height: 100 }, HERS, SIZE, "top")).toBe("top");
+  });
+
+  it("a taskbar target, below the work area, leaves it at the top", () => {
+    expect(islandAnchorFor({ x: 900, y: 600, width: 300, height: 120 }, HERS, SIZE, "top")).toBe("top");
+  });
+
+  it("a File menu at the top left, clear of the island, leaves it at the top", () => {
+    expect(islandAnchorFor({ x: 20, y: 100, width: 200, height: 150 }, HERS, SIZE, "top")).toBe("top");
+  });
+
+  it("covered at both places: it goes where it covers less", () => {
+    // y 100-400: 208 rows under the top island, 36 under the bottom one.
+    expect(islandAnchorFor({ x: 400, y: 100, width: 100, height: 300 }, HERS, SIZE, "top")).toBe("bottom");
+    // y 200-500: 108 under the top, 136 under the bottom.
+    expect(islandAnchorFor({ x: 400, y: 200, width: 100, height: 300 }, HERS, SIZE, "top")).toBe("top");
+  });
+
+  it("an equal overlap at both places keeps it where it is", () => {
+    // y 300-372: 8 rows under each.
+    const even = { x: 400, y: 300, width: 100, height: 72 };
+    expect(islandAnchorFor(even, HERS, SIZE, "top")).toBe("top");
+    expect(islandAnchorFor(even, HERS, SIZE, "bottom")).toBe("bottom");
+  });
+
+  it("already at the bottom, a new target clear of both places leaves it there", () => {
+    expect(islandAnchorFor({ x: 20, y: 100, width: 200, height: 150 }, HERS, SIZE, "bottom")).toBe("bottom");
+  });
+
+  it("already at the bottom, a target under it sends it back to the top", () => {
+    expect(islandAnchorFor({ x: 300, y: 560, width: 400, height: 100 }, HERS, SIZE, "bottom")).toBe("top");
   });
 });

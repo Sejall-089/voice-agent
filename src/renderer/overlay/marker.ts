@@ -7,7 +7,7 @@
 // overlay.html and tests/overlayParams.test.ts.
 
 import "../theme.css";
-import { arrowFor, labelAt, type Arrow } from "./arrow.ts";
+import { arrowFor, labelAt, type Arrow } from "../../core/screen/arrow.ts";
 
 const params = new URLSearchParams(location.search);
 const x = Number(params.get("x"));
@@ -18,7 +18,7 @@ const label = params.get("label") ?? "";
 
 const view = (): { width: number; height: number } => ({ width: window.innerWidth, height: window.innerHeight });
 
-// M36. The caption sits at the arrow's TAIL (overlay/arrow.ts `labelAt`), kept inside the window.
+// M36. The caption sits at the arrow's TAIL (core/screen/arrow.ts `labelAt`), kept inside the window.
 // A label that is off-screen is the same as no label, and the label is how the user checks the app
 // found the right thing.
 function place(node: HTMLElement, arrow: Arrow): void {

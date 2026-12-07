@@ -863,9 +863,22 @@ the microphone, so it is re-placed and re-sized, never recreated. Since M38 it i
   and sets the window to that height, clamped to 70% of the work area. Below the card there is no
   window, so a click there reaches the app underneath.
 - **Placed before every show** (live finding F6). Every show of the bar goes through
-  `WindowsShell.showWindow`, which places a hidden bar first (`IslandPlacement.reposition`). A
+  `WindowsShell.showWindow`, which places a hidden bar first (`IslandPlacement.placeForShow`). A
   recon showed a bar hidden through a display-scale change keeping its old position converted to
   the new scale, off-centre, with the re-placement on `display-metrics-changed` lost for it.
+- **Out of the pointing marker's way** (notepad-font F3). Live, the island covered Notepad's View
+  menu and the marker was drawn on top of it. Before the marker is drawn, `WindowsScreen.point`
+  hands `IslandPlacement.avoid` the marker's footprint: its framed box, its arrow and its label at
+  the label's largest (`core/screen/markerPlacement.ts` `markerFootprint`, computed with the same
+  `arrowFor`/`labelAt` the overlay page runs, in the frame `overlayPlacement` gives its window).
+  - The island goes to the top or the bottom centre of the work area, whichever covers none of it
+    (`core/island.ts` `islandAnchorFor`; at the bottom it grows upward).
+  - Each height report re-checks it while the marker is held.
+  - A hidden island is never moved.
+  - It returns to the top only at the next show from hidden (`placeForShow`).
+  - The log says where it went (`[pointing] island at the bottom …`).
+  - `scripts/island-avoid-recon.cjs` read the screen: the island had left the top before the
+    marker appeared in 6 of 6 rounds, and came back with no flash at the old place in 6 of 6.
 - **Nothing is resized on hide.** A recon (`scripts/island-recon.cjs`) showed a resize while hidden
   flashing the old answer at the next show (3 of 16); leaving the size alone through the hide and
   letting the next report shrink it gave 0 of 24.

@@ -301,7 +301,9 @@ app.whenReady().then(() => {
   const shell = new WindowsShell(commandBar);
   // M38 F6. A hidden bar is placed before each show: a scale change while it was hidden left it
   // off-centre (scripts/scale-recon.cjs).
-  shell.attachPlacement(() => island.reposition());
+  // Notepad-font F3: placeForShow also forgets a marker the island was keeping clear of, so every
+  // show opens at the top centre.
+  shell.attachPlacement(() => island.placeForShow());
   // M35. The settings window. A second launch (the Start-menu entry, while this copy is already
   // running) opens it — through M34 it only said "I'm already running".
   const settingsWindow = new SettingsWindow({ outDir: join(__dirname, "..") });
@@ -558,7 +560,20 @@ app.whenReady().then(() => {
 
   // The screen surface is now purely the overlay plus the display lookup — it stopped taking
   // pictures at M16.10, so it is built exactly when pointing is on and never otherwise.
-  const screenSurfaceOrNull = pointing ? new WindowsScreen() : null;
+  // Notepad-font F3: the island moves out of the marker's way before the marker is drawn.
+  const screenSurfaceOrNull = pointing
+    ? new WindowsScreen({
+        beforePoint: (footprint) => {
+          const anchor = island.avoid(footprint);
+          // Never the target's name or the answer: where the island went, and the area it kept clear of.
+          console.log(
+            `[pointing] island ${anchor === null ? "hidden, left alone" : `at the ${anchor}`} ` +
+              `(marker area ${Math.round(footprint.x)},${Math.round(footprint.y)} ` +
+              `${Math.round(footprint.width)}x${Math.round(footprint.height)})`,
+          );
+        },
+      })
+    : null;
   screenSurface = screenSurfaceOrNull;
   if (screenSurfaceOrNull) shell.attachPointer(() => screenSurfaceOrNull.clearPointer());
   // M16.9. Before the bar steals focus, remember which window the user is looking at.

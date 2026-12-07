@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARROW_GAP, EDGE_MARGIN, arrowFor, labelAt, type Arrow, type Box } from "../src/renderer/overlay/arrow.ts";
+import { ARROW_GAP, EDGE_MARGIN, arrowFor, labelAt, type Arrow, type Box } from "../src/core/screen/arrow.ts";
 
 // M36. The pointing arrow's geometry. What must hold wherever the control is:
 //   - the tip is OUTSIDE the box (never drawn over the control it points at) and close to it;

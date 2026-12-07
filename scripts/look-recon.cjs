@@ -266,7 +266,7 @@ async function settings(theme) {
 }
 
 // M36: the arrow, at a target near each corner of the window. Measured from the live DOM, not
-// from overlay/arrow.ts: the arrow is DRAWN, its head's point is outside the box, it comes from
+// from core/screen/arrow.ts: the arrow is DRAWN, its head's point is outside the box, it comes from
 // the roomier side, and the label stays in the window without covering the box.
 const ARROW_CASES = [
   ["top-left", { x: 40, y: 40, w: 90, h: 30 }],

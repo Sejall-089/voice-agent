@@ -1,6 +1,7 @@
 # M37 finding 1 (Notepad's font) — live verification checklist (by hand)
 
-> **Written 2026-12-07; run by Sejal the same day: 3 of 4 ticked** (box 2 open, see F2). Asked where to change the font in Windows 11 Notepad, the
+> **Written 2026-12-07; run by Sejal the same day: 3 of 4 ticked** (box 2 open, see F2). F3's fix
+> is built and its re-watch box, R.1, is open. Asked where to change the font in Windows 11 Notepad, the
 > app pointed at "View" (live, M36 and M37) and said the font was there. The font is under
 > Settings, the gear at the top right. The chooser now picks Settings, Options or Preferences for
 > an option of the app itself when the window has one, says "usually", and answers "not here"
@@ -61,4 +62,23 @@ The findings below are from the run that followed, 2026-12-07, Sejal's photos an
   the island, at the top centre of the screen, sat over Notepad's View menu, so the box and label
   were drawn on top of the island and the menu itself could not be seen. File, left of the
   island, was clear. Cause: the island's place is fixed (M38) and pointing does not move it.
-  Not fixed; needs a plan (where the island goes while it points).
+  *Fixed 2026-12-07, not re-watched (R.1):* before the marker is drawn, the island moves to the
+  bottom centre of the screen if its place at the top would cover the marker's box, arrow or label
+  (spec.md §9, "Re-watch finding F3"). A recon with stand-in windows read the screen: the island
+  had left the top before the marker appeared in 6 of 6 rounds.
+
+## Re-watch
+
+Restart `npm run dev` first. Keep the dev terminal in view: each pointing answer now logs
+`[pointing] island at the top` or `[pointing] island at the bottom`.
+
+- [ ] **R.1** (F3). In Notepad, **"point to the View menu"**. **Expect:**
+      - the island jumps to the **bottom centre** of the screen just before the marker appears;
+      - View, its pink box, the arrow and the "View" label are all visible, with nothing of the
+        island over them;
+      - the log shows `[pointing] island at the bottom`. Without that line the fix's path did not
+        run, and this box stays open.
+      Then:
+      - press the hotkey again: the island opens at the **top**;
+      - **"where's the volume?"** leaves it at the top (`island at the top`);
+      - **"where do I save this?"** (File, left of the island) leaves it at the top.

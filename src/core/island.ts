@@ -63,20 +63,55 @@ export function islandSize(
   };
 }
 
+// Where the island sits: the top centre of the work area, or (notepad-font F3) its bottom centre,
+// just above the taskbar, while the top would cover what the pointing marker draws.
+export type IslandAnchor = "top" | "bottom";
+
 // The island's rectangle: the top centre of a work area, inset by the margin. Its top edge does
-// not depend on its height, so it grows downward. An island larger than the work area is shrunk
-// to fit and kept on that display.
+// not depend on its height, so it grows downward. At the bottom (notepad-font F3) it is the
+// other way round: its bottom edge is fixed the margin above the work area's bottom, and it grows
+// upward. An island larger than the work area is shrunk to fit and kept on that display.
 export function islandBounds(
   workArea: Rect,
   size: { width: number; height: number },
   margin: number = ISLAND_MARGIN,
+  anchor: IslandAnchor = "top",
 ): Rect {
   const width = Math.max(1, Math.min(Math.round(size.width), workArea.width));
   const height = Math.max(1, Math.min(Math.round(size.height), workArea.height - margin));
   return {
     x: Math.round(workArea.x + (workArea.width - width) / 2),
-    y: Math.round(workArea.y + margin),
+    y:
+      anchor === "top"
+        ? Math.round(workArea.y + margin)
+        : Math.round(workArea.y + workArea.height - margin - height),
     width,
     height,
   };
+}
+
+// WHERE THE ISLAND GOES WHILE THE MARKER IS UP (notepad-font F3). Live, "point to View" in
+// Notepad drew the marker on top of the island, which sat over the View menu: the answer was
+// right and could not be seen. `footprint` is everything the marker draws (box, arrow, label:
+// core/screen/markerPlacement.ts). The island goes wherever it covers none of it, staying where
+// it is when both places are clear; when both overlap, wherever it covers less, staying put on a
+// tie. So a target low on the screen (a status bar) or on the taskbar, below the work area,
+// leaves it at the top.
+export function islandAnchorFor(
+  footprint: Rect,
+  workArea: Rect,
+  size: { width: number; height: number },
+  current: IslandAnchor,
+): IslandAnchor {
+  const other: IslandAnchor = current === "top" ? "bottom" : "top";
+  const here = overlapArea(islandBounds(workArea, size, ISLAND_MARGIN, current), footprint);
+  if (here === 0) return current;
+  const there = overlapArea(islandBounds(workArea, size, ISLAND_MARGIN, other), footprint);
+  return there < here ? other : current;
+}
+
+function overlapArea(a: Rect, b: Rect): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return width > 0 && height > 0 ? width * height : 0;
 }

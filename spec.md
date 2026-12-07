@@ -8638,7 +8638,8 @@ Post-v0:
         volume?" → the taskbar;
       - box 2 open: "how do I switch to dark mode?" was answered in words, so the chooser never ran
         (checklist F2);
-      - new: the island covered View while the marker pointed at it (checklist F3), not fixed;
+      - new: the island covered View while the marker pointed at it (checklist F3); fixed the
+        same day, re-watch owed (below);
       - a first try failed before planning, with every OpenAI call failing at that moment.
   - **Seen** (M36 live, and M37 again): "where do I change the font?" in Windows 11 Notepad put
     the marker on "View" and said the font was there. It is under Settings, the gear at the top
@@ -8681,6 +8682,50 @@ Post-v0:
     mode?" is a live box, not an eval case.
   - Tests: 4631 passed, 143 skipped (the four new eval cases), across 200 files (199 run),
     against a scratch node build of SQLite while the dev app ran. Typecheck clean.
+  - **Re-watch finding F3: the island covered what it pointed at.** Fixed 2026-12-07 on Sejal's say
+    (plan approved); re-watch owed (checklist box R.1).
+    - **Seen:** "point to View" in Notepad: the chooser picked View and the marker was drawn there,
+      but the island, at the top centre, sat over the View menu, so the box and label were drawn on
+      the island and the menu could not be seen. File, left of the island, was clear.
+    - **Cause:** the island's place was fixed (M38a) and pointing did not move it; the marker draws
+      over everything, so a target under the island is drawn on it, not revealed.
+    - **Fix:**
+      - `islandBounds` gains a bottom anchor (the margin above the work area's bottom, growing
+        upward).
+      - `islandAnchorFor` picks top or bottom, whichever covers none of the marker's footprint,
+        staying put when both are clear, else the smaller overlap, staying put on a tie.
+      - `markerFootprint` (`core/screen/markerPlacement.ts`) is the framed box, the arrow and the
+        label at its largest (350×48 DIP), computed with the overlay page's own `arrowFor` and
+        `labelAt`, in the window frame `overlayPlacement` gives it. `arrow.ts` moved from
+        `renderer/overlay/` to `core/screen/`, and `overlayParams`/`overlayPlacement` from
+        `main/screen/PointerOverlay.ts` to that file, so main, the page and the footprint share one
+        copy.
+      - `IslandPlacement.avoid(footprint)` holds the footprint and re-places a VISIBLE island
+        (never a hidden one); each height report re-checks it; `placeForShow` (now what
+        `WindowsShell.showWindow` calls) drops it and returns to the top.
+      - `WindowsScreen.point` calls `avoid` before `PointerOverlay.point`, and main logs
+        `[pointing] island at the top|bottom (marker area …)` or `hidden, left alone`.
+    - **Mutations, each with the Edit tool and reverted:**
+
+      | Mutation | Caught by |
+      |---|---|
+      | the anchor always kept | 7 tests (island, placement) |
+      | the footprint as the box alone | 6 (markerFootprint) |
+      | the label left out of the footprint | 5 |
+      | `avoid` moving a hidden island | 1 |
+      | `placeForShow` keeping the bottom anchor | 1 |
+      | a height report ignoring the held footprint | 1 |
+      | the island moved after the marker was asked for | 1 (an async fake overlay, as the real one loads a page) |
+
+    - **Recon** (`scripts/island-avoid-recon.cjs`, stand-in windows with the app's options, read
+      from the composed desktop on her 1280×672 work area at 150%):
+      - setBounds moved the `movable: false` window every time;
+      - the island had left the top before the marker appeared in 6 of 6 rounds (moved within
+        0–45 ms, the marker at about 450 ms);
+      - shown again at the top after a hidden move, the old bottom place never flashed (6 of 6).
+    - **Not covered:** main.ts's wiring has no test (it is in main.ts); the log line is the
+      re-watch's proof that the path ran. A second monitor was not tried. A target large enough to
+      overlap both places keeps the island where it covers less, so part of it can still be hidden.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
