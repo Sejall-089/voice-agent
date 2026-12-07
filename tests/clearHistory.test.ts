@@ -64,6 +64,10 @@ const row = (instruction: string, jobId?: string) => ({
   ...(jobId === undefined ? {} : { jobId, detached: false }),
 });
 
+// The time the clear runs. Seen times below are counted back from it.
+const NOW = 10_000_000_000;
+const MINUTE = 60_000;
+
 // Every kind of row the app holds, one of each.
 function opened(path: string) {
   const db = createDatabase(path);
@@ -100,7 +104,7 @@ describe("clearHistory", () => {
   it("deletes every ended turn the pill no longer holds, and every row with no job", () => {
     const { db, jobs, memory } = seeded(tempDb());
 
-    const cleared = clearHistory(db);
+    const cleared = clearHistory(db, NOW);
 
     const ids = db.prepare<[], { id: string }>(`SELECT id FROM jobs ORDER BY id`).all().map((r) => r.id);
     expect(ids).toEqual(["in-pill", "running", "waiting"]);
@@ -116,16 +120,55 @@ describe("clearHistory", () => {
     expect(jobs.listHistory({ limit: 20 }).map((entry) => entry.id)).toEqual(["in-pill"]);
   });
 
+  // Live finding F1 (Sejal, 2026-12-07): 24 background jobs from weeks before, never dismissed,
+  // survived a clear and showed behind "Earlier". The pill had stopped showing them long ago:
+  // never dismissed is not the same as still in the pill. What is kept must be decided by the
+  // pill's OWN rule, so each case below is one branch of that rule, kept or gone.
+  it("keeps a background job only while the PILL shows it: never-dismissed is not enough (F1)", () => {
+    const db = opened(tempDb());
+    const jobs = new SqliteJobStore(db);
+    const memory = new SqliteMemory(db);
+    const bg = { background: true, acknowledged: false };
+    const cases: [string, Partial<JobRecord>, "kept" | "gone"][] = [
+      // GONE: the pill no longer shows these.
+      ["cancelled before any step", { ...bg, state: "cancelled", stepsRun: 0, seenAt: null }, "gone"],
+      ["done, seen two hours ago", { ...bg, state: "done", seenAt: NOW - 120 * MINUTE }, "gone"],
+      ["failed, seen two hours ago", { ...bg, state: "failed", seenAt: NOW - 120 * MINUTE }, "gone"],
+      ["cancelled after a step, seen long ago", { ...bg, state: "cancelled", stepsRun: 1, seenAt: NOW - 120 * MINUTE }, "gone"],
+      // KEPT: the pill still shows these.
+      ["done, never seen", { ...bg, state: "done", seenAt: null }, "kept"],
+      ["done, seen 20 s ago", { ...bg, state: "done", seenAt: NOW - 20_000 }, "kept"],
+      ["failed, never seen", { ...bg, state: "failed", seenAt: null }, "kept"],
+      ["failed, seen 30 min ago", { ...bg, state: "failed", seenAt: NOW - 30 * MINUTE }, "kept"],
+      ["cancelled after a step, never seen", { ...bg, state: "cancelled", stepsRun: 1, seenAt: null }, "kept"],
+      ["interrupted, however old", { ...bg, state: "interrupted", seenAt: NOW - 1000 * MINUTE }, "kept"],
+    ];
+    cases.forEach(([name, over], index) => {
+      jobs.save(job(name, { createdAt: 1000 + index, ...over }));
+      memory.logAction(row(`step of ${name}`, name));
+    });
+
+    const cleared = clearHistory(db, NOW);
+
+    const left = new Set(db.prepare<[], { id: string }>(`SELECT id FROM jobs`).all().map((r) => r.id));
+    const rows = new Set(db.prepare<[], { job_id: string }>(`SELECT job_id FROM action_log`).all().map((r) => r.job_id));
+    for (const [name, , expected] of cases) {
+      expect(left.has(name) ? "kept" : "gone", name).toBe(expected);
+      expect(rows.has(name) ? "kept" : "gone", `${name}: its row`).toBe(expected);
+    }
+    expect(cleared.jobs).toBe(4);
+  });
+
   it("keeps remembered facts and settings", () => {
     const { db, memory, settings } = seeded(tempDb());
-    clearHistory(db);
+    clearHistory(db, NOW);
     expect(memory.query("team channel")).toMatchObject([{ value: "#bugs" }]);
     expect(settings.get("chime-muted")).toBe("1");
   });
 
   it("with nothing to clear, deletes nothing and does not fail", () => {
     const db = opened(tempDb());
-    expect(clearHistory(db)).toEqual({ jobs: 0, rows: 0, compacted: true });
+    expect(clearHistory(db, NOW)).toEqual({ jobs: 0, rows: 0, compacted: true });
   });
 
   it("READ BACK: a deleted instruction and answer are not in the database file or its WAL afterwards", () => {
@@ -146,7 +189,7 @@ describe("clearHistory", () => {
     // file.)
     expect(bytes().includes(MARKER)).toBe(true);
 
-    clearHistory(db);
+    clearHistory(db, NOW);
 
     expect(bytes().includes(MARKER)).toBe(false);
     // And what was kept is still in the file.
@@ -162,7 +205,7 @@ describe("clearHistory", () => {
     reader.prepare("BEGIN").run();
     reader.prepare("SELECT count(*) FROM jobs").get();
 
-    const cleared = clearHistory(db);
+    const cleared = clearHistory(db, NOW);
 
     expect(cleared.compacted).toBe(false);
     expect(cleared.jobs).toBe(4);
@@ -187,7 +230,7 @@ describe("clearHistory", () => {
       },
     });
 
-    const cleared = clearHistory(failingVacuum);
+    const cleared = clearHistory(failingVacuum, NOW);
 
     expect(cleared).toEqual({ jobs: 4, rows: 6, compacted: false });
     expect(db.prepare<[], { n: number }>(`SELECT count(*) AS n FROM jobs`).get()?.n).toBe(3);

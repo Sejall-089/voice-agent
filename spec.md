@@ -8393,9 +8393,16 @@ Post-v0:
       opening the answer (1), a state word on a finished turn (1), a full page not counted as
       "more" (1), a question's answer re-reading the thread (1), no re-read on open (1).
   - [ ] **M38c — Clear history.** Built; the live pass is owed.
-    - `clearHistory(db)` (core/memory/clearHistory.ts), one transaction: deletes every ended job
-      except an unacknowledged background one (the pill's: the job manager still holds it and would
-      write its row back when it is seen or dismissed), then every action-log row whose job is
+    - `clearHistory(db, now)` (core/memory/clearHistory.ts), one transaction: deletes every ended
+      job except one the status pill still shows, decided by the pill's own `isShown`
+      (core/jobs/pill.ts, exported for this) on the row as the store reads it (`fromRow`). The
+      job manager still holds such a job and would write its row back when it is seen or
+      dismissed. **Live finding F1** (Sejal, 2026-12-07, box 6.2): the first version kept every
+      background job never dismissed (`background AND NOT acknowledged`), a second and broader
+      rule; 24 weeks-old jobs (15 cancelled before any step, 9 done and seen) survived her clear
+      and showed behind "Earlier". Fixed the same day; a test walks each branch of the pill's rule,
+      kept or gone; mutations caught: the old rule put back (1 test), the clock ignored (1),
+      nothing kept (5). Re-watch box R.1 in the checklist. Then every action-log row whose job is
       gone or that has no job. Live jobs and their rows stay; facts and settings are not touched.
       Then VACUUM and `wal_checkpoint(TRUNCATE)`, because a deleted row's text stays in free pages
       and in the -wal file. A failure there is reported (`compacted: false`), not thrown: the rows
@@ -8423,7 +8430,7 @@ Post-v0:
       file reported as clean (1), the Settings button calling Delete all (1).
     - Not testable here: main.ts's three lines that hand the real database and log to the handler.
       The live checklist covers them.
-  - `npm test`: 4534 passed, 139 skipped, across 197 files (196 run). Typecheck clean.
+  - `npm test`: 4535 passed, 139 skipped, across 197 files (196 run). Typecheck clean.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

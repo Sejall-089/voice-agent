@@ -881,9 +881,10 @@ bar opens / new instruction ─► history:page (sender = the bar, `before` fini
 
 **Clear history** (Settings → Your data; `settings:clear-history`, sender-checked):
 1. A native confirm with fixed text.
-2. `core/memory/clearHistory.ts`, in one transaction: delete ended jobs except the pill's
-   (unacknowledged background ones, which the job manager would write back), then the action-log
-   rows of every deleted job and every row with no job.
+2. `core/memory/clearHistory.ts`, in one transaction: delete ended jobs except those the pill
+   still shows, by the pill's own `isShown` (the job manager would write those back), then the
+   action-log rows of every deleted job and every row with no job. (Live finding F1: a second,
+   broader rule, "never dismissed", kept weeks-old jobs the pill had stopped showing.)
 3. VACUUM and `wal_checkpoint(TRUNCATE)`, so the deleted text is not left in free pages or in the
    WAL. A test reads the file back for a marker string.
 4. `fileLog.clear()` removes both log files and checks they are gone.

@@ -1,4 +1,6 @@
 import type { Database } from "better-sqlite3";
+import { fromRow, type Row } from "../jobs/JobStore.ts";
+import { isShown } from "../jobs/pill.ts";
 
 // M38c. "Clear history" (Settings → Your data): deletes past instructions and answers from
 // memory.db, so the island's thread is empty and a follow-up question cannot refer to anything
@@ -10,10 +12,17 @@ import type { Database } from "better-sqlite3";
 // KEPT
 //   - a live job (queued, running, waiting on you) and its rows: it is still being worked on, and
 //     the job manager writes its row again at the next step;
-//   - an ended background job not yet dismissed (`background AND NOT acknowledged`, the jobs the
-//     pill can show, core/jobs/pill.ts): the job manager still holds it and writes its row again
-//     when it is seen or dismissed, so deleting it would bring it back half-deleted. It goes at
-//     the next Clear after it has been dismissed. The dialog says so.
+//   - an ended job the status pill still shows, decided by the pill's OWN rule (`isShown`,
+//     core/jobs/pill.ts) at the moment of the clear: the job manager still holds it and writes
+//     its row again when it is seen or dismissed, so deleting it would bring it back
+//     half-deleted. It goes at the next Clear after it has left the pill. The dialog says so.
+//     A job the pill no longer shows cannot be written again: the pill is the only way to mark a
+//     job seen or dismissed.
+//
+// LIVE FINDING F1 (Sejal, 2026-12-07): this first kept every background job not yet dismissed
+// (`background AND NOT acknowledged`), a second rule beside the pill's and a broader one. A job
+// cancelled before any step ran, or done and seen weeks ago, is never shown and never dismissed,
+// so 24 of them survived a clear and appeared behind "Earlier".
 //
 // Deleting a row only marks its page free: the text stays in the file until something
 // overwrites it, and in WAL mode it is also in the -wal file. So after the delete the file is
@@ -29,13 +38,19 @@ export interface Cleared {
   compacted: boolean;
 }
 
-const KEEP = `state IN ('queued', 'running', 'needs-you')
-           OR (kind = 'work' AND background = 1 AND acknowledged = 0)`;
-
-export function clearHistory(db: Database): Cleared {
+// `now` is the clear's own clock: the pill's rule depends on how long ago a job was seen.
+export function clearHistory(db: Database, now: number): Cleared {
   // One transaction: if it throws, nothing was deleted.
   const { jobs, rows } = db.transaction(() => {
-    const jobs = db.prepare(`DELETE FROM jobs WHERE NOT (${KEEP})`).run().changes;
+    const ended = db
+      .prepare<[], Row>(`SELECT * FROM jobs WHERE state NOT IN ('queued', 'running', 'needs-you')`)
+      .all();
+    const remove = db.prepare(`DELETE FROM jobs WHERE id = ?`);
+    let jobs = 0;
+    for (const row of ended) {
+      if (isShown(fromRow(row), now)) continue;
+      jobs += remove.run(row.id).changes;
+    }
     const rows = db
       .prepare(`DELETE FROM action_log WHERE job_id IS NULL OR job_id NOT IN (SELECT id FROM jobs)`)
       .run().changes;

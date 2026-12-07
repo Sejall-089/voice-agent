@@ -217,7 +217,13 @@ export const LIST_CAP = 10;
 //                                not have gone through", and that must not expire quietly.
 //
 // A dismissed job is gone at once, whatever it was.
-function isShown(job: JobView, now: number): boolean {
+//
+// M38c: exported, and typed on only the fields it reads, because Clear history keeps exactly the
+// jobs this shows (core/memory/clearHistory.ts). One rule, so the two cannot disagree: live
+// finding F1 was a second, broader rule ("never dismissed") keeping weeks-old jobs.
+export type PillFields = Pick<JobView, "kind" | "background" | "acknowledged" | "state" | "seenAt" | "stepsRun">;
+
+export function isShown(job: PillFields, now: number): boolean {
   if (job.kind !== "work" || !job.background || job.acknowledged) return false;
   switch (job.state) {
     case "done":

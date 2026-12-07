@@ -137,8 +137,8 @@ question can't refer to anything from before. It asks first, in a Windows dialog
 
 It keeps:
 - remembered facts, your settings and your saved keys;
-- anything still running, or still waiting in the status pill: those are cleared by the next
-  Clear history after they are dismissed.
+- anything still running, or still shown in the status pill: those are cleared by the next
+  Clear history once they have left the pill (dismissed, or faded after you have seen them).
 
 Deleting a row in a database leaves its text in the file until something overwrites it, so the
 app also rebuilds the file. If another program has the database open, that step can't finish and

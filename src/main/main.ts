@@ -696,7 +696,7 @@ app.whenReady().then(() => {
           confirmDelete: (text) => confirmInSettings(text),
           // M38c. The same native dialog, its own fixed text; Cancel is the default.
           confirmClearHistory: (text) => confirmInSettings(text),
-          clearHistory: () => clearHistory(db),
+          clearHistory: () => clearHistory(db, Date.now()),
           clearLog: () => fileLog.clear(),
           stopAgentChrome: () => chromeLauncher.stop(),
           clearWebData: async () => {

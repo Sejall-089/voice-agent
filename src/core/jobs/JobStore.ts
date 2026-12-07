@@ -165,7 +165,9 @@ export class InMemoryJobStore implements JobStore {
   }
 }
 
-interface Row {
+// Exported for Clear history (core/memory/clearHistory.ts), which reads a row the way this store
+// does before asking the pill's rule about it.
+export interface Row {
   id: string;
   instruction: string;
   kind: string;
@@ -187,7 +189,7 @@ interface Row {
   input: string | null;
 }
 
-function fromRow(row: Row): JobRecord {
+export function fromRow(row: Row): JobRecord {
   return {
     id: row.id,
     instruction: row.instruction,

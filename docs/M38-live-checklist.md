@@ -1,7 +1,8 @@
 # M38 — live verification checklist (by hand)
 
-> **PARTLY RUN, 2026-12-07, by Sejal: 15 of 30 ticked.** One failure: 6.2 (finding F1, Clear
-> history kept 24 old background jobs the pill no longer shows; cause found, not yet fixed). Two
+> **PARTLY RUN, 2026-12-07, by Sejal: 15 of 31 ticked.** One failure: 6.2 (finding F1, Clear
+> history kept 24 old background jobs the pill no longer shows; fixed 2026-12-07, re-watch R.1
+> open). Two
 > expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). Open: 0.3 not
 > run; 1.3, 1.4, 1.5, 1.7, 2.1, 2.2, 2.3, 3.2, 3.3, 3.4, 3.5, 4.1, 6.3 to run again or explain;
 > 6.2 failed.
@@ -184,6 +185,15 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
 - [x] **6.6** A job still in the status pill when you clear. **Expect:** it is still in the pill
       afterwards (kept on purpose) and in the thread. Dismiss it and clear again: then it is gone.
 
+## R. Re-watch after a fix
+
+- [ ] **R.1** (F1) Restart `npm run dev` after pulling. Settings → Your data → Clear history →
+      confirm. Press the hotkey. **Expect:** **no "Earlier" button** and no turns (unless
+      something is in the pill right now). **The log line that proves the fixed path ran:** the
+      new log's first line is `[settings] cleared history: N turns, …` with **N of 24 or more**
+      (the 24 old jobs the first version kept). A small N with "Earlier" still there means the fix
+      did not reach them.
+
 ---
 
 ## Known gaps, so nobody mistakes them for failures while testing
@@ -210,10 +220,11 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   from about 45 days ago, all background and never dismissed. 15 were cancelled before any step
   ran, which the pill never shows; 9 were done and seen, which faded from the pill long ago.
   `clearHistory` kept every background job not dismissed (`background AND NOT acknowledged`),
-  which is wider than "still in the status pill", the rule the dialog states. Not fixed yet. The
-  fix: keep exactly the jobs the pill's own rule shows (`isShown`, core/jobs/pill.ts), so the
-  two cannot disagree; a job the pill does not show can no longer be written back, because the
-  pill is the only way to mark one seen or dismissed.
+  which is wider than "still in the status pill", the rule the dialog states. **Fixed
+  2026-12-07:** Clear history now keeps exactly the jobs the pill's own rule shows (`isShown`,
+  core/jobs/pill.ts), so the two cannot disagree; a job the pill does not show cannot be written
+  back, because the pill is the only way to mark one seen or dismissed. A test walks each branch
+  of that rule (4 gone, 6 kept); the old rule put back fails it. **Not yet re-watched: R.1.**
 - **F2 (1.3, 2.2): two expectations in this checklist were wrong, not the app.** 1.3 was written
   as if the island opened blank; since M38b it opens with the thread, by design. 2.2 promised a
   "nothing was sent" line; a lone declined send has shown nothing since M19. Both corrected in
