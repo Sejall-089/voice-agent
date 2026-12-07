@@ -33,4 +33,12 @@ check: M36's case passed in the eval and still landed on View live.
 
 ## Findings
 
-(none yet)
+- **First try, 2026-12-07 (about 17:41 UTC): not a run of box 1.** Sejal's photo showed "I
+  couldn't finish that: something went wrong before anything was done", then "OpenAI Realtime
+  wasn't available, so I listened on this computer instead". The dev log shows every call to
+  OpenAI failing at that moment: Realtime timed out, and the planning call (`chooseTool`) failed
+  with `APIConnectionError` (socket closed) and then `APIConnectionTimeoutError` twice. Planning
+  never finished, so the pointing (and the chooser this fix changed) was never reached. A minute
+  later the API answered from this machine (three requests, 0.35–1.4 s). Box 1 stays open, to be
+  run again. Also seen: on the whisper fallback, one try was heard as "Will can I change the
+  phone?".
