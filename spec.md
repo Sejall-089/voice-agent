@@ -8330,8 +8330,9 @@ Post-v0:
       exactly one place). Mutations caught: placed after the show (5), placed when visible (1), a
       show site bypassing the helper (2). Re-watch R.4: the app part watched right by Sejal
       (2026-12-07: centred and larger at 150%; 1.7 ticked); the recon part's first run changed the
-      scale while the hidden windows were shown, so it could not tell the fix from no fix, and is
-      to run again (the script now says when that happens). `npm test`: 4570 passed, 139 skipped, 198 files (197 run).
+      scale while the hidden windows were shown, so it could not tell the fix from no fix; the
+      script was changed to keep them hidden until the change, and the second run reached the
+      fixed path: APP-HIDDEN (no fix) opened at x 373, FIXED-HIDDEN at x 320. R.4 ticked. `npm test`: 4570 passed, 139 skipped, 198 files (197 run).
       Possibly older than M38: the bar was the same window, sized in the same DIP.
     - **Recon first** (`scripts/island-recon.cjs`, read-only: a bar-like window at the top
       centre, pixels read from the composed desktop, takes no focus):

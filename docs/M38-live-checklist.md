@@ -1,6 +1,6 @@
 # M38 — live verification checklist (by hand)
 
-> **RUN, 2026-12-07, by Sejal: 30 of 34 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4
+> **RUN, 2026-12-07, by Sejal: 31 of 34 ticked** (31, plus the re-watches R.2 and R.3 for F3/F4
 > and R.4 for F6). Failures:
 > - 6.2 (finding F1: Clear history kept 24 old background jobs the pill no longer shows; fixed and
 >   re-watched, R.1 ticked);
@@ -9,12 +9,12 @@
 >   R.3 ticked);
 > - 1.7 (finding F6: after raising the display scale the island "didn't grow". Measured: it should
 >   grow; a bar hidden through the change opened off-centre, fixed; watched right after the fix,
->   1.7 ticked; R.4's script part to run again).
+>   1.7 ticked; re-watched, R.4 ticked).
 >
 > Two expectations here were wrong and are corrected in place (1.3, 2.2: finding F2). 6.3's steps
 > were wrong too (finding F5), and it passed once corrected.
 >
-> Open: R.4 (F6's re-watch: the app part watched right, the script part to run again); 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
+> Open: 3.2 (link half skipped); 3.4 and 6.2 (failed, superseded by their
 > re-watches).
 >
 > A ticked box means **a person at the keyboard watched it happen in the
@@ -238,7 +238,7 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
 - [x] **R.3** (F4) Press the hotkey after R.2. **Expect:** "what time is it?" and "what's the
       date?" are both in the thread, with their answers. (A question about the jobs, "what's
       running?", now appears there too.) **Watched 2026-12-07, Sejal: "worked right".**
-- [ ] **R.4** (F6, and 1.7 again) Two parts.
+- [x] **R.4** (F6, and 1.7 again) Two parts.
       1. **The fix, measured.** Set the scale to 125%. Run `npx electron scripts/scale-recon.cjs`,
          change the scale to 150%, wait 20 s, Ctrl+C. **Expect:** after the change, FIXED-HIDDEN
          reads **x 320** when shown (centred), where APP-HIDDEN reads x 373.
@@ -257,6 +257,10 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
       start, then stay hidden until the scale changes, and are shown 2 s after it. Wait for
       "Ready.", change the scale, and read the `[shown after the change]` lines: FIXED-HIDDEN at
       x 320, APP-HIDDEN at about x 373.
+      **Part 1 run again 2026-12-07 (Sejal), and it reached the fixed path:** at the change only
+      RAW-VISIBLE and APP-VISIBLE were on screen. Shown 2 s after it, APP-HIDDEN (no fix) opened
+      at **x 373, y 256**, off-centre, and FIXED-HIDDEN (placed before the show, as the bar now is)
+      at **x 320, y 408**, where it belongs. With part 2 watched, R.4 is ticked.
 
 ---
 
@@ -356,8 +360,8 @@ Do three or four instructions in a row first, one of them spoken (hold the hotke
   its re-placement held. Tests: each show path places the bar while it is still hidden, a visible
   bar is not placed again, and the window is shown in exactly one place. Mutations caught: placed
   after the show and also when visible (5 tests), placed when already visible (1), one show site
-  bypassing the helper (2). The recon now has a FIXED-HIDDEN window placed the same way. **Not
-  re-watched: R.4.** The "didn't grow" half of 1.7 is still open. **Not fixed; cause not found.** It may
+  bypassing the helper (2). The recon now has a FIXED-HIDDEN window placed the same way. **Re-watched
+  2026-12-07: R.4 ticked** (FIXED-HIDDEN x 320, APP-HIDDEN x 373). The "didn't grow" half of 1.7 is still open. **Not fixed; cause not found.** It may
   predate M38: the old bar was the same window, sized in the same DIP.
 - **F7, observed, not M38's: speech heard in another language.** Sejal's 2026-12-07 photo: a
   spoken "what is this?" became "これは何ですか?" in the thread, and was answered in Japanese.
