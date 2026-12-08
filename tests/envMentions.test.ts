@@ -40,7 +40,7 @@ const DECISIONS: [string, string, Decision][] = [
   ["src/core/settingsForm.ts", "Using the Chrome at CHROME_DEBUG_URL (.env)", "dev-only"],
   ["src/main/main.ts", "Set HOTKEY in .env", "B9 + post-release"],
   ["src/main/main.ts", "Set DICTATE_HOTKEY in .env", "B9 + post-release"],
-  ["src/renderer/settings/Settings.tsx", "Set by .env (overrides this)", "dev-only"],
+  ["src/renderer/settings/Field.tsx", "Set by .env (overrides this)", "dev-only"],
 ];
 
 const mentions = (): Mention[] => findEnvMentions(fileURLToPath(new URL("..", import.meta.url))) as Mention[];

@@ -3,6 +3,8 @@ import { EFFORTS, PROVIDER_MODELS } from "./llm/modelSettings.ts";
 import type { FieldView } from "./secrets.ts";
 import type { VoiceState } from "./speech/voiceState.ts";
 import { slackConfigured } from "./setup.ts";
+import type { HotkeyRow } from "./hotkeyLabel.ts";
+import type { SettingsTarget } from "./notch/look.ts";
 
 // What crosses the settings window's IPC (src/main/settings/settingsHandlers.ts ↔
 // src/preload/settings.ts). Here, in core, so the renderer can name the types without importing
@@ -28,6 +30,8 @@ export interface SettingsPayload {
   data: { folder: string; wiped: string | null };
   // M35 (B7). The optional voice download: where it stands, and the size the button says.
   voice: { state: VoiceState; sizeLabel: string };
+  // M39g. The hotkeys Windows actually granted this run, for the Status page (null: none free).
+  hotkeys: HotkeyRow[];
 }
 
 // M35 (B5). Export log / Delete all my data. A sentence, nothing else: never a path chosen by main
@@ -37,6 +41,9 @@ export type DeleteReply = { started: boolean; sentence: string } | null;
 // M38c. Clear history: whether anything was deleted, and the sentence saying what.
 export type ClearReply = { cleared: boolean; sentence: string } | null;
 export type VoiceReply = VoiceState | null;
+// M39g. The History page's delete and copy.
+export type HistoryDeleteReply = { deleted: true } | { deleted: false; sentence: string };
+export type HistoryCopyReply = { copied: boolean };
 
 export type SaveReply = { ok: true; restart: "button" | "manual" } | { ok: false; error: string };
 export type TestReply = { sentence: string } | null;
@@ -228,6 +235,23 @@ function labelOf(key: string): string {
   return key;
 }
 
+// M39g. Which of Slack's two ways the Accounts card shows first: the one in use. A bot token wins
+// when both are saved (the webhook is "used only when there is no bot token"), so a saved bot
+// token, or neither, is the bot; a saved webhook alone is the webhook. Switching only changes which
+// fields are shown: saving one way never sends, and so never clears, the other's key.
+export type SlackMode = "bot" | "webhook";
+export const SLACK_MODE_FIELDS: Readonly<Record<SlackMode, readonly string[]>> = {
+  bot: ["SLACK_BOT_TOKEN"],
+  webhook: ["SLACK_WEBHOOK_URL", "SLACK_WEBHOOK_CHANNEL"],
+};
+export function slackMode(view: Readonly<Record<string, FieldView>>): SlackMode {
+  const set = (key: string): boolean => {
+    const field = view[key];
+    return field !== undefined && (field.secret ? field.set : field.value.trim() !== "");
+  };
+  return !set("SLACK_BOT_TOKEN") && set("SLACK_WEBHOOK_URL") ? "webhook" : "bot";
+}
+
 // The status list. One row per feature, from the resolved config and the connector menu.
 export type FeatureState = "set" | "not-set" | "off" | "source-only";
 
@@ -235,6 +259,9 @@ export interface FeatureRow {
   label: string;
   state: FeatureState;
   detail: string;
+  // M39g. Where "Set up →" takes the user: the page and card of the Voice Agent window that sets
+  // this feature up. Null when nothing in the window can (Calendar in the installed app).
+  target: SettingsTarget | null;
 }
 
 const has = (config: Config, key: string): boolean => (config[key]?.trim() ?? "").length > 0;
@@ -244,38 +271,62 @@ export function featureStatus(
   options: { packaged: boolean; connectorStubs: readonly string[]; chromeVerified?: boolean },
 ): FeatureRow[] {
   const stubbed = (prefix: string): boolean => options.connectorStubs.some((name) => name.startsWith(`${prefix}__`));
-  const row = (label: string, state: FeatureState, detail: string): FeatureRow => ({ label, state, detail });
+  const row = (label: string, state: FeatureState, detail: string, target: SettingsTarget | null): FeatureRow => ({
+    label,
+    state,
+    detail,
+    target,
+  });
+  // M39g: the Status page is its own page now, so no sentence says "below"; each row carries the
+  // card that sets it up instead.
+  const accounts = (card: string): SettingsTarget => ({ page: "accounts", card });
+  const voicePrivacy = (card: string): SettingsTarget => ({ page: "voice-privacy", card });
   return [
     has(config, "OPENAI_API_KEY")
-      ? row("OpenAI", "set", "Ready.")
-      : row("OpenAI", "not-set", "Required: add your API key below."),
+      ? row("OpenAI", "set", "Ready.", accounts("openai"))
+      : row("OpenAI", "not-set", "Required: add your API key.", accounts("openai")),
     has(config, "WHISPER_EXE_PATH") && has(config, "WHISPER_MODEL_PATH")
-      ? row("Voice input and dictation", "set", "Ready.")
-      : row("Voice input and dictation", "not-set", "Not downloaded yet: use Download voice files below. Typing works without it."),
+      ? row("Voice input and dictation", "set", "Ready.", voicePrivacy("voice"))
+      : row(
+          "Voice input and dictation",
+          "not-set",
+          "Not downloaded yet: download the voice files. Typing works without it.",
+          voicePrivacy("voice"),
+        ),
     has(config, "PIPER_EXE_PATH") && has(config, "PIPER_MODEL_PATH")
-      ? row("Spoken replies", "set", "Ready.")
-      : row("Spoken replies", "not-set", "Not downloaded yet: use Download voice files below. Replies are shown, not spoken."),
+      ? row("Spoken replies", "set", "Ready.", voicePrivacy("voice"))
+      : row(
+          "Spoken replies",
+          "not-set",
+          "Not downloaded yet: download the voice files. Replies are shown, not spoken.",
+          voicePrivacy("voice"),
+        ),
     slackConfigured(config)
-      ? row("Slack", "set", "Ready.")
-      : row("Slack", "not-set", "Add a bot token or a webhook below."),
+      ? row("Slack", "set", "Ready.", accounts("slack"))
+      : row("Slack", "not-set", "Add a bot token or a webhook.", accounts("slack")),
     has(config, "LINEAR_API_KEY") && !stubbed("linear")
-      ? row("Linear", "set", "Ready.")
-      : row("Linear", "not-set", "Add an API key and a team below."),
+      ? row("Linear", "set", "Ready.", accounts("linear"))
+      : row("Linear", "not-set", "Add an API key and a team.", accounts("linear")),
     has(config, "GITHUB_TOKEN") && !stubbed("github")
-      ? row("GitHub", "set", "Ready.")
-      : row("GitHub", "not-set", "Add a token, owner and repository below."),
+      ? row("GitHub", "set", "Ready.", accounts("github"))
+      : row("GitHub", "not-set", "Add a token, owner and repository.", accounts("github")),
     has(config, "CHROME_DEBUG_URL")
-      ? row("Gmail and Notion", "set", "Using the Chrome at CHROME_DEBUG_URL (.env).")
+      ? row("Gmail and Notion", "set", "Using the Chrome at CHROME_DEBUG_URL (.env).", accounts("chrome"))
       : options.chromeVerified === true
-        ? row("Gmail and Notion", "set", "Ready (the agent's Chrome).")
-        : row("Gmail and Notion", "not-set", "Launch Chrome for the agent below."),
+        ? row("Gmail and Notion", "set", "Ready (the agent's Chrome).", accounts("chrome"))
+        : row("Gmail and Notion", "not-set", "Launch Chrome for the agent.", accounts("chrome")),
     options.packaged
-      ? row("Google Calendar", "source-only", "Not available in this version of the app.")
+      ? row("Google Calendar", "source-only", "Not available in this version of the app.", null)
       : has(config, "GOOGLE_CLIENT_ID") && has(config, "GOOGLE_CLIENT_SECRET") && has(config, "GOOGLE_REFRESH_TOKEN")
-        ? row("Google Calendar", "set", "Ready.")
-        : row("Google Calendar", "not-set", "Run npm run calendar:connect and set the GOOGLE values in .env."),
+        ? row("Google Calendar", "set", "Ready.", accounts("calendar"))
+        : row(
+            "Google Calendar",
+            "not-set",
+            "Run npm run calendar:connect and set the GOOGLE values in .env.",
+            accounts("calendar"),
+          ),
     config["POINTING_ENABLED"] === "1"
-      ? row("Pointing", "set", "On.")
-      : row("Pointing", "off", "Off. Turn it on below."),
+      ? row("Pointing", "set", "On.", voicePrivacy("pointing"))
+      : row("Pointing", "off", "Off. Turn it on.", voicePrivacy("pointing")),
   ];
 }

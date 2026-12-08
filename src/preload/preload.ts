@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { IpcRendererEvent } from "electron";
-import type { HistoryItem } from "../core/history.ts";
 import type { NotchCaption, NotchEcho, SettingsTarget } from "../core/notch/look.ts";
 import type { IslandAnchor } from "../core/island.ts";
 import type { Size } from "../core/notch/shape.ts";
@@ -11,8 +10,10 @@ import type { DictationView } from "../core/notch/dictation.ts";
 // (contextIsolation on). Channels mirror the WindowsShell IPC contract.
 const api = {
   // main → renderer: the bar was opened; renderer should reset + focus its input.
-  onShow(callback: () => void): () => void {
-    const listener = (): void => callback();
+  // M39g: with `prefill`, the box opens holding that text ("Ask again"), not yet run.
+  onShow(callback: (prefill?: string) => void): () => void {
+    const listener = (_event: unknown, options?: { prefill?: unknown }): void =>
+      callback(typeof options?.prefill === "string" ? options.prefill : undefined);
     ipcRenderer.on("commandbar:show", listener);
     return () => ipcRenderer.removeListener("commandbar:show", listener);
   },
@@ -109,11 +110,6 @@ const api = {
     const listener = (_e: IpcRendererEvent, view: StepsView | null): void => callback(view);
     ipcRenderer.on("commandbar:steps", listener);
     return () => ipcRenderer.removeListener("commandbar:steps", listener);
-  },
-  // renderer → main (M38b): a page of the history thread, newest first. `before` is the
-  // creation time of the oldest item already shown; leave it out for the first page.
-  historyPage(before?: number): Promise<HistoryItem[]> {
-    return ipcRenderer.invoke("history:page", before) as Promise<HistoryItem[]>;
   },
 
   // --- Voice (M7). Audio is captured here in the renderer; main only orchestrates. ---

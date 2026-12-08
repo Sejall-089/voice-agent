@@ -493,6 +493,23 @@ A new section, "Added after v0 (M39)", and an amended OUT entry for UI:
   - the renderer pages (clamp and fade, icons, copied check, search, Ctrl+F and Esc, empty).
 - **Recons:** `look-recon` (every page, light and dark, Mica pictures) and `history-recon`
   pointed at the window.
+- **Built 2026-12-08 (spec.md §9 M39g), where it differs from the above:**
+  - "Ask again" and Copy send an entry ID, and main reads the instruction or answer from the
+    store itself; both refuse an entry whose delete is waiting. Links in an answer go through
+    `settings:open-link`, checked again with `isAllowedResultLink`.
+  - The delete is checked at once by the same rule (a kept entry is refused with a sentence,
+    nothing hidden), and again at the commit. The rule is one function, `keptFromDeletion`,
+    shared with Clear history; the delete compacts the file afterwards, as Clear history does.
+  - Deep links are pulled, not pushed: main holds the target and pings `settings:navigate`; the
+    page takes it (`settings:take-target`), so one asked for while the page loads is not lost.
+  - Clear history also moved to the app's confirm window (normal tone), beside Delete all (red).
+  - The clipboard switch reads "Include what I copied"; "below" left the Status sentences and the
+    disclosure ("in Voice and privacy").
+  - The look recon found four things, all fixed: every answer faded (now only one three lines
+    really cut), head-less cards padded twice, the pointing switch mid-row, and Linear's and
+    GitHub's white marks invisible on light cards. Mica pictures need the window active, so
+    `look-recon --mica` exists but was not run (it takes focus): M39h's checklist.
+  - Recons: `look-recon` 137/137, `history-recon` 19/19.
 
 ### M39h — close-out (`/milestone-closeout M39`)
 - Typecheck and `npm test`.

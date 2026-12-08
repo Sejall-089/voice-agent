@@ -6,6 +6,7 @@ import { release } from "node:os";
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   globalShortcut,
   ipcMain,
@@ -35,14 +36,13 @@ import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
 import { combineInstructionBusy, createOnDictateHotkey, onCopyDictation } from "./dictate.ts";
 import { onSettingsGear, onSetupButton } from "./settingsGear.ts";
 import { IslandPlacement } from "./islandPlacement.ts";
-import { onHistoryPage } from "./historyHandler.ts";
 import { islandBounds, islandSize } from "../core/island.ts";
 import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
-import { ConfirmWindow } from "./confirm/ConfirmWindow.ts";
+import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
 import { PillController } from "./pill/PillController.ts";
 import { WindowsPointerWatcher } from "./shell/WindowsPointerWatcher.ts";
 import { JobManager } from "../core/jobs/JobManager.ts";
@@ -72,7 +72,11 @@ import { createLLMClient, modelSettingsFor } from "../core/llm/factory.ts";
 import { describeModelSettings } from "../core/llm/modelSettings.ts";
 import { createUsageLog } from "../core/llm/usage.ts";
 import { createDatabase } from "../core/memory/db.ts";
-import { clearHistory } from "../core/memory/clearHistory.ts";
+import { clearHistory, deleteHistoryEntry, historyDeleteCheck } from "../core/memory/clearHistory.ts";
+import { historyPage } from "../core/history.ts";
+import { hotkeyRows, type HotkeyRow } from "../core/hotkeyLabel.ts";
+import { FIRST_RUN_TARGET } from "../core/notch/look.ts";
+import { HistoryDeletes } from "./settings/historyDeletes.ts";
 import { SqliteMemory } from "../core/memory/SqliteMemory.ts";
 import { SlackSender, webhookChannelWarning } from "../core/senders/SlackSender.ts";
 import { SlackBotSender } from "../core/senders/SlackBotSender.ts";
@@ -179,6 +183,10 @@ let elementsSurface: WindowsElements | null = null;
 let statusPill: PillWindow<BrowserWindow> | null = null;
 // M39e. The app's own confirm window; a question up at quit is a No.
 let confirmWindowRef: ConfirmWindow<BrowserWindow, BrowserWindow> | null = null;
+// M39g. The Voice Agent window's own questions (Clear history, Delete all my data), and the
+// History deletes still waiting out their Undo: both settled at quit.
+let settingsConfirmRef: ConfirmWindow<BrowserWindow, BrowserWindow | undefined> | null = null;
+let historyDeletesRef: HistoryDeletes | null = null;
 // M27. Watches mouse presses while the pill's list is open; a PowerShell host, disposed at quit.
 let pointerWatcher: WindowsPointerWatcher | null = null;
 let pillTimer: ReturnType<typeof setInterval> | null = null;
@@ -328,30 +336,34 @@ app.whenReady().then(() => {
   // again, 9 of 9 points (scripts/own-confirm-recon.cjs). SANDBOXED with its own tiny preload,
   // never navigates and never opens another window, like the settings window.
   const islandWindow = commandBar;
+  // The window, as both kinds of question make it (M39g: the Voice Agent window's too).
+  const createConfirm = (options: ConfirmWindowOptions & { parent: BrowserWindow | undefined }): BrowserWindow => {
+    const win = new BrowserWindow({
+      ...options,
+      // The page's own background, so nothing white flashes in dark mode before it paints.
+      backgroundColor: nativeTheme.shouldUseDarkColors ? "#1e2028" : "#ffffff",
+      webPreferences: {
+        preload: join(__dirname, "../preload/confirm.js"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", (event) => event.preventDefault());
+    return win;
+  };
+  const loadConfirm = (win: BrowserWindow): Promise<void> =>
+    !app.isPackaged && process.env["ELECTRON_RENDERER_URL"]
+      ? win.loadURL(`${process.env["ELECTRON_RENDERER_URL"]}/confirm.html`)
+      : win.loadFile(join(__dirname, "../renderer/confirm.html"));
+  // Centred on the display under the pointer: where the person is looking.
+  const confirmWorkArea = () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const confirmWindow = new ConfirmWindow<BrowserWindow, BrowserWindow>({
     owner: () => islandWindow,
-    create: (options) => {
-      const win = new BrowserWindow({
-        ...options,
-        // The page's own background, so nothing white flashes in dark mode before it paints.
-        backgroundColor: nativeTheme.shouldUseDarkColors ? "#1e2028" : "#ffffff",
-        webPreferences: {
-          preload: join(__dirname, "../preload/confirm.js"),
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true,
-        },
-      });
-      win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-      win.webContents.on("will-navigate", (event) => event.preventDefault());
-      return win;
-    },
-    load: (win) =>
-      !app.isPackaged && process.env["ELECTRON_RENDERER_URL"]
-        ? win.loadURL(`${process.env["ELECTRON_RENDERER_URL"]}/confirm.html`)
-        : win.loadFile(join(__dirname, "../renderer/confirm.html")),
-    // Centred on the display under the pointer: where the person is looking.
-    workArea: () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    create: createConfirm,
+    load: loadConfirm,
+    workArea: confirmWorkArea,
     // The pointer marker is cleared when a question opens (M39a change 3): it would otherwise sit
     // over the question, at the same always-on-top level.
     onOpen: () => screenSurface?.clearPointer(),
@@ -362,39 +374,54 @@ app.whenReady().then(() => {
   shell.attachConfirmPresenter(confirmWindow);
   // From the confirm window's page, and only from it: ConfirmWindow checks the sender and the
   // nonce again, so a message from any other window is dropped there.
+  // M35. The settings window, the Voice Agent window since M39g. A second launch (the Start-menu
+  // entry, while this copy is already running) opens it — through M34 it only said "I'm already
+  // running". Closing it commits every History delete still waiting out its Undo.
+  const settingsWindow = new SettingsWindow({
+    outDir: join(__dirname, ".."),
+    onClosed: () => historyDeletesRef?.commitAll(),
+  });
+  onSecondLaunch = () => void settingsWindow.open();
+  // M39g. Clear history and Delete all my data ask in the app's own confirm window (M39e), owned by
+  // the Voice Agent window, with the fixed text from settingsHandlers.ts: Cancel first and the
+  // default, Esc and a stray Enter both Cancel. The page can ask for it and never answer it.
+  // Delete all is the one red question. A window that fails to show is a No: nothing is deleted.
+  const settingsConfirm = new ConfirmWindow<BrowserWindow, BrowserWindow | undefined>({
+    owner: () => settingsWindow.window() ?? undefined,
+    create: createConfirm,
+    load: loadConfirm,
+    workArea: confirmWorkArea,
+    log: (line) => console.log(`[settings] ${line}`),
+  });
+  settingsConfirmRef = settingsConfirm;
+  const confirmInSettings = async (
+    text: { message: string; detail: string; confirm: string },
+    tone?: "danger",
+  ): Promise<boolean> => {
+    try {
+      return await settingsConfirm.present({
+        question: text.message,
+        text: text.detail,
+        approveLabel: text.confirm,
+        service: "app",
+        ...(tone === undefined ? {} : { tone }),
+      });
+    } catch {
+      console.log("[settings] the confirm window failed to show: nothing was done");
+      return false;
+    }
+  };
+  // From a confirm window's page, and only from it: each ConfirmWindow checks the sender and the
+  // nonce again, so a message from any other window, the other kind of question's included, is
+  // dropped there.
   ipcMain.on("confirm:ready", (event, nonce: unknown, height: unknown) => {
     confirmWindow.ready(event.sender, nonce, height);
+    settingsConfirm.ready(event.sender, nonce, height);
   });
   ipcMain.on("confirm:answer", (event, nonce: unknown, approved: unknown) => {
     confirmWindow.answer(event.sender, nonce, approved);
+    settingsConfirm.answer(event.sender, nonce, approved);
   });
-  // M35. The settings window. A second launch (the Start-menu entry, while this copy is already
-  // running) opens it — through M34 it only said "I'm already running".
-  const settingsWindow = new SettingsWindow({ outDir: join(__dirname, "..") });
-  onSecondLaunch = () => void settingsWindow.open();
-  // M35 (B5), M38c. A native confirm over Settings, with fixed text from settingsHandlers.ts. The
-  // page can ask for it and never answer it; Cancel is the default button.
-  const confirmInSettings = async (text: {
-    title: string;
-    message: string;
-    detail: string;
-    confirm: string;
-    cancel: string;
-  }): Promise<boolean> => {
-    const options = {
-      type: "warning" as const,
-      title: text.title,
-      message: text.message,
-      detail: text.detail,
-      buttons: [text.confirm, text.cancel],
-      defaultId: 1,
-      cancelId: 1,
-      noLink: true,
-    };
-    const parent = settingsWindow.window();
-    const answer = parent === null ? await dialog.showMessageBox(options) : await dialog.showMessageBox(parent, options);
-    return answer.response === 0;
-  };
 
   // M35. THE CONFIGURATION, decided once, here, before anything reads it: the app's own saved
   // settings (keys encrypted with safeStorage — Windows DPAPI), with `.env` as the developer
@@ -500,15 +527,18 @@ app.whenReady().then(() => {
   // one, and the first thing it does is relabel whatever was still live when the app last
   // stopped: `interrupted`, never resumed. No tool is reachable from this call.
   const jobStore = new SqliteJobStore(db);
-  // M38b. The island's history thread: a page of past instructions, for the bar's own page only
-  // (src/main/historyHandler.ts).
-  ipcMain.handle("history:page", (event, before: unknown) =>
-    onHistoryPage(event.sender === commandBar?.webContents, before, {
-      jobs: jobStore,
-      log: memory,
-      now: () => Date.now(),
-    }),
-  );
+  // M39g. Two things the Voice Agent window reads that are made further down: the hotkeys Windows
+  // granted (registered after this IPC), and "Ask again", which is the hotkey's own handler.
+  let grantedHotkeys: HotkeyRow[] = [];
+  let askAgainRef: ((instruction: string) => void) | null = null;
+  // M39g. The History page's deletes wait out their Undo here, and commit when the Voice Agent
+  // window closes or the app quits (src/main/settings/historyDeletes.ts). The rule of what may be
+  // deleted is Clear history's, checked again at the commit (core/memory/clearHistory.ts).
+  const historyDeletes = new HistoryDeletes({
+    commit: (id) => deleteHistoryEntry(db, id, Date.now()),
+    log: (line) => console.log(line),
+  });
+  historyDeletesRef = historyDeletes;
   const jobs = new JobManager({
     store: jobStore,
     foregroundFree: () => shell.isForegroundFree(),
@@ -789,8 +819,9 @@ app.whenReady().then(() => {
             return answer.canceled || answer.filePath === undefined || answer.filePath === "" ? null : answer.filePath;
           },
           writeFile: (path, text) => nodeFs.writeFileSync(path, text, "utf8"),
-          confirmDelete: (text) => confirmInSettings(text),
-          // M38c. The same native dialog, its own fixed text; Cancel is the default.
+          // M39g: the app's own confirm window, red; Cancel is the default.
+          confirmDelete: (text) => confirmInSettings(text, "danger"),
+          // M38c. The same window, its own fixed text; Cancel is the default.
           confirmClearHistory: (text) => confirmInSettings(text),
           clearHistory: () => clearHistory(db, Date.now()),
           clearLog: () => fileLog.clear(),
@@ -805,6 +836,19 @@ app.whenReady().then(() => {
         },
         // M35 (B7): the optional voice download, into <userData>\speech.
         voice: voiceDownloader,
+        // M39g. The History page: read by id from the jobs table; the page never sends text.
+        history: {
+          page: ({ before, query, hidden }) =>
+            historyPage({ jobs: jobStore, log: memory, now: Date.now() }, before, { query, hidden }),
+          check: (id) => historyDeleteCheck(db, id, Date.now()),
+          entry: (id) => jobStore.historyEntry(id),
+          copy: (text) => clipboard.writeText(text),
+          // Late-bound: the hotkey handler is built further down.
+          askAgain: (instruction) => askAgainRef?.(instruction),
+        },
+        deletes: historyDeletes,
+        hotkeys: () => grantedHotkeys,
+        navigation: settingsWindow.navigation,
       },
       (event) => settingsWindow.isSender(event),
     ),
@@ -824,13 +868,14 @@ app.whenReady().then(() => {
       fromBar: event.sender === commandBar?.webContents,
       target,
       shell,
-      openSettings: () => void settingsWindow.open(),
+      openSettings: (target) => void settingsWindow.open(target),
     });
   });
-  // First run: nothing can be planned without an OpenAI key, so Settings opens by itself.
+  // First run: nothing can be planned without an OpenAI key, so Settings opens by itself, on the
+  // OpenAI card.
   if (firstRun(config)) {
     console.log("[main] no OpenAI key - opening Settings");
-    settingsWindow.open();
+    settingsWindow.open(FIRST_RUN_TARGET);
   }
   for (const tool of tools) if (tool.name.includes("__")) connectorToolNames.add(tool.name);
   // The draft being iterated on. One per app run, in memory only — a draft is scratch state,
@@ -1029,7 +1074,9 @@ app.whenReady().then(() => {
     realtime: realtimeSlot,
   };
   const onHotkey = createOnInstructionHotkey(instructionDeps);
-  const hotkey = registerHotkey(shell, onHotkey, config);
+  const hotkey = registerHotkey(shell, () => onHotkey(), config);
+  // M39g. The History page's "Ask again": the hotkey's own handler and guards, the box filled.
+  askAgainRef = (instruction) => onHotkey({ prefill: instruction });
   // M38 F3. A line typed into the open island after its first instruction: the same guards and
   // the same run, by the same deps (instructionHotkey.ts `createOnIslandInstruction`).
   shell.onIslandSubmit(createOnIslandInstruction(instructionDeps));
@@ -1060,6 +1107,9 @@ app.whenReady().then(() => {
         onDictate();
       }, config)
     : null;
+
+  // M39g. What the Status page shows: the hotkeys Windows granted this run.
+  grantedHotkeys = hotkeyRows({ instruction: hotkey, dictation: dictateHotkey, dictationAvailable: onDictate !== null });
 
   // Typing, or dismissing the bar, silently discards the recording. Both are "I did not
   // mean to dictate", and neither should ever produce a stray transcript. Both sessions'
@@ -1438,4 +1488,7 @@ app.on("will-quit", () => {
   pointerWatcher?.dispose();
   // M39e. A question still up is answered No, and its window goes with the app.
   confirmWindowRef?.dispose();
+  settingsConfirmRef?.dispose();
+  // M39g. A History delete still waiting out its Undo is committed: it was asked for.
+  historyDeletesRef?.commitAll();
 });

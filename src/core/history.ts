@@ -1,10 +1,13 @@
 import { HISTORY_PAGE_SIZE } from "./historyPageSize.ts";
+import type { HistoryQuery } from "./historySearch.ts";
 import type { HistoryEntry, JobStore } from "./jobs/JobStore.ts";
 import { PREVIOUS_TURN_MAX_AGE_MS, withheldFromFollowUps } from "./planner.ts";
 import { EARLIER_TURNS_FETCH, followUpTurns } from "./recentTurns.ts";
 import type { ActionLog } from "./types.ts";
 
-// M38b. One page of the island's history thread.
+// M38b. One page of the island's history thread. Since M39g, of the Voice Agent window's History
+// page: the same list, searched (core/historySearch.ts), and without the entries whose delete is
+// waiting out its Undo (`hidden`, held in main), so a reload never shows one coming back.
 //
 // The thread shows past instructions and the text shown as their answers, newest first, from
 // the `jobs` table: every instruction since M23 has a row there. Nothing new is stored for it.
@@ -31,12 +34,14 @@ export interface HistoryItem extends HistoryEntry {
 
 export function historyPage(
   deps: {
-    jobs: Pick<JobStore, "listHistory">;
+    jobs: Pick<JobStore, "searchHistory">;
     log: Pick<ActionLog, "getRecent">;
     now: number;
   },
   before?: number,
+  options: { query?: HistoryQuery; hidden?: ReadonlySet<string> } = {},
 ): HistoryItem[] {
+  const hidden = options.hidden ?? new Set<string>();
   const { previous, earlier } = followUpTurns(
     deps.log.getRecent(EARLIER_TURNS_FETCH),
     deps.now,
@@ -47,11 +52,16 @@ export function historyPage(
   for (const turn of previous === null ? earlier : [...earlier, previous]) {
     if (turn.jobId !== undefined) sent.add(turn.jobId);
   }
-  return deps.jobs.listHistory({ before, limit: HISTORY_PAGE_SIZE }).map((entry) => ({
-    ...entry,
-    followUp: sent.has(entry.id),
-    recent: deps.now - entry.createdAt <= PREVIOUS_TURN_MAX_AGE_MS,
-  }));
+  // Read past the hidden ones, so a full page stays full and "more" is not wrongly ruled out.
+  return deps.jobs
+    .searchHistory({ query: options.query ?? { kind: "all" }, before, limit: HISTORY_PAGE_SIZE + hidden.size })
+    .filter((entry) => !hidden.has(entry.id))
+    .slice(0, HISTORY_PAGE_SIZE)
+    .map((entry) => ({
+      ...entry,
+      followUp: sent.has(entry.id),
+      recent: deps.now - entry.createdAt <= PREVIOUS_TURN_MAX_AGE_MS,
+    }));
 }
 
 // What `before` the page asked for, checked: undefined (the first page) or a finite number.

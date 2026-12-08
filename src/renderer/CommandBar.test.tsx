@@ -219,6 +219,22 @@ describe("the flows that read and write the box still work", () => {
     expect(bridge.sent.filter((entry) => entry.startsWith("submit"))).toEqual(['submit:"open my dashboard"']);
   });
 
+  // M39g, "Ask again". The earlier instruction is IN the box and nothing is submitted until Enter;
+  // it is a typed bar (no listening look), and typing into it does not report "I started typing"
+  // to a microphone that was never opened.
+  it("ASK AGAIN: the box opens holding the instruction, nothing runs until Enter, and it is the typing look", () => {
+    enter("something left over");
+    bridge.fire("show", "summarize my inbox");
+    expect(box().value).toBe("summarize my inbox");
+    expect(kind()).toBe("typing");
+    expect(bridge.sent.filter((entry) => entry.startsWith("submit"))).toEqual([]);
+    const before = bridge.sent.length;
+    enter("summarize my inbox again");
+    expect(bridge.sent.slice(before)).not.toContain("typing");
+    press("Enter");
+    expect(bridge.sent.filter((entry) => entry.startsWith("submit"))).toEqual(['submit:"summarize my inbox again"']);
+  });
+
   // M34 (E2). M33's rows 672 and 674 logged "remember the team is social" for what Sejal says she
   // typed with a "#". The box is not where it goes missing: typed one key at a time, as a keyboard
   // delivers it, with the microphone idle and with it recording (the bar opens listening), the

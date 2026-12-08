@@ -50,7 +50,8 @@ export interface InstructionHotkeyShell {
   // Never a way to open the bar.
   refocusCapture(): boolean;
   narrate(text: string): void;
-  showInput(): Promise<string>;
+  // `prefill` (M39g, "Ask again"): the box opens holding that text, caret at its end.
+  showInput(prefill?: string): Promise<string>;
   // M15. Take down the pointing marker, if there is one. A no-op on an install with vision off,
   // and on one where nothing has been pointed at.
   clearPointer(): void;
@@ -150,7 +151,7 @@ export interface PressLike {
 // logged why, naming `who`.
 function passesGuards(
   deps: Pick<InstructionHotkeyDeps, "shell" | "dictation" | "voice" | "speech" | "chain">,
-  who: "instruction hotkey" | "island instruction",
+  who: "instruction hotkey" | "island instruction" | "ask again",
 ): boolean {
   const { shell, dictation, voice, speech, chain } = deps;
   // 1. Dictation and the instruction bar share one microphone AND, while dictation is
@@ -250,11 +251,19 @@ function passesGuards(
   return true;
 }
 
-export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => void {
+// `prefill` (M39g): the History page's "Ask again". Everything the hotkey does, by the same
+// guards, except the two things that belong to SPEAKING: the microphone is not opened and no
+// Realtime session starts, because the instruction is already written. It runs only when Enter is
+// pressed, as typed, and never as a transcript (an emptied box sends nothing to the microphone it
+// never opened). The window snapshot is taken as for the hotkey: the window the person was
+// looking at is the Voice Agent window, and that is what a pointing question would read.
+export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): (options?: { prefill?: string }) => void {
   const { shell, voice, speech, detach, runInstruction, now, submitted, realtime } = deps;
 
-  return (): void => {
-    if (!passesGuards(deps, "instruction hotkey")) return;
+  return (options?: { prefill?: string }): void => {
+    const prefill = options?.prefill;
+    const asking = prefill !== undefined;
+    if (!passesGuards(deps, asking ? "ask again" : "instruction hotkey")) return;
 
     // 4a. (M23) Nothing blocked the press. The job that had the bar — if one is still working —
     //     is detached HERE, before the bar is reset for the new instruction: from this line on
@@ -264,7 +273,7 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
     //
     //     (M25) And said in the log, so a job found in the pill can be traced to the press that
     //     put it there. Only here — an ignored press already logs why it was ignored.
-    console.log("[main] instruction hotkey accepted");
+    console.log(asking ? "[main] ask again accepted" : "[main] instruction hotkey accepted");
     detach?.("hotkey");
 
     // 5. Barge-in. Here as well as in startRecording() on purpose: this fires the instant the
@@ -285,7 +294,7 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
 
     // 7b. (M37b) And the Realtime session, connecting while the bar opens and you speak. It carries
     //     only its own settings until Enter: an Escape, a click away or nothing said sends nothing.
-    realtime?.begin();
+    if (!asking) realtime?.begin();
 
     void (async () => {
       // 7. Snapshot the target window BEFORE the bar takes focus (M16.9, fixed at M16.11).
@@ -302,10 +311,12 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
       //    known small amount rather than hanging it.
       await shell.snapshotPointTarget();
 
-      const typed = shell.showInput(); // resolves on Enter/Escape with whatever was typed
-      void voice?.begin(); // ...and it is already listening
-      // M35: no voice at all — say so in the bar, after it opened (showInput resets the line).
-      if (voice === null) shell.narrate(VOICE_NOT_SET_UP);
+      const typed = shell.showInput(prefill); // resolves on Enter/Escape with whatever was typed
+      if (!asking) {
+        void voice?.begin(); // ...and it is already listening
+        // M35: no voice at all — say so in the bar, after it opened (showInput resets the line).
+        if (voice === null) shell.narrate(VOICE_NOT_SET_UP);
+      }
 
       const text = await typed;
       // M37a. The moment Enter was pressed, before the transcript is asked for.
@@ -313,7 +324,7 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): () => vo
       // Nothing typed means you dictated, and Enter was the "stop talking" gesture. If you
       // typed (or dismissed the bar), the session was already abandoned and answers "".
       // (M34) The same test decides the marker: one condition, so the two cannot disagree.
-      const wasTyped = text.trim().length > 0;
+      const wasTyped = asking || text.trim().length > 0;
       const instruction = wasTyped ? text : ((await voice?.finish()) ?? "");
       const input: InstructionInput = wasTyped ? "typed" : "spoken";
       // (M37b) The press's session goes with the instruction, which closes it when done. Nothing

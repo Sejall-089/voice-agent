@@ -125,6 +125,8 @@ describe("featureStatus", () => {
       label: "Google Calendar",
       state: "source-only",
       detail: "Not available in this version of the app.",
+      // M39g: and nothing in the window can set it up, so no "Set up →".
+      target: null,
     });
     // Everything an installed app can be configured with — CHROME_DEBUG_URL is from-source only,
     // and the installed app's config never has it (core/config.ts).

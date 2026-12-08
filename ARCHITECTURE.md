@@ -548,6 +548,10 @@ text is on screen — which is what makes barge-in safe rather than destructive.
   the island while the confirm is up. The window answers once, only from its own page, with the
   request's nonce; closing it is No, and a crash, a failed load or no ready signal within 5 s
   fails the run as an error with nothing approved.
+- **The app's own confirms** (Clear history, Delete all my data; M39g) use a second
+  `ConfirmWindow` instance owned by the Voice Agent window, not the island, so they sit over the
+  window the button was in. Delete all is drawn red (`tone: "danger"`); Cancel is still the
+  default, and a window that fails to show is a No.
 
 ---
 
@@ -913,29 +917,45 @@ the microphone, so it is re-placed and re-sized, never recreated. Since M38 it i
   inside that key's own event, so the key's default replaces it. A click or a caret key keeps it
   for editing.
 
-**The thread.** Above the input, `renderer/HistoryThread.tsx` draws past turns from the `jobs`
-table, where every instruction since M23 has a row. Nothing new is stored for it.
+**History (M39g: moved out of the island into the Voice Agent window).** M39b took the thread out
+of the island; M39g's `renderer/settings/pages/History.tsx` draws it as a page of the Voice Agent
+window (the Settings window, renamed). Every instruction since M23 has a row in `jobs`; nothing new
+is stored for it.
 
 ```
-bar opens / new instruction ─► history:page (sender = the bar, `before` finite or absent)
-  main: historyPage() ─► JobStore.listHistory   (work and status questions, ended, newest first, 20 a page)
+page opens / search changes / Show older
+  ─► settings:history-page (query, before)        (Settings sender check)
+  main: historyPage() ─► JobStore.searchHistory({query, before})   (work and status questions,
+                      │     ended, newest first, 20 a page; a status word ─► state = ?,
+                      │     text ─► instruction or result LIKE, %, _ and \ escaped)
+                      ├► leaves out entries waiting out their Undo (HistoryDeletes.hidden)
                       └► followUpTurns(getRecent…, withheldFromFollowUps)   ← the planner's own call
-       each item: followUp (a follow-up would be sent with it now), recent (≤ 10 min)
-  page: the recent turns, oldest at the top; "Earlier" reveals the rest, then pages by `before`
+copy / ask again / delete / undo / a link ─► each sends an ENTRY ID; main reads the text itself
 ```
 
 - The "follow-ups can use this" mark comes from the same function the planner calls to pick what
   a follow-up is sent with (`core/recentTurns.ts` `followUpTurns`). The page never works it out.
-- Answers are drawn by `ResultText`, so links in them are still only the allowlisted ones.
-- The renderer imports only `HISTORY_PAGE_SIZE` (`core/historyPageSize.ts`) and the item type,
-  never `core/history.ts`, which imports the planner.
+- Answers are drawn by `ResultText`, so links in them are still only the allowlisted ones, and a
+  click goes to `settings:open-link`, checked again in main.
+- **Delete one** is instant on the page and waits 5 s in MAIN (`main/settings/historyDeletes.ts`),
+  so closing the window or quitting commits it. `settings:history-delete` checks the rule at once
+  (a kept entry is refused with a sentence, nothing hidden); the commit,
+  `core/memory/clearHistory.ts` `deleteHistoryEntry`, checks it again, deletes the job and its
+  action-log rows in one transaction, and compacts. The rule is Clear history's own
+  (`keptFromDeletion`: live, or the notch's `isShown`), one function for both.
+- **Ask again** calls the hotkey handler with `{prefill}`: its guards and snapshot, no microphone,
+  no Realtime session; the island opens with the instruction in the box, run only on Enter.
+- The renderer imports only `HISTORY_PAGE_SIZE` (`core/historyPageSize.ts`), the item type and
+  `core/historySearch.ts`'s constants, never `core/history.ts`, which imports the planner.
 
-**Clear history** (Settings → Your data; `settings:clear-history`, sender-checked):
-1. A native confirm with fixed text.
-2. `core/memory/clearHistory.ts`, in one transaction: delete ended jobs except those the pill
-   still shows, by the pill's own `isShown` (the job manager would write those back), then the
-   action-log rows of every deleted job and every row with no job. (Live finding F1: a second,
-   broader rule, "never dismissed", kept weeks-old jobs the pill had stopped showing.)
+**Clear history** (Voice Agent → Your data; `settings:clear-history`, sender-checked):
+1. The app's own confirm window (M39e), owned by the Voice Agent window, with fixed text. (Delete
+   all my data uses the same window in its red variant.)
+2. `core/memory/clearHistory.ts`, in one transaction: delete ended jobs except those the notch
+   still shows (`keptFromDeletion`, by the notch's own `isShown`; the job manager would write
+   those back), then the action-log rows of every deleted job and every row with no job. (Live
+   finding F1: a second, broader rule, "never dismissed", kept weeks-old jobs the pill had
+   stopped showing.)
 3. VACUUM and `wal_checkpoint(TRUNCATE)`, so the deleted text is not left in free pages or in the
    WAL. A test reads the file back for a marker string.
 4. `fileLog.clear()` removes both log files and checks they are gone.

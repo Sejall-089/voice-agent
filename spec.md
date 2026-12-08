@@ -9412,6 +9412,146 @@ Post-v0:
       it`), and with the voice off; the fallback live (`…: the fallback, nothing released it in
       time`); a tray icon with the box centred, zoomed from a photo (taskbar lesson R.1); the
       island's blue dot; reduced motion with Windows animations off.
+  - [x] **M39g — the Voice Agent window** (2026-12-08). Tests: **5018 passed, 143 skipped, 210
+    files (+1 skipped)**; typecheck clean. Nothing ticked by a person: M39h's checklist.
+    - **The window** (`src/main/settings/SettingsWindow.ts`, `settingsWindowOptions.ts`): titled
+      "Voice Agent", 900×640 (at least 760×520), `backgroundMaterial: "mica"` with a see-through
+      page, the native title bar hidden and `titleBarOverlay` keeping Windows' own three buttons
+      (their symbols follow light and dark: main sets the overlay again when Windows changes
+      theme). The page marks its top strip as the drag region.
+    - **Pages** (`src/renderer/settings/VoiceAgent.tsx` and `pages/`): a sidebar with History,
+      Accounts, Voice and privacy, Your data and Status; the window opens on History, or on
+      Accounts at the first run ("Add your OpenAI key to start.", with the disclosure).
+      `Settings.tsx` is gone; its fields, validation and handlers are reused unchanged.
+      - **Each card saves itself** (`useCardForm.ts`): its own Save, its own refusal sentence, and
+        a save that needs a restart shows one banner at the top, one line, "Restart now" never
+        wrapping or shrinking. Secret boxes are masked with an eye ("Show what you typed").
+      - **Slack's Bot token / Webhook switch** shows the fields of the way `slackMode` picks.
+        Saving one way sends only that way's fields, so a Remove pressed on the other way's key
+        and then switched away from is never sent.
+      - **Status:** today's rows with their dots, each with "Set up →" to the card that sets it up
+        (`FeatureRow.target`; none for Google Calendar in the packaged app), and the hotkeys
+        Windows actually granted this run (`core/hotkeyLabel.ts`, read late: main registers them
+        after the Settings IPC), or "None free: another program has every choice."
+      - **Your data:** Data folder, Export log, Clear history… ("still waiting in the notch"),
+        and Delete all my data, the only red card. Both confirms are now the app's own confirm
+        window (M39e), owned by this window: Delete all in its red variant (`tone: "danger"`),
+        Clear history in the normal one. A confirm that fails to show is a No.
+      - **Wording:** "below" is gone from every Status sentence and from the disclosure ("in Voice
+        and privacy"); the clipboard switch reads "Include what I copied".
+    - **Deep links:** `SettingsNavigation` holds the page and card a "Set up" button (or the
+      first run) asked for; the page TAKES it once (`settings:take-target`), when it loads or when
+      main pings `settings:navigate`. Pulled, not pushed, so a target asked for while the page is
+      still loading is never lost. The card opens, scrolls into view and is lit for 1.6 s.
+      `readSettingsTarget` is unchanged: a notch button can still name only Accounts and Voice
+      and privacy.
+    - **History, in core:**
+      - `core/historySearch.ts`: `readHistoryQuery` turns the box into all, a status (the whole
+        box is one of the tag words: "didn't work"/"failed", "cancelled"/"canceled", "timed
+        out"/"expired", "interrupted"; "done" is text) or text, cut at 200 characters.
+        `likePattern` escapes `\`, `%` and `_`.
+      - `JobStore.searchHistory({query, before, limit})` in both stores (`listHistory` is now the
+        "all" case): SQLite `instruction LIKE ? ESCAPE '\' OR IFNULL(result,'') LIKE ? ESCAPE
+        '\'`, or `state = ?`. The in-memory fake folds A–Z only, as SQLite's LIKE does, and is
+        written without calling `likePattern` (CLAUDE.md: a fake no more lenient).
+      - `clearHistory.ts`: `keptFromDeletion` (live, or the notch still shows it, through the
+        notch's own `isShown`: M38 F1) is the ONE rule Clear history and delete-one share.
+        `deleteHistoryEntry` re-checks it, deletes the job and its action-log rows in one
+        transaction, then compacts (VACUUM, then a WAL checkpoint), so the text leaves the file.
+      - `historyPage` leaves out entries waiting out their Undo, and still fills the page.
+    - **History, in main** (`settingsHandlers.ts`, behind the Settings sender check): every call
+      names an entry by id; the text comes from the store, never from the page.
+      - `settings:history-page` (query, before); `settings:history-delete` checks the rule AT ONCE
+        (a kept entry is refused with "That one is still running or still in the notch, so it
+        can't be deleted yet.", a missing one with "That entry is already gone.") and otherwise
+        waits out the Undo; `settings:history-undo`; `settings:history-copy` (main reads the
+        answer and writes the clipboard); `settings:history-ask-again` (main reads the
+        instruction and opens the island with it); `settings:open-link` (through
+        `isAllowedResultLink`, as the island's links). Copy and ask again refuse an entry whose
+        delete is waiting.
+      - `HistoryDeletes` (`src/main/settings/historyDeletes.ts`): the 5 s Undo is held in MAIN,
+        so closing the window or quitting commits every waiting delete (`commitAll`); a commit
+        that fails is logged with a fixed line and never thrown. The old `history:page` channel
+        and `historyHandler.ts` are deleted with `HistoryThread`.
+    - **Ask again** (`instructionHotkey.ts`): the hotkey handler takes `{prefill}`. Every guard and
+      the target snapshot run as for a press; no microphone, no Realtime session and no "voice
+      isn't set up" line; the box opens holding the instruction, caret at its end, in the typing
+      look, and nothing runs until Enter, which runs it as typed.
+    - **My calls, for Sejal to overrule:** the 5 s wait lives in main, not the page; copy and ask
+      again send an id, not text; Clear history moved to the app's confirm window with Delete all;
+      the switch to "Include what I copied".
+    - **Known limits:** Ask again snapshots the Voice Agent window itself as the pointing target,
+      so "where is…" asked again from History looks at that window; a delete whose commit fails
+      (another program holding the file) simply reappears in History, logged, with no sentence on
+      the page; the Mica look is real only while the window is active (Windows' rule).
+    - **The look recon found four things no test could, all fixed:** every answer was faded, a
+      one-line "Filed as …" included (the fade is now drawn only when three lines really cut
+      something off, measured after layout: `.cut`); cards with no head were padded twice; the
+      pointing switch floated mid-row in the field grid (a switch is now drawn as the page's other
+      switches); and Linear's and GitHub's white marks vanished on light cards (inverted there, as
+      in the jobs list and the confirm). The first has a test that stubs the two heights (jsdom
+      lays nothing out) and was seen red by its mutation.
+    - **Tests:** 4956 → 5018 (+62). New files: `historySearch.test.ts` 25 (both stores, with
+      disk read-backs for delete-one), `voiceAgentWindow.test.ts` 11; `Settings.test.tsx` became
+      `VoiceAgent.test.tsx` (53), every test ported and re-justified for the per-card save;
+      `settingsHandlers` gained the History channels, `HistoryDeletes` and deep links (96);
+      `instructionHotkey` +4 (ask again), `CommandBar.test` +1, `confirm/render.test` +1.
+      `historyHandler.test.ts` and `HistoryThread.test.tsx` are deleted with what they tested.
+    - **Mutations** (each applied, the focused files run, then reverted; a grep for every mutation
+      text was clean after the last, and the full suite green):
+      | Rule broken | Caught by |
+      |---|---|
+      | a status word searched as text | `historySearch`, `settingsHandlers` |
+      | the fake folds beyond A–Z | `historySearch` ("LIKE folds ASCII only", in memory) |
+      | `likePattern` not escaping | `historySearch` (2) |
+      | the SQL without `ESCAPE` | `historySearch` ("% and _ are literal", SQLite) |
+      | delete-one ignores `isShown` | `historySearch` ("refuses exactly what Clear history keeps") |
+      | a non-work job deletable | `historySearch` ("an id that is not a listed entry") |
+      | action-log rows left behind | `historySearch` (2, one a disk read-back) |
+      | no compact after the delete | `historySearch` (the read-back) |
+      | waiting deletes not left out of a page | `historySearch`, `settingsHandlers` |
+      | the delete channel skips the check | `settingsHandlers` |
+      | copy ignores a waiting delete | `settingsHandlers` |
+      | ask again ignores a waiting delete | `settingsHandlers` |
+      | a link opened without `isAllowedResultLink` | `settingsHandlers` |
+      | Undo leaves the delete waiting | `settingsHandlers` |
+      | `commitAll` does nothing | `settingsHandlers` (`HistoryDeletes`) |
+      | the deep link taken twice | `settingsHandlers`, `voiceAgentWindow` |
+      | ask again opens a Realtime session | `instructionHotkey` |
+      | ask again opens the microphone / says voice isn't set up | `instructionHotkey` (2) |
+      | ask again not run as typed | `instructionHotkey` ("an emptied box runs nothing heard") |
+      | a card saves fields it does not show | `VoiceAgent.test` (the Slack switch) |
+      | a deleted entry stays on the page | `VoiceAgent.test` |
+      | the copied check not named | `VoiceAgent.test` |
+      | a Status row pointing at the wrong card | `voiceAgentWindow` |
+      | a deep-linked card not opened | `VoiceAgent.test` |
+      | the red variant never drawn | `confirm/render.test` |
+      | ask again's text not in the typing look | `CommandBar.test` |
+      | every answer faded | `VoiceAgent.test` (new test) |
+
+      None survived. Not mutated, as unobservable: Undo clearing its timer (a timer left running
+      finds nothing waiting and does nothing).
+    - **Recons** (built into the scratchpad, windows shown inactive, nothing pressed or clicked
+      on the desktop; buttons inside the recon's own page clicked with `element.click()`):
+      - `look-recon.cjs` draws the real Voice Agent window, with its real options, in light and
+        dark: the first run, every page, a deep link to Slack (open and lit), the logos, the
+        see-through page, and the restart banner at 760 px (one line, "Restart now" whole):
+        **137 of 137**. `--mica` adds a composed-desktop picture, which needs the window active
+        and so takes focus for about two seconds per theme: not run here (M39h's checklist).
+        The payload and the window's options are shared with `history-recon` in
+        `scripts/voice-agent-fixture.cjs`.
+      - `history-recon.cjs`, re-pointed at the window: the preload reaching main with the right
+        arguments, the long answer held to three lines with the fade and the short one plain, a
+        click opening it, the pane scrolling with the sidebar fixed, Show older asking for the
+        page before the oldest entry, copy, ask again, delete and Undo by id, a status word
+        searched once after the pause, Esc and Ctrl+F: **19 of 19**.
+      - The pictures were looked at by Claude, not yet by Sejal. In dark mode `capturePage` draws
+        the see-through areas as transparent, so only the `--mica` picture shows the dark look.
+    - **Not covered here, for M39h's checklist:** Mica in light and dark on her screen; the title
+      bar's buttons and dragging; a "Set up" button from the notch landing on its card; delete
+      and Undo against her real history, and closing the window inside the 5 s; Ask again
+      opening the notch filled in; a copy reaching the clipboard; the red Delete all confirm by
+      mouse and keys; the restart banner after a real save.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

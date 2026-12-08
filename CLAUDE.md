@@ -19,7 +19,7 @@ truth for scope, stack, and decisions.
   (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). **M39
   (the notch) was started 2026-12-08 on Sejal's say**, with the plan approved after a mockup review
   of every visual. Its design and build order are in `docs/M39-plan.md`; it is built in slices
-  M39a to M39h, recon first; M39a to M39f are done, M39g (the Voice Agent window) is next. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
+  M39a to M39h, recon first; M39a to M39g are done, M39h (the close-out, `/milestone-closeout M39`) is next. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

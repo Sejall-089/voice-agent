@@ -1357,10 +1357,22 @@ M39f is built: when the app points, a blue cursor flies out of the notch, traces
 the control and rests at its corner with the control's name beside it (on the taskbar, the name
 sits above the button). It flies as the voice starts the sentence that names the control, or as
 soon as the answer shows when there is no voice, and never more than a few seconds late. The
-answer in the notch has a blue dot while the pointer is on screen. 4956 tests green across 210
-files run (143 skipped). M39g, the Voice Agent window, is next.
-Nothing in M39 has been watched by a person yet. The history thread has left the island; it
-returns in the Voice Agent window (M39g).
+answer in the notch has a blue dot while the pointer is on screen.
+
+M39g is built: the gear opens the **Voice Agent** window, with Windows 11's Mica behind it and a
+sidebar of five pages. **History** lists what you asked, newest first with a heading per day; a
+long answer shows three lines until you click it; copy, ask again (the notch opens with the
+question filled in, and nothing runs until Enter) and delete (gone at once, with 5 seconds to
+Undo) are icons on each entry; the search beside the title finds words in what you asked or what
+it answered, and a status word ("didn't work", "cancelled") lists those. Ctrl+F focuses it, Esc
+clears it. **Accounts** has a card per connection, each with its own Save; Slack's card switches
+between a bot token and a webhook. **Voice and privacy** holds the voice files, how it hears you,
+and what it can see. **Your data** holds the data folder, the export, Clear history and Delete all
+(now in the app's own confirm window, the last one red). **Status** shows each feature with a
+"Set up →" to its card, and the hotkeys Windows actually gave the app. A "Set up" button in the
+notch opens the right page with its card open and lit. 5018 tests green across 210 files run (143
+skipped). M39h, the close-out and its live checklist, is next. Nothing in M39 has been watched by
+a person yet.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

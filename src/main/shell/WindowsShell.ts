@@ -388,13 +388,15 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
 
   // Show + focus the command bar and resolve with the text the renderer submits.
   // Resolves with "" if the user dismisses the bar (Escape) without submitting.
-  showInput(): Promise<string> {
+  // `prefill` (M39g, "Ask again"): the box opens holding it. Nothing is run until Enter.
+  showInput(prefill?: string): Promise<string> {
     this.cancelAutoHide();
     // A capture that never resolved must not outlive this one.
     this.resolveInput("");
     this.showWindow(false);
     this.window.focus();
-    this.window.webContents.send("commandbar:show");
+    if (prefill === undefined) this.window.webContents.send("commandbar:show");
+    else this.window.webContents.send("commandbar:show", { prefill });
     this.barStatus = null; // the renderer clears its status on show
 
     return new Promise<string>((resolve) => {

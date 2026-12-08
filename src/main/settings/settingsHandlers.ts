@@ -21,13 +21,20 @@ import {
 } from "../../core/secrets.ts";
 import type { SettingsStore } from "../../core/settings.ts";
 import { realtimeAvailability } from "../../core/llm/realtime/availability.ts";
-import type { Cleared } from "../../core/memory/clearHistory.ts";
+import type { Cleared, HistoryDeleteCheck } from "../../core/memory/clearHistory.ts";
+import { readHistoryBefore, type HistoryItem } from "../../core/history.ts";
+import { readHistoryQuery, type HistoryQuery } from "../../core/historySearch.ts";
+import type { HistoryEntry } from "../../core/jobs/JobStore.ts";
+import type { HotkeyRow } from "../../core/hotkeyLabel.ts";
+import type { SettingsTarget } from "../../core/notch/look.ts";
 import {
   featureStatus,
   validateChanges,
   type ClearReply,
   type DeleteReply,
   type ExportReply,
+  type HistoryCopyReply,
+  type HistoryDeleteReply,
   type VoiceReply,
   type HelpId,
   type SaveReply,
@@ -39,6 +46,7 @@ import { CHROME_VERIFIED, chromeCheckSentence, chromeVerified, type ChromeCheck 
 import { buildExport } from "../../core/logRedact.ts";
 import { packSizeLabel, type VoiceState } from "../../core/speech/voicePack.ts";
 import { win32 } from "node:path";
+import { isAllowedResultLink } from "../../core/resultLinks.ts";
 import { describeFailure } from "../runInstruction.ts";
 
 // The settings window's IPC (M35). No electron import, so all of it is tested
@@ -95,6 +103,26 @@ export interface SettingsDeps {
   // M35 (B7). The optional voice download (src/main/speech/VoiceDownloader.ts). `start` resolves
   // when the download is over; the page does not wait for it - it polls `status`.
   voice: { status(): VoiceState; start(): Promise<VoiceState>; cancel(): void; checkAgain(): Promise<VoiceState> };
+  // M39g. The History page. Every call names an entry by id; the text comes from the store here,
+  // never from the page.
+  history: HistoryDeps;
+  // M39g. Deleting one entry waits out its Undo here (src/main/settings/historyDeletes.ts).
+  deletes: { schedule(id: string): void; undo(id: string): boolean; hidden(): ReadonlySet<string> };
+  // M39g. The hotkeys this run was granted. Late-bound: main registers them after this IPC.
+  hotkeys: () => HotkeyRow[];
+  // M39g. The page and card a "Set up" button asked for, taken once (settingsWindowOptions.ts).
+  navigation: { take(): SettingsTarget | null };
+}
+
+export interface HistoryDeps {
+  page(options: { before: number | undefined; query: HistoryQuery; hidden: ReadonlySet<string> }): HistoryItem[];
+  // Clear history's own rule, read-only (core/memory/clearHistory.ts historyDeleteCheck).
+  check(id: string): HistoryDeleteCheck;
+  entry(id: string): HistoryEntry | null;
+  // Writes the clipboard. Only ever an entry's own answer.
+  copy(text: string): void;
+  // Opens the island with the instruction in its box, not run (Part A: "Ask again").
+  askAgain(instruction: string): void;
 }
 
 export interface DataDeps {
@@ -150,6 +178,12 @@ export const CLEAR_HISTORY_CONFIRM = {
   confirm: "Clear history",
   cancel: "Cancel",
 } as const;
+
+// M39g. Deleting one History entry, refused.
+export const HISTORY_KEPT = "That one is still running or still in the notch, so it can't be deleted yet.";
+export const HISTORY_GONE = "That entry is already gone.";
+
+const isEntryId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200;
 
 export const CLEAR_CANCELLED = "Nothing was cleared.";
 export const CLEARED = "History cleared.";
@@ -227,6 +261,7 @@ export function createSettingsIpc(
       },
       data: { folder: deps.data.folder, wiped: takeWiped() },
       voice: { state: deps.voice.status(), sizeLabel: packSizeLabel() },
+      hotkeys: deps.hotkeys(),
     };
   };
 
@@ -444,6 +479,64 @@ export function createSettingsIpc(
       const state = await deps.voice.checkAgain();
       deps.log(`[settings] voice check again: ${state.state}`);
       return state satisfies VoiceReply;
+    }),
+
+    // M39g. Where to open: the target a "Set up" button or the first run left, once.
+    "settings:take-target": guarded("take-target", async () => deps.navigation.take()),
+
+    // M39g. A page of the History page: the search as the box holds it, and the page before a
+    // time. A `before` that is not a time reads nothing. Entries waiting out their Undo are left
+    // out, so reading again never brings one back.
+    "settings:history-page": guarded("history-page", async (query, before) => {
+      const asked = readHistoryBefore(before);
+      if (!asked.ok) return [];
+      return deps.history.page({ before: asked.before, query: readHistoryQuery(query), hidden: deps.deletes.hidden() });
+    }),
+
+    // Delete one: checked NOW by Clear history's rule, so a kept entry is refused at once, with
+    // nothing hidden; otherwise it waits out the Undo, and the commit checks the rule again.
+    "settings:history-delete": guarded("history-delete", async (id) => {
+      if (!isEntryId(id)) return null;
+      const verdict = deps.history.check(id);
+      if (verdict !== "ok") {
+        return { deleted: false, sentence: verdict === "kept" ? HISTORY_KEPT : HISTORY_GONE } satisfies HistoryDeleteReply;
+      }
+      deps.deletes.schedule(id);
+      return { deleted: true } satisfies HistoryDeleteReply;
+    }),
+
+    "settings:history-undo": guarded("history-undo", async (id) => {
+      if (!isEntryId(id)) return null;
+      return { restored: deps.deletes.undo(id) };
+    }),
+
+    // The answer as it was shown, read from the store by id. Nothing for an entry with no answer,
+    // or one whose delete is waiting.
+    "settings:history-copy": guarded("history-copy", async (id) => {
+      if (!isEntryId(id) || deps.deletes.hidden().has(id)) return { copied: false } satisfies HistoryCopyReply;
+      const entry = deps.history.entry(id);
+      if (entry === null || entry.result === null) return { copied: false } satisfies HistoryCopyReply;
+      deps.history.copy(entry.result);
+      deps.log("[settings] copied a history answer");
+      return { copied: true } satisfies HistoryCopyReply;
+    }),
+
+    // The island opens with the instruction in its box. Nothing runs until Enter.
+    "settings:history-ask-again": guarded("history-ask-again", async (id) => {
+      if (!isEntryId(id) || deps.deletes.hidden().has(id)) return { opened: false };
+      const entry = deps.history.entry(id);
+      if (entry === null) return { opened: false };
+      deps.history.askAgain(entry.instruction);
+      deps.log("[settings] ask again: the island opened with an earlier instruction");
+      return { opened: true };
+    }),
+
+    // M39g. A link in a History answer: opened only when it is one the island would open
+    // (core/resultLinks.ts), checked again here; anything else is ignored.
+    "settings:open-link": guarded("open-link", async (url) => {
+      if (!isAllowedResultLink(url)) return null;
+      deps.openExternal(url);
+      return null;
     }),
 
     "settings:help": guarded("help", async (id) => {

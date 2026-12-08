@@ -86,7 +86,7 @@ export function renderConfirm(root: HTMLElement, view: ConfirmView, handlers: Co
   const doc = root.ownerDocument;
   let answered = false;
   const cancel = el(doc, "button", "btn confirm-cancel", CANCEL_LABEL);
-  const approve = el(doc, "button", "btn confirm-approve", view.approveLabel);
+  const approve = el(doc, "button", view.tone === "danger" ? "btn confirm-approve danger" : "btn confirm-approve", view.approveLabel);
   const answer = (approved: boolean): void => {
     if (answered) return;
     answered = true;

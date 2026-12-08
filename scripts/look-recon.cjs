@@ -2,13 +2,14 @@
 // light and dark mode, saved as screenshots for a person to look at.
 //
 //   npm run build
-//   npx electron scripts/look-recon.cjs [build dir, default "out"] <png dir>
+//   npx electron scripts/look-recon.cjs [build dir, default "out"] <png dir> [--mica]
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
 // IT SHOWS WINDOWS for about twenty-five seconds: the island at the top centre, the jobs notch there
 // too (M39d; until then the status pill at the bottom right), the confirm window (M39e, centred),
-// the settings window and a pointer marker. They never take focus (the confirm window is made
+// the Voice Agent window (M39g: every page, the first run, a deep link and the restart banner) and a
+// pointer marker. They never take focus (except the Voice Agent window with --mica, see below) (the confirm window is made
 // unfocusable here, which the app's is not: its keys are the page tests' and the checklist's). No key is pressed, the mouse is not touched, no microphone is opened, and nothing is
 // submitted, sent or saved: main is a fake here that only answers what the pages ask for.
 //
@@ -25,11 +26,15 @@
 // M39b: the command bar is the notch, sized to the drawing it reports, as IslandPlacement does.
 
 const { app, BrowserWindow, ipcMain, nativeTheme, screen } = require("electron");
-const { existsSync, mkdirSync, writeFileSync } = require("node:fs");
+const { existsSync, mkdirSync, rmSync, writeFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 
-const buildDir = resolve(process.argv[2] ?? "out");
-const pngDir = process.argv[3] ? resolve(process.argv[3]) : null;
+const positional = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const buildDir = resolve(positional[0] ?? "out");
+const pngDir = positional[1] ? resolve(positional[1]) : null;
+// M39g: --mica also saves a composed-desktop picture of the Voice Agent window, which must be ACTIVE
+// for Mica to draw: that window takes focus for about two seconds per theme. Off by default.
+const micaShots = process.argv.includes("--mica");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const GITHUB = "https://github.com/example-user/example-repo/issues/3";
@@ -83,47 +88,8 @@ const JOBS_FULL = { width: 280 + 28, height: 34 };
 const JOBS_DOT = { width: 96 + 28, height: 34 };
 const JOBS_OPEN = { width: 360, height: 360 };
 
-// The shape of src/core/settingsForm.ts's SettingsPayload, as src/renderer/settings/Settings.test.tsx
-// builds it.
-const secret = (set = false) => ({ secret: true, set, source: set ? "settings" : null });
-const plain = (value = "", source = null) => ({ secret: false, value, source });
-const SETTINGS = {
-  view: {
-    OPENAI_API_KEY: secret(true),
-    ANTHROPIC_API_KEY: secret(),
-    SLACK_BOT_TOKEN: secret(),
-    SLACK_WEBHOOK_URL: secret(true),
-    LINEAR_API_KEY: secret(),
-    GITHUB_TOKEN: secret(),
-    GOOGLE_CLIENT_ID: secret(),
-    GOOGLE_CLIENT_SECRET: secret(),
-    GOOGLE_REFRESH_TOKEN: secret(),
-    SLACK_WEBHOOK_CHANNEL: plain("#social", "settings"),
-    POINTING_ENABLED: plain(),
-    LLM_PLANNING_MODEL: plain("gpt-5-mini", "default"),
-    LLM_PLANNING_REASONING_EFFORT: plain("low", "default"),
-    LLM_TASK_MODEL: plain("gpt-5-mini", "default"),
-    LLM_TASK_REASONING_EFFORT: plain("low", "default"),
-    LINEAR_TEAM: plain(),
-    GITHUB_OWNER: plain(),
-    GITHUB_REPO: plain(),
-  },
-  status: [
-    { label: "Language model", state: "set", detail: "OpenAI" },
-    { label: "Slack", state: "set", detail: "webhook" },
-    { label: "Linear", state: "not-set", detail: "no key" },
-    { label: "Google Calendar", state: "source-only", detail: "run from source" },
-  ],
-  firstRun: true,
-  packaged: true,
-  canRestart: true,
-  includeClipboard: true,
-  seeScreen: false,
-  voiceMode: { mode: "realtime", unavailable: null },
-  chrome: { active: false, fromEnv: false, verified: false },
-  data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
-  voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
-};
+// The settings payload and the Voice Agent window's options: scripts/voice-agent-fixture.cjs.
+const { SETTINGS, VOICE_AGENT_OPTIONS } = require("./voice-agent-fixture.cjs");
 
 const checks = [];
 const check = (label, ok, detail = "") => checks.push([label, ok, detail]);
@@ -393,27 +359,192 @@ async function confirmWindow(theme) {
   }
 }
 
-async function settings(theme) {
+
+
+// History entries in core/history.ts HistoryItem's shape: a long answer (clamped), a link, one that
+// did not work, one spoken, one a follow-up can use, across two days.
+const NOW = Date.now();
+const HOUR = 3_600_000;
+const HISTORY = [
+  { id: "h1", instruction: "Summarise the latest email from the design team", state: "done", input: "spoken", createdAt: NOW - 0.2 * HOUR, followUp: true, recent: true,
+    result: "They want the new onboarding flow reviewed by Friday. Three screens changed: the welcome page now asks for a team name first, the invite step can be skipped, and the empty dashboard shows a short tour. Maya asks whether the tour should be on by default, and Leo wants the copy checked before it goes to translation. Nothing needs a reply today." },
+  { id: "h2", instruction: "File a bug that search is slow for big teams", state: "done", input: "typed", createdAt: NOW - 1.5 * HOUR, followUp: false, recent: false,
+    result: `Filed as ${GITHUB}` },
+  { id: "h3", instruction: "Send the standup notes to #standup", state: "failed", input: "typed", createdAt: NOW - 3 * HOUR, followUp: false, recent: false,
+    result: "Slack said the webhook was not found, so nothing was sent." },
+  { id: "h4", instruction: "Where do I change the font?", state: "done", input: "spoken", createdAt: NOW - 26 * HOUR, followUp: false, recent: false,
+    result: "In Notepad, open the View menu… the font is under Settings, the gear at the top right." },
+];
+
+let PAYLOAD = SETTINGS;
+let TARGET = null;
+
+const pageShown = (win) =>
+  win.webContents.executeJavaScript(`({
+    page: document.querySelector(".pane")?.dataset.page ?? null,
+    h1: document.querySelector("h1")?.textContent ?? null,
+    nav: [...document.querySelectorAll(".sidebar .nav")].map((b) => b.textContent),
+  })`);
+
+async function voiceAgent(theme) {
   const preload = join(buildDir, "preload", "settings.js");
+  const dark = theme === "dark";
   const win = new BrowserWindow({
-    width: 560,
-    height: 760,
-    show: false,
-    focusable: false,
+    ...VOICE_AGENT_OPTIONS(dark),
+    focusable: micaShots,
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
   });
-  watchConsole(win, `settings-${theme}`);
+  watchConsole(win, `voice-agent-${theme}`);
+
+  // The first run: Accounts, with its own heading and the disclosure.
+  PAYLOAD = { ...SETTINGS, firstRun: true };
   await win.loadFile(join(buildDir, "renderer", "settings.html"));
   win.showInactive();
-  await sleep(700);
-  await shot(win, `${theme}-settings-1-top`);
-  check(`${theme}: settings draws in Nunito`, await usesNunito(win, "h1"));
-  const section = await surface(win, ".section");
-  check(`${theme}: a settings card is ${theme}`, lightOrDark(theme, section), section.toFixed(2));
-  await win.webContents.executeJavaScript("window.scrollTo(0, 700)");
+  await sleep(800);
+  await shot(win, `${theme}-voice-agent-0-first-run`);
+  const first = await pageShown(win);
+  check(`${theme}: the first run opens on Accounts, headed "Add your OpenAI key to start."`,
+    first.page === "accounts" && first.h1 === "Add your OpenAI key to start.", JSON.stringify(first));
+
+  // Every later open: History first.
+  PAYLOAD = { ...SETTINGS, firstRun: false };
+  await win.webContents.reload();
+  await sleep(900);
+  const opened = await pageShown(win);
+  check(`${theme}: the window opens on History, with the five pages in the sidebar`,
+    opened.page === "history" && JSON.stringify(opened.nav) === JSON.stringify(["History", "Accounts", "Voice and privacy", "Your data", "Status"]),
+    JSON.stringify(opened));
+  check(`${theme}: the Voice Agent window draws in Nunito`, await usesNunito(win, "h1"));
+  const see = await win.webContents.executeJavaScript(`[getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor]`);
+  check(`${theme}: the page is see-through, so Mica shows`, see.every((value) => value === "rgba(0, 0, 0, 0)"), JSON.stringify(see));
+  const pane = await surface(win, ".pane");
+  check(`${theme}: the page History sits on is ${theme}`, lightOrDark(theme, pane), pane.toFixed(2));
+  const clamp = await win.webContents.executeJavaScript(`(() => {
+    const answer = document.querySelector('.entry[data-id="h1"] .entry-answer');
+    const style = getComputedStyle(answer);
+    const short = document.querySelector('.entry[data-id="h3"] .entry-answer');
+    const shortStyle = getComputedStyle(short);
+    return { clamped: answer.classList.contains("clamped"), overflows: answer.scrollHeight > answer.clientHeight + 2,
+      mask: style.maskImage || style.webkitMaskImage, shortMask: shortStyle.maskImage || shortStyle.webkitMaskImage,
+      search: document.querySelector(".history-search") !== null };
+  })()`);
+  check(`${theme}: a long answer is clamped and fades out, with the search beside the title`,
+    clamp.clamped && clamp.overflows && clamp.mask !== "none" && clamp.search, JSON.stringify(clamp));
+  check(`${theme}: a one-line answer is not faded`, clamp.shortMask === "none", JSON.stringify(clamp));
+  const link = await win.webContents.executeJavaScript(`document.querySelector('.entry[data-id="h2"] a')?.textContent ?? null`);
+  check(`${theme}: a link in an answer is drawn as a link`, link === GITHUB, String(link));
+  await shot(win, `${theme}-voice-agent-1-history`);
+
+  // A composed-desktop picture of History, the only one that shows Mica (capturePage draws the page
+  // alone, see-through areas included). Only with --mica, because Mica needs the window ACTIVE.
+  if (micaShots) await desktopShot(win, `${theme}-voice-agent-1-history-mica`);
+
+  // The other pages, by the page's own sidebar buttons (a DOM click inside this recon's window:
+  // nothing reaches the OS, and main here is a fake that saves nothing).
+  for (const [index, title] of [[2, "Accounts"], [3, "Voice and privacy"], [4, "Your data"], [5, "Status"]]) {
+    await win.webContents.executeJavaScript(`[...document.querySelectorAll(".sidebar .nav")].find((b) => b.textContent === ${JSON.stringify(title)}).click()`);
+    await sleep(400);
+    const shown = await pageShown(win);
+    check(`${theme}: the ${title} page shows`, shown.h1 === title, JSON.stringify(shown));
+    await shot(win, `${theme}-voice-agent-${index}-${title.toLowerCase().replace(/ /g, "-")}`);
+  }
+  const card = await surface(win, ".card");
+  check(`${theme}: a card is ${theme}`, lightOrDark(theme, card), card.toFixed(2));
+  const status = await win.webContents.executeJavaScript(`({
+    setUp: [...document.querySelectorAll(".pane a, .pane button")].filter((b) => b.textContent.startsWith("Set up")).length,
+    keys: [...document.querySelectorAll("kbd")].map((k) => k.textContent),
+  })`);
+  check(`${theme}: Status offers "Set up" for the two rows not set, and shows the granted hotkeys`,
+    status.setUp === 2 && status.keys.join("|").includes("Ctrl+Shift+Space"), JSON.stringify(status));
+  // Accounts' white marks (Linear, GitHub) are inverted on a light card, and only there.
+  await win.webContents.executeJavaScript(`[...document.querySelectorAll(".sidebar .nav")].find((b) => b.textContent === "Accounts").click()`);
   await sleep(300);
-  await shot(win, `${theme}-settings-2-further`);
+  const marks = await win.webContents.executeJavaScript(`["linear", "github", "slack"].map((f) => {
+    const img = document.querySelector('.card-head .service-logo[data-feature="' + f + '"]');
+    return img === null ? null : { feature: f, loaded: img.complete && img.naturalWidth > 0, filter: getComputedStyle(img).filter };
+  })`);
+  const wanted = (feature) => (theme === "light" && feature !== "slack" ? "invert(1)" : "none");
+  check(`${theme}: Accounts' logos load, Linear's and GitHub's inverted only in light`,
+    marks.every((m) => m !== null && m.loaded && m.filter === wanted(m.feature)), JSON.stringify(marks));
+
+  // A deep link, as a notch "Set up" button sends one: Accounts, the Slack card open and lit.
+  TARGET = { page: "accounts", card: "slack" };
+  win.webContents.send("settings:navigate");
+  await sleep(500);
+  const lit = await win.webContents.executeJavaScript(`(() => {
+    const card = document.querySelector('[data-card="slack"]');
+    return { page: document.querySelector(".pane").dataset.page, lit: card?.classList.contains("lit") ?? false, open: card?.classList.contains("open") ?? false };
+  })()`);
+  check(`${theme}: a deep link opens Accounts with the Slack card open and lit`, lit.page === "accounts" && lit.lit && lit.open, JSON.stringify(lit));
+  await shot(win, `${theme}-voice-agent-6-deep-link`);
+
+  // The restart banner at the window's narrowest: one line, and "Restart now" whole.
+  win.setSize(760, 520);
+  await sleep(300);
+  const saved = await win.webContents.executeJavaScript(`(async () => {
+    const card = document.querySelector('[data-card="linear"]');
+    if (!card.classList.contains("open")) card.querySelector(".card-head").click();
+    await new Promise((r) => setTimeout(r, 200));
+    const box = card.querySelector("input:not([type=radio]):not([type=checkbox])");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(box, "Engineering");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 100));
+    [...card.querySelectorAll("button")].find((b) => b.textContent === "Save").click();
+    await new Promise((r) => setTimeout(r, 400));
+    const banner = document.querySelector(".banner");
+    if (banner === null) return null;
+    const button = [...banner.querySelectorAll("button")].find((b) => b.textContent === "Restart now");
+    // Lines of text, counted from the text's own boxes (a padded button is taller than one line).
+    const lines = (element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    };
+    return { bannerHeight: banner.getBoundingClientRect().height, sentenceLines: lines(banner.querySelector("span") ?? banner),
+      buttonLines: button ? lines(button) : null, buttonFits: button ? button.scrollWidth <= button.clientWidth + 1 : false };
+  })()`);
+  check(`${theme}: at 760 px the restart banner is one line and "Restart now" does not wrap`,
+    saved !== null && saved.sentenceLines === 1 && saved.buttonLines === 1 && saved.buttonFits, JSON.stringify(saved));
+  await shot(win, `${theme}-voice-agent-7-restart-banner`);
   win.destroy();
+}
+
+// Shows the window ACTIVE (Mica draws only then) and saves the composed desktop where it sits.
+// The window takes focus for about two seconds. Nothing is clicked or pressed.
+const SHOT_PS1 = String.raw`
+param([int]$X, [int]$Y, [int]$W, [int]$H, [string]$Path)
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class D { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
+"@
+[D]::SetProcessDPIAware() | Out-Null
+$bmp = New-Object System.Drawing.Bitmap $W, $H
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($X, $Y, 0, 0, (New-Object System.Drawing.Size $W, $H))
+$bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+"saved"
+`;
+
+async function desktopShot(win, name) {
+  if (pngDir === null) return;
+  const { execFileSync } = require("node:child_process");
+  const script = join(pngDir, "_shot.ps1");
+  writeFileSync(script, SHOT_PS1);
+  win.show();
+  win.focus();
+  await sleep(1800);
+  const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor;
+  const b = win.getBounds();
+  execFileSync("powershell.exe", [
+    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
+    "-X", String(Math.round(b.x * scale)), "-Y", String(Math.round(b.y * scale)),
+    "-W", String(Math.round(b.width * scale)), "-H", String(Math.round(b.height * scale)),
+    "-Path", join(pngDir, `${name}.png`),
+  ], { encoding: "utf8" });
+  rmSync(script, { force: true });
+  check(`${name}: the window was active for the Mica picture`, win.isFocused(), "Windows may refuse the foreground to a script; then the picture shows the inactive look");
 }
 
 // M39f: the pointer, at a window's control near each corner and on a taskbar button. Measured from
@@ -542,7 +673,15 @@ app.whenReady().then(async () => {
   if (pngDir !== null) mkdirSync(pngDir, { recursive: true });
 
   // The settings page asks for its state; everything else it might ask gets "nothing".
-  ipcMain.handle("settings:get", () => SETTINGS);
+  ipcMain.handle("settings:get", () => PAYLOAD);
+  // M39g: the deep link is taken once; History has one page; a save "needs a restart" (nothing saved).
+  ipcMain.handle("settings:take-target", () => {
+    const target = TARGET;
+    TARGET = null;
+    return target;
+  });
+  ipcMain.handle("settings:history-page", (_event, query, before) => (before === undefined || before === null) && !query ? HISTORY : []);
+  ipcMain.handle("settings:save", () => ({ ok: true, restart: "button" }));
   for (const channel of ["settings:voice-status", "settings:voice-check", "settings:chrome-check"]) {
     ipcMain.handle(channel, () => null);
   }
@@ -555,7 +694,7 @@ app.whenReady().then(async () => {
     await commandBar(theme);
     await pill(theme);
     await confirmWindow(theme);
-    await settings(theme);
+    await voiceAgent(theme);
     await overlay(theme);
     await marker(theme);
   }

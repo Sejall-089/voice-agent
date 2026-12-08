@@ -67,9 +67,11 @@ function harness(
     focusAsk: () => events.push("focusAsk"),
     refocusCapture: () => false,
     narrate: (text: string) => events.push(`narrate:${text}`),
-    showInput: () => {
-      events.push("showInput");
-      return Promise.resolve(options.typed ?? "");
+    // M39g: an "Ask again" opens the box holding the earlier instruction; Enter with it unchanged
+    // submits that text (unless the test typed something else).
+    showInput: (prefill?: string) => {
+      events.push(prefill === undefined ? "showInput" : `showInput:${prefill}`);
+      return Promise.resolve(options.typed ?? prefill ?? "");
     },
     clearPointer: () => events.push("clearPointer"),
     // M36. Counted apart from `events`, so the ordering lists below are unchanged by it.
@@ -1100,5 +1102,47 @@ describe("the press's Realtime session (M37b)", () => {
     await settle();
     expect(presses).toEqual([]);
     expect(events).not.toContain("realtime:begin");
+  });
+});
+
+// M39g. The History page's "Ask again": the hotkey's own handler, guards and snapshot, with the
+// box filled and nothing that belongs to speaking.
+describe("ask again (M39g)", () => {
+  it("opens the box holding the instruction, with no microphone and no Realtime session, and runs it as typed", async () => {
+    const { onHotkey, events, presses } = harness({ realtime: true });
+    onHotkey({ prefill: "summarize my inbox" });
+    await settle();
+    expect(events).toEqual([
+      "stop",
+      "clearPointer",
+      "snapshotTarget:called",
+      "snapshotTarget:read",
+      "showInput:summarize my inbox",
+      "run:summarize my inbox",
+    ]);
+    expect(presses).toEqual([]);
+  });
+
+  it("an emptied box runs nothing heard: the transcript of a microphone it never opened is never asked for", async () => {
+    const { onHotkey, events } = harness({ typed: "" });
+    onHotkey({ prefill: "summarize my inbox" });
+    await settle();
+    expect(events).not.toContain("mic");
+    expect(events.filter((event) => event.startsWith("run:"))).toEqual(["run:"]);
+  });
+
+  it("passes the hotkey's guards: with a confirm waiting, the box does not open", async () => {
+    const { onHotkey, events } = harness({ confirmPending: true });
+    onHotkey({ prefill: "summarize my inbox" });
+    await settle();
+    expect(events.some((event) => event.startsWith("showInput"))).toBe(false);
+    expect(events.some((event) => event.startsWith("run:"))).toBe(false);
+  });
+
+  it("with no voice set up, it does not say voice isn't set up: nothing was to be said", async () => {
+    const { onHotkey, events } = harness({ noVoice: true });
+    onHotkey({ prefill: "summarize my inbox" });
+    await settle();
+    expect(events.some((event) => event.startsWith("narrate:"))).toBe(false);
   });
 });

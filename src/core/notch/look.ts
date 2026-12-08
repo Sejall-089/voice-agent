@@ -63,10 +63,14 @@ export function notSetUpLook(check: { features: readonly Feature[] }): ResultLoo
   return check.features.length > 0 ? { kind: "notSetUp", features: [...check.features] } : { kind: "cantDo" };
 }
 
-// Where a "Set up" button takes the user: a page of the Voice Agent window and the card on it.
-// The pages arrive in M39g; until then the button opens Settings as it is (main logs the target).
+// The Voice Agent window's pages (M39g), in the sidebar's order.
+export const SETTINGS_PAGES = ["history", "accounts", "voice-privacy", "your-data", "status"] as const;
+export type SettingsPage = (typeof SETTINGS_PAGES)[number];
+
+// Where a "Set up" button (or a Status row's "Set up →") takes the user: a page of the Voice Agent
+// window and the card on it, opened and briefly lit (M39g).
 export interface SettingsTarget {
-  page: "accounts" | "voice-privacy";
+  page: SettingsPage;
   card: string;
 }
 

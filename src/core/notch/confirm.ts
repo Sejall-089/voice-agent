@@ -16,6 +16,9 @@ export interface ConfirmView {
   text: string;
   approveLabel: string;
   service: JobService;
+  // M39g. "danger": the approve button is red. Only the Voice Agent window's Delete all my data
+  // asks for it; a tool's question never does.
+  tone?: "danger";
 }
 
 // The message, split at its FIRST blank line: the question above it, the exact text below it.

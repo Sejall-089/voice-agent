@@ -1,5 +1,5 @@
 import type { Database } from "better-sqlite3";
-import { fromRow, type Row } from "../jobs/JobStore.ts";
+import { fromRow, type JobRecord, type Row } from "../jobs/JobStore.ts";
 import { isShown } from "../jobs/pill.ts";
 
 // M38c. "Clear history" (Settings → Your data): deletes past instructions and answers from
@@ -38,17 +38,24 @@ export interface Cleared {
   compacted: boolean;
 }
 
+// THE RULE, in one place: what Clear history keeps, and so what deleting one entry refuses
+// (M39g). A live job, or an ended one the jobs notch still shows by its own rule. Both callers
+// use this function, never a copy of it (M38 finding F1: a second rule written beside the first
+// drifted from it).
+const LIVE_STATES: readonly JobRecord["state"][] = ["queued", "running", "needs-you"];
+export function keptFromDeletion(record: JobRecord, now: number): boolean {
+  return LIVE_STATES.includes(record.state) || isShown(record, now);
+}
+
 // `now` is the clear's own clock: the pill's rule depends on how long ago a job was seen.
 export function clearHistory(db: Database, now: number): Cleared {
   // One transaction: if it throws, nothing was deleted.
   const { jobs, rows } = db.transaction(() => {
-    const ended = db
-      .prepare<[], Row>(`SELECT * FROM jobs WHERE state NOT IN ('queued', 'running', 'needs-you')`)
-      .all();
+    const all = db.prepare<[], Row>(`SELECT * FROM jobs`).all();
     const remove = db.prepare(`DELETE FROM jobs WHERE id = ?`);
     let jobs = 0;
-    for (const row of ended) {
-      if (isShown(fromRow(row), now)) continue;
+    for (const row of all) {
+      if (keptFromDeletion(fromRow(row), now)) continue;
       jobs += remove.run(row.id).changes;
     }
     const rows = db
@@ -56,15 +63,49 @@ export function clearHistory(db: Database, now: number): Cleared {
       .run().changes;
     return { jobs, rows };
   })();
-  // Outside the transaction: VACUUM cannot run inside one. From here the rows ARE deleted, so a
-  // failure is reported, not thrown.
-  let compacted: boolean;
+  return { jobs, rows, compacted: compact(db) };
+}
+
+// Rebuilds the file and empties its WAL, so deleted text is gone from the disk and not only from
+// what a query returns. Outside any transaction: VACUUM cannot run inside one. By the time this
+// runs the rows ARE deleted, so a failure is reported (false), not thrown.
+function compact(db: Database): boolean {
   try {
     db.exec("VACUUM");
     const [checkpoint] = db.pragma("wal_checkpoint(TRUNCATE)") as { busy: number }[];
-    compacted = checkpoint?.busy === 0;
+    return checkpoint?.busy === 0;
   } catch {
-    compacted = false;
+    return false;
   }
-  return { jobs, rows, compacted };
+}
+
+// M39g. Deleting ONE entry from the History page: the job and its action-log rows, so a
+// follow-up question can no longer reach it either. Refused, with nothing deleted, when Clear
+// history would keep it (`keptFromDeletion`), and for any job the History page does not list
+// (another kind): the id came from a page, so it is checked here, not trusted.
+export type HistoryDeleteCheck = "ok" | "missing" | "kept";
+
+export type HistoryDeleted =
+  | { deleted: true; rows: number; compacted: boolean }
+  | { deleted: false; reason: Exclude<HistoryDeleteCheck, "ok"> };
+
+// Read-only: what deleting it now would do. The page is told at once when an entry is kept,
+// rather than five seconds later when the Undo has gone.
+export function historyDeleteCheck(db: Database, id: string, now: number): HistoryDeleteCheck {
+  const row = db.prepare<[string], Row>(`SELECT * FROM jobs WHERE id = ?`).get(id);
+  if (row === undefined || (row.kind !== "work" && row.kind !== "status")) return "missing";
+  return keptFromDeletion(fromRow(row), now) ? "kept" : "ok";
+}
+
+export function deleteHistoryEntry(db: Database, id: string, now: number): HistoryDeleted {
+  // Checked again INSIDE the transaction that deletes: the job may have been shown in the notch
+  // since the page asked.
+  const outcome = db.transaction((): HistoryDeleted => {
+    const verdict = historyDeleteCheck(db, id, now);
+    if (verdict !== "ok") return { deleted: false, reason: verdict };
+    db.prepare(`DELETE FROM jobs WHERE id = ?`).run(id);
+    const rows = db.prepare(`DELETE FROM action_log WHERE job_id = ?`).run(id).changes;
+    return { deleted: true, rows, compacted: false };
+  })();
+  return outcome.deleted ? { ...outcome, compacted: compact(db) } : outcome;
 }

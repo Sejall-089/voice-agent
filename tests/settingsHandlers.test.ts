@@ -20,6 +20,13 @@ import type { ChannelLookup } from "../src/core/types.ts";
 import { CHROME_VERIFIED, chromeCheckSentence, type ChromeCheck } from "../src/core/browser/chromeHelper.ts";
 import { DEV_SERVER_RESTART, HELP_URLS, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
+import { InMemoryActionLog } from "../src/core/actionLog.ts";
+import { historyPage } from "../src/core/history.ts";
+import { InMemoryJobStore, type JobRecord } from "../src/core/jobs/JobStore.ts";
+import type { HistoryDeleteCheck } from "../src/core/memory/clearHistory.ts";
+import type { SettingsTarget } from "../src/core/notch/look.ts";
+import { HistoryDeletes, UNDO_MS } from "../src/main/settings/historyDeletes.ts";
+import { SettingsNavigation } from "../src/main/settings/settingsWindowOptions.ts";
 
 // M35. The settings window's IPC (src/main/settings/settingsHandlers.ts). The real window, real
 // safeStorage and a grep of a real user-data folder are scripts/ask-recon/settings-window.ts.
@@ -62,8 +69,38 @@ function world(
     logCleared?: boolean;
     // M35 (B7)
     voice?: VoiceState;
+    // M39g
+    jobs?: JobRecord[];
+    verdict?: (id: string) => HistoryDeleteCheck;
   } = {},
 ) {
+  // M39g. The History page's world: the fake job store (its search is LIKE-strict,
+  // tests/historySearch.test.ts), the real Undo holder on a hand-driven clock.
+  const jobStore = new InMemoryJobStore();
+  for (const record of options.jobs ?? []) jobStore.save(record);
+  const timers: { callback: () => void; ms: number; cleared: boolean }[] = [];
+  const committed: string[] = [];
+  const copied: string[] = [];
+  const asked: string[] = [];
+  const navigation = new SettingsNavigation();
+  let historyLog: (line: string) => void = () => undefined;
+  const deletes = new HistoryDeletes({
+    commit: (id) => {
+      committed.push(id);
+      jobStore.records.delete(id);
+      return { deleted: true, rows: 1, compacted: true };
+    },
+    log: (line) => historyLog(line),
+    setTimer: (callback, ms) => {
+      const timer = { callback, ms, cleared: false };
+      timers.push(timer);
+      return timer;
+    },
+    clearTimer: (handle) => void ((handle as { cleared: boolean }).cleared = true),
+  });
+  const runTimers = (): void => {
+    for (const timer of timers.splice(0)) if (!timer.cleared) timer.callback();
+  };
   const store = new InMemorySettings();
   const secretBox = box(options.mode);
   const calls: string[] = [];
@@ -170,6 +207,16 @@ function world(
         quit: () => void calls.push("quit"),
         now: () => new Date(2026, 10, 20, 14, 5),
       },
+      history: {
+        page: ({ before, query, hidden }) => historyPage({ jobs: jobStore, log: new InMemoryActionLog(), now: 10_000 }, before, { query, hidden }),
+        check: (id) => (options.verdict ?? ((candidate) => (jobStore.historyEntry(candidate) === null ? "missing" : "ok")))(id),
+        entry: (id) => jobStore.historyEntry(id),
+        copy: (text) => void copied.push(text),
+        askAgain: (instruction) => void asked.push(instruction),
+      },
+      deletes,
+      hotkeys: () => [{ label: "Open the notch and listen", keys: "Ctrl+Shift+Space" }],
+      navigation,
       voice: {
         status: () => voiceState,
         start: () => {
@@ -186,9 +233,51 @@ function world(
     },
     (event) => (event as { sender?: unknown }).sender === SETTINGS_WINDOW.sender,
   );
+  historyLog = (line) => void logged.push(line);
   const call = (channel: string, ...args: unknown[]) => ipc[channel]!(SETTINGS_WINDOW, ...args);
-  return { store, ipc, call, calls, opened, logged, written, relaunched: () => relaunched };
+  return {
+    store,
+    ipc,
+    call,
+    calls,
+    opened,
+    logged,
+    written,
+    relaunched: () => relaunched,
+    // M39g
+    jobStore,
+    timers,
+    runTimers,
+    committed,
+    copied,
+    asked,
+    navigation,
+    deletes,
+  };
 }
+
+const historyJob = (id: string, createdAt: number, over: Partial<JobRecord> = {}): JobRecord => ({
+  id,
+  instruction: `instruction ${id}`,
+  kind: "work",
+  state: "done",
+  background: false,
+  acknowledged: false,
+  createdAt,
+  updatedAt: createdAt,
+  step: 1,
+  total: 1,
+  tool: null,
+  pauseReason: null,
+  pauseSince: null,
+  inFlightTool: null,
+  inFlightStep: null,
+  result: `answer ${id}`,
+  seenAt: null,
+  stepsRun: 1,
+  input: "typed",
+  ...over,
+});
 
 const secretRows = (store: InMemorySettings): (string | null)[] =>
   ["OPENAI_API_KEY", "SLACK_BOT_TOKEN", "LINEAR_API_KEY", "GITHUB_TOKEN"].map((k) => store.get(`secret.${k}`));
@@ -212,8 +301,17 @@ describe("every channel answers the settings window only", () => {
     ["settings:voice-status", []],
     ["settings:voice-cancel", []],
     ["settings:voice-check", []],
+    // M39g
+    ["settings:take-target", []],
+    ["settings:history-page", ["", undefined]],
+    ["settings:history-delete", ["j1"]],
+    ["settings:history-undo", ["j1"]],
+    ["settings:history-copy", ["j1"]],
+    ["settings:history-ask-again", ["j1"]],
+    ["settings:open-link", ["https://github.com/x/y/issues/1"]],
   ])("%s from another window does nothing", async (channel, args) => {
-    const w = world({ confirm: true, logs: [`2026 INFO [main] ok: ⁣${SENTINEL}`] });
+    const w = world({ confirm: true, logs: [`2026 INFO [main] ok: ⁣${SENTINEL}`], jobs: [historyJob("j1", 1000)] });
+    w.navigation.request({ page: "accounts", card: "openai" });
     expect(await w.ipc[channel]!(OTHER_WINDOW, ...args)).toBeNull();
     expect(secretRows(w.store)).toEqual([null, null, null, null]);
     expect(includeClipboard(w.store)).toBe(true);
@@ -224,9 +322,15 @@ describe("every channel answers the settings window only", () => {
     expect(w.relaunched()).toBe(0);
     expect(w.written).toEqual([]);
     expect(w.logged.at(-1)).toMatch(/ignored .* from a window that is not Settings/);
+    // M39g: nothing deleted, waiting, copied, opened in the island, and the target still there.
+    expect(w.timers).toEqual([]);
+    expect(w.jobStore.records.has("j1")).toBe(true);
+    expect(w.copied).toEqual([]);
+    expect(w.asked).toEqual([]);
+    expect(w.navigation.take()).toEqual({ page: "accounts", card: "openai" });
   });
 
-  it("lists exactly these eighteen channels", () => {
+  it("lists exactly these twenty-five channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -235,12 +339,19 @@ describe("every channel answers the settings window only", () => {
       "settings:export-log",
       "settings:get",
       "settings:help",
+      "settings:history-ask-again",
+      "settings:history-copy",
+      "settings:history-delete",
+      "settings:history-page",
+      "settings:history-undo",
       "settings:open-data-folder",
+      "settings:open-link",
       "settings:restart",
       "settings:save",
       "settings:set-clipboard",
       "settings:set-screen",
       "settings:set-voice-mode",
+      "settings:take-target",
       "settings:test",
       "settings:voice-cancel",
       "settings:voice-check",
@@ -762,5 +873,156 @@ describe("the voice channels", () => {
   it("the delete confirm says the voice files are kept, and where", async () => {
     const { DELETE_CONFIRM } = await import("../src/main/settings/settingsHandlers.ts");
     expect(DELETE_CONFIRM.detail).toContain("Downloaded voice files are kept, in the speech folder inside your data folder.");
+  });
+});
+
+// M39g. The History page and the deep link. Every call names an entry by id: the text that is
+// copied or put in the island is read from the store here, never taken from the page.
+describe("the History page's channels (M39g)", () => {
+  const three = (): JobRecord[] => [
+    historyJob("a", 1000, { instruction: "email Sam the notes" }),
+    historyJob("b", 2000, { instruction: "post to slack", state: "cancelled", result: null }),
+    historyJob("c", 3000, { instruction: "what time is it", kind: "status", result: "It's 2:51 PM." }),
+  ];
+  const ids = (page: unknown): string[] => (page as { id: string }[]).map((item) => item.id);
+
+  it("a page: newest first, searched as the box holds it, a status word by its tag", async () => {
+    const w = world({ jobs: three() });
+    expect(ids(await w.call("settings:history-page", "", undefined))).toEqual(["c", "b", "a"]);
+    expect(ids(await w.call("settings:history-page", "SAM", undefined))).toEqual(["a"]);
+    expect(ids(await w.call("settings:history-page", "cancelled", undefined))).toEqual(["b"]);
+    expect(ids(await w.call("settings:history-page", "", 3000))).toEqual(["b", "a"]);
+  });
+
+  it("a `before` that is not a time reads nothing", async () => {
+    const w = world({ jobs: three() });
+    expect(await w.call("settings:history-page", "", "3000")).toEqual([]);
+    expect(await w.call("settings:history-page", "", Number.NaN)).toEqual([]);
+  });
+
+  it("delete: the entry leaves the page at once, and the delete waits out the Undo before it commits", async () => {
+    const w = world({ jobs: three() });
+    expect(await w.call("settings:history-delete", "a")).toEqual({ deleted: true });
+    expect(w.timers.map((timer) => timer.ms)).toEqual([UNDO_MS]);
+    expect(w.committed).toEqual([]);
+    expect(ids(await w.call("settings:history-page", "", undefined))).toEqual(["c", "b"]);
+    w.runTimers();
+    expect(w.committed).toEqual(["a"]);
+    expect(w.jobStore.records.has("a")).toBe(false);
+  });
+
+  it("undo inside the wait: nothing is ever deleted, and the entry is back on the page", async () => {
+    const w = world({ jobs: three() });
+    await w.call("settings:history-delete", "a");
+    expect(await w.call("settings:history-undo", "a")).toEqual({ restored: true });
+    w.runTimers();
+    expect(w.committed).toEqual([]);
+    expect(ids(await w.call("settings:history-page", "", undefined))).toEqual(["c", "b", "a"]);
+    // Too late: nothing was waiting.
+    expect(await w.call("settings:history-undo", "a")).toEqual({ restored: false });
+  });
+
+  it("an entry Clear history would keep is refused AT ONCE with its sentence, and nothing waits", async () => {
+    const w = world({ jobs: three(), verdict: (id) => (id === "a" ? "kept" : "missing") });
+    expect(await w.call("settings:history-delete", "a")).toEqual({
+      deleted: false,
+      sentence: "That one is still running or still in the notch, so it can't be deleted yet.",
+    });
+    expect(await w.call("settings:history-delete", "zz")).toEqual({ deleted: false, sentence: "That entry is already gone." });
+    expect(w.timers).toEqual([]);
+    expect(ids(await w.call("settings:history-page", "", undefined))).toContain("a");
+  });
+
+  it("an id that is not text, or is empty or huge, is ignored", async () => {
+    const w = world({ jobs: three() });
+    for (const id of [undefined, 3, "", "x".repeat(201), { id: "a" }]) {
+      expect(await w.call("settings:history-delete", id)).toBeNull();
+    }
+    expect(w.timers).toEqual([]);
+  });
+
+  it("copy: the entry's own answer, read in main; nothing for an entry with no answer or one being deleted", async () => {
+    const w = world({ jobs: three() });
+    expect(await w.call("settings:history-copy", "c")).toEqual({ copied: true });
+    expect(w.copied).toEqual(["It's 2:51 PM."]);
+    expect(await w.call("settings:history-copy", "b")).toEqual({ copied: false });
+    await w.call("settings:history-delete", "a");
+    expect(await w.call("settings:history-copy", "a")).toEqual({ copied: false });
+    expect(w.copied).toEqual(["It's 2:51 PM."]);
+    // The log line names the act, never the text.
+    expect(w.logged.join("\n")).not.toContain("2:51");
+  });
+
+  it("ask again: the entry's own instruction goes to the island; nothing for one being deleted or unknown", async () => {
+    const w = world({ jobs: three() });
+    expect(await w.call("settings:history-ask-again", "a")).toEqual({ opened: true });
+    expect(w.asked).toEqual(["email Sam the notes"]);
+    await w.call("settings:history-delete", "b");
+    expect(await w.call("settings:history-ask-again", "b")).toEqual({ opened: false });
+    expect(await w.call("settings:history-ask-again", "zz")).toEqual({ opened: false });
+    expect(w.asked).toEqual(["email Sam the notes"]);
+    expect(w.logged.join("\n")).not.toContain("email Sam");
+  });
+
+  it("a link in an answer opens only when the island would open it", async () => {
+    const w = world();
+    await w.call("settings:open-link", "https://github.com/x/y/issues/1");
+    await w.call("settings:open-link", "javascript:alert(1)");
+    await w.call("settings:open-link", "https://evil.example/");
+    await w.call("settings:open-link", 42);
+    expect(w.opened).toEqual(["https://github.com/x/y/issues/1"]);
+  });
+
+  it("the deep link is taken once", async () => {
+    const w = world();
+    const target: SettingsTarget = { page: "voice-privacy", card: "pointing" };
+    w.navigation.request(target);
+    expect(await w.call("settings:take-target")).toEqual(target);
+    expect(await w.call("settings:take-target")).toBeNull();
+  });
+
+  it("the payload carries the hotkeys main was granted", async () => {
+    const payload = (await world().call("settings:get")) as SettingsPayload;
+    expect(payload.hotkeys).toEqual([{ label: "Open the notch and listen", keys: "Ctrl+Shift+Space" }]);
+  });
+});
+
+// M39g. The Undo holder itself: closing the window or quitting commits what was waiting.
+describe("HistoryDeletes (M39g)", () => {
+  it("commitAll commits every waiting delete at once, and after it nothing can be undone", async () => {
+    const w = world({ jobs: [historyJob("a", 1000), historyJob("b", 2000)] });
+    await w.call("settings:history-delete", "a");
+    await w.call("settings:history-delete", "b");
+    w.deletes.commitAll();
+    expect(w.committed.sort()).toEqual(["a", "b"]);
+    expect(w.timers.every((timer) => timer.cleared)).toBe(true);
+    expect(w.deletes.undo("a")).toBe(false);
+    // A timer that fires late commits nothing twice.
+    for (const timer of w.timers) timer.callback();
+    expect(w.committed).toHaveLength(2);
+  });
+
+  it("a second delete of the same entry keeps the first wait", async () => {
+    const w = world({ jobs: [historyJob("a", 1000)] });
+    await w.call("settings:history-delete", "a");
+    w.deletes.schedule("a");
+    expect(w.timers).toHaveLength(1);
+  });
+
+  it("a commit the database refuses is logged without its text, and never thrown", () => {
+    const logged: string[] = [];
+    let fire: () => void = () => undefined;
+    const deletes = new HistoryDeletes({
+      commit: () => {
+        throw Object.assign(new Error("database is locked: summarize zebra"), { name: "SqliteError", code: "SQLITE_BUSY" });
+      },
+      log: (line) => void logged.push(line),
+      setTimer: (callback) => ((fire = callback), 1),
+      clearTimer: () => undefined,
+    });
+    deletes.schedule("a");
+    expect(() => fire()).not.toThrow();
+    expect(logged).toEqual(["[settings] deleting a history entry failed: the database refused"]);
+    expect(deletes.hidden().size).toBe(0);
   });
 });

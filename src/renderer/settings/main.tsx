@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Settings } from "./Settings.tsx";
+import { VoiceAgent } from "./VoiceAgent.tsx";
 import "../theme.css";
 import "./settings.css";
 
@@ -11,6 +11,6 @@ if (!container) {
 
 createRoot(container).render(
   <StrictMode>
-    <Settings />
+    <VoiceAgent />
   </StrictMode>,
 );

@@ -4,6 +4,8 @@ import type {
   ClearReply,
   DeleteReply,
   ExportReply,
+  HistoryCopyReply,
+  HistoryDeleteReply,
   HelpId,
   RestartReply,
   SaveReply,
@@ -12,8 +14,10 @@ import type {
   TestSection,
   VoiceReply,
 } from "../core/settingsForm.ts";
+import type { HistoryItem } from "../core/history.ts";
+import type { SettingsTarget } from "../core/notch/look.ts";
 
-// The settings window's bridge (M35) — sixteen calls and nothing else. Every one is answered only for
+// The settings window's bridge (M35; the Voice Agent window's since M39g) — these calls and nothing else. Every one is answered only for
 // this window (src/main/settings/settingsHandlers.ts checks the sender), and nothing that comes
 // back holds a secret's value: a saved key is "set", never shown.
 const settings = {
@@ -65,11 +69,11 @@ const settings = {
   exportLog(includeContent: boolean): Promise<ExportReply> {
     return ipcRenderer.invoke("settings:export-log", { includeContent });
   },
-  // Main asks for the confirm in a NATIVE dialog; the page can only ask main to ask.
+  // Main asks for the confirm in its own confirm window (M39g); the page can only ask main to ask.
   deleteAll(): Promise<DeleteReply> {
     return ipcRenderer.invoke("settings:delete-all");
   },
-  // M38c. Same: main shows the native confirm, and clears only if it was answered there.
+  // M38c. Same: main shows the confirm, and clears only if it was answered there.
   clearHistory(): Promise<ClearReply> {
     return ipcRenderer.invoke("settings:clear-history");
   },
@@ -85,6 +89,37 @@ const settings = {
   },
   voiceCheck(): Promise<VoiceReply> {
     return ipcRenderer.invoke("settings:voice-check");
+  },
+  // M39g. Where to open (a "Set up" button's page and card), taken once; and main's ping that
+  // there is a new one, for a window already open.
+  takeTarget(): Promise<SettingsTarget | null> {
+    return ipcRenderer.invoke("settings:take-target");
+  },
+  onNavigate(callback: () => void): () => void {
+    const listener = (): void => callback();
+    ipcRenderer.on("settings:navigate", listener);
+    return () => ipcRenderer.removeListener("settings:navigate", listener);
+  },
+  // M39g. The History page. Every call after the page itself names an entry by id: main reads
+  // the text it copies or puts in the island, never the page.
+  historyPage(query: string, before?: number): Promise<HistoryItem[] | null> {
+    return ipcRenderer.invoke("settings:history-page", query, before);
+  },
+  historyDelete(id: string): Promise<HistoryDeleteReply | null> {
+    return ipcRenderer.invoke("settings:history-delete", id);
+  },
+  historyUndo(id: string): Promise<{ restored: boolean } | null> {
+    return ipcRenderer.invoke("settings:history-undo", id);
+  },
+  historyCopy(id: string): Promise<HistoryCopyReply | null> {
+    return ipcRenderer.invoke("settings:history-copy", id);
+  },
+  // A link in an answer: main opens it only if the island would (core/resultLinks.ts).
+  openLink(url: string): Promise<null> {
+    return ipcRenderer.invoke("settings:open-link", url);
+  },
+  historyAskAgain(id: string): Promise<{ opened: boolean } | null> {
+    return ipcRenderer.invoke("settings:history-ask-again", id);
   },
 };
 

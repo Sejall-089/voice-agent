@@ -90,6 +90,13 @@ describe("the confirm page — what it shows", () => {
     expect(root.hasAttribute("aria-describedby")).toBe(false);
   });
 
+  it("M39g: the red approve button only when the view asks for it, and Cancel is never red", () => {
+    expect(draw(VIEW).approve.classList.contains("danger")).toBe(false);
+    const red = draw({ ...VIEW, approveLabel: "Delete everything", tone: "danger" });
+    expect(red.approve.classList.contains("danger")).toBe(true);
+    expect(red.root.querySelector(".confirm-cancel")?.classList.contains("danger")).toBe(false);
+  });
+
   it("the app's own mark when the tool has no service", () => {
     const { root } = draw({ ...VIEW, service: "app" });
     expect(root.querySelector(".confirm-head > svg.confirm-icon-app")).not.toBeNull();

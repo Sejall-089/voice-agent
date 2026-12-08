@@ -1,6 +1,7 @@
 import type { Database } from "better-sqlite3";
 import type { JobState } from "../types.ts";
 import { interruptedText } from "./messages.ts";
+import { likePattern, type HistoryQuery } from "../historySearch.ts";
 
 // What is written down about a job (M23).
 //
@@ -85,6 +86,13 @@ export interface JobStore {
   // was answered, and its action-log row already goes to follow-ups like any other.
   // `loadUnacknowledged` (the pill) stays work only.
   listHistory(options: { before?: number; limit: number }): HistoryEntry[];
+  // M39g. The same list, narrowed by the History page's search (core/historySearch.ts): a tag's
+  // state, or text the instruction or the answer contains (LIKE's rule: ASCII case ignored).
+  // `listHistory` is this with `{ kind: "all" }`.
+  searchHistory(options: { query: HistoryQuery; before?: number; limit: number }): HistoryEntry[];
+  // M39g. One entry the History page lists, by id, or null when it is not one (unknown, live, or
+  // not a work or status job). What Copy and Ask again read: the page sends an id, never text.
+  historyEntry(id: string): HistoryEntry | null;
 }
 
 // M38b. What the history thread shows of a job: what was asked, how, when, how it ended, and
@@ -156,17 +164,48 @@ export class InMemoryJobStore implements JobStore {
   }
 
   listHistory(options: { before?: number; limit: number }): HistoryEntry[] {
-    const before = options.before;
+    return this.searchHistory({ ...options, query: { kind: "all" } });
+  }
+
+  historyEntry(id: string): HistoryEntry | null {
+    const record = this.records.get(id);
+    if (record === undefined || (record.kind !== "work" && record.kind !== "status") || LIVE.includes(record.state)) {
+      return null;
+    }
+    return toHistory(record);
+  }
+
+  searchHistory(options: { query: HistoryQuery; before?: number; limit: number }): HistoryEntry[] {
+    const { before, query } = options;
     return [...this.records.values()]
       .filter(
         (record) =>
           (record.kind === "work" || record.kind === "status") &&
           !LIVE.includes(record.state) &&
-          (before === undefined || record.createdAt < before),
+          (before === undefined || record.createdAt < before) &&
+          fakeMatches(record, query),
       )
       .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
       .slice(0, Math.max(0, Math.floor(options.limit)))
       .map(toHistory);
+  }
+}
+
+// The fake's search, written from what SQLite's LIKE does and NOT from likePattern (CLAUDE.md: a
+// fake checked with the code under test only agrees with itself). LIKE folds the 26 ASCII letters
+// and nothing else, so "É" and "é" stay different here as they do there, and every other
+// character, % and _ included once escaped, is literal.
+function fakeMatches(record: JobRecord, query: HistoryQuery): boolean {
+  switch (query.kind) {
+    case "all":
+      return true;
+    case "state":
+      return record.state === query.state;
+    case "text": {
+      const fold = (text: string): string => text.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+      const needle = fold(query.text);
+      return fold(record.instruction).includes(needle) || fold(record.result ?? "").includes(needle);
+    }
   }
 }
 
@@ -289,17 +328,41 @@ export class SqliteJobStore implements JobStore {
   }
 
   listHistory(options: { before?: number; limit: number }): HistoryEntry[] {
+    return this.searchHistory({ ...options, query: { kind: "all" } });
+  }
+
+  historyEntry(id: string): HistoryEntry | null {
+    const row = this.db
+      .prepare<[string], Row>(
+        `SELECT * FROM jobs WHERE id = ? AND kind IN ('work', 'status') AND state NOT IN ('queued', 'running', 'needs-you')`,
+      )
+      .get(id);
+    return row === undefined ? null : toHistory(fromRow(row));
+  }
+
+  searchHistory(options: { query: HistoryQuery; before?: number; limit: number }): HistoryEntry[] {
     const limit = Math.max(0, Math.floor(options.limit));
     const before = options.before ?? Number.MAX_SAFE_INTEGER;
+    const { query } = options;
+    // Every value is a bound parameter; only which fixed clause is used depends on the query.
+    const [clause, params] =
+      query.kind === "state"
+        ? ["AND state = ?", [query.state]]
+        : query.kind === "text"
+          ? [
+              "AND (instruction LIKE ? ESCAPE '\\' OR IFNULL(result, '') LIKE ? ESCAPE '\\')",
+              [likePattern(query.text), likePattern(query.text)],
+            ]
+          : ["", []];
     return this.db
-      .prepare<[number, number], Row>(
+      .prepare<unknown[], Row>(
         `SELECT * FROM jobs
           WHERE kind IN ('work', 'status') AND state NOT IN ('queued', 'running', 'needs-you')
-            AND created_at < ?
+            AND created_at < ? ${clause}
           ORDER BY created_at DESC, id DESC
           LIMIT ?`,
       )
-      .all(before, limit)
+      .all(before, ...params, limit)
       .map((row) => toHistory(fromRow(row)));
   }
 }

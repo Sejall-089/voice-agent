@@ -164,10 +164,23 @@ export function CommandBar(): JSX.Element {
       setInstantKey((key) => key + 1);
     };
 
-    const offShow = window.api.onShow(() => {
+    const offShow = window.api.onShow((prefill) => {
       clear();
       typedRef.current = false;
       submittedRef.current = null;
+      // M39g, "Ask again": the earlier instruction in the box, caret at its end. No microphone
+      // was opened for it, so there is nothing for "I started typing" to cancel.
+      if (prefill !== undefined) {
+        typedRef.current = true;
+        setText(prefill);
+        requestAnimationFrame(() => {
+          const box = inputRef.current;
+          if (box === null) return;
+          box.focus();
+          box.setSelectionRange(box.value.length, box.value.length);
+        });
+        return;
+      }
       focusInput();
     });
     const offAsk = window.api.onAsk((value) => {

@@ -25,8 +25,19 @@ import { wordPieces } from "../core/notch/wordTiming.ts";
 // The count is kept in a counter made fresh on each render of this component, and the pieces
 // below are plain functions called in order, not components, so a render run twice (StrictMode)
 // counts from zero each time. Without `lit`, the text is drawn exactly as before.
-export function ResultText({ text, lit }: { text: string; lit?: number }): JSX.Element {
-  const words: Words = { lit, next: 0 };
+// `openLink` (M39g): the Voice Agent window's History page has its own bridge, so it says how a
+// link is opened there (`settings:open-link`, checked by the same rule in main). The island's
+// default is unchanged.
+export function ResultText({
+  text,
+  lit,
+  openLink,
+}: {
+  text: string;
+  lit?: number;
+  openLink?: (url: string) => void;
+}): JSX.Element {
+  const words: Words = { lit, next: 0, openLink: openLink ?? ((url) => window.api.openResultLink(url)) };
   return (
     <>
       {formatResult(text).map((block, index) =>
@@ -55,6 +66,7 @@ export function ResultText({ text, lit }: { text: string; lit?: number }): JSX.E
 interface Words {
   lit: number | undefined;
   next: number;
+  openLink: (url: string) => void;
 }
 
 // The class for the next word, counting it; null when words are not being lit.
@@ -80,14 +92,14 @@ function inline(text: string, words: Words): JSX.Element[] {
 function linked(text: string, words: Words): (JSX.Element | string)[] {
   const open = (url: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
-    window.api.openResultLink(url);
+    words.openLink(url);
   };
   // Enter on a focused link opens it. Handled here and PREVENTED, rather than left to the
   // browser to turn into a click: the link is then opened exactly once, by one code path.
   const openOnEnter = (url: string) => (event: KeyboardEvent<HTMLAnchorElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    window.api.openResultLink(url);
+    words.openLink(url);
   };
 
   const out: (JSX.Element | string)[] = [];
