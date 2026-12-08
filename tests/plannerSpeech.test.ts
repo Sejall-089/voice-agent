@@ -151,7 +151,7 @@ describe("the planner says what it shows", () => {
   });
 
   it("speaks the question BEFORE the dialog opens", async () => {
-    // Once showMessageBox is up it owns the user's attention. A question asked after the thing
+    // Once the confirm window is up it owns the user's attention. A question asked after the thing
     // it is about has appeared is not a question.
     const tool = probe({
       risk: "dangerous",

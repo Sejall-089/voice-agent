@@ -17,7 +17,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 // vi.mock factories are hoisted and run during WindowsShell's own import, before this
 // file's body executes, so the doubles have to be built inside vi.hoisted().
-const { ipcMain, makeWindow, globalShortcut, dialogShowMessageBox, openExternal } = await vi.hoisted(async () => {
+const { ipcMain, makeWindow, globalShortcut, showConfirm, openExternal } = await vi.hoisted(async () => {
   const { EventEmitter } = await import("node:events");
 
   // A real EventEmitter, so listenerCount() means exactly what it means in production.
@@ -43,7 +43,7 @@ const { ipcMain, makeWindow, globalShortcut, dialogShowMessageBox, openExternal 
 
   // A vi.fn so individual tests can control the dialog's timing (the confirm-suspension
   // test needs to hold it open) without needing electron's real dialog module at all.
-  const dialogShowMessageBox = vi.fn(() => Promise.resolve({ response: 1 }));
+  const showConfirm = vi.fn(() => Promise.resolve({ response: 1 }));
 
   // Minimal stand-in for BrowserWindow: emits "show"/"hide" like the real one, which is
   // what WindowsShell's Escape (un)registration and capture cleanup are bound to.
@@ -96,7 +96,7 @@ const { ipcMain, makeWindow, globalShortcut, dialogShowMessageBox, openExternal 
   // A spy, so the result-link tests can see exactly what — if anything — reached the OS.
   const openExternal = vi.fn((_url: string) => Promise.resolve());
 
-  return { ipcMain: emitter, makeWindow, globalShortcut, dialogShowMessageBox, openExternal };
+  return { ipcMain: emitter, makeWindow, globalShortcut, showConfirm, openExternal };
 });
 
 vi.mock("electron", () => ({
@@ -104,11 +104,11 @@ vi.mock("electron", () => ({
   BrowserWindow: class {},
   globalShortcut,
   clipboard: { readText: () => "", writeText: () => undefined },
-  dialog: { showMessageBox: dialogShowMessageBox },
   shell: { openExternal },
 }));
 
 const { WindowsShell } = await import("../src/main/shell/WindowsShell.ts");
+const { presenterFrom } = await import("./confirmPresenterAdapter.ts");
 // VoiceSession imports no electron, so it can be wired to the mocked WindowsShell exactly
 // as main.ts wires it — the only faithful way to reproduce a bug that lives in how the two
 // talk to each other, not in either one alone.
@@ -167,11 +167,12 @@ let shell: InstanceType<typeof WindowsShell>;
 beforeEach(() => {
   ipcMain.removeAllListeners();
   globalShortcut._handlers.clear();
-  dialogShowMessageBox.mockReset();
-  dialogShowMessageBox.mockImplementation(() => Promise.resolve({ response: 1 }));
+  showConfirm.mockReset();
+  showConfirm.mockImplementation(() => Promise.resolve({ response: 1 }));
   openExternal.mockClear();
   window = makeWindow();
   shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+  shell.attachConfirmPresenter(presenterFrom(showConfirm));
 });
 
 afterEach(() => {
@@ -256,6 +257,7 @@ describe("WindowsShell.showInput cleanup (M8 regression guard)", () => {
       ipcMain.removeAllListeners();
       window = makeWindow();
       shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+      shell.attachConfirmPresenter(presenterFrom(showConfirm));
       vi.useFakeTimers();
 
       let dismissed = 0;
@@ -436,7 +438,7 @@ describe("WindowsShell Escape — works whenever the bar is visible, not only wh
     expect(escapeHandler()).toBeDefined();
 
     let resolveDialog!: (value: { response: number }) => void;
-    dialogShowMessageBox.mockImplementationOnce(
+    showConfirm.mockImplementationOnce(
       () => new Promise((resolve) => (resolveDialog = resolve)),
     );
 
@@ -466,7 +468,7 @@ describe("WindowsShell Escape — works whenever the bar is visible, not only wh
     expect(window.isVisible()).toBe(false); // the precondition: no bar on screen
 
     let resolveDialog!: (value: { response: number }) => void;
-    dialogShowMessageBox.mockImplementationOnce(
+    showConfirm.mockImplementationOnce(
       () => new Promise((resolve) => (resolveDialog = resolve)),
     );
     const confirming = shell.confirm("Send to #design-team?");
@@ -485,7 +487,7 @@ describe("WindowsShell Escape — works whenever the bar is visible, not only wh
     await capture;
 
     let resolveDialog!: (value: { response: number }) => void;
-    dialogShowMessageBox.mockImplementationOnce(
+    showConfirm.mockImplementationOnce(
       () => new Promise((resolve) => (resolveDialog = resolve)),
     );
     const confirming = shell.confirm("Send to #design-team?");
@@ -647,6 +649,7 @@ describe("WindowsShell — dictation is heard by every dismissal path, with no s
       globalShortcut._handlers.clear();
       window = makeWindow();
       shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+      shell.attachConfirmPresenter(presenterFrom(showConfirm));
 
       let dismissed = 0;
       shell.onDismissed(() => (dismissed += 1));
@@ -881,6 +884,7 @@ describe("WindowsShell — speech output", () => {
   it("hands a speak action to the queue", async () => {
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     const speaker = fakeSpeaker();
     shell.attachSpeech(speaker);
 
@@ -893,6 +897,7 @@ describe("WindowsShell — speech output", () => {
   // M37 finding 3: the written text goes to the queue with the spoken one, for the caption.
   it("hands the written text on with it, untouched", async () => {
     const shell = new WindowsShell(makeWindow() as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     const speaker = fakeSpeaker();
     shell.attachSpeech(speaker);
 
@@ -905,6 +910,7 @@ describe("WindowsShell — speech output", () => {
     // "The app has no voice" is a supported state, not an error. A planner run must not fail
     // because the machine is silent, exactly as it does not fail with no microphone.
     const shell = new WindowsShell(makeWindow() as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
 
     await expect(
       shell.executeAction({ kind: "speak", payload: "Done." }),
@@ -917,6 +923,7 @@ describe("WindowsShell — speech output", () => {
     // would be transcribed by whisper into the user's own instruction.
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     const speaker = fakeSpeaker();
     shell.attachSpeech(speaker);
 
@@ -932,6 +939,7 @@ describe("WindowsShell — speech output", () => {
     // up on cannot end the wait for the clip playing now.
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     const wav = new Uint8Array([1, 2, 3]);
     let over = false;
 
@@ -961,6 +969,7 @@ describe("WindowsShell — speech output", () => {
     vi.useFakeTimers();
     try {
       const shell = new WindowsShell(makeWindow() as never);
+      shell.attachConfirmPresenter(presenterFrom(showConfirm));
       let over = false;
       const playing = shell.play(new Uint8Array([1])).then(() => (over = true));
 
@@ -977,6 +986,7 @@ describe("WindowsShell — speech output", () => {
   it("tells the renderer to stop", () => {
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
 
     shell.stopPlayback();
 
@@ -987,6 +997,7 @@ describe("WindowsShell — speech output", () => {
 describe("WindowsShell — the confirm-pending flag (M14 §8)", () => {
   it("is false when no dialog is open", () => {
     const shell = new WindowsShell(makeWindow() as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
 
     expect(shell.isConfirmPending()).toBe(false);
   });
@@ -994,10 +1005,11 @@ describe("WindowsShell — the confirm-pending flag (M14 §8)", () => {
   it("is true for the whole time the dialog is on screen", async () => {
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     win.show();
 
     let answer: (value: { response: number }) => void = () => undefined;
-    dialogShowMessageBox.mockImplementation(
+    showConfirm.mockImplementation(
       () => new Promise<{ response: number }>((resolve) => (answer = resolve)),
     );
 
@@ -1014,8 +1026,9 @@ describe("WindowsShell — the confirm-pending flag (M14 §8)", () => {
   it("clears on a cancel", async () => {
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     win.show();
-    dialogShowMessageBox.mockImplementation(() => Promise.resolve({ response: 1 }));
+    showConfirm.mockImplementation(() => Promise.resolve({ response: 1 }));
 
     await shell.confirm("Send this invite?");
 
@@ -1027,8 +1040,9 @@ describe("WindowsShell — the confirm-pending flag (M14 §8)", () => {
     // blocked forever with nothing on screen to answer.
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     win.show();
-    dialogShowMessageBox.mockImplementation(() => Promise.reject(new Error("dialog exploded")));
+    showConfirm.mockImplementation(() => Promise.reject(new Error("dialog exploded")));
 
     await expect(shell.confirm("Send this invite?")).rejects.toThrow("dialog exploded");
     expect(shell.isConfirmPending()).toBe(false);
@@ -1041,6 +1055,7 @@ describe("WindowsShell — silencing (M14 step 7)", () => {
     // opens the bar and the microphone — so "just be quiet" left a bar to dismiss afterwards.
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     const speaker = fakeSpeaker();
     shell.attachSpeech(speaker);
     win.show(); // Escape is only ours while the bar is up
@@ -1055,10 +1070,11 @@ describe("WindowsShell — silencing (M14 step 7)", () => {
     // still waiting to be said about it is describing a decision already made.
     const win = makeWindow();
     const shell = new WindowsShell(win as never);
+    shell.attachConfirmPresenter(presenterFrom(showConfirm));
     const speaker = fakeSpeaker();
     shell.attachSpeech(speaker);
     win.show();
-    dialogShowMessageBox.mockImplementation(() => Promise.resolve({ response: 1 }));
+    showConfirm.mockImplementation(() => Promise.resolve({ response: 1 }));
 
     await shell.confirm("Send this invite to alex@example.com?");
 
@@ -1067,31 +1083,36 @@ describe("WindowsShell — silencing (M14 step 7)", () => {
 });
 
 // THE M19 LIVE BUG. In a three-step chain a person saw "Step 3 of 3: Send to #social?" with its
-// text and both buttons covered by the instruction bar.
+// text and both buttons covered by the instruction bar: an always-on-top bar re-shown inactive
+// after step 2, and an unparented message box opened under it. M19 fixed it twice over — the bar
+// was hidden for every dialog, and the dialog was parented to it.
 //
-// The bar is an always-on-top window and the dialog opened unparented in the same place. What
-// had been keeping them apart was a side effect — the dialog took focus, the bar blurred, the
-// blur handler hid it — and that only works for a bar that HAD focus. After a chain's step 2,
-// `showResult` re-shows the bar with showInactive(); an unfocused window never blurs, so step
-// 3's dialog opened underneath it.
+// M39e RE-JUSTIFIED THIS WHOLE GROUP (CLAUDE.md: when a rule changes, re-justify its tests, do not
+// re-run them). The island now STAYS on screen under the question, inactive, saying "Waiting for
+// your OK" (docs/M39-plan.md, Part A). What keeps the question uncovered is no longer the bar
+// being hidden but ownership alone: the confirm window is owned by the island, and an owned window
+// stays above its owner, shown, hidden or raised again (9 of 9 points,
+// scripts/own-confirm-recon.cjs). That ownership is asserted in tests/confirmWindow.test.ts, where
+// it is decided. The tests below used to assert `isVisible() === false`; each now asserts the
+// opposite — the island is up — together with what made the old rule necessary (the inactive
+// re-show, the auto-hide already ticking, a late narrate or result), so each can tell the new
+// rule from the old one.
 //
-// WHAT THESE TESTS CAN AND CANNOT SHOW. They hold the dialog open (the shell-level equivalent of
-// MockShell's `holdConfirm`) and assert what the shell DID with the window while it was up:
-// hidden, parented, Escape released. That is a decision, not a picture (CLAUDE.md: a log line
-// proves what the app decided, not what the user saw). Whether the dialog is actually on top is
-// a z-order fact about real windows — measured by scripts/confirm-zorder-recon.cjs, and seen by
-// a person in docs/M19-live-checklist.md.
-describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 live fix)", () => {
-  // A dialog that stays up until the test answers it. `calls` is every showMessageBox call's
-  // arguments, so a test can see what the dialog was parented to.
+// WHAT THESE TESTS CAN AND CANNOT SHOW. They hold the question open and assert what the shell DID
+// while it was up. That is a decision, not a picture (CLAUDE.md: a log line proves what the app
+// decided, not what the user saw). Whether the question is actually in front is a z-order fact
+// about real windows, measured by the recon and seen by a person in docs/M39-live-checklist.md.
+describe("WindowsShell — the island stays under the confirm, waiting for your OK (M39e; M19 live fix)", () => {
+  // A question that stays up until the test answers it. `calls` is every presenter call's
+  // arguments: the ConfirmView the window was asked to show.
   function holdDialog() {
     const answers: ((value: { response: number }) => void)[] = [];
-    dialogShowMessageBox.mockImplementation(
+    showConfirm.mockImplementation(
       () => new Promise<{ response: number }>((resolve) => answers.push(resolve)),
     );
     return {
       answer: (response: number): void => answers.shift()?.({ response }),
-      calls: (): unknown[][] => dialogShowMessageBox.mock.calls as unknown as unknown[][],
+      calls: (): unknown[][] => showConfirm.mock.calls as unknown as unknown[][],
     };
   }
 
@@ -1105,75 +1126,103 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
   // M39b: an echo is {text, look, willSpeak, button}; its text is what these tests compare.
   const sentOn = (channel: string): unknown[] =>
     window.sent.filter((entry) => entry.channel === channel).map((entry) => textOf(entry.args[0]));
+  // The island's waiting state, in the order it was sent.
+  const waitingSent = (): unknown[] =>
+    window.sent.filter((entry) => entry.channel === "commandbar:confirm-waiting").map((entry) => entry.args[0]);
 
-  it("reproduces the chain: a result shown INACTIVE between two confirms no longer leaves the bar up", async () => {
+  it("the chain: a result shown INACTIVE between two confirms — the island stays up under each, and nothing can hide it", async () => {
     const dialog = holdDialog();
     await submitted();
 
-    // Step 2's gate. The bar had focus, so even the old code got this one right.
     const second = shell.confirm("Step 2 of 3: Create this Linear issue in Engineering?");
     await Promise.resolve();
-    expect(window.isVisible()).toBe(false);
+    expect(window.isVisible()).toBe(true);
     dialog.answer(0);
     await expect(second).resolves.toBe(true);
 
-    // Step 2's result: the bar is visible again and — this is the precondition the bug needs —
-    // NOT focused, so no blur will ever hide it.
+    // Step 2's result: the bar visible and NOT focused, M19's precondition. Set up directly
+    // (CLAUDE.md, M36): this fake keeps focus through the question, and on the voice path the
+    // island never had it.
+    window.focused = false;
     shell.showResult("Created EX-9: Login broken");
     expect(window.isVisible()).toBe(true);
     expect(window.isFocused()).toBe(false);
 
-    // Step 3's gate, the one that was covered.
+    // Step 3's gate, the one that was covered in M19.
     const third = shell.confirm("Step 3 of 3: Send to #social?");
     await Promise.resolve();
     expect(shell.isConfirmPending()).toBe(true);
-    expect(window.isVisible()).toBe(false);
+    expect(window.isVisible()).toBe(true); // M19 hid it here; M39e keeps it, under the question
     expect(escapeHandler()).toBeUndefined();
+    expect(waitingSent()).toEqual([true, false, true]);
+    // The blur the question taking the keyboard causes is not an outside click.
+    shell.handleBlur();
+    expect(window.isVisible()).toBe(true);
 
     dialog.answer(0);
     await expect(third).resolves.toBe(true);
+    expect(waitingSent()).toEqual([true, false, true, false]);
   });
 
-  it("parents every dialog to the bar window, so Windows keeps it above the bar and above other apps", async () => {
+  it("asks the confirm window with the message split into question and text, the tool's label and the tool's service", async () => {
     const dialog = holdDialog();
     await submitted();
+    const message = "Send to #social via your Slack webhook?\n\nShip it!\n\nAll of it, every line.";
 
-    const asking = shell.confirm("Send to #social?");
+    const asking = shell.confirm(message, { approveLabel: "Send", tool: "sendMessage" });
     await Promise.resolve();
-
-    const [parent, options] = dialog.calls()[0] ?? [];
-    expect(parent).toBe(window);
-    // The safety properties of the dialog itself are untouched by the reparenting.
-    expect(options).toMatchObject({
-      buttons: ["Send", "Cancel"],
-      defaultId: 1,
-      cancelId: 1,
-      message: "Send to #social?",
+    const [view] = dialog.calls()[0] ?? [];
+    expect(view).toEqual({
+      question: "Send to #social via your Slack webhook?",
+      text: "Ship it!\n\nAll of it, every line.",
+      approveLabel: "Send",
+      service: "slack",
     });
-
+    // Nothing dropped: the two halves are the message, character for character.
+    const shown = view as { question: string; text: string };
+    expect(`${shown.question}\n\n${shown.text}`).toBe(message);
     dialog.answer(1);
     await asking;
+
+    const second = shell.confirm("Create this issue?\n\nLogin broken", {
+      approveLabel: "Create issue",
+      tool: "linear__save_issue",
+    });
+    await Promise.resolve();
+    expect(dialog.calls()[1]?.[0]).toMatchObject({ approveLabel: "Create issue", service: "linear" });
+    dialog.answer(1);
+    await second;
+
+    // No tool named: the app's own mark, never a guess.
+    const third = shell.confirm("Send?");
+    await Promise.resolve();
+    expect(dialog.calls()[2]?.[0]).toMatchObject({ approveLabel: "Send", service: "app", text: "" });
+    dialog.answer(1);
+    await third;
   });
 
-  it("hides the bar whether or not it had focus", async () => {
+  it("keeps the island up whether or not it had focus, and says it is waiting", async () => {
     for (const focused of [true, false]) {
       const dialog = holdDialog();
       window = makeWindow();
       shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+      shell.attachConfirmPresenter(presenterFrom(showConfirm));
       if (focused) window.show();
       else window.showInactive();
       expect(window.isFocused()).toBe(focused);
 
       const asking = shell.confirm("Send?");
       await Promise.resolve();
-      expect(window.isVisible(), `focused: ${String(focused)}`).toBe(false);
+      expect(window.isVisible(), `focused: ${String(focused)}`).toBe(true);
+      expect(waitingSent(), `focused: ${String(focused)}`).toEqual([true]);
 
       dialog.answer(1);
       await asking;
+      expect(waitingSent(), `focused: ${String(focused)}`).toEqual([true, false]);
     }
   });
 
-  it("does not treat hiding for the dialog as a dismissal", async () => {
+  it("does not treat the question as a dismissal", async () => {
     const dialog = holdDialog();
     let dismissed = 0;
     shell.onDismissed(() => (dismissed += 1));
@@ -1183,7 +1232,7 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
     const asking = shell.confirm("Send?");
     await Promise.resolve();
 
-    // Nothing was abandoned and the bar's contents were not wiped: it is coming back.
+    // Nothing was abandoned and the bar's contents were not wiped.
     expect(dismissed).toBe(0);
     expect(sentOn("commandbar:reset")).toHaveLength(resetsBefore);
 
@@ -1192,7 +1241,7 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
     expect(dismissed).toBe(0);
   });
 
-  it("keeps the bar hidden, and Escape released, whatever tries to show it while the dialog is up", async () => {
+  it("keeps the island up, and Escape released, whatever tries to hide it while the question is up", async () => {
     vi.useFakeTimers();
     const dialog = holdDialog();
     await submitted();
@@ -1209,35 +1258,32 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
     await Promise.resolve();
 
     const check = (what: string): void => {
-      expect(window.isVisible(), what).toBe(false);
+      expect(window.isVisible(), what).toBe(true);
       expect(escapeHandler(), what).toBeUndefined();
       expect(shell.isConfirmPending(), what).toBe(true);
       expect(answered, what).toBeNull();
-      // Nothing ran the dismissal path either: the bar's contents are intact for its return.
+      // Nothing ran the dismissal path: the island still holds what it held.
       expect(sentOn("commandbar:reset"), what).toHaveLength(resetsBefore);
     };
     check("at the start");
 
-    // FIRST, before anything else touches the bar: the auto-hide timer that was already
-    // ticking. It must come first because narrate() cancels that timer as a side effect — with
-    // the order the other way round this step asserted on a timer that no longer existed, and a
-    // mutation removing the cancel in confirm() survived it.
+    // FIRST, before anything else touches the bar: the auto-hide timer that was already ticking.
+    // It must come first because narrate() cancels that timer as a side effect — with the order
+    // the other way round this step would assert on a timer that no longer existed, and the
+    // cancel in presentConfirm could be removed with nothing noticing (M19's mutation lesson).
     vi.advanceTimersByTime(60_000);
     check("after the earlier auto-hide timer's deadline");
 
-    // The instruction hotkey's "there's a confirmation waiting" goes out through narrate() —
-    // the path that used to re-show the bar straight over the dialog it was pointing at.
     shell.narrate("There's a confirmation waiting — answer it on screen.");
     check("after narrate()");
     shell.showResult("a result that landed late");
     check("after showResult()");
+    vi.advanceTimersByTime(60_000);
+    check("after a late result's auto-hide deadline");
     shell.handleBlur();
     check("after a blur");
 
-    // The words were still delivered — only the window was left alone.
-    expect(sentOn("commandbar:status")).toContain(
-      "There's a confirmation waiting — answer it on screen.",
-    );
+    expect(sentOn("commandbar:status")).toContain("There's a confirmation waiting — answer it on screen.");
     expect(sentOn("commandbar:echo")).toContain("a result that landed late");
 
     dialog.answer(1);
@@ -1245,27 +1291,29 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
   });
 
   // Escape is bound to the window's "show" event. Even if some path this file has not thought
-  // of DOES show the bar mid-dialog, the key must stay with the dialog — where it means Cancel.
-  it("does not take Escape back even if the window itself is shown mid-dialog", async () => {
+  // of DOES show the bar mid-question, the key must stay with the question — where it means Cancel.
+  it("does not take Escape back even if the window itself is shown mid-question", async () => {
     const dialog = holdDialog();
     await submitted();
     const asking = shell.confirm("Send?");
     await Promise.resolve();
 
+    window.hide();
     window.showInactive(); // behind the shell's back
     expect(escapeHandler()).toBeUndefined();
 
     dialog.answer(1);
     await asking;
-    // And it is re-armed afterwards, because that bar is now on screen.
+    // And it is re-armed afterwards, because that bar is on screen.
     expect(escapeHandler()).toBeDefined();
   });
 
-  it("brings the bar back after the answer, unfocused, with Escape re-armed", async () => {
+  it("after the answer: the waiting line comes down, the island stays, and Escape is re-armed", async () => {
     for (const response of [0, 1]) {
       const dialog = holdDialog();
       window = makeWindow();
       shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+      shell.attachConfirmPresenter(presenterFrom(showConfirm));
       await submitted();
 
       const asking = shell.confirm("Send?");
@@ -1274,14 +1322,33 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
       await asking;
 
       expect(window.isVisible(), `response ${response}`).toBe(true);
-      // showInactive, never show: the answer was given in the dialog and the bar must not
-      // pull focus back from wherever it went.
-      expect(window.isFocused(), `response ${response}`).toBe(false);
+      expect(waitingSent(), `response ${response}`).toEqual([true, false]);
       expect(escapeHandler(), `response ${response}`).toBeDefined();
     }
   });
 
-  it("shows the result of the approved action in the restored bar", async () => {
+  it("a yes says what is happening ('Sending…', 'Creating…') until the result; a no says nothing here", async () => {
+    const dialog = holdDialog();
+    await submitted();
+
+    const yes = shell.confirm("Create this issue?", { approveLabel: "Create issue" });
+    await Promise.resolve();
+    dialog.answer(0);
+    await yes;
+    expect(sentOn("commandbar:status")).toEqual(["Creating…"]);
+
+    const no = shell.confirm("Send to #social?");
+    await Promise.resolve();
+    dialog.answer(1);
+    await no;
+    // Only the one line: the cancel wording is the planner's result, not a status here.
+    expect(sentOn("commandbar:status")).toEqual(["Creating…"]);
+
+    shell.showResult("Created EX-9.");
+    expect(sentOn("commandbar:echo")).toContain("Created EX-9.");
+  });
+
+  it("shows the result of the approved action in the island", async () => {
     const dialog = holdDialog();
     await submitted();
     const asking = shell.confirm("Step 3 of 3: Send to #social?");
@@ -1295,20 +1362,18 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
     expect(sentOn("commandbar:echo")).toContain("Sent to #social.");
   });
 
-  it("does not leave a restored, unfocused bar on screen forever", async () => {
-    // A cancelled lone confirm produces no result, so nothing else would ever hide this bar:
-    // it has no focus to lose. It gets the same auto-hide an unfocused result gets.
-    vi.useFakeTimers();
+  // Hiding the bar used to end an instruction capture or a question open in it, through the
+  // window's "hide" handlers. The island is not hidden any more, so that is done on purpose.
+  it("ends a question still open in the island when its job's gate fires, as hiding it used to", async () => {
     const dialog = holdDialog();
-    await submitted();
+    const question = shell.askUser("Which channel?");
     const asking = shell.confirm("Send?");
     await Promise.resolve();
+
+    await expect(question).resolves.toBeNull();
+    expect(window.isVisible()).toBe(true);
     dialog.answer(1);
     await asking;
-    expect(window.isVisible()).toBe(true);
-
-    vi.advanceTimersByTime(13_000);
-    expect(window.isVisible()).toBe(false);
   });
 
   it("does not conjure a bar for a confirm that was asked with none showing", async () => {
@@ -1317,29 +1382,39 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
 
     const asking = shell.confirm("Send?");
     await Promise.resolve();
-    // Still parented: the dialog must be topmost even with no bar on screen.
-    expect(dialog.calls()[0]?.[0]).toBe(window);
+    expect(window.isVisible()).toBe(false);
+    expect(waitingSent()).toEqual([]); // nothing to say it in
     dialog.answer(0);
     await asking;
 
     expect(window.isVisible()).toBe(false);
     expect(escapeHandler()).toBeUndefined();
+    // And no "Sending…" either: it would show the bar for it.
+    expect(sentOn("commandbar:status")).toEqual([]);
   });
 
-  it("restores the bar and clears the flag even when the dialog throws", async () => {
+  it("keeps the island and clears the flag even when the confirm window fails", async () => {
     await submitted();
-    dialogShowMessageBox.mockImplementation(() => Promise.reject(new Error("dialog exploded")));
+    showConfirm.mockImplementation(() => Promise.reject(new Error("dialog exploded")));
 
     await expect(shell.confirm("Send?")).rejects.toThrow("dialog exploded");
 
     expect(shell.isConfirmPending()).toBe(false);
     expect(window.isVisible()).toBe(true);
     expect(escapeHandler()).toBeDefined();
+    expect(waitingSent()).toEqual([true, false]);
+  });
+
+  it("with no confirm window attached, a confirm is an ERROR, never an answer", async () => {
+    window = makeWindow();
+    shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+    await expect(shell.confirm("Send?")).rejects.toThrow("There is no confirmation window to ask with.");
+    expect(shell.isConfirmPending()).toBe(false);
   });
 
   // The real hotkey handler over the real shell. Guard order is unchanged — this is what the
-  // user-visible half of it now does while a dialog is up.
-  it("answers the instruction hotkey with 'confirmation waiting' without opening the bar over the dialog", async () => {
+  // user-visible half of it does while a question is up.
+  it("answers the instruction hotkey with 'confirmation waiting', and the question keeps the keyboard", async () => {
     const dialog = holdDialog();
     await submitted();
     const speaker = fakeSpeaker();
@@ -1360,13 +1435,15 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
 
     const asking = shell.confirm("Step 3 of 3: Send to #social?");
     await Promise.resolve();
+    const showsBefore = window.sent.filter((entry) => entry.channel === "commandbar:show").length;
     onHotkey();
     await flush();
 
     expect(sentOn("commandbar:status")).toContain(CONFIRM_WAITING);
     expect(sentOn("commandbar:status")).not.toContain(CHAIN_RUNNING);
     expect(speaker.calls.some((call) => call.startsWith("speak:"))).toBe(true);
-    expect(window.isVisible()).toBe(false);
+    // Not re-opened for typing: no new show, no focus taken, Escape still the question's.
+    expect(window.sent.filter((entry) => entry.channel === "commandbar:show")).toHaveLength(showsBefore);
     expect(escapeHandler()).toBeUndefined();
     expect(shell.isConfirmPending()).toBe(true);
     expect(ran).toBe(0);
@@ -1586,7 +1663,7 @@ describe("WindowsShell.askUser", () => {
 
     it("answers null while a confirm dialog is up", async () => {
       let close: (value: { response: number }) => void = () => undefined;
-      dialogShowMessageBox.mockImplementation(
+      showConfirm.mockImplementation(
         () => new Promise<{ response: number }>((resolve) => (close = resolve)),
       );
       const confirming = shell.confirm("Send it?");
@@ -1717,6 +1794,7 @@ describe("WindowsShell.askUser", () => {
         ipcMain.removeAllListeners();
         window = makeWindow();
         shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+        shell.attachConfirmPresenter(presenterFrom(showConfirm));
         void shell.showInput();
         shell.showVoiceState(state);
         hideVia("escape");
@@ -1953,74 +2031,78 @@ describe("WindowsShell — the bar cannot be navigated", () => {
 });
 
 // The approve button's label (M21). It used to be "Send" for everything — including a create.
-// What must NOT change with it is everything that makes the dialog safe: Cancel is still the
-// second button, still the default (a stray Enter), and still what Escape means.
+//
+// M39e RE-JUSTIFIED: these asserted the message box's options (`buttons`, `defaultId`,
+// `cancelId`). The shell now hands the confirm window a ConfirmView, and what made the box safe —
+// Cancel first in Tab order, Cancel the default (Enter with nothing focused), Esc and closing the
+// window meaning No — is decided by the page and the window, and tested there
+// (src/renderer/confirm/render.test.ts, tests/confirmWindow.test.ts). What stays here is the
+// shell's half: the label it passes is the tool's, through `approveLabel`, and the message is
+// passed whole.
 describe("WindowsShell.confirm — the approve button's label", () => {
-  type Options = { buttons: string[]; defaultId: number; cancelId: number; message: string };
-  const optionsOf = (call: number): Options =>
-    (dialogShowMessageBox.mock.calls[call] as unknown as [unknown, Options])[1];
+  type View = { question: string; text: string; approveLabel: string; service: string };
+  const viewOf = (call: number): View => (showConfirm.mock.calls[call] as unknown as [View])[0];
 
   it.each(["Create issue", "Create event", "Move event", "Send reply", "Send"])(
-    "shows %j on the approve button, with Cancel still second, default and Escape",
+    "passes %j as the approve button's word, and the question as given",
     async (label) => {
       await shell.confirm("Do it?", { approveLabel: label });
 
-      expect(optionsOf(0)).toMatchObject({
-        buttons: [label, "Cancel"],
-        defaultId: 1, // Cancel — a stray Enter approves nothing
-        cancelId: 1, // Escape, or closing the dialog, is Cancel
-        message: "Do it?",
-      });
+      expect(viewOf(0)).toMatchObject({ approveLabel: label, question: "Do it?", text: "" });
     },
   );
 
   it("says 'Send' when it is given no label", async () => {
     await shell.confirm("Do it?");
     await shell.confirm("Do it?", {});
-    expect(optionsOf(0).buttons).toEqual(["Send", "Cancel"]);
-    expect(optionsOf(1).buttons).toEqual(["Send", "Cancel"]);
+    expect(viewOf(0).approveLabel).toBe("Send");
+    expect(viewOf(1).approveLabel).toBe("Send");
   });
 
   it.each(["", "   "])("never shows an empty button: a blank label (%j) falls back to 'Send'", async (blank) => {
     await shell.confirm("Do it?", { approveLabel: blank });
-    expect(optionsOf(0).buttons).toEqual(["Send", "Cancel"]);
+    expect(viewOf(0).approveLabel).toBe("Send");
   });
 
-  it("is still cancelled by Escape and by the default button, whatever the label says", async () => {
-    // Index 1 is what Electron reports for the Cancel button, for Escape (cancelId) and for
-    // Enter on the default (defaultId). A label is a word; it changes none of that.
-    dialogShowMessageBox.mockImplementation(() => Promise.resolve({ response: 1 }));
+  it("is still cancelled by anything but the approve button, whatever the label says", async () => {
+    showConfirm.mockImplementation(() => Promise.resolve({ response: 1 }));
     await expect(shell.confirm("Create this issue?", { approveLabel: "Create issue" })).resolves.toBe(false);
   });
 
-  it("is approved only by the first button, whatever the label says", async () => {
-    dialogShowMessageBox.mockImplementation(() => Promise.resolve({ response: 0 }));
+  it("is approved only by the approve button, whatever the label says", async () => {
+    showConfirm.mockImplementation(() => Promise.resolve({ response: 0 }));
     await expect(shell.confirm("Create this issue?", { approveLabel: "Create issue" })).resolves.toBe(true);
   });
 
   it("keeps the message exactly as given — the label is not added to it or taken from it", async () => {
     const message = "Step 2 of 3: Create this GitHub issue in o/r?\n\nTitle: Cancel\n\nSend";
     await shell.confirm(message, { approveLabel: "Create issue" });
-    expect(optionsOf(0).message).toBe(message);
-    expect(optionsOf(0).buttons).toEqual(["Create issue", "Cancel"]);
+    const view = viewOf(0);
+    expect(`${view.question}\n\n${view.text}`).toBe(message);
+    expect(view.approveLabel).toBe("Create issue");
   });
 });
 
-// M23. A DETACHED job's confirm — opened by a click in the status pill, at a moment when the
-// bar may be mid-instruction, holding a question, or speaking. Addition B: it must not be
-// parented to the bar, must not hide it, must not run the bar's hide handler (which ends a
-// capture and a question), and must not stop speech. Only an attached confirm keeps M19's
-// behaviour — and each test below states the attached behaviour as its contrast, so "the bar
-// was left alone" cannot pass merely because nothing happens to the bar in this harness.
+// M23. A DETACHED job's confirm — opened by a click in the jobs notch, at a moment when the
+// bar may be mid-instruction, holding a question, or speaking. Addition B: it must not hide the
+// bar, must not end a capture or a question, must not say "Waiting for your OK" (the question is
+// not the island's job's), and must not stop speech. Each test below states the attached
+// behaviour as its contrast, so "the bar was left alone" cannot pass merely because nothing
+// happens to the bar in this harness.
+//
+// M39e: it used to hang off the status pill, and was refused with no live pill. Since M39e every
+// confirm is the app's own window, owned by the island whether the island is shown or hidden
+// (9 of 9 points, scripts/own-confirm-recon.cjs; asserted in tests/confirmWindow.test.ts), so the
+// pill-owner tests and the no-pill refusal went with the pill owner.
 describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone (M23)", () => {
   function holdDialog() {
     const answers: ((value: { response: number }) => void)[] = [];
-    dialogShowMessageBox.mockImplementation(
+    showConfirm.mockImplementation(
       () => new Promise<{ response: number }>((resolve) => answers.push(resolve)),
     );
     return {
       answer: (response: number): void => answers.shift()?.({ response }),
-      calls: (): unknown[][] => dialogShowMessageBox.mock.calls as unknown as unknown[][],
+      calls: (): unknown[][] => showConfirm.mock.calls as unknown as unknown[][],
     };
   }
   const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -2035,17 +2117,11 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
     return calls;
   };
 
-  // The status pill's window, which a detached dialog hangs off. Attached for every test here,
-  // as main.ts attaches it — without one a detached dialog is refused (see the tests below).
-  let pillWindow: FakeWindow;
-  beforeEach(() => {
-    pillWindow = makeWindow();
-    shell.attachDetachedDialogOwner(() => pillWindow as unknown as Electron.BrowserWindow);
-  });
+  const waitingSent = (): unknown[] =>
+    window.sent.filter((entry) => entry.channel === "commandbar:confirm-waiting").map((entry) => entry.args[0]);
 
   it("with an instruction CAPTURE open: the bar stays up, focused, and the capture stays pending", async () => {
     const dialog = holdDialog();
-    const pill = pillWindow;
     const hidden = hides();
     const capture = shell.showInput(); // the user is typing an instruction
     let captured: string | null = null;
@@ -2060,9 +2136,8 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
     expect(hidden.count).toBe(0);
     expect(shell.isInputCapturing()).toBe(true);
     expect(captured).toBeNull();
-    // Parented to the PILL, never the bar.
-    expect(dialog.calls()[0]?.[0]).toBe(pill);
-    expect(dialog.calls()[0]?.[0]).not.toBe(window);
+    // Not the island's job: the island does not say it is waiting.
+    expect(waitingSent()).toEqual([]);
 
     dialog.answer(0);
     await expect(asking).resolves.toBe(true);
@@ -2075,16 +2150,18 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
     await expect(capture).resolves.toBe("what I was typing");
   });
 
-  it("CONTRAST — an attached confirm in the same position hides the bar and ends the capture", async () => {
+  // M39e: an attached confirm no longer hides the bar; it ends the capture on purpose and says
+  // "Waiting for your OK". The contrast is now in what it ends and says, not in a hide.
+  it("CONTRAST — an attached confirm in the same position ends the capture and says it is waiting", async () => {
     const dialog = holdDialog();
     const hidden = hides();
     const capture = shell.showInput();
     const asking = shell.confirm("Send to #social?");
     await tick();
-    expect(window.isVisible()).toBe(false);
-    expect(hidden.count).toBe(1);
+    expect(window.isVisible()).toBe(true);
+    expect(hidden.count).toBe(0);
     await expect(capture).resolves.toBe("");
-    expect(dialog.calls()[0]?.[0]).toBe(window);
+    expect(waitingSent()).toEqual([true]);
     dialog.answer(1);
     await asking;
   });
@@ -2188,53 +2265,32 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
     ]);
   });
 
-  it("is the real dialog with the tool's own label, parented to the pill", async () => {
+  it("is the same confirm window with the tool's own label and icon", async () => {
     const dialog = holdDialog();
-    const asking = shell.confirm("Send?", { detached: true, approveLabel: "Create issue" });
+    const asking = shell.confirm("Create this issue?", {
+      detached: true,
+      approveLabel: "Create issue",
+      tool: "github__create_issue",
+    });
     await tick();
-    const call = dialog.calls()[0] ?? [];
-    expect(call[0]).toBe(pillWindow);
-    expect(call[1]).toMatchObject({ buttons: ["Create issue", "Cancel"], defaultId: 1, cancelId: 1, message: "Send?" });
+    expect(dialog.calls()[0]?.[0]).toEqual({
+      question: "Create this issue?",
+      text: "",
+      approveLabel: "Create issue",
+      service: "github",
+    });
     dialog.answer(1);
     await asking;
   });
 
-  // NEVER UNPARENTED. Measured (scripts/pill-click-recon.cjs): an unparented dialog is fully
-  // covered by a visible bar. So with no live pill a detached confirm is refused outright —
-  // no dialog is opened, the request fails as an error (never as a "no"), and nothing is left
-  // pending to block the hotkeys.
-  it.each([
-    ["no owner was ever attached", (): void => {
-      window = makeWindow();
-      shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
-    }],
-    ["the owner callback returns null", (): void => shell.attachDetachedDialogOwner(() => null)],
-    ["the pill window has been destroyed", (): void => {
-      const dead = Object.assign(makeWindow(), { isDestroyed: () => true });
-      shell.attachDetachedDialogOwner(() => dead as unknown as Electron.BrowserWindow);
-    }],
-  ])("REFUSED with no dialog at all when %s", async (_name, arrange) => {
+  it("a detached yes says nothing in the island: what happens next is the jobs notch's to show", async () => {
     const dialog = holdDialog();
-    arrange();
-    const capture = shell.showInput();
-
-    await expect(shell.confirm("Send?", { detached: true })).rejects.toThrow("no status pill");
-
-    expect(dialog.calls()).toEqual([]);
-    expect(shell.isConfirmPending()).toBe(false);
-    // And the bar it must not disturb was not disturbed by the refusal either.
-    expect(window.isVisible()).toBe(true);
-    expect(shell.isInputCapturing()).toBe(true);
-    expect(escapeHandler()).toBeDefined();
-    ipcMain.emit("commandbar:submit", {}, "x");
-    await capture;
-
-    // An ATTACHED confirm needs no pill and is unaffected.
-    const attached = shell.confirm("Send?");
+    void shell.showInput();
+    const asking = shell.confirm("Send?", { detached: true });
     await tick();
-    expect(dialog.calls().length).toBe(1);
-    dialog.answer(1);
-    await attached;
+    dialog.answer(0);
+    await expect(asking).resolves.toBe(true);
+    expect(window.sent.filter((entry) => entry.channel === "commandbar:status")).toEqual([]);
   });
 
   it("the hotkey's 'a confirmation is waiting' line does not pop the bar up after the dialog closes", async () => {
@@ -2282,7 +2338,7 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
     expect(shell.isConfirmPending()).toBe(true);
     await tick();
     expect(dialog.calls().length).toBe(2);
-    expect((dialog.calls()[1] ?? []).at(-1)).toMatchObject({ message: "Second?" });
+    expect((dialog.calls()[1] ?? [])[0]).toMatchObject({ question: "Second?" });
 
     dialog.answer(1);
     await expect(second).resolves.toBe(false);
@@ -2291,7 +2347,7 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
 
   it("a dialog that throws does not strand the one queued behind it", async () => {
     let calls = 0;
-    dialogShowMessageBox.mockImplementation(() => {
+    showConfirm.mockImplementation(() => {
       calls += 1;
       return calls === 1 ? Promise.reject(new Error("dialog exploded")) : Promise.resolve({ response: 0 });
     });
@@ -2349,27 +2405,18 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
 //
 // Live finding after M23, then measured with real windows: the user was typing an instruction,
 // clicked "Review…" in the pill, answered the dialog, and the next keystroke went nowhere.
-// Windows hands the foreground back to the dialog's OWNER when it closes — the pill, which is
+// Windows hands the foreground back to the dialog's OWNER when it closes — then the pill, which is
 // built never to take focus — and nothing gave it back to the bar. The text and the caret were
-// never touched.
+// never touched. Since M39e the owner is the island itself, so Windows may well give it back on its
+// own; the shell still asks for it, and still asks the box to put the caret back, only when the
+// bar had it.
 //
 // The fake dialog below does what the OS does to the bar: the moment the dialog opens, the bar
 // loses focus. Whether focus comes BACK is then entirely up to the shell.
 describe("WindowsShell — the bar gets the keyboard back after a detached dialog (M23 follow-up)", () => {
-  let pill: FakeWindow;
-  let pillFocusCalls = 0;
-  beforeEach(() => {
-    pill = makeWindow();
-    pillFocusCalls = 0;
-    pill.focus = (): void => {
-      pillFocusCalls += 1;
-    };
-    shell.attachDetachedDialogOwner(() => pill as unknown as Electron.BrowserWindow);
-  });
-
   function holdDialog() {
     const answers: { answer: (value: { response: number }) => void; fail: (error: Error) => void }[] = [];
-    dialogShowMessageBox.mockImplementation(
+    showConfirm.mockImplementation(
       () =>
         new Promise<{ response: number }>((resolve, reject) => {
           // What Windows does: the dialog takes the keyboard from whatever had it.
@@ -2515,31 +2562,21 @@ describe("WindowsShell — the bar gets the keyboard back after a detached dialo
     expect(focusRequests()).toBe(1);
   });
 
-  it("AN ATTACHED CONFIRM IS UNCHANGED: the bar is hidden, restored inactive, never focused or sent a focus request", async () => {
+  // M39e: an attached confirm no longer hides the bar (it stays, inactive, waiting for the OK).
+  // What is unchanged is that the SHELL never takes the keyboard for it: no focus call, no
+  // focus request. (Windows may activate the island, the confirm's owner, when it closes: a known
+  // limit on the M39 checklist, and the OS's doing, not this code's.)
+  it("AN ATTACHED CONFIRM: the bar stays up, and the shell never focuses it or sends a focus request", async () => {
     const dialog = holdDialog();
     void typing();
     const asking = shell.confirm("Send?");
     await tick();
-    expect(window.isVisible()).toBe(false); // M19: hidden for the dialog's lifetime
+    expect(window.isVisible()).toBe(true);
     dialog.answer(0);
     await asking;
     expect(window.isVisible()).toBe(true);
-    expect(window.isFocused()).toBe(false); // showInactive, as before
+    expect(window.isFocused()).toBe(false); // the fake confirm took it; nothing here gave it back
     expect(focusRequests()).toBe(0);
-  });
-
-  it("THE PILL NEVER TAKES FOCUS: the dialog hangs off it, and nothing ever focuses it", async () => {
-    for (const setup of ["focused bar", "closed bar", "unfocused bar"]) {
-      const dialog = holdDialog();
-      if (setup === "focused bar") void typing();
-      if (setup === "unfocused bar") window.showInactive();
-      const asking = shell.confirm("Send?", { detached: true });
-      await tick();
-      dialog.answer(0);
-      await asking;
-      window.hide();
-    }
-    expect(pillFocusCalls).toBe(0);
   });
 });
 
@@ -2551,14 +2588,9 @@ describe("WindowsShell — the bar gets the keyboard back after a detached dialo
 // (what the renderer then draws) is scripts/ask-recon/confirm-waiting-line.ts.
 
 describe("WindowsShell — the 'confirmation waiting' line comes down when nothing is waiting", () => {
-  beforeEach(() => {
-    const pill = makeWindow();
-    shell.attachDetachedDialogOwner(() => pill as unknown as Electron.BrowserWindow);
-  });
-
   function holdDialog() {
     const answers: { answer: (value: { response: number }) => void; fail: (error: Error) => void }[] = [];
-    dialogShowMessageBox.mockImplementation(
+    showConfirm.mockImplementation(
       () => new Promise<{ response: number }>((resolve, reject) => answers.push({ answer: resolve, fail: reject })),
     );
     return {

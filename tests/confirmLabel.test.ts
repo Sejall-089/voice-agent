@@ -136,6 +136,15 @@ describe("the planner hands the dialog the tool's own label", () => {
     expect(shell.confirmLabels).toEqual(["Send"]);
   });
 
+  // M39e. The confirm window's icon is picked from the tool's REGISTERED name, which the planner
+  // passes as `tool`. An argument naming another tool (a model's, an email's) changes nothing.
+  it("passes the tool's registered name for the icon, never one from the arguments", async () => {
+    const shell = await run({ confirmLabel: "Create issue" }, { ...hostileArgs, tool: "linear__save_issue", name: "sendMessage" });
+    expect(shell.confirmTools).toEqual(["probe"]);
+    const plain = await run({});
+    expect(plain.confirmTools).toEqual(["probe"]);
+  });
+
   it("does not let a confirm summary's text become the label either", async () => {
     // The summary is built from arguments and from the world (an email's recipient, an issue's
     // title). It is the message and only the message.

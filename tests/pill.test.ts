@@ -389,6 +389,8 @@ const WORK_AREA = { x: 0, y: 0, width: 1280, height: 672 };
 
 function windowHarness() {
   const created: { options: PillWindowOptions; win: ReturnType<typeof fakeWindow> }[] = [];
+  // M39e: each time the window is SHOWN, main raises an open confirm back over it.
+  const raised: string[] = [];
   // ASYNC, like the real thing: `loadFile` resolves when the page has loaded, never in the
   // same tick. A synchronous fake could not tell "sent before the page existed" from "sent".
   let finishLoad: () => void = () => undefined;
@@ -403,12 +405,15 @@ function windowHarness() {
         finishLoad = resolve;
       }),
     workArea: () => WORK_AREA,
+    afterShow: () => {
+      raised.push(`after ${created.at(-1)?.win.calls.filter((call) => call === "showInactive").length ?? 0} shows`);
+    },
   });
   const loaded = async (): Promise<void> => {
     finishLoad();
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
-  return { pill, created, loaded };
+  return { pill, created, loaded, raised };
 }
 
 describe("the pill's window (a fake BrowserWindow)", () => {
@@ -506,7 +511,24 @@ describe("the pill's window (a fake BrowserWindow)", () => {
     expect(created[0]?.win.calls.filter((call) => call === "showInactive").length).toBe(2);
   });
 
-  it("is the owner a detached dialog hangs off, and is destroyed on dispose", async () => {
+  // M39e. Every always-on-top window shares one band on Windows, and the last shown wins: a jobs
+  // notch shown while a question is up covered it at 6 of 9 points (scripts/own-confirm-recon.cjs).
+  // So main is told after EACH show — and only a show, not a redraw of a window already up, which
+  // does not change the order.
+  it("tells main after every show, and only a show, so an open confirm is put back in front", async () => {
+    const { pill, loaded, raised } = windowHarness();
+    pill.render(VIEW);
+    expect(raised).toEqual([]); // not shown yet: the page is loading
+    await loaded();
+    expect(raised).toEqual(["after 1 shows"]);
+    pill.render({ ...VIEW, compact: { ...VIEW.compact!, more: 2 } });
+    expect(raised).toEqual(["after 1 shows"]); // a redraw, not a show
+    pill.render({ ...VIEW, mode: "hidden" });
+    pill.render(VIEW);
+    expect(raised).toEqual(["after 1 shows", "after 2 shows"]);
+  });
+
+  it("gives main its window, and is destroyed on dispose", async () => {
     const { pill, created, loaded } = windowHarness();
     pill.render(VIEW);
     await loaded();

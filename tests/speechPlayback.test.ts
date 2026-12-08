@@ -23,7 +23,7 @@ import { EventEmitter } from "node:events";
 //     Piper's measured latency. Both async, because the real ones are (CLAUDE.md).
 //   - Every IPC hop is a timer, never synchronous: main->renderer and renderer->main both.
 
-const { ipcMain, ipcRenderer, exposed, globalShortcut, dialogShowMessageBox } = await vi.hoisted(async () => {
+const { ipcMain, ipcRenderer, exposed, globalShortcut, showConfirm } = await vi.hoisted(async () => {
   const { EventEmitter } = await import("node:events");
   const ipcMain = new EventEmitter();
   // The renderer's end of the pipe. Main's webContents.send() emits on it; its send() reaches
@@ -44,8 +44,8 @@ const { ipcMain, ipcRenderer, exposed, globalShortcut, dialogShowMessageBox } = 
     unregisterAll: (): void => handlers.clear(),
     _handlers: handlers,
   };
-  const dialogShowMessageBox = vi.fn(() => Promise.resolve({ response: 1 }));
-  return { ipcMain, ipcRenderer, exposed, globalShortcut, dialogShowMessageBox };
+  const showConfirm = vi.fn(() => Promise.resolve({ response: 1 }));
+  return { ipcMain, ipcRenderer, exposed, globalShortcut, showConfirm };
 });
 
 vi.mock("electron", () => ({
@@ -55,11 +55,11 @@ vi.mock("electron", () => ({
   BrowserWindow: class {},
   globalShortcut,
   clipboard: { readText: () => "", writeText: () => undefined },
-  dialog: { showMessageBox: dialogShowMessageBox },
   shell: { openExternal: () => Promise.resolve() },
 }));
 
 const { WindowsShell } = await import("../src/main/shell/WindowsShell.ts");
+const { presenterFrom } = await import("./confirmPresenterAdapter.ts");
 const { SpeechSession } = await import("../src/main/shell/SpeechSession.ts");
 const { DictationSession } = await import("../src/main/shell/DictationSession.ts");
 const { createOnInstructionHotkey } = await import("../src/main/instructionHotkey.ts");
@@ -131,8 +131,8 @@ afterEach(() => {
   ipcMain.removeAllListeners();
   ipcRenderer.removeAllListeners();
   globalShortcut._handlers.clear();
-  dialogShowMessageBox.mockReset();
-  dialogShowMessageBox.mockImplementation(() => Promise.resolve({ response: 1 }));
+  showConfirm.mockReset();
+  showConfirm.mockImplementation(() => Promise.resolve({ response: 1 }));
 });
 
 function world(options: WorldOptions = {}) {
@@ -335,6 +335,7 @@ function world(options: WorldOptions = {}) {
   });
 
   const shell = new WindowsShell(win as unknown as Electron.BrowserWindow);
+  shell.attachConfirmPresenter(presenterFrom(showConfirm));
   const session = new SpeechSession(shell, synth);
   shell.attachSpeech(session);
 
@@ -589,7 +590,7 @@ describe("M24 — a barge-in ends main's wait at once, and what follows is said"
   it("S5: a confirm answered while its question is still being spoken — the result is heard", async () => {
     const w = world({ seconds: { "Send this reply to alex?": 6, "Sent.": 0.8 } });
     let answer: (value: { response: number }) => void = () => undefined;
-    dialogShowMessageBox.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    showConfirm.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     w.win.show();
 
     w.session.speak("Send this reply to alex?");

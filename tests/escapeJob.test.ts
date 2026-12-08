@@ -14,9 +14,9 @@ import { EventEmitter } from "node:events";
 // Fake: a model that answers after 3 s (async, like the real one), whisper (1 s), the recorder,
 // the speaker, the dialog.
 
-const { ipcMain, shortcuts, dialogShow } = await vi.hoisted(async () => {
+const { ipcMain, shortcuts, showConfirm } = await vi.hoisted(async () => {
   const { EventEmitter } = await import("node:events");
-  return { ipcMain: new EventEmitter(), shortcuts: new Map<string, () => void>(), dialogShow: vi.fn() };
+  return { ipcMain: new EventEmitter(), shortcuts: new Map<string, () => void>(), showConfirm: vi.fn() };
 });
 vi.mock("electron", () => ({
   ipcMain,
@@ -27,11 +27,11 @@ vi.mock("electron", () => ({
     unregisterAll: () => shortcuts.clear(),
   },
   clipboard: { readText: () => "copied notes", writeText: () => undefined },
-  dialog: { showMessageBox: dialogShow },
   shell: { openExternal: () => Promise.resolve() },
 }));
 
 const { WindowsShell } = await import("../src/main/shell/WindowsShell.ts");
+const { presenterFrom } = await import("./confirmPresenterAdapter.ts");
 const { VoiceSession } = await import("../src/main/shell/VoiceSession.ts");
 const { createOnInstructionHotkey } = await import("../src/main/instructionHotkey.ts");
 const { createStartingSomethingElse } = await import("../src/main/jobs/startingSomethingElse.ts");
@@ -49,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   ipcMain.removeAllListeners();
   shortcuts.clear();
-  dialogShow.mockReset();
+  showConfirm.mockReset();
 });
 
 function world() {
@@ -57,7 +57,7 @@ function world() {
   const logs: string[] = [];
   vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(" ")));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  dialogShow.mockImplementation(() => new Promise(() => undefined)); // a dialog nobody answers
+  showConfirm.mockImplementation(() => new Promise(() => undefined)); // a dialog nobody answers
 
   const ran: string[] = [];
   let release: (value: string) => void = () => undefined;
@@ -106,6 +106,7 @@ function world() {
     isDestroyed: () => false,
   });
   const shell = new WindowsShell(win as unknown as Electron.BrowserWindow);
+  shell.attachConfirmPresenter(presenterFrom(showConfirm));
   shell.attachSpeech({ speak: (t: string) => see(`said: ${t}`), stop: () => undefined, isSpeaking: () => false });
 
   let seq = 0;
@@ -184,7 +185,7 @@ describe("Escape while the instruction is still being planned", () => {
     w.escape();
     await w.advance(5000);
 
-    expect(dialogShow).not.toHaveBeenCalled();
+    expect(showConfirm).not.toHaveBeenCalled();
     expect(w.ran).toEqual([]);
     expect(w.manager.get("job1")?.state).toBe("cancelled");
   });

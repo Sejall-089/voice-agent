@@ -825,9 +825,13 @@ export class Planner {
       // and that property is the only thing ever placed in these options. Not `args`, not the
       // summary just built from them, not the step's `describe`: all of those can carry words
       // the model, an email or a server wrote, and a button is read as a command.
+      // M39e: the tool's registered name rides along so the confirm window can show its
+      // service's icon. It is the registry's name for the tool, never text from a model.
       const approved = await this.shell.confirm(
         asked,
-        tool.confirmLabel === undefined ? undefined : { approveLabel: tool.confirmLabel },
+        tool.confirmLabel === undefined
+          ? { tool: tool.name }
+          : { approveLabel: tool.confirmLabel, tool: tool.name },
       );
       if (!approved) {
         this.log.logAction({
@@ -838,7 +842,19 @@ export class Planner {
           result: null,
           status: "cancelled",
         });
-        return { status: "cancelled", tool: tool.name, result: null };
+        if (step.chained) {
+          // A chain's stop says what had already run (`stopChain`, DECLINED): unchanged.
+          return { status: "cancelled", tool: tool.name, result: null };
+        }
+        // M39e. A LONE declined confirm says so in the notch: "Cancelled. Nothing was sent." (or
+        // "…created."), chosen in core from the tool's own label, never by a model. Before M39e
+        // it said nothing, because the bar was hidden for the dialog and came back with an
+        // auto-hide; the island now stays up under the confirm, and without a result an unfocused
+        // island had nothing to take it down. Shown, not spoken: the person has just pressed Cancel.
+        // True here because no handler of this step has started.
+        const wording = cancelledWording({ chained: false, confirmLabel: tool.confirmLabel, confirmGated: true });
+        this.shell.showResult(wording, lookForStatus("cancelled"));
+        return { status: "cancelled", tool: tool.name, result: wording };
       }
     }
 

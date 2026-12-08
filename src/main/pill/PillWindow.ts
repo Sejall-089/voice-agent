@@ -64,6 +64,10 @@ export interface PillWindowDeps<W extends PillBrowserWindow> {
   // taskbar can move and a resolution can change while the app runs. The island uses the same
   // one, so the two are centred on each other (M39a change 4).
   workArea: () => Rect;
+  // M39e. Called after the window is shown: main puts an open confirm back in front of it (owned
+  // by the island, the confirm is still covered by a jobs notch shown after it, 3 of 9 points
+  // clear, scripts/own-confirm-recon.cjs).
+  afterShow?: () => void;
 }
 
 export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
@@ -87,10 +91,13 @@ export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
     // view once it has. Showing an empty frame in the meantime would be a flash of nothing.
     if (!this.loaded) return;
     win.webContents.send("pill:view", view);
-    if (!win.isVisible()) win.showInactive();
+    if (!win.isVisible()) {
+      win.showInactive();
+      this.deps.afterShow?.();
+    }
   }
 
-  // The window a detached job's confirm dialog hangs off, or null when there is none.
+  // The jobs notch's window, or null when there is none.
   window(): W | null {
     return this.win !== null && !this.win.isDestroyed() ? this.win : null;
   }

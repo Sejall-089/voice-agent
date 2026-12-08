@@ -42,6 +42,11 @@ const DISMISS_AFTER_MS = 15_000;
 // picture on screen for a moment (markerLifecycle.ts has the recon's numbers). Now each point()
 // opens a window that has never painted anything, and clear() destroys it.
 export class PointerOverlay {
+  // M39e. Called after each marker window shows: main puts an open confirm back in front of it,
+  // since every always-on-top window shares one band and the last shown wins (0 of 9 points clear
+  // with the overlay shown after the confirm, scripts/own-confirm-recon.cjs).
+  constructor(private readonly afterShow?: () => void) {}
+
   private readonly lifecycle = new MarkerLifecycle(() => this.openWindow(), DISMISS_AFTER_MS);
   // Where the next window is placed: the display the current answer falls on.
   private bounds: Rect | null = null;
@@ -107,6 +112,7 @@ export class PointerOverlay {
         // Re-asserted after every show: on Windows another app going full-screen can displace a
         // topmost window, and the marker is most often pointing at exactly such an app.
         win.setAlwaysOnTop(true, "screen-saver");
+        this.afterShow?.();
       },
       destroy: () => {
         if (!win.isDestroyed()) win.destroy();

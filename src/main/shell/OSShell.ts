@@ -84,11 +84,15 @@ export interface ConfirmOptions {
   // and never anything a model, an argument, an email or a server wrote.
   approveLabel?: string;
   // M23. This confirm belongs to a job the user has walked away from, opened by their click
-  // in the status pill. It is the same dialog with the same buttons; what differs is what it
-  // may disturb — nothing. It is not parented to the command bar, does not hide it, does not
-  // end a capture or a question that is open in it, and does not stop the app speaking.
+  // in the jobs notch. It is the same dialog with the same buttons; what differs is what it
+  // may disturb — nothing. It does not change what the island shows, does not end a capture or
+  // a question that is open in it, and does not stop the app speaking.
   // Set by the job's shell from where the job stands, never by a tool or a model.
   detached?: boolean;
+  // M39e. The registered name of the tool asking, so the confirm window can show its service's
+  // icon (core/notch/confirm.ts). The planner passes `tool.name`, the name the registry holds:
+  // it picks an icon and nothing else, and it is never shown as text.
+  tool?: string;
 }
 
 export interface OSShell {

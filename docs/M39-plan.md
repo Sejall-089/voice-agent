@@ -390,6 +390,25 @@ A new section, "Added after v0 (M39)", and an amended OUT entry for UI:
   shapes).
 - **Recons:** `confirm-zorder-recon` and `pill-click-recon` re-run for the new window; Sejal looks
   at it.
+- **Built 2026-12-08 (spec.md §9 M39e), where it differs from the above:**
+  - A window that fails (crash, load failure, hang, never ready within 5 s) fails the run as an
+    error, not as a No. Both approve nothing; an error does not tell her she cancelled a question
+    she never saw. Closing it (Alt+F4) is still No. My call, for Sejal to overrule.
+  - The detached confirm is owned by the island too, not by itself: owned by the island it was in
+    front at 9 of 9 points with the island shown or hidden (`own-confirm-recon`). The "no status
+    pill" refusal is gone with the pill owner.
+  - The attached confirm still ends a question or capture open in the island, explicitly now
+    (hiding the island used to do it).
+  - The wording M39d moved here: a lone declined confirm now shows "Cancelled. Nothing was sent."
+    (or "…created.", from the tool's label), shown and not spoken; a chain keeps its stop. Without
+    it the island, no longer hidden for the dialog, had nothing to take it down after a Cancel.
+  - The confirm-wait chain of `ConfirmBroker` is unchanged; `ConfirmOptions` gained `tool` (the
+    registered name), which picks the icon and is never shown.
+  - Recons: `look-recon` draws the window (four views, light and dark, 91/91) and the island's
+    waiting state. `confirm-zorder-recon` and `pill-click-recon` were not re-run (they need her
+    say); `own-confirm-recon` (M39a) is the measurement the window is built on.
+  - **Known limit:** when the confirm closes, Windows activates its owner, the island, if it is
+    on screen; on the voice path that can take the keyboard from the app she was in.
 
 ### M39f — the pointer: flight, trace, tag, timed to speech
 - **Core:**

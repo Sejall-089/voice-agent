@@ -55,6 +55,7 @@ function fakeApi() {
     onCaption: on("caption"),
     onSteps: on("steps"),
     onDictation: on("dictation"),
+    onConfirmWaiting: on("confirmWaiting"),
     onAnchor: on("anchor"),
     onSpeechQueued: on("speechQueued"),
     onSpeak: on("speak"),
@@ -270,6 +271,36 @@ describe("the flows that read and write the box still work", () => {
     expect(host.querySelector(".command-question")).toBeNull();
     expect(box().value).toBe("");
     expect(box().placeholder).toBe("Ask me anything, or just talk");
+  });
+
+  // M39e. The island's own job waits at the confirm window: one amber line, with the question line
+  // still above it, and nothing here that could answer it.
+  it("WAITING FOR YOUR OK: drawn while main says so, under the question line, and gone after", () => {
+    bridge.fire("voiceState", "idle", "send the notes to #fun");
+    bridge.fire("thinking", true);
+    bridge.fire("confirmWaiting", true);
+    expect(kind()).toBe("waiting");
+    const row = host.querySelector(".waiting-row");
+    expect(row?.textContent).toBe("Waiting for your OK");
+    expect(row?.querySelector("button")).toBeNull();
+    expect(host.querySelector(".input-row")?.classList.contains("as-line")).toBe(true);
+    expect(box().value).toBe("send the notes to #fun");
+
+    bridge.fire("status", "Sending…");
+    bridge.fire("confirmWaiting", false);
+    expect(kind()).toBe("status");
+    expect(host.querySelector(".waiting-row")).toBeNull();
+    expect(host.querySelector(".command-status")?.textContent).toBe("Sending…");
+  });
+
+  it("WAITING FOR YOUR OK is forgotten when the bar is shown again or reset", () => {
+    bridge.fire("confirmWaiting", true);
+    expect(kind()).toBe("waiting");
+    bridge.fire("show");
+    expect(kind()).not.toBe("waiting");
+    bridge.fire("confirmWaiting", true);
+    bridge.fire("reset");
+    expect(kind()).not.toBe("waiting");
   });
 
   it("RESET (the bar was hidden) clears the box", () => {

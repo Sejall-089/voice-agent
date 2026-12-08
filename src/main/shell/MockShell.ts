@@ -70,6 +70,9 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
   // Whether each of those dialogs was a DETACHED job's (M23, `ConfirmOptions.detached`), in the
   // same order.
   public readonly confirmDetached: boolean[] = [];
+  // M39e. The tool each of those dialogs was for (`ConfirmOptions.tool`; undefined: none given),
+  // in the same order. It picks the confirm window's icon and nothing else.
+  public readonly confirmTools: (string | undefined)[] = [];
   // The most dialogs that were ever open AT ONCE (M23). Counted where a dialog is actually
   // shown, independently of the queue in front of it — so "one dialog at a time" is something
   // a test reads off the shell, and a queue that let two through would show here as 2.
@@ -272,6 +275,7 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
     // would show — default and blank-label fallback included — and never a more lenient one.
     this.confirmLabels.push(approveLabel(options));
     this.confirmDetached.push(options?.detached === true);
+    this.confirmTools.push(options?.tool);
     this.openConfirms += 1;
     this.maxOpenConfirms = Math.max(this.maxOpenConfirms, this.openConfirms);
     const closed = (approved: boolean): boolean => {

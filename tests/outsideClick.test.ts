@@ -14,9 +14,9 @@ import { EventEmitter } from "node:events";
 // Real: JobManager, JobRunner, Planner, WindowsShell (electron mocked) with its real Escape and
 // blur handling, the instruction hotkey, VoiceSession; the two hooks wired as main.ts wires them.
 
-const { ipcMain, shortcuts, dialogShow } = await vi.hoisted(async () => {
+const { ipcMain, shortcuts, showConfirm } = await vi.hoisted(async () => {
   const { EventEmitter } = await import("node:events");
-  return { ipcMain: new EventEmitter(), shortcuts: new Map<string, () => void>(), dialogShow: vi.fn() };
+  return { ipcMain: new EventEmitter(), shortcuts: new Map<string, () => void>(), showConfirm: vi.fn() };
 });
 vi.mock("electron", () => ({
   ipcMain,
@@ -27,11 +27,11 @@ vi.mock("electron", () => ({
     unregisterAll: () => shortcuts.clear(),
   },
   clipboard: { readText: () => "copied notes", writeText: () => undefined },
-  dialog: { showMessageBox: dialogShow },
   shell: { openExternal: () => Promise.resolve() },
 }));
 
 const { WindowsShell } = await import("../src/main/shell/WindowsShell.ts");
+const { presenterFrom } = await import("./confirmPresenterAdapter.ts");
 const { VoiceSession } = await import("../src/main/shell/VoiceSession.ts");
 const { createOnInstructionHotkey } = await import("../src/main/instructionHotkey.ts");
 const { createStartingSomethingElse } = await import("../src/main/jobs/startingSomethingElse.ts");
@@ -49,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   ipcMain.removeAllListeners();
   shortcuts.clear();
-  dialogShow.mockReset();
+  showConfirm.mockReset();
 });
 
 function world() {
@@ -57,7 +57,7 @@ function world() {
   const logs: string[] = [];
   vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(" ")));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  dialogShow.mockImplementation(() => new Promise(() => undefined)); // a dialog nobody answers
+  showConfirm.mockImplementation(() => new Promise(() => undefined)); // a dialog nobody answers
 
   const ran: string[] = [];
   const tools: Tool[] = [
@@ -107,6 +107,7 @@ function world() {
     isDestroyed: () => false,
   });
   const shell = new WindowsShell(win as unknown as Electron.BrowserWindow);
+  shell.attachConfirmPresenter(presenterFrom(showConfirm));
   win.on("blur", () => shell.handleBlur()); // main.ts:253
   const speechCalls: string[] = [];
   shell.attachSpeech({ speak: (t: string) => see(`said: ${t}`), stop: () => void speechCalls.push("stop"), isSpeaking: () => true });
@@ -256,7 +257,7 @@ describe("blurs that are not an outside click", () => {
     const w = world();
     await w.type("file the bug");
     await w.advance(3500); // the model has answered; the confirm is up
-    expect(dialogShow).toHaveBeenCalledTimes(1);
+    expect(showConfirm).toHaveBeenCalledTimes(1);
     // Measured: a message box on a visible window blurs it while it is still visible.
     w.win.visible = true;
     w.win.emit("blur");

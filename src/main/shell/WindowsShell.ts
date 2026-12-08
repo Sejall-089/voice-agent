@@ -1,7 +1,6 @@
 import {
   BrowserWindow,
   clipboard,
-  dialog,
   globalShortcut,
   ipcMain,
   shell as electronShell,
@@ -20,6 +19,8 @@ import type { InputInjector } from "./InputInjector.ts";
 import { virtualKeyFor } from "./mediaKeys.ts";
 import { approveLabel } from "./confirmLabel.ts";
 import { ConfirmBroker } from "./ConfirmBroker.ts";
+import type { ConfirmPresenter } from "../confirm/ConfirmWindow.ts";
+import { confirmView, workingLine } from "../../core/notch/confirm.ts";
 import { playbackLimitMs } from "./playbackLimit.ts";
 import { CONFIRM_WAITING } from "../instructionHotkey.ts";
 import type { CapturedContext, ConfirmOptions, LocalAction, OSShell } from "./OSShell.ts";
@@ -142,11 +143,10 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     (request) => this.presentConfirm(request),
     (request) => this.afterConfirm(request),
   );
-  // The window a DETACHED job's dialog hangs off: the status pill. Measured, not assumed
-  // (scripts/pill-click-recon.cjs): parented to the pill a dialog is on top at 9 of 9 points,
-  // topmost and in the foreground, with the bar on screen or hidden; unparented it is 0 of 9
-  // behind a visible bar. Null until main.ts hands one over.
-  private detachedOwner: (() => BrowserWindow | null) | null = null;
+  // M39e. The app's own confirm window (main/confirm/ConfirmWindow.ts), which replaced
+  // `dialog.showMessageBox`. Null until main.ts hands it over; a confirm asked for before then
+  // fails as an error, never as a yes or a no.
+  private confirmPresenter: ConfirmPresenter | null = null;
   // Something was delivered to the bar while a detached job's dialog was up and the bar was
   // not on screen. Shown once that dialog is gone.
   private showAfterDetachedDialog = false;
@@ -154,11 +154,11 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // dialog of a run of queued ones, and acted on when the last of them has closed; null when no
   // detached dialog is outstanding.
   //
-  // WHY THIS EXISTS (measured, live finding after M23). The detached dialog hangs off the status
-  // pill. When it closes, Windows hands the foreground back to the dialog's OWNER — the pill —
-  // even though the pill is built never to take focus. The bar, which had the keyboard a moment
-  // earlier with an instruction half typed in it, never got it back: the next keystroke went
-  // nowhere and the user had to click the box. The text and the caret were untouched throughout.
+  // WHY THIS EXISTS (measured, live finding after M23). The detached dialog hung off the status
+  // pill, and when it closed Windows handed the foreground back to the pill, so the bar, which had
+  // the keyboard a moment earlier with an instruction half typed in it, never got it back. Since
+  // M39e the confirm is owned by the island itself, so Windows activates the island; the bar is
+  // still told to put the caret back, which it would otherwise not do (`commandbar:focus`).
   private barFocusedBeforeDialog: boolean | null = null;
   // The status line the bar is showing right now, as far as this shell has told it — set by
   // `narrate`, and forgotten wherever the renderer drops its status (a result, a reset, a new
@@ -499,10 +499,11 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // A question stays up when the user clicks away: they may be going to look up the thing
     // it asked for. Only an answer, Escape or its own timeout ends it.
     if (this.pendingAsk !== null) return;
-    // `confirm()` has already hidden the bar and will put it back; a blur arriving while the
-    // dialog is up must not run the dismissal path over the top of that. (M25: this guard is also
-    // what keeps a dialog from counting as an outside click — a message box opened on a visible
-    // window blurs it while it is still visible, measured by scripts/blur-recon.cjs.)
+    // A confirm is up. Since M39e the island STAYS on screen under it, saying "Waiting for your
+    // OK", and the confirm window taking the keyboard blurs it: that blur is the confirm opening,
+    // not the person leaving, so it must neither hide the island nor detach its job (M25: this
+    // guard is what keeps a dialog from counting as an outside click — measured with the message
+    // box by scripts/blur-recon.cjs, and the same holds for any window that takes focus).
     if (this.confirmPending) return;
     // M25: focus went to another window while the bar was still on screen — an outside click, or
     // Alt+Tab. A blur caused by the app hiding the bar itself (Escape, the auto-hide, a dismissal)
@@ -565,9 +566,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // A modal confirm dialog blurs the bar, and the blur handler hides it. Re-show it, or the
     // result of the action the user just approved would land in an invisible window.
     //
-    // NOT while a confirm dialog is up (M19 live fix). The bar is hidden for the dialog's whole
-    // lifetime on purpose — see `confirm()` — so the text is delivered and the window is left
-    // alone; `confirm()` brings the bar back, already showing this, once the answer is in.
+    // NOT while a confirm dialog is up (M19 live fix). The text is delivered and the window is
+    // left alone: a hidden bar is not shown over a question someone is answering, and
+    // `afterConfirm` puts it back if it was taken away.
     if (this.confirmPending) {
       this.window.webContents.send("commandbar:echo", this.echoOf(text, look));
       this.barStatus = null; // a result replaces the status line in the renderer
@@ -617,10 +618,12 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // it is about to type into ("Dictating into — Untitled - Notepad") rather than adding a
   // parallel status surface for a second narration source.
   narrate(text: string): void {
-    // While a confirm dialog is up the bar stays hidden (M19 live fix; see `confirm()`). This is
-    // the path the instruction hotkey takes to say "there's a confirmation waiting" — and
-    // re-showing an always-on-top bar to say so is how the bar ended up covering the very
-    // dialog it was pointing at. The line is still delivered, and it is still spoken.
+    // While a confirm dialog is up a hidden bar stays hidden (M19 live fix). This is the path the
+    // instruction hotkey takes to say "there's a confirmation waiting" — and re-showing an
+    // always-on-top bar to say so is how the bar once ended up covering the very dialog it was
+    // pointing at. (Since M39e the confirm is owned by the island and stays above it; the rule is
+    // kept, because a bar that was put away has no reason to come back for this.) The line is
+    // still delivered, and it is still spoken.
     // Not re-shown while a dialog is up — and NOT remembered for afterwards either: the line
     // most often delivered here is the hotkey's own "there's a confirmation waiting", which is
     // stale the instant the dialog is answered.
@@ -668,10 +671,10 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
 
   // --- Jobs (M23) ---
 
-  // The window a detached job's confirm dialog is parented to. Same shape as attachPointer:
-  // the shell is handed a way to get it and never learns what a pill is.
-  attachDetachedDialogOwner(owner: () => BrowserWindow | null): void {
-    this.detachedOwner = owner;
+  // M39e. The confirm window every question is asked in. Same shape as attachPointer: the shell is
+  // handed it and never learns what a window is.
+  attachConfirmPresenter(presenter: ConfirmPresenter): void {
+    this.confirmPresenter = presenter;
   }
 
   // Can the user be handed something that needs their screen right now? Not while a dialog, a
@@ -1181,80 +1184,65 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
 
   // Show one dialog. Called by the queue, never directly.
   private async presentConfirm(request: ConfirmRequest): Promise<boolean> {
-    // The bar is still visible (and its Escape registration still live) at this point —
-    // nothing hides it between submit and the confirm gate. The native dialog already
-    // relies on Escape meaning "no" (cancelId below), so our global hook has to step aside
-    // for as long as the dialog owns the keyboard, or the two would race for the same key.
-    // True of a detached dialog too: a bar that is open for typing has the hook armed.
+    // The bar is still visible (and its Escape registration still live) at this point — nothing
+    // hides it between submit and the confirm gate. The confirm window has its own Esc (Cancel),
+    // so the global hook steps aside for as long as a question is up, or the two would race for
+    // the same key. True of a detached dialog too: a bar that is open for typing has the hook armed.
     this.unregisterEscape();
 
+    // No confirm window: an ERROR, never an answer. The run fails and the step is not run.
+    const presenter = this.confirmPresenter;
+    if (presenter === null) {
+      throw new Error("There is no confirmation window to ask with.");
+    }
+
     // WHAT A DETACHED DIALOG DOES NOT DO (M23), and each omission is the point. It belongs to a
-    // job the user walked away from and was opened by their click in the pill, at a moment
+    // job the user walked away from and was opened by their click in the jobs notch, at a moment
     // when the bar may be mid-instruction, holding a recording, or showing a question:
-    //   - it is NOT parented to the bar, and the bar is NOT hidden — `window.hide()` fires the
-    //     window's own "hide" event, which ends a capture and a question (see the constructor);
-    //   - speech is NOT stopped when it closes — what is being said belongs to something else;
-    //   - the bar is NOT restored afterwards, because it was never taken away.
-    // It hangs off the pill instead (see `detachedOwner`). WITH NO LIVE PILL IT IS REFUSED,
-    // and no dialog is opened at all: unparented, the dialog was measured fully covered by a
-    // visible bar (0 of 9 points), which would leave a question nobody can see blocking both
-    // hotkeys. The refusal is a thrown error — the same thing a dialog that failed to open has
-    // always been — so the run fails and the step is not run; it is never taken for a "no".
-    let owner: BrowserWindow | null;
+    //   - the bar is NOT hidden or changed — `window.hide()` fires the window's own "hide" event,
+    //     which ends a capture and a question (see the constructor);
+    //   - the island does not say "Waiting for your OK": the question is not its job's;
+    //   - speech is NOT stopped when it closes — what is being said belongs to something else.
     if (request.detached) {
-      owner = this.detachedOwner?.() ?? null;
-      if (owner === null || owner.isDestroyed()) {
-        throw new Error("There is no status pill to show this confirmation from.");
-      }
-      // Where the keyboard is NOW, before the dialog takes it — once, for the first dialog of a
-      // run: by the second, the first has already moved focus away. (A click on the pill does
-      // not move focus: the pill cannot be activated, so the bar still has it here.)
+      // Where the keyboard is NOW, before the confirm takes it — once, for the first dialog of a
+      // run: by the second, the first has already moved focus away. (A click on the jobs notch
+      // does not move focus: it cannot be activated, so the bar still has it here.)
       if (this.barFocusedBeforeDialog === null) {
         this.barFocusedBeforeDialog = this.window.isVisible() && this.window.isFocused();
       }
     } else {
-      // THE BAR GETS OUT OF THE WAY, DELIBERATELY (M19 live fix).
+      // THE ISLAND STAYS, inactive, and says "Waiting for your OK" (M39e; Part A). Until M39e the
+      // bar was hidden here (M19 live fix: an unfocused bar on top covered the message box's
+      // buttons). That fix is no longer needed for what it did: the confirm window is OWNED by
+      // the island, and an owned window stays above its owner whatever the owner does —
+      // measured, 9 of 9 points with the island shown, hidden and raised again
+      // (scripts/own-confirm-recon.cjs). Its auto-hide is stopped, so the island does not fold
+      // away under a question; its blur is ignored while the question is up (`handleBlur`).
       //
-      // Until M38 the bar was a 640x640 always-on-top window in the middle of the screen, and
-      // the dialog opened in the same place. (Since M38 it is the island at the top centre, as
-      // tall as its content; a tall answer still reaches the middle, and nothing below may assume
-      // the two do not overlap.) Until M19 the only thing keeping one off the other was a side
-      // effect: the dialog took focus, the bar blurred, and the blur handler hid it. That works
-      // only when the bar HAD focus. In a chain it does not — step 2's result re-shows the bar
-      // with showInactive(), an unfocused window never blurs, and step 3's dialog opened
-      // underneath it with its text and both buttons covered. Found by a person, on the first
-      // live chain; scripts/confirm-zorder-recon.cjs reproduces it.
-      //
-      // Two changes, and they do different jobs:
-      //   1. The bar is hidden here, on purpose, whatever its focus — and put back in
-      //      `afterConfirm`. A plain window hide, not `this.hide()`: nothing is being dismissed,
-      //      so the bar's contents are not reset.
-      //   2. The dialog is PARENTED to the bar window (below). Windows keeps an owned window
-      //      above its owner whatever the owner does, and an owned window of a topmost window is
-      //      topmost itself — so even if something re-shows the bar mid-dialog it lands behind
-      //      the dialog, and another application cannot cover the dialog either. Measured: the
-      //      dialog stays on top with the bar hidden, visible, hidden mid-dialog and re-shown
-      //      mid-dialog, and the confirm stays pending throughout.
+      // What hiding used to end as a side effect is now ended ON PURPOSE (CLAUDE.md, M19: make a
+      // property hold where it matters, not by accident): an instruction capture or a question
+      // open in the island when its own job's gate fires is over — its "hide" handlers used to do
+      // this — so the island shows the waiting line and nothing that can no longer be answered.
+      this.endCapture();
+      this.endAsk(null);
       request.barWasVisible = this.window.isVisible();
-      this.cancelAutoHide();
-      if (request.barWasVisible) this.window.hide();
-      owner = this.window;
+      if (request.barWasVisible) {
+        this.cancelAutoHide();
+        this.window.webContents.send("commandbar:confirm-waiting", true);
+      }
     }
 
-    const box = {
-      type: "question" as const,
-      // The first button's WORD is the tool's ("Create issue", "Send reply"), or "Send" when
-      // it named none. Its POSITION, and everything about Cancel, is fixed here and is not
-      // something a label can move.
-      buttons: [approveLabel(request.options), "Cancel"],
-      defaultId: 1, // Cancel — a stray Enter must never fire a destructive action
-      cancelId: 1, // Esc / closing the dialog means "no"
-      noLink: true,
-      title: "Confirm action",
-      message: request.message,
-    };
-    const { response } = await dialog.showMessageBox(owner, box);
-    return response === 0;
+    // The approve button's word is the tool's own ("Create issue", "Send reply"), or "Send"; the
+    // icon comes from the tool's registered name. Neither is anything a model wrote.
+    const label = approveLabel(request.options);
+    const approved = await presenter.present(confirmView(request.message, label, request.options?.tool ?? null));
+    // Between the yes and the result, the island says what is happening ("Sending…"), and only
+    // where it said "Waiting for your OK". A no says nothing here: the planner's cancel wording
+    // is the result.
+    if (approved && !request.detached && request.barWasVisible && this.window.isVisible()) {
+      this.narrate(workingLine(label));
+    }
+    return approved;
   }
 
   // The dialog is gone — answered, or it threw. Called by the queue on EVERY path out, after
@@ -1277,15 +1265,18 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       // Safe to do here and not a moment later: the handler's own result is spoken AFTER this
       // returns, so nothing that matters is dropped.
       this.stopSpeaking();
-      // Put the bar back if — and only if — it was on screen when the question was asked.
-      // showInactive, never show: the answer was given in the dialog, and the bar must not
-      // take focus from wherever it went next. An unfocused bar gets no blur to dismiss it, so
-      // it is given the same auto-hide a voice result gets; a result arriving a moment later
-      // simply restarts that timer.
+      // The island is no longer hidden for a question (M39e), so this only acts if something else
+      // put it away while the question was up. Put it back if — and only if — it was on screen
+      // when the question was asked. showInactive, never show: the answer was given in the
+      // dialog, and the bar must not take focus from wherever it went next. An unfocused bar gets
+      // no blur to dismiss it, so it is given the same auto-hide a voice result gets; a result
+      // arriving a moment later simply restarts that timer.
       if (request.barWasVisible && !this.window.isVisible()) {
         this.showWindow(true);
         this.scheduleAutoHide();
       }
+      // "Waiting for your OK" comes down, whichever way it ended (M39e).
+      if (request.barWasVisible) this.window.webContents.send("commandbar:confirm-waiting", false);
     }
     // Re-arm Escape only if the bar is on screen. The "show" event normally does it; this
     // covers a bar that was visible throughout (a detached dialog) or that something else made
@@ -1295,8 +1286,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // GIVE THE KEYBOARD BACK — only after the LAST queued dialog, only after a detached one, and
     // only if the bar had it when the first of them opened and is still open now. Otherwise
     // nothing is taken: the user was in another app, or the bar was closed, and the app must
-    // not pull focus to itself over that. (Measured: Windows leaves the foreground on the pill
-    // in that case too. That is the OS's choice and is left alone here.)
+    // not pull focus to itself over that. (Windows itself activates the confirm's owner, the
+    // island, when the confirm closes, if the island is on screen: a known limit, M39e's
+    // checklist. That is the OS's choice and is left alone here.)
     if (!this.confirmPending) {
       // Nothing is waiting any more, so the line that said so comes down — whichever way the
       // last dialog ended. While any dialog is still up (or queued) it stays: it is true.

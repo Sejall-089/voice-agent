@@ -27,6 +27,8 @@ export interface WindowsScreenOptions {
   // window exists, so the island is out of the way before the marker first shows. main.ts hands
   // in IslandPlacement.avoid.
   beforePoint?: (footprint: Rect) => void;
+  // M39e. After the marker's window shows: main raises an open confirm back over it.
+  afterShow?: () => void;
   // For a test only: what draws the marker.
   overlay?: Pick<PointerOverlay, "point" | "clear" | "dispose">;
   // For a test only: the display a DIP rect falls on.
@@ -39,7 +41,7 @@ export class WindowsScreen implements ScreenSurface {
   private readonly displayMatching: (rect: Rect) => Rect;
 
   constructor(options: WindowsScreenOptions = {}) {
-    this.overlay = options.overlay ?? new PointerOverlay();
+    this.overlay = options.overlay ?? new PointerOverlay(options.afterShow);
     this.beforePoint = options.beforePoint;
     // The same lookup PointerOverlay.point places its window with.
     this.displayMatching = options.displayMatching ?? ((rect) => screen.getDisplayMatching(rect).bounds);

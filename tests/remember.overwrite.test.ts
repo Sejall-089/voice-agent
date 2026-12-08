@@ -139,7 +139,10 @@ describe("what Cancel and Approve do", () => {
     expect(w.shell.confirmMessages).toEqual(['Change what I remember for "team" from #social to #fun?']);
     expect(outcome.status).toBe("cancelled");
     expect(w.facts()).toEqual(before);
-    expect(w.shell.results).toEqual([]);
+    // RE-JUSTIFIED (M39e): a lone Cancel used to show nothing; it now says so in the notch.
+    // "Change" is neither a send nor a create, so it is the general sentence. What this test
+    // checks is unchanged: nothing written, the row logged cancelled.
+    expect(w.shell.results).toEqual(["You cancelled that, so I stopped there."]);
     expect(w.log.entries).toEqual([
       expect.objectContaining({ tool: "remember", arguments: { subject: "team", value: "#fun" }, status: "cancelled" }),
     ]);

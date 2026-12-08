@@ -1344,8 +1344,15 @@ M39c is built: dictation (Ctrl+M) has its own notch states, from "Dictating into
 M39d is built: the status pill is now the jobs notch, a small black notch at the top centre that
 names the most urgent background job in one word ("Needs your OK", "Answer ready"…) and opens
 its list when the pointer rests on it. Rows have Review…, Resume or Open, and a × that cancels a
-waiting job ("Cancelled. Nothing was sent.") or dismisses a finished one. 4847 tests green across
-207 files run (143 skipped). M39e, the app's own confirm window, is next.
+waiting job ("Cancelled. Nothing was sent.") or dismisses a finished one.
+
+M39e is built: the confirm is the app's own window now, not a Windows message box. It shows the
+service's logo, the question, the exact text that will be sent or created, and two equal buttons,
+Cancel then the action's own word. Esc cancels, and so does Enter unless you tabbed to the action.
+While it is up the island stays on screen saying "Waiting for your OK", then "Sending…", or after
+Cancel "Cancelled. Nothing was sent." Buttons reached with Tab lift and glow instead of showing a
+ring, in every window. 4921 tests green across
+209 files run (143 skipped). M39f, the pointer's flight, is next.
 Nothing in M39 has been watched by a person yet. The history thread has left the island; it
 returns in the Voice Agent window (M39g).
 

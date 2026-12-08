@@ -44,6 +44,18 @@ describe("notchKind: which state is drawn", () => {
     expect(notchKind({ ...everything, voice: "stopped", steps, echo: echoOf({ kind: "answer" }) })).toBe("stopped");
   });
 
+  // M39e. Its own job at the confirm window: under the microphone (the hotkeys are blocked while a
+  // confirm is up, so the two do not meet; a question is ended when the gate fires), over a
+  // chain's steps (the step waiting IS the chain's), a result, narration and thinking.
+  it("waiting for your OK outranks steps, a result, narration and thinking, and nothing above it", () => {
+    expect(notchKind({ ...everything, waiting: true, steps, echo: echoOf({ kind: "answer" }) })).toBe("waiting");
+    expect(notchKind({ ...everything, waiting: true })).toBe("waiting");
+    expect(notchKind({ ...everything, waiting: true, voice: "recording" })).toBe("listening");
+    expect(notchKind({ ...everything, waiting: true, question: "Which channel?" })).toBe("ask");
+    expect(notchKind({ ...everything, waiting: false, steps })).toBe("steps");
+    expect(notchKind({ ...everything, steps })).toBe("steps"); // not given: not waiting
+  });
+
   it("steps outrank a result, narration and thinking (a chain's step result is not its end)", () => {
     expect(notchKind({ ...everything, steps, echo: echoOf({ kind: "answer" }) })).toBe("steps");
   });

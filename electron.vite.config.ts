@@ -30,6 +30,8 @@ export default defineConfig({
           pill: resolve("src/preload/pill.ts"),
           // M35: the settings window's own bridge.
           settings: resolve("src/preload/settings.ts"),
+          // M39e: the confirm window's own bridge.
+          confirm: resolve("src/preload/confirm.ts"),
         },
       },
     },
@@ -50,6 +52,8 @@ export default defineConfig({
           pill: resolve("src/renderer/pill.html"),
           // M35: the settings window (first run and later).
           settings: resolve("src/renderer/settings.html"),
+          // M39e: the app's own confirm window. Plain DOM, no React; its own preload.
+          confirm: resolve("src/renderer/confirm.html"),
         },
       },
     },

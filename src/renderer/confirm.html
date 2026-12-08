@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Confirm</title>
+    <!--
+      M39e. The app's own confirm window, in place of Windows' message box (docs/M39-plan.md,
+      Part A): centred, no title bar, no subtitle; the service's icon, the question, the exact text,
+      and two equal filled buttons, Cancel then the tool's own word. Cancel is the default: Enter
+      with nothing chosen, and Esc, both cancel. Its script draws what main sends and sends back the
+      button pressed; what counts as an answer is decided in main (ConfirmWindow).
+    -->
+    <style>
+      /* Colours, shapes and type from theme.css, imported by confirm/main.ts. The window is
+         opaque and sized to this page by main, so the page is the card: no shadow of its own (the
+         window has the system's). */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--surface-solid);
+        color: var(--ink);
+        font: 14px/1.45 var(--font);
+        user-select: none;
+      }
+
+      .confirm {
+        box-sizing: border-box;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        row-gap: 14px;
+        padding: 20px 20px 18px;
+        border: 1px solid var(--line);
+      }
+
+      .confirm-head {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .confirm-icon {
+        flex: 0 0 auto;
+        width: 28px;
+        height: 28px;
+        color: var(--accent);
+      }
+
+      /* Linear's and GitHub's marks are white; on the light card they are inverted (as in the
+         jobs list, M39d). */
+      @media (prefers-color-scheme: light) {
+        .service-logo[data-service="linear"],
+        .service-logo[data-service="github"] {
+          filter: invert(1);
+        }
+      }
+
+      /* The question, word for word, line breaks kept (a webhook's note sits on its second line). */
+      .confirm-question {
+        margin: 3px 0 0;
+        font-weight: 700;
+        font-size: 15px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      /* The exact text that will be sent or created. All of it is on the page; past the window's
+         tallest it scrolls. */
+      .confirm-text {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 10px 12px;
+        border-radius: var(--radius-md);
+        background: var(--surface-raised);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        user-select: text;
+        outline: none;
+      }
+
+      .confirm-buttons {
+        flex: 0 0 auto;
+        display: flex;
+        gap: 10px;
+      }
+
+      /* Two equal filled buttons. Focus is style F (theme.css): each glows in its own colour. */
+      .btn {
+        flex: 1 1 0;
+        min-height: 38px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: var(--radius-pill);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          transform 160ms var(--ease-out),
+          box-shadow 160ms var(--ease-out);
+      }
+
+      .confirm-cancel {
+        --btn-glow: rgba(90, 97, 114, 0.35);
+        background-color: var(--surface-raised);
+        color: var(--ink);
+      }
+
+      .confirm-approve {
+        --btn-glow: rgba(47, 123, 255, 0.5);
+        background-color: var(--accent);
+        color: var(--on-accent);
+      }
+
+      .btn:disabled {
+        cursor: default;
+        opacity: 0.7;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="confirm" class="confirm"></div>
+    <script type="module" src="./confirm/main.ts"></script>
+  </body>
+</html>

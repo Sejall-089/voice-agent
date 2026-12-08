@@ -537,12 +537,17 @@ text is on screen — which is what makes barge-in safe rather than destructive.
   the wait ends the moment the sound does;
 - while a confirm dialog waits, **both hotkeys are blocked and say so** rather than starting a
   second run over the top of an undecided one;
-- while a confirm dialog waits, **the bar is not on screen and cannot be put there** (M19 live
-  fix). The bar is always-on-top and the dialog opens in the same place; the dialog is parented
-  to the bar window so Windows keeps it above the bar and above other apps, the bar is hidden
-  for the dialog's lifetime and restored after, and "there's a confirmation waiting" is spoken
-  without re-showing the bar over the thing it is pointing at. The first live chain found the
-  dialog covered — it had only ever been kept clear by the bar happening to lose focus.
+- while a confirm waits, **the confirm is in front of the island on purpose** (M19 live fix;
+  M39e). The first live chain found the native dialog covered by the always-on-top bar — it had
+  only ever been kept clear by the bar happening to lose focus. Since M39e the confirm is the
+  app's own window (`main/confirm/ConfirmWindow.ts`), a new one per question, **owned by the
+  island**: Windows keeps an owned window above its owner, and it is raised again after the
+  jobs notch or the pointer overlay shows (measured in front at 9 of 9 points,
+  `own-confirm-recon`). The island stays on screen under it, unfocused, saying "Waiting for your
+  OK"; any capture and any open question are ended explicitly, and nothing re-shows or focuses
+  the island while the confirm is up. The window answers once, only from its own page, with the
+  request's nonce; closing it is No, and a crash, a failed load or no ready signal within 5 s
+  fails the run as an error with nothing approved.
 
 ---
 
@@ -751,8 +756,8 @@ flowchart LR
   detached job's narration and results to its record instead of the bar, the speaker or the
   previous turn.
 - **ConfirmBroker** (`main/shell/`) queues every confirm, attached and detached: one dialog on
-  screen at a time. A detached dialog hangs off the pill, so it never hides the bar or ends a
-  capture.
+  screen at a time. Since M39e every confirm is the app's own window, owned by the island; a
+  detached one never ends a capture or changes what the island shows.
 - **The pill** draws a pure reducer's view (`core/jobs/pill.ts`) and cannot take focus; every
   action it sends is checked again in main. A failed or finished job stays in it until the user
   has opened the list with that job in it (`seen_at`, saved with the job; M26 for done jobs).

@@ -41,11 +41,11 @@ vi.mock("electron", () => ({
   BrowserWindow: class {},
   globalShortcut,
   clipboard: { readText: () => "", writeText: () => undefined },
-  dialog: { showMessageBox: () => Promise.resolve({ response: 1 }) },
   shell: { openExternal: () => Promise.resolve() },
 }));
 
 const { WindowsShell } = await import("../src/main/shell/WindowsShell.ts");
+const { presenterFrom } = await import("./confirmPresenterAdapter.ts");
 const { VoiceSession } = await import("../src/main/shell/VoiceSession.ts");
 const { DictationSession } = await import("../src/main/shell/DictationSession.ts");
 await import("../src/preload/preload.ts");
@@ -79,6 +79,7 @@ function world(mic: "blocked" | "works") {
     isDestroyed: () => false,
   });
   const shell = new WindowsShell(window as unknown as Electron.BrowserWindow);
+  shell.attachConfirmPresenter(presenterFrom(() => Promise.resolve({ response: 1 })));
 
   // The renderer's recorder, CommandBar.tsx's onVoiceStart: start the mic, then report.
   const offVoiceStart = api.onVoiceStart(() => {

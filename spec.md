@@ -704,7 +704,8 @@ window (a real click and a real Enter reach main as the right URL; `window.open`
 server serves the renderer's import from `src/core`. **Not live-tested:** nobody has yet
 clicked a link in the running app and watched the browser open.
 
-**Not covered:** links in the confirm dialog (a native message box; cannot be made clickable)
+**Not covered:** links in the confirm dialog (plain text, set with `textContent`, since M39e; a
+native message box before, which could not make them clickable)
 and any host not on the list — adding a connector means adding its host to
 `RESULT_LINK_HOSTS`.
 
@@ -1784,7 +1785,7 @@ Nothing else that blurs the bar does this:
 | the blur | what happens |
 |---|---|
 | the app hid the bar itself (Escape, the 12 s auto-hide, a dismissal) | no detach — measured: the blur arrives *after* the hide, with the window already invisible |
-| a confirm dialog opened | no detach — a message box blurs its window while it is still visible (measured), so the confirm-pending guard is what stops it |
+| a confirm dialog opened | no detach — a message box blurs its window while it is still visible (measured), and so does the M39e confirm window taking the keyboard, so the confirm-pending guard is what stops it |
 | recording, transcribing, or dictation inserting | nothing changes: the bar is pinned, as before |
 | typing (a capture is open, no job yet) | the bar hides, as before |
 | a finished result is showing | the bar hides, as before — there is no job working |
@@ -1864,11 +1865,11 @@ when it is answered, and "is a confirm pending" — which both hotkey guards rea
 from the queue.
 
 A **detached** dialog differs from an attached one only in what it may disturb, which is
-nothing: it is parented to the pill window instead of the bar, the bar is not hidden (hiding
-it fires the handler that ends a capture or a question), a blur does not dismiss the bar, and
-speech is not stopped. **With no live pill window it is refused** — no dialog is opened, and
-the request fails as an error rather than a "no" — because an unparented dialog was measured
-fully covered by a visible bar. A yes given to a dialog whose job was cancelled from the pill
+nothing: the bar is not changed (no capture or question is ended, and it does not say "Waiting
+for your OK"), a blur does not dismiss the bar, and speech is not stopped. Since M39e every
+confirm is the app's own window, **owned by the island** whether the island is shown or hidden
+(in front at 9 of 9 points, `scripts/own-confirm-recon.cjs`); until then a detached dialog was a
+message box parented to the pill, and refused with no live pill. A yes given to a dialog whose job was cancelled from the pill
 while it was open (the queue cannot take a request back) is discarded: nothing runs. A job that was detached without being resumed for a confirm cannot open
 a dialog at all: its request resolves "not approved" without one being shown.
 
@@ -2749,7 +2750,8 @@ drains by awaiting it, so a `play()` left pending would strand every utterance b
 no, **both** hotkeys are blocked and the block is announced — narrated and spoken — rather than
 silently ignored, because a hotkey that does nothing is indistinguishable from a broken app.
 
-`WindowsShell.confirmPending` is set **synchronously before** `showMessageBox` is called, so
+`WindowsShell.confirmPending` is set **synchronously before** the confirm window is asked for
+(`showMessageBox` until M39e), so
 there is no instant in which the dialog is visible and the guard does not know it, and cleared in
 the `finally`, so a dialog that throws cannot leave the app permanently deaf. The dictation
 hotkey is blocked by the same condition (`combineInstructionBusy`): it would otherwise take the
@@ -2847,7 +2849,7 @@ planner speaks at three points, and the order is deliberate at two of them:
 | when | order |
 |---|---|
 | `caution` narration | `notify` first, then say it |
-| `dangerous` confirm | **say it before the dialog opens** — once `showMessageBox` is up it owns the user's attention, and a question asked after the thing it is about has appeared is not a question |
+| `dangerous` confirm | **say it before the dialog opens** — once the confirm window is up it owns the user's attention, and a question asked after the thing it is about has appeared is not a question |
 | any result, refusal, or failure | show it first (the screen is instant), then say it |
 
 A tool's `speakResult` is worked out **before** the result is shown, so a tool that cannot say
@@ -9171,6 +9173,144 @@ Post-v0:
     - **Not covered here, for M39h's checklist:** the real pointer resting on the notch and
       leaving it; a real × on a real waiting send; Open showing a result in the real island; the
       list folding when the island shows; the chime with the bell; the notch at 125 % and 200 %.
+
+  - [x] **M39e — the app's own confirm window, and focus style F** (2026-12-08). Tests: **4921
+    passed, 143 skipped, 209 files**; typecheck clean. Nothing ticked by a person: M39h's checklist.
+    - **Core** (`core/notch/confirm.ts`, new):
+      - `splitConfirmMessage`: the question above the message's first blank line, the exact text
+        below it. Nothing is dropped: `question + "\n\n" + text` is the message whenever it has a
+        blank line. A webhook's note (one line break) stays with the question.
+      - `confirmView(message, label, tool)`: the question, the text, the tool's label, and the
+        service for the icon, from the tool's registered name (`serviceOfTool`).
+      - `workingLine`: "Sending…", "Creating…", "Moving…", "Changing…" from the label's first
+        word, else "Working on it…". `WAITING_FOR_OK` is "Waiting for your OK".
+      - `confirmBounds`: 460 wide, the page's height between 150 and 80 % of the work area,
+        centred in the work area of the display under the pointer.
+    - **`ConfirmOptions.tool`** (`OSShell.ts`): the planner passes `tool.name`, the name the
+      registry holds. It picks the icon and nothing else; it is never shown as text. MockShell
+      records it (`confirmTools`) and is otherwise unchanged.
+    - **`main/confirm/ConfirmWindow.ts`** (new; no electron import, a factory as `PillWindow`):
+      - a new window per question: frameless, focusable, always on top, off the taskbar,
+        **owned by the island** (`owner` is passed as `parent` here, where a test sees it), with
+        content protection now and on every show;
+      - the page is sent the question with a nonce after it loads; the window is placed, shown,
+        focused and reported open only when its own page says it has drawn it (`confirm:ready`,
+        with its height); main then clears the pointer marker;
+      - **the answer** (`confirm:answer`) is accepted once, only from this window's webContents,
+        only with this question's nonce, only once shown, and only as a boolean; anything else is
+        ignored and the question stays up;
+      - **fails closed**: the person closing it (Alt+F4) is No; a crash (`render-process-gone`),
+        a load failure (`did-fail-load` or `load` rejecting), a hang (`unresponsive`) or no
+        `ready` within 5 s is an **error**, which fails the run ("something went wrong") and is
+        never reported as a cancel the person did not make. Only the approve button approves;
+      - a second question while one is up is refused (the broker never asks for one);
+      - `raise()` (`moveTop`) after the jobs notch or the pointer overlay shows while a question
+        is up (`PillWindow` and `PointerOverlay` gained an `afterShow` hook); quitting is a No.
+    - **The page** (`confirm.html`, `confirm/render.ts`, `confirm/main.ts`, `preload/confirm.ts`;
+      sandboxed, the CSP, plain DOM): the service's logo (Linear's and GitHub's inverted on the
+      light card), the question, the exact text in a pane that scrolls, then two equal filled
+      buttons, Cancel then the tool's word. Everything is set with `textContent`. Esc is Cancel;
+      Enter is Cancel unless a button has the keyboard (Enter on the approve button, reached with
+      Tab, approves); the text pane is out of the Tab order, so Tab goes Cancel, then the action.
+      The page answers once and disables both buttons.
+    - **`WindowsShell.presentConfirm`** asks through the presenter (`attachConfirmPresenter`) in
+      place of `dialog.showMessageBox`. With none attached a confirm is an error, never an
+      answer. `ConfirmBroker`, the Escape handling and `afterConfirm` are kept.
+      - **Attached:** the island is **no longer hidden** (M19's fix). It stays, inactive; its
+        auto-hide is stopped and it is sent `commandbar:confirm-waiting`. What hiding used to end
+        as a side effect (an open capture or question, through the "hide" handlers) is now ended
+        on purpose. After a yes, where it said "Waiting for your OK", it says the working line
+        until the result; after a no, nothing (the planner's cancel wording is the result). The
+        waiting line comes down in `afterConfirm` whichever way it ended.
+      - **Detached:** owned by the island too. `attachDetachedDialogOwner` and the "no status
+        pill" refusal are gone: owned by the island the confirm is in front at 9 of 9 points
+        with the island shown or hidden (`own-confirm-recon.cjs`). The island does not say it is
+        waiting, and a yes says nothing in it.
+    - **The island** (`CommandBar.tsx`, `core/notch/view.ts`, `shape.ts`): a new `waiting` state,
+      460 wide, ranked under the microphone and over a chain's steps: the grey question line, and
+      under it one amber line with the hand, "Waiting for your OK". Forgotten on show and reset.
+    - **Focus style F** (`theme.css`): every button in every window, on keyboard focus, lifts
+      2 px, glows in its own `--btn-glow` and takes a light from its top edge, with no outline.
+      Settings' buttons left the outline-ring list.
+    - **A lone Cancel now says so** (`planner.ts`, the step's `!approved` branch; the wording
+      M39d moved here). It used to show nothing: the bar was hidden for the dialog and came back
+      with an auto-hide. The island now stays up under the confirm, so with nothing shown an
+      unfocused island had nothing to take it down. A lone declined confirm now shows
+      `cancelledWording` (core/jobs/messages.ts, from the tool's own label): "Cancelled. Nothing
+      was sent.", "Cancelled. Nothing was created.", otherwise "You cancelled that, so I stopped
+      there.", grey, logged `cancelled` as before. Shown, not spoken. A chain's stop is unchanged
+      ("You didn't approve that, so I stopped there. I'd already done…"). `remember.overwrite`'s
+      Cancel test was re-justified (it asserted no result; what it checks is unchanged).
+    - **My calls, for Sejal to overrule:**
+      - The lone cancel wording is shown, not spoken: she has just pressed Cancel herself.
+      - A window that fails (crash, load failure, hang, never ready) fails the run as an error
+        rather than counting as her No. The plan said "count as No"; both approve nothing, and an
+        error does not tell her she cancelled something she never saw.
+      - An attached confirm still ends a question or capture open in the island, as hiding it
+        did.
+      - The window is centred on the display under the pointer, not the island's display.
+    - **Known limit, for the checklist:** when the confirm closes, Windows activates its owner,
+      the island, if the island is on screen. On the voice path that can take the keyboard from
+      the app she was in (`WS_EX_NOACTIVATE` does not stop it, M23 note).
+    - **Tests re-justified, not just re-run** (a rule changed): `WindowsShell.capture`'s M19
+      group is now "the island stays under the confirm": each test that asserted the bar hidden
+      now asserts it up, with the precondition that made M19's rule necessary (the inactive
+      re-show, a ticking auto-hide, a late narrate or result, a blur). The label group asserts the
+      view the window is given; the message box's `defaultId`/`cancelId` moved to the page tests.
+      The pill-owner and no-pill tests went with the pill owner. The shell tests drive the confirm
+      through an adapter presenter (`tests/confirmPresenterAdapter.ts`), keeping their timing.
+    - **New tests:** `confirmWindow.test.ts` 23 (against a fake that fails as Electron does:
+      async load, `destroy()` firing "closed"), `notchConfirm.test.ts` 26, `confirm/render.test.ts`
+      17 (jsdom: what is drawn, hostile text, every character, Tab order, the keys, focus style F
+      in the CSS), `notchView` +1, `CommandBar.test` +2, `pill.test` +1 (`afterShow` only on a
+      show), `confirmLabel` +1 (the icon's tool is the registry's, never an argument's),
+      `WindowsShell.capture` 191 to 190 (new: the split view, a yes's working line, the question
+      ended, no presenter is an error; gone: the pill-owner and no-pill tests), `planner.notchLooks` +4
+      (the lone decline below). 4847 + 74 = 4921.
+    - **Mutations** (Edit, then reverted with Edit; grep checked after each):
+      | Rule broken | Caught by |
+      |---|---|
+      | another window's ready or answer accepted | `confirmWindow` (2) |
+      | a wrong nonce accepted | `confirmWindow` (3) |
+      | the person closing it approves | `confirmWindow` (2) |
+      | a crash, load failure, hang or timeout is a No, not an error | `confirmWindow` (6) |
+      | the window destroyed before the question is forgotten (its "closed" becomes a No) | `confirmWindow` (6) |
+      | an answer accepted before the window was shown | `confirmWindow` |
+      | a non-boolean answer taken as truthy | `confirmWindow` |
+      | not owned by the island | `confirmWindow` |
+      | Enter with nothing focused does nothing | `render.test` (2) |
+      | Enter on a focused approve button cancels | `render.test` |
+      | the text pane in the Tab order | `render.test` |
+      | the text drawn as markup | `render.test` |
+      | the page answers twice | `render.test` |
+      | the island's auto-hide left running under a question | `WindowsShell.capture` |
+      | "Waiting for your OK" never sent | `WindowsShell.capture` (5) |
+      | "Sending…" said after a No too | `WindowsShell.capture` (2) |
+      | a question in the island not ended at its job's gate | `WindowsShell.capture` (2) |
+      | a capture in the island not ended at its job's gate | `WindowsShell.capture` |
+      | no confirm window attached is a No | `WindowsShell.capture` |
+      | the planner does not pass the tool's name | `confirmLabel` |
+      | waiting ranked under a chain's steps | `notchView` |
+      | the text trimmed | `notchConfirm` (2) |
+      | the jobs notch raises the confirm on every redraw | `pill.test` |
+      | the confirm's height not capped | `notchConfirm` |
+      | a lone decline shows nothing (the old rule) | `planner.notchLooks` (4), `remember.overwrite` |
+      | a chain's decline takes the lone wording | `planner.notchLooks`, `planner.mcp` |
+      | the lone cancel wording spoken | `planner.notchLooks` (4) |
+
+      None survived.
+    - **Recons:**
+      - `look-recon.cjs` gained the confirm window (Slack, a GitHub step with a list, a long
+        reply that scrolls, the app's own mark, in light and dark; opened inactive and
+        unfocusable here) and the island's waiting state: **91 of 91**. The pictures were looked
+        at by Claude, not yet by Sejal.
+      - **Not run**, as they need Sejal's say: `confirm-zorder-recon.cjs` and `pill-click-recon.cjs`
+        (they still drive the native message box, which the app no longer uses, and send clicks).
+        `own-confirm-recon.cjs` (M39a) is what measured the arrangement built here.
+    - **Not covered here, for M39h's checklist:** the real window in front of the island, the jobs
+      notch and the pointer; taking the keyboard from another app; Tab, Enter, Esc and Alt+F4 on
+      the real window; "Waiting for your OK", then "Sending…", then the result in the real
+      island; a detached confirm from the jobs notch; where the keyboard goes after it closes.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

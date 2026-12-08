@@ -6,9 +6,10 @@
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
-// IT SHOWS WINDOWS for about twenty seconds: the island at the top centre, the jobs notch there
-// too (M39d; until then the status pill at the bottom right), the settings window and a pointer
-// marker. They never take focus. No key is pressed, the mouse is not touched, no microphone is opened, and nothing is
+// IT SHOWS WINDOWS for about twenty-five seconds: the island at the top centre, the jobs notch there
+// too (M39d; until then the status pill at the bottom right), the confirm window (M39e, centred),
+// the settings window and a pointer marker. They never take focus (the confirm window is made
+// unfocusable here, which the app's is not: its keys are the page tests' and the checklist's). No key is pressed, the mouse is not touched, no microphone is opened, and nothing is
 // submitted, sent or saved: main is a fake here that only answers what the pages ask for.
 //
 // WHY THIS EXISTS. B7b changed what every window looks like, and nothing a test runs can see a
@@ -228,6 +229,20 @@ async function commandBar(theme) {
   const sheet = await surface(win, ".notch-sheet");
   check(`${theme}: the sheet's surface is ${theme}`, lightOrDark(theme, sheet), sheet.toFixed(2));
 
+  // M39e: its own job at the confirm window. The question line stays; one amber line under it.
+  send("commandbar:reset");
+  send("voice:state", "idle", "send the release notes to #social");
+  send("commandbar:thinking", true);
+  send("commandbar:confirm-waiting", true);
+  await sleep(900);
+  await shot(win, `${theme}-bar-4b-waiting`);
+  const waiting = await win.webContents.executeJavaScript(
+    "({ kind: document.querySelector('.notch-content')?.dataset.kind ?? null, text: document.querySelector('.waiting-row')?.textContent ?? null })",
+  );
+  check(`${theme}: the island says "Waiting for your OK" under the question line`, waiting.kind === "waiting" && waiting.text === "Waiting for your OK", JSON.stringify(waiting));
+  send("commandbar:confirm-waiting", false);
+  send("commandbar:thinking", false);
+
   send("commandbar:echo", echo("I couldn't finish that: something went wrong before anything was done.", { kind: "error" }));
   await sleep(900);
   await shot(win, `${theme}-bar-5-error`);
@@ -307,6 +322,75 @@ async function pill(theme) {
     check(`${theme}: ${service}'s mark in a row is loaded and ${theme === "light" ? "inverted to dark" : "left white"}`, ok, JSON.stringify(mark));
   }
   win.destroy();
+}
+
+// M39e. The app's own confirm window, as main.ts builds it (sandboxed, its own preload), except that
+// it is shown inactive and cannot take focus here. The page draws the question, says how tall it
+// is, and main sizes and centres the window (core/notch/confirm.ts confirmBounds).
+const CONFIRM_VIEWS = [
+  ["slack", { question: "Send to #social via your Slack webhook?", text: "Ship it! The login fix is out, and search is faster for big teams.", approveLabel: "Send", service: "slack" }],
+  ["github", { question: "Step 2 of 3: Create this GitHub issue in example-user/example-repo?", text: "Title: Login button does nothing on Safari\n\nSteps:\n1. Open the site in Safari\n2. Press Log in\n3. Nothing happens", approveLabel: "Create issue", service: "github" }],
+  ["long", { question: "Send this reply to alex@example.com?", text: Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of a long reply that has to scroll inside the window.`).join("\n"), approveLabel: "Send reply", service: "gmail" }],
+  ["app", { question: "Change what I remember about #bugs?", text: "", approveLabel: "Change it", service: "app" }],
+];
+
+async function confirmWindow(theme) {
+  const preload = join(buildDir, "preload", "confirm.js");
+  const { workArea } = screen.getPrimaryDisplay();
+  for (const [name, view] of CONFIRM_VIEWS) {
+    const win = new BrowserWindow({
+      show: false,
+      frame: false,
+      transparent: false,
+      hasShadow: true,
+      resizable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      focusable: false,
+      width: 460,
+      height: 150,
+      backgroundColor: theme === "dark" ? "#1e2028" : "#ffffff",
+      webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    watchConsole(win, `confirm-${name}-${theme}`);
+    const ready = new Promise((resolveReady) => {
+      const onReady = (event, nonce, height) => {
+        if (event.sender !== win.webContents || nonce !== `look-${name}`) return;
+        ipcMain.removeListener("confirm:ready", onReady);
+        resolveReady(height);
+      };
+      ipcMain.on("confirm:ready", onReady);
+    });
+    await win.loadFile(join(buildDir, "renderer", "confirm.html"));
+    win.webContents.send("confirm:request", { nonce: `look-${name}`, view });
+    const height = await Promise.race([ready, sleep(5000).then(() => null)]);
+    check(`${theme}: the confirm page (${name}) said it was ready, with a height`, typeof height === "number" && height > 0, String(height));
+    const h = Math.max(150, Math.min(Math.floor(workArea.height * 0.8), Math.ceil(height ?? 150)));
+    win.setBounds({ x: Math.round(workArea.x + (workArea.width - 460) / 2), y: Math.round(workArea.y + (workArea.height - h) / 2), width: 460, height: h });
+    win.showInactive();
+    await sleep(600);
+    await shot(win, `${theme}-confirm-${name}`);
+    const drawn = await win.webContents.executeJavaScript(`(() => ({
+      question: document.querySelector('.confirm-question')?.textContent ?? null,
+      text: document.querySelector('.confirm-text')?.textContent ?? "",
+      buttons: [...document.querySelectorAll('button')].map((b) => b.textContent),
+      scrolls: (() => { const t = document.querySelector('.confirm-text'); return t === null ? false : t.scrollHeight > t.clientHeight; })(),
+      logo: (() => { const img = document.querySelector('.confirm-head > img.service-logo'); return img === null ? null : { loaded: img.complete && img.naturalWidth > 0, filter: getComputedStyle(img).filter }; })(),
+    }))()`);
+    check(`${theme}: the confirm (${name}) shows the whole question and text, then Cancel and "${view.approveLabel}"`,
+      drawn.question === view.question && drawn.text === view.text && JSON.stringify(drawn.buttons) === JSON.stringify(["Cancel", view.approveLabel]), JSON.stringify({ ...drawn, text: drawn.text.length }));
+    if (name === "long") check(`${theme}: a long text scrolls inside the window`, drawn.scrolls === true);
+    if (view.service !== "app") {
+      const invert = theme === "light" && (view.service === "github" || view.service === "linear");
+      check(`${theme}: the confirm's ${view.service} mark is loaded${invert ? " and inverted" : ""}`, drawn.logo !== null && drawn.logo.loaded && drawn.logo.filter === (invert ? "invert(1)" : "none"), JSON.stringify(drawn.logo));
+    }
+    if (name === "slack") {
+      check(`${theme}: the confirm draws in Nunito`, await usesNunito(win, ".confirm-question"));
+      const card = await surface(win, "body");
+      check(`${theme}: the confirm's surface is ${theme}`, lightOrDark(theme, card), card.toFixed(2));
+    }
+    win.destroy();
+  }
 }
 
 async function settings(theme) {
@@ -426,7 +510,7 @@ process.on("unhandledRejection", (error) => {
 });
 
 app.whenReady().then(async () => {
-  for (const file of ["preload/preload.js", "preload/pill.js", "preload/settings.js", "renderer/index.html"]) {
+  for (const file of ["preload/preload.js", "preload/pill.js", "preload/settings.js", "preload/confirm.js", "renderer/index.html", "renderer/confirm.html"]) {
     if (!existsSync(join(buildDir, file))) {
       console.log(`[look] no build at ${buildDir} (missing ${file}) - run npm run build`);
       app.exit(1);
@@ -448,6 +532,7 @@ app.whenReady().then(async () => {
     nativeTheme.themeSource = theme;
     await commandBar(theme);
     await pill(theme);
+    await confirmWindow(theme);
     await settings(theme);
     await overlay(theme);
     await arrow(theme);

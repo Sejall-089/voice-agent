@@ -10,6 +10,9 @@
 //      for all of them), so first is simply where it is checked;
 //   1. a question the app is waiting on (amber): the user is what it waits for;
 //   2. the microphone: listening, or stopped at the 90 s cap;
+//   2b. (M39e) the island's own job waiting at the confirm window: "Waiting for your OK" (amber,
+//      it needs you). Never at the same time as a question or the microphone (both are refused
+//      while a confirm is up); above the steps, because a chain's step is what is waiting;
 //   3. a chain's steps, while the chain runs;
 //   4. a result, drawn by its look (answer, slim + sheet when long, error, can't do, not set up,
 //      first run);
@@ -37,6 +40,9 @@ export interface NotchInputs {
   long: boolean;
   // M39c. Dictation's state, from its last view until the bar is shown or reset.
   dictation: DictationView | null;
+  // M39e. The confirm window is up for this island's own job (`commandbar:confirm-waiting`).
+  // Optional so a caller that has no confirm (the history thread's tests) need not say so.
+  waiting?: boolean;
 }
 
 export function notchKind(inputs: NotchInputs): NotchKind {
@@ -44,6 +50,7 @@ export function notchKind(inputs: NotchInputs): NotchKind {
   if (inputs.question !== null) return "ask";
   if (inputs.voice === "recording") return "listening";
   if (inputs.voice === "stopped") return "stopped";
+  if (inputs.waiting === true) return "waiting";
   if (inputs.steps !== null) return "steps";
   if (inputs.echo !== null) {
     switch (inputs.echo.look.kind) {

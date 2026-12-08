@@ -100,7 +100,35 @@ describe("the look each result is shown with", () => {
     expect(h.shell.looks).toEqual([{ kind: "error" }]);
   });
 
-  // A lone declined send shows no result at all (unchanged); in a chain the stop is shown.
+  // M39e. A LONE declined confirm says so (it used to show nothing: the bar was hidden for the
+  // dialog, and the island now stays up under it). The wording follows the tool's own label,
+  // decided in core; the result is shown, not spoken, and logged cancelled. A chain keeps its stop.
+  it.each([
+    ["a send, its label Send…", "Send to #social", "Cancelled. Nothing was sent."],
+    ["a create, its label Create…", "Create issue", "Cancelled. Nothing was created."],
+    ["a gated tool with no label (the default button is Send)", undefined, "Cancelled. Nothing was sent."],
+    ["anything else (a change)", "Change", "You cancelled that, so I stopped there."],
+  ])("a lone declined confirm, %s: shown in grey, not spoken, and nothing ran", async (_name, label, wording) => {
+    let ran = 0;
+    const gated: Tool = {
+      ...tool("gatedThing", "dangerous", () => {
+        ran += 1;
+        return Promise.resolve("done");
+      }),
+      ...(label === undefined ? {} : { confirmLabel: label }),
+    };
+    const h = harness([{ kind: "tool", name: "gatedThing", input: { text: "hi" } }], [gated], [false]);
+    const outcome = await h.planner.run("do the gated thing");
+    expect(h.shell.confirmMessages).toHaveLength(1);
+    expect(ran).toBe(0);
+    expect(outcome.status).toBe("cancelled");
+    expect(outcome.result).toBe(wording);
+    expect(h.shell.results).toEqual([wording]);
+    expect(h.shell.looks).toEqual([{ kind: "cantDo" }]);
+    expect(h.shell.spoken).not.toContain(wording); // the question was read out; the cancel is not
+  });
+
+  // In a chain the stop says what had already run (unchanged).
   it("a chain's send that is declined: the stop is can't do (grey), nothing broke", async () => {
     const send = tool("sendThing", "dangerous", () => Promise.resolve("sent"));
     const h = harness(

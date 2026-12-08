@@ -91,6 +91,13 @@ const api = {
     ipcRenderer.on("commandbar:anchor", listener);
     return () => ipcRenderer.removeListener("commandbar:anchor", listener);
   },
+  // main → renderer (M39e): the confirm window is up for this island's own job (true), or gone
+  // (false). The island says "Waiting for your OK" while it is up. It cannot answer anything.
+  onConfirmWaiting(callback: (waiting: boolean) => void): () => void {
+    const listener = (_e: IpcRendererEvent, waiting: unknown): void => callback(waiting === true);
+    ipcRenderer.on("commandbar:confirm-waiting", listener);
+    return () => ipcRenderer.removeListener("commandbar:confirm-waiting", listener);
+  },
   // main → renderer (M39b): a chain's steps and how far it has got, or null when it ends.
   onSteps(callback: (view: StepsView | null) => void): () => void {
     const listener = (_e: IpcRendererEvent, view: StepsView | null): void => callback(view);

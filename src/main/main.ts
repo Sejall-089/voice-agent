@@ -9,6 +9,7 @@ import {
   dialog,
   globalShortcut,
   ipcMain,
+  nativeTheme,
   safeStorage,
   screen,
   session,
@@ -41,6 +42,7 @@ import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
+import { ConfirmWindow } from "./confirm/ConfirmWindow.ts";
 import { PillController } from "./pill/PillController.ts";
 import { WindowsPointerWatcher } from "./shell/WindowsPointerWatcher.ts";
 import { JobManager } from "../core/jobs/JobManager.ts";
@@ -174,6 +176,8 @@ let screenSurface: WindowsScreen | null = null;
 let elementsSurface: WindowsElements | null = null;
 // M23. The status pill's window and the one-second timer behind it, for will-quit.
 let statusPill: PillWindow<BrowserWindow> | null = null;
+// M39e. The app's own confirm window; a question up at quit is a No.
+let confirmWindowRef: ConfirmWindow<BrowserWindow, BrowserWindow> | null = null;
 // M27. Watches mouse presses while the pill's list is open; a PowerShell host, disposed at quit.
 let pointerWatcher: WindowsPointerWatcher | null = null;
 let pillTimer: ReturnType<typeof setInterval> | null = null;
@@ -314,6 +318,55 @@ app.whenReady().then(() => {
   // Notepad-font F3: placeForShow also forgets a marker the island was keeping clear of, so every
   // show opens at the top centre.
   shell.attachPlacement(() => island.placeForShow());
+
+  // M39e. THE APP'S OWN CONFIRM WINDOW, in place of Windows' message box. What the window is,
+  // when it shows and which message counts as the answer are decided in confirm/ConfirmWindow.ts
+  // and tested there against a fake window; what is left here is the electron calls.
+  //
+  // OWNED BY THE ISLAND (`parent`): an owned window stays above its owner, shown, hidden or raised
+  // again, 9 of 9 points (scripts/own-confirm-recon.cjs). SANDBOXED with its own tiny preload,
+  // never navigates and never opens another window, like the settings window.
+  const islandWindow = commandBar;
+  const confirmWindow = new ConfirmWindow<BrowserWindow, BrowserWindow>({
+    owner: () => islandWindow,
+    create: (options) => {
+      const win = new BrowserWindow({
+        ...options,
+        // The page's own background, so nothing white flashes in dark mode before it paints.
+        backgroundColor: nativeTheme.shouldUseDarkColors ? "#1e2028" : "#ffffff",
+        webPreferences: {
+          preload: join(__dirname, "../preload/confirm.js"),
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+        },
+      });
+      win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      win.webContents.on("will-navigate", (event) => event.preventDefault());
+      return win;
+    },
+    load: (win) =>
+      !app.isPackaged && process.env["ELECTRON_RENDERER_URL"]
+        ? win.loadURL(`${process.env["ELECTRON_RENDERER_URL"]}/confirm.html`)
+        : win.loadFile(join(__dirname, "../renderer/confirm.html")),
+    // Centred on the display under the pointer: where the person is looking.
+    workArea: () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    // The pointer marker is cleared when a question opens (M39a change 3): it would otherwise sit
+    // over the question, at the same always-on-top level.
+    onOpen: () => screenSurface?.clearPointer(),
+    // Fixed words only: never the question or the text.
+    log: (line) => console.log(`[main] ${line}`),
+  });
+  confirmWindowRef = confirmWindow;
+  shell.attachConfirmPresenter(confirmWindow);
+  // From the confirm window's page, and only from it: ConfirmWindow checks the sender and the
+  // nonce again, so a message from any other window is dropped there.
+  ipcMain.on("confirm:ready", (event, nonce: unknown, height: unknown) => {
+    confirmWindow.ready(event.sender, nonce, height);
+  });
+  ipcMain.on("confirm:answer", (event, nonce: unknown, approved: unknown) => {
+    confirmWindow.answer(event.sender, nonce, approved);
+  });
   // M35. The settings window. A second launch (the Start-menu entry, while this copy is already
   // running) opens it — through M34 it only said "I'm already running".
   const settingsWindow = new SettingsWindow({ outDir: join(__dirname, "..") });
@@ -573,6 +626,8 @@ app.whenReady().then(() => {
   // Notepad-font F3: the island moves out of the marker's way before the marker is drawn.
   const screenSurfaceOrNull = pointing
     ? new WindowsScreen({
+        // M39e: a marker shown while a question is up is put behind the question again.
+        afterShow: () => confirmWindow.raise(),
         beforePoint: (footprint) => {
           const anchor = island.avoid(footprint);
           // Never the target's name or the answer: where the island went, and the area it kept clear of.
@@ -1034,10 +1089,11 @@ app.whenReady().then(() => {
     // The primary display's work area, in DIP, read each time it is placed: the island's own
     // (islandPlacement), so the island covers it (M39d, M39a change 4).
     workArea: () => screen.getPrimaryDisplay().workArea,
+    // M39e. Shown while a question is up, the jobs notch would be raised over it (3 of 9 points
+    // clear, scripts/own-confirm-recon.cjs): the question is put back in front.
+    afterShow: () => confirmWindow.raise(),
   });
   statusPill = pill;
-  // A detached job's confirm dialog hangs off the pill, never the bar (WindowsShell).
-  shell.attachDetachedDialogOwner(() => pill.window());
   screen.on("display-metrics-changed", () => pill.reposition());
 
   const watcher = new WindowsPointerWatcher();
@@ -1367,4 +1423,6 @@ app.on("will-quit", () => {
   if (pillTimer !== null) clearInterval(pillTimer);
   statusPill?.dispose();
   pointerWatcher?.dispose();
+  // M39e. A question still up is answered No, and its window goes with the app.
+  confirmWindowRef?.dispose();
 });

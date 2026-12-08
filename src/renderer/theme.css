@@ -124,3 +124,29 @@
     --error: #ff8a80;
   }
 }
+
+/* M39e: focus style F, for every button in every window (docs/M39-plan.md, Part A). Never a ring:
+   a button reached with the keyboard lifts 2px, glows in its own colour (--btn-glow, set by the
+   button's own rule; blue by default) and takes a light from its top edge. A mouse click shows
+   none of it (:focus-visible). Rules that already lift a button (the island's chips, the gear,
+   "Set up") are more specific and keep their own glow; this adds the top light to them. */
+button {
+  --btn-glow: rgba(47, 123, 255, 0.45);
+}
+
+button:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: none;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px var(--btn-glow);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 65%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:focus-visible {
+    transform: none;
+  }
+}

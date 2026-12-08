@@ -28,6 +28,7 @@ import type { NotchEcho } from "../core/notch/look.ts";
 import type { StepsView } from "../core/notch/steps.ts";
 import type { NotchKind } from "../core/notch/shape.ts";
 import { answerIsLong, barsMode, notchKind, type BarVoice } from "../core/notch/view.ts";
+import { WAITING_FOR_OK } from "../core/notch/confirm.ts";
 
 // M39b. The command bar, drawn as a notch at the top of the screen (docs/M39-plan.md, Part A).
 // It shows ONE state at a time, picked by core/notch/view.ts notchKind: typing, listening, the
@@ -58,6 +59,7 @@ export function replacesAnsweredLine(e: { key: string; ctrlKey: boolean; metaKey
 // The states whose first row is the grey question line rather than the input.
 const LINE_KINDS: ReadonlySet<NotchKind> = new Set([
   "thinking",
+  "waiting",
   "status",
   "steps",
   "answer",
@@ -88,6 +90,8 @@ export function CommandBar(): JSX.Element {
   const [steps, setSteps] = useState<StepsView | null>(null);
   // M39c. Dictation (Ctrl+M) into another app: what it is doing, or how it ended.
   const [dictation, setDictation] = useState<DictationView | null>(null);
+  // M39e. The confirm window is up for this island's own job: "Waiting for your OK".
+  const [waiting, setWaiting] = useState(false);
   // M39b: which edge the island is at (notepad-font F3 moves it to the bottom).
   const [anchor, setAnchor] = useState<IslandAnchor>("top");
   // M39b: the voice is saying something now (the bars fade out).
@@ -149,6 +153,7 @@ export function CommandBar(): JSX.Element {
       setQuestion(null);
       setSteps(null);
       setDictation(null);
+      setWaiting(false);
       setSpeaking(false);
       setLong(false);
       setEditing(false);
@@ -206,6 +211,7 @@ export function CommandBar(): JSX.Element {
     const offReset = window.api.onReset(() => clear());
     const offSteps = window.api.onSteps((view) => setSteps(view));
     const offDictation = window.api.onDictation((view) => setDictation(view));
+    const offConfirmWaiting = window.api.onConfirmWaiting((on) => setWaiting(on));
     const offAnchor = window.api.onAnchor((value) => setAnchor(value));
 
     const offThinking = window.api.onThinking((on) => setThinking(on));
@@ -279,6 +285,7 @@ export function CommandBar(): JSX.Element {
       offReset();
       offSteps();
       offDictation();
+      offConfirmWaiting();
       offAnchor();
       offThinking();
       offCaption();
@@ -323,7 +330,7 @@ export function CommandBar(): JSX.Element {
   };
 
   const listening = voiceRef.current === "recording" || voiceRef.current === "stopped";
-  const kind = notchKind({ voice, thinking, question, status, steps, echo, long, dictation });
+  const kind = notchKind({ voice, thinking, question, status, steps, echo, long, dictation, waiting });
   const line = LINE_KINDS.has(kind) && !editing;
   const sweep = SWEEP_KINDS.has(kind) && !editing && text.length > 0;
 
@@ -483,6 +490,17 @@ export function CommandBar(): JSX.Element {
         </div>
 
         {kind === "ask" && <div className="notch-hint">enter to answer · esc to cancel, nothing is sent</div>}
+
+        {/* M39e. Its own job is waiting at the confirm window: amber, it needs you. The window is
+            where it is answered; nothing here can answer it. */}
+        {kind === "waiting" && (
+          <div className="notch-row waiting-row" role="status">
+            <span className="lead amber" aria-hidden="true">
+              <HandIcon />
+            </span>
+            <span className="waiting-text">{WAITING_FOR_OK}</span>
+          </div>
+        )}
 
         {/* M39c. Dictating into another app. The box above is hidden (styles.css): this bar is
             only dictation's indicator, and never takes focus from the app being typed into. */}

@@ -399,6 +399,18 @@ body {
   box-shadow: 0 6px 16px rgba(47, 123, 255, 0.45);
 }
 
+/* M39e. Its own job waits at the confirm window: one amber line under the question line. */
+.waiting-row {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 12px;
+}
+
+.waiting-text {
+  color: var(--notch-amber);
+  font-weight: 700;
+}
+
 /* A question the app is waiting on (askUser): amber means it needs you. The box under it is the
    answer. */
 .ask-head {
