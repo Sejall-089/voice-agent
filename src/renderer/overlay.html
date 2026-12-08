@@ -23,13 +23,17 @@
       setIgnoreMouseEvents(true, { forward: true }), so every click passes straight through to the
       application underneath. That is the milestone's whole premise: the app points, the person
       clicks.
+
+      M39f: the arrow and the magenta frame are gone. A cursor flies from the notch, traces a
+      snug box around the control and rests with the name tag, all in the pointer's own blue
+      (#2B60E4). Nothing is drawn until main releases the page (overlay/marker.ts).
     -->
     <style>
       :root {
-        /* Magenta because it is the one hue almost nothing in an OS chrome uses, so the marker
-           never reads as part of the app it is drawn over. */
-        --marker: #ff2d95;
-        --ink: #12010a;
+        /* The pointer's own colour (Part A, "Pointer"): cursor, traced box, fill, glow and tag. */
+        --mark: var(--pointer, #2b60e4);
+        --mark-fill: rgba(43, 96, 228, 0.14);
+        --mark-glow: rgba(43, 96, 228, 0.6);
       }
 
       html,
@@ -42,116 +46,129 @@
         pointer-events: none;
         user-select: none;
         /* The shared font (theme.css, imported by overlay/marker.ts). */
-        font: 700 13px/1.4 var(--font);
+        font: 600 13px/1.4 var(--font);
       }
 
-      #marker {
-        position: absolute;
-        /* content-box, deliberately NOT border-box: the 3px border is drawn just OUTSIDE the
-           reported rectangle, so the highlight frames the control rather than covering its own
-           edge pixels. On a small target — a 20px-tall toolbar icon — an inset border would eat
-           a third of the thing it is pointing at. Measured: the drawn box is 3 DIP larger than
-           the rect on every side, which is intended and not drift. */
-        border: 3px solid var(--marker);
-        border-radius: 6px;
-        box-shadow:
-          0 0 0 2px rgba(255, 255, 255, 0.9),
-          0 0 18px 4px rgba(255, 45, 149, 0.55);
-        animation: pulse 1.4s ease-in-out infinite;
+      /* Nothing shows until main releases the page (M39f). */
+      body:not(.released) #trace,
+      body:not(.released) #cursor,
+      body:not(.released) #ripple,
+      body:not(.released) #label {
+        visibility: hidden;
       }
 
-      /* Scaling the border rather than the box: a transform would move the outline off the
-         element it is framing, which is the one thing this must never do. */
-      @keyframes pulse {
-        0%,
-        100% {
-          box-shadow:
-            0 0 0 2px rgba(255, 255, 255, 0.9),
-            0 0 18px 4px rgba(255, 45, 149, 0.55);
-        }
-        50% {
-          box-shadow:
-            0 0 0 2px rgba(255, 255, 255, 0.95),
-            0 0 26px 10px rgba(255, 45, 149, 0.28);
-        }
-      }
-
-      /* B7b: a rounded bubble, like the rest of the app. The colour stays the marker's magenta, so
-         the label and the box it names read as one thing. */
-      #label {
-        position: absolute;
-        max-width: 320px;
-        padding: 6px 13px;
-        border-radius: 999px;
-        border: 2px solid rgba(255, 255, 255, 0.9);
-        background: var(--marker);
-        color: #fff;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-      }
-
-      /* M36: the arrow. Drawn in from its tail to the box, then the head pops on, so the eye
-         follows it to the control. One SVG over the whole window; click-through like the rest. */
-      #arrow {
-        /* Shown by overlay/marker.ts once it is placed. */
-        display: none;
+      #trace {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
         overflow: visible;
       }
-      #arrow-line {
+      /* The line: 3 px wide on a path 3 px outside the control (core/screen/flight.ts TRACE_GAP),
+         drawn as a dash behind the cursor. */
+      #box-line {
         fill: none;
-        stroke: var(--marker);
-        stroke-width: 5;
+        stroke: var(--mark);
+        stroke-width: 3;
         stroke-linecap: round;
-        filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
-        stroke-dasharray: var(--arrow-length);
-        stroke-dashoffset: var(--arrow-length);
-        animation: draw 0.45s var(--ease-out) forwards;
-      }
-      #arrow-head {
-        fill: var(--marker);
-        stroke: rgba(255, 255, 255, 0.95);
-        stroke-width: 2;
         stroke-linejoin: round;
+      }
+      /* The fill and the glow come after the trace has closed. */
+      #box-fill {
+        fill: var(--mark-fill);
+        stroke: none;
         opacity: 0;
-        animation: appear 0.15s ease-out 0.4s forwards;
+        transition: opacity 220ms ease-out;
       }
-      @keyframes draw {
-        to {
-          stroke-dashoffset: 0;
+      body.drawn #box-fill {
+        opacity: 1;
+      }
+      body.drawn #box-line {
+        filter: drop-shadow(0 0 4px var(--mark-glow)) drop-shadow(0 0 8px var(--mark-glow));
+        transition: filter 220ms ease-out;
+      }
+
+      /* The cursor: placed by its tip (flight.ts CURSOR_TIP), always upright, a white edge. */
+      #cursor {
+        position: absolute;
+        width: 22px;
+        height: 28px;
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+      }
+      #cursor path {
+        fill: var(--mark);
+        stroke: #fff;
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+      }
+
+      /* Where it lands: one ring, out to flight.ts RIPPLE_RADIUS, fading. */
+      #ripple {
+        position: absolute;
+        width: 36px;
+        height: 36px;
+        margin: -18px 0 0 -18px;
+        border-radius: 50%;
+        border: 2px solid var(--mark);
+        box-sizing: border-box;
+        opacity: 0;
+        transform: scale(0.2);
+      }
+      #ripple.go {
+        animation: ripple 520ms var(--ease-out) forwards;
+      }
+      @keyframes ripple {
+        0% {
+          opacity: 0.9;
+          transform: scale(0.2);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(1);
         }
       }
-      @keyframes appear {
-        to {
-          opacity: 1;
-        }
-      }
+
+      /* The name tag: the pointer's blue, white text, on the cursor's tail (or above a taskbar
+         button). Its largest size is counted in markerPlacement.ts LABEL_MAX_WIDTH/HEIGHT. */
       #label {
-        animation: appear 0.2s ease-out 0.3s both;
+        position: absolute;
+        max-width: 320px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1.5px solid rgba(255, 255, 255, 0.9);
+        background: var(--mark);
+        color: #fff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        opacity: 0;
+        transition: opacity 200ms ease-out;
+      }
+      body.drawn #label {
+        opacity: 1;
       }
 
       @media (prefers-reduced-motion: reduce) {
-        #marker,
-        #arrow-line,
-        #arrow-head,
+        #box-fill,
+        #box-line,
         #label {
+          transition: none;
+        }
+        #ripple.go {
           animation: none;
-          opacity: 1;
-          stroke-dashoffset: 0;
         }
       }
     </style>
   </head>
   <body>
-    <div id="marker" hidden></div>
-    <svg id="arrow" aria-hidden="true">
-      <path id="arrow-line" />
-      <path id="arrow-head" />
+    <svg id="trace" aria-hidden="true">
+      <path id="box-fill" />
+      <path id="box-line" />
+    </svg>
+    <div id="ripple" aria-hidden="true"></div>
+    <svg id="cursor" viewBox="0 0 22 28" aria-hidden="true">
+      <path d="M2 2 L2 22 L7.5 17 L11 25.5 L14.5 24 L11 15.8 L18.5 15.8 Z" />
     </svg>
     <div id="label" hidden></div>
 

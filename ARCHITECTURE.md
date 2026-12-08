@@ -618,6 +618,17 @@ not merely unused. *Since M36 a picture does go with each instruction again (§4
 chooser sees it to understand the question; the rectangle still comes only from UI Automation,
 and a coordinate never comes from a model.
 
+**What is drawn, and when (M39f).** A new click-through window per marker
+(`main/screen/markerLifecycle.ts`, taskbar finding 1.1), shown EMPTY, then released: a cursor
+flies from the island on a curve, a ripple shows where it lands, it traces a box 3 px around the
+control and rests at its bottom-right corner (on the taskbar: its tip on the box's right edge, the
+tag above), all in #2B60E4. The geometry is pure (`core/screen/flight.ts`) and the page and the
+island's keep-clear footprint both draw from it. *When* is decided in core
+(`core/screen/pointingCue.ts`) from what the shell reports: the answer shown with no voice, the
+voice starting the sentence that names the target, or the voice ending first; every wait has a
+3 s fallback, so a marker is never lost, and the 15 s dismiss starts at the release. Main
+releases the page by calling its own function, as `flight-recon` did: no preload, no IPC.
+
 **The taskbar is read too (after M37).** `ElementSurface.readTaskbar()` reads `Shell_TrayWnd` the
 way a window is read, and its buttons join the list after the window's (`core/screen/taskbar.ts`,
 `Candidate.surface`). A taskbar pick skips the "still in front" check and re-reads the taskbar

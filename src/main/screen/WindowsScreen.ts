@@ -1,5 +1,6 @@
 import { screen } from "electron";
-import { PointerOverlay } from "./PointerOverlay.ts";
+import { PointerOverlay, type PointerOverlayOptions } from "./PointerOverlay.ts";
+import type { CueEvent } from "../../core/screen/pointingCue.ts";
 import type { Rect } from "../../core/jobs/pill.ts";
 import { markerFootprint } from "../../core/screen/markerPlacement.ts";
 import type {
@@ -29,19 +30,31 @@ export interface WindowsScreenOptions {
   beforePoint?: (footprint: Rect) => void;
   // M39e. After the marker's window shows: main raises an open confirm back over it.
   afterShow?: () => void;
+  // M39f. Where the flight starts, the island's "Pointing at" dot, and the release log line
+  // (PointerOverlayOptions).
+  flightStart?: PointerOverlayOptions["flightStart"];
+  onPointing?: PointerOverlayOptions["onPointing"];
+  log?: PointerOverlayOptions["log"];
   // For a test only: what draws the marker.
-  overlay?: Pick<PointerOverlay, "point" | "clear" | "dispose">;
+  overlay?: Pick<PointerOverlay, "point" | "clear" | "dispose" | "cue">;
   // For a test only: the display a DIP rect falls on.
   displayMatching?: (rect: Rect) => Rect;
 }
 
 export class WindowsScreen implements ScreenSurface {
-  private readonly overlay: Pick<PointerOverlay, "point" | "clear" | "dispose">;
+  private readonly overlay: Pick<PointerOverlay, "point" | "clear" | "dispose" | "cue">;
   private readonly beforePoint: ((footprint: Rect) => void) | undefined;
   private readonly displayMatching: (rect: Rect) => Rect;
 
   constructor(options: WindowsScreenOptions = {}) {
-    this.overlay = options.overlay ?? new PointerOverlay(options.afterShow);
+    this.overlay =
+      options.overlay ??
+      new PointerOverlay({
+        ...(options.afterShow === undefined ? {} : { afterShow: options.afterShow }),
+        ...(options.flightStart === undefined ? {} : { flightStart: options.flightStart }),
+        ...(options.onPointing === undefined ? {} : { onPointing: options.onPointing }),
+        ...(options.log === undefined ? {} : { log: options.log }),
+      });
     this.beforePoint = options.beforePoint;
     // The same lookup PointerOverlay.point places its window with.
     this.displayMatching = options.displayMatching ?? ((rect) => screen.getDisplayMatching(rect).bounds);
@@ -57,6 +70,12 @@ export class WindowsScreen implements ScreenSurface {
 
   clearPointer(): void {
     this.overlay.clear();
+  }
+
+  // M39f. An answer shown or a sentence started (main hands on WindowsShell's cues): a marker
+  // waiting to fly may go now.
+  cue(event: CueEvent): void {
+    this.overlay.cue(event);
   }
 
   // Which display does a NATIVE-pixel rectangle fall on? (M16)

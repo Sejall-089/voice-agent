@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MarkerLifecycle, type MarkerWindow } from "../src/main/screen/markerLifecycle.ts";
+import { MarkerLifecycle, type MarkerWindow, type ReleaseReason } from "../src/main/screen/markerLifecycle.ts";
 
 // THE PREVIOUS MARKER FLASHED BEFORE THE NEW ONE (taskbar pointing, live finding 1.1).
 //
@@ -15,7 +15,9 @@ import { MarkerLifecycle, type MarkerWindow } from "../src/main/screen/markerLif
 //   - hiding keeps the picture; showing puts that picture on screen at once, and the loaded page
 //     replaces it a little later;
 //   - a destroyed window shows nothing, and a load that is still going when it is destroyed may
-//     never settle (Electron does not promise it does).
+//     never settle (Electron does not promise it does);
+//   - M39f: the loaded page paints an EMPTY picture ("") until it is released, and the marker
+//     only after (scripts/flight-recon.cjs: nothing drawn before release in 0 of 6).
 // Loads take time (CLAUDE.md, M16.9: a fake synchronous where the real thing is async cannot test
 // ordering).
 
@@ -26,7 +28,14 @@ class FakeWindow implements MarkerWindow {
   loaded: string | null = null;
   // The picture on screen at the moment of each show: what the user saw first.
   readonly firstSeen: (string | null)[] = [];
+  releases = 0;
   private pendingLoad: (() => void) | null = null;
+
+  // What the loaded page draws: nothing until it is released, then its marker.
+  private get page(): string | null {
+    if (this.loaded === null) return null;
+    return this.releases > 0 ? this.loaded : "";
+  }
 
   constructor(private readonly loadMs: number) {}
 
@@ -36,7 +45,7 @@ class FakeWindow implements MarkerWindow {
         this.pendingLoad = null;
         if (this.destroyed) return; // never settles: the worst Electron may do
         this.loaded = params.get("label");
-        if (this.shown) this.painted = this.loaded;
+        if (this.shown) this.painted = this.page;
         resolve();
       };
       this.pendingLoad = finish;
@@ -50,8 +59,14 @@ class FakeWindow implements MarkerWindow {
     this.firstSeen.push(this.painted);
     // The loaded page's first frame arrives later than the show.
     setTimeout(() => {
-      if (this.shown && !this.destroyed) this.painted = this.loaded;
+      if (this.shown && !this.destroyed) this.painted = this.page;
     }, 50);
+  }
+
+  release(): void {
+    if (this.destroyed) return;
+    this.releases += 1;
+    if (this.shown) this.painted = this.page;
   }
 
   destroy(): void {
@@ -70,15 +85,24 @@ const params = (label: string): URLSearchParams => new URLSearchParams({ label }
 describe("the pointing marker's window (taskbar finding 1.1)", () => {
   let windows: FakeWindow[];
   let lifecycle: MarkerLifecycle;
+  let events: string[];
 
   beforeEach(() => {
     vi.useFakeTimers();
     windows = [];
-    lifecycle = new MarkerLifecycle(() => {
-      const win = new FakeWindow(20);
-      windows.push(win);
-      return win;
-    }, 15_000);
+    events = [];
+    lifecycle = new MarkerLifecycle(
+      () => {
+        const win = new FakeWindow(20);
+        windows.push(win);
+        return win;
+      },
+      15_000,
+      {
+        released: (why: ReleaseReason) => events.push(`released: ${why}`),
+        gone: () => events.push("gone"),
+      },
+    );
   });
 
   afterEach(() => {
@@ -89,6 +113,11 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
     const done = lifecycle.point(params(label));
     await vi.advanceTimersByTimeAsync(100);
     await done;
+  }
+
+  // The answer shown with no voice: the marker draws now (M39f).
+  function release(): void {
+    lifecycle.cue({ kind: "result", willSpeak: false });
   }
 
   it("never shows a previous answer's picture: each answer is shown in a window that has painted nothing", async () => {
@@ -115,6 +144,7 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
     await point("File");
     lifecycle.clear();
     await point("Volume");
+    release();
     const last = windows.at(-1)!;
     expect(last.shown).toBe(true);
     expect(last.painted).toBe("Volume");
@@ -145,6 +175,7 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
     await vi.advanceTimersByTimeAsync(100);
     await expect(first).resolves.toBeUndefined();
     await second;
+    release();
     expect(windows[0]!.firstSeen).toEqual([]);
     expect(windows[1]!.firstSeen).toEqual([null]);
     expect(windows[1]!.painted).toBe("Volume");
@@ -152,6 +183,7 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
 
   it("disappears on its own after the dismiss time", async () => {
     await point("File");
+    release();
     await vi.advanceTimersByTimeAsync(14_000);
     expect(windows[0]!.destroyed).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
@@ -160,8 +192,10 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
 
   it("an earlier answer's dismiss timer does not take down a later answer early", async () => {
     await point("File");
+    release();
     await vi.advanceTimersByTimeAsync(10_000);
     await point("Volume");
+    release();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(windows[1]!.destroyed).toBe(false);
   });
@@ -171,11 +205,12 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
   // while it LOADS: a cleared marker's timer firing then took the new one down before it appeared.
   it("a cleared marker's dismiss timer cannot take down the next one while it loads", async () => {
     await point("File");
+    release();
     await vi.advanceTimersByTimeAsync(10_000);
     lifecycle.clear();
-    // File was shown at 20 ms (its load), so its 15 s would be up at 15,020. The next answer
-    // starts loading at 15,010, and its 20 ms load spans that moment.
-    await vi.advanceTimersByTimeAsync(4_910);
+    // File was released at 100 ms, so its 15 s would be up at 15,100. The next answer starts
+    // loading at 15,090, and its 20 ms load spans that moment.
+    await vi.advanceTimersByTimeAsync(4_990);
     await point("Volume");
     expect(windows[1]!.destroyed).toBe(false);
     expect(windows[1]!.firstSeen).toEqual([null]);
@@ -190,5 +225,119 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
     }, 15_000);
     await expect(failing.point(params("File"))).rejects.toThrow("ERR_FILE_NOT_FOUND");
     expect(windows[0]!.destroyed).toBe(true);
+  });
+  // --- M39f: shown empty, drawn when released -------------------------------------------------
+
+  it("is shown EMPTY: nothing of the answer is drawn until it is released", async () => {
+    await point("Volume");
+    const win = windows[0]!;
+    expect(win.shown).toBe(true);
+    expect(win.firstSeen).toEqual([null]);
+    expect(win.painted).toBe("");
+    expect(win.releases).toBe(0);
+    expect(lifecycle.isWaiting()).toBe(true);
+    release();
+    expect(win.painted).toBe("Volume");
+    expect(events).toEqual(["released: result"]);
+  });
+
+  it("with a voice: drawn when the sentence naming it starts, not at the answer or an earlier sentence", async () => {
+    await point("View");
+    lifecycle.cue({ kind: "result", willSpeak: true });
+    lifecycle.cue({ kind: "caption", text: "Open the menu bar first.", clipMs: 1_000 });
+    await vi.advanceTimersByTimeAsync(3_500);
+    expect(windows[0]!.releases).toBe(0);
+    lifecycle.cue({ kind: "caption", text: 'Pointing at "View" — top left of Notepad.', clipMs: 2_000 });
+    expect(windows[0]!.releases).toBe(1);
+    expect(events).toEqual(["released: sentence"]);
+  });
+
+  it("a sentence before the answer is shown is not about it: still waiting", async () => {
+    await point("View");
+    lifecycle.cue({ kind: "caption", text: 'Pointing at "View" — said for an earlier answer.', clipMs: 900 });
+    lifecycle.cue({ kind: "caption", text: null, clipMs: null });
+    expect(windows[0]!.releases).toBe(0);
+    expect(lifecycle.isWaiting()).toBe(true);
+  });
+
+  it("the voice ending before it names the target: drawn then", async () => {
+    await point("View");
+    lifecycle.cue({ kind: "result", willSpeak: true });
+    lifecycle.cue({ kind: "caption", text: null, clipMs: null });
+    expect(events).toEqual(["released: ended"]);
+  });
+
+  it("NEVER LOST: with nothing to release it, the fallback draws it 3 s after it is shown", async () => {
+    // Shown at 20 ms (its load); `point` returns at 100 ms. Due at 3,020 ms.
+    await point("View");
+    await vi.advanceTimersByTimeAsync(2_919);
+    expect(windows[0]!.releases).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(windows[0]!.releases).toBe(1);
+    expect(events).toEqual(["released: fallback"]);
+  });
+
+  it("the fallback restarts at the answer, and again after each sentence that does not name it (its clip, then 3 s)", async () => {
+    await point("View");
+    await vi.advanceTimersByTimeAsync(2_000);
+    lifecycle.cue({ kind: "result", willSpeak: true });
+    await vi.advanceTimersByTimeAsync(2_500);
+    lifecycle.cue({ kind: "caption", text: "Fonts are in a menu.", clipMs: 2_000 });
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(windows[0]!.releases).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(events).toEqual(["released: fallback"]);
+  });
+
+  it("the 15 s dismiss starts at the release, not at the show", async () => {
+    await point("View");
+    await vi.advanceTimersByTimeAsync(2_000);
+    release();
+    // Counted from the show, it would have gone by now.
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(windows[0]!.destroyed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(windows[0]!.destroyed).toBe(true);
+    expect(events).toEqual(["released: result", "gone"]);
+  });
+
+  it("released once: a later cue, or the fallback's time passing, draws nothing twice", async () => {
+    await point("View");
+    release();
+    lifecycle.cue({ kind: "caption", text: 'Pointing at "View".', clipMs: 900 });
+    release();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(windows[0]!.releases).toBe(1);
+    expect(events).toEqual(["released: result"]);
+  });
+
+  // Found by the mutation pass: with release()'s own guard removed, the test above still passed,
+  // because every route it took went through cue(), which has a guard of its own. release() is
+  // public, so its once-only rule is pinned on it directly.
+  it("release() itself draws once, however often it is called", async () => {
+    await point("View");
+    lifecycle.release("result");
+    lifecycle.release("fallback");
+    expect(windows[0]!.releases).toBe(1);
+    expect(events).toEqual(["released: result"]);
+  });
+
+  it("cleared before it is released: never drawn, and the island is not told it went", async () => {
+    await point("View");
+    lifecycle.clear();
+    await vi.advanceTimersByTimeAsync(5_000);
+    release();
+    expect(windows[0]!.releases).toBe(0);
+    expect(events).toEqual([]);
+  });
+
+  it("a cue while the window is still loading waits for nothing: the marker is not yet up", async () => {
+    const done = lifecycle.point(params("View"));
+    await vi.advanceTimersByTimeAsync(5);
+    release();
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect(windows[0]!.releases).toBe(0);
+    expect(lifecycle.isWaiting()).toBe(true);
   });
 });

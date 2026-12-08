@@ -71,6 +71,7 @@
   --notch-green: #3ccf78;
   --notch-link: #8fbcff;
   --pointer: #2b60e4;
+  --pointer-glow: rgba(43, 96, 228, 0.6);
   /* The light sheet under a slim notch (dark grey in dark mode). */
   --sheet-bg: #ffffff;
   --sheet-ink: #1f2633;

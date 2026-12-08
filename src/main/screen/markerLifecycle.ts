@@ -1,3 +1,5 @@
+import { onCue, RELEASE_FALLBACK_MS, type CueEvent, type CueState } from "../../core/screen/pointingCue.ts";
+
 // When the pointing marker's window is made, shown and taken away (taskbar pointing, live finding
 // 1.1). No electron here, so tests/markerLifecycle.test.ts can drive it; PointerOverlay supplies
 // the real window.
@@ -20,22 +22,55 @@
 //
 // It is also M16.11's bug (the previous answer drawn) in a third form. The first was a page that
 // did not reload, the second was not a page at all but the OS's copy of it.
+//
+// M39f: THE WINDOW IS SHOWN EMPTY, AND DRAWS WHEN IT IS RELEASED. The cursor flies from the notch
+// as the voice starts the sentence naming the target (core/screen/pointingCue.ts decides when;
+// this only does it). Showing it empty first keeps the fresh-window rule above: what is on screen
+// at the show is a page that has painted nothing. scripts/flight-recon.cjs measured the same
+// arrangement: nothing drawn before release in 0 of 6 rounds, the previous box never seen. The
+// 15 s dismiss starts at the release, so the marker gets its full time on screen once drawn.
 
 export interface MarkerWindow {
   // Load the marker page. May never settle if the window is destroyed first.
   load(params: URLSearchParams): Promise<void>;
-  // Show without taking focus, and re-assert topmost.
+  // Show without taking focus, and re-assert topmost. The page draws nothing yet.
   show(): void;
+  // Start the flight (M39f). Called at most once per window, after `show`.
+  release(): void;
   destroy(): void;
 }
 
+export interface MarkerEvents {
+  // The marker started drawing, saying why (for the log: a re-watch must be able to tell the
+  // fallback from the voice), and when it went (cleared, superseded or dismissed). Main uses
+  // these for the island's "Pointing at" dot.
+  released?: (why: ReleaseReason) => void;
+  gone?: () => void;
+}
+
+//   result:   the answer was shown and there is no voice;
+//   sentence: the voice started the sentence naming the target;
+//   ended:    the voice stopped before naming it;
+//   fallback: nothing released it in time (pointingCue.ts, RELEASE_FALLBACK_MS).
+export type ReleaseReason = "result" | "sentence" | "ended" | "fallback";
+
+interface Current {
+  window: MarkerWindow;
+  label: string;
+  gone: () => void;
+  // Shown and waiting (`pointed` or `answered`), or drawn (`released`). Null while it loads.
+  state: CueState | "released" | null;
+}
+
 export class MarkerLifecycle {
-  private current: { window: MarkerWindow; gone: () => void } | null = null;
+  private current: Current | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly open: () => MarkerWindow,
     private readonly dismissAfterMs: number,
+    private readonly events: MarkerEvents = {},
+    private readonly fallbackMs: number = RELEASE_FALLBACK_MS,
   ) {}
 
   async point(params: URLSearchParams): Promise<void> {
@@ -47,7 +82,7 @@ export class MarkerLifecycle {
     const removed = new Promise<"removed">((resolve) => {
       gone = () => resolve("removed");
     });
-    const mine = { window, gone };
+    const mine: Current = { window, label: params.get("label") ?? "", gone, state: null };
     this.current = mine;
 
     let outcome: "loaded" | "removed";
@@ -64,7 +99,39 @@ export class MarkerLifecycle {
     if (outcome === "removed" || this.current !== mine) return;
 
     window.show();
-    this.arm();
+    mine.state = "pointed";
+    // Never lost to a wait: if nothing releases it, it draws anyway (pointingCue.ts).
+    this.armTimer(this.fallbackMs, () => this.release("fallback"));
+  }
+
+  // What the marker is waiting on happened (main: an answer shown, a sentence said). Ignored with
+  // no marker waiting: one drawn, loading or gone has nothing left to wait for.
+  cue(event: CueEvent): void {
+    const current = this.current;
+    if (current === null || current.state === null || current.state === "released") return;
+    const step = onCue(current.state, current.label, event);
+    if (step.release) {
+      this.release(event.kind === "result" ? "result" : event.text === null ? "ended" : "sentence");
+      return;
+    }
+    current.state = step.state;
+    if (step.fallbackMs !== null) this.armTimer(step.fallbackMs, () => this.release("fallback"));
+  }
+
+  // Draw it now. Once per marker; the dismiss starts here.
+  release(why: ReleaseReason): void {
+    const current = this.current;
+    if (current === null || current.state === null || current.state === "released") return;
+    current.state = "released";
+    current.window.release();
+    this.events.released?.(why);
+    this.armTimer(this.dismissAfterMs, () => this.clear());
+  }
+
+  // Is a marker up and waiting to draw? (For a test, and main's log.)
+  isWaiting(): boolean {
+    const state = this.current?.state;
+    return state === "pointed" || state === "answered";
   }
 
   clear(): void {
@@ -74,14 +141,15 @@ export class MarkerLifecycle {
     if (current === null) return;
     current.window.destroy();
     current.gone();
+    if (current.state === "released") this.events.gone?.();
   }
 
-  private arm(): void {
+  private armTimer(ms: number, then: () => void): void {
     this.cancelTimer();
     this.timer = setTimeout(() => {
       this.timer = null;
-      this.clear();
-    }, this.dismissAfterMs);
+      then();
+    }, ms);
   }
 
   private cancelTimer(): void {

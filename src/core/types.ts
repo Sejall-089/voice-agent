@@ -413,6 +413,9 @@ export interface PointerTarget {
   // the model's answer: if the label says "Send" and the marker is on "Discard", they can see
   // that before clicking anything.
   label: string;
+  // M39f. A button on the taskbar, drawn the taskbar's way (core/screen/flight.ts): the cursor's
+  // tip on the box's right edge and the tag above. Absent for a window's control.
+  surface?: "taskbar";
 }
 
 // Drawing on the screen, and knowing which display a rectangle falls on. Implemented in `/main`

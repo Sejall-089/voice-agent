@@ -2,11 +2,28 @@ import { join } from "node:path";
 import { keepOutOfCaptures } from "../contentProtection.ts";
 import { app, BrowserWindow, screen } from "electron";
 import type { PointerTarget } from "../../core/types.ts";
-import { MarkerLifecycle, type MarkerWindow } from "./markerLifecycle.ts";
+import { MarkerLifecycle, type MarkerWindow, type ReleaseReason } from "./markerLifecycle.ts";
 import type { Rect } from "../../core/jobs/pill.ts";
 // overlayParams and overlayPlacement live in core since notepad-font F3, beside the footprint the
 // island keeps clear of (core/screen/markerPlacement.ts).
 import { overlayPlacement } from "../../core/screen/markerPlacement.ts";
+import type { Point } from "../../core/screen/flight.ts";
+import type { CueEvent } from "../../core/screen/pointingCue.ts";
+
+export interface PointerOverlayOptions {
+  // M39e. Called after each marker window shows: main puts an open confirm back in front of it,
+  // since every always-on-top window shares one band and the last shown wins (0 of 9 points clear
+  // with the overlay shown after the confirm, scripts/own-confirm-recon.cjs).
+  afterShow?: () => void;
+  // M39f. Where the cursor's flight starts, in screen DIP, for a marker on this display: the
+  // island (core/screen/flight.ts `flightStartFor`). Read at each point, after the island has
+  // moved out of the marker's way.
+  flightStart?: (display: Rect) => Point;
+  // M39f. The marker started drawing (true) or went (false): the island's "Pointing at" dot.
+  onPointing?: (on: boolean) => void;
+  // M39f. One line for the log when a marker is released, saying why.
+  log?: (line: string) => void;
+}
 
 // The on-screen marker (M15). A transparent, click-through, always-on-top window covering one
 // display, with a highlight drawn over whatever the vision model identified.
@@ -37,17 +54,28 @@ import { overlayPlacement } from "../../core/screen/markerPlacement.ts";
 // ten seconds could end before the sentence did.
 const DISMISS_AFTER_MS = 15_000;
 
+// The log's words for why a marker started drawing (M39f). A re-watch box names one of these.
+const RELEASED_BECAUSE: Record<ReleaseReason, string> = {
+  result: "the answer showed, with no voice",
+  sentence: "the voice started the sentence naming it",
+  ended: "the voice ended before naming it",
+  fallback: "the fallback, nothing released it in time",
+};
+
 // TASKBAR POINTING, LIVE FINDING 1.1: A NEW WINDOW FOR EVERY ANSWER. This used to be one window
 // for the life of the app, hidden between answers, and showing it again put the previous answer's
 // picture on screen for a moment (markerLifecycle.ts has the recon's numbers). Now each point()
 // opens a window that has never painted anything, and clear() destroys it.
 export class PointerOverlay {
-  // M39e. Called after each marker window shows: main puts an open confirm back in front of it,
-  // since every always-on-top window shares one band and the last shown wins (0 of 9 points clear
-  // with the overlay shown after the confirm, scripts/own-confirm-recon.cjs).
-  constructor(private readonly afterShow?: () => void) {}
+  constructor(private readonly options: PointerOverlayOptions = {}) {}
 
-  private readonly lifecycle = new MarkerLifecycle(() => this.openWindow(), DISMISS_AFTER_MS);
+  private readonly lifecycle = new MarkerLifecycle(() => this.openWindow(), DISMISS_AFTER_MS, {
+    released: (why) => {
+      this.options.log?.(`[main] pointer released: ${RELEASED_BECAUSE[why]}`);
+      this.options.onPointing?.(true);
+    },
+    gone: () => this.options.onPointing?.(false),
+  });
   // Where the next window is placed: the display the current answer falls on.
   private bounds: Rect | null = null;
   // Monotonic, so no two navigations ever share a URL. See `load()`. With a new window per answer
@@ -85,7 +113,9 @@ export class PointerOverlay {
     // The display, less its top DIP (finding R.1: a display-sized window turns on Do Not
     // Disturb, which moves the taskbar). Placed by openWindow, so a marker on the second monitor
     // after one on the first does not quietly draw off-screen.
-    const { bounds, params } = overlayPlacement(target, display.bounds, this.nonce);
+    // M39f: the flight leaves from the island, wherever it is now (it has already moved clear).
+    const start = this.options.flightStart?.(display.bounds) ?? null;
+    const { bounds, params } = overlayPlacement(target, display.bounds, this.nonce, start);
     this.bounds = bounds;
 
     await this.lifecycle.point(params);
@@ -93,6 +123,12 @@ export class PointerOverlay {
 
   clear(): void {
     this.lifecycle.clear();
+  }
+
+  // M39f. An answer was shown or a sentence started: the marker may fly now
+  // (core/screen/pointingCue.ts decides; the lifecycle does it).
+  cue(event: CueEvent): void {
+    this.lifecycle.cue(event);
   }
 
   // Called on app shutdown, so the window does not outlive the process the way the PowerShell
@@ -112,7 +148,16 @@ export class PointerOverlay {
         // Re-asserted after every show: on Windows another app going full-screen can displace a
         // topmost window, and the marker is most often pointing at exactly such an app.
         win.setAlwaysOnTop(true, "screen-saver");
-        this.afterShow?.();
+        this.options.afterShow?.();
+      },
+      // M39f. The page starts its flight. The same way scripts/flight-recon.cjs released its page
+      // (taskbar lesson R.3: build it the way the recon measured it): main calls the page's own
+      // function. The page has no preload and no IPC, and this adds none; the string is fixed.
+      release: () => {
+        if (win.isDestroyed()) return;
+        win.webContents
+          .executeJavaScript("typeof window.release === 'function' && window.release()", true)
+          .catch(() => undefined);
       },
       destroy: () => {
         if (!win.isDestroyed()) win.destroy();
@@ -137,7 +182,9 @@ export class PointerOverlay {
       // Nothing in the page needs node, a preload, or any bridge at all — it reads its position
       // out of the URL. The smallest possible surface for a window that floats over everything
       // the user is doing.
-      webPreferences: { contextIsolation: true, nodeIntegration: false },
+      // M39f: no background throttling, as scripts/flight-recon.cjs ran it: the flight is animated
+      // in a window that never has focus.
+      webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     });
 
     win.setAlwaysOnTop(true, "screen-saver");

@@ -568,6 +568,22 @@ body {
   align-items: center;
 }
 
+/* M39f. An answer whose pointer is on screen: the pointer's own blue dot leads it. */
+.command-echo.look-answer.pointing {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.pointing-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--pointer);
+  box-shadow: 0 0 6px var(--pointer-glow);
+}
+
 .look-error .lead {
   color: var(--notch-red);
   padding-top: 2px;

@@ -9311,6 +9311,107 @@ Post-v0:
       notch and the pointer; taking the keyboard from another app; Tab, Enter, Esc and Alt+F4 on
       the real window; "Waiting for your OK", then "Sending…", then the result in the real
       island; a detached confirm from the jobs notch; where the keyboard goes after it closes.
+  - [x] **M39f — the pointer: flight, trace, tag, timed to speech** (2026-12-08). Tests: **4956
+    passed, 143 skipped, 210 files (+1 skipped)**; typecheck clean. Nothing ticked by a person:
+    M39h's checklist.
+    - **Core (pure, `src/core/screen/`):**
+      - `flight.ts` (new): `tracedBox` (3 px outside the control on every side), `cornerRadius`
+        (12, capped at half the shorter side), `restPoint` (a window's control: on the bottom-right
+        corner's curve; a taskbar button: the middle of the right edge), `tracePath` (one loop from
+        the rest point, up the right edge first, quarter-circle corners), `flightPath` and
+        `pointOnFlight` (a quadratic curve, leaving the notch sideways), `easeOut` (no bounce),
+        `cursorAt` (placed by its tip), `tagPlacement` (on the cursor's tail, to its other side
+        at the screen's edge; above the box on the taskbar, below only with no room), and
+        `flightStartFor` (the island's bottom edge at the top, its top edge when it floats at the
+        bottom, else the display's top centre).
+      - `pointingCue.ts` (new): when the marker flies. `onCue`: the answer shown with no voice
+        releases it; with a voice it waits for the sentence naming the target (`namesTarget`:
+        case, spacing and curly quotes ignored, whole words, so "Preview" does not name "View"),
+        or the voice ending first. Every wait has a fallback (`RELEASE_FALLBACK_MS`, 3 s): from
+        the show, from the answer, and after each sentence that does not name it (its clip, then
+        3 s). A sentence before the answer is shown is about something earlier and is ignored.
+        `pointingCue` picks the naming sentence from a list.
+      - `markerPlacement.ts`: the page is given `sx`, `sy` (the flight's start, window-relative,
+        like the target) and `mode`; `markerFootprint` (what the island keeps clear of) is rebuilt
+        from `flight.ts`: the box with its line and glow, the ripple and cursor at rest, the tag at
+        its largest (348x48). `arrow.ts` and its tests are deleted.
+      - `PointerTarget.surface: "taskbar"`, set by `pointAt` for a taskbar button only.
+    - **Main:** `markerLifecycle.ts` shows each new window EMPTY and holds it until released
+      (`cue`, `release`, `isWaiting`); the 15 s dismiss starts at the release. Its `released`
+      event names why (result, sentence, ended, fallback), logged as `[main] pointer released: …`,
+      and `gone` fires only for a marker that was drawn. `PointerOverlay` takes an options object
+      (`afterShow`, `flightStart`, `onPointing`, `log`), releases the page by calling its own
+      function with `executeJavaScript` (as `flight-recon` did; no preload, no IPC), and turns off
+      background throttling as the recon ran. `WindowsShell` reports `{result, willSpeak}` from
+      `showResult` and `{caption, text, clipMs}` from `showCaption` (`attachPointer`'s new cue),
+      and `showPointing` sends `commandbar:pointing`. `main.ts` wires them, with the flight
+      starting from the island's window when it is on screen.
+    - **The page** (`overlay.html`, `overlay/marker.ts`): nothing visible until released. Then the
+      cursor (white edge, always upright) flies 900 ms, a ripple, a 700 ms stroke-dash trace with
+      the cursor on its pen, then the 14 % fill, the glow and the tag (white text), all in
+      #2B60E4. Reduced motion draws it at once. The magenta frame and the arrow are gone.
+    - **The island:** an answer whose pointer is on screen leads with the pointer's blue dot
+      (`.pointing-dot`), gone when the marker goes or the island is reset.
+    - **My calls, for Sejal to overrule:** the fallback also restarts at the answer and after each
+      non-naming sentence (the plan said only "3 s"), so a long first sentence does not lose the
+      timing; the island's dot is drawn beside the answer rather than as a separate "Pointing at"
+      line, since pointAt's sentence already says it; the cursor is upright for a window's control
+      too.
+    - **Tests re-justified, not just re-run** (a rule changed): `markerFootprint`'s cases assumed
+      the arrow (every quadrant reached 110/sqrt2 towards the middle); they are worked again by
+      hand from the new drawing, with a taskbar case where the tag is pulled back on screen.
+      `markerLifecycle`'s fake window now paints an empty page until released (from
+      `flight-recon`'s measurement, not from the code), and its dismiss tests release first.
+      `taskbarPointing`'s three `pointed` assertions now include `surface: "taskbar"`.
+    - **New tests:** `flight.test.ts` 20, `pointingCue.test.ts` 10, `markerLifecycle` +11,
+      `markerFootprint` +2 (the arrow's quadrant reach test reworked), `overlayParams` +3,
+      `WindowsShell.capture` +5 (the cues, the dot's channel), `CommandBar.test` +1;
+      `overlayArrow.test.ts` (17) deleted. 4921 + 52 - 17 = 4956.
+    - **Mutations** (Edit, then reverted with Edit; grep checked after the last):
+      | Rule broken | Caught by |
+      |---|---|
+      | no voice, but the marker waits | `pointingCue`, `markerLifecycle` (7) |
+      | a sentence before the answer counts | `pointingCue`, `markerLifecycle` |
+      | the naming sentence does not release | `pointingCue`, `markerLifecycle` |
+      | a non-naming sentence's clip not waited out | `pointingCue`, `markerLifecycle` (3) |
+      | the voice ending does not release | `pointingCue`, `markerLifecycle` |
+      | "Preview" names "View" (no word boundary) | `pointingCue` |
+      | curly quotes not straightened | `pointingCue` |
+      | the dismiss counted from the show | `markerLifecycle` |
+      | no fallback at the show | `markerLifecycle` |
+      | `release()` draws twice | **survived**, then `markerLifecycle` (new test) |
+      | "gone" told for a marker never drawn | `markerLifecycle` |
+      | a cue during the load counted as waiting | **survived: equivalent** (release's own guard and the show's reset leave nothing observable) |
+      | the taskbar rest point at the corner | `flight` (2), `markerFootprint` |
+      | an uneven gap | `flight` (2), `markerFootprint` |
+      | corners not capped | `flight` |
+      | the taskbar tag below the box | `flight`, `markerFootprint` (2) |
+      | no flip at the right edge | `flight` |
+      | the floating island's flight from its bottom edge | `flight` |
+      | the flight start not window-relative | `overlayParams` (2) |
+      | the mode always "window" | `markerFootprint` (2), `overlayParams` |
+      | `pointAt` not marking a taskbar button | `taskbarPointing` (3) |
+      | the footprint without the tag | `markerFootprint` (3) |
+      | the shell not reporting an answer | `WindowsShell.capture` (2) |
+      | the shell not reporting a caption | `WindowsShell.capture` |
+      | the dot surviving a reset | `CommandBar.test` |
+
+      The `release()` survivor was every test reaching it through `cue()`, which has its own
+      guard; `release()` is public, so a test now calls it twice directly.
+    - **Recons:** `look-recon.cjs` draws the real built page (its CSP included) at a window's
+      control in two corners and on a taskbar button, in light and dark: nothing drawn before
+      release, main's `executeJavaScript` release works under the CSP, the line closed, the tip
+      where the design says (worked in the script, not from `flight.ts`), the tag in the window,
+      off the box, and above it on the taskbar: **107 of 107**. The pictures were looked at by
+      Claude, not yet by Sejal. **Not re-run:** `overlay-flash-recon`, `overlay-tray-recon` and
+      `island-avoid-recon` draw pages of their own and measure what M39f leaves unchanged (the
+      window's shape, a fresh window per marker, the island's move); `flight-recon` (M39a) is
+      the measurement of the arrangement built here.
+    - **Not covered here, for M39h's checklist:** the flight on her screen, from the island, timed
+      to her voice (log line `[main] pointer released: the voice started the sentence naming
+      it`), and with the voice off; the fallback live (`…: the fallback, nothing released it in
+      time`); a tray icon with the box centred, zoomed from a photo (taskbar lesson R.1); the
+      island's blue dot; reduced motion with Windows animations off.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

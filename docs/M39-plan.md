@@ -436,6 +436,20 @@ A new section, "Added after v0 (M39)", and an amended OUT entry for UI:
   `markerLifecycle` (release, fallback, clear before release).
 - **Recons:** `overlay-flash-recon`, `overlay-tray-recon`, `island-avoid-recon` and
   `flight-recon`. A tray icon picture is zoomed to check the box is centred (taskbar lesson R.1).
+- **Built 2026-12-08 (spec.md §9 M39f), where it differs from the above:**
+  - The fallback restarts at the answer and after each sentence that does not name the target
+    (its clip, then 3 s), not only at the point, so a long first sentence keeps the timing. A
+    sentence heard before the answer is shown is ignored: it belongs to something said earlier.
+  - "Names the target" is whole words, case and curly quotes ignored ("Preview" does not name
+    "View").
+  - Release is `executeJavaScript` of the page's own function, as `flight-recon` did it (no
+    preload, no IPC); the release log line names why (`[main] pointer released: …`).
+  - The island's "Pointing at" dot is a blue dot leading the answer while the marker is drawn,
+    not a separate line: pointAt's sentence already says "Pointing at".
+  - `PointerTarget.surface: "taskbar"` carries the mode; a window's control is the default.
+  - Recons: `look-recon` draws the built page (107/107). `overlay-flash-recon`,
+    `overlay-tray-recon` and `island-avoid-recon` were not re-run: they draw pages of their own and
+    measure what M39f leaves unchanged. The tray-icon photo is M39h's.
 
 ### M39g — the Voice Agent window
 - `SettingsWindow`:

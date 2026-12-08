@@ -74,6 +74,19 @@ describe("overlayParams", () => {
     // A nonce computed and then dropped would leave the bug in place while looking fixed.
     expect(overlayParams(target(rect(1, 2, 3, 4)), ORIGIN, 7).get("n")).toBe("7");
   });
+
+  // M39f. Where the flight starts and how the marker is drawn, in the same window frame as the
+  // target: a start left in screen DIP on a second display would fly in from off its window.
+  it("carries the flight's start window-relative, like the target", () => {
+    const params = overlayParams(target(rect(1400, 90, 60, 30)), { x: 1280, y: 0 }, 1, { x: 2240, y: 52 });
+    expect(params.get("sx")).toBe("960");
+    expect(params.get("sy")).toBe("52");
+  });
+
+  it("says how to draw it: a taskbar button, or a window's control by default", () => {
+    expect(overlayParams({ rect: rect(1137, 672, 24, 48), label: "Volume", surface: "taskbar" }, ORIGIN, 1).get("mode")).toBe("taskbar");
+    expect(overlayParams(target(rect(3, 33, 41, 32)), ORIGIN, 1).get("mode")).toBe("window");
+  });
 });
 
 // THE MARKER WINDOW MUST NOT BE THE DISPLAY'S SIZE (taskbar pointing, live finding R.1).
@@ -112,6 +125,16 @@ describe("overlayPlacement (finding R.1)", () => {
     const { params } = overlayPlacement(target(rect(1400, -110, 60, 30)), SECOND, 1);
     expect(params.get("x")).toBe("120");
     expect(params.get("y")).toBe("89");
+  });
+
+  it("with no island to fly from, the flight starts at the top centre of the display, window-relative", () => {
+    // The window starts one DIP below the display; the top centre is 8 DIP into the display.
+    const { params } = overlayPlacement(target(rect(1400, -110, 60, 30)), SECOND, 1);
+    expect(params.get("sx")).toBe(String(1920 / 2));
+    expect(params.get("sy")).toBe("7");
+    const { params: fromIsland } = overlayPlacement(target(rect(100, 100, 10, 10)), PRIMARY, 1, { x: 640, y: 52 });
+    expect(fromIsland.get("sx")).toBe("640");
+    expect(fromIsland.get("sy")).toBe("51");
   });
 
   it("the taskbar strip is inside the window", () => {

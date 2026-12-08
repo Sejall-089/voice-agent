@@ -98,6 +98,12 @@ const api = {
     ipcRenderer.on("commandbar:confirm-waiting", listener);
     return () => ipcRenderer.removeListener("commandbar:confirm-waiting", listener);
   },
+  // main → renderer (M39f): the pointer is drawing on screen (true) or has gone (false).
+  onPointing(callback: (on: boolean) => void): () => void {
+    const listener = (_e: IpcRendererEvent, on: unknown): void => callback(on === true);
+    ipcRenderer.on("commandbar:pointing", listener);
+    return () => ipcRenderer.removeListener("commandbar:pointing", listener);
+  },
   // main → renderer (M39b): a chain's steps and how far it has got, or null when it ends.
   onSteps(callback: (view: StepsView | null) => void): () => void {
     const listener = (_e: IpcRendererEvent, view: StepsView | null): void => callback(view);

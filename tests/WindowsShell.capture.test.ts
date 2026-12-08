@@ -2719,6 +2719,60 @@ describe("the caption (M37b)", () => {
   });
 });
 
+// M39f. The pointer flies on what the shell reports: the answer shown (and whether there is a voice
+// to say it), and each sentence as it starts. The shell only reports; core/screen/pointingCue.ts
+// decides, and markerLifecycle does it.
+describe("the pointer's cues (M39f)", () => {
+  it("reports each answer shown, and whether a voice will say it", () => {
+    const cues: unknown[] = [];
+    shell.attachPointer(() => undefined, (event) => cues.push(event));
+    shell.showResult('Pointing at "View" — top left of Notepad.');
+    shell.attachSpeech(fakeSpeaker());
+    shell.showResult('Pointing at "Font".');
+    expect(cues).toEqual([
+      { kind: "result", willSpeak: false },
+      { kind: "result", willSpeak: true },
+    ]);
+  });
+
+  it("reports each sentence as it starts, and the voice stopping", () => {
+    const cues: unknown[] = [];
+    shell.attachPointer(() => undefined, (event) => cues.push(event));
+    shell.showCaption('Pointing at "View".', 1_840);
+    shell.showCaption(null);
+    expect(cues).toEqual([
+      { kind: "caption", text: 'Pointing at "View".', clipMs: 1_840 },
+      { kind: "caption", text: null, clipMs: null },
+    ]);
+  });
+
+  it("reports an answer shown while a confirm is up too: it is still the answer", async () => {
+    const cues: unknown[] = [];
+    shell.attachPointer(() => undefined, (event) => cues.push(event));
+    showConfirm.mockImplementation(() => new Promise(() => undefined));
+    void shell.confirm("Send?");
+    await Promise.resolve();
+    shell.showResult("Done.");
+    expect(cues).toEqual([{ kind: "result", willSpeak: false }]);
+  });
+
+  it("tells the island when the pointer is drawn and when it has gone, on the channel the preload listens on", async () => {
+    shell.showPointing(true);
+    shell.showPointing(false);
+    const sent = window.sent.filter((m) => m.channel === "commandbar:pointing").map((m) => m.args[0]);
+    expect(sent).toEqual([true, false]);
+    const { readFileSync } = await import("node:fs");
+    const preload = readFileSync(new URL("../src/preload/preload.ts", import.meta.url), "utf8");
+    expect(preload).toContain('ipcRenderer.on("commandbar:pointing"');
+  });
+
+  it("with pointing off (nothing attached), showing and speaking report nothing and still work", () => {
+    shell.showResult("Hello.");
+    shell.showCaption("Hello.", 500);
+    expect(window.sent.some((m) => m.channel === "commandbar:echo")).toBe(true);
+  });
+});
+
 // M38 F3 (live box 3.4, Sejal, 2026-12-07). A submit with nothing waiting for it, the hotkey's one
 // capture already used, used to be dropped here silently, and the island looked broken. It is now
 // handed to main's island handler (instructionHotkey.ts `createOnIslandInstruction`, whose guards

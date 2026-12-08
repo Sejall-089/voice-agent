@@ -197,7 +197,7 @@ export const pointAtTool: Tool = {
       // "Volume Speakers (Realtek(R) Audio): 88%". One name for both, so the label and the
       // sentence still agree with each other.
       const name = taskbarShortName(chosen.name);
-      await deps.screen.point({ rect: toScreenRect(chosen.rect, bar.display), label: name });
+      await deps.screen.point({ rect: toScreenRect(chosen.rect, bar.display), label: name, surface: "taskbar" });
       const pointing = `Pointing at "${name}" — ${chosen.position} of the taskbar.`;
       return explained === null ? pointing : `${explained} ${pointing}`;
     }

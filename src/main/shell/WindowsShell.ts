@@ -28,6 +28,7 @@ import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
 import { ANSWER, buttonFor, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
 import type { StepsView } from "../../core/notch/steps.ts";
+import type { CueEvent } from "../../core/screen/pointingCue.ts";
 import { foldAfterMs, type DictationView } from "../../core/notch/dictation.ts";
 
 // What this shell needs from the speech queue — declared here rather than importing
@@ -123,6 +124,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // has any business doing to it — the shell does not capture and does not point, it only knows
   // that "never mind" should mean never mind for everything on screen at once.
   private dismissPointer: (() => void) | null = null;
+  // M39f. Where an answer shown and each sentence said are reported, so a marker waiting to fly
+  // can go (core/screen/pointingCue.ts). Null with pointing off.
+  private pointerCue: ((event: CueEvent) => void) | null = null;
   // What Escape does to the job that has the bar (M25), once main.ts has built the jobs. The
   // shell never learns what a job is — it only knows that Escape should mean never mind.
   private escapeJob: (() => void) | null = null;
@@ -563,6 +567,8 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   }
 
   showResult(text: string, look?: ResultLook): void {
+    // M39f. A marker waiting for its answer may fly now, or waits for the voice to name it.
+    this.pointerCue?.({ kind: "result", willSpeak: this.speech !== null });
     // A modal confirm dialog blurs the bar, and the blur handler hides it. Re-show it, or the
     // result of the action the user just approved would land in an invisible window.
     //
@@ -725,8 +731,19 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // How to take the marker down, once main.ts has built something that can put one up. Set after
   // construction for the same reason attachSpeech is: the shell is a dependency of the thing it
   // is being handed, not the other way round.
-  attachPointer(dismiss: () => void): void {
+  //
+  // M39f: and where to report the cues a waiting marker flies on (an answer shown, a sentence
+  // said). The shell only reports them; the pointer decides.
+  attachPointer(dismiss: () => void, cue?: (event: CueEvent) => void): void {
     this.dismissPointer = dismiss;
+    this.pointerCue = cue ?? null;
+  }
+
+  // M39f. The pointer is drawing (true) or has gone (false): the island's answer gets the
+  // pointer's blue dot while it is.
+  showPointing(on: boolean): void {
+    if (this.window.isDestroyed()) return;
+    this.window.webContents.send("commandbar:pointing", on);
   }
 
   // M38 F6. main.ts hands in IslandPlacement.reposition.
@@ -970,6 +987,8 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // draws it only beside a result.
   // M39b: with the clip's length, so the notch can light each word as it is said.
   showCaption(text: string | null, clipMs: number | null = null): void {
+    // M39f. The sentence being said may be the one naming what a waiting marker points at.
+    this.pointerCue?.({ kind: "caption", text, clipMs });
     if (this.window.isDestroyed()) return;
     this.window.webContents.send("commandbar:caption", text === null ? null : { text, clipMs });
   }

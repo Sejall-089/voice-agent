@@ -284,8 +284,8 @@ Press the hotkey anywhere and ask about what you're looking at:
   when the model has nothing to do but answer, its answer is shown. It is told never to claim
   it did anything, and every action still goes through a tool with its usual narration and
   confirm dialog.
-- **"Where do I change the font?"** — it says what the thing is and points at it with an arrow
-  and a box. The position still comes from Windows' list of controls, never from the picture
+- **"Where do I change the font?"** — it says what the thing is and points at it: a blue
+  cursor flies out of the notch and traces a box around it (M39f). The position still comes from Windows' list of controls, never from the picture
   (see Pointing below), and the explanation is written by the same step that read that list, so
   it describes the control it actually picked. (A first version wrote it beforehand and, in
   Windows 11 Notepad, described a Format menu that Notepad does not have.) In an app with no
@@ -1351,8 +1351,14 @@ service's logo, the question, the exact text that will be sent or created, and t
 Cancel then the action's own word. Esc cancels, and so does Enter unless you tabbed to the action.
 While it is up the island stays on screen saying "Waiting for your OK", then "Sending…", or after
 Cancel "Cancelled. Nothing was sent." Buttons reached with Tab lift and glow instead of showing a
-ring, in every window. 4921 tests green across
-209 files run (143 skipped). M39f, the pointer's flight, is next.
+ring, in every window.
+
+M39f is built: when the app points, a blue cursor flies out of the notch, traces a snug box around
+the control and rests at its corner with the control's name beside it (on the taskbar, the name
+sits above the button). It flies as the voice starts the sentence that names the control, or as
+soon as the answer shows when there is no voice, and never more than a few seconds late. The
+answer in the notch has a blue dot while the pointer is on screen. 4956 tests green across 210
+files run (143 skipped). M39g, the Voice Agent window, is next.
 Nothing in M39 has been watched by a person yet. The history thread has left the island; it
 returns in the Voice Agent window (M39g).
 

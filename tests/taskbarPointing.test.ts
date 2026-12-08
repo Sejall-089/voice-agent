@@ -379,7 +379,7 @@ describe("pointing at the taskbar, through the planner", () => {
     const { outcome, screen, chooser } = await run({ taskbar: [TASKBAR], chooser: FakeChooser.picking("Volume") });
     expect(outcome.status).toBe("ok");
     expect(outcome.result).toBe(`Pointing at "${VOLUME_SAID}" — right end of the taskbar.`);
-    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID }]);
+    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID, surface: "taskbar" }]);
     // One list: Notepad's 26, then the taskbar's 19.
     expect(chooser.asked[0]!.candidates).toHaveLength(45);
     expect(chooser.asked[0]!.candidates[26]!.number).toBe(27);
@@ -399,7 +399,7 @@ describe("pointing at the taskbar, through the planner", () => {
       switchedAway: true,
     });
     expect(outcome.status).toBe("ok");
-    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID }]);
+    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID, surface: "taskbar" }]);
     expect(elements.verifications).toBe(0);
   });
 
@@ -455,7 +455,7 @@ describe("an unreadable window in front (her desktop case)", () => {
     expect(outcome.status).toBe("ok");
     expect(outcome.result).toBe(`Pointing at "${VOLUME_SAID}" — right end of the taskbar.`);
     expect(outcome.result).not.toContain(CANNOT_POINT_HERE);
-    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID }]);
+    expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID, surface: "taskbar" }]);
     // The taskbar alone, numbered from 1, under a title that claims nothing about the window.
     expect(chooser.asked[0]!.candidates).toHaveLength(19);
     expect(chooser.asked[0]!.candidates[0]!.number).toBe(1);

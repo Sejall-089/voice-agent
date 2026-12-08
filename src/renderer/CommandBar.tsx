@@ -92,6 +92,8 @@ export function CommandBar(): JSX.Element {
   const [dictation, setDictation] = useState<DictationView | null>(null);
   // M39e. The confirm window is up for this island's own job: "Waiting for your OK".
   const [waiting, setWaiting] = useState(false);
+  // M39f. The pointer is drawn on screen: the answer gets its blue dot.
+  const [pointing, setPointing] = useState(false);
   // M39b: which edge the island is at (notepad-font F3 moves it to the bottom).
   const [anchor, setAnchor] = useState<IslandAnchor>("top");
   // M39b: the voice is saying something now (the bars fade out).
@@ -154,6 +156,7 @@ export function CommandBar(): JSX.Element {
       setSteps(null);
       setDictation(null);
       setWaiting(false);
+      setPointing(false);
       setSpeaking(false);
       setLong(false);
       setEditing(false);
@@ -212,6 +215,7 @@ export function CommandBar(): JSX.Element {
     const offSteps = window.api.onSteps((view) => setSteps(view));
     const offDictation = window.api.onDictation((view) => setDictation(view));
     const offConfirmWaiting = window.api.onConfirmWaiting((on) => setWaiting(on));
+    const offPointing = window.api.onPointing((on) => setPointing(on));
     const offAnchor = window.api.onAnchor((value) => setAnchor(value));
 
     const offThinking = window.api.onThinking((on) => setThinking(on));
@@ -286,6 +290,7 @@ export function CommandBar(): JSX.Element {
       offSteps();
       offDictation();
       offConfirmWaiting();
+      offPointing();
       offAnchor();
       offThinking();
       offCaption();
@@ -515,8 +520,12 @@ export function CommandBar(): JSX.Element {
         {/* The result. Plain text, except that the issue links this app itself hands back are
             drawn as links — see ResultText for which, and for what a click does. */}
         {kind === "answer" && (
-          <div className="command-echo look-answer">
-            <ResultText text={echoText} lit={lit} />
+          <div className={pointing ? "command-echo look-answer pointing" : "command-echo look-answer"}>
+            {/* M39f. The pointer's own blue, while it is on screen: this answer is what it shows. */}
+            {pointing && <span className="pointing-dot" aria-hidden="true" />}
+            <div className="echo-text">
+              <ResultText text={echoText} lit={lit} />
+            </div>
           </div>
         )}
         {(kind === "error" || kind === "cantDo") && (

@@ -102,6 +102,7 @@ import { timedChooser, timedElements } from "./uia/timedPointing.ts";
 import { ModelElementChooser } from "../core/screen/ModelElementChooser.ts";
 import { UnavailableElements } from "../core/screen/UnavailableElements.ts";
 import { UnavailableChooser } from "../core/screen/UnavailableChooser.ts";
+import { flightStartFor } from "../core/screen/flight.ts";
 import { InMemoryDraftStore } from "../core/draft.ts";
 import type {
   CalendarSurface,
@@ -628,6 +629,12 @@ app.whenReady().then(() => {
     ? new WindowsScreen({
         // M39e: a marker shown while a question is up is put behind the question again.
         afterShow: () => confirmWindow.raise(),
+        // M39f: the cursor flies from the island, wherever it is once it has moved clear; the
+        // island's answer gets the pointer's blue dot while it is drawn.
+        flightStart: (display) =>
+          flightStartFor(islandWindow.isVisible() ? islandWindow.getBounds() : null, display),
+        onPointing: (on) => shell.showPointing(on),
+        log: (line) => console.log(line),
         beforePoint: (footprint) => {
           const anchor = island.avoid(footprint);
           // Never the target's name or the answer: where the island went, and the area it kept clear of.
@@ -640,7 +647,13 @@ app.whenReady().then(() => {
       })
     : null;
   screenSurface = screenSurfaceOrNull;
-  if (screenSurfaceOrNull) shell.attachPointer(() => screenSurfaceOrNull.clearPointer());
+  if (screenSurfaceOrNull) {
+    shell.attachPointer(
+      () => screenSurfaceOrNull.clearPointer(),
+      // M39f: the answer shown and each sentence said, for a marker waiting to fly.
+      (event) => screenSurfaceOrNull.cue(event),
+    );
+  }
   // M16.9. Before the bar steals focus, remember which window the user is looking at.
   if (elements) {
     // PRE-WARMED AT STARTUP (M16.11). The reader spawns PowerShell and compiles a P/Invoke on

@@ -56,6 +56,7 @@ function fakeApi() {
     onSteps: on("steps"),
     onDictation: on("dictation"),
     onConfirmWaiting: on("confirmWaiting"),
+    onPointing: on("pointing"),
     onAnchor: on("anchor"),
     onSpeechQueued: on("speechQueued"),
     onSpeak: on("speak"),
@@ -448,6 +449,25 @@ describe("the notch's states (M39b)", () => {
     expect(kind()).toBe("answer");
     expect(host.querySelector(".command-echo.look-answer")?.textContent).toBe("It runs for 45 minutes.");
     expect(host.querySelector(".notch-sheet")).toBeNull();
+  });
+
+  // M39f. While the pointer is drawn on screen, the answer it belongs to leads with its blue dot;
+  // when it goes, or the island is reset for the next instruction, the dot goes.
+  it("the answer gets the pointer's blue dot while the pointer is drawn, and loses it after", () => {
+    enter("where is the font setting?");
+    press("Enter");
+    bridge.fire("echo", echo('Pointing at "View" — top left of Notepad.'));
+    expect(host.querySelector(".pointing-dot")).toBeNull();
+    bridge.fire("pointing", true);
+    expect(host.querySelector(".command-echo.look-answer.pointing .pointing-dot")).not.toBeNull();
+    // The text is unchanged: the dot is beside it, never in it.
+    expect(host.querySelector(".command-echo.look-answer")?.textContent).toBe('Pointing at "View" — top left of Notepad.');
+    bridge.fire("pointing", false);
+    expect(host.querySelector(".pointing-dot")).toBeNull();
+    bridge.fire("pointing", true);
+    bridge.fire("reset");
+    bridge.fire("echo", echo("It runs for 45 minutes."));
+    expect(host.querySelector(".pointing-dot")).toBeNull();
   });
 
   it("a LONG ANSWER goes in the light sheet under a slim notch, links and all", async () => {

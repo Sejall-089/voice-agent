@@ -416,16 +416,23 @@ async function settings(theme) {
   win.destroy();
 }
 
-// M36: the arrow, at a target near each corner of the window. Measured from the live DOM, not
-// from core/screen/arrow.ts: the arrow is DRAWN, its head's point is outside the box, it comes from
-// the roomier side, and the label stays in the window without covering the box.
-const ARROW_CASES = [
-  ["top-left", { x: 40, y: 40, w: 90, h: 30 }],
-  ["bottom-right", { x: 740, y: 500, w: 120, h: 36 }],
+// M39f: the pointer, at a window's control near each corner and on a taskbar button. Measured from
+// the live DOM of the BUILT page (its CSP included), not from core/screen/flight.ts:
+//   - nothing is drawn before main releases it (the cursor, the line and the tag hidden);
+//   - main's release works the way PointerOverlay does it (executeJavaScript of the page's own
+//     function, under the page's CSP);
+//   - once drawn: the line closed (dash offset 0), the cursor's tip where it rests (the box's
+//     bottom-right curve, or the middle of its right edge on the taskbar), the tag in the window
+//     and off the box, above the box on the taskbar.
+// The window is 900x600; the flight starts at its top centre.
+const MARKER_CASES = [
+  ["top-left", { x: 40, y: 40, w: 90, h: 30 }, "window"],
+  ["bottom-right", { x: 740, y: 500, w: 120, h: 36 }, "window"],
+  ["taskbar", { x: 600, y: 552, w: 24, h: 48 }, "taskbar"],
 ];
 
-async function arrow(theme) {
-  for (const [where, box] of ARROW_CASES) {
+async function marker(theme) {
+  for (const [where, box, mode] of MARKER_CASES) {
     const win = new BrowserWindow({
       width: 900,
       height: 600,
@@ -435,44 +442,57 @@ async function arrow(theme) {
       focusable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
-      webPreferences: { contextIsolation: true, nodeIntegration: false },
+      webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     });
-    watchConsole(win, `arrow-${theme}-${where}`);
+    watchConsole(win, `marker-${theme}-${where}`);
     await win.loadFile(join(buildDir, "renderer", "overlay.html"), {
-      search: `x=${box.x}&y=${box.y}&w=${box.w}&h=${box.h}&label=The%20Font%20menu`,
+      search: `x=${box.x}&y=${box.y}&w=${box.w}&h=${box.h}&label=The%20Font%20menu&sx=450&sy=8&mode=${mode}&n=1`,
     });
     win.showInactive();
-    await sleep(1000); // past the draw-in animation
-    await shot(win, `${theme}-arrow-${where}`);
-    const m = await win.webContents.executeJavaScript(`(() => {
-      const svg = document.getElementById("arrow");
-      const head = document.getElementById("arrow-head").getAttribute("d") || "";
-      const line = document.getElementById("arrow-line").getAttribute("d") || "";
-      const tip = head.match(/^M ([-\\d.]+) ([-\\d.]+)/);
-      const tail = line.match(/^M ([-\\d.]+) ([-\\d.]+)/);
+    await sleep(400);
+    const measure = `(() => {
+      const visible = (id) => getComputedStyle(document.getElementById(id)).visibility !== "hidden";
+      const cursor = document.getElementById("cursor").getBoundingClientRect();
       const label = document.getElementById("label").getBoundingClientRect();
       return {
-        shown: getComputedStyle(svg).display !== "none",
-        headOpacity: Number(getComputedStyle(document.getElementById("arrow-head")).opacity),
-        tip: tip ? { x: Number(tip[1]), y: Number(tip[2]) } : null,
-        tail: tail ? { x: Number(tail[1]), y: Number(tail[2]) } : null,
-        label: { x: label.x, y: label.y, w: label.width, h: label.height },
+        released: document.body.classList.contains("released"),
+        drawn: document.body.classList.contains("drawn"),
+        seen: { cursor: visible("cursor"), line: visible("trace"), tag: visible("label") },
+        dash: Number(document.getElementById("box-line").style.strokeDashoffset),
+        tip: { x: cursor.x + 2, y: cursor.y + 2 },
+        label: { x: label.x, y: label.y, w: label.width, h: label.height, opacity: Number(getComputedStyle(document.getElementById("label")).opacity) },
         view: { w: innerWidth, h: innerHeight },
       };
-    })()`);
-    const insideBox = (p) => p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
-    const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
-    const fromRoomierSide =
-      m.tail !== null &&
-      Math.sign(m.tail.x - centre.x) === (centre.x < m.view.w / 2 ? 1 : -1) &&
-      Math.sign(m.tail.y - centre.y) === (centre.y < m.view.h / 2 ? 1 : -1);
+    })()`;
+    const before = await win.webContents.executeJavaScript(measure);
+    check(
+      `${theme} ${where}: nothing is drawn before it is released`,
+      !before.released && !before.seen.cursor && !before.seen.line && !before.seen.tag,
+      JSON.stringify(before.seen),
+    );
+    // Exactly what PointerOverlay sends (src/main/screen/PointerOverlay.ts, release).
+    await win.webContents.executeJavaScript("typeof window.release === 'function' && window.release()", true);
+    await sleep(2_000); // the flight (900 ms) and the trace (700 ms), and the fades after
+    await shot(win, `${theme}-marker-${where}`);
+    const m = await win.webContents.executeJavaScript(measure);
+    // Where the tip must rest, from the design, worked here and not from flight.ts.
+    const bx = box.x - 3, by = box.y - 3, bw = box.w + 6, bh = box.h + 6;
+    const k = Math.min(12, bw / 2, bh / 2);
+    const rest = mode === "taskbar"
+      ? { x: bx + bw, y: by + bh / 2 }
+      : { x: bx + bw - k * (1 - Math.SQRT1_2), y: by + bh - k * (1 - Math.SQRT1_2) };
     const l = m.label;
     const labelInWindow = l.x >= 0 && l.y >= 0 && l.x + l.w <= m.view.w && l.y + l.h <= m.view.h;
-    const labelOverBox = l.x < box.x + box.w && l.x + l.w > box.x && l.y < box.y + box.h && l.y + l.h > box.y;
-    check(`${theme} ${where}: the arrow is drawn, head visible`, m.shown && m.headOpacity > 0.9, `opacity ${m.headOpacity}`);
-    check(`${theme} ${where}: its point is outside the box`, m.tip !== null && !insideBox(m.tip), JSON.stringify(m.tip));
-    check(`${theme} ${where}: it comes from the roomier side`, fromRoomierSide, JSON.stringify(m.tail));
-    check(`${theme} ${where}: the label is in the window and off the box`, labelInWindow && !labelOverBox, JSON.stringify(l));
+    const labelOverBox = l.x < bx + bw && l.x + l.w > bx && l.y < by + bh && l.y + l.h > by;
+    check(`${theme} ${where}: released by main's call, under the page's CSP, and drawn`, m.released && m.drawn, JSON.stringify({ released: m.released, drawn: m.drawn }));
+    check(`${theme} ${where}: the traced line is closed`, Math.abs(m.dash) < 0.5, `dash offset ${m.dash}`);
+    check(
+      `${theme} ${where}: the cursor's tip rests where the design says`,
+      Math.abs(m.tip.x - rest.x) < 1 && Math.abs(m.tip.y - rest.y) < 1,
+      `${JSON.stringify(m.tip)} vs ${JSON.stringify(rest)}`,
+    );
+    check(`${theme} ${where}: the tag is shown, in the window and off the box`, l.opacity > 0.9 && labelInWindow && !labelOverBox, JSON.stringify(l));
+    if (mode === "taskbar") check(`${theme} ${where}: the tag sits above the box`, l.y + l.h <= by, JSON.stringify(l));
     win.destroy();
   }
 }
@@ -491,10 +511,12 @@ async function overlay(theme) {
   });
   watchConsole(win, `overlay-${theme}`);
   await win.loadFile(join(buildDir, "renderer", "overlay.html"), {
-    search: "x=180&y=110&w=120&h=36&label=The%20Send%20button",
+    search: "x=180&y=110&w=120&h=36&label=The%20Send%20button&sx=260&sy=8&mode=window&n=1",
   });
   win.showInactive();
-  await sleep(600);
+  // M39f: the page draws only once released, as PointerOverlay releases it.
+  await win.webContents.executeJavaScript("typeof window.release === 'function' && window.release()", true);
+  await sleep(2_000);
   await shot(win, `${theme}-overlay`);
   check(`${theme}: the pointer's label draws in Nunito`, await usesNunito(win, "#label"));
   win.destroy();
@@ -535,7 +557,7 @@ app.whenReady().then(async () => {
     await confirmWindow(theme);
     await settings(theme);
     await overlay(theme);
-    await arrow(theme);
+    await marker(theme);
   }
 
   check("no page reported a Content-Security-Policy violation", cspViolations.length === 0, cspViolations.join(" | "));
