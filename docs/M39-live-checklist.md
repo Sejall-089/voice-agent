@@ -1,6 +1,10 @@
 # M39 — live verification checklist (by hand)
 
-> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the
+> **LIVE PASS 1 (Sejal, 2026-12-08): 13 of 74 ticked.** Sections 0 and 1 were run. 1.6 and 1.8
+> did not go as written, and 1.13 could not be run (Findings F8, F10, F11). Sections 2 to 8 have not
+> been run yet. Eleven findings, none fixed yet.
+>
+> A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
 >
@@ -46,52 +50,52 @@ if the screen looked right (CLAUDE.md, R.3).
 
 ## 0. Before anything: the regression checks
 
-- [ ] **0.1** From Notepad, press the hotkey and ask **"where do I change the font?"**.
+- [x] **0.1** From Notepad, press the hotkey and ask **"where do I change the font?"**.
       **Expect:** the pointer lands on Notepad's Settings (gear), not on the notch, and its words say
       so (notepad-font finding 1, re-watched 3 of 4 before M39). *M39f rebuilt the marker and M39b
       the island it must keep clear of.*
-- [ ] **0.2** Ask **"send 'checklist test' to #social"** (or your webhook's channel) and press
+- [x] **0.2** Ask **"send 'checklist test' to #social"** (or your webhook's channel) and press
       **Cancel** in the confirm. **Expect:** nothing reaches Slack. The notch says "Cancelled.
       Nothing was sent." *M39e replaced the dialog; the gate itself must not have moved.*
-- [ ] **0.3** In Notepad, press **Ctrl+M**, say a short sentence, press Enter. **Expect:** the words
+- [x] **0.3** In Notepad, press **Ctrl+M**, say a short sentence, press Enter. **Expect:** the words
       are typed into Notepad, exactly once. *M39c moved dictation's feedback into the notch.*
 
 ## 1. The notch (M39b)
 
-- [ ] **1.1** Press the hotkey. **Expect:** a solid black notch at the top centre, its shoulders
+- [x] **1.1** Press the hotkey. **Expect:** a solid black notch at the top centre, its shoulders
       curving into the screen's top edge with **no grey seam** where they meet the body. Inside it,
       only the input, the mic and the gear: no chips, no "Earlier", no eye. *M39a measured no seam at
       150 % only; see 8.1 for the other scales.*
-- [ ] **1.2** Speak. **Expect:** five bars at the right edge move with your voice in **teal**, and
+- [x] **1.2** Speak. **Expect:** five bars at the right edge move with your voice in **teal**, and
       the mic icon is teal. *The bars follow `recorder.level()`; no test or recon has a real voice.*
-- [ ] **1.3** Stop speaking and wait for the answer. **Expect:** your words in a grey line with an
+- [x] **1.3** Stop speaking and wait for the answer. **Expect:** your words in a grey line with an
       ear; the bars ease into a calm **violet** ripple, and a violet light sweeps along the grey line
       about every 1.7 s. No spinner and no "Thinking" word.
-- [ ] **1.4** Ask something with a short answer (**"what time is it?"**). **Expect:** the answer
+- [x] **1.4** Ask something with a short answer (**"what time is it?"**). **Expect:** the answer
       sits inside the black notch, and its words light from grey to white **as they are spoken**,
       staying lit. The bars fade while it speaks. *`caption-recon` showed this with fixture clips
       (10 of 10); not watched with a real voice.*
-- [ ] **1.5** Ask for something long (**"summarize what's on my clipboard"** with a long text
+- [x] **1.5** Ask for something long (**"summarize what's on my clipboard"** with a long text
       copied). **Expect:** a slim notch on top and a light sheet under it (dark grey in dark mode)
       that scrolls; the words light as spoken. A link in it opens in your browser.
 - [ ] **1.6** Ask something that needs a question back (**"send this to Slack"** with no channel
       remembered). **Expect:** an **amber** line asking; your answer typed into the notch is used.
       Cancel any confirm that follows.
-- [ ] **1.7** Ask for a two-step chain (**"summarize my clipboard and post it to #social"**).
+- [x] **1.7** Ask for a two-step chain (**"summarize my clipboard and post it to #social"**).
       **Expect:** the steps listed in the notch, the running one marked, then the confirm (section
       5). **Cancel** it. *`planner.notchLooks` covers the list; not watched.*
 - [ ] **1.8** Something that fails (with Wi-Fi off, any question). **Expect:** a **red** line.
       Something the app cannot do (**"order me a pizza"**): a **grey** line. Neither looks like an
       answer.
-- [ ] **1.9** Press the hotkey and talk for **90 seconds**. **Expect:** one amber line, "Stopped at
+- [x] **1.9** Press the hotkey and talk for **90 seconds**. **Expect:** one amber line, "Stopped at
       90 seconds · enter to run · esc to discard". Esc discards; nothing runs.
-- [ ] **1.10** Watch the shape change between states (typing → listening → thinking → answer).
+- [x] **1.10** Watch the shape change between states (typing → listening → thinking → answer).
       **Expect:** an easy morph of about 380 ms, with no bounce, no black or white flash, and the
       notch never jumping sideways. *`notch-page-recon` 386 of 386 on a stand-in; `notch-width-recon`
       0 of 12 moves.*
-- [ ] **1.11** With the notch open and short, click the desktop just beside it. **Expect:** the click
+- [x] **1.11** With the notch open and short, click the desktop just beside it. **Expect:** the click
       reaches what is under it (the window is the shape's width, M39a). Then press the hotkey again.
-- [ ] **1.12** Ask "where do I change the font?" from a Notepad window you have moved to the **top**
+- [x] **1.12** Ask "where do I change the font?" from a Notepad window you have moved to the **top**
       of the screen, so the island must move down to keep clear (notepad-font F3). **Expect:** the
       island floats lower as a rounded shape with **no shoulders**, and the marker is not covered.
 - [ ] **1.13** Switch Windows to dark mode, then light, and repeat 1.5. **Expect:** the notch stays
@@ -311,3 +315,81 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
 
 <!-- Filled in only from what the person who ran it reports. One entry per finding: what was
 seen, the cause if known, whether it is fixed, and whether the fix was re-watched live. -->
+
+**Live pass 1, Sejal, 2026-12-08.**
+
+Ticked, with what came with them:
+- 0.1, 0.2, 0.3, 1.1, 1.2, 1.3, 1.9, 1.10 and 1.11 worked as written.
+- 1.4 and 1.5 worked, with two design changes asked for: F1 and F7.
+- 1.7 listed the right steps, but the question line was cut off (F9). It was later run to the
+  end and sent to #social by her own press of Send.
+- 1.12 behaved as designed, and she wants the island to stay at the top instead (F5).
+
+Open:
+- **1.6** did not go as written (F8).
+- **1.8**: the red half was watched (Wi-Fi off: "I couldn't finish that…", with the red
+  triangle); the grey half was not (F10).
+- **1.13** could not be run: she could not find the notch's gear (F11).
+
+Photos in the conversation of 2026-12-08; the console lines quoted below are from the same run.
+
+- **F1. The notch is wider than what it holds, in every state.** Listening is a mic, "Listening…"
+  and the bars, across about 540 px. "It's 10:50 PM." sits in a 520 px notch. She wants the width
+  to follow the content.
+  - Cause: `NOTCH_WIDTH` in `core/notch/shape.ts` is a fixed width per state, taken from the
+    mockups.
+  - Not fixed.
+- **F2. A text caret blinks in the notch while listening, thinking and answering.** She wants only
+  the bars there.
+  - Cause: the input box keeps the keyboard in those states, so its caret shows.
+  - Not fixed.
+- **F3. "Writing down what you said…" flashes for a moment after listening.** She does not want it.
+  - Cause: it is the input's placeholder while the recording is being transcribed
+    (`CommandBar.tsx`).
+  - Dictation's own "Writing down what you said…" (3.3) is a separate line, not yet watched.
+  - Not fixed.
+- **F4. "Checking the controls on screen…" before a pointing answer.** She does not want it: the
+  violet bars already say an answer is coming.
+  - Cause: it is `pointAt`'s narration. Every caution-tier call narrates before it acts, which is
+    a non-negotiable (CLAUDE.md), so removing it changes that rule. Her decision.
+  - Not fixed.
+- **F5. The island moved to the bottom centre** (1.12, and a "where do I change the font?" answer
+  about Settings). She wants every answer in the top notch.
+  - Cause: notepad-font F3 moves the island to the bottom while it would cover the marker.
+  - The Settings case logged `[pointing] island at the top (marker area 790,99 374x112)` and was
+    still seen at the bottom. That line records the decision when the marker is placed. The
+    answer then grew into the marker's area, and the resize that followed moved the island down
+    without logging it.
+  - Not fixed.
+- **F6. The pointer's box is bigger than the thing it points at** (Notepad's View menu, the Settings
+  gear). She wants it closer to the text or icon.
+  - Cause: the box is UI Automation's rectangle plus 3 px (`TRACE_GAP`, `core/screen/flight.ts`),
+    and that rectangle is the whole menu item or button, padding included.
+  - Not fixed.
+- **F7. Long answers: replace the light sheet with the rolling lines.** That is option A from the
+  design review: the notch never grows past three lines, the answer rolls up as it is spoken, and
+  "Read all" opens it in History.
+  - Not fixed.
+- **F8 (1.6). "Send this to Slack" never asked which channel.**
+  - What happened: the plan put `channel: "Slack"` and was refused with "I couldn't find a Slack
+    channel called #Slack." A later "send hello" was answered in words ("Which channel or recipient
+    should I send 'Hello' to…?"), which is not a question the app is holding: nothing waits for
+    the reply (CLAUDE.md, M21).
+  - Cause: this is M34's queued "unknown-channel gap", not an M39 regression.
+  - Not fixed.
+- **F9 (1.7). A long question is cut off in the grey line**: "Summarize my content and post it on
+  social channel o…" lost "on Slack". She wants it to wrap to the next line or the notch to widen.
+  - Cause: the question line is drawn as one line that does not wrap, inside the fixed width.
+  - Not fixed.
+- **F10 (1.8). "Order me a pizza" came back as an ordinary answer, not a grey line.**
+  - What happened: the console shows `answered [reply: model answer]`. Since M36 a reply the model
+    writes in words is an answer; grey is only for a refusal with no words.
+  - The box's expectation did not allow for that. Whether a can't-do in words should look grey is a
+    design question, not a regression.
+  - Not fixed.
+- **F11 (1.13). The notch's gear could not be found.** Asking the app "where is the settings gear
+  icon for this Dynamic Island" was refused: the island is not a window pointing reads.
+  - Cause: with voice set up, the hotkey opens the notch straight into listening, and the gear is
+    drawn only in the typing state. So the way into the Voice Agent window is hidden whenever
+    voice is on.
+  - Not fixed.
