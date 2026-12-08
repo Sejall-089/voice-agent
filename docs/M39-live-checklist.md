@@ -1,0 +1,305 @@
+# M39 — live verification checklist (by hand)
+
+> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the
+> running app**: no test, eval or recon script earns a tick here. An open box means *not seen
+> by a person*, not *failing*.
+>
+> M39 is **the notch**. The command bar is redrawn as a MacBook-style notch at the top centre, one
+> state at a time (M39b). Dictation shows in it as states (M39c). The bottom-right status pill is
+> replaced by a compact notch with a hover list (M39d). The confirm dialog is the app's own window
+> (M39e). The pointer flies out of the notch and traces a box, timed to the sentence that names the
+> target (M39f). Settings is the **Voice Agent** window, with History in it (M39g). `spec.md` §2
+> "Added after v0 (M39)" has the scope, §9 M39a to M39g the build record and each slice's limits,
+> and `docs/M39-plan.md` the agreed design (Part A).
+>
+> Written before the live pass: each item names what could actually be wrong. Every milestone
+> since M10 has produced at least one live bug no fixture caught.
+>
+> **How results are marked:**
+>
+> - `[x]` **Human-verified**: a person saw it in the running app.
+> - `[ ]` **Not yet watched**, including what only a test or recon script has shown.
+>
+> **Nothing here creates, posts or sends for real except what you approve by hand.** Section 5's
+> sends go to your Slack only if you press Send yourself; each box says when to Cancel instead.
+> 7.15 (Clear history) really deletes your past instructions: run it last, and only if you are
+> happy to lose them. **Never confirm 7.16 (Delete all my data)**: it is checked with Cancel only.
+
+Run `npm run dev`. (The sandbox sets `ELECTRON_RUN_AS_NODE=1`; clear it first.) Restart it after
+pulling: the main process is built once at startup. Keep the terminal in view: most boxes name the
+console line that proves their path ran. A box whose line never appears has not been tested, even
+if the screen looked right (CLAUDE.md, R.3).
+
+**Before you start**
+
+- `.env` (or the Voice Agent window): `OPENAI_API_KEY`, Slack set up (a bot token or a webhook with
+  `SLACK_WEBHOOK_CHANNEL`, quoted if it starts with `#`), the voice files downloaded (Voice and
+  privacy → Voice), and Pointing **on** for section 6.
+- Notepad open, a browser open, and something on the clipboard you do not mind being replaced.
+- A few instructions already in History (any: "what time is it", "summarize my clipboard"), one
+  of them with a long answer and one with a link (a GitHub or Linear create from an earlier day is
+  ideal; do not make a new one for this).
+- To see the motion at its normal speed, Windows animations ON (Settings → Accessibility → Visual
+  effects → Animation effects). 1.15 and 6.8 turn them off on purpose.
+
+---
+
+## 0. Before anything: the regression checks
+
+- [ ] **0.1** From Notepad, press the hotkey and ask **"where do I change the font?"**.
+      **Expect:** the pointer lands on Notepad's Settings (gear), not on the notch, and its words say
+      so (notepad-font finding 1, re-watched 3 of 4 before M39). *M39f rebuilt the marker and M39b
+      the island it must keep clear of.*
+- [ ] **0.2** Ask **"send 'checklist test' to #social"** (or your webhook's channel) and press
+      **Cancel** in the confirm. **Expect:** nothing reaches Slack. The notch says "Cancelled.
+      Nothing was sent." *M39e replaced the dialog; the gate itself must not have moved.*
+- [ ] **0.3** In Notepad, press **Ctrl+M**, say a short sentence, press Enter. **Expect:** the words
+      are typed into Notepad, exactly once. *M39c moved dictation's feedback into the notch.*
+
+## 1. The notch (M39b)
+
+- [ ] **1.1** Press the hotkey. **Expect:** a solid black notch at the top centre, its shoulders
+      curving into the screen's top edge with **no grey seam** where they meet the body. Inside it,
+      only the input, the mic and the gear: no chips, no "Earlier", no eye. *M39a measured no seam at
+      150 % only; see 8.1 for the other scales.*
+- [ ] **1.2** Speak. **Expect:** five bars at the right edge move with your voice in **teal**, and
+      the mic icon is teal. *The bars follow `recorder.level()`; no test or recon has a real voice.*
+- [ ] **1.3** Stop speaking and wait for the answer. **Expect:** your words in a grey line with an
+      ear; the bars ease into a calm **violet** ripple, and a violet light sweeps along the grey line
+      about every 1.7 s. No spinner and no "Thinking" word.
+- [ ] **1.4** Ask something with a short answer (**"what time is it?"**). **Expect:** the answer
+      sits inside the black notch, and its words light from grey to white **as they are spoken**,
+      staying lit. The bars fade while it speaks. *`caption-recon` showed this with fixture clips
+      (10 of 10); not watched with a real voice.*
+- [ ] **1.5** Ask for something long (**"summarize what's on my clipboard"** with a long text
+      copied). **Expect:** a slim notch on top and a light sheet under it (dark grey in dark mode)
+      that scrolls; the words light as spoken. A link in it opens in your browser.
+- [ ] **1.6** Ask something that needs a question back (**"send this to Slack"** with no channel
+      remembered). **Expect:** an **amber** line asking; your answer typed into the notch is used.
+      Cancel any confirm that follows.
+- [ ] **1.7** Ask for a two-step chain (**"summarize my clipboard and post it to #social"**).
+      **Expect:** the steps listed in the notch, the running one marked, then the confirm (section
+      5). **Cancel** it. *`planner.notchLooks` covers the list; not watched.*
+- [ ] **1.8** Something that fails (with Wi-Fi off, any question). **Expect:** a **red** line.
+      Something the app cannot do (**"order me a pizza"**): a **grey** line. Neither looks like an
+      answer.
+- [ ] **1.9** Press the hotkey and talk for **90 seconds**. **Expect:** one amber line, "Stopped at
+      90 seconds · enter to run · esc to discard". Esc discards; nothing runs.
+- [ ] **1.10** Watch the shape change between states (typing → listening → thinking → answer).
+      **Expect:** an easy morph of about 380 ms, with no bounce, no black or white flash, and the
+      notch never jumping sideways. *`notch-page-recon` 386 of 386 on a stand-in; `notch-width-recon`
+      0 of 12 moves.*
+- [ ] **1.11** With the notch open and short, click the desktop just beside it. **Expect:** the click
+      reaches what is under it (the window is the shape's width, M39a). Then press the hotkey again.
+- [ ] **1.12** Ask "where do I change the font?" from a Notepad window you have moved to the **top**
+      of the screen, so the island must move down to keep clear (notepad-font F3). **Expect:** the
+      island floats lower as a rounded shape with **no shoulders**, and the marker is not covered.
+- [ ] **1.13** Switch Windows to dark mode, then light, and repeat 1.5. **Expect:** the notch stays
+      black both times; only the sheet changes (dark grey / light).
+- [ ] **1.14** Restart with no OpenAI key (rename it in `.env` for one run, then put it back).
+      **Expect:** the notch says "Add your OpenAI key to start" with an "Open settings" button,
+      which opens the Voice Agent window on Accounts with the OpenAI card open and lit.
+- [ ] **1.15** Turn Windows animations **off** and press the hotkey, then ask something. **Expect:**
+      the changes are quick (no long morph), and nothing is left half-drawn. Turn them back on.
+
+## 2. "Not set up" replies (M39b, deep links M39g)
+
+- [ ] **2.1** With Linear not set up, ask **"file a Linear bug about the login button"**.
+      **Expect:** Linear's logo in its own colours, the fixed sentence, and a white **Set up**
+      button. No "Open Settings (the gear in this bar)" in the sentence.
+- [ ] **2.2** Press **Set up**. **Expect:** the Voice Agent window opens on **Accounts**, the Linear
+      card **open, scrolled into view and lit** for about a second and a half. With the window
+      already open on another page, the same: it moves to Accounts. *`look-recon` drove the deep
+      link by message (Slack, open and lit); not from a real notch button.*
+- [ ] **2.3** Turn Pointing **off** and ask "where's the save button?". **Expect:** the pointer's
+      blue arrow in place of a logo, the sentence, and a white **Turn on** button that opens Voice
+      and privacy with the Pointing card lit.
+- [ ] **2.4** (Packaged build only, `npm run build:win`; skip in dev.) Ask to add a calendar event.
+      **Expect:** grey, Calendar's logo, no button.
+
+## 3. Dictation (M39c)
+
+- [ ] **3.1** In Notepad press **Ctrl+M**. **Expect:** a slim notch with a **green** keyboard icon,
+      "Dictating into Notepad", the bars moving with your voice, and an "Enter" hint. Console:
+      `[dictate] hotkey accepted`.
+- [ ] **3.2** Keep talking to 80 seconds. **Expect:** amber "10 seconds left".
+- [ ] **3.3** Press Enter. **Expect:** "Writing down what you said…", then "Typing into Notepad…",
+      then "Typed N words into Notepad" (the words NOT repeated in the notch), folding away after
+      about 4 s. Console: `[dictate] typed N words`, and never the words themselves.
+- [ ] **3.4** Ctrl+M, say nothing, Enter. **Expect:** grey "Didn't catch that. Nothing was typed."
+      Console: `[dictate] nothing heard`.
+- [ ] **3.5** Ctrl+M in Notepad, speak, then click into another window before pressing Enter.
+      **Expect:** red "Focus moved to another window, so nothing was typed." and a **Copy what you
+      said** chip; it stays about 12 s. Press the chip: it reads "Copied", and pasting gives your
+      words. Console: `[dictate] refused, focus moved before typing`, then `[dictate] copied what
+      was said to the clipboard (N characters)`.
+- [ ] **3.6** Ctrl+M into an app running **as administrator** (an elevated Notepad). **Expect:** red
+      "Couldn't type into that window." with the host's sentence, and the chip. Console: `[dictate]
+      refused, typing failed`.
+
+## 4. Background jobs in the compact notch (M39d)
+
+Start a job that runs in the background: ask for a summary, then press the hotkey again for
+something else while it works (or press Esc while it thinks).
+
+- [ ] **4.1** **Expect:** a compact notch at the top centre (no pill at the bottom right): the job's
+      app icon, a spinner and a verb. After about 4 s it folds to the icon and a dot. When the
+      island opens, the compact notch is hidden under it, and is back when the island goes.
+- [ ] **4.2** When the job finishes. **Expect:** blue "Answer ready", folding to the dot after 4 s;
+      the notch stays until you have seen it (M26: done stays until seen).
+- [ ] **4.3** Rest the mouse on it. **Expect:** the list opens on hover (no click needed), with
+      "Clear all" at the header's top-left and a bell at its right. Move away: it closes about a
+      second later. Console: `pill hover enter`, then `pill list OPENED: …`.
+- [ ] **4.4** On a finished row press **Open**. **Expect:** its answer shows in the island as an
+      answer, and the row leaves the list. Console: `pill action "open" on <id> -> opened`.
+- [ ] **4.5** Point at a row's button. **Expect:** it slides left and a × appears; × on a finished row
+      removes it.
+- [ ] **4.6** Make a send wait in the background (**"send 'checklist test' to #social"**, then Esc
+      before the confirm, so it waits in the notch). **Expect:** amber "Needs your OK". Open the list
+      and press that row's **×**. **Expect:** nothing reaches Slack; the notch says "Cancelled.
+      Nothing was sent." for a few seconds. Console: `pill action "cancel" on <id> -> cancelled`.
+- [ ] **4.7** With one waiting send AND some finished rows, press **Clear all**. **Expect:** only
+      the finished and failed rows go; the waiting send stays. Then × it (nothing is sent).
+- [ ] **4.8** Press the bell. **Expect:** the needs-you chime is muted (no sound on the next
+      waiting job); press again to unmute.
+- [ ] **4.9** Change the display scale to **125 %**, then **200 %** (or the highest offered), with
+      a job in the notch. **Expect:** the compact notch stays centred at the top, whole, at each.
+      Put the scale back.
+
+## 5. The confirm window (M39e)
+
+Each box starts with **"send 'checklist test' to #social"** (or your channel).
+
+- [ ] **5.1** **Expect:** a window centred on the screen, no title bar, no subtitle: Slack's logo,
+      the question (with "via your Slack webhook" and its note, if you use one), the exact text, and
+      two equal filled buttons, **Cancel** then **Send**. The notch stays on screen behind it saying
+      amber "Waiting for your OK". The window is in front of the notch.
+- [ ] **5.2** Press **Esc**. **Expect:** it closes; nothing sent; "Cancelled. Nothing was sent."
+- [ ] **5.3** Press **Enter** without touching anything. **Expect:** Cancel, exactly as 5.2.
+- [ ] **5.4** Press **Tab** twice. **Expect:** Cancel, then Send, each **lifting and glowing** in its
+      own colour, with **no ring**. Then Esc.
+- [ ] **5.5** Press **Alt+F4**. **Expect:** it closes as a Cancel; nothing sent.
+- [ ] **5.6** Ask while typing in Notepad (the hotkey, then the send). **Expect:** the confirm takes
+      the keyboard from Notepad: Esc closes it, and no Esc reaches Notepad. Afterwards, note where
+      the keyboard is (known limit: it can go to the notch, not back to Notepad).
+- [ ] **5.7** **Only if you want a real message in Slack:** press **Send** (mouse, or Tab to it and
+      Enter). **Expect:** the notch says "Sending…", then the result ("Sent to #social"). The text
+      in Slack is exactly what the window showed.
+- [ ] **5.8** From a waiting row in the jobs list (as 4.6), press **Review…**. **Expect:** the same
+      window, in front of the compact notch and the list. Cancel it.
+- [ ] **5.9** Ask a "where is" question and, while the marker is on screen, a send. **Expect:** the
+      marker goes when the confirm opens, and the confirm is in front. Cancel.
+- [ ] **5.10** Every other button in the app with Tab (the jobs list, the Voice Agent window).
+      **Expect:** the same lift and glow, no ring (focus style F).
+
+## 6. The pointer (M39f)
+
+- [ ] **6.1** From Notepad ask **"where do I change the font?"** with the voice on. **Expect:** a blue
+      cursor (white edge, upright) flies out of the notch on a curve, as the voice **starts the
+      sentence naming the control**; it traces a snug rounded box round the control like a pen,
+      a small ripple where it lands, then a light fill, a glow, and the name tag on the cursor's
+      tail at the box's bottom-right corner. Console: `[main] pointer released: the voice started
+      the sentence naming it`.
+- [ ] **6.2** The answer in the notch has a **blue dot** while the marker is up, gone with it.
+- [ ] **6.3** Same with the voice turned off (no voice files, or speech off). **Expect:** it flies as
+      soon as the answer shows. Console: `[main] pointer released: the answer showed, with no
+      voice`.
+- [ ] **6.4** If the voice never says the control's name (a different phrasing). **Expect:** it still
+      flies within a few seconds. Console: `[main] pointer released: the fallback, nothing released
+      it in time` or `…: the voice ended before naming it`.
+- [ ] **6.5** Ask **"where is the volume?"** (a tray icon). **Expect:** the box is centred on the
+      icon with an equal gap on every side, the cursor upright with its tip on the box's **right
+      edge**, the tag **above**. **Take a photo and zoom it**: the box must sit on the volume icon,
+      not one icon off (taskbar lesson R.1).
+- [ ] **6.6** Ask about a taskbar button (**"where's Notepad on my taskbar?"**). **Expect:** as 6.5.
+- [ ] **6.7** Ask about something the app cannot find (**"where is the warp drive?"**). **Expect:**
+      words only in the notch, grey question line with a pointer icon, nothing drawn.
+- [ ] **6.8** With Windows animations **off**, 6.1 again. **Expect:** the box, fill and tag drawn at
+      once, no flight.
+
+## 7. The Voice Agent window (M39g)
+
+- [ ] **7.1** Press the gear. **Expect:** a window titled "Voice Agent", with the faint **Mica** tint
+      of your wallpaper behind it while it is active, in light mode and again in dark mode. The
+      sidebar shows History, Accounts, Voice and privacy, Your data, Status; it opens on History.
+      *`look-recon` 137 of 137 drew every page, but its pictures cannot show Mica. `npx electron
+      scripts/look-recon.cjs <build> <pngs> --mica` saves a desktop picture of it (the window takes
+      focus about two seconds per theme).*
+- [ ] **7.2** The minimise, maximise and close buttons at the top right, in Windows' own style, with
+      symbols readable in light and dark; drag the window by its top strip.
+- [ ] **7.3** **History:** your real entries, newest first, a heading per day, "said" or "typed",
+      and red "didn't work" on a failed one. A long answer shows three lines with the third fading,
+      and a click opens it; a **short answer is not faded**. The link in an answer opens in the
+      browser. *`history-recon` 19 of 19 on fixtures.*
+- [ ] **7.4** Press the copy icon on an answer. **Expect:** a green check for a moment; pasting gives
+      that answer. Console: `[settings] copied a history answer`.
+- [ ] **7.5** Press **Ask again** on an entry. **Expect:** the notch opens with that instruction in
+      the box, caret at its end, in the typing look, and **nothing runs** until you press Enter.
+      No microphone. Console: `[settings] ask again: the island opened with an earlier instruction`.
+- [ ] **7.6** Delete an entry. **Expect:** it is gone at once, and "Deleted. Undo" shows. Press
+      **Undo** within 5 s: it is back. Console: `[settings] history entry delete undone`.
+- [ ] **7.7** Delete an entry and wait more than 5 s. Close and reopen the window. **Expect:** still
+      gone. Console, about 5 s after the delete: `[settings] deleted a history entry (N log rows)`.
+- [ ] **7.8** Delete an entry and **close the window within 5 s**. **Expect:** the console line
+      `[settings] deleted a history entry …` appears **when the window closes**, and the entry is
+      gone when you reopen it. *No test can fail for this one (M39h's mutation pass): the close
+      hook lives in `SettingsWindow.ts` and `main.ts`. This box is its only check.*
+- [ ] **7.9** With a job still in the compact notch (as 4.2, not yet seen), delete its entry in
+      History. **Expect:** "That one is still running or still in the notch, so it can't be deleted
+      yet." and the entry stays.
+- [ ] **7.10** **Search:** type a word from one answer. **Expect:** the list narrows after a short
+      pause. Type **"didn't work"**: only failed entries. Esc clears it; **Ctrl+F** from anywhere on
+      the page puts the cursor in the search. Search for nonsense: "Nothing matches “…”."
+- [ ] **7.11** Scroll to the bottom of History. **Expect:** "Show older" when there are more than 20,
+      adding the older ones below.
+- [ ] **7.12** **Accounts:** open a card, change a field, press its **Save**. **Expect:** that card
+      saves on its own; a change that needs a restart shows one banner at the top, "Saved. Restart to
+      apply." with "Restart now" on one line, even with the window at its narrowest.
+- [ ] **7.13** Slack's **Bot token / Webhook** switch shows that way's fields. Switch, change
+      nothing, switch back: nothing is lost. Press **Test** on a card: its sentence shows.
+- [ ] **7.14** **Status:** each row with a coloured dot; "Set up →" on the ones not set takes you to
+      their card. The hotkeys listed are the ones that work on your PC (press them to check).
+- [ ] **7.15** **(Destructive; last, and only if you want to.)** Your data → **Clear history…**.
+      **Expect:** the app's own confirm window, normal colours, its text saying that anything
+      "still running or still listed in the notch" is kept. Confirm: History empties except those. Console: `[settings] cleared history: …`.
+- [ ] **7.16** Your data → **Delete all my data…** **Expect:** the app's own confirm window with a
+      **red** approve button and Cancel first; Enter or Esc cancels. **Press Cancel only.**
+
+## 8. Carried over — still not watched
+
+- [ ] **8.1** The notch's shoulders at **100 %** and **125 %** display scale: no seam, no gap at the
+      top edge (M39a measured 150 % only).
+- [ ] **8.2** A link in an earlier answer opens in the browser (M38 checklist 3.2's skipped link
+      half; History now carries it, 7.3).
+- [ ] **8.3** Recons that send real clicks or move the mouse, re-pointed but **not run**, for your
+      say: `scripts/pill-render-recon.cjs` (a real click on a waiting row's ×),
+      `scripts/ask-recon/` `pill-collapse`, `pill-outside-click`, `confirm-waiting-line`,
+      `focus-after-dialog`. `confirm-zorder-recon.cjs` and `pill-click-recon.cjs` still drive the
+      native message box the app no longer uses.
+
+---
+
+## Known gaps, so nobody mistakes them for failures while testing
+
+- **7.8 has no test that could fail.** Closing the Voice Agent window commits waiting deletes
+  through `SettingsWindow.ts` and `main.ts`, which import electron. The mutation pass removed the
+  call with the whole suite green. `HistoryDeletes.commitAll` itself is tested.
+- **Ask again** records the Voice Agent window as the pointing target, so a "where is…" asked again
+  from History looks at that window (spec.md §9 M39g).
+- **A delete that fails to commit** (another program holding the file) just reappears in History;
+  only the console says why.
+- **After a confirm closes**, Windows gives the keyboard to its owner, the notch, if it is on
+  screen, not always back to the app you were in (spec.md §9 M39e).
+- **A tall island has no clear place** and can still be drawn over the marker (notepad-font F4, left
+  as a known limit on Sejal's say, 2026-12-07).
+- **Mica shows only while the window is active** (Windows' rule); inactive it is a flat colour.
+- **"A finished job peeks for 4 s, then folds away"** was built as: the label folds to the dot after
+  4 s, and the notch stays until the job is seen (M26). A Claude call, for Sejal to overrule
+  (spec.md §9 M39d).
+
+---
+
+**Findings**
+
+<!-- Filled in only from what the person who ran it reports. One entry per finding: what was
+seen, the cause if known, whether it is fixed, and whether the fix was re-watched live. -->

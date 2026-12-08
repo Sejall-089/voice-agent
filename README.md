@@ -1370,9 +1370,9 @@ between a bot token and a webhook. **Voice and privacy** holds the voice files, 
 and what it can see. **Your data** holds the data folder, the export, Clear history and Delete all
 (now in the app's own confirm window, the last one red). **Status** shows each feature with a
 "Set up →" to its card, and the hotkeys Windows actually gave the app. A "Set up" button in the
-notch opens the right page with its card open and lit. 5018 tests green across 210 files run (143
-skipped). M39h, the close-out and its live checklist, is next. Nothing in M39 has been watched by
-a person yet.
+notch opens the right page with its card open and lit. 5019 tests green across 210 files run (143
+skipped). M39h, the close-out, has written its live checklist (`docs/M39-live-checklist.md`);
+nothing in M39 has been watched by a person yet.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

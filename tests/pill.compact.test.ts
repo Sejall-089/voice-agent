@@ -285,6 +285,21 @@ describe("PillController: Open", () => {
     expect(w.last()).toMatchObject({ mode: "hidden", items: [] });
   });
 
+  it("an Open that arrives after the list has folded still marks the job seen itself", () => {
+    // M39h's mutation pass: Open's own markSeen could be removed with every test green, because
+    // each one opened the list first, and an open list marks its rows seen. A click that lands
+    // as the list folds (HOVER_CLOSE_MS) reaches the controller with the list closed: the row is
+    // still in the view, so it is offered, and nothing else marks it.
+    const w = world();
+    const id = w.ended("done", "Three emails need you.");
+    expect(w.last()?.expanded).toBe(false);
+    expect(w.last()?.items.find((item) => item.id === id)?.actions).toEqual(["open", "dismiss"]);
+    expect(w.manager.get(id)?.seenAt).toBeNull();
+    w.controller.onAction(id, "open");
+    expect(w.opened).toEqual([{ text: "Three emails need you.", look: { kind: "answer" } }]);
+    expect(w.manager.get(id)?.seenAt).not.toBeNull();
+  });
+
   it("a failed job opens in red", () => {
     const w = world();
     const id = w.ended("failed", "Slack said no.");

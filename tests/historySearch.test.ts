@@ -240,6 +240,11 @@ describe("deleteHistoryEntry — one entry, by Clear history's own rule", () => 
     // The precondition: the cases include both outcomes, so the comparison could fail.
     expect(keptByClear.size).toBeGreaterThan(0);
     expect(keptByClear.size).toBeLessThan(cases.length);
+    // And agreement alone cannot fail if the shared rule itself breaks (M39h's mutation pass: the
+    // notch's `isShown` dropped from keptFromDeletion, and both sides agreed). So: a job the notch
+    // still shows is kept by delete-one, whatever Clear history does.
+    expect(keptByClear.has("done, never seen, in the notch")).toBe(true);
+    expect(one.prepare<[string], { id: string }>(`SELECT id FROM jobs WHERE id = ?`).get("done, never seen, in the notch")).toBeDefined();
   });
 
   it("an id that is not a listed entry (unknown, or another kind of job) is 'missing', and nothing is deleted", () => {

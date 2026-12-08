@@ -9552,6 +9552,45 @@ Post-v0:
       and Undo against her real history, and closing the window inside the 5 s; Ask again
       opening the notch filled in; a copy reaching the clipboard; the red Delete all confirm by
       mouse and keys; the restart banner after a real save.
+  - [ ] **M39h — close-out** (`/milestone-closeout M39`). **Phase A done 2026-12-08; the live pass
+    is owed.** Every slice of the build order is built (M39a to M39g above), the Part A items no
+    slice names included (reduced motion: every window). Tests: **5019 passed, 143 skipped, 210
+    files (+1 skipped)**; typecheck clean. Eval skipped (not run against the real model).
+    - **Milestone-wide mutation pass** on the plan's list of M39 rules, each applied with an
+      exact-match edit (a count check refuses a miss), the focused files run, then reverted with
+      `git checkout --` from the M39g commit; `git diff` showed only the two test files below
+      afterwards, and the full suite was green:
+      | Rule broken | Caught by |
+      |---|---|
+      | the person closing the confirm approves | `confirmWindow` (2) |
+      | a crashed confirm page is a No, not an error | `confirmWindow` (2) |
+      | any nonce accepted | `confirmWindow` (3) |
+      | Enter with nothing focused approves | `confirm/render.test` (2) |
+      | the confirm's text trimmed (characters dropped) | `notchConfirm` (2) |
+      | Clear all includes a waiting job | `pill.compact` |
+      | Open does not mark the job seen | **survived**, then `pill.compact` (new test) |
+      | × on a waiting row dismisses instead of cancelling | `pill.test` (2), `pill.dismiss` (3), `pill.cancelled` (2), `pill.compact`, `jobs.run` (2) |
+      | the naming sentence does not release the pointer | `pointingCue`, `markerLifecycle` |
+      | no fallback after the answer shows | `pointingCue`, `markerLifecycle` |
+      | every word given the same time | `wordTiming` |
+      | an error shown in the can't-do look | `notchLook`, `planner.notchLooks` (2) |
+      | the shared delete rule ignores the notch's `isShown` | `clearHistory` (5); delete-one's own test agreed with it, so a pin was added (below) |
+      | the Voice Agent window not committing waiting deletes on close | **survived the whole suite**: a known gap (below) |
+      | the Settings sender check off | `settingsHandlers` (every channel's "from another window") |
+
+      - **Open's survivor:** every Open test opened the list first, and an open list marks its
+        rows seen, so Open's own `markSeen` was never needed. An Open can land after the list
+        folds (the row is still in the view, so it is offered). New test: Open with the list
+        closed, `seenAt` null before and set after; seen red under the mutation.
+      - **Delete-one's agreement test** compared it with Clear history, which still agree when
+        the shared rule itself breaks. It now also asserts the "in the notch" case is kept; seen
+        red under the mutation.
+      - **Known gap, not fixed here:** `SettingsWindow.ts`'s `closed` handler and `main.ts`'s
+        `onClosed: () => historyDeletesRef?.commitAll()` import electron, so no test can fail if
+        closing the window stops committing. `HistoryDeletes.commitAll` itself is tested. The live
+        checklist's 7.8 is its only check; extracting it is a fix for Sejal to decide on.
+    - **Live checklist:** `docs/M39-live-checklist.md`, 74 boxes, written before the live pass,
+      each naming its console line where one proves the path ran. Nothing ticked.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
