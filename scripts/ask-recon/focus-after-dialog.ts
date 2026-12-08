@@ -4,11 +4,21 @@
 //   npm run build
 //   node scripts/ask-recon/run.mjs focus-after-dialog [png dir]
 //
-// !! IT SHOWS THE COMMAND BAR AND THE STATUS PILL, MOVES THE REAL MOUSE POINTER AND CLICKS,
-// !! AND PRESSES KEYS: Left, Enter and Escape — sent ONLY while this script's own dialog is the
-// !! foreground window — and the letter "x", sent only while this script's own bar is. It also
-// !! opens and closes one small window of its own titled "focus-recon other app". About 40 s.
-// !! Do not use the mouse or keyboard while it runs. No API calls; nothing is sent anywhere.
+// !! IT SHOWS THE ISLAND AND THE JOBS NOTCH, MOVES THE REAL MOUSE POINTER AND CLICKS, AND
+// !! PRESSES KEYS: Tab, Enter and Escape — sent ONLY while this script's own confirm window
+// !! (M39e, titled "Confirm") is the foreground window — and the letter "x", sent only while this
+// !! script's own island is. It also opens and closes one small window of its own titled
+// !! "focus-recon other app". About 40 s. Do not use the mouse or keyboard while it runs. No API
+// !! calls; nothing is sent anywhere.
+//
+// M39 (updated at M39h, not yet run). The question is the app's own confirm window, wired here as
+// main.ts wires it (owned by the island; `confirm:ready` and `confirm:answer` routed to it):
+// approving is Tab (Cancel), Tab (the action), Enter; Esc cancels. The jobs notch sits at the top
+// centre UNDER the island (M39a change 4), so the island here is placed at the BOTTOM centre
+// (`islandBounds(..., "bottom")`, notepad-font F3): the one layout the app really has in which the
+// island is open and the jobs notch can still be clicked. Since M39e Windows itself activates the
+// confirm's owner, the island, when the confirm closes and the island is on screen (a known limit,
+// WindowsShell.afterConfirm): cases A and B measure the end state, whichever of the two did it.
 //
 // WHY THIS EXISTS. Live finding after M23: typing an instruction, clicking the pill's
 // "Review…", answering the dialog — and the next keystroke went nowhere. Measured with this
@@ -33,7 +43,9 @@ import { join, resolve } from "node:path";
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
 import { JOBS_NOTCH_START } from "../../src/core/jobs/pill.ts";
+import { islandBounds } from "../../src/core/island.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
+import { ConfirmWindow } from "../../src/main/confirm/ConfirmWindow.ts";
 import { PillController } from "../../src/main/pill/PillController.ts";
 import { PillWindow } from "../../src/main/pill/PillWindow.ts";
 import { WindowsShell } from "../../src/main/shell/WindowsShell.ts";
@@ -82,10 +94,11 @@ if ($Op -eq "click") {
   [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150
 }
 if ($Op -eq "move") { [void][W]::SetCursorPos($X, $Y) }
-# Keys go ONLY to a window of this process that is already in front, and of the expected kind.
+# Keys go ONLY to a window of this process that is already in front, and of the expected kind:
+# this script's own confirm window. Approve is Tab (Cancel), Tab (the action), Enter (M39e).
 if ($Op -eq "dialog-approve" -or $Op -eq "dialog-escape") {
-  $f = Fg; if (-not $f.StartsWith("ours|#32770|")) { "refused: foreground is $f"; exit }
-  if ($Op -eq "dialog-approve") { Key 0x25; Key 0x0D } else { Key 0x1B }
+  $f = Fg; if ($f -ne "ours|Chrome_WidgetWin_1|Confirm") { "refused: foreground is $f"; exit }
+  if ($Op -eq "dialog-approve") { Key 0x09; Key 0x09; Key 0x0D } else { Key 0x1B }
   "sent"
 }
 if ($Op -eq "type-x") {
@@ -105,9 +118,9 @@ const ps = (op: string, x = 0, y = 0): string =>
 void app.whenReady().then(async () => {
   const { workArea } = screen.getPrimaryDisplay();
   // The real command bar, with main.ts's options, page and preload.
+  // The island at the bottom centre (see the header): clear of the jobs notch at the top.
   const bar = new BrowserWindow({
-    width: 640, height: Math.floor(workArea.height * 0.7), /* M38: the island at its tallest */
-    x: Math.round(workArea.x + (workArea.width - 640) / 2), y: Math.round(workArea.y + 8) /* M38: the island, at the top centre */,
+    ...islandBounds(workArea, { width: 640, height: Math.floor(workArea.height * 0.4) }, "bottom"),
     show: false, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true,
     webPreferences: { preload: join(buildDir, "preload/preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
@@ -122,7 +135,17 @@ void app.whenReady().then(async () => {
     load: (win) => win.loadFile(join(buildDir, "renderer/pill.html")),
     workArea: () => screen.getPrimaryDisplay().workArea,
   });
-  shell.attachDetachedDialogOwner(() => pill.window());
+  // The app's own confirm window (M39e), as main.ts makes it: owned by the island.
+  const confirmWindow = new ConfirmWindow<BrowserWindow, BrowserWindow>({
+    owner: () => bar,
+    create: (options) => new BrowserWindow({ ...options, webPreferences: { preload: join(buildDir, "preload/confirm.js"), contextIsolation: true, nodeIntegration: false, sandbox: true } }),
+    load: (win) => win.loadFile(join(buildDir, "renderer/confirm.html")),
+    workArea: () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    log: (line) => log(`confirm: ${line}`),
+  });
+  shell.attachConfirmPresenter(confirmWindow);
+  ipcMain.on("confirm:ready", (e, nonce: unknown, height: unknown) => confirmWindow.ready(e.sender, nonce, height));
+  ipcMain.on("confirm:answer", (e, nonce: unknown, approved: unknown) => confirmWindow.answer(e.sender, nonce, approved));
   const controller = new PillController({ manager, settings: new InMemorySettings(), surface: pill, playChime: () => undefined, isBusy: () => false });
   const fromPill = (e: Electron.IpcMainEvent): boolean => e.sender === pill.window()?.webContents;
   const actions: string[] = [];
@@ -205,7 +228,7 @@ void app.whenReady().then(async () => {
     const before = await barState();
     check("the bar is in front and the box has the text", ps("fg").startsWith("ours|Chrome_WidgetWin_1|Voice-Action Agent") && before.active === "textarea", JSON.stringify(before));
     check("the click on Review… reached the pill as 'review'", await review(), actions.join(","));
-    check("the dialog is in front", ps("fg").startsWith("ours|#32770|"), ps("fg"));
+    check("the confirm window is in front", ps("fg") === "ours|Chrome_WidgetWin_1|Confirm", ps("fg"));
     log(`   answering: ${ps(answer)}`);
     log(`   dialog: ${await answered}`);
     await sleep(900);
@@ -216,7 +239,7 @@ void app.whenReady().then(async () => {
     check("the box is the focused element", after.hasFocus && after.active === "textarea", JSON.stringify(after));
     check("the text is unchanged", after.value === "remind me to call", JSON.stringify(after.value));
     check("the caret is at the end, nothing selected", after.caret[0] === 17 && after.caret[1] === 17, JSON.stringify(after.caret));
-    check("the pill never reports focus", pill.window()?.isFocused() !== true);
+    check("the jobs notch never reports focus", pill.window()?.isFocused() !== true);
     log(`   real keypress: ${ps("type-x")}`);
     await sleep(500);
     const typed = await barState();

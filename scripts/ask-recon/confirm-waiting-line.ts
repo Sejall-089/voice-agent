@@ -1,12 +1,19 @@
-// "There's a confirmation waiting" — is it still in the bar after the dialog has gone?
+// "There's a confirmation waiting" — is it still in the island after the question has gone?
 //
 //   npm run build
 //   node scripts/ask-recon/run.mjs confirm-waiting-line [png dir]
 //
-// !! IT SHOWS THE COMMAND BAR AND THE STATUS PILL, MOVES THE REAL MOUSE POINTER AND CLICKS, AND
+// !! IT SHOWS THE ISLAND AND THE JOBS NOTCH, MOVES THE REAL MOUSE POINTER AND CLICKS, AND
 // !! PRESSES KEYS: Ctrl+Alt+Shift+F9 (a combo registered only by this script), and Enter —
-// !! sent ONLY while this script's own dialog is the foreground window. About 25 s. Do not use
-// !! the mouse or keyboard while it runs. No API calls; nothing is sent anywhere.
+// !! sent ONLY while this script's own confirm window (M39e, titled "Confirm") is the foreground
+// !! window; with nothing focused there, Enter is Cancel. About 25 s. Do not use the mouse or
+// !! keyboard while it runs. No API calls; nothing is sent anywhere.
+//
+// M39 (updated at M39h, not yet run). The question is the app's own confirm window, wired here as
+// main.ts wires it (owned by the island; `confirm:ready` and `confirm:answer` routed to it). The
+// jobs notch sits at the top centre UNDER the island (M39a change 4), so the island here is placed
+// at the BOTTOM centre (`islandBounds(..., "bottom")`, notepad-font F3): the one layout the app
+// really has in which the island is open and the jobs notch can still be clicked.
 //
 // WHY THIS EXISTS (live finding after M23). The user's exact sequence: give an instruction;
 // press the hotkey (it detached the job and opened the bar); type into the bar; click the
@@ -25,7 +32,9 @@ import { join, resolve } from "node:path";
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
 import { JOBS_NOTCH_START } from "../../src/core/jobs/pill.ts";
+import { islandBounds } from "../../src/core/island.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
+import { ConfirmWindow } from "../../src/main/confirm/ConfirmWindow.ts";
 import { CONFIRM_WAITING, createOnInstructionHotkey } from "../../src/main/instructionHotkey.ts";
 import { PillController } from "../../src/main/pill/PillController.ts";
 import { PillWindow } from "../../src/main/pill/PillWindow.ts";
@@ -57,16 +66,17 @@ public class W {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
 }
 "@
-function Fg { $h = [W]::GetForegroundWindow(); $p = 0; [void][W]::GetWindowThreadProcessId($h, [ref]$p); $c = New-Object System.Text.StringBuilder 64; [void][W]::GetClassName($h, $c, 64); $who = if ($p -eq $ProcId) { "ours" } else { "other" }; return "$who|$($c.ToString())" }
+function Fg { $h = [W]::GetForegroundWindow(); $p = 0; [void][W]::GetWindowThreadProcessId($h, [ref]$p); $c = New-Object System.Text.StringBuilder 64; [void][W]::GetClassName($h, $c, 64); $t = New-Object System.Text.StringBuilder 128; [void][W]::GetWindowText($h, $t, 128); $who = if ($p -eq $ProcId) { "ours" } else { "other" }; return "$who|$($c.ToString())|$($t.ToString())" }
 function Key([byte]$vk) { [W]::keybd_event($vk, 0, 0, [UIntPtr]::Zero); [W]::keybd_event($vk, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 120 }
 if ($Op -eq "fg") { Fg }
 if ($Op -eq "click") { [void][W]::SetCursorPos($X, $Y); Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
 if ($Op -eq "move") { [void][W]::SetCursorPos($X, $Y) }
 if ($Op -eq "hotkey") { foreach ($v in 0x11,0x12,0x10,0x78) { [W]::keybd_event([byte]$v,0,0,[UIntPtr]::Zero) }; Start-Sleep -Milliseconds 60; foreach ($v in 0x78,0x10,0x12,0x11) { [W]::keybd_event([byte]$v,0,2,[UIntPtr]::Zero) }; "sent" }
-# The dialog's default button is Cancel: Enter, ONLY while this script's own dialog is in front.
-if ($Op -eq "dialog-cancel") { $f = Fg; if (-not $f.StartsWith("ours|#32770")) { "refused: foreground is $f"; exit }; Key 0x0D; "sent" }
+# Enter with nothing focused is Cancel (M39e), sent ONLY while this script's own confirm window is in front.
+if ($Op -eq "dialog-cancel") { $f = Fg; if ($f -ne "ours|Chrome_WidgetWin_1|Confirm") { "refused: foreground is $f"; exit }; Key 0x0D; "sent" }
 `;
 const scratch = mkdtempSync(join(tmpdir(), "va-confirmline-"));
 writeFileSync(join(scratch, "w.ps1"), PS);
@@ -75,9 +85,9 @@ const ps = (op: string, x = 0, y = 0): string =>
 
 void app.whenReady().then(async () => {
   const { workArea } = screen.getPrimaryDisplay();
+  // The island at the bottom centre (see the header): clear of the jobs notch at the top.
   const bar = new BrowserWindow({
-    width: 640, height: Math.floor(workArea.height * 0.7), /* M38: the island at its tallest */
-    x: Math.round(workArea.x + (workArea.width - 640) / 2), y: Math.round(workArea.y + 8) /* M38: the island, at the top centre */,
+    ...islandBounds(workArea, { width: 640, height: Math.floor(workArea.height * 0.4) }, "bottom"),
     show: false, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true,
     webPreferences: { preload: join(buildDir, "preload/preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
@@ -92,7 +102,17 @@ void app.whenReady().then(async () => {
     load: (win) => win.loadFile(join(buildDir, "renderer/pill.html")),
     workArea: () => screen.getPrimaryDisplay().workArea,
   });
-  shell.attachDetachedDialogOwner(() => pill.window());
+  // The app's own confirm window (M39e), as main.ts makes it: owned by the island.
+  const confirmWindow = new ConfirmWindow<BrowserWindow, BrowserWindow>({
+    owner: () => bar,
+    create: (options) => new BrowserWindow({ ...options, webPreferences: { preload: join(buildDir, "preload/confirm.js"), contextIsolation: true, nodeIntegration: false, sandbox: true } }),
+    load: (win) => win.loadFile(join(buildDir, "renderer/confirm.html")),
+    workArea: () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+    log: (line) => log(`confirm: ${line}`),
+  });
+  shell.attachConfirmPresenter(confirmWindow);
+  ipcMain.on("confirm:ready", (e, nonce: unknown, height: unknown) => confirmWindow.ready(e.sender, nonce, height));
+  ipcMain.on("confirm:answer", (e, nonce: unknown, approved: unknown) => confirmWindow.answer(e.sender, nonce, approved));
   const controller = new PillController({ manager, settings: new InMemorySettings(), surface: pill, playChime: () => undefined, isBusy: () => false });
   const fromPill = (e: Electron.IpcMainEvent): boolean => e.sender === pill.window()?.webContents;
   const actions: string[] = [];
@@ -114,7 +134,7 @@ void app.whenReady().then(async () => {
 
   const barState = async (): Promise<{ value: string; status: string | null; thinking: boolean }> =>
     JSON.parse(String(await bar.webContents.executeJavaScript(`JSON.stringify({ value: document.querySelector('.command-input').value,
-      status: document.querySelector('.command-status')?.textContent ?? null, thinking: !!document.querySelector('.voice-indicator.thinking') })`))) as { value: string; status: string | null; thinking: boolean };
+      status: document.querySelector('.command-status')?.textContent ?? null, thinking: !!document.querySelector('.input-row.kind-thinking') })`))) as { value: string; status: string | null; thinking: boolean };
   const centre = async (selector: string): Promise<{ x: number; y: number }> => {
     for (let tries = 0; tries < 25; tries += 1) {
       const w = pill.window();
@@ -136,7 +156,7 @@ void app.whenReady().then(async () => {
   await sleep(1200);
   check("the job was detached", manager.get(id)?.attached === false && manager.get(id)?.background === true);
   check("the bar is open", bar.isVisible());
-  // ...and the job reaches its confirm, which waits for the pill.
+  // ...and the job reaches its confirm, which waits for the jobs notch.
   await gate.enterStep({ tool: "linear__create_issue", index: 1, total: 2, foregroundOnly: false });
   const answered = gate.beforeConfirm().then(async (permit) => {
     if (permit.answer !== "go") return "not resumed";
@@ -147,10 +167,10 @@ void app.whenReady().then(async () => {
   // 3. Type into the open bar.
   await bar.webContents.insertText("hello to all channels");
   await sleep(600);
-  // 4. Review… in the pill: the detached dialog.
+  // 4. Review… in the jobs notch: the detached question, in the app's own confirm window.
   const s = await centre(".notch"); ps("click", s.x, s.y); await sleep(1500);
   const r = await centre(".action-review"); ps("click", r.x, r.y); await sleep(1500);
-  check("Review… reached the pill and the dialog is in front", actions.includes("review") && ps("fg").startsWith("ours|#32770"), `${actions.join(",")} / ${ps("fg")}`);
+  check("Review… reached the jobs notch and the confirm window is in front", actions.includes("review") && ps("fg") === "ours|Chrome_WidgetWin_1|Confirm", `${actions.join(",")} / ${ps("fg")}`);
   // 5. The hotkey again, with the dialog up: blocked, and the bar says so.
   log(`hotkey (blocked): ${ps("hotkey")}`);
   await sleep(1000);

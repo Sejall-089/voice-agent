@@ -9600,11 +9600,28 @@ Post-v0:
         listener left on after the close, caught by 1. What is still untested is the one line in
         `main.ts` that passes `historyDeletesRef?.commitAll()` and the `will-quit` commit; 7.8
         stays the live check of the whole path.
-      - **Found on the way, not fixed:** three `scripts/ask-recon` scripts no longer type-check
-        and would not run: `confirm-waiting-line.ts` and `focus-after-dialog.ts` still call
-        `attachDetachedDialogOwner` (gone in M39e), and `settings-window.ts` lacks the deps added
-        since M38 (History, deletes, hotkeys, navigation; Clear history's). Typecheck does not
-        cover `scripts/`. They need updating before anyone runs them (checklist 8.3).
+      - **Found on the way, then fixed (Sejal: "Yes, update them"):** three `scripts/ask-recon`
+        scripts no longer type-check and would not run. Typecheck does not cover `scripts/`; they
+        were checked with a temporary root tsconfig that adds `scripts/ask-recon/*.ts`, and all
+        eight now pass it. The fixes:
+        - `confirm-waiting-line.ts` and `focus-after-dialog.ts` called `attachDetachedDialogOwner`
+          (gone in M39e). They now make the app's own `ConfirmWindow` as main.ts does: owned by
+          the island, with `confirm:ready` and `confirm:answer` routed to it.
+          - Their key guards accept only this process's window titled "Confirm" (it was
+            `#32770`, the native box).
+          - Approving is Tab, Tab, Enter; Esc cancels, and so does Enter with nothing focused.
+          - The thinking check reads `.input-row.kind-thinking`.
+          - Their island sits at the BOTTOM centre (`islandBounds(…, "bottom")`), because at the
+            top it covers the jobs notch (M39a change 4). The bottom is the one layout the app has
+            in which the island is open and the jobs notch can still be clicked.
+          - Neither has been run: they move the mouse and press keys.
+        - `settings-window.ts` lacked the deps added since M38 (History, deletes, hotkeys,
+          navigation; Clear history's), now stubs that fail the run if pressed. It drove the M35
+          page (one Save, `h-data` sections); it now drives the Voice Agent window's sidebar pages
+          and per-card Saves.
+          - It honours `BUILD_DIR`, and `SKIP_CHROME=1` skips phase 3, the visible Chrome.
+          - Run on 2026-12-08 against a scratchpad build, with `SKIP_CHROME=1` and no
+            `VOICE_PACK_DIR`: **32 of 32 passed** (S3–S6, H-B2b-1, B5). B3 and B7 were not run.
     - **Live checklist:** `docs/M39-live-checklist.md`, 74 boxes, written before the live pass,
       each naming its console line where one proves the path ran. Nothing ticked.
 

@@ -44,6 +44,14 @@
 //       Needs VOICE_PACK_DIR = a folder holding the five files (scripts/voice-gate-recon.ts' input);
 //       without it phase 5 is SKIPPED, and says so.
 // Exits 0 when every check passes, 1 otherwise.
+//
+// M39 (updated at M39h, not yet run). The settings page is the Voice Agent window since M39g: a
+// sidebar of pages (it opens on History) and cards that fold and save themselves. Every check
+// above is unchanged; what changed is how the page is driven — the sidebar is clicked to reach a
+// page, a card is opened by its head, and each card's own Save is pressed (`showCard`, `clickIn`).
+// A successful save shows the window's restart banner (there is no "Saved." line any more), and a
+// refused one the card's own alert. The window's History, deletes, hotkeys and navigation deps are
+// stubs that fail the run if a History button is ever pressed.
 import { app } from "electron";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,13 +76,14 @@ import { homedir } from "node:os";
 import { content } from "../../src/core/logRedact.ts";
 import { createFileLog } from "../../src/main/log/fileLog.ts";
 import { WIPE_MARKER, markWipe, runPendingWipe, wipeSentence } from "../../src/main/data/wipe.ts";
-import type { DataDeps } from "../../src/main/settings/settingsHandlers.ts";
+import type { DataDeps, HistoryDeps, SettingsDeps } from "../../src/main/settings/settingsHandlers.ts";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { VOICE_PACK } from "../../src/core/speech/voicePack.ts";
 import { VoiceDownloader, readSpeechDefaults } from "../../src/main/speech/VoiceDownloader.ts";
 
 const REPO = process.argv[process.argv.length - 1] as string;
-const OUT = join(REPO, "out");
+// A build somewhere other than out/ (`electron-vite build --outDir <dir>`), as the other scripts.
+const OUT = process.env["BUILD_DIR"] ?? join(REPO, "out");
 // A previous run's folder: Chromium holds a file in it until the process exits, so each run
 // clears the ones before it rather than its own.
 for (const name of readdirSync(tmpdir())) {
@@ -153,8 +162,26 @@ const NO_DATA: DataDeps = {
   stopAgentChrome: refuse,
   clearWebData: refuse,
   markWipe: refuse,
+  confirmClearHistory: refuse,
+  clearHistory: refuse,
+  clearLog: refuse,
   quit: refuse,
   now: () => new Date(),
+};
+
+// M39g. The Voice Agent window opens on History, which asks for its first page: an empty one. No
+// phase presses a History button (delete, copy, ask again); if one is pressed, that is a failure.
+const NO_HISTORY: HistoryDeps = {
+  page: () => [],
+  check: refuse,
+  entry: () => null,
+  copy: refuse,
+  askAgain: refuse,
+};
+const NO_DELETES: SettingsDeps["deletes"] = {
+  schedule: refuse,
+  undo: () => false,
+  hidden: () => new Set<string>(),
 };
 
 // Phases 1-4 never press a voice button; if one is pressed there, that is a failure.
@@ -192,6 +219,10 @@ function wire(
       log: (line) => console.log(`        ${line}`),
       data,
       voice,
+      history: NO_HISTORY,
+      deletes: NO_DELETES,
+      hotkeys: () => [],
+      navigation: { take: () => null },
     },
     (event) => window.isSender(event),
   );
@@ -220,6 +251,30 @@ const typeInto = (key: string, value: string): string => `(() => {
 })()`;
 const clickButton = (label: string): string =>
   `(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); b.click(); return Boolean(b); })()`;
+// M39g. The Voice Agent window: a card is `[data-card=<id>]`; a card with a head folds.
+const card = (id: string, selector = ""): string => `document.querySelector(${JSON.stringify(`[data-card="${id}"] ${selector}`.trim())})`;
+const clickIn = (id: string, label: string): string =>
+  `(() => { const b = [...document.querySelectorAll(${JSON.stringify(`[data-card="${id}"] button`)})].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); if (b) b.click(); return Boolean(b); })()`;
+// Reach a page by its sidebar button and, when asked, open one of its cards.
+async function showCard(win: Electron.BrowserWindow, page: string, id?: string): Promise<boolean> {
+  const went = await js<boolean>(
+    win,
+    `(() => { const b = [...document.querySelectorAll(".sidebar button")].find((x) => x.textContent.trim() === ${JSON.stringify(page)}); if (b) b.click(); return Boolean(b); })()`,
+  );
+  if (!went || id === undefined) return went;
+  if (!(await until(win, card(id)))) return false;
+  await js(win, `(() => { const h = ${card(id, "> .card-head")}; if (h && h.getAttribute("aria-expanded") !== "true") h.click(); return true; })()`);
+  return until(win, card(id, ".card-body"));
+}
+// Waits on something main holds (a store, a file), not the page.
+async function untilHere(condition: () => boolean, ms = 6000): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (condition()) return true;
+    await wait(100);
+  }
+  return condition();
+}
 const VISIBLE =
   `document.documentElement.outerHTML + "|" + [...document.querySelectorAll("input")].map((i) => i.value).join("|")`;
 const STORAGE = `JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })`;
@@ -227,7 +282,7 @@ const STORAGE = `JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessi
 async function opened(window: SettingsWindow<Electron.BrowserWindow>): Promise<Electron.BrowserWindow> {
   const win = window.open();
   await new Promise<void>((resolve) => win.webContents.once("did-finish-load", () => resolve()));
-  await until(win, `document.getElementById("f-OPENAI_API_KEY")`);
+  await until(win, `document.querySelector(".sidebar")`);
   return win;
 }
 
@@ -274,17 +329,23 @@ app.whenReady().then(async () => {
   const one = wire(store, realBox, traffic);
   let win = await opened(one.window);
 
+  check("the OpenAI card opens on Accounts", await showCard(win, "Accounts", "openai"));
   await js(win, typeInto("OPENAI_API_KEY", SENTINEL));
+  await js(win, clickIn("openai", "Save"));
+  const saved = await until(win, `document.querySelector(".banner") || ${card("openai", "[role=alert]")}`);
+  const saveText = await js<string>(win, `${card("openai", "[role=alert]")}?.textContent ?? ""`);
+  check("Save answered: the restart banner, no alert", saved && saveText === "" && (await js<boolean>(win, `Boolean(document.querySelector(".banner"))`)), saveText);
+  check("the Linear card opens", await showCard(win, "Accounts", "linear"));
   await js(win, typeInto("LINEAR_TEAM", "Recon Team"));
-  await js(win, clickButton("Save"));
-  const saved = await until(win, `document.querySelector(".save-ok, [role=alert]")`);
-  const saveText = await js<string>(win, `document.querySelector(".save-ok, [role=alert]")?.textContent ?? ""`);
-  check("Save answered", saved && saveText.startsWith("Saved."), saveText);
+  await js(win, clickIn("linear", "Save"));
+  check("the Linear card's own Save reached main", await untilHere(() => traffic.filter((t) => t.channel === "settings:save").length === 2));
   check("the key was stored, encrypted (it reads back through safeStorage)", readStoredSettings(store, realBox).values["OPENAI_API_KEY"] === SENTINEL);
 
   // S3 — reopen the page (as a person would) and look at everything it can see.
   win.webContents.reload();
   await new Promise<void>((resolve) => win.webContents.once("did-finish-load", () => resolve()));
+  await until(win, `document.querySelector(".sidebar")`);
+  await showCard(win, "Accounts", "openai");
   await until(win, `document.getElementById("f-OPENAI_API_KEY")`);
   const visible = await js<string>(win, VISIBLE);
   const storage = await js<string>(win, STORAGE);
@@ -336,11 +397,13 @@ app.whenReady().then(async () => {
   const capture = async () =>
     (await captureContext(shell, new UnavailableGmail(), { includeClipboard: () => includeClipboard(store) })).context.selectedText;
   check("S5 precondition: the toggle starts on and the clipboard is captured", (await capture()) === CLIPBOARD_SENTINEL);
-  await js(win, `document.querySelector(".toggle input").click()`);
-  await until(win, `document.querySelector(".toggle input").checked === false`);
+  const CLIP = card("clipboard", 'input[type="checkbox"]');
+  check("S5 the clipboard switch is on Voice and privacy", await showCard(win, "Voice and privacy", "clipboard"));
+  await js(win, `${CLIP}.click()`);
+  await until(win, `${CLIP}.checked === false`);
   check("S5 toggled OFF in the page: the next capture has no clipboard (no restart)", (await capture()) === null);
-  await js(win, `document.querySelector(".toggle input").click()`);
-  await until(win, `document.querySelector(".toggle input").checked === true`);
+  await js(win, `${CLIP}.click()`);
+  await until(win, `${CLIP}.checked === true`);
   check("S5 toggled back ON: the next capture has it again", (await capture()) === CLIPBOARD_SENTINEL);
 
   one.window.window()?.destroy();
@@ -364,10 +427,11 @@ app.whenReady().then(async () => {
   const traffic2: Traffic[] = [];
   const two = wire(store2, refusing, traffic2);
   win = await opened(two.window);
+  await showCard(win, "Accounts", "openai");
   await js(win, typeInto("OPENAI_API_KEY", REFUSED_SENTINEL));
-  await js(win, clickButton("Save"));
-  await until(win, `document.querySelector("[role=alert]")`);
-  const alert = await js<string>(win, `document.querySelector("[role=alert]")?.textContent ?? ""`);
+  await js(win, clickIn("openai", "Save"));
+  await until(win, card("openai", "[role=alert]"));
+  const alert = await js<string>(win, `${card("openai", "[role=alert]")}?.textContent ?? ""`);
   const kept = await js<string>(win, `document.getElementById("f-OPENAI_API_KEY").value`);
   check("S6 the window says the key was not saved, and why", alert === NO_ENCRYPTION, alert);
   check("S6 the typed key stays in its box", kept === REFUSED_SENTINEL);
@@ -377,41 +441,47 @@ app.whenReady().then(async () => {
   two.unregister();
   db2.close();
 
-  // ---- Phase 3 (B3): the real "Launch Chrome for the agent" button ---------------------------
-  // The page's own button → the real IPC → the real ChromeLauncher → a REAL Chrome, with its
-  // profile inside this throwaway data folder. !! This opens a visible Chrome window briefly. !!
-  const db3 = createDatabase(join(USER_DATA, "chrome.db"));
-  const store3 = new SqliteSettings(db3);
-  const profile = chromeProfileDir(USER_DATA);
-  const three = wire(store3, realBox, [], new ChromeLauncher(profile, store3));
-  win = await opened(three.window);
-  check("B3 precondition: nothing verified yet, so Gmail and Notion would be 'not set up'", chromeSource({}, chromeVerified(store3)) === null);
-  await js(win, clickButton("Launch Chrome for the agent"));
-  await until(win, `/Connected|couldn't|didn't|isn't|won't/.test(document.querySelector('[aria-labelledby="h-chrome"] .test-result')?.textContent ?? "")`, 25_000);
-  const said = await js<string>(win, `document.querySelector('[aria-labelledby="h-chrome"] .test-result')?.textContent ?? ""`);
-  check("B3 the window shows the launcher's sentence", said.startsWith("Connected to the agent's Chrome."), said);
-  check("B3 the pass was recorded (chrome.verified)", chromeVerified(store3));
-  check("B3 the next start would use the agent's Chrome", chromeSource({}, chromeVerified(store3))?.kind === "agent");
-  const restartOffered = await js<boolean>(win, `[...document.querySelectorAll('[aria-labelledby="h-chrome"] button')].some((b) => b.textContent.trim() === "Restart now")`);
-  check("B3 no Restart button here (this run cannot relaunch: canRestart is false)", restartOffered === false);
-  three.window.window()?.destroy();
-  three.unregister();
-  db3.close();
-  // Stop ONLY the Chrome started for this profile.
-  const ours = execFileSync("powershell.exe", [
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    `(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${profile.replace(/'/g, "''")}*' -and $_.CommandLine -notlike '*--type=*' }).ProcessId`,
-  ]).toString().trim();
-  for (const pid of ours.split(/\s+/).filter(Boolean)) {
-    try {
-      execFileSync("taskkill", ["/PID", pid, "/T", "/F"], { stdio: "ignore" });
-    } catch {
-      // already gone
+  // SKIP_CHROME=1 skips this phase: it is the one that opens a visible window on the desktop.
+  if (process.env["SKIP_CHROME"] === "1") {
+    console.log("SKIP  B3 phase 3: SKIP_CHROME=1 (it opens a visible Chrome)");
+  } else {
+    // ---- Phase 3 (B3): the real "Launch Chrome for the agent" button ---------------------------
+    // The page's own button → the real IPC → the real ChromeLauncher → a REAL Chrome, with its
+    // profile inside this throwaway data folder. !! This opens a visible Chrome window briefly. !!
+    const db3 = createDatabase(join(USER_DATA, "chrome.db"));
+    const store3 = new SqliteSettings(db3);
+    const profile = chromeProfileDir(USER_DATA);
+    const three = wire(store3, realBox, [], new ChromeLauncher(profile, store3));
+    win = await opened(three.window);
+    check("B3 precondition: nothing verified yet, so Gmail and Notion would be 'not set up'", chromeSource({}, chromeVerified(store3)) === null);
+    await showCard(win, "Accounts", "chrome");
+    await js(win, clickIn("chrome", "Launch Chrome for the agent"));
+    await until(win, `/Connected|couldn't|didn't|isn't|won't/.test(${card("chrome", ".test-result")}?.textContent ?? "")`, 25_000);
+    const said = await js<string>(win, `${card("chrome", ".test-result")}?.textContent ?? ""`);
+    check("B3 the window shows the launcher's sentence", said.startsWith("Connected to the agent's Chrome."), said);
+    check("B3 the pass was recorded (chrome.verified)", chromeVerified(store3));
+    check("B3 the next start would use the agent's Chrome", chromeSource({}, chromeVerified(store3))?.kind === "agent");
+    const restartOffered = await js<boolean>(win, `[...document.querySelectorAll('[data-card="chrome"] button')].some((b) => b.textContent.trim() === "Restart now")`);
+    check("B3 no Restart button here (this run cannot relaunch: canRestart is false)", restartOffered === false);
+    three.window.window()?.destroy();
+    three.unregister();
+    db3.close();
+    // Stop ONLY the Chrome started for this profile.
+    const ours = execFileSync("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${profile.replace(/'/g, "''")}*' -and $_.CommandLine -notlike '*--type=*' }).ProcessId`,
+    ]).toString().trim();
+    for (const pid of ours.split(/\s+/).filter(Boolean)) {
+      try {
+        execFileSync("taskkill", ["/PID", pid, "/T", "/F"], { stdio: "ignore" });
+      } catch {
+        // already gone
+      }
     }
+    await wait(1000);
   }
-  await wait(1000);
 
   // ---- Phase 4 (B5): "Your data" — Export log and Delete all my data -------------------------
   // A folder laid out like the app's data folder: the real SQLite file, the real file log, a
@@ -466,6 +536,10 @@ app.whenReady().then(async () => {
       effects.push("mark");
       markWipe(data4, nodeFs);
     },
+    // Phase 4 presses Export and Delete all, never Clear history.
+    confirmClearHistory: refuse,
+    clearHistory: refuse,
+    clearLog: refuse,
     quit: () => void effects.push("quit"),
     now: () => new Date(2026, 10, 20, 14, 5),
   };
@@ -475,13 +549,17 @@ app.whenReady().then(async () => {
     relaunch: () => void effects.push("relaunch"),
   });
   win = await opened(four.window);
-  const dataText = await js<string>(win, `document.querySelector('[aria-labelledby="h-data"]')?.textContent ?? ""`);
+  await showCard(win, "Your data");
+  await until(win, card("folder"));
+  const dataText = await js<string>(win, `${card("folder")}?.textContent ?? ""`);
   check("B5 the window shows where the data is", dataText.includes(data4), dataText.slice(0, 120));
 
   const exportAndRead = async (n: number): Promise<string> => {
-    await js(win, clickButton("Export log…"));
-    await until(win, `/Saved the log as/.test(document.querySelector('[aria-labelledby="h-data"]')?.textContent ?? "")`, 5000);
     const path = join(USER_DATA, `export-${n}.txt`);
+    await js(win, clickIn("export", "Export log…"));
+    // The page's "Saved the log as" is still there from the first export: wait for the file itself.
+    await untilHere(() => existsSync(path), 5000);
+    await until(win, `/Saved the log as/.test(${card("export")}?.textContent ?? "")`, 5000);
     return existsSync(path) ? readFileSync(path, "utf8") : "";
   };
   const first = await exportAndRead(1);
@@ -498,7 +576,7 @@ app.whenReady().then(async () => {
       first.includes("%USERPROFILE%"),
     first.split("\r\n").slice(-5).join(" | ").slice(0, 300),
   );
-  await js(win, `(() => { const box = document.querySelector('[aria-labelledby="h-data"] input[type="checkbox"]'); box.click(); return box.checked; })()`);
+  await js(win, `(() => { const box = ${card("export", 'input[type="checkbox"]')}; box.click(); return box.checked; })()`);
   const second = await exportAndRead(2);
   check(
     "B5 Export (box ticked): the content is there, and the key, email and user folder are still masked",
@@ -507,8 +585,8 @@ app.whenReady().then(async () => {
   const exportArgs = traffic4.filter((t) => t.channel === "settings:export-log").map((t) => t.args);
   check("B5 the page sent only the box's state, never a path", JSON.stringify(exportArgs) === JSON.stringify(['[{"includeContent":false}]', '[{"includeContent":true}]']), exportArgs.join(" "));
 
-  await js(win, clickButton("Delete all my data…"));
-  await until(win, `/Deleting your data/.test(document.querySelector('[aria-labelledby="h-data"]')?.textContent ?? "")`, 5000);
+  await js(win, clickIn("delete-all", "Delete all my data…"));
+  await until(win, `/Deleting your data/.test(${card("delete-all")}?.textContent ?? "")`, 5000);
   check(
     "B5 Delete: confirm (native, injected here) → stop the agent's Chrome → clear → mark → restart, in that order",
     JSON.stringify(effects) === JSON.stringify(["confirm:Delete everything", "stop-chrome", "clear-web", "mark", "relaunch"]),
@@ -577,6 +655,8 @@ app.whenReady().then(async () => {
     const db6 = createDatabase(join(voiceData, "memory.db"));
     const six = wire(new SqliteSettings(db6), realBox, [], NO_CHROME, NO_DATA, { canRestart: false, relaunch: () => undefined }, downloader);
     win = await opened(six.window);
+    await showCard(win, "Voice and privacy");
+    await until(win, card("voice"));
     await js(win, clickButton("Download voice files (about 240 MB)"));
     const seen: number[] = [];
     const end = Date.now() + 90_000;
@@ -584,7 +664,7 @@ app.whenReady().then(async () => {
     while (Date.now() < end) {
       const reading = await js<{ value: number | null; text: string }>(
         win,
-        `(() => { const s = document.querySelector('[aria-labelledby="h-voice"]'); const p = s?.querySelector("progress"); return { value: p ? p.value : null, text: s?.textContent ?? "" }; })()`,
+        `(() => { const s = ${card("voice")}; const p = s?.querySelector("progress"); return { value: p ? p.value : null, text: s?.textContent ?? "" }; })()`,
       );
       if (reading.value !== null) seen.push(reading.value);
       finalText = reading.text;

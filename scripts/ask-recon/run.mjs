@@ -6,8 +6,8 @@
 //   node scripts/ask-recon/run.mjs pill-collapse [png dir]   (MOVES THE MOUSE AND CLICKS, ~45 s; no keys)
 //   node scripts/ask-recon/run.mjs pill-outside-click [png dir]   (MOUSE, CLICKS on its own windows, F24 once, ~30 s)
 //   node scripts/ask-recon/run.mjs focus-after-dialog [png dir]   (MOUSE, CLICKS, and keys into its own windows only, ~40 s)
-//   node scripts/ask-recon/run.mjs confirm-waiting-line [png dir] (MOUSE, CLICKS, its own hotkey, Enter into its own dialog, ~25 s)
-//   node scripts/ask-recon/run.mjs settings-window   (M35: HIDDEN settings window, no keys or mouse; phase 3 opens a VISIBLE Chrome briefly, ~30 s)
+//   node scripts/ask-recon/run.mjs confirm-waiting-line [png dir] (MOUSE, CLICKS, its own hotkey, Enter into its own confirm window, ~25 s)
+//   node scripts/ask-recon/run.mjs settings-window   (HIDDEN Voice Agent window, no keys or mouse; phase 3 opens a VISIBLE Chrome briefly, ~30 s; SKIP_CHROME=1 skips it)
 //
 // !! THESE SEND REAL KEYSTROKES TO YOUR DESKTOP AND FLASH WINDOWS. !!
 //
@@ -48,9 +48,10 @@ if (!name || !existsSync(entry)) {
   process.exit(2);
 }
 // `pill-collapse` and `pill-outside-click` load the status pill's page and preload instead of the bar's;
-// `focus-after-dialog` and `confirm-waiting-line` load both. Those also honour BUILD_DIR — a build somewhere other than out/ (`electron-vite build --outDir
-// <dir>`) — so they can be run without rebuilding out/ under a running `npm run dev`. The other
-// three scripts read out/ directly.
+// `focus-after-dialog` and `confirm-waiting-line` load both, and the app's own confirm window
+// (M39e). Those, and `settings-window` (since M39h), also honour BUILD_DIR — a build somewhere
+// other than out/ (`electron-vite build --outDir <dir>`) — so they can be run without rebuilding
+// out/ under a running `npm run dev`. The other three scripts read out/ directly.
 const buildDir = process.env.BUILD_DIR ?? join(repo, "out");
 const needed =
   name === "pill-collapse" || name === "pill-outside-click"
@@ -58,7 +59,7 @@ const needed =
     : name === "settings-window"
       ? ["preload/settings.js", "renderer/settings.html"]
       : name === "focus-after-dialog" || name === "confirm-waiting-line"
-      ? ["preload/pill.js", "renderer/pill.html", "preload/preload.js", "renderer/index.html"]
+      ? ["preload/pill.js", "renderer/pill.html", "preload/preload.js", "renderer/index.html", "preload/confirm.js", "renderer/confirm.html"]
       : ["preload/preload.js", "renderer/index.html"];
 for (const built of needed) {
   if (!existsSync(join(buildDir, built))) {

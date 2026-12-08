@@ -276,10 +276,13 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
       say: `scripts/pill-render-recon.cjs` (a real click on a waiting row's ×),
       `scripts/ask-recon/` `pill-collapse`, `pill-outside-click`, `confirm-waiting-line`,
       `focus-after-dialog`. `confirm-zorder-recon.cjs` and `pill-click-recon.cjs` still drive the
-      native message box the app no longer uses. **Three of the ask-recon scripts are stale** and
-      must be updated before they can run: `confirm-waiting-line`, `focus-after-dialog` (they
-      call `attachDetachedDialogOwner`, removed in M39e) and `settings-window` (it lacks the
-      Voice Agent window's newer deps). Found at M39h; not fixed.
+      native message box the app no longer uses. **Three ask-recon scripts were stale at M39h and
+      are now updated** (spec.md §9 M39h):
+      - `confirm-waiting-line` and `focus-after-dialog` now use the app's own confirm window, and
+        send keys only while it is in front. Their island sits at the bottom centre, clear of the
+        jobs notch. They type-check and have **not been run**.
+      - `settings-window` (a hidden window, no keys or mouse) ran **32 of 32** with
+        `SKIP_CHROME=1`. Its Chrome phase (B3) and voice phase (B7) were not run.
 
 ---
 
