@@ -56,6 +56,26 @@
   --ok: #1a7f37;
   --error: #c22f35;
 
+  /* M39b: the notch. Black in light and dark mode alike, so its colours are its own. The colour
+     rule (docs/M39-plan.md): amber needs you, red broke, grey can't do, teal listening, violet
+     thinking, green dictation, blue everything else; the pointer has its own blue. */
+  --notch: #0b0b0b;
+  --notch-ink: #ffffff;
+  --notch-muted: rgba(255, 255, 255, 0.62);
+  --notch-dim: rgba(255, 255, 255, 0.42);
+  --notch-teal: #2ee6c5;
+  --notch-violet: #a78bfa;
+  --notch-amber: #ffb224;
+  --notch-red: #ff8a8e;
+  --notch-blue: #2f7bff;
+  --notch-green: #3ccf78;
+  --notch-link: #8fbcff;
+  --pointer: #2b60e4;
+  /* The light sheet under a slim notch (dark grey in dark mode). */
+  --sheet-bg: #ffffff;
+  --sheet-ink: #1f2633;
+  --sheet-unlit: #a9afbb;
+
   --radius-xl: 24px;
   --radius-lg: 18px;
   --radius-md: 12px;
@@ -89,6 +109,10 @@
     --question: #ffd98a;
     --narration: #cbbcff;
     --link: #8fbcff;
+
+    --sheet-bg: #2a2c33;
+    --sheet-ink: #f2f3f7;
+    --sheet-unlit: #767c8c;
 
     --running: #5b9bff;
     --amber: #f5a524;

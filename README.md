@@ -1300,8 +1300,7 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
-**M39 (the notch) has started (8 Dec 2026).** The plan is approved and nothing in the app has
-changed yet. The design and build order are in `docs/M39-plan.md`:
+**M39 (the notch) is being built (8 Dec 2026).** The plan is approved. The design and build order are in `docs/M39-plan.md`:
 - the island becomes a MacBook-style notch;
 - the status pill becomes a compact notch at the top;
 - the confirm dialog becomes the app's own window;
@@ -1312,8 +1311,24 @@ M39a, the recon, is done: six read-only scripts (`scripts/notch-recon.cjs`,
 `notch-width-recon.cjs`, `own-confirm-recon.cjs`, `jobs-notch-recon.cjs`, `mica-recon.cjs`,
 `flight-recon.cjs`) measured the notch window's resizing and clicks, the confirm's place in front,
 the island over the jobs notch, Mica and the pointer's flight on a real desktop. Their results, and
-the ways they changed the plan, are in `spec.md` §9 M39a and `docs/M39-plan.md`. Still no app code
-has changed.
+the ways they changed the plan, are in `spec.md` §9 M39a and `docs/M39-plan.md`.
+
+M39b is built: the command bar is now drawn as the notch. It is one black shape at the top centre
+with curved shoulders, and its window is exactly as big as what it draws. It shows one state at a time:
+- typing;
+- listening, with five teal bars on the mic level;
+- thinking, with the heard words as a grey line, a violet light sweeping across them and the same
+  bars in violet;
+- a chain's steps as they run;
+- a question asked back;
+- the answer.
+
+An answer of up to three lines sits in the notch. A longer one goes in a light sheet under a slim
+notch (dark grey in dark mode). Words light up as they are read aloud. Errors are red, "can't do"
+is grey, and a "not set up" reply has a white "Set up" button that opens Settings. The first run
+says "Add your OpenAI key to start". 4767 tests green across 204 files run (143 skipped).
+Nothing in M39 has been watched by a person yet. The history thread has left the island; it
+returns in the Voice Agent window (M39g).
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

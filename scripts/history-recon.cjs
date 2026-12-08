@@ -16,6 +16,13 @@
 // thread scrolls inside the card instead of pushing the input out of the island, and that the
 // island reports its new height. With a png dir it saves pictures for a person.
 
+// M39b: THE THREAD HAS LEFT THE ISLAND. History moves into the Voice Agent window in M39g, and this
+// recon is re-pointed at that window then. Until it is, it stops here: run against the notch it
+// would measure a page that no longer draws the thread, and could only fail or, worse, pass on
+// nothing.
+console.log("[history] skipped: the history thread left the island in M39b; this recon is re-pointed at the Voice Agent window in M39g");
+process.exit(0);
+
 const { app, BrowserWindow, ipcMain, screen } = require("electron");
 const { writeFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");

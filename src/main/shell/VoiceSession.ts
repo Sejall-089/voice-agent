@@ -67,7 +67,7 @@ export class VoiceSession {
       // Only unwind if nothing else moved us on in the meantime.
       if (this.is("recording")) {
         this.enter("idle");
-        this.shell.showResult(`Couldn't start recording: ${messageOf(error)}`);
+        this.shell.showResult(`Couldn't start recording: ${messageOf(error)}`, { kind: "error" });
       }
     }
   }
@@ -147,7 +147,8 @@ export class VoiceSession {
   // where the next hotkey press does nothing.
   private giveUp(message: string): string {
     this.enter("idle");
-    this.shell.showResult(message);
+    // M39b: every give-up is something that broke (the microphone, the transcriber): red.
+    this.shell.showResult(message, { kind: "error" });
     return "";
   }
 

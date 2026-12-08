@@ -2,6 +2,8 @@
 // names and press limits are core's to own (M18), the keycodes are the shell's.
 import type { MediaKey } from "../../core/media.ts";
 import type { Screenshot } from "../../core/screen/screenshot.ts";
+import type { ResultLook } from "../../core/notch/look.ts";
+import type { StepsView } from "../../core/notch/steps.ts";
 
 // The portability contract (spec.md §4). The core NEVER calls OS APIs directly —
 // it only calls these methods. Porting to another OS = reimplementing this interface.
@@ -97,7 +99,14 @@ export interface OSShell {
   getContext(): Promise<CapturedContext>;
   executeAction(action: LocalAction): Promise<{ ok: boolean; error?: string }>;
   showInput(): Promise<string>; // opens command bar, resolves with typed text
-  showResult(text: string): void; // result popup
+  // The result, shown in the bar. `look` (M39b) says what kind of result it is, decided by the
+  // app's code where the result is made (core/notch/look.ts): an error is drawn red, a refusal
+  // grey, a feature that is not set up with its logo and a button. Absent: a plain answer.
+  showResult(text: string, look?: ResultLook): void;
+  // M39b. A chain's steps as the notch lists them: the plan when it is previewed, then which step
+  // is running and which have finished. Optional: a shell with nowhere to draw it leaves it out,
+  // and the plan's preview still arrives as narration (`notify`).
+  showSteps?(view: StepsView | null): void;
   // yes/no dialog for `dangerous` actions (core/risk.ts)
   confirm(message: string, options?: ConfirmOptions): Promise<boolean>;
   // Put one question to the user and wait for one typed line.

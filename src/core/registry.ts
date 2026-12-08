@@ -1,5 +1,5 @@
 import type { Tool, ToolSchema } from "./types.ts";
-import { notSetUpTool } from "./setup.ts";
+import { notSetUpTool, type Feature } from "./setup.ts";
 import { summarizeTool } from "./tools/summarize.ts";
 import { rewriteTool } from "./tools/rewrite.ts";
 import { openTargetTool } from "./tools/openTarget.ts";
@@ -143,22 +143,23 @@ export interface RegistryOptions {
 // is not configured: not speaking is a supported state, not a missing setup.
 export function buildRegistry(options: RegistryOptions): Tool[] {
   const missing = options.notSetUp ?? {};
-  const stubs = (group: readonly Tool[], sentence: string | undefined): Tool[] =>
-    sentence === undefined ? [] : group.map((tool) => notSetUpTool(tool, sentence));
+  // M39b: each stub names its feature, for the notch's logo and "Set up" button.
+  const stubs = (group: readonly Tool[], sentence: string | undefined, feature: Feature): Tool[] =>
+    sentence === undefined ? [] : group.map((tool) => notSetUpTool(tool, sentence, feature));
   const slack = missing.slack;
   const tools =
     slack === undefined
       ? [...registry]
-      : registry.map((tool) => (tool.name === sendMessageTool.name ? notSetUpTool(tool, slack) : tool));
+      : registry.map((tool) => (tool.name === sendMessageTool.name ? notSetUpTool(tool, slack, "slack") : tool));
   if (options.gmail) tools.push(...gmailTools);
-  else tools.push(...stubs(gmailTools, missing.gmail));
+  else tools.push(...stubs(gmailTools, missing.gmail, "gmail"));
   if (options.notion === true) tools.push(...notionTools);
-  else tools.push(...stubs(notionTools, missing.notion));
+  else tools.push(...stubs(notionTools, missing.notion, "notion"));
   if (options.calendar === true) tools.push(...calendarTools);
-  else tools.push(...stubs(calendarTools, missing.calendar));
+  else tools.push(...stubs(calendarTools, missing.calendar, "calendar"));
   if (options.speech === true) tools.push(...speechTools);
   if (options.pointing === true) tools.push(...pointingTools);
-  else tools.push(...stubs(pointingTools, missing.pointing));
+  else tools.push(...stubs(pointingTools, missing.pointing, "pointing"));
   if (options.jobs === true) tools.push(...jobTools);
   // A connector tool is namespaced (`linear__create_issue`), so it cannot share a name with a
   // hand-built one by accident. If one ever did, the HAND-BUILT TOOL WINS and the other is left

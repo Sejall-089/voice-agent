@@ -122,8 +122,9 @@ describe("a blocked microphone (instruction hotkey's voice path)", () => {
     await beginning;
 
     expect(voice.getState()).toBe("idle");
-    expect(w.on("commandbar:echo").map((args) => args[0])).toContain(
-      `Couldn't start recording: ${BLOCKED}`,
+    // M39b: the echo is {text, look, ...}, and this one is drawn as an error (red).
+    expect(w.on("commandbar:echo").map((args) => args[0])).toContainEqual(
+      expect.objectContaining({ text: `Couldn't start recording: ${BLOCKED}`, look: { kind: "error" } }),
     );
     // The shell is not left believing a capture is live: the last state the bar was told is idle,
     // and nothing holds the foreground.
@@ -157,8 +158,9 @@ describe("a blocked microphone (dictation)", () => {
     await beginning;
 
     expect(dictation.getState()).toBe("idle");
-    expect(w.on("commandbar:echo").map((args) => args[0])).toContain(
-      `Couldn't start recording: ${BLOCKED}`,
+    // M39b: the echo is {text, look, ...}, and this one is drawn as an error (red).
+    expect(w.on("commandbar:echo").map((args) => args[0])).toContainEqual(
+      expect.objectContaining({ text: `Couldn't start recording: ${BLOCKED}`, look: { kind: "error" } }),
     );
     expect(w.on("voice:state").at(-1)?.[0]).toBe("idle");
     expect(w.shell.isForegroundFree()).toBe(true);

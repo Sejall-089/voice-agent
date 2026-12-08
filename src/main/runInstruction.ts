@@ -2,6 +2,7 @@ import { content } from "../core/logRedact.ts";
 import { formatTiming } from "../core/timing.ts";
 import type { Clock } from "../core/timing.ts";
 import type { ActionLog, PlannerOutcome } from "../core/types.ts";
+import { FIRST_RUN_TEXT, type ResultLook } from "../core/notch/look.ts";
 
 // THE planner call site, extracted so it is one named thing rather than a closure inside
 // app.whenReady(). Typed text and dictated text both arrive here, which is what lets voice
@@ -12,7 +13,7 @@ export interface ThinkingShell {
   // Turns the bar's "Thinking…" indicator on and off.
   showThinking(on: boolean): void;
   // Where a run that broke before it could report anything says so (M22 prompt 11).
-  showResult(text: string): void;
+  showResult(text: string, look?: ResultLook): void;
 }
 
 // Said when the planner itself threw — the model could not be reached, say — so nothing was
@@ -94,6 +95,10 @@ export function createRunInstruction(
   // M37a. Time this run (core/timing.ts): `now` for the whole run, and `heardMs` (Enter to the
   // transcript) when the hotkey measured one. Absent: the `[main]` line is exactly as before.
   timing?: { heardMs?: number; now: Clock },
+  // M39b. Whether the app has no OpenAI key yet (settingsHandlers.ts firstRun). A run that throws
+  // then shows the first-run look, whose button opens Settings, instead of RUN_FAILED: with no key
+  // nothing can be planned, and "check your connection" would send the user after the wrong thing.
+  firstRun?: () => boolean,
 ): (instruction: string) => Promise<void> {
   return async (instruction: string): Promise<void> => {
     if (instruction.trim().length === 0) return;
@@ -180,7 +185,10 @@ export function createRunInstruction(
       // fixed words. The console gets the class and the safe structured cause (`describeFailure`,
       // M35), never the error's message.
       console.error(`[main] error: ${describeFailure(error)}`);
-      shell.showResult(RUN_FAILED);
+      const noKey = firstRun?.() === true;
+      const shown = noKey ? FIRST_RUN_TEXT : RUN_FAILED;
+      const look: ResultLook = noKey ? { kind: "firstRun" } : { kind: "error" };
+      shell.showResult(shown, look);
       // And a row in the action log (M23-pre), shaped like `refuseIncomplete`'s: no tool, no
       // arguments, the instruction as every row records it, and the FIXED text as the result —
       // never the error's message. `error`, not `refused`: something broke; nothing was declined.
@@ -192,7 +200,7 @@ export function createRunInstruction(
             instruction,
             tool: null,
             arguments: null,
-            result: RUN_FAILED,
+            result: shown,
             status: "error",
           });
         } catch {

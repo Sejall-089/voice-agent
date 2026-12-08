@@ -1,3 +1,4 @@
+import type { ResultLook } from "../../core/notch/look.ts";
 import type { AudioClip } from "../../core/types.ts";
 
 // The voice side of the shell (M7). Deliberately NOT part of OSShell: OSShell is the
@@ -23,5 +24,5 @@ export interface VoiceShell {
   showVoiceState(state: VoiceState, detail?: string): void;
   // Already on OSShell — listed so VoiceSession can report failures without depending on
   // the whole OSShell surface. Any real shell satisfies it for free.
-  showResult(text: string): void;
+  showResult(text: string, look?: ResultLook): void;
 }

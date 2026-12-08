@@ -1,4 +1,5 @@
 import { toSpokenLine } from "./speech.ts";
+import type { Feature } from "./setup.ts";
 import { checkReference } from "./memory/checkReference.ts";
 import type {
   ActionLogEntry,
@@ -773,16 +774,23 @@ export function checkDroppedSends(
 //
 // The reason is each distinct sentence, in plan order, so "file this in Linear and tell Slack"
 // with neither set up names both.
+//
+// M39b: and which features they are, in the same order, for the notch's logo and "Set up" button
+// (core/notch/look.ts). A tool marked not set up without a feature still refuses with its sentence.
 export function checkNotSetUp(
   steps: readonly PlannedStep[],
-  tools: readonly Pick<Tool, "name" | "notSetUp">[],
-): PlanCheck {
+  tools: readonly Pick<Tool, "name" | "notSetUp" | "notSetUpFeature">[],
+): { ok: true } | { ok: false; reason: string; features: Feature[] } {
   const sentences: string[] = [];
+  const features: Feature[] = [];
   for (const step of steps) {
-    const sentence = tools.find((tool) => tool.name === step.tool)?.notSetUp;
+    const tool = tools.find((candidate) => candidate.name === step.tool);
+    const sentence = tool?.notSetUp;
     if (sentence !== undefined && !sentences.includes(sentence)) sentences.push(sentence);
+    const feature = tool?.notSetUp !== undefined ? tool.notSetUpFeature : undefined;
+    if (feature !== undefined && !features.includes(feature)) features.push(feature);
   }
-  return sentences.length === 0 ? { ok: true } : { ok: false, reason: sentences.join(" ") };
+  return sentences.length === 0 ? { ok: true } : { ok: false, reason: sentences.join(" "), features };
 }
 
 // Kept out of the next planning call's previous turn, like the refusals above.
@@ -829,14 +837,19 @@ export function resolveStepArgs(args: ToolInput, results: readonly string[]): Ar
 // reworded the text. `tools` is the run's registry; validation has already established that every
 // step names a tool in it.
 export function previewPlan(steps: readonly PlannedStep[], tools: readonly PhraseSource[]): string {
-  // Capitalized only when it is the tool's PHRASE. The fallback is a tool name — an identifier
-  // — and "ReadSchedule" is a different string from the one in the registry, which is exactly
-  // the sort of small lie that sends someone looking for a tool that doesn't exist.
-  const lines = steps.map((step, index) => {
-    const phrase = phraseOf(step, tools);
-    return `${index + 1}. ${phrase === null ? step.tool : capitalize(phrase)}`;
-  });
+  const lines = previewLabels(steps, tools).map((label, index) => `${index + 1}. ${label}`);
   return [`${countWord(steps.length)} ${plural(steps.length, "step")}:`, ...lines].join("\n");
+}
+
+// Each step's line in the preview, without its number: the same words the notch lists (M39b).
+// Capitalized only when it is the tool's PHRASE. The fallback is a tool name — an identifier
+// — and "ReadSchedule" is a different string from the one in the registry, which is exactly
+// the sort of small lie that sends someone looking for a tool that doesn't exist.
+export function previewLabels(steps: readonly PlannedStep[], tools: readonly PhraseSource[]): string[] {
+  return steps.map((step) => {
+    const phrase = phraseOf(step, tools);
+    return phrase === null ? step.tool : capitalize(phrase);
+  });
 }
 
 // Each step's tool and the phrase that stood for it in the preview, for the `[main]` line (M29).

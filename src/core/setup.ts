@@ -13,30 +13,37 @@ import type { Tool } from "./types.ts";
 // confirm, and failed only after Send.
 //
 // The sentences are fixed text in the app's code, never model output (CLAUDE.md, M21: a model's
-// prose must not be able to imitate the app). "The gear in this bar" is how Settings is opened.
+// prose must not be able to imitate the app).
+//
+// M39b: the notch draws each beside a button that opens the right card ("Set up", or "Turn on" for
+// Pointing: core/notch/look.ts setupButton), so the sentences no longer say how to open Settings.
+// They still say what to add there, which is what the voice reads out.
 
 export type Feature = "gmail" | "notion" | "slack" | "linear" | "github" | "calendar" | "pointing";
 
-const OPEN = "Open Settings (the gear in this bar)";
+const FEATURES: readonly string[] = ["gmail", "notion", "slack", "linear", "github", "calendar", "pointing"];
+export function isFeature(value: string): value is Feature {
+  return FEATURES.includes(value);
+}
 
 export function notSetUpSentence(feature: Feature, packaged: boolean): string {
   switch (feature) {
     case "gmail":
-      return `Gmail isn't set up yet. ${OPEN}, launch Chrome for the agent, and sign in to Gmail in that window.`;
+      return "Gmail isn't set up yet. Launch Chrome for the agent and sign in to Gmail in that window.";
     case "notion":
-      return `Notion isn't set up yet. ${OPEN}, launch Chrome for the agent, and sign in to Notion in that window.`;
+      return "Notion isn't set up yet. Launch Chrome for the agent and sign in to Notion in that window.";
     case "slack":
-      return `Slack isn't set up yet. ${OPEN} and add a Slack bot token or a webhook.`;
+      return "Slack isn't set up yet. Add a Slack bot token or a webhook.";
     case "linear":
-      return `Linear isn't set up yet. ${OPEN} and add your Linear API key and team.`;
+      return "Linear isn't set up yet. Add your Linear API key and team.";
     case "github":
-      return `GitHub isn't set up yet. ${OPEN} and add a GitHub token and the repository.`;
+      return "GitHub isn't set up yet. Add a GitHub token and the repository.";
     case "calendar":
       return packaged
         ? "Google Calendar isn't available in this version of the app."
         : "Google Calendar isn't set up. Run npm run calendar:connect and put the three GOOGLE values in .env, then restart.";
     case "pointing":
-      return `Pointing is off. ${OPEN}, turn on Pointing, and restart the app.`;
+      return "Pointing is off. Turn it on, then restart the app.";
   }
 }
 
@@ -52,11 +59,14 @@ export function slackConfigured(config: Config): boolean {
 // description, inputSchema — is the real tool's, so the menu reads the same whether or not the
 // feature is set up. The handler is defence in depth: `checkNotSetUp` stops every plan that names
 // this tool before any handler or `prepare` could run.
-export function notSetUpTool(tool: Tool, sentence: string): Tool {
+//
+// M39b: `feature` names it, for the notch's logo and "Set up" button.
+export function notSetUpTool(tool: Tool, sentence: string, feature?: Feature): Tool {
   const { prepare: _prepare, ...rest } = tool;
   return {
     ...rest,
     notSetUp: sentence,
+    ...(feature === undefined ? {} : { notSetUpFeature: feature }),
     handler: () => {
       throw new UserFixableError(sentence);
     },

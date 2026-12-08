@@ -8,6 +8,8 @@ import { ConfirmBroker } from "./ConfirmBroker.ts";
 import type { CapturedContext, ConfirmOptions, LocalAction, OSShell } from "./OSShell.ts";
 import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
+import type { ResultLook } from "../../core/notch/look.ts";
+import type { StepsView } from "../../core/notch/steps.ts";
 
 export interface MockShellOptions {
   context: CapturedContext;
@@ -56,6 +58,9 @@ export interface MockShellOptions {
 // in public arrays for assertions.
 export class MockShell implements OSShell, VoiceShell, SpeechShell {
   public readonly results: string[] = [];
+  // M39b. The look each result was shown with, at the same index as `results` (undefined: none).
+  public readonly looks: (ResultLook | undefined)[] = [];
+  public readonly steps: (StepsView | null)[] = [];
   public readonly actions: LocalAction[] = [];
   public readonly confirmMessages: string[] = [];
   // What the approve button said for each of those dialogs, in the same order — one entry per
@@ -236,8 +241,14 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
     return this.screenshots.take();
   }
 
-  showResult(text: string): void {
+  showResult(text: string, look?: ResultLook): void {
     this.results.push(text);
+    this.looks.push(look);
+  }
+
+  // M39b. Each steps list the planner showed, in order; null when it took the list down.
+  showSteps(view: StepsView | null): void {
+    this.steps.push(view);
   }
 
   // Recorded as a sequence, not a flag: the thing worth asserting is that every `true` is

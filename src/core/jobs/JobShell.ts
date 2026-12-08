@@ -6,6 +6,8 @@ import type {
 } from "../../main/shell/OSShell.ts";
 import type { HeldSpeech, SpeechStore } from "../speechStore.ts";
 import type { ActionLog, ActionLogEntry } from "../types.ts";
+import type { ResultLook } from "../notch/look.ts";
+import type { StepsView } from "../notch/steps.ts";
 
 // What one job sees where a planner expects the shell, the action log and the speech store
 // (M23).
@@ -81,9 +83,14 @@ export class JobShell implements OSShell {
     return Promise.resolve(""); // a job never opens the bar for an instruction
   }
 
-  showResult(text: string): void {
-    if (this.job.isAttached()) this.real.showResult(text);
+  showResult(text: string, look?: ResultLook): void {
+    if (this.job.isAttached()) this.real.showResult(text, look);
     else this.job.record(text);
+  }
+
+  // M39b. A chain's steps, drawn only while the job is in front: a detached job has no notch.
+  showSteps(view: StepsView | null): void {
+    if (this.job.isAttached()) this.real.showSteps?.(view);
   }
 
   showThinking(on: boolean): void {

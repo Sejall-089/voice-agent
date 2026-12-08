@@ -25,8 +25,8 @@ import { FakeLLM } from "./FakeLLM.ts";
 // two call sites in core/planner.ts).
 
 // Written out here, not read from the code under test.
-const GMAIL = "Gmail isn't set up yet. Open Settings (the gear in this bar), launch Chrome for the agent, and sign in to Gmail in that window.";
-const SLACK = "Slack isn't set up yet. Open Settings (the gear in this bar) and add a Slack bot token or a webhook.";
+const GMAIL = "Gmail isn't set up yet. Launch Chrome for the agent and sign in to Gmail in that window.";
+const SLACK = "Slack isn't set up yet. Add a Slack bot token or a webhook.";
 
 const CLIPBOARD: CapturedContext = { selectedText: "rough notes to post", activeApp: null, activeWindowTitle: null };
 
@@ -183,6 +183,22 @@ describe("checkNotSetUp", () => {
     expect(checkNotSetUp([step("c"), step("a"), step("b"), step("c")], tools)).toEqual({
       ok: false,
       reason: "C is not set up. B is not set up.",
+      // These stubs name no feature: the notch draws the plain grey refusal (core/notch/look.ts).
+      features: [],
+    });
+  });
+
+  // M39b: the features go with the reason, so the notch can draw each one's button.
+  it("returns the features of the stubs it names, once each, in plan order", () => {
+    const named = [
+      { name: "send", notSetUp: "Slack isn't set up yet.", notSetUpFeature: "slack" as const },
+      { name: "read", notSetUp: "Gmail isn't set up yet.", notSetUpFeature: "gmail" as const },
+      { name: "reply", notSetUp: "Gmail isn't set up yet.", notSetUpFeature: "gmail" as const },
+    ];
+    expect(checkNotSetUp([step("read"), step("send"), step("reply")], named)).toEqual({
+      ok: false,
+      reason: "Gmail isn't set up yet. Slack isn't set up yet.",
+      features: ["gmail", "slack"],
     });
   });
 });

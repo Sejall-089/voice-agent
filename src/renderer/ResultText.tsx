@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { splitResultLinks } from "../core/resultLinks.ts";
 import { formatInline, formatResult } from "../core/resultFormat.ts";
+import { wordPieces } from "../core/notch/wordTiming.ts";
 
 // A result, with the links this app is willing to open drawn as links.
 //
@@ -17,26 +18,32 @@ import { formatInline, formatResult } from "../core/resultFormat.ts";
 // open the URL in the default browser, and main checks the URL again before it does. The href
 // is there so the element is a real link — focusable, announced as one — and main also refuses
 // every navigation and every new window, in case this handler is ever not what runs.
-export function ResultText({ text }: { text: string }): JSX.Element {
+//
+// M39b: WORDS LIGHT AS THEY ARE SPOKEN. With `lit` given, every word is its own span, and the
+// first `lit` of them are drawn lit (core/notch/wordTiming.ts counts them the same way, in the
+// same order: formatResult, formatInline, splitResultLinks, then words; a link is one word).
+// The count is kept in a counter made fresh on each render of this component, and the pieces
+// below are plain functions called in order, not components, so a render run twice (StrictMode)
+// counts from zero each time. Without `lit`, the text is drawn exactly as before.
+export function ResultText({ text, lit }: { text: string; lit?: number }): JSX.Element {
+  const words: Words = { lit, next: 0 };
   return (
     <>
       {formatResult(text).map((block, index) =>
         block.kind === "text" ? (
-          <Inline key={index} text={block.text} />
+          <span key={index}>{inline(block.text, words)}</span>
         ) : block.ordered ? (
           <ol key={index} className="result-list">
             {block.items.map((item, at) => (
               <li key={at} value={item.number ?? undefined}>
-                <Inline text={item.text} />
+                {inline(item.text, words)}
               </li>
             ))}
           </ol>
         ) : (
           <ul key={index} className="result-list">
             {block.items.map((item, at) => (
-              <li key={at}>
-                <Inline text={item.text} />
-              </li>
+              <li key={at}>{inline(item.text, words)}</li>
             ))}
           </ul>
         ),
@@ -45,23 +52,32 @@ export function ResultText({ text }: { text: string }): JSX.Element {
   );
 }
 
-function Inline({ text }: { text: string }): JSX.Element {
-  return (
-    <>
-      {formatInline(text).map((part, index) =>
-        part.kind === "text" ? (
-          <Linked key={index} text={part.text} />
-        ) : (
-          <strong key={index} className="result-bold">
-            <Linked text={part.text} />
-          </strong>
-        ),
-      )}
-    </>
+interface Words {
+  lit: number | undefined;
+  next: number;
+}
+
+// The class for the next word, counting it; null when words are not being lit.
+function wordClass(words: Words): string | null {
+  if (words.lit === undefined) return null;
+  const index = words.next;
+  words.next += 1;
+  return index < words.lit ? "w lit" : "w";
+}
+
+function inline(text: string, words: Words): JSX.Element[] {
+  return formatInline(text).map((part, index) =>
+    part.kind === "text" ? (
+      <span key={index}>{linked(part.text, words)}</span>
+    ) : (
+      <strong key={index} className="result-bold">
+        {linked(part.text, words)}
+      </strong>
+    ),
   );
 }
 
-function Linked({ text }: { text: string }): JSX.Element {
+function linked(text: string, words: Words): (JSX.Element | string)[] {
   const open = (url: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     window.api.openResultLink(url);
@@ -74,23 +90,36 @@ function Linked({ text }: { text: string }): JSX.Element {
     window.api.openResultLink(url);
   };
 
-  return (
-    <>
-      {splitResultLinks(text).map((part, index) =>
-        part.kind === "text" ? (
-          part.text
-        ) : (
-          <a
-            key={index}
-            className="result-link"
-            href={part.url}
-            onClick={open(part.url)}
-            onKeyDown={openOnEnter(part.url)}
-          >
-            {part.url}
-          </a>
-        ),
-      )}
-    </>
-  );
+  const out: (JSX.Element | string)[] = [];
+  splitResultLinks(text).forEach((part, index) => {
+    if (part.kind === "link") {
+      const lit = wordClass(words);
+      out.push(
+        <a
+          key={index}
+          className={lit === null ? "result-link" : `result-link ${lit}`}
+          href={part.url}
+          onClick={open(part.url)}
+          onKeyDown={openOnEnter(part.url)}
+        >
+          {part.url}
+        </a>,
+      );
+      return;
+    }
+    if (words.lit === undefined) {
+      out.push(part.text);
+      return;
+    }
+    wordPieces(part.text).forEach((piece, at) => {
+      if (piece.kind === "space") out.push(piece.text);
+      else
+        out.push(
+          <span key={`${index}.${at}`} className={wordClass(words) ?? undefined}>
+            {piece.text}
+          </span>,
+        );
+    });
+  });
+  return out;
 }

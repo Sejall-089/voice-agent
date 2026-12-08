@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { ISLAND_MARGIN, ISLAND_START_HEIGHT, ISLAND_WIDTH } from "../src/core/island.ts";
+import { ISLAND_MARGIN } from "../src/core/island.ts";
 import type { Rect } from "../src/core/jobs/pill.ts";
 import { IslandPlacement } from "../src/main/islandPlacement.ts";
 
 // M38a. The bar's window as the island: placed at the top centre, sized by its own page's report.
+// M39b: the report is the whole size (width and height) of what the page draws, and the top place
+// has no margin (the notch joins the screen's edge). Re-justified: each case uses a width other
+// than the old fixed 640, and y 0, so the old rule would fail it.
+
+// The typing notch's window.
+const W = 568;
+const size = (height: number, width = W) => ({ width, height });
 
 const HERS: Rect = { x: 0, y: 0, width: 1280, height: 672 };
 
@@ -27,38 +34,33 @@ describe("IslandPlacement", () => {
   it("is created at the top centre at its starting height", () => {
     const { window } = fakeWindow();
     const placement = new IslandPlacement(window, () => HERS);
-    expect(placement.initialBounds()).toEqual({
-      x: (1280 - ISLAND_WIDTH) / 2,
-      y: ISLAND_MARGIN,
-      width: ISLAND_WIDTH,
-      height: ISLAND_START_HEIGHT,
-    });
+    expect(placement.initialBounds()).toEqual({ x: 356, y: 0, width: 568, height: 44 });
   });
 
-  it("the bar's own page sizes it: the window follows the reported height, top edge fixed", () => {
+  it("the bar's own page sizes it: width and height follow the report, centred, top edge fixed", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    expect(placement.onHeight(true, 236)).toBe(true);
-    expect(placement.onHeight(true, 120)).toBe(true);
+    expect(placement.onSize(true, size(236))).toBe(true);
+    expect(placement.onSize(true, size(44, 408))).toBe(true);
     expect(fake.calls).toEqual([
-      { x: (1280 - ISLAND_WIDTH) / 2, y: ISLAND_MARGIN, width: ISLAND_WIDTH, height: 236 },
-      { x: (1280 - ISLAND_WIDTH) / 2, y: ISLAND_MARGIN, width: ISLAND_WIDTH, height: 120 },
+      { x: 356, y: 0, width: 568, height: 236 },
+      { x: 436, y: 0, width: 408, height: 44 },
     ]);
   });
 
   it("a height from ANY OTHER page is ignored, however valid it looks", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    expect(placement.onHeight(false, 236)).toBe(false);
+    expect(placement.onSize(false, size(236))).toBe(false);
     expect(fake.calls).toEqual([]);
   });
 
-  it("a height that is not a finite positive number is ignored, and the window keeps its size", () => {
+  it("a size that is not two finite positive numbers is ignored, and the window keeps its size", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    placement.onHeight(true, 236);
-    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1, 0, "400", null, { height: 400 }]) {
-      expect(placement.onHeight(true, bad), String(bad)).toBe(false);
+    placement.onSize(true, size(236));
+    for (const bad of [236, size(Number.NaN), size(Number.POSITIVE_INFINITY), size(-1), size(0), size(44, 0), "400", null, { height: 400 }, { width: "568", height: 44 }]) {
+      expect(placement.onSize(true, bad), JSON.stringify(bad)).toBe(false);
     }
     expect(fake.calls).toHaveLength(1);
     // ...and the last good height is still the one a display change uses.
@@ -70,17 +72,17 @@ describe("IslandPlacement", () => {
     const fake = fakeWindow();
     let area: Rect = HERS;
     const placement = new IslandPlacement(fake.window, () => area);
-    placement.onHeight(true, 300);
+    placement.onSize(true, size(300));
     area = { x: 0, y: 40, width: 1920, height: 1000 }; // a bigger display, taskbar at the top
     placement.reposition();
-    expect(fake.calls[1]).toEqual({ x: (1920 - ISLAND_WIDTH) / 2, y: 40 + ISLAND_MARGIN, width: ISLAND_WIDTH, height: 300 });
+    expect(fake.calls[1]).toEqual({ x: (1920 - W) / 2, y: 40, width: W, height: 300 });
   });
 
   it("does nothing to a destroyed window (the app is quitting)", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
     fake.destroy();
-    expect(placement.onHeight(true, 236)).toBe(false);
+    expect(placement.onSize(true, size(236))).toBe(false);
     expect(placement.reposition()).toBe(false);
     expect(fake.calls).toEqual([]);
   });
@@ -90,22 +92,22 @@ describe("IslandPlacement", () => {
 // is the View menu's, under the island's top place on her 1280x672 work area.
 describe("IslandPlacement — out of the marker's way (notepad-font F3)", () => {
   const VIEW = { x: 405, y: 115, width: 365, height: 176 };
-  const X = (1280 - ISLAND_WIDTH) / 2;
+  const X = (1280 - W) / 2;
 
   it("a visible island moves to the bottom when the top covers the marker", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    placement.onHeight(true, 300);
+    placement.onSize(true, size(300));
     expect(placement.avoid(VIEW)).toBe("bottom");
-    expect(fake.calls.at(-1)).toEqual({ x: X, y: 672 - ISLAND_MARGIN - 300, width: ISLAND_WIDTH, height: 300 });
+    expect(fake.calls.at(-1)).toEqual({ x: X, y: 672 - ISLAND_MARGIN - 300, width: W, height: 300 });
   });
 
   it("a marker clear of the top leaves it there", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    placement.onHeight(true, 300);
+    placement.onSize(true, size(300));
     expect(placement.avoid({ x: 300, y: 560, width: 400, height: 100 })).toBe("top");
-    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
+    expect(fake.calls.at(-1)?.y).toBe(0);
   });
 
   it("a HIDDEN island is never moved: the next show places it", () => {
@@ -118,43 +120,65 @@ describe("IslandPlacement — out of the marker's way (notepad-font F3)", () => 
   it("a later height report keeps it at the bottom while the marker is held", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    placement.onHeight(true, 160);
+    placement.onSize(true, size(160));
     placement.avoid(VIEW);
-    placement.onHeight(true, 300);
-    expect(fake.calls.at(-1)).toEqual({ x: X, y: 672 - ISLAND_MARGIN - 300, width: ISLAND_WIDTH, height: 300 });
+    placement.onSize(true, size(300));
+    expect(fake.calls.at(-1)).toEqual({ x: X, y: 672 - ISLAND_MARGIN - 300, width: W, height: 300 });
   });
 
   it("a height report re-checks the held marker: an island that grows into it moves", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    placement.onHeight(true, 100);
-    // y 150-250: clear of a 100-tall island at the top (8-108), so it stays there...
+    placement.onSize(true, size(100));
+    // y 150-250: clear of a 100-tall island at the top (0-100), so it stays there...
     placement.avoid({ x: 400, y: 150, width: 100, height: 100 });
-    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
-    // ...until the answer makes it 300 tall (8-308), when it goes to the bottom (364-664).
-    placement.onHeight(true, 300);
+    expect(fake.calls.at(-1)?.y).toBe(0);
+    // ...until the answer makes it 300 tall (0-300), when it goes to the bottom (364-664).
+    placement.onSize(true, size(300));
     expect(fake.calls.at(-1)?.y).toBe(672 - ISLAND_MARGIN - 300);
   });
 
   it("the next show from hidden opens it at the top and forgets the marker", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    placement.onHeight(true, 300);
+    placement.onSize(true, size(300));
     placement.avoid(VIEW);
     fake.hide();
     expect(placement.placeForShow()).toBe(true);
-    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
+    expect(fake.calls.at(-1)?.y).toBe(0);
     // Forgotten: the next height report does not send it back down.
-    placement.onHeight(true, 300);
-    expect(fake.calls.at(-1)?.y).toBe(ISLAND_MARGIN);
+    placement.onSize(true, size(300));
+    expect(fake.calls.at(-1)?.y).toBe(0);
   });
 
   it("a display change keeps it at the bottom while the marker is held", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
-    placement.onHeight(true, 300);
+    placement.onSize(true, size(300));
     placement.avoid(VIEW);
     placement.reposition();
     expect(fake.calls.at(-1)?.y).toBe(672 - ISLAND_MARGIN - 300);
+  });
+});
+
+// M39b. The page is told when the island changes edge: at the top it draws a notch, at the bottom
+// a floating shape (core/notch/shape.ts floatingPath).
+describe("IslandPlacement — tells the page which edge it is at (M39b)", () => {
+  const VIEW = { x: 405, y: 115, width: 365, height: 176 };
+
+  it("reports each change of edge once, and nothing when it stays", () => {
+    const fake = fakeWindow();
+    const anchors: string[] = [];
+    const placement = new IslandPlacement(fake.window, () => HERS, (anchor) => anchors.push(anchor));
+    placement.onSize(true, { width: 568, height: 300 });
+    expect(anchors).toEqual([]);
+    placement.avoid(VIEW);
+    placement.onSize(true, { width: 568, height: 320 });
+    expect(anchors).toEqual(["bottom"]);
+    expect(placement.currentAnchor()).toBe("bottom");
+    fake.hide();
+    placement.placeForShow();
+    expect(anchors).toEqual(["bottom", "top"]);
+    expect(placement.currentAnchor()).toBe("top");
   });
 });

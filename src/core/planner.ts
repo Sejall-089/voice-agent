@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { OSShell } from "../main/shell/OSShell.ts";
 import { toToolSchemas } from "./registry.ts";
 import { UserFixableError } from "./errors.ts";
+import { lookForStatus, notSetUpLook, type ResultLook } from "./notch/look.ts";
+import { stepFinished, stepStarted, stepsView, type StepsView } from "./notch/steps.ts";
 import { UnavailableSender } from "./senders/SlackSender.ts";
 import { UnavailableGmail } from "./gmail/UnavailableGmail.ts";
 import { UnavailableNotion } from "./notion/UnavailableNotion.ts";
@@ -353,7 +355,7 @@ export class Planner {
       status,
     });
     if (report) {
-      this.shell.showResult(result);
+      this.shell.showResult(result, lookForStatus(status));
       await this.say(toSpokenResult(result), result);
     }
     return { status, tool, result };
@@ -521,7 +523,7 @@ export class Planner {
     // check below and before anything is asked, prepared or run.
     const lone = [{ tool: name, arguments: choice.input, describe: "" }];
     const setUp = checkNotSetUp(lone, this.registry);
-    if (!setUp.ok) return await this.refuseLone(instruction, choice.name, setUp.reason);
+    if (!setUp.ok) return await this.refuseLone(instruction, choice.name, setUp.reason, notSetUpLook(setUp));
 
     // A lone create carrying only a made-up title when the user pointed at something (core/
     // chain.ts, `checkUnreadContent`), or any lone call with a blank nothing fills
@@ -861,7 +863,7 @@ export class Planner {
         result,
         status: "ok",
       });
-      this.shell.showResult(result);
+      this.shell.showResult(result, lookForStatus("ok"));
       // SPOKEN ONLY WHEN IT IS THE ANSWER. Inside a chain the intermediate steps are shown but
       // not said: mid-chain the app is working rather than answering, and `toSpokenResult`'s
       // "want me to read the rest?" offer would be a lie when the hotkey that would answer it
@@ -914,7 +916,7 @@ export class Planner {
     // and before every other check: no step of this plan runs.
     const setUp = checkNotSetUp(steps, this.registry);
     if (!setUp.ok) {
-      return await this.refusePlan(instruction, proposed, setUp.reason);
+      return await this.refusePlan(instruction, proposed, setUp.reason, notSetUpLook(setUp));
     }
 
     // A blank the model wrote that nothing will fill — "{selected_text}" (core/chain.ts,
@@ -997,6 +999,8 @@ export class Planner {
     // from here on, because every one of them comes after the preview was shown.
     const shown = planPhrases(steps, this.registry);
     const withPlan = (outcome: PlannerOutcome): PlannerOutcome => ({ ...outcome, plan: shown });
+    // M39b. The steps list the notch is showing, once the preview has gone up.
+    let stepsShown: StepsView | null = null;
     try {
       // Decision 2: the whole plan, up front, for transparency. NOT approval — the gates still
       // fire per step, on real arguments, when execution reaches them.
@@ -1007,6 +1011,9 @@ export class Planner {
       const previewShownAt = Date.now();
       const preview = previewPlan(steps, this.registry);
       await this.shell.executeAction({ kind: "notify", payload: note === null ? preview : `${preview}\n${note}` });
+      // M39b. The same plan as a list the notch moves through (core/notch/steps.ts).
+      stepsShown = stepsView(steps, this.registry);
+      this.shell.showSteps?.(stepsShown);
       const plan = spokenPlan(steps, this.registry);
       await this.say(toSpokenNarration(plan), plan);
       if (note !== null) await this.say(toSpokenNarration(note), note);
@@ -1029,6 +1036,10 @@ export class Planner {
 
       for (const [index, step] of steps.entries()) {
         this.chain.step(index + 1);
+        if (stepsShown !== null) {
+          stepsShown = stepStarted(stepsShown, index);
+          this.shell.showSteps?.(stepsShown);
+        }
         const tool = this.registry.find((t) => t.name === step.tool);
         if (tool === undefined) return withPlan(await this.refuse(instruction));
 
@@ -1075,6 +1086,10 @@ export class Planner {
           return withPlan(await this.stopChain(steps, index, reason, outcome.status, tool.name));
         }
         results.push(outcome.result ?? "");
+        if (stepsShown !== null) {
+          stepsShown = stepFinished(stepsShown, index);
+          this.shell.showSteps?.(stepsShown);
+        }
       }
 
       // The last step's result is already on screen and already spoken — it IS the answer, so
@@ -1091,6 +1106,8 @@ export class Planner {
       // In the `finally`, not after: a chain that THREW must not leave the hotkeys blocked
       // forever with nothing running. Same reasoning as confirm()'s own finally.
       this.chain.end();
+      // M39b. The list goes; the chain's answer (or where it stopped) is what is left showing.
+      if (stepsShown !== null) this.shell.showSteps?.(null);
     }
   }
 
@@ -1214,6 +1231,8 @@ export class Planner {
     instruction: string,
     sent: string,
     reason: string,
+    // M39b. How the notch draws it: grey by default; a not-set-up refusal names its features.
+    look: ResultLook = lookForStatus("refused"),
   ): Promise<PlannerOutcome> {
     this.log.logAction({
       ts: new Date().toISOString(),
@@ -1223,7 +1242,7 @@ export class Planner {
       result: reason,
       status: "refused",
     });
-    this.shell.showResult(reason);
+    this.shell.showResult(reason, look);
     await this.say(toSpokenResult(reason), reason);
     return { status: "refused", tool: null, result: reason, proposed: { tool: sent } };
   }
@@ -1239,6 +1258,7 @@ export class Planner {
     instruction: string,
     proposed: readonly PlannedStep[],
     reason: string,
+    look: ResultLook = lookForStatus("refused"),
   ): Promise<PlannerOutcome> {
     this.log.logAction({
       ts: new Date().toISOString(),
@@ -1253,7 +1273,7 @@ export class Planner {
       result: reason,
       status: "refused",
     });
-    this.shell.showResult(reason);
+    this.shell.showResult(reason, look);
     await this.say(toSpokenResult(reason), reason);
     return {
       status: "refused",
@@ -1275,7 +1295,7 @@ export class Planner {
     tool: string,
   ): Promise<PlannerOutcome> {
     const message = stoppedMessage(steps, stoppedAt, reason);
-    this.shell.showResult(message);
+    this.shell.showResult(message, lookForStatus(status));
     await this.say(toSpokenResult(message), message);
     return {
       status,
@@ -1344,7 +1364,7 @@ export class Planner {
   // names none. `reply` says so on the `[main]` line.
   private async refuse(instruction: string): Promise<PlannerOutcome> {
     this.log.logMiss(instruction);
-    this.shell.showResult(REFUSAL);
+    this.shell.showResult(REFUSAL, lookForStatus("no_tool"));
     await this.say(toSpokenResult(REFUSAL), REFUSAL);
     return { status: "no_tool", tool: null, result: REFUSAL, reply: "fixed refusal" };
   }
@@ -1378,7 +1398,7 @@ export class Planner {
       result: shown,
       status: "answered",
     });
-    this.shell.showResult(shown);
+    this.shell.showResult(shown, lookForStatus("answered"));
     await this.say(lead === null ? toSpokenResult(text) : toSpokenWithLead(`${lead} `, text), lead === null ? text : `${lead} ${text}`);
     return {
       status: "answered",
@@ -1413,8 +1433,10 @@ export class Planner {
       result: reason,
       status: "refused",
     });
+    // M39b: grey, as every refusal.
+    const refusedLook = lookForStatus("refused");
     const shown = `${reason}\n\nWhat I heard: “${instruction.trim()}”`;
-    this.shell.showResult(shown);
+    this.shell.showResult(shown, refusedLook);
     await this.say(toSpokenResult(reason), reason);
     return { status: "refused", tool: null, result: shown, proposed: { calls: tools } };
   }
@@ -1440,7 +1462,7 @@ export class Planner {
       result: shown,
       status: "no_tool",
     });
-    this.shell.showResult(shown);
+    this.shell.showResult(shown, lookForStatus("no_tool"));
     await this.say(toSpokenResult(shown), shown);
     return { status: "no_tool", tool: null, result: shown };
   }
@@ -1463,7 +1485,7 @@ export class Planner {
       status: "refused",
     });
     if (report) {
-      this.shell.showResult(message); // verbatim — the tool already phrased it for a human
+      this.shell.showResult(message, lookForStatus("refused")); // verbatim — the tool already phrased it for a human
       await this.say(toSpokenResult(message), message);
     }
     return { status: "refused", tool, result: message };
@@ -1486,7 +1508,7 @@ export class Planner {
     });
     const shown = `Something went wrong: ${message}`;
     if (report) {
-      this.shell.showResult(shown);
+      this.shell.showResult(shown, lookForStatus("error"));
       await this.say(toSpokenResult(shown), shown);
     }
     // The CHAIN gets the wrapped sentence too, not the bare message: `stoppedMessage` leads with

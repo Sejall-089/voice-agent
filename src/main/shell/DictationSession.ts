@@ -1,6 +1,12 @@
 import type { AudioClip, Transcriber } from "../../core/types.ts";
 import type { ForegroundWindow, InputInjector } from "./InputInjector.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
+import type { ResultLook } from "../../core/notch/look.ts";
+
+// M39b: how dictation's endings are drawn until M39c gives dictation its own notch states:
+// nothing heard is grey (nothing broke), every other failure red.
+const BROKE: ResultLook = { kind: "error" };
+const NOTHING: ResultLook = { kind: "cantDo" };
 
 // System-wide dictation (M12): hold nothing, tap a SEPARATE hotkey to start, then press
 // ENTER to stop and type the transcript into whatever OS window currently has focus — in ANY
@@ -130,7 +136,7 @@ export class DictationSession {
     } catch (error) {
       if (this.is("recording")) {
         this.enter("idle");
-        this.shell.showResult(`Couldn't start recording: ${messageOf(error)}`);
+        this.shell.showResult(`Couldn't start recording: ${messageOf(error)}`, BROKE);
       }
     }
   }
@@ -155,7 +161,7 @@ export class DictationSession {
     if (!clip) return;
 
     if (clip.durationMs < this.minClipMs || clip.wav.byteLength === 0) {
-      this.giveUp(NOTHING_HEARD);
+      this.giveUp(NOTHING_HEARD, NOTHING);
       return;
     }
 
@@ -169,7 +175,7 @@ export class DictationSession {
 
     const text = transcript.trim();
     if (text.length === 0) {
-      this.giveUp(NOTHING_HEARD);
+      this.giveUp(NOTHING_HEARD, NOTHING);
       return;
     }
 
@@ -253,9 +259,9 @@ export class DictationSession {
     }
   }
 
-  private giveUp(message: string): void {
+  private giveUp(message: string, look: ResultLook = BROKE): void {
     this.enter("idle");
-    this.shell.showResult(message);
+    this.shell.showResult(message, look);
   }
 
   private enter(state: VoiceState, detail?: string): void {

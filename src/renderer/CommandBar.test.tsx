@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { CommandBar, flattenNewlines } from "./CommandBar.tsx";
+import type { NotchEcho, ResultLook } from "../core/notch/look.ts";
+import type { StepsView } from "../core/notch/steps.ts";
+import { QUEUE_WAIT_MS } from "./notch/useLitWords.ts";
+import { MORPH_MS } from "./notch/Notch.tsx";
 
 // The bar's text box, in a real DOM (jsdom): a textarea that WRAPS, and every flow that reads
 // or writes it — an instruction capture, a question's answer, the resets.
@@ -12,6 +16,12 @@ import { CommandBar, flattenNewlines } from "./CommandBar.tsx";
 //
 // WHAT THIS CANNOT SHOW: that the text actually wraps, or how tall the box gets. jsdom does no
 // layout (every scrollHeight is 0). That is scripts/bar-wrap-recon.cjs, against a real window.
+//
+// M39b: the bar is drawn as the notch. What is pinned here is which state is drawn for what main
+// sent (data-kind, the classes, the words), what is reported to main (sizes, the setup button),
+// and the lit words' timing. What the notch LOOKS like on screen (the shape, the morph, the sweep)
+// no DOM without layout can say: that is the recons (scripts/notch-recon.cjs and the M39b re-runs)
+// and a person's eyes.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,8 +29,8 @@ import { CommandBar, flattenNewlines } from "./CommandBar.tsx";
 // callback so a test can fire it as main would; every outgoing call is recorded.
 function fakeApi() {
   const sent: string[] = [];
-  // M38b: the thread's reads, kept apart from `sent` (the bar reads once as it mounts).
-  const historyReads: (number | undefined)[] = [];
+  // M39b: every size the page reported, kept apart from `sent`.
+  const sizes: { width: number; height: number }[] = [];
   const handlers = new Map<string, (...args: never[]) => void>();
   const on =
     (name: string) =>
@@ -41,6 +51,9 @@ function fakeApi() {
     onVoiceState: on("voiceState"),
     onThinking: on("thinking"),
     onCaption: on("caption"),
+    onSteps: on("steps"),
+    onAnchor: on("anchor"),
+    onSpeechQueued: on("speechQueued"),
     onSpeak: on("speak"),
     onStopSpeaking: on("stopSpeaking"),
     onChime: on("chime"),
@@ -48,9 +61,8 @@ function fakeApi() {
     submit: (text: string) => void sent.push(`submit:${JSON.stringify(text)}`),
     close: () => void sent.push("close"),
     openSettings: () => void sent.push("openSettings"),
-    reportHeight: (height: number) => void sent.push(`height:${height}`),
-    // Never answers: these tests count reads; what the thread draws is HistoryThread.test.tsx's.
-    historyPage: (before?: number) => (historyReads.push(before), new Promise<never>(() => undefined)),
+    openSetup: (target: unknown) => void sent.push(`openSetup:${JSON.stringify(target)}`),
+    reportSize: (size: { width: number; height: number }) => (sizes.push(size), Promise.resolve()),
     notifyTyping: () => void sent.push("typing"),
     openResultLink: () => undefined,
     voiceStarted: () => undefined,
@@ -62,7 +74,7 @@ function fakeApi() {
     if (handler === undefined) throw new Error(`nothing is listening for ${name}`);
     act(() => handler(...args));
   };
-  return { api, sent, fire, historyReads };
+  return { api, sent, fire, sizes };
 }
 
 let host: HTMLDivElement;
@@ -96,6 +108,26 @@ function enter(text: string): void {
   act(() => {
     setter?.call(box(), text);
     box().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+// An echo as main sends it (M39b): the text, its look, whether the voice will read it, a button.
+function echo(text: string, look: ResultLook = { kind: "answer" }, extra: Partial<NotchEcho> = {}): NotchEcho {
+  return { text, look, willSpeak: false, button: null, ...extra };
+}
+
+const kind = (): string | null => host.querySelector(".notch-content")?.getAttribute("data-kind") ?? null;
+
+// One animation frame, and anything it started.
+async function nextFrame(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  });
+}
+
+async function wait(ms: number): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
   });
 }
 
@@ -204,7 +236,7 @@ describe("the flows that read and write the box still work", () => {
     expect(host.querySelector(".command-question")?.textContent).toBe("Which channel is the bugs channel?");
     // A half-typed instruction must not become the answer.
     expect(box().value).toBe("");
-    expect(box().placeholder).toContain("type your answer");
+    expect(box().placeholder).toBe("Type your answer");
 
     const before = bridge.sent.length;
     enter("#bugs");
@@ -233,7 +265,7 @@ describe("the flows that read and write the box still work", () => {
     bridge.fire("ask", null);
     expect(host.querySelector(".command-question")).toBeNull();
     expect(box().value).toBe("");
-    expect(box().placeholder).toContain("ask me anything");
+    expect(box().placeholder).toBe("Ask me anything, or just talk");
   });
 
   it("RESET (the bar was hidden) clears the box", () => {
@@ -248,11 +280,16 @@ describe("the flows that read and write the box still work", () => {
     expect(bridge.sent).toEqual(['submit:""']);
   });
 
-  it("DICTATION DISPLAY: what was heard is shown in its own line, in full, and the box stays empty", () => {
+  // M39b: what was heard is the question line, like a typed instruction (it used to be a line of
+  // its own, "heard: “…”", under an empty box).
+  it("SPOKEN: what was heard goes in the box, in full, as the question line", () => {
     const heard = "create an issue on github for body format and send these notes to fun channel";
     bridge.fire("voiceState", "idle", heard);
-    expect(host.querySelector(".voice-heard")?.textContent).toBe(`heard: “${heard}”`);
-    expect(box().value).toBe("");
+    bridge.fire("thinking", true);
+    expect(box().value).toBe(heard);
+    expect(kind()).toBe("thinking");
+    expect(host.querySelector(".input-row")?.classList.contains("as-line")).toBe(true);
+    expect(host.querySelector(".voice-heard")).toBeNull();
   });
 
   it("FOCUS after a background job's dialog: the box takes focus, the text is unchanged, the caret is at the END and nothing is selected", async () => {
@@ -284,6 +321,7 @@ describe("the flows that read and write the box still work", () => {
 
   it("STATUS: a null takes the line down, and leaves the typed text alone", () => {
     enter("hello to all channels");
+    press("Enter");
     bridge.fire("status", "There's a confirmation waiting — answer it on screen.");
     expect(host.querySelector(".command-status")?.textContent).toBe("There's a confirmation waiting — answer it on screen.");
     bridge.fire("status", null);
@@ -293,7 +331,7 @@ describe("the flows that read and write the box still work", () => {
 
   it("the refusal's second paragraph is drawn in the result area as its own line of text", () => {
     const refusal = "I tried to decide more than one thing in a single step.\n\nWhat I heard: “do two things”";
-    bridge.fire("echo", refusal);
+    bridge.fire("echo", echo(refusal, { kind: "cantDo" }));
     expect(host.querySelector(".command-echo")?.textContent).toContain("What I heard: “do two things”");
   });
 });
@@ -312,115 +350,354 @@ describe("the settings gear", () => {
   });
 });
 
-// B7b. The keys moved out of the placeholder (where they wrapped onto a second line) into a hint
-// line under the box. It must say the right keys for what the box is for, and get out of the way
-// of anything the bar has to show below the box.
-describe("the key hint (B7b)", () => {
-  const hint = (): string | null => host.querySelector(".bar-hint")?.textContent ?? null;
-
-  it("says how to run and cancel when the bar opens empty", () => {
-    expect(hint()).toBe("enter to run · esc to cancel");
+// M39b. One state at a time (core/notch/view.ts notchKind; its order is tested there). These pin
+// that the page draws the state main's messages put it in, with the right words and parts.
+describe("the notch's states (M39b)", () => {
+  it("TYPING when it opens: the box, a mic and the gear; no hint line under it", () => {
+    expect(kind()).toBe("typing");
+    expect(host.querySelector(".typing-dot")).not.toBeNull();
+    expect(host.querySelector(".settings-gear")).not.toBeNull();
+    expect(host.querySelector(".notch-bars")).toBeNull();
+    expect(host.querySelector(".bar-hint")).toBeNull();
   });
 
-  it("says how to ANSWER while a question is up", () => {
+  it("LISTENING: the teal mic and the bars; typing is still how to cancel", () => {
+    bridge.fire("voiceState", "recording");
+    expect(kind()).toBe("listening");
+    expect(box().placeholder).toBe("Listening…");
+    expect(host.querySelector(".lead .teal")).not.toBeNull();
+    expect(host.querySelector(".notch-bars")?.classList.contains("bars-listening")).toBe(true);
+    expect(host.querySelector(".settings-gear")).toBeNull();
+  });
+
+  it("STOPPED at the 90 s cap: one amber line with its keys, and Enter still runs it", () => {
+    bridge.fire("voiceState", "stopped");
+    expect(kind()).toBe("stopped");
+    expect(box().placeholder).toBe("Stopped at 90 seconds");
+    expect(host.querySelector(".notch-hint-inline")?.textContent).toBe("enter to run · esc to discard");
+    press("Enter");
+    expect(bridge.sent).toEqual(['submit:""']);
+  });
+
+  it("THINKING: the question line with the violet sweep over it, and the bars ripple; no spinner, no word", () => {
+    enter("where do I change the font?");
+    press("Enter");
+    bridge.fire("thinking", true);
+    expect(kind()).toBe("thinking");
+    expect(host.querySelector(".line-sweep")?.textContent).toBe("where do I change the font?");
+    expect(box().classList.contains("under-sweep")).toBe(true);
+    expect(host.querySelector(".notch-bars")?.classList.contains("bars-thinking")).toBe(true);
+    expect(host.textContent).not.toMatch(/thinking/i);
+    expect(host.querySelector(".spin")).toBeNull();
+  });
+
+  it("THINKING while writing down what was said: the bars, and that sentence in the line", () => {
+    bridge.fire("voiceState", "transcribing");
+    expect(kind()).toBe("thinking");
+    expect(box().placeholder).toBe("Writing down what you said…");
+  });
+
+  it("typing during THINKING takes the sweep off: the new text is ordinary text", () => {
+    enter("summarize this");
+    press("Enter");
+    bridge.fire("thinking", true);
+    enter("summarize this and");
+    expect(host.querySelector(".line-sweep")).toBeNull();
+    expect(host.querySelector(".input-row")?.classList.contains("as-line")).toBe(false);
+  });
+
+  it("a SHORT ANSWER sits in the notch under the question line", () => {
+    enter("how long is the review?");
+    press("Enter");
+    bridge.fire("echo", echo("It runs for 45 minutes."));
+    expect(kind()).toBe("answer");
+    expect(host.querySelector(".command-echo.look-answer")?.textContent).toBe("It runs for 45 minutes.");
+    expect(host.querySelector(".notch-sheet")).toBeNull();
+  });
+
+  it("a LONG ANSWER goes in the light sheet under a slim notch, links and all", async () => {
+    const long = [
+      "Priya wants to move Friday's design review, and needs an answer by tomorrow.",
+      "The new time is Monday at 10, same room, for 45 minutes.",
+      "She asks for the revised mockups by Sunday evening, so the team can read them first.",
+      "Two people can't make Monday and will send notes instead.",
+      "https://linear.app/team/issue/ENG-12",
+    ].join("\n");
+    bridge.fire("echo", echo(long));
+    expect(kind()).toBe("slim");
+    await wait(MORPH_MS + 60);
+    expect(host.querySelector(".notch-sheet.on")?.textContent).toContain("Two people can't make Monday");
+    expect(host.querySelector(".notch-sheet .result-link")?.getAttribute("href")).toBe("https://linear.app/team/issue/ENG-12");
+    // The answer is in the sheet, not also in the notch.
+    expect(host.querySelector(".command-echo")).toBeNull();
+  });
+
+  it("ASKS BACK: the question in amber's place above the box, and the keys under it", () => {
+    bridge.fire("ask", "Which channel should I send it to?");
+    expect(kind()).toBe("ask");
+    expect(host.querySelector(".ask-head .amber")).not.toBeNull();
+    expect(host.querySelector(".ask-head .command-question")?.textContent).toBe("Which channel should I send it to?");
+    expect(host.querySelector(".notch-hint")?.textContent).toBe("enter to answer · esc to cancel, nothing is sent");
+  });
+
+  it("a QUESTION outranks everything else on screen: a result, steps, the microphone", () => {
+    bridge.fire("echo", echo("Drafted."));
+    bridge.fire("steps", { labels: ["Read", "Send"], asksOk: [false, true], running: 1, done: 1 } satisfies StepsView);
     bridge.fire("ask", "Which channel?");
-    expect(hint()).toBe("enter to answer · esc to cancel");
+    expect(kind()).toBe("ask");
   });
 
-  it.each([
-    ["listening", () => bridge.fire("voiceState", "recording")],
-    ["thinking", () => bridge.fire("thinking", true)],
-    ["a narration", () => bridge.fire("status", "Opening the reply box…")],
-    ["a result", () => bridge.fire("echo", "Sent.")],
-  ])("is gone while the bar shows %s", (_label, show) => {
-    act(() => show());
-    expect(hint()).toBeNull();
-  });
-});
-
-describe("the caption (M37b)", () => {
-  const caption = (): string | null => host.querySelector(".command-caption")?.textContent ?? null;
-
-  it("shows the sentence being spoken, follows it, and goes when the voice stops", () => {
-    bridge.fire("echo", "The capital of France is Paris. It sits on the Seine.");
-    expect(caption()).toBeNull();
-
-    bridge.fire("caption", "The capital of France is Paris.");
-    expect(caption()).toBe("The capital of France is Paris.");
-    bridge.fire("caption", "It sits on the Seine.");
-    expect(caption()).toBe("It sits on the Seine.");
-
-    bridge.fire("caption", null);
-    expect(caption()).toBeNull();
-    // The result stays: the caption is extra, never a replacement.
-    expect(host.querySelector(".command-echo")?.textContent).toContain("Paris");
+  it("STEPS: ticked as each finishes, the running one spins, and a hand marks the one that asks", () => {
+    enter("summarize my latest email and send it to standup");
+    press("Enter");
+    bridge.fire("thinking", true);
+    bridge.fire("steps", {
+      labels: ["Read your latest email", "Summarise it", "Send the summary to #standup"],
+      asksOk: [false, false, true],
+      running: 1,
+      done: 1,
+    } satisfies StepsView);
+    expect(kind()).toBe("steps");
+    expect(host.querySelector(".steps-head")?.textContent).toBe("Working through 3 steps2 of 3");
+    const rows = [...host.querySelectorAll(".step")];
+    expect(rows.map((row) => row.className)).toEqual(["step step-done", "step step-running", "step step-pending"]);
+    expect(rows.map((row) => row.querySelector(".step-asks") !== null)).toEqual([false, false, true]);
+    // A narration while the chain runs shows under the list.
+    bridge.fire("status", "Opening the reply box…");
+    expect(host.querySelector(".command-status")?.textContent).toBe("Opening the reply box…");
+    // When the chain ends its steps go, and the result shows.
+    bridge.fire("echo", echo("Sent to #standup."));
+    bridge.fire("steps", null);
+    expect(kind()).toBe("answer");
   });
 
-  // Sejal's live H1 (2026-12-06): a one-sentence answer was shown twice while it was spoken.
-  it("is not drawn when it is the whole result again (a one-sentence answer)", () => {
-    bridge.fire("echo", "The capital of Maharashtra is Mumbai.");
-    bridge.fire("caption", "The capital of Maharashtra is Mumbai.");
-
-    expect(caption()).toBeNull();
-    // Precondition: the result itself is there, once.
-    expect(host.querySelector(".command-echo")?.textContent).toBe("The capital of Maharashtra is Mumbai.");
+  it("an ERROR is red, with what broke and whether anything was sent", () => {
+    bridge.fire("echo", echo("Couldn't finish: the connection dropped. Nothing was sent.", { kind: "error" }));
+    expect(kind()).toBe("error");
+    expect(host.querySelector(".command-echo.look-error .lead svg")).not.toBeNull();
+    expect(host.querySelector(".look-error .echo-text")?.textContent).toBe("Couldn't finish: the connection dropped. Nothing was sent.");
   });
 
-  it("the same, when the result's spacing differs from the sentence spoken", () => {
-    bridge.fire("echo", "The capital of India\nis New Delhi. ");
-    bridge.fire("caption", "The capital of India is New Delhi.");
-    expect(caption()).toBeNull();
+  it("CAN'T DO is grey, not red: nothing broke", () => {
+    bridge.fire("echo", echo("I can't do that yet.", { kind: "cantDo" }));
+    expect(kind()).toBe("cantDo");
+    expect(host.querySelector(".look-error")).toBeNull();
+    expect(host.querySelector(".look-cantDo .echo-text")?.textContent).toBe("I can't do that yet.");
   });
 
-  it("is still drawn when the result says more than the sentence (a longer answer)", () => {
-    bridge.fire("echo", "The capital of India is New Delhi. It is the seat of the government.");
-    bridge.fire("caption", "The capital of India is New Delhi.");
-    expect(caption()).toBe("The capital of India is New Delhi.");
+  it("NOT SET UP: the sentence and a white button that asks main to open that card, nothing else", () => {
+    bridge.fire(
+      "echo",
+      echo("Slack isn't set up yet. Add a Slack bot token or a webhook.", { kind: "notSetUp", features: ["slack"] }, {
+        button: { label: "Set up", target: { page: "accounts", card: "slack" } },
+      }),
+    );
+    expect(kind()).toBe("notSetUp");
+    const button = host.querySelector(".setup-button") as HTMLButtonElement;
+    expect(button.textContent).toBe("Set up");
+    act(() => button.click());
+    expect(bridge.sent).toEqual(['openSetup:{"page":"accounts","card":"slack"}']);
   });
 
-  it("is cleared when the bar opens again or is reset, even if the stop never arrived", () => {
-    bridge.fire("caption", "Still talking.");
-    bridge.fire("show");
-    expect(caption()).toBeNull();
-
-    bridge.fire("caption", "Still talking.");
-    bridge.fire("reset");
-    expect(caption()).toBeNull();
-  });
-});
-
-describe("the history thread (M38b)", () => {
-  it("is read when the bar opens", () => {
-    const before = bridge.historyReads.length;
-    bridge.fire("show");
-    expect(bridge.historyReads.length).toBe(before + 1);
-    expect(bridge.historyReads.at(-1)).toBeUndefined();
+  it("NOT SET UP with no button (Google Calendar in the installed app): the sentence alone", () => {
+    bridge.fire("echo", echo("Google Calendar isn't available in this version of the app.", { kind: "notSetUp", features: ["calendar"] }));
+    expect(kind()).toBe("notSetUp");
+    expect(host.querySelector(".setup-button")).toBeNull();
   });
 
-  it("a NEW typed instruction takes the last answer off the result line and reads the thread again", () => {
-    bridge.fire("echo", "The capital of France is Paris.");
-    const before = bridge.historyReads.length;
+  it("FIRST RUN: no OpenAI key, and the button opens Settings at that card", () => {
+    bridge.fire(
+      "echo",
+      echo("Add your OpenAI key to start", { kind: "firstRun" }, {
+        button: { label: "Open settings", target: { page: "accounts", card: "openai" } },
+      }),
+    );
+    expect(kind()).toBe("firstRun");
+    act(() => (host.querySelector(".setup-button") as HTMLButtonElement).click());
+    expect(bridge.sent).toEqual(['openSetup:{"page":"accounts","card":"openai"}']);
+  });
+
+  it("the NARRATION line shows while it works, and a result takes it down", () => {
+    enter("reply to this email");
+    press("Enter");
+    bridge.fire("thinking", true);
+    bridge.fire("status", "Reading the open email and drafting a reply…");
+    expect(kind()).toBe("status");
+    expect(host.querySelector(".command-status")?.textContent).toBe("Reading the open email and drafting a reply…");
+    bridge.fire("echo", echo("Drafted."));
+    expect(host.querySelector(".command-status")).toBeNull();
+  });
+
+  it("a new instruction takes the last answer away, and its own line becomes the question line", () => {
+    bridge.fire("echo", echo("The capital of France is Paris."));
     enter("and Spain?");
     press("Enter");
     expect(bridge.sent).toContain('submit:"and Spain?"');
     expect(host.querySelector(".command-echo")).toBeNull();
-    expect(bridge.historyReads.length).toBe(before + 1);
+    expect(kind()).toBe("typing");
   });
 
-  it("a question's ANSWER does neither: it belongs to the turn still running", () => {
-    bridge.fire("echo", "Drafted.");
-    bridge.fire("ask", "Which channel?");
-    const before = bridge.historyReads.length;
-    enter("bugs");
-    press("Enter");
-    expect(bridge.sent).toContain('submit:"bugs"');
-    expect(bridge.historyReads.length).toBe(before);
+  it("the old caption line and the history thread are gone from the island", () => {
+    bridge.fire("echo", echo("The capital of France is Paris. It sits on the Seine.", { kind: "answer" }, { willSpeak: true }));
+    bridge.fire("caption", { text: "The capital of France is Paris.", clipMs: 1500 });
+    expect(host.querySelector(".command-caption")).toBeNull();
+    expect(host.querySelector(".history-thread")).toBeNull();
+  });
+});
+
+// M39b. Words light as the voice says them (renderer/notch/useLitWords.ts, core/notch/wordTiming.ts).
+describe("words lit as they are spoken (M39b)", () => {
+  const unlit = (): string[] => [...host.querySelectorAll(".command-echo .w:not(.lit)")].map((w) => w.textContent ?? "");
+  const litWords = (): string[] => [...host.querySelectorAll(".command-echo .w.lit")].map((w) => w.textContent ?? "");
+  const allLit = (): boolean => host.querySelector(".command-echo .w") === null;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const advance = (ms: number): void => act(() => void vi.advanceTimersByTime(ms));
+
+  it("an answer the voice will read starts grey, and lights word by word through its sentence's clip", () => {
+    bridge.fire("echo", echo("It runs for 45 minutes. It starts Monday.", { kind: "answer" }, { willSpeak: true }));
+    expect(litWords()).toEqual([]);
+    expect(unlit()).toHaveLength(8);
+    bridge.fire("speechQueued");
+    // The words of "It runs for 45 minutes." by their share of 19 characters (2+4+3+2+8): "It" at
+    // 0 ms, "runs" at 200, "for" at 600, "45" at 900, "minutes." at 1100. Halfway in (950 ms), four
+    // have started.
+    bridge.fire("caption", { text: "It runs for 45 minutes.", clipMs: 1900 });
+    expect(litWords()).toEqual(["It"]);
+    advance(950);
+    expect(litWords()).toEqual(["It", "runs", "for", "45"]);
+    advance(950);
+    expect(litWords()).toEqual(["It", "runs", "for", "45", "minutes."]);
+    // The second sentence's words stay grey until it is said.
+    expect(unlit()).toEqual(["It", "starts", "Monday."]);
+    bridge.fire("caption", { text: "It starts Monday.", clipMs: 900 });
+    advance(900);
+    expect(unlit()).toEqual([]);
   });
 
-  it("a spoken instruction starting reads it again too", () => {
-    const before = bridge.historyReads.length;
-    bridge.fire("voiceStart");
-    expect(bridge.historyReads.length).toBe(before + 1);
+  it("lit words stay lit, and everything lights when the voice stops", () => {
+    bridge.fire("echo", echo("One. Two. Three.", { kind: "answer" }, { willSpeak: true }));
+    bridge.fire("caption", { text: "One.", clipMs: 300 });
+    advance(300);
+    expect(litWords()).toEqual(["One."]);
+    bridge.fire("caption", null);
+    expect(allLit()).toBe(true);
+    expect(host.querySelector(".command-echo")?.textContent).toBe("One. Two. Three.");
+  });
+
+  it("nothing queued to be said soon after the answer: everything lights, it is not left grey", () => {
+    bridge.fire("echo", echo("Sent to #standup.", { kind: "answer" }, { willSpeak: true }));
+    expect(allLit()).toBe(false);
+    advance(QUEUE_WAIT_MS - 1);
+    expect(allLit()).toBe(false);
+    advance(1);
+    expect(allLit()).toBe(true);
+  });
+
+  it("speech queued keeps it grey past that wait, for the voice to light", () => {
+    bridge.fire("echo", echo("Sent to #standup.", { kind: "answer" }, { willSpeak: true }));
+    bridge.fire("speechQueued");
+    advance(QUEUE_WAIT_MS * 3);
+    expect(allLit()).toBe(false);
+  });
+
+  it("an answer the voice will not read is drawn lit from the start", () => {
+    bridge.fire("echo", echo("It's 2:51 PM."));
+    expect(allLit()).toBe(true);
+  });
+
+  it("a sentence the answer does not contain lights nothing, and the next one still finds its place", () => {
+    bridge.fire("echo", echo("Paris is the capital.", { kind: "answer" }, { willSpeak: true }));
+    bridge.fire("caption", { text: "Reading the open email.", clipMs: 500 });
+    advance(500);
+    expect(litWords()).toEqual([]);
+    bridge.fire("caption", { text: "Paris is the capital.", clipMs: 400 });
+    advance(400);
+    expect(unlit()).toEqual([]);
+  });
+});
+
+describe("words lit in the sheet (M39b)", () => {
+  // Real timers: the sheet is drawn once the window has grown, which is an animation frame away.
+  it("the words in the light sheet light too", async () => {
+    const long = ["First line of a long answer that goes on.", "Second.", "Third.", "Fourth.", "Fifth."].join("\n");
+    bridge.fire("echo", echo(long, { kind: "answer" }, { willSpeak: true }));
+    bridge.fire("speechQueued");
+    expect(kind()).toBe("slim");
+    await wait(MORPH_MS + 60);
+    expect(host.querySelectorAll(".notch-sheet .w")).toHaveLength(13);
+    expect(host.querySelectorAll(".notch-sheet .w.lit")).toHaveLength(0);
+    bridge.fire("caption", { text: "First line of a long answer that goes on.", clipMs: 20 });
+    await wait(60);
+    expect(host.querySelectorAll(".notch-sheet .w.lit")).toHaveLength(9);
+  });
+});
+
+// M39b. The window follows the shape (core/notch/shape.ts, Notch.tsx): reported to main, grown to
+// the union before a shape grows, shrunk to the new shape after it settles. jsdom measures every
+// body as 0 tall, so every body here is one row (44): the widths are what change.
+describe("the size the notch reports (M39b)", () => {
+  it("reports the typing notch's size when it first draws: 540 wide plus the shoulders, one row", async () => {
+    await nextFrame();
+    expect(bridge.sizes.at(-1)).toEqual({ width: 568, height: 44 });
+  });
+
+  it("a NARROWER state: the shape shrinks first, and only then the window", async () => {
+    await nextFrame();
+    const before = bridge.sizes.length;
+    bridge.fire("echo", echo("Couldn't finish.", { kind: "error" }));
+    await nextFrame();
+    // Nothing yet: the window already holds the bigger old shape while the new one animates.
+    expect(bridge.sizes.slice(before)).toEqual([]);
+    await wait(MORPH_MS + 60);
+    expect(bridge.sizes.slice(before)).toEqual([{ width: 488, height: 44 }]);
+  });
+
+  it("a BIGGER state: the window grows to hold both first, before the shape moves", async () => {
+    await nextFrame();
+    bridge.fire("echo", echo("Couldn't finish.", { kind: "error" }));
+    await wait(MORPH_MS + 60);
+    const before = bridge.sizes.length;
+    const long = ["One long line of an answer that goes on and on.", "Two.", "Three.", "Four.", "Five."].join("\n");
+    bridge.fire("echo", echo(long));
+    // Not drawn yet: the window has not grown to hold it.
+    expect(host.querySelector(".notch-sheet")).toBeNull();
+    await nextFrame();
+    // The sheet with its shadow room (500 + 2 x 36), under the notch (44 + 8 + the sheet + 50).
+    const grown = bridge.sizes.slice(before);
+    expect(grown[0]).toEqual({ width: 572, height: 103 });
+    await wait(MORPH_MS + 60);
+    expect(host.querySelector(".notch-sheet.on")).not.toBeNull();
+    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(448);
+  });
+
+  it("a SHOW takes the typing shape at once, with no morph from the last answer", async () => {
+    await nextFrame();
+    bridge.fire("echo", echo("Couldn't finish.", { kind: "error" }));
+    await wait(MORPH_MS + 60);
+    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(488);
+    bridge.fire("show");
+    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(568);
+  });
+});
+
+// M39b (notepad-font F3): at the bottom of the work area the island floats; a notch only makes
+// sense against the top edge.
+describe("the island's edge (M39b)", () => {
+  it("is a notch at the top, and a floating shape with no shoulders at the bottom", () => {
+    expect(host.querySelector(".notch-stage")?.classList.contains("notch-top")).toBe(true);
+    const top = host.querySelector(".notch-shape path")?.getAttribute("d") ?? "";
+    expect(top.startsWith("M0 0 A14 14")).toBe(true);
+    bridge.fire("anchor", "bottom");
+    expect(host.querySelector(".notch-stage")?.classList.contains("notch-bottom")).toBe(true);
+    const bottom = host.querySelector(".notch-shape path")?.getAttribute("d") ?? "";
+    expect(bottom.startsWith("M0 0")).toBe(false);
+    expect(bottom).not.toContain("A14 14");
   });
 });
 
@@ -440,7 +717,7 @@ describe("the next instruction in the open island (M38 F3)", () => {
     enter("what time is it?");
     press("Enter");
     act(() => box().setSelectionRange(box().value.length, box().value.length));
-    bridge.fire("echo", "It's 2:51 PM.");
+    bridge.fire("echo", echo("It's 2:51 PM."));
   }
 
   it("when the answer arrives, the instruction it answers turns grey, and NOTHING is selected", () => {
@@ -448,7 +725,7 @@ describe("the next instruction in the open island (M38 F3)", () => {
     press("Enter");
     expect(grey()).toBe(false);
     act(() => box().setSelectionRange(box().value.length, box().value.length));
-    bridge.fire("echo", "It's 2:51 PM.");
+    bridge.fire("echo", echo("It's 2:51 PM."));
     expect(grey()).toBe(true);
     expect(selected()).toBe("");
     expect(box().value).toBe("what time is it?");
@@ -498,7 +775,7 @@ describe("the next instruction in the open island (M38 F3)", () => {
     enter("what time is it?");
     press("Enter");
     enter("what time is it? and the d");
-    bridge.fire("echo", "It's 2:51 PM.");
+    bridge.fire("echo", echo("It's 2:51 PM."));
     expect(grey()).toBe(false);
     press("x");
     expect(selected()).toBe("");
@@ -507,22 +784,28 @@ describe("the next instruction in the open island (M38 F3)", () => {
   it("only the FIRST answer marks it: once edited, a later echo of the same run leaves it alone", () => {
     enter("summarize this");
     press("Enter");
-    bridge.fire("echo", "Step 1 done.");
+    bridge.fire("echo", echo("Step 1 done."));
     press("ArrowLeft");
-    bridge.fire("echo", "Step 2 done.");
+    bridge.fire("echo", echo("Step 2 done."));
     expect(grey()).toBe(false);
   });
 
-  // No test for a spoken instruction or a question's answer: in both the box is empty when the
-  // answer arrives, so "nothing marked" holds whatever the rule is (the select-version's two such
-  // tests passed the unconditional-select mutation, and were removed).
+  // M39b: a SPOKEN instruction is now in the box too (what was heard), and is marked like a typed
+  // one. A question's answer still is not: the box is empty when its turn's answer arrives.
+  it("a spoken instruction's answer marks what was heard, and typing replaces it", () => {
+    bridge.fire("voiceState", "idle", "what time is it");
+    bridge.fire("echo", echo("It's 2:51 PM."));
+    expect(grey()).toBe(true);
+    press("w");
+    expect(selected()).toBe("what time is it");
+  });
 
   it("the bar opening again forgets it, and a question clears it", () => {
     answeredLine();
     bridge.fire("show");
     expect(grey()).toBe(false);
     enter("what time is it?");
-    bridge.fire("echo", "It's 2:51 PM.");
+    bridge.fire("echo", echo("It's 2:51 PM."));
     expect(grey()).toBe(false);
     answeredLine();
     bridge.fire("ask", "Which channel?");
@@ -532,7 +815,7 @@ describe("the next instruction in the open island (M38 F3)", () => {
   it("the second instruction is sent, and the first answer leaves the result line", () => {
     enter("what time is it?");
     press("Enter");
-    bridge.fire("echo", "It's 2:51 PM.");
+    bridge.fire("echo", echo("It's 2:51 PM."));
     enter("what's the date?");
     press("Enter");
     expect(bridge.sent.filter((line) => line.startsWith("submit:"))).toEqual([

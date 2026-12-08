@@ -32,7 +32,7 @@ import { VoiceSession } from "./shell/VoiceSession.ts";
 import { DictationSession } from "./shell/DictationSession.ts";
 import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
 import { combineInstructionBusy, createOnDictateHotkey } from "./dictate.ts";
-import { onSettingsGear } from "./settingsGear.ts";
+import { onSettingsGear, onSetupButton } from "./settingsGear.ts";
 import { IslandPlacement } from "./islandPlacement.ts";
 import { onHistoryPage } from "./historyHandler.ts";
 import { islandBounds, islandSize } from "../core/island.ts";
@@ -277,10 +277,19 @@ app.whenReady().then(() => {
   commandBar = createCommandBar();
 
   // M38a. The island's size follows its page; a display change re-places it.
-  const island = new IslandPlacement(commandBar, () => screen.getPrimaryDisplay().workArea);
-  ipcMain.on("commandbar:height", (event, height: unknown) => {
-    island.onHeight(event.sender === commandBar?.webContents, height);
-  });
+  // M39b: the page reports the whole size it draws (width and height), and is answered once the
+  // window has it, so it can grow the window before a shape grows (core/notch/shape.ts). It is
+  // told which edge the island is at, to draw a notch at the top or a floating shape at the bottom.
+  const island = new IslandPlacement(
+    commandBar,
+    () => screen.getPrimaryDisplay().workArea,
+    (anchor) => {
+      if (commandBar !== null && !commandBar.isDestroyed()) commandBar.webContents.send("commandbar:anchor", anchor);
+    },
+  );
+  ipcMain.handle("commandbar:size", (event, size: unknown) =>
+    island.onSize(event.sender === commandBar?.webContents, size),
+  );
   screen.on("display-metrics-changed", () => island.reposition());
 
   // M15. The bar is an always-on-top window (M38: the island at the top centre), and `pointAt`
@@ -299,6 +308,7 @@ app.whenReady().then(() => {
   keepOutOfCaptures(commandBar);
 
   const shell = new WindowsShell(commandBar);
+  shell.setPackaged(app.isPackaged);
   // M38 F6. A hidden bar is placed before each show: a scale change while it was hidden left it
   // off-centre (scripts/scale-recon.cjs).
   // Notepad-font F3: placeForShow also forgets a marker the island was keeping clear of, so every
@@ -740,6 +750,15 @@ app.whenReady().then(() => {
       openSettings: () => void settingsWindow.open(),
     });
   });
+  // M39b: the button on a not-set-up or first-run reply (src/main/settingsGear.ts).
+  ipcMain.on("commandbar:open-setup", (event, target: unknown) => {
+    onSetupButton({
+      fromBar: event.sender === commandBar?.webContents,
+      target,
+      shell,
+      openSettings: () => void settingsWindow.open(),
+    });
+  });
   // First run: nothing can be planned without an OpenAI key, so Settings opens by itself.
   if (firstRun(config)) {
     console.log("[main] no OpenAI key - opening Settings");
@@ -804,7 +823,8 @@ app.whenReady().then(() => {
         submitted,
         onTiming: (line) => console.log(line),
         // M37b. The sentence being said, as a caption in the bar.
-        onSpeaking: (text) => shell.showCaption(text),
+        // M39b: with the clip's length, so the notch lights each word as it is said.
+        onSpeaking: (text, clipMs) => shell.showCaption(text, clipMs),
       })
     : null;
   if (speech) shell.attachSpeech(speech);
@@ -833,6 +853,9 @@ app.whenReady().then(() => {
     buildPlanner,
     // M37a. Every run timed on the real clock, for the `[main]` line's timing bracket.
     now: Date.now,
+    // M39b. No OpenAI key at startup: a run that throws shows the first-run look. The key is read
+    // at startup (a saved key takes a restart), so the startup config is the one that applies.
+    firstRun: () => firstRun(config),
     // M37b. A press with a Realtime session plans on it; the chat model stays for tasks and as the
     // fallback when the session never connected.
     ...(realtime.available

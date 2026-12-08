@@ -1,0 +1,88 @@
+// M39b. Which state the notch is in, from what the page has been told.
+//
+// The bar used to stack every indicator it had (a question, a waveform, "thinking…", the status
+// line, the heard line, the caption, the result) one under another, each shown when its own
+// condition held. The notch shows ONE state at a time (docs/M39-plan.md, Part A), so the
+// conditions have an order, decided here, in one place a test can reach:
+//
+//   1. a question the app is waiting on (amber): the user is what it waits for;
+//   2. the microphone: listening, or stopped at the 90 s cap;
+//   3. a chain's steps, while the chain runs;
+//   4. a result, drawn by its look (answer, slim + sheet when long, error, can't do, not set up,
+//      first run);
+//   5. the narration of what it is about to do;
+//   6. working: thinking, or writing down what was said;
+//   7. otherwise, typing.
+//
+// Pure: no DOM, no electron.
+
+import type { NotchKind } from "./shape.ts";
+import type { NotchEcho } from "./look.ts";
+import type { StepsView } from "./steps.ts";
+
+export type BarVoice = "idle" | "recording" | "stopped" | "transcribing";
+
+export interface NotchInputs {
+  voice: BarVoice;
+  thinking: boolean;
+  question: string | null;
+  status: string | null;
+  steps: StepsView | null;
+  echo: NotchEcho | null;
+  // The answer is too long for the notch (answerIsLong): it goes in the light sheet.
+  long: boolean;
+}
+
+export function notchKind(inputs: NotchInputs): NotchKind {
+  if (inputs.question !== null) return "ask";
+  if (inputs.voice === "recording") return "listening";
+  if (inputs.voice === "stopped") return "stopped";
+  if (inputs.steps !== null) return "steps";
+  if (inputs.echo !== null) {
+    switch (inputs.echo.look.kind) {
+      case "answer":
+        return inputs.long ? "slim" : "answer";
+      case "error":
+        return "error";
+      case "cantDo":
+        return "cantDo";
+      case "notSetUp":
+        return "notSetUp";
+      case "firstRun":
+        return "firstRun";
+    }
+  }
+  if (inputs.status !== null) return "status";
+  if (inputs.thinking || inputs.voice === "transcribing") return "thinking";
+  return "typing";
+}
+
+// What the five bars do in a state: follow the microphone (teal), ripple (violet), or fade out.
+export type BarsMode = "listening" | "thinking" | "off";
+export function barsMode(kind: NotchKind, speaking: boolean): BarsMode {
+  if (kind === "listening" || kind === "stopped") return "listening";
+  if (speaking) return "off";
+  if (kind === "thinking" || kind === "status" || kind === "steps") return "thinking";
+  return "off";
+}
+
+// AN ANSWER LONGER THAN ABOUT THREE LINES GOES IN THE SHEET (Part A: "Short answers (up to ~3
+// lines) sit inside the black notch"). The page measures the answer as drawn at the notch's text
+// width and passes its height; three lines at the notch's line height, with a little slack for a
+// list's spacing, is the limit. Where nothing can be measured (a test's DOM does no layout) the
+// height is 0, and the answer is estimated from its text instead: every paragraph or list item
+// takes at least a line, and a line holds about CHARS_PER_LINE characters.
+export const ANSWER_LINE_HEIGHT = 21;
+export const ANSWER_MAX_LINES = 3;
+export const CHARS_PER_LINE = 64;
+
+export function answerIsLong(text: string, measuredHeight: number): boolean {
+  if (Number.isFinite(measuredHeight) && measuredHeight > 0) {
+    return measuredHeight > ANSWER_LINE_HEIGHT * ANSWER_MAX_LINES + 6;
+  }
+  const lines = text
+    .split(/\r?\n/)
+    .filter((line) => line.trim().length > 0)
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.trim().length / CHARS_PER_LINE)), 0);
+  return lines > ANSWER_MAX_LINES;
+}

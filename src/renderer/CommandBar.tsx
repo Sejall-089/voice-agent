@@ -1,16 +1,46 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { cardMaxHeight, ISLAND_PAD_BOTTOM, ISLAND_PAD_TOP } from "../core/island.ts";
-import { observeIslandHeight } from "./islandHeight.ts";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MicRecorder } from "./audio/recorder.ts";
 import { SpeechPlayer } from "./audio/player.ts";
 import { ChimePlayer } from "./audio/chime.ts";
 import chimeUrl from "./assets/needs-you.wav";
 import { ResultText } from "./ResultText.tsx";
-import { HistoryThread } from "./HistoryThread.tsx";
-import { Waveform } from "./Waveform.tsx";
-import { Dots, GearIcon, StopIcon } from "./icons.tsx";
+import { GearIcon } from "./icons.tsx";
+import { Notch } from "./notch/Notch.tsx";
+import { Bars } from "./notch/Bars.tsx";
+import { createSpeechFeed, useLitWords } from "./notch/useLitWords.ts";
+import {
+  AlertIcon,
+  CheckCircleIcon,
+  CircleIcon,
+  EarIcon,
+  HandIcon,
+  InfoIcon,
+  KeyIcon,
+  MicIcon,
+  PlugIcon,
+  QuestionIcon,
+  StopSquareIcon,
+} from "./notch/icons.tsx";
+import type { IslandAnchor } from "../core/island.ts";
+import type { NotchEcho } from "../core/notch/look.ts";
+import type { StepsView } from "../core/notch/steps.ts";
+import type { NotchKind } from "../core/notch/shape.ts";
+import { answerIsLong, barsMode, notchKind, type BarVoice } from "../core/notch/view.ts";
 
-type VoiceState = "idle" | "recording" | "stopped" | "transcribing";
+// M39b. The command bar, drawn as a notch at the top of the screen (docs/M39-plan.md, Part A).
+// It shows ONE state at a time, picked by core/notch/view.ts notchKind: typing, listening, the
+// 90 s stop, a question (amber), a chain's steps, a result by its look (answer, a long answer on a
+// slim notch over a light sheet, error, can't do, not set up, first run), the narration line, and
+// thinking. The shape, its morph and the window's size are renderer/notch/Notch.tsx.
+//
+// THE BOX IS ALWAYS THE SAME TEXTAREA, at the same place in the tree, in every state: it holds
+// the focus, the typed text, a question's answer and the M38 F3 "answered" line. In the states
+// after an instruction it is drawn as the grey question line (an ear icon: "what it heard"),
+// with the violet sweep over it while thinking. Typing still replaces the answered line, and a
+// click still keeps it for editing.
+//
+// The microphone, the speaker and the chime are here as before: this is the only window that
+// records and plays sound, so it is never recreated.
 
 // M38 F3. Keys that only modify another key: pressing one alone leaves the answered line as it is.
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "AltGraph"]);
@@ -23,13 +53,28 @@ export function replacesAnsweredLine(e: { key: string; ctrlKey: boolean; metaKey
   return e.key.length === 1;
 }
 
+// The states whose first row is the grey question line rather than the input.
+const LINE_KINDS: ReadonlySet<NotchKind> = new Set([
+  "thinking",
+  "status",
+  "steps",
+  "answer",
+  "slim",
+  "error",
+  "cantDo",
+  "notSetUp",
+  "firstRun",
+]);
+// The states the violet sweep runs over the question in.
+const SWEEP_KINDS: ReadonlySet<NotchKind> = new Set(["thinking", "status", "steps"]);
+
+// The width the answer is drawn at inside the notch: its body, less the padding either side.
+const ANSWER_TEXT_WIDTH = 520 - 2 * 18;
+
 export function CommandBar(): JSX.Element {
   const [text, setText] = useState("");
-  const [echo, setEcho] = useState<string | null>(null);
-  const [voice, setVoice] = useState<VoiceState>("idle");
-  const [heard, setHeard] = useState<string | null>(null);
-  // M37b. The sentence the voice is saying now; null when it is not speaking.
-  const [caption, setCaption] = useState<string | null>(null);
+  const [echo, setEcho] = useState<NotchEcho | null>(null);
+  const [voice, setVoice] = useState<BarVoice>("idle");
   const [thinking, setThinking] = useState(false);
   // Narration for a `caution` action (M10): "Reading the open email and drafting a reply…".
   // Separate from `echo` because it is what is ABOUT to happen, not the result.
@@ -37,19 +82,21 @@ export function CommandBar(): JSX.Element {
   // A question the app is waiting on (`askUser`). While it is up the input is the ANSWER box:
   // Enter submits whatever is there, an empty line included. Main owns when it ends.
   const [question, setQuestion] = useState<string | null>(null);
-  // M38b. Changes when the thread should be read again: the island opened, or a new instruction
-  // started (typed or spoken), which moves the answer that was showing up into the thread.
-  const [historyKey, setHistoryKey] = useState(0);
-  const loadHistory = useCallback((before?: number) => window.api.historyPage(before), []);
+  // M39b: a chain's steps and how far it has got, while it runs.
+  const [steps, setSteps] = useState<StepsView | null>(null);
+  // M39b: which edge the island is at (notepad-font F3 moves it to the bottom).
+  const [anchor, setAnchor] = useState<IslandAnchor>("top");
+  // M39b: the voice is saying something now (the bars fade out).
+  const [speaking, setSpeaking] = useState(false);
+  // M39b: the answer is too long for the notch, and goes in the sheet.
+  const [long, setLong] = useState(false);
+  // M39b: changes on every show and reset, so the notch takes its next shape at once.
+  const [instantKey, setInstantKey] = useState(0);
+  // M39b: the box was changed since the instruction it holds was sent: drawn as ordinary text,
+  // not as the grey question line.
+  const [editing, setEditing] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const islandRef = useRef<HTMLDivElement>(null);
-  // M38a: main sizes the window to whatever height the island reports.
-  useEffect(() => {
-    const island = islandRef.current;
-    if (island === null) return undefined;
-    return observeIslandHeight(island, (height) => window.api.reportHeight(height));
-  }, []);
+  const measureRef = useRef<HTMLDivElement>(null);
   // One recorder for the window's lifetime — the mic is opened and released per recording.
   // useRef(null) + lazy init, not useRef(new MicRecorder()): the latter constructs a
   // throwaway recorder on every single render.
@@ -62,13 +109,18 @@ export function CommandBar(): JSX.Element {
   // not share the speech player's.
   const chimeRef = useRef<ChimePlayer | null>(null);
   const chime = (chimeRef.current ??= new ChimePlayer(chimeUrl));
-  // What the waveform reads. Stable for the window's lifetime, like the recorder it reads.
+  // What the bars read. Stable for the window's lifetime, like the recorder it reads.
   const readLevel = useCallback(() => recorder.level(), [recorder]);
+  // The voice's sentences, shared by the lit words and the bars.
+  const feedRef = useRef<ReturnType<typeof createSpeechFeed> | null>(null);
+  const feed = (feedRef.current ??= createSpeechFeed());
+  const lit = useLitWords(echo, feed);
+  const reportSize = useCallback((size: { width: number; height: number }) => window.api.reportSize(size), []);
   // One "I started typing" signal per bar opening, not one per keystroke.
   const typedRef = useRef(false);
   // M38 F3. The instruction last sent from the box, until its answer arrives: then, if the box
-  // still holds exactly that, it is marked `answered`. Null when there is nothing to mark (spoken,
-  // a question's answer, or the answer has come).
+  // still holds exactly that, it is marked `answered`. Null when there is nothing to mark (a
+  // question's answer, or the answer has come).
   const submittedRef = useRef<string | null>(null);
   // M38 F3, as Sejal asked (2026-12-07: the blue selection "doesn't look good"). The box holds the
   // instruction just answered: it is drawn grey, with NO selection, and the first key that types
@@ -77,7 +129,7 @@ export function CommandBar(): JSX.Element {
   // ordinary text again, and is kept.
   const [answered, setAnswered] = useState(false);
   // Read inside IPC callbacks, which close over the first render's state otherwise.
-  const voiceRef = useRef<VoiceState>("idle");
+  const voiceRef = useRef<BarVoice>("idle");
   voiceRef.current = voice;
 
   useEffect(() => {
@@ -85,25 +137,30 @@ export function CommandBar(): JSX.Element {
       // Defer so focus lands after the window is actually shown/visible.
       requestAnimationFrame(() => inputRef.current?.focus());
     };
-
-    const offShow = window.api.onShow(() => {
+    const clear = (): void => {
       setText("");
       setEcho(null);
-      setHeard(null);
-      setCaption(null);
       setThinking(false);
       setStatus(null);
       setQuestion(null);
+      setSteps(null);
+      setSpeaking(false);
+      setLong(false);
+      setEditing(false);
+      setAnswered(false);
+      setInstantKey((key) => key + 1);
+    };
+
+    const offShow = window.api.onShow(() => {
+      clear();
       typedRef.current = false;
       submittedRef.current = null;
-      setAnswered(false);
-      setHistoryKey((key) => key + 1);
-      popIn(barRef.current);
       focusInput();
     });
     const offAsk = window.api.onAsk((value) => {
       setQuestion(value);
       setAnswered(false);
+      setEditing(false);
       // Asked or ended, the box starts empty: a half-typed instruction must not become the
       // answer, and a sent answer must not sit there looking like the next instruction.
       setText("");
@@ -141,26 +198,21 @@ export function CommandBar(): JSX.Element {
       if (sent !== null && box !== null && box.value === sent) setAnswered(true);
     });
     const offStatus = window.api.onStatus((value) => setStatus(value));
-    const offReset = window.api.onReset(() => {
-      setAnswered(false);
-      setText("");
-      setEcho(null);
-      setHeard(null);
-      setCaption(null);
-      setThinking(false);
-      setStatus(null);
-      setQuestion(null);
-    });
+    const offReset = window.api.onReset(() => clear());
+    const offSteps = window.api.onSteps((view) => setSteps(view));
+    const offAnchor = window.api.onAnchor((value) => setAnchor(value));
 
     const offThinking = window.api.onThinking((on) => setThinking(on));
-    const offCaption = window.api.onCaption((value) => setCaption(value));
+    const offCaption = window.api.onCaption((caption) => {
+      setSpeaking(caption !== null);
+      feed.caption(caption);
+    });
+    const offSpeechQueued = window.api.onSpeechQueued(() => feed.queued());
 
     // --- Voice (M7). Main owns the state machine; the renderer just runs the microphone. ---
 
     const offVoiceStart = window.api.onVoiceStart(() => {
       setEcho(null);
-      setHeard(null);
-      setHistoryKey((key) => key + 1);
       void recorder
         .start()
         .then(() => window.api.voiceStarted())
@@ -179,13 +231,19 @@ export function CommandBar(): JSX.Element {
     });
 
     const offVoiceState = window.api.onVoiceState((state, detail) => {
-      setVoice(state as VoiceState);
-      if (state === "idle" && detail) setHeard(detail);
-      if (state === "recording") setHeard(null);
+      setVoice(state as BarVoice);
+      // M39b: what was heard goes in the box, as the question line, like a typed instruction: the
+      // answer marks it, and typing replaces it.
+      if (state === "idle" && detail) {
+        const heard = flattenNewlines(detail);
+        setText(heard);
+        setEditing(false);
+        submittedRef.current = heard;
+      }
     });
 
     // --- Speech output (M14). Same division as voice: main owns the queue, this owns the
-    // device. Every path reports back exactly once, because the queue upstream drains by
+    // device. Every path reports back exactly once, because the queue upstream is drained by
     // waiting for that report — a silent failure here would strand every utterance behind it.
 
     const offSpeak = window.api.onSpeak((wav, id) => {
@@ -213,8 +271,11 @@ export function CommandBar(): JSX.Element {
       offFocusInput();
       offEcho();
       offReset();
+      offSteps();
+      offAnchor();
       offThinking();
       offCaption();
+      offSpeechQueued();
       offStatus();
       offVoiceStart();
       offVoiceStop();
@@ -226,6 +287,17 @@ export function CommandBar(): JSX.Element {
     };
   }, []);
 
+  // Is the answer too long for the notch? Measured as drawn, at the notch's text width, in a
+  // hidden copy (core/notch/view.ts answerIsLong).
+  useLayoutEffect(() => {
+    if (echo === null || echo.look.kind !== "answer") {
+      setLong(false);
+      return;
+    }
+    const height = measureRef.current?.getBoundingClientRect().height ?? 0;
+    setLong(answerIsLong(echo.text, height));
+  }, [echo]);
+
   // Typing is how you say "not this time" to the microphone. Sent once per opening, on
   // the first real text change, so it never fires for arrow keys or a stray Shift.
   //
@@ -236,6 +308,7 @@ export function CommandBar(): JSX.Element {
   const onChange = (raw: string): void => {
     const value = flattenNewlines(raw);
     setText(value);
+    setEditing(true);
     if (!typedRef.current && value.length > 0) {
       typedRef.current = true;
       window.api.notifyTyping();
@@ -243,16 +316,20 @@ export function CommandBar(): JSX.Element {
   };
 
   const listening = voiceRef.current === "recording" || voiceRef.current === "stopped";
+  const kind = notchKind({ voice, thinking, question, status, steps, echo, long });
+  const line = LINE_KINDS.has(kind) && !editing;
+  const sweep = SWEEP_KINDS.has(kind) && !editing && text.length > 0;
 
   // The box grows with its text, up to the height the stylesheet allows (about four lines),
   // and scrolls vertically past that. Set from the content's own height on every change —
-  // including the resets, which is what shrinks it back to one line.
+  // including the resets, which is what shrinks it back to one line. As the question line it is
+  // one line.
   useEffect(() => {
     const box = inputRef.current;
     if (box === null) return;
     box.style.height = "auto";
-    box.style.height = `${box.scrollHeight}px`;
-  }, [text]);
+    if (!line) box.style.height = `${box.scrollHeight}px`;
+  }, [text, line]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (answered && e.key !== "Enter" && e.key !== "Escape" && !MODIFIER_KEYS.has(e.key)) {
@@ -261,6 +338,7 @@ export function CommandBar(): JSX.Element {
       // the user is editing it. Either way it is ordinary text from here.
       if (replacesAnsweredLine(e)) e.currentTarget.select();
       setAnswered(false);
+      setEditing(true);
     }
     if (e.key === "Enter") {
       // Enter never types a newline into the box — with or without Shift. A textarea's own
@@ -277,13 +355,11 @@ export function CommandBar(): JSX.Element {
       // and it is main, not this, that tells it apart from Escape.
       if (value.length > 0 || listening || question !== null) {
         window.api.submit(value);
-        // M38b: a new instruction (not a question's answer, which belongs to the turn still
-        // running). The answer that was showing is now a past turn: it leaves the result line
-        // and the thread is read again, where it appears once it has ended.
+        // A new instruction (not a question's answer, which belongs to the turn still running):
+        // the answer that was showing goes, and the box becomes its question line.
         if (question === null) {
           setEcho(null);
-          setCaption(null);
-          setHistoryKey((key) => key + 1);
+          setEditing(false);
           // Typed, not the Enter that ends a recording (an empty box).
           submittedRef.current = value.length > 0 ? text : null;
         }
@@ -297,141 +373,187 @@ export function CommandBar(): JSX.Element {
     }
   };
 
+  const placeholder =
+    kind === "ask"
+      ? "Type your answer"
+      : kind === "listening"
+        ? "Listening…"
+        : kind === "stopped"
+          ? "Stopped at 90 seconds"
+          : voice === "transcribing"
+            ? "Writing down what you said…"
+            : line
+              ? ""
+              : "Ask me anything, or just talk";
+  const showBars = kind !== "typing" && kind !== "ask" && kind !== "stopped";
+  const echoText = echo?.text ?? "";
+
+  const sheet =
+    kind === "slim" && echo !== null ? (
+      <div className="sheet-text">
+        <ResultText text={echo.text} lit={lit} />
+      </div>
+    ) : null;
+
   return (
-    // M38a: the island. The wrapper leaves room above the card and below it for its shadow, and
-    // is what is measured: the window main sizes to it is exactly this tall (islandHeight.ts).
-    <div
-      className="island"
-      ref={islandRef}
-      style={
-        {
-          paddingTop: ISLAND_PAD_TOP,
-          paddingBottom: ISLAND_PAD_BOTTOM,
-          "--card-max": `${cardMaxHeight(window.screen.availHeight)}px`,
-        } as CSSProperties
-      }
-    >
-      <div className="command-bar" ref={barRef}>
-        {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
-        <button
-          type="button"
-          className="settings-gear"
-          aria-label="Settings"
-          title="Settings"
-          onClick={() => window.api.openSettings()}
-        >
-          <GearIcon />
-        </button>
-        {/* M38b. Earlier turns, above everything else: oldest at the top, newest just above the input. */}
-        <HistoryThread refreshKey={historyKey} load={loadHistory} />
-        {/* What the app is waiting to be told. Above the input, because the input is its answer. */}
-        {question !== null && <div className="command-question">{question}</div>}
-        <div className="command-row">
-          {/* B7b: the app's face. Decorative; its colour and motion follow what the bar is doing. */}
-          <span className={`buddy buddy-${mood(voice, thinking && question === null)}`} aria-hidden="true" />
-          <textarea
-            ref={inputRef}
-            className={answered ? "command-input answered" : "command-input"}
-            rows={1}
-            placeholder={question !== null ? "type your answer…" : "ask me anything, or just talk…"}
-            value={text}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            // A click puts the caret where the user wants to edit: the answered line is kept.
-            onMouseDown={() => setAnswered(false)}
-            autoFocus
-          />
+    <>
+      <Notch
+        kind={kind}
+        anchor={anchor}
+        instantKey={instantKey}
+        availHeight={window.screen.availHeight}
+        report={reportSize}
+        sheet={sheet}
+      >
+        {/* A question the app is waiting on: amber, above the box that answers it. */}
+        {kind === "ask" && (
+          <div className="notch-row ask-head">
+            <span className="lead amber">
+              <QuestionIcon />
+            </span>
+            <span className="command-question">{question}</span>
+          </div>
+        )}
+        <div className={`notch-row input-row kind-${kind}${line ? " as-line" : ""}${text.length === 0 && line ? " empty" : ""}`}>
+          <span className="lead" aria-hidden="true">
+            {kind === "typing" ? (
+              <span className="typing-dot" />
+            ) : kind === "listening" ? (
+              <span className="teal">
+                <MicIcon />
+              </span>
+            ) : kind === "stopped" ? (
+              <span className="amber">
+                <StopSquareIcon />
+              </span>
+            ) : kind === "ask" ? null : (
+              <EarIcon />
+            )}
+          </span>
+          <div className="input-wrap">
+            {sweep && (
+              <div className="line-sweep" aria-hidden="true">
+                {text}
+              </div>
+            )}
+            <textarea
+              ref={inputRef}
+              className={["command-input", answered ? "answered" : "", sweep ? "under-sweep" : ""].filter(Boolean).join(" ")}
+              rows={1}
+              wrap={line ? "off" : "soft"}
+              placeholder={placeholder}
+              value={text}
+              onChange={(e) => onChange(e.target.value)}
+              onKeyDown={onKeyDown}
+              // A click puts the caret where the user wants to edit: the answered line is kept, as
+              // ordinary text.
+              onMouseDown={() => {
+                setAnswered(false);
+                setEditing(true);
+              }}
+              autoFocus
+            />
+          </div>
+          {kind === "typing" && (
+            <span className="trail">
+              <span className="mic-hint" title="Or just talk: the hotkey listens" aria-hidden="true">
+                <MicIcon />
+              </span>
+              {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
+              <button
+                type="button"
+                className="settings-gear"
+                aria-label="Settings"
+                title="Settings"
+                onClick={() => window.api.openSettings()}
+              >
+                <GearIcon />
+              </button>
+            </span>
+          )}
+          {kind === "stopped" && <span className="trail notch-hint-inline">enter to run · esc to discard</span>}
+          {showBars && <Bars mode={barsMode(kind, speaking)} read={readLevel} />}
         </div>
-  
-        {/* B7b: the keys, under the box rather than in its placeholder (where they wrapped onto a
-            second line). Only while nothing else is shown below the box. */}
-        {voice === "idle" && !thinking && status === null && echo === null && heard === null && (
-          <div className="bar-hint">
-            {question !== null ? "enter to answer · esc to cancel" : "enter to run · esc to cancel"}
-          </div>
-        )}
-  
-        {/* The "it is listening right now" cue, and what to do about it. */}
-        {voice === "recording" && (
-          <div className="voice-indicator recording">
-            <Waveform read={readLevel} />
-            listening…{" "}
-            <span className="voice-hint">enter to run · type to cancel · esc to close</span>
-          </div>
-        )}
-        {voice === "stopped" && (
-          <div className="voice-indicator stopped">
-            <StopIcon />
-            stopped at 90 seconds.{" "}
-            <span className="voice-hint">enter to run what you said · esc to discard</span>
-          </div>
-        )}
-        {/* The planner is working. 6-13s of it is the model, and an empty bar during that
-            is indistinguishable from a hang. Shown for typed and dictated runs alike. */}
-        {/* ...but not while it is waiting on a question: then it is the USER it is waiting for. */}
-        {thinking && question === null && (
-          <div className="voice-indicator thinking">
-            <Dots />
-            thinking…
-          </div>
-        )}
+
+        {kind === "ask" && <div className="notch-hint">enter to answer · esc to cancel, nothing is sent</div>}
+
         {/* What the app is about to do inside another app, said before it does it. There is no
             undo for opening someone's reply box, so being told is the protection. */}
-        {status !== null && <div className="command-status">{status}</div>}
-        {voice === "transcribing" && (
-          <div className="voice-indicator transcribing">
-            <Dots />
-            writing down what you said…
-          </div>
-        )}
-  
-        {heard !== null && <div className="voice-heard">heard: “{heard}”</div>}
-        {/* M37b. What the voice is saying, sentence by sentence, only while it is saying it — and
-            not when it is the whole result again (captionAddsSomething). */}
-        {caption !== null && captionAddsSomething(caption, echo) && (
-          <div className="command-caption" aria-live="polite">
-            {caption}
-          </div>
-        )}
+        {status !== null && (kind === "status" || kind === "steps") && <div className="command-status">{status}</div>}
+
+        {kind === "steps" && steps !== null && <StepsList view={steps} />}
+
         {/* The result. Plain text, except that the issue links this app itself hands back are
             drawn as links — see ResultText for which, and for what a click does. */}
-        {echo !== null && (
-          <div className="command-echo">
-            <ResultText text={echo} />
+        {kind === "answer" && (
+          <div className="command-echo look-answer">
+            <ResultText text={echoText} lit={lit} />
           </div>
         )}
+        {(kind === "error" || kind === "cantDo") && (
+          <div className={`command-echo look-${kind}`}>
+            <span className="lead">{kind === "error" ? <AlertIcon /> : <InfoIcon />}</span>
+            <div className="echo-text">
+              <ResultText text={echoText} lit={lit} />
+            </div>
+          </div>
+        )}
+        {(kind === "notSetUp" || kind === "firstRun") && (
+          <div className={`command-echo look-${kind}`}>
+            <span className="lead">{kind === "firstRun" ? <KeyIcon /> : <PlugIcon />}</span>
+            <div className="echo-text">
+              <ResultText text={echoText} lit={lit} />
+            </div>
+            {echo?.button != null && (
+              <button type="button" className="setup-button" onClick={() => window.api.openSetup(echo.button!.target)}>
+                {echo.button.label}
+              </button>
+            )}
+          </div>
+        )}
+      </Notch>
+      {/* The answer, drawn hidden at the notch's text width, to tell whether it fits (long). */}
+      <div className="notch-measure" ref={measureRef} style={{ width: ANSWER_TEXT_WIDTH }} aria-hidden="true">
+        {echo !== null && echo.look.kind === "answer" && <ResultText text={echo.text} />}
       </div>
-    </div>
+    </>
   );
 }
 
-// M37b, from Sejal's live H1 (2026-12-06): "The capital of Maharashtra is Mumbai." was shown twice,
-// as the caption and as the result under it, for as long as the voice spoke. A one-sentence answer
-// IS its only spoken sentence, so the caption repeated it and added nothing. So the caption is drawn
-// only when it differs from the result, compared with runs of whitespace treated as one space (the
-// result may be laid out over lines that the voice reads as one). A longer answer still gets it.
-export function captionAddsSomething(caption: string, result: string | null): boolean {
-  if (result === null) return true;
-  const squeeze = (text: string): string => text.replace(/\s+/g, " ").trim();
-  return squeeze(caption) !== squeeze(result);
-}
-
-// What the buddy looks like: listening, working (thinking or transcribing) or at rest.
-function mood(voice: VoiceState, thinking: boolean): "listening" | "working" | "idle" {
-  if (voice === "recording") return "listening";
-  if (thinking || voice === "transcribing") return "working";
-  return "idle";
-}
-
-// The bar's entrance (B7b): a short pop each time it opens for a new instruction. Restarting a CSS
-// animation needs the class off, a layout read, and the class back on. Transform only, never
-// opacity: the message that triggers it arrives just after the window is shown, and a frame drawn
-// before it must not flash from invisible to visible.
-function popIn(bar: HTMLDivElement | null): void {
-  if (bar === null) return;
-  bar.classList.remove("pop");
-  void bar.offsetWidth;
-  bar.classList.add("pop");
+// A chain's steps (Part A): each ticks as it finishes, the one running spins, and a hand marks a
+// step that will ask for the user's OK.
+function StepsList({ view }: { view: StepsView }): JSX.Element {
+  const total = view.labels.length;
+  const at = view.running !== null ? view.running + 1 : Math.min(view.done, total);
+  return (
+    <div className="notch-steps">
+      <div className="steps-head">
+        <span className="spin" aria-hidden="true" />
+        Working through {total} steps
+        <span className="steps-count">
+          {at} of {total}
+        </span>
+      </div>
+      <ol className="steps-list">
+        {view.labels.map((label, i) => {
+          const state = i < view.done ? "done" : i === view.running ? "running" : "pending";
+          return (
+            <li key={i} className={`step step-${state}`}>
+              <span className="step-mark" aria-hidden="true">
+                {state === "done" ? <CheckCircleIcon /> : state === "running" ? <span className="spin small" /> : <CircleIcon />}
+              </span>
+              <span className="step-label">{label}</span>
+              {view.asksOk[i] === true && (
+                <span className="step-asks" title="Asks for your OK">
+                  <HandIcon />
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
 }
 
 // An instruction is one line. Any run of line breaks becomes a single space, so two pasted

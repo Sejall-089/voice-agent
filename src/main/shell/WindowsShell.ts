@@ -25,6 +25,8 @@ import { CONFIRM_WAITING } from "../instructionHotkey.ts";
 import type { CapturedContext, ConfirmOptions, LocalAction, OSShell } from "./OSShell.ts";
 import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
+import { ANSWER, buttonFor, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
+import type { StepsView } from "../../core/notch/steps.ts";
 
 // What this shell needs from the speech queue — declared here rather than importing
 // SpeechSession so the dependency runs one way: the session depends on the shell (it plays
@@ -541,7 +543,24 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.islandSubmit?.(typed);
   }
 
-  showResult(text: string): void {
+  // M39b. What the notch is sent for a result: the text, its look (core/notch/look.ts), and
+  // whether the voice is expected to read it, so the notch draws it grey and lights each word as
+  // it is said rather than drawing it white and then greying it when the first sentence starts.
+  // "Expected" only: a voice that never comes (no synthesizer, a dropped stale utterance) is
+  // covered in the page, which lights everything when the voice stops or after a wait.
+  private echoOf(text: string, look: ResultLook | undefined): NotchEcho {
+    const shown = look ?? ANSWER;
+    return { text, look: shown, willSpeak: this.speech !== null, button: buttonFor(shown, this.packaged) };
+  }
+
+  // M39b. Whether this is the installed app (main sets it from app.isPackaged): Google Calendar's
+  // not-set-up reply gets no button there (core/notch/look.ts setupButton).
+  private packaged = false;
+  setPackaged(packaged: boolean): void {
+    this.packaged = packaged;
+  }
+
+  showResult(text: string, look?: ResultLook): void {
     // A modal confirm dialog blurs the bar, and the blur handler hides it. Re-show it, or the
     // result of the action the user just approved would land in an invisible window.
     //
@@ -549,7 +568,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // lifetime on purpose — see `confirm()` — so the text is delivered and the window is left
     // alone; `confirm()` brings the bar back, already showing this, once the answer is in.
     if (this.confirmPending) {
-      this.window.webContents.send("commandbar:echo", text);
+      this.window.webContents.send("commandbar:echo", this.echoOf(text, look));
       this.barStatus = null; // a result replaces the status line in the renderer
       if (!this.window.isVisible()) {
         this.noteHiddenDelivery();
@@ -566,7 +585,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       // is actually working in. A typed run already owns focus, so nothing changes there.
       this.showWindow(true);
     }
-    this.window.webContents.send("commandbar:echo", text);
+    this.window.webContents.send("commandbar:echo", this.echoOf(text, look));
     this.barStatus = null;
     // A never-focused bar (the voice path) gets no blur, so it would sit there forever.
     if (!this.window.isFocused()) {
@@ -916,9 +935,17 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // M37b. The sentence the voice is saying now, or null when it stops (SpeechSession's
   // `onSpeaking`). Sent whether or not the bar is up: it never shows the bar, and the renderer
   // draws it only beside a result.
-  showCaption(text: string | null): void {
+  // M39b: with the clip's length, so the notch can light each word as it is said.
+  showCaption(text: string | null, clipMs: number | null = null): void {
     if (this.window.isDestroyed()) return;
-    this.window.webContents.send("commandbar:caption", text);
+    this.window.webContents.send("commandbar:caption", text === null ? null : { text, clipMs });
+  }
+
+  // M39b. A chain's steps, as the notch lists them (core/notch/steps.ts). Delivered whether or not
+  // the bar is on screen, like a narration; it shows nothing by itself.
+  showSteps(view: StepsView | null): void {
+    if (this.window.isDestroyed()) return;
+    this.window.webContents.send("commandbar:steps", view);
   }
 
   showThinking(on: boolean): void {
@@ -1043,6 +1070,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
           // install is in when PIPER_EXE_PATH is unset — and a planner run must not fail
           // because the machine is silent, exactly as it does not fail with no microphone.
           this.speech?.speak(action.payload, action.shown);
+          // M39b: the notch is drawing the answer grey for the voice to light; this says the voice
+          // is coming (useLitWords lights everything when it hears nothing soon after a result).
+          if (this.speech !== null && !this.window.isDestroyed()) this.window.webContents.send("commandbar:speech-queued");
           return { ok: true };
         }
         case "notify": {

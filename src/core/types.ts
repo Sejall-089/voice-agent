@@ -14,6 +14,7 @@ import type { LLMPurpose } from "./llm/usage.ts";
 import type { SpokenText } from "./speech.ts";
 import type { SpeechStore } from "./speechStore.ts";
 import type { Risk, ToolRisk } from "./risk.ts";
+import type { Feature } from "./setup.ts";
 
 export type { CapturedContext, LocalAction };
 // Re-exported so a tool can name its own tier without reaching past this file for one type.
@@ -903,6 +904,9 @@ export interface Tool extends ToolSchema {
   // naming it with this sentence before anything else happens (core/chain.ts, `checkNotSetUp`).
   // Absent on every configured tool.
   notSetUp?: string;
+  // M39b. Which feature `notSetUp` is about, so the notch can show its logo and a button that
+  // opens the right card (core/notch/look.ts). Set with `notSetUp` (core/setup.ts notSetUpTool).
+  notSetUpFeature?: Feature;
   // Whether the planner should run this tool's args through memory's reference resolution.
   // Defaults to true. Memory-WRITING tools set this false: their args are literals to store
   // ("the team" is the subject to write, not a reference to look up), so resolving them would

@@ -1,0 +1,119 @@
+// M39b. What kind of result the notch is showing, decided where the result is made.
+//
+// Until M39 the bar was sent text and nothing else, so an error, a refusal and an answer looked
+// the same. The notch draws them differently (docs/M39-plan.md, the colour rule): red when
+// something broke, grey when it can't do that, a service's logo and a button when a feature is
+// not set up, the first-run look with no OpenAI key, and the plain answer otherwise.
+//
+// The look is decided by the app's own code at the place the result is made (the planner knows
+// the status it is about to log), never guessed from the text and never chosen by a model: a
+// model's prose must not be able to dress itself as an app prompt (CLAUDE.md, M21).
+
+import type { ActionStatus } from "../types.ts";
+import type { Feature } from "../setup.ts";
+
+export type ResultLook =
+  | { kind: "answer" }
+  | { kind: "error" }
+  | { kind: "cantDo" }
+  // One or more features a plan named that are not configured, in plan order.
+  | { kind: "notSetUp"; features: Feature[] }
+  // No OpenAI key: nothing can be planned (settingsHandlers.ts firstRun).
+  | { kind: "firstRun" };
+
+export const ANSWER: ResultLook = { kind: "answer" };
+
+// What main sends the notch for a result (commandbar:echo), and for each sentence the voice
+// starts (commandbar:caption).
+export interface NotchEcho {
+  text: string;
+  look: ResultLook;
+  // Whether the voice is expected to read it: the notch then draws it grey and lights each word
+  // as it is said (core/notch/wordTiming.ts).
+  willSpeak: boolean;
+  // The white button beside a not-set-up or first-run sentence, or null (buttonFor).
+  button: SetupButton | null;
+}
+export interface NotchCaption {
+  text: string;
+  // The clip's length, or null when it could not be read: the sentence then lights at once.
+  clipMs: number | null;
+}
+
+// The look for a result logged with this status. Something broke (`error`) is red; declined,
+// refused, nothing chosen, cancelled or expired is grey; done or answered is the plain answer.
+export function lookForStatus(status: ActionStatus): ResultLook {
+  switch (status) {
+    case "ok":
+    case "answered":
+      return ANSWER;
+    case "error":
+      return { kind: "error" };
+    case "refused":
+    case "no_tool":
+    case "cancelled":
+    case "expired":
+      return { kind: "cantDo" };
+  }
+}
+
+// The look for a plan refused because features are not set up (core/chain.ts checkNotSetUp).
+// No feature named: the plain grey refusal, with the sentence.
+export function notSetUpLook(check: { features: readonly Feature[] }): ResultLook {
+  return check.features.length > 0 ? { kind: "notSetUp", features: [...check.features] } : { kind: "cantDo" };
+}
+
+// Where a "Set up" button takes the user: a page of the Voice Agent window and the card on it.
+// The pages arrive in M39g; until then the button opens Settings as it is (main logs the target).
+export interface SettingsTarget {
+  page: "accounts" | "voice-privacy";
+  card: string;
+}
+
+// The button a not-set-up feature gets, or null for none. Google Calendar is not in the packaged
+// app, so it is grey with no button (Part A, "Not set up" replies). Pointing is turned on, not set
+// up, and lives on the Voice and privacy page.
+export interface SetupButton {
+  label: "Set up" | "Turn on" | "Open settings";
+  target: SettingsTarget;
+}
+
+export function setupButton(feature: Feature, packaged: boolean): SetupButton | null {
+  switch (feature) {
+    case "calendar":
+      return packaged ? null : { label: "Set up", target: { page: "accounts", card: "calendar" } };
+    case "pointing":
+      return { label: "Turn on", target: { page: "voice-privacy", card: "pointing" } };
+    case "gmail":
+    case "notion":
+      // One card: both are signed in through the agent's Chrome window.
+      return { label: "Set up", target: { page: "accounts", card: "chrome" } };
+    case "slack":
+    case "linear":
+    case "github":
+      return { label: "Set up", target: { page: "accounts", card: feature } };
+  }
+}
+
+// The first-run notch's sentence and its button's target.
+export const FIRST_RUN_TEXT = "Add your OpenAI key to start";
+export const FIRST_RUN_TARGET: SettingsTarget = { page: "accounts", card: "openai" };
+
+// The button a result's look gets, decided in main (which knows whether this is the packaged app):
+// a not-set-up reply's first feature's, "Open settings" on the first run, none otherwise.
+export function buttonFor(look: ResultLook, packaged: boolean): SetupButton | null {
+  if (look.kind === "firstRun") return { label: "Open settings", target: FIRST_RUN_TARGET };
+  if (look.kind === "notSetUp" && look.features.length > 0) return setupButton(look.features[0]!, packaged);
+  return null;
+}
+
+// A settings target sent back over IPC by the renderer, checked: only the pages and cards this
+// file can produce.
+const CARDS = new Set(["calendar", "pointing", "chrome", "slack", "linear", "github", "openai"]);
+export function readSettingsTarget(value: unknown): SettingsTarget | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { page, card } = value as Record<string, unknown>;
+  if (page !== "accounts" && page !== "voice-privacy") return null;
+  if (typeof card !== "string" || !CARDS.has(card)) return null;
+  return { page, card };
+}

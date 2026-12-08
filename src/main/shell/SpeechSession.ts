@@ -1,4 +1,5 @@
 import { captionsFor, splitForSpeech } from "../../core/speech.ts";
+import { wavDurationMs } from "./playbackLimit.ts";
 import { formatSpeechTiming } from "../../core/timing.ts";
 import type { SubmitMark } from "../../core/timing.ts";
 import type { SpeechSynthesizer } from "../../core/types.ts";
@@ -75,7 +76,9 @@ export interface SpeechSessionOptions {
   onTiming?: (line: string) => void;
   // M37b. The sentence being heard, as it starts to play, and null once the voice stops (the
   // queue ran dry, or a barge-in). main.ts sends it to the bar as a caption.
-  onSpeaking?: (text: string | null) => void;
+  // M39b: with its clip's length in ms, read from the WAV header (null when the header cannot be
+  // read), so the notch can light its words as they are said (core/notch/wordTiming.ts).
+  onSpeaking?: (text: string | null, clipMs: number | null) => void;
 }
 
 // One `speak()` call: its sentences, played in order as one unit (M37b).
@@ -120,7 +123,7 @@ export class SpeechSession {
   private readonly onFailure: (message: string) => void;
   private readonly submitted: SubmitMark | undefined;
   private readonly onTiming: ((line: string) => void) | undefined;
-  private readonly onSpeaking: ((text: string | null) => void) | undefined;
+  private readonly onSpeaking: ((text: string | null, clipMs: number | null) => void) | undefined;
 
   constructor(
     private readonly shell: SpeechShell,
@@ -236,7 +239,7 @@ export class SpeechSession {
         timed = true;
         this.onTiming?.(formatSpeechTiming(result.ms, this.submitted?.take(this.playingSince) ?? null));
       }
-      this.caption(captions[i] ?? parts[i]!);
+      this.caption(captions[i] ?? parts[i]!, wavDurationMs(result.wav));
       try {
         await this.shell.play(result.wav);
       } catch (error) {
@@ -258,10 +261,10 @@ export class SpeechSession {
     );
   }
 
-  private caption(text: string | null): void {
+  private caption(text: string | null, clipMs: number | null = null): void {
     if (text === null && !this.captioned) return;
     this.captioned = text !== null;
-    this.onSpeaking?.(text);
+    this.onSpeaking?.(text, text === null ? null : clipMs);
   }
 
   private playedSoFar(): number {

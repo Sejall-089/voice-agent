@@ -72,6 +72,9 @@ export interface JobRunnerDeps {
   now?: Clock;
   // M37b. The planning model for a press (main.ts: a RealtimePlanningClient over it).
   planningFor?: (press: RunnerPress) => LLMClient;
+  // M39b. True while there is no OpenAI key (settingsHandlers.ts firstRun): a run that then
+  // throws shows the first-run look ("Add your OpenAI key to start") instead of RUN_FAILED.
+  firstRun?: () => boolean;
 }
 
 export function endStateOf(outcome: PlannerOutcome | undefined): "done" | "failed" | "cancelled" | "expired" {
@@ -184,6 +187,7 @@ export function createJobRunner(
       deps.now === undefined
         ? undefined
         : { ...(timing?.heardMs === undefined ? {} : { heardMs: timing.heardMs }), now: deps.now },
+      deps.firstRun,
     );
     await run(instruction);
 

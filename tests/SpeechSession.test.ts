@@ -554,6 +554,47 @@ describe("SpeechSession — one clip per sentence (M37b)", () => {
     expect(events.filter((e) => e.includes(" play "))).toHaveLength(2);
   });
 
+  // M39b: each caption comes with its clip's length, read from the WAV the engine made, so the notch
+  // can light the sentence's words in time; a clip it cannot read is null (the words light at once).
+  it("sends each sentence with its clip's length, or null when the clip is not a WAV it can read", async () => {
+    vi.useFakeTimers();
+    const seen: [string | null, number | null][] = [];
+    // 16 kHz mono 16-bit: 32 000 bytes a second, so 8 000 bytes of data is 250 ms.
+    const wav = (dataBytes: number): Uint8Array => {
+      const bytes = new Uint8Array(44 + dataBytes);
+      const view = new DataView(bytes.buffer);
+      bytes.set(new TextEncoder().encode("RIFF"), 0);
+      view.setUint32(4, 36 + dataBytes, true);
+      bytes.set(new TextEncoder().encode("WAVEfmt "), 8);
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 16_000, true);
+      view.setUint32(28, 32_000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      bytes.set(new TextEncoder().encode("data"), 36);
+      view.setUint32(40, dataBytes, true);
+      return bytes;
+    };
+    const synth: SpeechSynthesizer = {
+      synthesize: (text) => Promise.resolve(text.startsWith("First") ? wav(8_000) : new TextEncoder().encode(text)),
+    };
+    const shell: SpeechShell = { play: () => Promise.resolve(), stopPlayback: () => undefined };
+    const speech = new SpeechSession(shell, synth, {
+      now: () => Date.now(),
+      onSpeaking: (text, clipMs) => seen.push([text, clipMs]),
+    });
+    speech.speak("First sentence here. Second sentence here.");
+    await vi.advanceTimersByTimeAsync(100);
+    await speech.settled();
+    expect(seen).toEqual([
+      ["First sentence here.", 250],
+      ["Second sentence here.", null],
+      [null, null],
+    ]);
+  });
+
   it("times the utterance once, on its first sentence", async () => {
     const { speech, timing, advance } = timedWorld();
 

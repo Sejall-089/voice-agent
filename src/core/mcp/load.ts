@@ -1,5 +1,5 @@
 import { withConnectorSettings, type Config } from "../config.ts";
-import { notSetUpTool } from "../setup.ts";
+import { isFeature, notSetUpTool } from "../setup.ts";
 import type { Tool } from "../types.ts";
 import { buildConnectorTools } from "./adapter.ts";
 import { parseConnectorsConfig, selectConnectors } from "./config.ts";
@@ -94,7 +94,9 @@ export function loadConnectorTools(options: LoadOptions): LoadedConnectors {
         { def, tools: listed, settings: entry.settings },
         new UnavailableConnection(def.label),
       );
-      for (const tool of built) stubs.push(notSetUpTool(tool, sentence));
+      // M39b: a connector whose id is a feature the notch knows (Linear, GitHub) names it.
+      const feature = isFeature(def.id) ? def.id : undefined;
+      for (const tool of built) stubs.push(notSetUpTool(tool, sentence, feature));
     }
   }
   return { tools, stubs, notes };

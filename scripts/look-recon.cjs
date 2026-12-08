@@ -20,7 +20,8 @@
 //   - no page reports a Content-Security-Policy violation (the font and theme.css are new files);
 //   - the result's bullets are drawn as a list and its link as a link.
 //
-// The waveform here is flat: it moves only with a real voice, which is H-B7b's to check.
+// The bars here are flat while listening: they move only with a real voice, which is H-B7b's to check.
+// M39b: the command bar is the notch, sized to the drawing it reports, as IslandPlacement does.
 
 const { app, BrowserWindow, ipcMain, nativeTheme, screen } = require("electron");
 const { existsSync, mkdirSync, writeFileSync } = require("node:fs");
@@ -106,6 +107,8 @@ const SETTINGS = {
   packaged: true,
   canRestart: true,
   includeClipboard: true,
+  seeScreen: false,
+  voiceMode: { mode: "realtime", unavailable: null },
   chrome: { active: false, fromEnv: false, verified: false },
   data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
   voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -150,14 +153,16 @@ function lightOrDark(theme, value) {
   return theme === "light" ? value > 0.6 : value < 0.35;
 }
 
+// M39b: the island is the notch. It is black in both themes (only the long-answer sheet follows
+// Windows' theme), and the window is sized to the drawing the page reports, as IslandPlacement does.
 async function commandBar(theme) {
   const preload = join(buildDir, "preload", "preload.js");
   const { workArea } = screen.getPrimaryDisplay();
   const win = new BrowserWindow({
-    width: 640,
-    height: Math.floor(workArea.height * 0.7), /* M38: the island at its tallest */
-    x: Math.round(workArea.x + (workArea.width - 640) / 2),
-    y: Math.round(workArea.y + 8) /* M38: the island, at the top centre */,
+    width: 572,
+    height: 44,
+    x: Math.round(workArea.x + (workArea.width - 572) / 2),
+    y: workArea.y,
     show: false,
     frame: false,
     transparent: true,
@@ -167,43 +172,60 @@ async function commandBar(theme) {
     focusable: false,
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
+  ipcMain.removeHandler("commandbar:size");
+  ipcMain.handle("commandbar:size", (_event, size) => {
+    const width = Math.min(workArea.width, Math.ceil(size.width));
+    const height = Math.min(Math.floor(workArea.height * 0.7), Math.ceil(size.height));
+    if (!win.isDestroyed()) win.setBounds({ x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y, width, height });
+  });
   watchConsole(win, `bar-${theme}`);
   await win.loadFile(join(buildDir, "renderer", "index.html"));
   win.showInactive();
   const send = (...args) => win.webContents.send(...args);
+  const echo = (text, look = { kind: "answer" }) => ({ text, look, willSpeak: false, button: null });
 
   send("commandbar:show");
-  await sleep(500);
+  await sleep(700);
   await shot(win, `${theme}-bar-1-idle`);
-  check(`${theme}: the bar draws in Nunito`, await usesNunito(win, ".command-input"));
-  const bar = await surface(win, ".command-bar");
-  check(`${theme}: the bar's surface is ${theme}`, lightOrDark(theme, bar), bar.toFixed(2));
+  check(`${theme}: the notch draws in Nunito`, await usesNunito(win, ".command-input"));
+  const fill = await win.webContents.executeJavaScript(`(() => {
+    const [r, g, b] = getComputedStyle(document.querySelector(".notch-shape path")).fill.match(/[\\d.]+/g).map(Number);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  })()`);
+  check(`${theme}: the notch is black in ${theme} mode too`, fill < 0.08, fill.toFixed(3));
 
   send("voice:state", "recording");
-  await sleep(400);
+  await sleep(700);
   await shot(win, `${theme}-bar-2-listening`);
-  check(`${theme}: listening shows the waveform`, await win.webContents.executeJavaScript("document.querySelectorAll('.voice-indicator.recording .waveform-bar').length === 24"));
+  check(`${theme}: listening shows five bars`, await win.webContents.executeJavaScript("document.querySelectorAll('.notch-bars.bars-listening > i').length === 5"));
 
   send("voice:state", "idle", "summarize these notes and file the login one");
   send("commandbar:thinking", true);
-  await sleep(400);
+  await sleep(700);
   await shot(win, `${theme}-bar-3-thinking`);
+  check(`${theme}: thinking turns the same bars violet`, await win.webContents.executeJavaScript("document.querySelectorAll('.notch-bars.bars-thinking > i').length === 5"));
 
   send("commandbar:thinking", false);
   send("commandbar:status", "Reading the open email and drafting a reply…");
-  send("commandbar:echo", RESULT);
-  await sleep(500);
+  send("commandbar:echo", echo(RESULT));
+  await sleep(1200);
   await shot(win, `${theme}-bar-4-result`);
   const drawn = await win.webContents.executeJavaScript(
-    "({ items: document.querySelectorAll('.command-echo ul.result-list > li').length, bold: document.querySelectorAll('.command-echo strong').length, links: [...document.querySelectorAll('.command-echo a')].map((a) => a.getAttribute('href')) })",
+    "({ items: document.querySelectorAll('.notch-sheet ul.result-list > li').length, bold: document.querySelectorAll('.notch-sheet strong').length, links: [...document.querySelectorAll('.notch-sheet a')].map((a) => a.getAttribute('href')) })",
   );
-  check(`${theme}: the result's bullets are a list of 3, with 1 bold run`, drawn.items === 3 && drawn.bold === 1, JSON.stringify(drawn));
+  check(`${theme}: the long result's bullets are a list of 3 in the sheet, with 1 bold run`, drawn.items === 3 && drawn.bold === 1, JSON.stringify(drawn));
   check(`${theme}: the result's link is drawn as a link`, JSON.stringify(drawn.links) === JSON.stringify([GITHUB]));
+  const sheet = await surface(win, ".notch-sheet");
+  check(`${theme}: the sheet's surface is ${theme}`, lightOrDark(theme, sheet), sheet.toFixed(2));
+
+  send("commandbar:echo", echo("I couldn't finish that: something went wrong before anything was done.", { kind: "error" }));
+  await sleep(900);
+  await shot(win, `${theme}-bar-5-error`);
 
   send("commandbar:reset");
   send("commandbar:ask", "Which channel is the bugs channel?");
-  await sleep(400);
-  await shot(win, `${theme}-bar-5-question`);
+  await sleep(900);
+  await shot(win, `${theme}-bar-6-question`);
 
   win.destroy();
 }
@@ -352,6 +374,12 @@ async function overlay(theme) {
 // Each window is closed before the next opens, and Electron quits when the last one closes.
 app.on("window-all-closed", () => undefined);
 
+// A page that fails to draw makes a check throw; say so and stop, rather than wait forever.
+process.on("unhandledRejection", (error) => {
+  console.log(`[look] FAIL  the recon stopped: ${error instanceof Error ? error.message : String(error)}`);
+  app.exit(1);
+});
+
 app.whenReady().then(async () => {
   for (const file of ["preload/preload.js", "preload/pill.js", "preload/settings.js", "renderer/index.html"]) {
     if (!existsSync(join(buildDir, file))) {
@@ -367,7 +395,7 @@ app.whenReady().then(async () => {
   for (const channel of ["settings:voice-status", "settings:voice-check", "settings:chrome-check"]) {
     ipcMain.handle(channel, () => null);
   }
-  for (const channel of ["commandbar:submit", "commandbar:typing", "commandbar:close", "pill:height", "pill:label-widths", "pill:hover"]) {
+  for (const channel of ["commandbar:submit", "commandbar:typing", "commandbar:close", "commandbar:open-settings", "commandbar:open-setup", "pill:height", "pill:label-widths", "pill:hover"]) {
     ipcMain.on(channel, () => undefined);
   }
 

@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { IpcRendererEvent } from "electron";
 import type { HistoryItem } from "../core/history.ts";
+import type { NotchCaption, NotchEcho, SettingsTarget } from "../core/notch/look.ts";
+import type { IslandAnchor } from "../core/island.ts";
+import type { Size } from "../core/notch/shape.ts";
+import type { StepsView } from "../core/notch/steps.ts";
 
 // The only surface the renderer sees. No node/electron internals leak through
 // (contextIsolation on). Channels mirror the WindowsShell IPC contract.
@@ -11,9 +15,10 @@ const api = {
     ipcRenderer.on("commandbar:show", listener);
     return () => ipcRenderer.removeListener("commandbar:show", listener);
   },
-  // main → renderer: echo text to display (M0), later the action result.
-  onEcho(callback: (text: string) => void): () => void {
-    const listener = (_e: IpcRendererEvent, text: string): void => callback(text);
+  // main → renderer: the result to show (M0), with how it looks and whether it will be read
+  // aloud (M39b: the words light as they are spoken).
+  onEcho(callback: (echo: NotchEcho) => void): () => void {
+    const listener = (_e: IpcRendererEvent, echo: NotchEcho): void => callback(echo);
     ipcRenderer.on("commandbar:echo", listener);
     return () => ipcRenderer.removeListener("commandbar:echo", listener);
   },
@@ -64,10 +69,27 @@ const api = {
   openSettings(): void {
     ipcRenderer.send("commandbar:open-settings");
   },
-  // renderer → main (M38a): the height the island needs, card and shadow room included. Main
-  // checks it is this page and a finite positive number before sizing the window to it.
-  reportHeight(height: number): void {
-    ipcRenderer.send("commandbar:height", height);
+  // renderer → main (M39b): the button on a not-set-up or first-run reply. Main checks the page
+  // and card it names before opening Settings.
+  openSetup(target: SettingsTarget): void {
+    ipcRenderer.send("commandbar:open-setup", target);
+  },
+  // renderer → main (M39b): the whole size the island draws, shadow room included. Main checks
+  // it is this page and a finite positive size, sizes the window, and answers once it has.
+  reportSize(size: Size): Promise<void> {
+    return ipcRenderer.invoke("commandbar:size", size) as Promise<void>;
+  },
+  // main → renderer (M39b): which edge the island is at ("top" draws a notch).
+  onAnchor(callback: (anchor: IslandAnchor) => void): () => void {
+    const listener = (_e: IpcRendererEvent, anchor: IslandAnchor): void => callback(anchor);
+    ipcRenderer.on("commandbar:anchor", listener);
+    return () => ipcRenderer.removeListener("commandbar:anchor", listener);
+  },
+  // main → renderer (M39b): a chain's steps and how far it has got, or null when it ends.
+  onSteps(callback: (view: StepsView | null) => void): () => void {
+    const listener = (_e: IpcRendererEvent, view: StepsView | null): void => callback(view);
+    ipcRenderer.on("commandbar:steps", listener);
+    return () => ipcRenderer.removeListener("commandbar:steps", listener);
   },
   // renderer → main (M38b): a page of the history thread, newest first. `before` is the
   // creation time of the oldest item already shown; leave it out for the first page.
@@ -113,11 +135,19 @@ const api = {
   sendAudio(clip: { wav: Uint8Array; durationMs: number } | null, error?: string): void {
     ipcRenderer.send("voice:audio", clip, error);
   },
-  // main → renderer: the sentence the voice is saying now, or null when it stops (M37b).
-  onCaption(callback: (text: string | null) => void): () => void {
-    const listener = (_e: IpcRendererEvent, text: string | null): void => callback(text);
+  // main → renderer: the sentence the voice is saying now and its clip's length, or null when
+  // it stops (M37b; the length since M39b, to light its words in time).
+  onCaption(callback: (caption: NotchCaption | null) => void): () => void {
+    const listener = (_e: IpcRendererEvent, caption: NotchCaption | null): void => callback(caption);
     ipcRenderer.on("commandbar:caption", listener);
     return () => ipcRenderer.removeListener("commandbar:caption", listener);
+  },
+  // main → renderer (M39b): speech was queued for what is showing, so the notch keeps drawing it
+  // for the voice to light (renderer/notch/useLitWords.ts).
+  onSpeechQueued(callback: () => void): () => void {
+    const listener = (): void => callback();
+    ipcRenderer.on("commandbar:speech-queued", listener);
+    return () => ipcRenderer.removeListener("commandbar:speech-queued", listener);
   },
   // main → renderer: the planner is working (or has finished).
   onThinking(callback: (on: boolean) => void): () => void {

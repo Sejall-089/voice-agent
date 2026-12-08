@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OpenAI from "openai";
 import { RUN_FAILED, createRunInstruction, describeFailure } from "../src/main/runInstruction.ts";
+import { FIRST_RUN_TEXT, type ResultLook } from "../src/core/notch/look.ts";
 import type { PlannerOutcome } from "../src/core/types.ts";
 
 // M22 prompt 11, live finding: with the model unreachable, `Planner.decide` threw an OpenAI
@@ -20,15 +21,18 @@ class APIConnectionError extends Error {
 
 function shell() {
   const results: string[] = [];
+  const looks: (ResultLook | undefined)[] = [];
   const thinking: boolean[] = [];
   return {
     results,
+    looks,
     thinking,
     showThinking: (on: boolean): void => {
       thinking.push(on);
     },
-    showResult: (text: string): void => {
+    showResult: (text: string, look?: ResultLook): void => {
       results.push(text);
+      looks.push(look);
     },
   };
 }
@@ -74,6 +78,34 @@ describe("a run that throws is reported, not lost", () => {
         expect(text).not.toContain(forbidden);
       }
     }
+  });
+
+  // M39b: drawn red, as something that broke.
+  it("is drawn as an error", async () => {
+    captureConsole();
+    const s = shell();
+    await createRunInstruction({ run: () => Promise.reject(new TypeError("fetch failed")) }, s)("send it");
+    expect(s.looks).toEqual([{ kind: "error" }]);
+  });
+
+  // M39b: with no OpenAI key nothing can be planned, so a throw is not "check your connection": the
+  // first-run look, whose button opens Settings at the key. Logged with the text that was shown.
+  it("with NO OpenAI key yet: the first-run sentence and look instead, and the log row says so", async () => {
+    captureConsole();
+    const s = shell();
+    const rows: { result: string; status: string }[] = [];
+    const log = { logAction: (row: { result: string; status: string }) => void rows.push(row) };
+    await createRunInstruction({ run: () => Promise.reject(new Error("401")) }, s, log as never, undefined, () => true)("hello");
+    expect(s.results).toEqual([FIRST_RUN_TEXT]);
+    expect(s.looks).toEqual([{ kind: "firstRun" }]);
+    expect(rows.map((row) => [row.result, row.status])).toEqual([[FIRST_RUN_TEXT, "error"]]);
+  });
+
+  it("with a key: the fixed failure, as before", async () => {
+    captureConsole();
+    const s = shell();
+    await createRunInstruction({ run: () => Promise.reject(new Error("x")) }, s, undefined, undefined, () => false)("hello");
+    expect(s.results).toEqual([RUN_FAILED]);
   });
 
   it("shows nothing extra when the run succeeds", async () => {

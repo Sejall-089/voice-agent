@@ -8860,6 +8860,88 @@ Post-v0:
       M39h's checklist); the confirm taking focus from the app in front, and Alt+F4 or a taskbar
       close cancelling, since that needs keys or clicks (to M39e's tests and checklist); hover on a
       window that cannot take focus, since M23's pill already reports it live.
+  - [x] **M39b — the notch's shape and states** (2026-12-08). The island's page is redrawn as the
+    notch; main's window follows the drawing. Tests: **4767 passed, 143 skipped, 204 files (+1
+    skipped)**; typecheck clean. Nothing here is ticked by a person yet: the live boxes are M39h's.
+    - **Core (`src/core/notch/`, pure):**
+      - `shape.ts`: `notchPath` (one outline: body, rounded bottom corners, two 14 px concave
+        shoulders; never separate pieces), `floatingPath` (the bottom-anchored island, no
+        shoulders), `notchRadius`, `notchSize` per state (clamped to 70 % of the work area, kept
+        from `core/island.ts`), `windowSizeFor`, `unionSize`, `sheetMaxHeight`, and `readSize`
+        (main never sizes a window from an unchecked value).
+      - `look.ts`: the result's look (answer, error, cantDo, notSetUp with its features, firstRun),
+        decided in core from the action's status and the setup check, never guessed from the text;
+        `buttonFor` (the white "Set up" / "Turn on" / "Open settings" button, or none);
+        `readSettingsTarget` (only targets the app makes).
+      - `view.ts`: `notchKind`, one state at a time in a fixed order (ask, listening or stopped,
+        steps, the answer and its looks, status, thinking, typing); `barsMode`; `answerIsLong` (the
+        notch up to 3 lines, the sheet past that).
+      - `bars.ts`: five bars, teal on the mic level, a violet crest every 1.7 s while thinking.
+      - `wordTiming.ts`: the words ResultText draws, where each spoken sentence sits among them,
+        and each word's start by its share of the characters.
+      - `steps.ts`: a chain's steps as the notch lists them (each tool's own plan phrase, which
+        steps ask for an OK, which is running, how many are done).
+    - **Main:** `commandbar:echo` carries `{text, look, willSpeak, button}`; `commandbar:caption`
+      carries `{text, clipMs}` (the clip's length from its WAV header); new `commandbar:steps`,
+      `commandbar:speech-queued` and `commandbar:anchor`; `commandbar:height` is replaced by an
+      awaited `commandbar:size`, and `IslandPlacement` makes the window exactly the drawing (the
+      union of old and new during a grow, the final shape after a shrink: M39a's measurement).
+      `commandbar:open-setup` opens Settings from the button, only from the bar's own page and only
+      for a target `readSettingsTarget` accepts; it ends a capture first, as the gear does. The
+      first run shows "Add your OpenAI key to start" with "Open settings" instead of the run-failed
+      sentence. Dictation's failures carry the error and can't-do looks.
+    - **Renderer:** `CommandBar.tsx` rewritten on `notch/Notch.tsx` (the SVG and the 380 ms
+      morph; the window grows before the shape and shrinks after it, and a show is instant),
+      `notch/Bars.tsx`, `notch/useLitWords.ts` (words light as each sentence plays and stay lit; all
+      light if no speech is queued within 800 ms, on the queue running dry, or after 45 s) and
+      `notch/icons.tsx`. The heard words are the grey question line, with an ear; the violet sweep
+      runs across it while thinking. A long answer goes in the light sheet (dark grey in dark
+      mode) under a slim notch, and scrolls. `theme.css` has the notch colour tokens.
+      `Waveform.tsx` and `islandHeight.ts` are deleted. `setup.ts`'s sentences lose "Open Settings
+      (the gear in this bar)": the button says it.
+    - **Differences from the plan's file list:** the states stay in `CommandBar.tsx` rather than
+      `NotchStates.tsx` / `LongSheet.tsx`, and lit words are a hook plus `ResultText`'s `lit` prop
+      rather than `LitText.tsx`. The look is decided from the action's status (`lookForStatus`)
+      rather than a `resultLook(outcome)`.
+    - **New tests:** `notchShape` 16, `notchView` 24, `notchLook` 7, `wordTiming` 14,
+      `planner.notchLooks` 10 (each look through the planner; a chain's steps as they run).
+      `CommandBar.test.tsx` rewritten, 70 (each state, lit words in the notch and the sheet, the
+      sizes reported and their order, the bottom anchor). `settingsGear` gained the setup button's
+      rules; `notSetUp`, `runInstruction.failure`, `SpeechSession`, `WindowsShell.capture` and
+      `micBlocked` follow the new payloads.
+    - **Mutation spot-checks** (Edit, then reverted with Edit; the full pass is M39h's):
+      | Rule broken | Caught by |
+      |---|---|
+      | `notchKind`'s order | `notchView` |
+      | lighting everything when no speech is queued in 800 ms | 2 `CommandBar` tests |
+      | `checkNotSetUp`'s feature list | `notSetUp`, `planner.notchLooks` |
+      | the grow step before the morph skipped | `CommandBar` "a BIGGER state" |
+    - **Recons, on her PC (1280×720 DIP at 150 %), built to a scratch folder:**
+      - `notch-page-recon.cjs` (new): the built page in a window sized like `IslandPlacement`
+        sizes it, 13 states plus a very long answer and the bottom anchor, light and dark. Window
+        equals the drawing, the content fits, the colours, and the window never smaller than the
+        shape during a grow or shrink: **216 of 216**. Its first runs found two-step window growth
+        (fixed: content measured in the same frame, the sheet from a hidden copy).
+      - `caption-recon.cjs` (rewritten for lit words): grey before, lit as each clip plays, all lit
+        at the end, by computed colour: **10 of 10**.
+      - `look-recon.cjs` (its bar part redone for the notch): **41 of 41**. Its settings fixture
+        had been missing `voiceMode` and `seeScreen` since M37b, which left the settings page blank
+        and the script waiting forever; both are fixed, and it now stops with a FAIL on an error.
+      - `island-avoid-recon.cjs`: the island leaves the top before the marker shows in 6 of 6, and
+        returns with no flash in 6 of 6 (its stand-in window, not the notch page).
+      - `history-recon.cjs` now exits at once with a note: the thread has left the island, and the
+        recon is re-pointed at the Voice Agent window in M39g.
+      - `npm run dev` started cleanly ("ready", hotkeys registered, voice warmed); no key pressed.
+    - **Named gaps, carried forward:**
+      - The service logos: a plain plug icon stands in until Sejal says the official artwork may be
+        downloaded.
+      - The setup button opens Settings but not yet on its page and card: deep links are M39g's.
+      - "Can't point" uses the grey can't-do look; its pointer icon and "Turn on" for Pointing off
+        come with the pointer in M39f.
+      - `HistoryThread.tsx` and its tests stay in the tree, no longer drawn, until History moves in
+        M39g; main's `history:page` handler stays with them.
+      - The listening bars move only with a real voice, and nothing here has been watched by a
+        person: M39h's checklist.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

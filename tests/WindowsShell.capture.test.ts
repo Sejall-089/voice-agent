@@ -578,7 +578,8 @@ describe("WindowsShell — a result surfaces even if the bar was blurred away mi
 
     expect(window.isVisible()).toBe(true);
     const echo = window.sent.filter((m) => m.channel === "commandbar:echo").at(-1);
-    expect(echo?.args[0]).toBe("SUMMARY");
+    // M39b: the echo is {text, look, willSpeak, button}; no look given is a plain answer.
+    expect((echo?.args[0] as { text: string }).text).toBe("SUMMARY");
   });
 
   it("does the same when the run was a dictated instruction", async () => {
@@ -599,7 +600,8 @@ describe("WindowsShell — a result surfaces even if the bar was blurred away mi
 
     expect(window.isVisible()).toBe(true);
     const echo = window.sent.filter((m) => m.channel === "commandbar:echo").at(-1);
-    expect(echo?.args[0]).toBe("SUMMARY");
+    // M39b: the echo is {text, look, willSpeak, button}; no look given is a plain answer.
+    expect((echo?.args[0] as { text: string }).text).toBe("SUMMARY");
   });
 });
 
@@ -1016,8 +1018,9 @@ describe("WindowsShell — the bar gets out of the confirm dialog's way (M19 liv
     await capture;
   }
 
+  // M39b: an echo is {text, look, willSpeak, button}; its text is what these tests compare.
   const sentOn = (channel: string): unknown[] =>
-    window.sent.filter((entry) => entry.channel === channel).map((entry) => entry.args[0]);
+    window.sent.filter((entry) => entry.channel === channel).map((entry) => textOf(entry.args[0]));
 
   it("reproduces the chain: a result shown INACTIVE between two confirms no longer leaves the bar up", async () => {
     const dialog = holdDialog();
@@ -2096,7 +2099,7 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
     await asking;
     expect(window.isVisible()).toBe(true);
     expect(window.isFocused()).toBe(false);
-    expect(window.sent.filter((entry) => entry.channel === "commandbar:echo").map((entry) => entry.args[0])).toEqual([
+    expect(window.sent.filter((entry) => entry.channel === "commandbar:echo").map((entry) => textOf(entry.args[0]))).toEqual([
       "An attached job's answer.",
     ]);
   });
@@ -2580,11 +2583,17 @@ describe("WindowsShell — the 'confirmation waiting' line comes down when nothi
 
 describe("the caption (M37b)", () => {
   it("is sent on the channel the preload listens on, and never shows the bar by itself", async () => {
-    shell.showCaption("The capital of France is Paris.");
+    shell.showCaption("The capital of France is Paris.", 1840);
+    shell.showCaption("Its clip could not be read.");
     shell.showCaption(null);
 
+    // M39b: each sentence carries its clip's length, so the notch can light its words in time.
     const captions = window.sent.filter((m) => m.channel === "commandbar:caption").map((m) => m.args[0]);
-    expect(captions).toEqual(["The capital of France is Paris.", null]);
+    expect(captions).toEqual([
+      { text: "The capital of France is Paris.", clipMs: 1840 },
+      { text: "Its clip could not be read.", clipMs: null },
+      null,
+    ]);
     expect(window.isVisible()).toBe(false);
     // The two ends name the channel separately; a typo in either would draw nothing and fail no
     // other test. scripts/caption-recon.cjs checks the built page against this name.
@@ -2724,3 +2733,8 @@ describe("WindowsShell — the island is placed before every show (M38 F6)", () 
     expect(helper).toContain("this.window.showInactive()");
   });
 });
+
+// M39b: the text of an echo payload ({text, look, willSpeak, button}); anything else as it is.
+function textOf(payload: unknown): unknown {
+  return typeof payload === "object" && payload !== null && "text" in payload ? (payload as { text: unknown }).text : payload;
+}

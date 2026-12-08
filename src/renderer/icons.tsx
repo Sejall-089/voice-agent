@@ -1,4 +1,4 @@
-// Small inline icons for the command bar (M35, B7b). Inline SVG, so nothing is loaded and the
+// Small inline icons for the command bar (M35, B7b); the notch's own are in notch/icons.tsx (M39b). Inline SVG, so nothing is loaded and the
 // renderer CSP needs no image source. They draw in `currentColor` and are decorative: the button
 // or line beside each one carries the words a screen reader announces.
 
@@ -17,25 +17,5 @@ export function GearIcon(): JSX.Element {
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-export function StopIcon(): JSX.Element {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-      <rect x="1" y="1" width="10" height="10" rx="2.5" fill="currentColor" />
-    </svg>
-  );
-}
-
-// Three dots that bounce in turn: "working on it". The animation is CSS (styles.css), and stops
-// under reduced motion.
-export function Dots(): JSX.Element {
-  return (
-    <span className="dots" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </span>
   );
 }

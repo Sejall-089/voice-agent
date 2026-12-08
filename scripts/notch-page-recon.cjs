@@ -1,0 +1,208 @@
+// M39b: THE NOTCH AS DRAWN — the built command bar page, its real preload, in a real window at the
+// top centre of the primary work area, with a stand-in main that answers the page's size reports
+// the way IslandPlacement does (the window takes the size, centred, against the top).
+//
+//   npm run build            (or electron-vite build --outDir <dir>)
+//   npx electron scripts/notch-page-recon.cjs [build dir, default "out"] [png dir]
+//
+// (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
+//
+// IT SHOWS A WINDOW FOR ABOUT FORTY SECONDS (every state, in light and then dark mode), without
+// focus (showInactive). No mouse, no keys, no microphone: main sends each state over the app's own
+// channels. Nothing is read from or written to memory.db; nothing is sent anywhere.
+//
+// WHY THIS EXISTS (CLAUDE.md M16.11, and "a page's frame is not the screen's frame"): jsdom does
+// no layout, so CommandBar.test.tsx cannot say that each state's notch is the size it should be,
+// that the WINDOW ends up exactly the size of what is drawn (M39a: a transparent pixel inside the
+// window takes the click), that it grows before a shape grows and shrinks only after a shape has
+// shrunk, that a long answer's sheet is drawn and scrolls, or what any of it looks like. With a png
+// dir it saves a picture of every state for a person.
+//
+// Checked per state, after the morph has settled:
+//   SIZE   the window's size equals the drawing's (to the pixel), and the shape's width is the
+//          state's (core/notch/shape.ts NOTCH_WIDTH, plus the shoulders);
+//   FIT    nothing drawn is cut off: the content fits the body (or the body scrolls at its ceiling);
+//   COLOUR the notch is #0b0b0b in light and dark mode alike; the sheet follows the mode.
+// And across changes: GROW the first report after a change to a bigger state is already the
+// final (or a bigger) size; SHRINK the window is not made smaller until the morph has had its time.
+const { app, BrowserWindow, ipcMain, nativeTheme, screen } = require("electron");
+const { mkdirSync, writeFileSync } = require("node:fs");
+const { join, resolve } = require("node:path");
+app.commandLine.appendSwitch("mute-audio");
+const buildDir = resolve(process.argv[2] ?? "out");
+const pngDir = process.argv[3] ? resolve(process.argv[3]) : null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const MORPH_MS = 380;
+const SHOULDER = 14;
+const WIDTH = { typing: 540, listening: 540, thinking: 460, answer: 520, slim: 420, ask: 520, steps: 460, status: 520, error: 460, cantDo: 460, notSetUp: 480, firstRun: 460, stopped: 520 };
+
+const LONG = [
+  "Priya wants to move Friday's design review, and needs an answer by tomorrow.",
+  "The new time is Monday at 10, same room, for 45 minutes.",
+  "She asks for the revised mockups by Sunday evening, so the team can read them first.",
+  "Two people can't make Monday and will send notes instead.",
+  "- **Arjun** says the API work is done but the docs are not.",
+  "- Meera wants a decision by tomorrow noon.",
+  "- Nobody has replied about the budget line yet.",
+  "https://github.com/example-user/example-repo/issues/3",
+].join("\n");
+const VERY_LONG = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a very long answer, which the sheet must scroll.`).join("\n");
+
+const echo = (text, look = { kind: "answer" }, extra = {}) => ({ text, look, willSpeak: false, button: null, ...extra });
+
+const STATES = [
+  ["typing", (send) => send("commandbar:show")],
+  ["listening", (send) => send("voice:state", "recording")],
+  ["stopped", (send) => send("voice:state", "stopped")],
+  ["thinking", (send) => { send("voice:state", "idle", "where do I change the font in Notepad?"); send("commandbar:thinking", true); }],
+  ["status", (send) => send("commandbar:status", "Reading the open email and drafting a reply…")],
+  ["steps", (send) => send("commandbar:steps", { labels: ["Read the open email", "Summarize text", "Send a message"], asksOk: [false, false, true], running: 1, done: 1 })],
+  ["answer", (send) => { send("commandbar:steps", null); send("commandbar:thinking", false); send("commandbar:echo", echo("It runs for 45 minutes. It starts Monday at 10, in the same room as before.")); }],
+  ["slim", (send) => send("commandbar:echo", echo(LONG))],
+  ["error", (send) => send("commandbar:echo", echo("I couldn't finish that: something went wrong before anything was done. Check your connection and try again.", { kind: "error" }))],
+  ["cantDo", (send) => send("commandbar:echo", echo("I can't do that yet. It's noted, so it can be added later.", { kind: "cantDo" }))],
+  ["notSetUp", (send) => send("commandbar:echo", echo("Slack isn't set up yet. Add a Slack bot token or a webhook.", { kind: "notSetUp", features: ["slack"] }, { button: { label: "Set up", target: { page: "accounts", card: "slack" } } }))],
+  ["firstRun", (send) => send("commandbar:echo", echo("Add your OpenAI key to start", { kind: "firstRun" }, { button: { label: "Open settings", target: { page: "accounts", card: "openai" } } }))],
+  ["ask", (send) => send("commandbar:ask", "Which channel should I send it to?")],
+];
+
+const MEASURE = `(() => {
+  const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+  const body = document.querySelector(".notch-body");
+  const content = document.querySelector(".notch-content");
+  const sheet = document.querySelector(".notch-sheet");
+  const path = document.querySelector(".notch-shape path");
+  const lum = (el) => { if (!el) return null; const [r, g, b] = getComputedStyle(el).backgroundColor.match(/[\\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+  return {
+    kind: content?.getAttribute("data-kind") ?? null,
+    viewport: { w: window.innerWidth, h: window.innerHeight },
+    drawing: r(document.querySelector(".notch-drawing")),
+    shapeWidth: Number(document.querySelector(".notch-shape")?.getAttribute("width")),
+    body: r(body),
+    bodyScroll: body ? { scroll: body.scrollHeight, client: body.clientHeight } : null,
+    content: r(content),
+    sheet: r(sheet),
+    sheetScroll: sheet ? { scroll: sheet.scrollHeight, client: sheet.clientHeight } : null,
+    sheetLum: lum(sheet),
+    fill: path ? getComputedStyle(path).fill : null,
+  };
+})()`;
+
+const checks = [];
+const check = (name, ok, saw) => {
+  checks.push({ name, ok });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  ${JSON.stringify(saw)}`}`);
+};
+
+async function run(theme) {
+  nativeTheme.themeSource = theme;
+  const { workArea } = screen.getPrimaryDisplay();
+  const win = new BrowserWindow({
+    x: Math.round(workArea.x + (workArea.width - 568) / 2),
+    y: workArea.y,
+    width: 568,
+    height: 44,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    webPreferences: { preload: join(buildDir, "preload/preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  const reports = [];
+  ipcMain.removeHandler("commandbar:size");
+  ipcMain.handle("commandbar:size", (_event, size) => {
+    const width = Math.min(workArea.width, Math.ceil(size.width));
+    const height = Math.min(Math.floor(workArea.height * 0.7), Math.ceil(size.height));
+    win.setBounds({ x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y, width, height });
+    reports.push({ at: Date.now(), width, height });
+  });
+  await win.loadFile(join(buildDir, "renderer/index.html"));
+  win.showInactive();
+  await sleep(600);
+  const send = (...args) => win.webContents.send(...args);
+
+  let last = null;
+  for (const [name, act] of STATES) {
+    const sentAt = Date.now();
+    const before = reports.length;
+    act(send);
+    await sleep(MORPH_MS + 450);
+    const m = await win.webContents.executeJavaScript(MEASURE);
+    const bounds = win.getBounds();
+    const tag = `${theme} ${name}`;
+    check(`${tag}: the page is in this state`, m.kind === name, m.kind);
+    check(`${tag}: the shape is the state's width`, m.shapeWidth === WIDTH[name] + 2 * SHOULDER, m.shapeWidth);
+    check(
+      `${tag}: the window is exactly the size of the drawing`,
+      Math.abs(bounds.width - Math.round(m.drawing.w)) <= 1 && Math.abs(bounds.height - Math.round(m.drawing.h)) <= 1,
+      { bounds, drawing: m.drawing },
+    );
+    check(`${tag}: the drawing fills the window, centred (no transparent margin)`, Math.abs(m.drawing.x) <= 1 && Math.abs(m.drawing.y) <= 1, m.drawing);
+    const scrolls = m.bodyScroll.scroll > m.bodyScroll.client + 1;
+    check(`${tag}: the content fits the body`, !scrolls && m.content.h <= m.body.h + 1, { content: m.content, body: m.body });
+    check(`${tag}: the notch is #0b0b0b`, m.fill === "rgb(11, 11, 11)", m.fill);
+    if (name === "slim") {
+      check(`${tag}: the long answer is in a sheet under the notch`, m.sheet !== null && m.sheet.y >= m.body.h, m.sheet);
+      check(`${tag}: the sheet follows the mode`, m.sheetLum !== null && (theme === "light" ? m.sheetLum > 0.8 : m.sheetLum < 0.3), m.sheetLum);
+    } else {
+      check(`${tag}: no sheet`, m.sheet === null, m.sheet);
+    }
+    // GROW / SHRINK, measured from the reports this change made.
+    const mine = reports.slice(before);
+    if (last !== null && mine.length > 0) {
+      const finalSize = mine.at(-1);
+      const grows = finalSize.width > last.width || finalSize.height > last.height;
+      if (grows) {
+        const first = mine[0];
+        check(`${tag}: GROW - the first report already holds the new size`, first.width >= finalSize.width && first.height >= finalSize.height, mine);
+      }
+      const shrinks = mine.filter((r, i) => (i === 0 ? r.width < last.width || r.height < last.height : r.width < mine[i - 1].width || r.height < mine[i - 1].height));
+      for (const r of shrinks) {
+        check(`${tag}: SHRINK - not before the morph has had its time`, r.at - sentAt >= MORPH_MS - 40, { after: r.at - sentAt });
+      }
+    }
+    if (mine.length > 0) last = mine.at(-1);
+    if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${String(STATES.findIndex(([n]) => n === name) + 1).padStart(2, "0")}-${name}.png`), (await win.webContents.capturePage()).toPNG());
+  }
+
+  // A very long answer: the sheet stops at its ceiling and scrolls; the window stays inside 0.7.
+  send("commandbar:ask", null);
+  send("commandbar:echo", echo(VERY_LONG));
+  await sleep(MORPH_MS + 450);
+  const tall = await win.webContents.executeJavaScript(MEASURE);
+  const tallBounds = win.getBounds();
+  check(`${theme} very long answer: the sheet scrolls`, tall.sheetScroll !== null && tall.sheetScroll.scroll > tall.sheetScroll.client + 10, tall.sheetScroll);
+  check(`${theme} very long answer: the window stays within 70% of the work area`, tallBounds.height <= Math.floor(workArea.height * 0.7), { tallBounds, workArea });
+  check(`${theme} very long answer: the window is the drawing`, Math.abs(tallBounds.height - Math.round(tall.drawing.h)) <= 1, { tallBounds, drawing: tall.drawing });
+  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-14-very-long.png`), (await win.webContents.capturePage()).toPNG());
+
+  // The bottom edge (notepad-font F3): a floating shape, no shoulders.
+  send("commandbar:reset");
+  send("commandbar:anchor", "bottom");
+  await sleep(MORPH_MS + 300);
+  const d = await win.webContents.executeJavaScript(`document.querySelector(".notch-shape path")?.getAttribute("d") ?? ""`);
+  check(`${theme} bottom: a floating shape, no shoulders`, d.length > 0 && !d.includes("A14 14"), d.slice(0, 40));
+  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-15-bottom.png`), (await win.webContents.capturePage()).toPNG());
+  send("commandbar:anchor", "top");
+
+  win.destroy();
+}
+
+// The light pass's window is destroyed before the dark pass opens one: stay alive in between.
+app.on("window-all-closed", () => undefined);
+
+app.whenReady().then(async () => {
+  if (pngDir !== null) mkdirSync(pngDir, { recursive: true });
+  for (const channel of ["commandbar:submit", "commandbar:typing", "commandbar:close", "commandbar:open-settings", "commandbar:open-setup"]) {
+    ipcMain.on(channel, () => undefined);
+  }
+  for (const theme of ["light", "dark"]) await run(theme);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed} of ${checks.length} passed${pngDir ? `; pictures in ${pngDir}` : ""}`);
+  app.exit(failed === 0 ? 0 : 1);
+});
