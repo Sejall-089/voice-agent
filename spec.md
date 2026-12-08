@@ -8924,7 +8924,7 @@ Post-v0:
         (fixed: content measured in the same frame, the sheet from a hidden copy).
       - `caption-recon.cjs` (rewritten for lit words): grey before, lit as each clip plays, all lit
         at the end, by computed colour: **10 of 10**.
-      - `look-recon.cjs` (its bar part redone for the notch): **41 of 41**. Its settings fixture
+      - `look-recon.cjs` (its bar part redone for the notch): **41 of 41** (55 of 55 with the logos, below). Its settings fixture
         had been missing `voiceMode` and `seeScreen` since M37b, which left the settings page blank
         and the script waiting forever; both are fixed, and it now stops with a FAIL on an error.
       - `island-avoid-recon.cjs`: the island leaves the top before the marker shows in 6 of 6, and
@@ -8932,9 +8932,19 @@ Post-v0:
       - `history-recon.cjs` now exits at once with a note: the thread has left the island, and the
         recon is re-pointed at the Voice Agent window in M39g.
       - `npm run dev` started cleanly ("ready", hotkeys registered, voice warmed); no key pressed.
+    - **The service logos** (added 2026-12-08, on Sejal's "Yes, download them"): each "not set up"
+      reply shows its service's own logo in its own colours, 18 px. The files are Gmail and Google
+      Calendar from Google's gstatic product logos, Slack's from its media kit, Notion's own icon,
+      Linear's from its brand zip, and GitHub's white Invertocat from its logos zip. Each was read
+      before it was bundled: no script, link or embedded image. Calendar's was given a `viewBox`,
+      nothing else was edited. Sources are in `src/renderer/assets/logos/SOURCES.md`. Pointing off
+      shows an arrow cursor in the pointer's blue instead of a logo. 8 new tests in
+      `CommandBar.test.tsx` (each service's own file; two services show the first; pointing).
+      Mutation: every reply showing Slack's logo was caught by 5 tests (Slack's own case rightly
+      still passed). `look-recon.cjs` now loads each in the built page: **55 of 55**, each file
+      loaded under the CSP at 18×18, no CSP violation. Tests: **4775 passed, 143 skipped, 204
+      files**.
     - **Named gaps, carried forward:**
-      - The service logos: a plain plug icon stands in until Sejal says the official artwork may be
-        downloaded.
       - The setup button opens Settings but not yet on its page and card: deep links are M39g's.
       - "Can't point" uses the grey can't-do look; its pointer icon and "Turn on" for Pointing off
         come with the pointer in M39f.

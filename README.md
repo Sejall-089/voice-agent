@@ -1325,8 +1325,9 @@ with curved shoulders, and its window is exactly as big as what it draws. It sho
 
 An answer of up to three lines sits in the notch. A longer one goes in a light sheet under a slim
 notch (dark grey in dark mode). Words light up as they are read aloud. Errors are red, "can't do"
-is grey, and a "not set up" reply has a white "Set up" button that opens Settings. The first run
-says "Add your OpenAI key to start". 4767 tests green across 204 files run (143 skipped).
+is grey, and a "not set up" reply shows the service's own logo and a white "Set up" button that
+opens Settings. The first run
+says "Add your OpenAI key to start". 4775 tests green across 204 files run (143 skipped).
 Nothing in M39 has been watched by a person yet. The history thread has left the island; it
 returns in the Voice Agent window (M39g).
 

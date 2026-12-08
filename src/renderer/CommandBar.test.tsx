@@ -505,6 +505,28 @@ describe("the notch's states (M39b)", () => {
     expect(host.querySelector(".setup-button")).toBeNull();
   });
 
+  it.each(["gmail", "calendar", "slack", "notion", "linear", "github"] as const)(
+    "NOT SET UP for %s shows that service's own logo file, and only it",
+    (feature) => {
+      bridge.fire("echo", echo("It isn't set up yet.", { kind: "notSetUp", features: [feature] }));
+      const logos = [...host.querySelectorAll(".look-notSetUp img.service-logo")] as HTMLImageElement[];
+      expect(logos.map((img) => img.dataset.feature)).toEqual([feature]);
+      expect(logos[0]!.getAttribute("src")).toMatch(new RegExp(`/assets/logos/${feature}\\.svg$`));
+    },
+  );
+
+  it("NOT SET UP for two services shows the first one's logo (the button is for the first too)", () => {
+    bridge.fire("echo", echo("Slack and Linear aren't set up yet.", { kind: "notSetUp", features: ["linear", "slack"] }));
+    const logos = [...host.querySelectorAll(".look-notSetUp img.service-logo")] as HTMLImageElement[];
+    expect(logos.map((img) => img.dataset.feature)).toEqual(["linear"]);
+  });
+
+  it("POINTING OFF shows the pointer's mark, not a service logo", () => {
+    bridge.fire("echo", echo("Pointing is off. Turn it on, then restart the app.", { kind: "notSetUp", features: ["pointing"] }));
+    expect(host.querySelector(".look-notSetUp img.service-logo")).toBeNull();
+    expect(host.querySelector(".look-notSetUp .pointer-icon")).not.toBeNull();
+  });
+
   it("FIRST RUN: no OpenAI key, and the button opens Settings at that card", () => {
     bridge.fire(
       "echo",

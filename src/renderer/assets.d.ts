@@ -4,3 +4,9 @@ declare module "*.wav" {
   const url: string;
   export default url;
 }
+
+// M39b: the service logos beside a "not set up" reply (assets/logos, SOURCES.md there).
+declare module "*.svg" {
+  const url: string;
+  export default url;
+}

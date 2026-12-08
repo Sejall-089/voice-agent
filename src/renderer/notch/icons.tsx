@@ -111,12 +111,12 @@ export function HandIcon(): JSX.Element {
   );
 }
 
-// A service that is not set up, until its own logo is bundled (the plan: the official artwork,
-// and the download is asked first). A plug, in the service's place.
-export function PlugIcon(): JSX.Element {
+// Pointing, beside "Pointing is off": an arrow cursor, in the pointer's own blue. (The services
+// have their own logos: ServiceLogo.tsx.)
+export function PointerIcon(): JSX.Element {
   return (
-    <Outline>
-      <path d="M9 3v4M15 3v4M6 7h12v3a6 6 0 0 1-12 0ZM12 16v5" />
-    </Outline>
+    <svg className="pointer-icon" width={16} height={16} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 3l13 7.5-5.6 1.4L9.8 17.5Z" fill="var(--pointer)" stroke="#fff" strokeWidth={1.5} strokeLinejoin="round" />
+    </svg>
   );
 }

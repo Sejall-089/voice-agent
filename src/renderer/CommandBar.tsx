@@ -17,10 +17,10 @@ import {
   InfoIcon,
   KeyIcon,
   MicIcon,
-  PlugIcon,
   QuestionIcon,
   StopSquareIcon,
 } from "./notch/icons.tsx";
+import { ServiceLogo } from "./notch/ServiceLogo.tsx";
 import type { IslandAnchor } from "../core/island.ts";
 import type { NotchEcho } from "../core/notch/look.ts";
 import type { StepsView } from "../core/notch/steps.ts";
@@ -500,7 +500,9 @@ export function CommandBar(): JSX.Element {
         )}
         {(kind === "notSetUp" || kind === "firstRun") && (
           <div className={`command-echo look-${kind}`}>
-            <span className="lead">{kind === "firstRun" ? <KeyIcon /> : <PlugIcon />}</span>
+            <span className="lead">
+              {kind === "firstRun" ? <KeyIcon /> : echo?.look.kind === "notSetUp" && echo.look.features[0] !== undefined ? <ServiceLogo feature={echo.look.features[0]} /> : null}
+            </span>
             <div className="echo-text">
               <ResultText text={echoText} lit={lit} />
             </div>

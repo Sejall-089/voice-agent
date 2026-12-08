@@ -97,6 +97,14 @@ body {
   display: none;
 }
 
+/* A "not set up" reply: the service's own logo, in its own colours (assets/logos/SOURCES.md). */
+.service-logo {
+  display: block;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
 .teal {
   display: inline-flex;
   color: var(--notch-teal);

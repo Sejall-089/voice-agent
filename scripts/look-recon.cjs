@@ -222,6 +222,22 @@ async function commandBar(theme) {
   await sleep(900);
   await shot(win, `${theme}-bar-5-error`);
 
+  // M39b: each "not set up" reply's logo, loaded as the built page loads it (under the CSP), and
+  // drawn: an image the CSP blocked or a file that failed is complete with no width.
+  for (const feature of ["gmail", "calendar", "slack", "notion", "linear", "github", "pointing"]) {
+    send("commandbar:echo", echo(`${feature} isn't set up yet. Add its key.`, { kind: "notSetUp", features: [feature] }));
+    await sleep(500);
+    await shot(win, `${theme}-bar-logo-${feature}`);
+    const logo = await win.webContents.executeJavaScript(`(() => {
+      const img = document.querySelector(".look-notSetUp img.service-logo");
+      if (img === null) return { img: false, pointer: document.querySelector(".look-notSetUp .pointer-icon") !== null };
+      const box = img.getBoundingClientRect();
+      return { img: true, feature: img.dataset.feature, loaded: img.complete && img.naturalWidth > 0, w: box.width, h: box.height };
+    })()`);
+    const ok = feature === "pointing" ? !logo.img && logo.pointer : logo.feature === feature && logo.loaded && logo.w === 18 && logo.h === 18;
+    check(`${theme}: ${feature}'s "not set up" mark is drawn${feature === "pointing" ? " (the pointer's, not a logo)" : ", 18 px, its file loaded"}`, ok, JSON.stringify(logo));
+  }
+
   send("commandbar:reset");
   send("commandbar:ask", "Which channel is the bugs channel?");
   await sleep(900);
