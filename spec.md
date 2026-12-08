@@ -8786,7 +8786,7 @@ Post-v0:
       Built in slices, each committed before the next: M39a recon, M39b the notch's shape and states,
       M39c dictation, M39d background jobs, M39e the confirm window and focus style, M39f the pointer,
       M39g the Voice Agent window, M39h close-out.
-  - [x] **M39a — recon first** (2026-12-08). Five scripts, read-only: no keys or clicks sent, every
+  - [x] **M39a — recon first** (2026-12-08). Six scripts, read-only: no keys or clicks sent, every
     window shown without focus except Mica's. All run on her PC: a 1280×720 DIP display at 150 %,
     Windows build 26300. No app code changed. **What changed in the plan is listed in
     `docs/M39-plan.md`, "What M39a's recon changed".**
@@ -8799,6 +8799,17 @@ Post-v0:
         shape, inside the window, is also the app's window**: it takes the click. Below the window
         is not.
       - TRAY: unchanged with the notch at its tallest (taskbar finding R.1 does not recur).
+    - **`notch-width-recon.cjs`** (run after Sejal asked why the width was kept fixed; the fixed
+      width had been a guess, never measured): the window exactly as wide as the shape and its
+      shoulders, centred, widened and made taller before a grow, narrowed and made shorter after a
+      shrink, with the shape centred by CSS. Five points read for 500 ms after each change: the
+      notch's two edges, just outside its two shoulders, and under it. **None changed in 6 of 6
+      grows and 6 of 6 shrinks**: the notch never moved and no new area was unpainted. The check
+      can fail: with the shape pinned to the window's left edge (`--pinned-left`), the first grow
+      showed the right edge gone and the left shoulder covered from 80 ms on. HIT: 4 DIP beside
+      the fitted window is the app beneath; the corner beside a shoulder curve, inside the window,
+      is still the app's. So the island's window follows the shape's width too, and the strip
+      beside a narrow notch goes.
     - **`own-confirm-recon.cjs`** (a red 360×240 confirm, centred; nine points read on it):
       | Arrangement | Points clear |
       |---|---|
@@ -8837,6 +8848,14 @@ Post-v0:
       show); a hidden one goes at once. The jobs notch shown while the island was up stayed under
       it. Opaque windows (`--opaque`) gave other numbers, because Windows fades those in and out
       differently: that was the first run, and it is not what the app does.
+
+      Waiting for the fade would keep the island up 250 ms after it is dismissed, so a second case
+      was run on Sejal's ask: **the jobs notch is never hidden**, left up wholly under the island,
+      its content changed while covered (green to red), and then the island hidden. The new
+      picture was there at once, about 50 ms after the hide, with no old picture and no gap: **0
+      of 6** with the change 1 s into a 3 s cover, **0 of 6** with it 30 ms before the island went.
+      Chromium kept painting the covered window. So the jobs notch stays up under the island, and
+      nothing waits.
     - **Not measured here:** the seam at 100 % and 125 %, since her display was not re-scaled (to
       M39h's checklist); the confirm taking focus from the app in front, and Alt+F4 or a taskbar
       close cancelling, since that needs keys or clicks (to M39e's tests and checklist); hover on a

@@ -54,30 +54,41 @@ Code read for this plan (2026-12-08):
    shown window as clean (the new size drawn in 20–36 ms, no flash). The window takes the union
    of the old and new shapes at the start of a change and the final shape at the end, so a click
    outside the notch still reaches the app beneath without a new click-through mechanism. The
-   recon (M39a) confirms this before anything is built on it. *(M39a: confirmed for the height
-   only, and a click beside the shape does NOT reach the app beneath. See below.)*
+   recon (M39a) confirms this before anything is built on it. *(M39a: confirmed, for the width
+   and the height, by `notch-width-recon.cjs`. See below.)*
 
 ### What M39a's recon changed in this plan (2026-12-08)
 The numbers are in spec §9 M39a. Each change is folded into its slice below.
-1. **The island window keeps one width, 588 DIP** (the widest shape and its shoulders), and
-   changes only its height: grown before a shape grows, shrunk after a shape shrinks. Clean in 6 of
-   6 each way. Changing the width as well would move the window's left edge, and the shape with it.
+1. **The island window is exactly as wide and tall as the shape and its shoulders**, centred:
+   grown (both ways) before a shape grows, shrunk after a shape shrinks, the shape centred in the
+   window by CSS. Clean in 6 of 6 each way, for height (`notch-recon`) and for width
+   (`notch-width-recon`): no frame showed the notch moved or a new area unpainted. The check was
+   shown able to fail: a page with the shape pinned to the window's left edge was caught at once.
+   *(The first run kept the width fixed at 588 DIP, from a guess that a width change would make
+   the notch jump. Measured, it does not; Sejal asked for the measurement, 2026-12-08.)*
 2. **A transparent pixel inside the window still takes the click** (Windows reports the app's
-   window there). Beside a narrow notch, the strip of the 588-wide window up to the notch's height
-   catches clicks: in the typing state, about 90 DIP each side, 38 DIP tall, at the top edge of the
-   screen, only while the island is shown. **Kept for the island** (small, at the screen edge, short
-   lived). A click there lands on the island and does not close it, which the live checklist names.
-   **The jobs notch window is sized to its shape exactly**, because it stays up for minutes.
+   window there). That is why change 1 matters: with the window fitted to the shape, only the
+   corners beside the shoulder curves (14 DIP square) are transparent and still the app's; a point
+   4 DIP beside the window is the app beneath. The jobs notch window is sized to its shape the
+   same way.
 3. **The confirm window is owned by the island** (`parent`), shown last, and raised again
    (`moveTop`) after any jobs-notch or pointer-overlay show while it is up. The pointer marker is
    cleared when a confirm opens. Without the owner, a re-shown island covered it (0 of 9 points
    clear); with it, 9 of 9, also with the island hidden. A jobs notch shown after it covered part of
    it (3 of 9) until it was raised again.
-4. **Swapping the island and the jobs notch: the leaving one waits for the arriving one.** A shown
+4. **The jobs notch is never hidden for the island: it stays up underneath it.** A shown
    transparent window fades in over about 150 ms; hiding is immediate. Every order that hid one
-   window as the other was shown let the desktop show through (6 of 6). Island shown, jobs notch
-   hidden 400 ms later: 0 of 6, a cross-fade between two black shapes. Jobs notch shown (under the
-   island), island hidden 250 ms later: 0 of 6, and the jobs notch was never drawn over the island.
+   window as the other was shown let the desktop show through (6 of 6), and waiting for the fade
+   left the island up 250 ms after it was dismissed. Left up instead:
+   - opening the island over it: a cross-fade between two black shapes, no gap (0 of 6);
+   - closing the island: the jobs notch's current picture is there at once, also when its content
+     changed while covered (0 of 6 with the change 1 s into a 3 s cover, 0 of 6 with it 30 ms
+     before the island went). No old picture, no gap, no delay.
+
+   Two rules come with it. **The island's smallest shape contains the jobs notch's compact shape**,
+   or the jobs notch would show beside it (a test in core, over both size functions). And **an open
+   job list folds when the island shows**, since it hangs below the notch and the island would
+   cover only part of it.
 5. **The Voice Agent window hides its title bar** (`titleBarStyle: 'hidden'` with
    `titleBarOverlay`, so Windows still draws the minimise, maximise and close buttons). Mica works
    on her build in light and dark, but the native title bar takes her accent colour and would sit
@@ -269,8 +280,8 @@ A new section, "Added after v0 (M39)", and an amended OUT entry for UI:
   - `commandbar:caption` carries `{text, clipMs}` (`SpeechSession` already knows `clipMs`);
   - a new `commandbar:steps` (plan preview plus each step's start and end, from `previewPlan` and
     the planner's step events);
-  - `IslandPlacement` keeps the window 588 DIP wide and sizes its height to the shape: the
-    taller of the two during a change, the final one after it (M39a change 1);
+  - `IslandPlacement` sizes the window to the shape and its shoulders, centred, in width and
+    height: the union of the two shapes during a change, the final one after it (M39a change 1);
   - the first-run path shows the first-run look instead of `RUN_FAILED`.
 - **Renderer:**
   - `CommandBar.tsx` is split into `Notch.tsx` (the SVG shape and the morph), `NotchStates.tsx`,
@@ -314,11 +325,11 @@ A new section, "Added after v0 (M39)", and an amended OUT entry for UI:
     interrupted).
 - **Open** is a new `PillAction`. Main shows the job's result in the island as an answer, with
   `markSeen` and `acknowledge` after.
-- **While the island is shown, the jobs notch hides** and the island carries "Waiting for your OK"
-  when its own job waits. The detached confirm's owner moves to the confirm window itself (M39e).
-  The swap waits for the arriving window (M39a change 4): the jobs notch hides 400 ms after the
-  island shows, and the island hides 250 ms after the jobs notch shows under it. A pure
-  `swapSchedule` in core says which and when, so the delays are tested.
+- **While the island is shown, the jobs notch stays up underneath it** (M39a change 4), covered,
+  and the island carries "Waiting for your OK" when its own job waits. Nothing is hidden or
+  delayed for the swap. An open job list folds when the island shows. A core test checks the
+  island's smallest shape contains the jobs notch's compact shape. The detached confirm's owner
+  moves to the confirm window itself (M39e).
 - **Cancel wording:** `messages.ts` gains `CANCELLED_NOTHING_SENT` and `CANCELLED_NOTHING_CREATED`,
   chosen by the tool's tier and kind in core. Chains keep `DECLINED`.
 - Wording that names the pill:

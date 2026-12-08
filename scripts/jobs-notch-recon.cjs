@@ -8,13 +8,15 @@
 // island hides it while the island is shown (the island carries the job's state then). Both are
 // always on top, at the same place. Which order of "show the island" and "hide the jobs notch" gives
 // no gap (nothing drawn there for a moment) and no overlap (the jobs notch drawn over the island)?
-// And the reverse, when the island hides and the jobs notch comes back?
+// And the reverse, when the island hides and the jobs notch comes back? Last, COVERED: the jobs
+// notch is never hidden, its content changes under the island, and the island goes. Is its new
+// picture there at once? (The answer decided M39d: it stays up under the island.)
 //
 // Hover on a window that cannot take focus is NOT measured here: it is already proven live, since the
 // M23 pill (focusable: false) reports mouseenter and mouseleave today (pill/main.ts, onHover). This
 // script would need to move the pointer to measure it again, and it moves nothing.
 //
-// Samples read b (the island's blue), g (the jobs notch's green), k (near black), w (near white),
+// Samples read b (the island's blue), g (the jobs notch's green), r (its red, after a change), k (near black), w (near white),
 // m (blue and green mixed: a fade) or . (anything else, usually the desktop).
 // A "GAP" is a sample, between the old colour leaving and the new one arriving, where the desktop
 // showed through (. or w). "fade, no gap" means only m or k came between, which on two near-black
@@ -64,6 +66,7 @@ public class S {
     int r = (int)(c & 0xff), g = (int)((c >> 8) & 0xff), b = (int)((c >> 16) & 0xff);
     if (b > 200 && r < 60 && g < 60) return 'b';
     if (g > 200 && r < 60 && b < 60) return 'g';
+    if (r > 200 && g < 60 && b < 60) return 'r';
     if (r < 40 && g < 40 && b < 40) return 'k';
     if (r > 200 && g > 200 && b > 200) return 'w';
     if (r < 60 && g > 60 && b > 60) return 'm';
@@ -240,6 +243,43 @@ app.whenReady().then(async () => {
       if (round <= 2) console.log(`[recon]   ${name} ${round}: ${describe(samples)} (${g})`);
     }
     console.log(`[recon] BACK TO JOBS, ${name}: a gap in ${gaps} of ${ROUNDS}`);
+  }
+
+  // COVERED: the jobs notch is never hidden. It stays up, wholly under the island, and its content
+  // changes while it is covered (a job finished: green becomes red). Chromium may stop painting a
+  // window another one covers, so when the island goes, is the NEW picture there at once, or the old
+  // one (g), or nothing (the desktop)? Covered for 3 s, the change made 1 s in, or 30 ms before the
+  // island goes.
+  const paint = (colour) =>
+    jobs.webContents.executeJavaScript(`document.body.style.background='${colour}';true`);
+  for (const [name, changeAt] of [
+    ["changed 1 s into a 3 s cover", 1000],
+    ["changed 30 ms before the island goes", 2970],
+  ]) {
+    let bad = 0;
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      island.hide();
+      await paint("rgb(0,255,0)");
+      jobs.showInactive();
+      await sleep(400);
+      island.showInactive();
+      await sleep(changeAt);
+      await paint("rgb(255,0,0)");
+      await sleep(3000 - changeAt);
+      const samples = await sample(() => island.hide());
+      const after = samples.slice(samples.findIndex(([, c]) => c !== "b"));
+      const stale = after.some(([, c]) => c === "g");
+      const hole = after.some(([, c]) => c === "." || c === "w");
+      const ended = samples[samples.length - 1][1] === "r";
+      if (stale || hole || !ended) bad += 1;
+      if (round <= 2) {
+        console.log(
+          `[recon]   ${name} ${round}: ${describe(samples)} ` +
+            `(${[stale && "OLD PICTURE", hole && "GAP", !ended && "did not end red"].filter(Boolean).join(", ") || "clean"})`,
+        );
+      }
+    }
+    console.log(`[recon] COVERED, ${name}: the old picture, a gap or no new picture in ${bad} of ${ROUNDS}`);
   }
 
   sampler.stdin.write("quit\n");

@@ -1308,11 +1308,12 @@ changed yet. The design and build order are in `docs/M39-plan.md`:
 - the pointer flies from the notch and traces a box;
 - Settings becomes a "Voice Agent" window with History.
 
-M39a, the recon, is done: five read-only scripts (`scripts/notch-recon.cjs`,
-`own-confirm-recon.cjs`, `jobs-notch-recon.cjs`, `mica-recon.cjs`, `flight-recon.cjs`) measured
-the notch window, the confirm's place in front, the swap between the island and the jobs notch,
-Mica and the pointer's flight on a real desktop. Their results, and the five ways they changed the
-plan, are in `spec.md` §9 M39a and `docs/M39-plan.md`. Still no app code has changed.
+M39a, the recon, is done: six read-only scripts (`scripts/notch-recon.cjs`,
+`notch-width-recon.cjs`, `own-confirm-recon.cjs`, `jobs-notch-recon.cjs`, `mica-recon.cjs`,
+`flight-recon.cjs`) measured the notch window's resizing and clicks, the confirm's place in front,
+the island over the jobs notch, Mica and the pointer's flight on a real desktop. Their results, and
+the ways they changed the plan, are in `spec.md` §9 M39a and `docs/M39-plan.md`. Still no app code
+has changed.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is
