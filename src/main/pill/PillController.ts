@@ -1,27 +1,32 @@
 import { Chime } from "../../core/jobs/chime.ts";
 import type { JobManager } from "../../core/jobs/JobManager.ts";
 import { FOREGROUND_BUSY } from "../../core/jobs/messages.ts";
-import { dismissAllTargets, initialPillState, isPointInRect, pillView, reducePill } from "../../core/jobs/pill.ts";
+import { dismissAllTargets, initialPillState, isPointInRect, isShown, openedResult, pillView, reducePill } from "../../core/jobs/pill.ts";
 import type { PillEvent, PillState, PillView, Rect } from "../../core/jobs/pill.ts";
+import type { ResultLook } from "../../core/notch/look.ts";
 import type { PointerPoint, PointerPressSource } from "../shell/PointerPressSource.ts";
 import { CHIME_MUTED, readFlag, writeFlag } from "../../core/settings.ts";
 import type { SettingsStore } from "../../core/settings.ts";
 
 // Everything between the job records and what the user sees and hears of them (M23): the
-// pill's view, the pill's buttons, and the chime. No electron — the window, the IPC and the
-// timer are handed in.
+// jobs notch's view (the status pill's, until M39d), its buttons, and the chime. No electron —
+// the window, the IPC and the timer are handed in.
 //
 // WHAT THE PILL'S BUTTONS CAN DO IS THE WHOLE OF THIS LIST, and the renderer cannot extend it:
 //
 //   review    let a job that is waiting on a confirm go on to OPEN THE NATIVE DIALOG. It
 //             approves nothing; the yes or no is given in that dialog, by a person.
 //   resume    bring a job that needs the screen back in front of the user.
-//   cancel    stop a job.
-//   dismiss   take a finished or failed job out of the list.
-//   dismiss all  take every listed done, failed or expired job out of the list (M27) — never a
-//             live or interrupted one.
+//   cancel    stop a job. On a waiting or running row it is the × (M39d); if the job then
+//             leaves the list, what its run said about it ("Cancelled. Nothing was sent.") is
+//             shown for a moment as a notice.
+//   dismiss   take a finished or failed job out of the list (the × on an ended row).
+//   open      show a finished job's result in the island (M39d), then mark it seen and take
+//             it out of the list.
+//   dismiss all  "Clear all": take every listed done, failed or expired job out of the list
+//             (M27) — never a live or interrupted one.
 //   mute      the chime, on or off.
-//   expand    open or close the list.
+//   expand    open or close the list (a click); the pointer resting on it opens it too.
 //
 // Everything arriving from the pill's page is `unknown` and is checked here: an action it does
 // not know, an id that is not a job, an action that job's row does not currently offer — all
@@ -56,14 +61,18 @@ export interface PillControllerDeps {
   // The pill window's bounds right now, in the same space as a press's point (DIP), or null when
   // there is no visible pill. A press inside them is the pill's own business.
   pillBounds?: () => Rect | null;
+  // M39d. Show a finished job's result in the island, as an answer (or in red or grey for one
+  // that did not finish). Optional: without it, Open shows nothing and changes nothing.
+  openResult?: (text: string, look: ResultLook) => void;
 }
 
 export class PillController {
   private state: PillState;
   private readonly chime: Chime;
   private readonly now: () => number;
-  // A sentence shown in the pill for a moment (a resume that was refused).
-  private notice: { text: string; until: number } | null = null;
+  // M39d. Jobs cancelled from a row's × whose run has not yet said how it ended. When it does,
+  // and the job has left the list, that sentence is shown as a notice.
+  private readonly cancelledFromRow = new Set<string>();
   // The last view handed to the surface, serialised: a tick that changes nothing draws nothing.
   private drawn: string | null = null;
   // The outside-press watcher (fix B): not asked yet, starting, able to watch, or not available.
@@ -88,6 +97,7 @@ export class PillController {
         this.chime.onJobState(change.job.id, change.job.state, change.previous);
       }
       this.dispatch({ type: "jobs", jobs: deps.manager.views(), now: this.now() }, "nothing left to show");
+      this.noticeForCancel(change.job.id);
     });
     // Whatever was restored from the last run (interrupted jobs) is shown from the start.
     this.dispatch({ type: "jobs", jobs: deps.manager.views(), now: this.now() }, "startup");
@@ -98,7 +108,6 @@ export class PillController {
   tick(): void {
     this.deps.manager.expireDue();
     this.chime.flush();
-    if (this.notice !== null && this.now() >= this.notice.until) this.notice = null;
     const over = this.deps.pointerOver?.() ?? null;
     if (over !== null && over !== this.state.hovering) {
       this.say(`hover ${over ? "enter" : "leave"} (pointer check, the page did not report it)`);
@@ -108,18 +117,19 @@ export class PillController {
       this.state.expanded && this.state.collapseAt !== null && this.now() >= this.state.collapseAt;
     this.dispatch(
       { type: "tick", now: this.now() },
-      idleDue ? "10 s with the pointer off the pill" : "nothing left to show",
+      idleDue ? "the pointer left the jobs notch" : "nothing left to show",
     );
   }
 
-  // THE USER HAS MOVED ON — the hotkey was pressed, or a new instruction was given. The list
-  // closes. Called by main from the same place a job is detached; a no-op when it is closed.
+  // THE USER HAS MOVED ON — the hotkey was pressed, a new instruction was given, or (M39d) the
+  // island showed over the jobs notch: an open list hangs below the notch, and the island would
+  // cover only part of it (M39a change 4). The list closes. A no-op when it is closed.
   collapse(reason = "hotkey or new instruction"): void {
     this.dispatch({ type: "collapse" }, reason);
   }
 
   view(): PillView {
-    return { ...pillView(this.state), notice: this.notice?.text ?? null };
+    return pillView(this.state);
   }
 
   // --- From the pill's page. Untrusted. ---
@@ -135,7 +145,7 @@ export class PillController {
     if (item === undefined || !item.actions.some((action) => action === rawAction)) {
       // The action name is logged only when it is one of ours: anything else came from the
       // page as free text.
-      const known = ["review", "resume", "cancel", "dismiss"].includes(rawAction);
+      const known = ["review", "resume", "cancel", "dismiss", "open"].includes(rawAction);
       this.say(
         `action dropped: ${known ? `"${rawAction}"` : "an unknown action"} is not offered ` +
           `${item === undefined ? "(no such row)" : `by this row (${item.state})`}`,
@@ -155,16 +165,34 @@ export class PillController {
           // The one action that did NOT happen: the list stays open, because the sentence
           // saying why is in it.
           this.say(`action "${rawAction}" on ${rawId} -> refused, the user is busy; list left open`);
-          this.notice = { text: FOREGROUND_BUSY, until: this.now() + 6_000 };
-          this.dispatch({ type: "tick", now: this.now() }, "notice");
+          this.dispatch({ type: "notice", text: FOREGROUND_BUSY, now: this.now() }, "notice");
           return;
         }
         outcome = result;
         break;
       }
       case "cancel":
+        // Watched BEFORE the cancel: a job that was waiting ends inside this call.
+        this.cancelledFromRow.add(rawId);
         outcome = this.deps.manager.cancel(rawId) ? "cancelled" : "already ended";
+        if (outcome !== "cancelled") this.cancelledFromRow.delete(rawId);
+        else this.noticeForCancel(rawId);
         break;
+      case "open": {
+        // M39d. The job's own result, as its run left it, in the island. Then it has been seen,
+        // and it leaves the list like a dismissed row: its answer is in front of the user.
+        const job = this.deps.manager.get(rawId);
+        const shown = job === undefined || job === null ? null : openedResult(job);
+        if (shown === null || this.deps.openResult === undefined) {
+          outcome = "nothing to open";
+          break;
+        }
+        this.deps.openResult(shown.text, shown.look);
+        this.deps.manager.markSeen([rawId]);
+        outcome = this.deps.manager.acknowledge(rawId) ? "opened" : "not ended yet";
+        this.dispatch({ type: "jobs", jobs: this.deps.manager.views(), now: this.now() }, "nothing left to show");
+        break;
+      }
       case "dismiss":
         outcome = this.deps.manager.acknowledge(rawId) ? "dismissed" : "not ended yet";
         this.dispatch({ type: "jobs", jobs: this.deps.manager.views(), now: this.now() }, "nothing left to show");
@@ -173,7 +201,7 @@ export class PillController {
         return;
     }
     // Only an outcome worth a second line: the click did not do the ordinary thing.
-    if (!["ok", "cancelled", "dismissed"].includes(outcome)) {
+    if (!["ok", "cancelled", "dismissed", "opened"].includes(outcome)) {
       this.say(`action "${rawAction}" on ${rawId} -> ${outcome}`);
     }
     // Review… and Resume: the list has done its job and gets out of the way — in particular
@@ -185,6 +213,24 @@ export class PillController {
     if (rawAction === "review" || rawAction === "resume") {
       this.dispatch({ type: "collapse" }, `the "${rawAction}" button`);
     }
+  }
+
+  // M39d. A job cancelled from its row has ended and left the list: say what its run said, for a
+  // moment, so the × visibly did something ("Cancelled. Nothing was sent."). The sentence is the
+  // job record's result, the planner's own fixed text (core/jobs/messages.ts), never a model's.
+  // A job still listed (cancelled after a step ran) says it in its own row instead.
+  private noticeForCancel(id: string): void {
+    if (!this.cancelledFromRow.has(id)) return;
+    const job = this.deps.manager.views().find((candidate) => candidate.id === id);
+    if (job === undefined) {
+      this.cancelledFromRow.delete(id);
+      return;
+    }
+    if (job.state !== "cancelled" || job.result === null) return;
+    this.cancelledFromRow.delete(id);
+    if (isShown(job, this.now())) return;
+    this.say(`notice for the cancel of ${id}`);
+    this.dispatch({ type: "notice", text: job.result, now: this.now() }, "notice");
   }
 
   // "Dismiss all", beside the chime toggle in the open list (M27). Acts on exactly the rows the open list is
@@ -205,20 +251,21 @@ export class PillController {
     this.dispatch({ type: "jobs", jobs: this.deps.manager.views(), now: this.now() }, "nothing left to show");
   }
 
-  // A click on the pill itself. The ONLY thing that opens the list.
+  // A click on the jobs notch itself. Since M39d the pointer resting on it opens the list too
+  // (`onHover`); nothing about a job ever does.
   onExpand(raw: unknown): void {
     if (typeof raw !== "boolean") return;
     this.say(`click on the pill: asks to ${raw ? "open" : "close"} the list`);
     this.dispatch({ type: "expand", expanded: raw, now: this.now() }, "a click on the pill");
   }
 
-  // The pointer entered or left the pill's window.
+  // The pointer entered or left the jobs notch's window. Entering opens the list (M39d).
   onHover(raw: unknown): void {
     if (typeof raw !== "boolean") return;
     // Logged only when it is news: the page repeats "enter" as the window is resized under the
     // pointer (seen in a real window: four in a row), and a line that changes nothing is noise.
     if (raw !== this.state.hovering) this.say(`hover ${raw ? "enter" : "leave"}`);
-    this.dispatch({ type: "hover", inside: raw, now: this.now() }, "hover");
+    this.dispatch({ type: "hover", inside: raw, now: this.now() }, raw ? "the pointer rested on the jobs notch" : "hover");
   }
 
   // The page measured the open list. A number from the renderer: checked here and bounded in
@@ -226,21 +273,6 @@ export class PillController {
   onContentHeight(raw: unknown): void {
     if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0 || raw > 10_000) return;
     this.dispatch({ type: "measured", height: raw }, "measured");
-  }
-
-  // The page measured how wide each way of writing the label is (M27). Checked here as the
-  // height is; the labels must be exactly the ones the pill is showing (`reducePill`), and the
-  // width it picks is bounded in `pillSize`, so the most a wrong report can do is make the pill
-  // its widest or say "+N more" too soon.
-  onLabelWidths(rawLabels: unknown, rawWidths: unknown): void {
-    if (!Array.isArray(rawLabels) || !Array.isArray(rawWidths)) return;
-    if (rawLabels.length === 0 || rawLabels.length > 4 || rawWidths.length !== rawLabels.length) return;
-    const labels = rawLabels.filter((label): label is string => typeof label === "string");
-    const widths = rawWidths.filter(
-      (width): width is number => typeof width === "number" && Number.isFinite(width) && width > 0 && width <= 10_000,
-    );
-    if (labels.length !== rawLabels.length || widths.length !== rawWidths.length) return;
-    this.dispatch({ type: "labelMeasured", labels, widths }, "label measured");
   }
 
   onMute(raw: unknown): void {
@@ -313,7 +345,7 @@ export class PillController {
     if (this.presses === "unavailable") return;
     this.presses = "unavailable";
     this.watching = false;
-    this.say(`outside presses cannot be watched (${reason}); an open list closes after 10 s with the pointer off it, as before`);
+    this.say(`outside presses cannot be watched (${reason}); an open list still closes a second after the pointer leaves it`);
   }
 
   private syncWatching(): void {
@@ -323,11 +355,11 @@ export class PillController {
     if (want && !this.watching) {
       this.watching = true;
       source.watch((point) => this.onPress(point));
-      this.say("watching for presses outside the pill");
+      this.say("watching for presses outside the jobs notch");
     } else if (!want && this.watching) {
       this.watching = false;
       source.stop();
-      this.say("stopped watching for presses outside the pill");
+      this.say("stopped watching for presses outside the jobs notch");
     }
   }
 
@@ -339,7 +371,7 @@ export class PillController {
     // Inside the pill — a row's button, the pill itself, the list's own controls — is the page's
     // business. With no pill on screen there is nothing to be outside of.
     if (bounds === null || isPointInRect(point, bounds)) return;
-    this.dispatch({ type: "collapse" }, "a press outside the pill");
+    this.dispatch({ type: "collapse" }, "a press outside the jobs notch");
   }
 
   // One line per pill event, for the console (M23 follow-up). A live report — "the list

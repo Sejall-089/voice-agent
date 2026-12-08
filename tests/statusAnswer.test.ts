@@ -46,7 +46,7 @@ describe("statusAnswer", () => {
       job("running"),
     ]);
     expect(answer.spoken).toBe(
-      "1 job is waiting for you, 1 is still running and 1 is done. Open the status pill to answer.",
+      "1 job is waiting for you, 1 is still running and 1 is done. Open it from the notch at the top of the screen.",
     );
     expect(answer.shown).toContain('- waiting for you (needs your OK): "post the summary to #bugs"');
   });
@@ -56,7 +56,7 @@ describe("statusAnswer", () => {
       job("needs-you", { waitingFor: "confirm" }),
       job("needs-you", { waitingFor: "foreground-only", instruction: "add it to my Notion page" }),
     ]);
-    expect(answer.spoken).toBe("2 jobs are waiting for you. Open the status pill to answer.");
+    expect(answer.spoken).toBe("2 jobs are waiting for you. Open it from the notch at the top of the screen.");
     expect(answer.shown).toContain('- waiting for you (needs you at the screen): "add it to my Notion page"');
   });
 
@@ -89,7 +89,7 @@ describe("statusAnswer", () => {
     ]);
     expect(answer.spoken).toBe(
       "1 job is waiting for you, 1 is still running, 2 are done, 1 has failed, " +
-        "1 has expired without running and 1 was cancelled. Open the status pill to answer.",
+        "1 has expired without running and 1 was cancelled. Open it from the notch at the top of the screen.",
     );
   });
 

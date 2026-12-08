@@ -12,7 +12,8 @@
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
-// IT SHOWS A SMALL WINDOW AT THE BOTTOM RIGHT for a few seconds. It does NOT move the pointer or
+// IT SHOWS A SMALL WINDOW AT THE TOP CENTRE for a few seconds (the jobs notch's list, M39d;
+// until then the pill at the bottom right). It does NOT move the pointer or
 // type: the button is pressed with a DOM click(), which proves the page -> preload -> main wiring
 // and nothing about a physical click on a window that cannot take focus. That part was measured
 // for row buttons by scripts/pill-render-recon.cjs (M23) and is left to the live checklist.
@@ -42,25 +43,30 @@ const PILL_WINDOW_OPTIONS = {
   alwaysOnTop: true,
 };
 
+// M39d: core/jobs/pillView.ts's shape (compact, each row's service, ended rows [open, dismiss]).
 const VIEW = {
-  mode: "running",
-  label: "1 running · 1 didn't finish · 2 done",
+  mode: "failed",
+  compact: { service: "linear", word: "Didn't work", tone: "red", spinner: false, more: 5, full: true },
   pulse: false,
   expanded: true,
   muted: false,
-  notice: null,
   dismissAll: true,
   items: [
-    { id: "job-failed", title: "file this bug in Linear", state: "failed", detail: "Linear said no.", actions: ["dismiss"] },
-    { id: "job-running", title: "summarize these notes", state: "running", detail: "Running — summarize", actions: ["cancel"] },
-    { id: "job-done-1", title: "summarize the thread", state: "done", detail: "A short summary of the thread.", actions: ["dismiss"] },
-    { id: "job-done-2", title: "what's on today", state: "done", detail: "Two meetings: 10:00 and 15:30.", actions: ["dismiss"] },
-    // Six rows, so the list is sure to pass the 440 px ceiling and scroll: four came to exactly
-    // 440 once the button left the foot, and a list that does not scroll proves nothing here.
-    { id: "job-done-3", title: "recall the wifi password", state: "done", detail: "It's on the fridge.", actions: ["dismiss"] },
-    { id: "job-expired", title: "post the notes to #fun", state: "expired", detail: "Expired — nobody answered, so it was not run.", actions: ["dismiss"] },
+    { id: "job-failed", title: "file this bug in Linear", state: "failed", detail: "Linear said no.", actions: ["open", "dismiss"], service: "linear" },
+    { id: "job-running", title: "summarize these notes", state: "running", detail: "Summarizing", actions: ["cancel"], service: "app" },
+    { id: "job-done-1", title: "summarize the thread", state: "done", detail: "A short summary of the thread.", actions: ["open", "dismiss"], service: "app" },
+    { id: "job-done-2", title: "what's on today", state: "done", detail: "Two meetings: 10:00 and 15:30.", actions: ["open", "dismiss"], service: "calendar" },
+    // Eight rows, so the list is sure to pass the 440 px ceiling and scroll: a list that does not
+    // scroll proves nothing here (six came to 426 px with M39d's rows).
+    { id: "job-done-3", title: "recall the wifi password", state: "done", detail: "It's on the fridge.", actions: ["open", "dismiss"], service: "app" },
+    { id: "job-expired", title: "post the notes to #fun", state: "expired", detail: "Expired — nobody answered, so it was not run.", actions: ["open", "dismiss"], service: "slack" },
+    { id: "job-done-4", title: "draft a reply to Sam", state: "done", detail: "Drafted.", actions: ["open", "dismiss"], service: "gmail" },
+    { id: "job-done-5", title: "add this to my notes page", state: "done", detail: "Added.", actions: ["open", "dismiss"], service: "notion" },
   ],
 };
+// core/jobs/pill.ts, copied (keep in step): JOBS_LIST_WIDTH and JOBS_MAX_HEIGHT.
+const WIDTH = 360;
+const MAX_HEIGHT = 440;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -80,26 +86,27 @@ app.whenReady().then(async () => {
   ipcMain.on("pill:height", (_e, h) => (height = h));
 
   const { workArea } = screen.getPrimaryDisplay();
+  // M39d: against the work area's top edge, centred (core/jobs/pill.ts jobsNotchBounds).
   const place = (win, width, h) =>
-    win.setBounds({ x: workArea.x + workArea.width - width - 16, y: workArea.y + workArea.height - h - 16, width, height: h });
+    win.setBounds({ x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y, width, height: h });
 
   const win = new BrowserWindow({
     ...PILL_WINDOW_OPTIONS,
-    width: 348,
-    height: 440,
+    width: WIDTH,
+    height: MAX_HEIGHT,
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
   });
   win.setContentProtection(true);
   await win.loadFile(page);
   const dom = (js) => win.webContents.executeJavaScript(js);
 
-  place(win, 348, 440);
+  place(win, WIDTH, MAX_HEIGHT);
   win.webContents.send("pill:view", VIEW);
   win.showInactive();
   for (let waited = 0; height === null && waited < 2_000; waited += 50) await sleep(50);
   console.log(`[recon] page measured the open list at ${height} px`);
   if (height !== null) {
-    place(win, 348, Math.min(440, height));
+    place(win, WIDTH, Math.min(MAX_HEIGHT, height));
     win.webContents.send("pill:view", { ...VIEW, contentHeight: height });
     await sleep(400);
   }
@@ -114,7 +121,7 @@ app.whenReady().then(async () => {
       if (button === null) return { present: false, visible: false, hit: false };
       const b = button.getBoundingClientRect(), l = list.getBoundingClientRect();
       const visible = b.top >= l.top && b.bottom <= l.bottom && b.left >= l.left && b.right <= l.right;
-      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === button;
+      const hit = button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
       return { present: true, visible, hit };
     })()`);
   const scrollTo = (where) =>
@@ -129,7 +136,7 @@ app.whenReady().then(async () => {
     };
   })()`);
   console.log(`[recon] window ${JSON.stringify(win.getBounds())}  list scrolls: ${layout.listScrolls}`);
-  console.log(`[recon] "Dismiss all" in the same row as the chime toggle: ${layout.sameRowAsChime}`);
+  console.log(`[recon] "Clear all" in the same row as the chime bell: ${layout.sameRowAsChime}`);
   console.log(`[recon] every button drawn: ${JSON.stringify(layout.buttons)}`);
   let reachable = layout.listScrolls;
   for (const where of ["top", "bottom"]) {
@@ -142,11 +149,37 @@ app.whenReady().then(async () => {
     }
     if (pngDir !== null) writeFileSync(join(pngDir, `pill-dismiss-all-${where}.png`), (await win.webContents.capturePage()).toPNG());
   }
-  console.log(`[recon] ${reachable ? "PASS" : "FAIL"}: "Dismiss all" visible and clickable with the list at its top AND scrolled to its bottom${layout.listScrolls ? "" : " (the list did not scroll, so this proves nothing)"}`);
+  console.log(`[recon] ${reachable ? "PASS" : "FAIL"}: "Clear all" visible and clickable with the list at its top AND scrolled to its bottom${layout.listScrolls ? "" : " (the list did not scroll, so this proves nothing)"}`);
 
   await dom(`document.querySelector('.dismiss-all').click()`);
   await sleep(300);
   console.log(`[recon] after pressing it, main received: ${JSON.stringify(received)}`);
+
+  // M39d: the window FITS two rows, from main's first estimate (core/jobs/pill.ts jobsNotchSize:
+  // 34 + 6 + 48 + 72 a row). A list that stretched to the window measured the window, so it could
+  // never shrink: the window must end at the list's last row, with nothing empty under it.
+  const TWO = { ...VIEW, items: VIEW.items.slice(0, 2) };
+  const estimate = 34 + 6 + 48 + 2 * 72;
+  height = null;
+  place(win, WIDTH, estimate);
+  win.webContents.send("pill:view", TWO);
+  for (let waited = 0; height === null && waited < 2_000; waited += 50) await sleep(50);
+  if (height !== null) {
+    place(win, WIDTH, Math.min(MAX_HEIGHT, height));
+    win.webContents.send("pill:view", { ...TWO, contentHeight: height });
+    await sleep(400);
+  }
+  const fit = await dom(`(() => {
+    const list = document.querySelector('.list'), rows = [...document.querySelectorAll('.row')];
+    const last = rows[rows.length - 1].getBoundingClientRect(), l = list.getBoundingClientRect();
+    return { emptyUnderLastRow: Math.round(l.bottom - last.bottom), listBottom: Math.round(l.bottom), page: innerHeight };
+  })()`);
+  const fits = height !== null && height < estimate && fit.emptyUnderLastRow <= 12 && fit.page - fit.listBottom <= 1;
+  console.log(
+    `[recon] ${fits ? "PASS" : "FAIL"}: two rows from the ${estimate} px estimate measured ${height} px; ` +
+      `${fit.emptyUnderLastRow} px under the last row (the list's padding), list ends ${fit.page - fit.listBottom} px above the window's bottom`,
+  );
+  if (pngDir !== null) writeFileSync(join(pngDir, "pill-dismiss-all-two-rows.png"), (await win.webContents.capturePage()).toPNG());
 
   // Not offered: no button.
   win.webContents.send("pill:view", { ...VIEW, dismissAll: undefined });

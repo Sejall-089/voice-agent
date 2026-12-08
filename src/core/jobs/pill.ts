@@ -1,76 +1,104 @@
 import type { JobState } from "../types.ts";
 import type { JobView } from "./JobManager.ts";
-import type { PillAction, PillItem, PillMode, PillView } from "./pillView.ts";
+import type {
+  CompactTone,
+  JobService,
+  PillAction,
+  PillCompact,
+  PillItem,
+  PillMode,
+  PillView,
+} from "./pillView.ts";
+import { NOTCH_ROW, NOTCH_WIDTH, windowSizeFor, type Size } from "../notch/shape.ts";
+import { ANSWER, type ResultLook } from "../notch/look.ts";
 
-export type { PillAction, PillItem, PillMode, PillView };
+export type { CompactTone, JobService, PillAction, PillCompact, PillItem, PillMode, PillView };
 
-// What the status pill shows (M23) — every decision about it, with no window in sight.
+// What the jobs notch shows (M23's status pill; the jobs notch since M39d) — every decision
+// about it, with no window in sight.
 //
-// The pill is a small always-on-top window at the bottom right of the screen. Drawing it and
-// placing it are electron's business (src/main/pill/); WHAT it says, which jobs it lists, what
-// each row's buttons are and where its rectangle goes are all decided here, as pure functions
-// of the job list and a clock, so every one of those can be wrong in a test instead of on a
-// screen.
+// The jobs notch is a small always-on-top window at the TOP CENTRE of the screen, drawn as a
+// compact black notch, under the island when the island is up (docs/M39-plan.md, M39a change 4).
+// Drawing it and placing it are electron's business (src/main/pill/); WHAT it says, which jobs it
+// lists, what each row's buttons are and where its rectangle goes are all decided here, as pure
+// functions of the job list and a clock, so every one of those can be wrong in a test instead of
+// on a screen.
 //
-// What it shows, most urgent first. The COLOUR is one mode at a time, from the most urgent
-// group present; the LABEL counts every group present, in this order — "1 running · 2 done"
-// (M27). Until M27 the label counted only the top group, so a running job hid done ones,
-// which since M26 can wait indefinitely to be read.
+// THE COMPACT NOTCH (M39d) says one thing: the most urgent job's app icon and a coloured word,
+// with "+N" for the others shown. Most urgent first:
 //
-//   needs-you   amber. Something is waiting for the user. It PULSES for a moment when a job
-//               starts waiting, then holds steady: a pill that never stops moving is noise.
-//   failed      stays until each failure is dismissed. Interrupted and expired jobs are
-//               shown the same way — each is something that did not happen.
-//   running     a count.
-//   done        green, "N done", until its list has been opened with it in it — then a minute
-//               more (M26). Until M26 it faded after 8 s whether anyone had looked or not.
+//   needs-you   amber "Needs your OK" (or "Needs you", at the screen). It PULSES for a moment
+//               when a job starts waiting, then holds steady.
+//   didn't finish  red: "Didn't work", "Expired", "Interrupted", "Stopped partway". Stays until
+//               each is seen, as before (`isShown`).
+//   running     a spinner and a verb ("Sending", "Reading", "Working").
+//   done        blue "Answer ready", until its list has been opened with it in it — then a
+//               minute more (M26).
 //   hidden      no window at all.
+//
+// The full label shows for LABEL_MS after it changes, then folds to the icon and a dot. A
+// finished job's change to "Answer ready" is that same 4 s PEEK. The notch itself then stays, as
+// a dot, until the job is seen: Sejal's design said a finished job "folds away", and M26's live
+// run watched a summary's result vanish unread when a done job left on a timer, so the fold is
+// the label's and the job keeps the notch up until it has been looked at (spec.md §9 M39d).
+//
+// The list opens on HOVER (M39d) or a click, and closes when the pointer has been off it for
+// HOVER_CLOSE_MS, a press lands outside it, the island shows, or the user moves on.
 
 export const PULSE_MS = 2_400;
 
-// How long the list stays open with the pointer off it.
-export const IDLE_COLLAPSE_MS = 10_000;
+// How long the full label shows after it changes, and a finished job peeks (M39d).
+export const LABEL_MS = 4_000;
+
+// How long the open list stays with the pointer off it. Short since M39d: hover opened it, so
+// leaving is the closing gesture. (Was 10 s while only a click opened it.)
+export const HOVER_CLOSE_MS = 1_000;
+
+// How long a passing sentence (a cancel, a refused resume) stays.
+export const NOTICE_MS = 4_000;
 
 export interface PillState {
   jobs: readonly JobView[];
   now: number;
-  // Is the list open? IN MEMORY ONLY, and it only ever becomes true by a click on the pill.
-  // It is not a preference: it is never written to settings, an app that restarts starts
-  // collapsed, and everything that means "the user has moved on" sets it back to false — see
-  // `reducePill`. Found live: it used to be flipped by the click and by nothing else, so a
-  // list opened once stayed open for every later job, as if the app had remembered a choice.
+  // Is the list open? IN MEMORY ONLY. It becomes true by the pointer resting on the jobs notch
+  // (M39d) or a click on it. It is not a preference: it is never written to settings, an app
+  // that restarts starts collapsed, and everything that means "the user has moved on" sets it
+  // back to false — see `reducePill`.
   expanded: boolean;
   muted: boolean;
-  // Until when the pill pulses, or null.
+  // Until when the notch pulses, or null.
   pulseUntil: number | null;
-  // Is the pointer over the pill's window? The window cannot take focus, so there is no blur
-  // to close the list on; where the pointer is stands in for it.
+  // Is the pointer over the jobs notch's window? The window cannot take focus, so there is no
+  // blur to close the list on; where the pointer is stands in for it.
   hovering: boolean;
   // When an open list closes by itself, or null while the pointer is on it (or it is closed).
   collapseAt: number | null;
-  // How tall the open list's content is, as the page measured it, or null before it has.
+  // How tall the window must be for the open list, as the page measured it, or null before it has.
   contentHeight: number | null;
-  // How wide each way of writing the label is, as the page measured it — kept with the labels
-  // it measured, so a measurement of an older label is never applied to a newer one. Kept when
-  // the list closes: it is about the label, not the list.
-  labelMeasure: { labels: readonly string[]; widths: readonly number[] } | null;
+  // What the full label last said, and until when it shows in full (M39d). Kept across a closed
+  // list: it is about the label, not the list.
+  labelKey: string | null;
+  labelUntil: number | null;
+  // A sentence shown for a moment, or null (M39d: moved here from the controller, so a notice
+  // can keep the notch on screen after the last job left it).
+  notice: { text: string; until: number } | null;
 }
 
 export type PillEvent =
   | { type: "jobs"; jobs: readonly JobView[]; now: number }
   | { type: "tick"; now: number }
-  // A click on the pill itself: open, or close.
+  // A click on the jobs notch itself: open, or close.
   | { type: "expand"; expanded: boolean; now: number }
-  // Anything that means the user has moved on: the hotkey, a new instruction, Review… or
-  // Resume. NOT Dismiss or Cancel since M27: those leave the list open while anything is still
-  // listed, and it closes when the last row goes (the `jobs` case below).
+  // Anything that means the user has moved on: the hotkey, a new instruction, the island
+  // showing (M39d), Review… or Resume. NOT Dismiss or Cancel since M27: those leave the list
+  // open while anything is still listed, and it closes when the last row goes.
   | { type: "collapse" }
-  // The pointer entered or left the pill's window.
+  // The pointer entered or left the jobs notch's window. Entering OPENS the list (M39d).
   | { type: "hover"; inside: boolean; now: number }
   // The page measured the open list.
   | { type: "measured"; height: number }
-  // The page measured these ways of writing the label (M27).
-  | { type: "labelMeasured"; labels: readonly string[]; widths: readonly number[] }
+  // A sentence for a moment.
+  | { type: "notice"; text: string; now: number }
   | { type: "mute"; muted: boolean };
 
 export function initialPillState(muted: boolean, now: number): PillState {
@@ -83,7 +111,9 @@ export function initialPillState(muted: boolean, now: number): PillState {
     hovering: false,
     collapseAt: null,
     contentHeight: null,
-    labelMeasure: null,
+    labelKey: null,
+    labelUntil: null,
+    notice: null,
   };
 }
 
@@ -94,7 +124,20 @@ const closed = (state: PillState): PillState => ({
   contentHeight: null,
 });
 
+const open = (state: PillState, now: number): PillState => ({
+  ...state,
+  expanded: true,
+  contentHeight: null,
+  // The pointer is on it: the countdown starts when it leaves. If it is somehow known to be
+  // elsewhere (a click reported with no hover), the countdown starts now.
+  collapseAt: state.hovering ? null : now + HOVER_CLOSE_MS,
+});
+
 export function reducePill(state: PillState, event: PillEvent): PillState {
+  return relabel(reduceEvent(state, event));
+}
+
+function reduceEvent(state: PillState, event: PillEvent): PillState {
   switch (event.type) {
     case "jobs": {
       // A pulse starts when a job is waiting that was not waiting a moment ago — never
@@ -106,63 +149,67 @@ export function reducePill(state: PillState, event: PillEvent): PillState {
         (job) => job.state === "needs-you" && !wasWaiting.has(job.id),
       );
       // NOTE WHAT IS NOT HERE: nothing about a job — a new one, one that starts waiting, one
-      // that fails — ever opens the list. Attention is asked for by the pulse and the chime.
+      // that fails — ever opens the list. Attention is asked for by the label, the pulse and
+      // the chime.
       const next: PillState = {
         ...state,
         jobs: event.jobs,
         now: event.now,
         pulseUntil: newlyWaiting ? event.now + PULSE_MS : state.pulseUntil,
       };
-      // And when there is nothing left to show, an open list is closed for good — so the pill
-      // does not come back already open for the next job.
+      // And when there is no job left to list, an open list is closed for good — so it does not
+      // come back already open for the next job.
       return next.expanded && !event.jobs.some((job) => isShown(job, event.now)) ? closed(next) : next;
     }
     case "tick": {
-      const next: PillState = { ...state, now: event.now };
+      const notice = state.notice !== null && event.now >= state.notice.until ? null : state.notice;
+      const next: PillState = { ...state, now: event.now, notice };
       if (!next.expanded) return next;
-      // Ten seconds with the pointer off it.
+      // The pointer has been off it long enough.
       if (next.collapseAt !== null && event.now >= next.collapseAt) return closed(next);
       // Or everything in it has faded away.
       return next.jobs.some((job) => isShown(job, event.now)) ? next : closed(next);
     }
     case "expand":
-      if (!event.expanded) return closed(state);
-      return {
-        ...state,
-        expanded: true,
-        contentHeight: null,
-        // The click that opened it is the pointer being on it; the countdown starts when it
-        // leaves. If it is somehow known to be elsewhere, the countdown starts now.
-        collapseAt: state.hovering ? null : event.now + IDLE_COLLAPSE_MS,
-      };
+      if (!event.expanded) return closed({ ...state, now: event.now });
+      // Nothing listed: nothing to open (a notice alone has no rows).
+      if (!state.jobs.some((job) => isShown(job, event.now))) return state;
+      return open({ ...state, now: event.now }, event.now);
     case "collapse":
       return state.expanded ? closed(state) : state;
-    case "hover":
-      return {
+    case "hover": {
+      const next: PillState = {
         ...state,
+        now: event.now,
         hovering: event.inside,
         // Back on the list: the countdown is cancelled outright, not paused. Off it: a fresh
-        // ten seconds from now.
-        collapseAt: !state.expanded || event.inside ? null : event.now + IDLE_COLLAPSE_MS,
+        // countdown from now.
+        collapseAt: !state.expanded || event.inside ? null : event.now + HOVER_CLOSE_MS,
       };
+      // M39d: resting the pointer on the jobs notch opens its list, when there is a list.
+      if (event.inside && !state.expanded && state.jobs.some((job) => isShown(job, event.now))) {
+        return open(next, event.now);
+      }
+      return next;
+    }
     case "measured":
-      // Only while open, and only a real height. The window is sized from this (`pillSize`).
+      // Only while open, and only a real height. The window is sized from this (`jobsNotchSize`).
       if (!state.expanded || !Number.isFinite(event.height) || event.height <= 0) return state;
       return { ...state, contentHeight: Math.ceil(event.height) };
-    case "labelMeasured": {
-      // Only for the labels the pill is showing NOW, one real width each. A report of labels
-      // that have since changed is dropped; the page measures the new ones when it draws them.
-      const now = labelOptions(labelGroups(state));
-      const matches =
-        sameStrings(event.labels, now) &&
-        event.widths.length === now.length &&
-        event.widths.every((width) => Number.isFinite(width) && width > 0);
-      if (!matches) return state;
-      return { ...state, labelMeasure: { labels: now, widths: event.widths.map((width) => Math.ceil(width)) } };
-    }
+    case "notice":
+      return { ...state, now: event.now, notice: { text: event.text, until: event.now + NOTICE_MS } };
     case "mute":
       return { ...state, muted: event.muted };
   }
+}
+
+// The full label shows for LABEL_MS after what it says changes. "What it says" is the top job,
+// its word and the count: a job moving from running to done, a second job arriving, a notice.
+function relabel(state: PillState): PillState {
+  const label = compactLabel(state);
+  const key = label === null ? null : `${label.id}|${label.word}|${label.more}`;
+  if (key === state.labelKey) return state;
+  return { ...state, labelKey: key, labelUntil: key === null ? null : state.now + LABEL_MS };
 }
 
 const TITLE_CHARS = 64;
@@ -280,19 +327,26 @@ function detailOf(job: JobView): string {
   }
 }
 
+// What each row offers (M39d). The page draws the first as the row's button (Review…, Resume,
+// Open) and the cancel or dismiss as the × it reveals; a row with no button has only the ×.
+//
+//   waiting        review (or resume, at the screen), and × CANCELS it — the job is still live,
+//                  so taking it out of the list means stopping it. "Cancelled. Nothing was sent."
+//   running        × cancels it (none once cancelling: there is nothing more it could do).
+//   ended          open shows its result in the island; × dismisses the row.
 function actionsOf(job: JobView): PillAction[] {
   if (job.state === "needs-you") {
     return [job.waitingFor === "foreground-only" ? "resume" : "review", "cancel"];
   }
-  // No second Cancel on a job already cancelling (M27): there is nothing more it could do.
+  // No second cancel on a job already cancelling (M27): there is nothing more it could do.
   if (job.state === "running" || job.state === "queued") return job.cancelRequested ? [] : ["cancel"];
-  return ["dismiss"];
+  return ["open", "dismiss"];
 }
 
-// What "Dismiss all" acts on (M27): the rows LISTED right now that have ended and asked nothing
-// — done, failed, expired. Never a running, queued or waiting job: it would have to be
-// cancelled, and Dismiss all cancels nothing. Never an INTERRUPTED one: it may say "may or may
-// not have gone through", which is why it stays until dismissed on its own (§5c), and a bulk
+// What "Clear all" (M27's "Dismiss all") acts on: the rows LISTED right now that have ended and
+// asked nothing — done, failed, expired. Never a running, queued or waiting job: it would have
+// to be cancelled, and Clear all cancels nothing. Never an INTERRUPTED one: it may say "may or
+// may not have gone through", which is why it stays until dismissed on its own (§5c), and a bulk
 // button would let it go unread. Never a job past the list's cap: it is not on screen.
 // A shown cancelled job (one cancelled after a step ran, M27) has ended and asked nothing: it is
 // an ended row like done.
@@ -304,82 +358,131 @@ export function dismissAllTargets(items: readonly PillItem[]): string[] {
     .map((item) => item.id);
 }
 
-function countLabel(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+// --- The compact notch (M39d) ---
+
+// Which app a tool is about, for its icon. Fixed here from the registry's names, never from
+// anything a job produced. A connector's tools are "<connector>__<tool>" (core/mcp/adapter.ts).
+const SERVICE_OF: Readonly<Record<string, JobService>> = {
+  sendMessage: "slack",
+  sendReply: "gmail",
+  readEmail: "gmail",
+  draftReply: "gmail",
+  createEvent: "calendar",
+  moveEvent: "calendar",
+  readSchedule: "calendar",
+  addToPage: "notion",
+  pointAt: "pointing",
+};
+
+export function serviceOfTool(tool: string | null): JobService {
+  if (tool === null) return "app";
+  if (tool.startsWith("linear__")) return "linear";
+  if (tool.startsWith("github__")) return "github";
+  return SERVICE_OF[tool] ?? "app";
 }
 
-interface LabelGroup {
-  mode: Exclude<PillMode, "hidden">;
-  count: number;
-  text: string;
+// The verb beside a running job's spinner. Fixed words, by tool.
+const VERB_OF: Readonly<Record<string, string>> = {
+  sendMessage: "Sending",
+  sendReply: "Sending",
+  readEmail: "Reading",
+  readSchedule: "Reading",
+  recall: "Reading",
+  summarize: "Summarizing",
+  rewrite: "Writing",
+  elaborate: "Writing",
+  reviseDraft: "Writing",
+  draftReply: "Drafting",
+  addToPage: "Writing",
+  createEvent: "Creating",
+  moveEvent: "Moving",
+};
+
+function verbOf(tool: string | null): string {
+  if (tool === null) return "Working";
+  if (/__(?:create|save)_/.test(tool)) return "Creating";
+  if (/__(?:list|search|get)_/.test(tool)) return "Reading";
+  return VERB_OF[tool] ?? "Working";
 }
 
-// Every group with something in it, MOST URGENT FIRST: needs-you, didn't finish, running,
-// done. The first one is the pill's colour. Cancelled jobs are never shown, so never counted.
-function labelGroups(state: PillState): LabelGroup[] {
-  const shown = state.jobs.filter((job) => isShown(job, state.now));
-  const count = (test: (job: JobView) => boolean): number => shown.filter(test).length;
-  const groups: LabelGroup[] = [
-    { mode: "needs-you", count: count((job) => job.state === "needs-you"), text: "" },
-    { mode: "failed", count: count((job) => STOPPED.includes(job.state)), text: "" },
-    { mode: "running", count: count((job) => job.state === "running" || job.state === "queued"), text: "" },
-    { mode: "done", count: count((job) => job.state === "done"), text: "" },
-  ];
-  const words: Record<LabelGroup["mode"], [string, string]> = {
-    "needs-you": ["needs you", "need you"],
-    failed: ["didn't finish", "didn't finish"],
-    running: ["running", "running"],
-    done: ["done", "done"],
-  };
-  return groups
-    .filter((group) => group.count > 0)
-    .map((group) => ({ ...group, text: countLabel(group.count, ...words[group.mode]) }));
-}
-
-const LABEL_SEPARATOR = " · ";
-
-// Every way of writing the label, LONGEST FIRST: all the groups; then one group fewer, with
-// "+N more" for the JOBS in the groups left off; down to the top group alone plus "+N more".
-// The top group is never the one left off — it is the colour, and the most urgent.
-function labelOptions(groups: readonly LabelGroup[]): string[] {
-  if (groups.length === 0) return [];
-  const options = [groups.map((group) => group.text).join(LABEL_SEPARATOR)];
-  for (let keep = groups.length - 1; keep >= 1; keep -= 1) {
-    const more = groups.slice(keep).reduce((sum, group) => sum + group.count, 0);
-    options.push([...groups.slice(0, keep).map((group) => group.text), `+${more} more`].join(LABEL_SEPARATOR));
+function wordOf(job: JobView): { word: string; tone: CompactTone; spinner: boolean } {
+  switch (job.state) {
+    case "needs-you":
+      return {
+        word: job.waitingFor === "foreground-only" ? "Needs you" : "Needs your OK",
+        tone: "amber",
+        spinner: false,
+      };
+    case "queued":
+      return { word: "Queued", tone: "working", spinner: false };
+    case "running":
+      return job.cancelRequested
+        ? { word: "Cancelling", tone: "working", spinner: true }
+        : { word: verbOf(job.tool), tone: "working", spinner: true };
+    case "done":
+      return { word: "Answer ready", tone: "blue", spinner: false };
+    case "failed":
+      return { word: "Didn't work", tone: "red", spinner: false };
+    case "expired":
+      return { word: "Expired", tone: "red", spinner: false };
+    case "interrupted":
+      return { word: "Interrupted", tone: "red", spinner: false };
+    case "cancelled":
+      return { word: "Stopped partway", tone: "red", spinner: false };
   }
-  return options;
 }
 
-// Which label to show and how wide to draw the pill for it: the LONGEST option whose measured
-// width is within the cap, and the pill at that width (never narrower than the M23 pill). If
-// none fits — a very large font — the shortest, at the cap, where the stylesheet ellipsizes it.
-function pickLabel(widths: readonly number[]): { index: number; width: number } {
-  const fits = widths.findIndex((width) => width <= PILL_LABEL_MAX_WIDTH);
-  const index = fits === -1 ? widths.length - 1 : fits;
-  const wanted = widths[index] ?? PILL_COLLAPSED.width;
-  return { index, width: Math.max(PILL_COLLAPSED.width, Math.min(PILL_LABEL_MAX_WIDTH, wanted)) };
+// Most urgent first: waiting, then what did not finish, then running, then done.
+function urgency(job: JobView): number {
+  if (job.state === "needs-you") return 0;
+  if (STOPPED.includes(job.state)) return 1;
+  if (job.state === "running" || job.state === "queued") return 2;
+  return 3;
 }
 
-function sameStrings(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((text, index) => text === b[index]);
+function modeOf(job: JobView): Exclude<PillMode, "hidden" | "notice"> {
+  const rank = urgency(job);
+  return rank === 0 ? "needs-you" : rank === 1 ? "failed" : rank === 2 ? "running" : "done";
+}
+
+// The most urgent shown job, the most recently changed of equals.
+function topJob(state: PillState): { job: JobView; others: number } | null {
+  const shown = state.jobs.filter((job) => isShown(job, state.now));
+  const [top] = [...shown].sort((a, b) => urgency(a) - urgency(b) || b.updatedAt - a.updatedAt);
+  return top === undefined ? null : { job: top, others: shown.length - 1 };
+}
+
+const noticeNow = (state: PillState): string | null =>
+  state.notice !== null && state.now < state.notice.until ? state.notice.text : null;
+
+// What the compact notch says, without `full` (which depends on when it last changed). A
+// NOTICE, while the list is closed, takes the word: it is the latest thing that happened.
+function compactLabel(state: PillState): (Omit<PillCompact, "full"> & { id: string }) | null {
+  const notice = noticeNow(state);
+  const top = topJob(state);
+  if (notice !== null && (!state.expanded || top === null)) {
+    return { id: "notice", service: null, word: notice, tone: "grey", spinner: false, more: top === null ? 0 : top.others + 1 };
+  }
+  if (top === null) return null;
+  return { id: top.job.id, service: serviceOfTool(top.job.tool), ...wordOf(top.job), more: top.others };
 }
 
 export function pillView(state: PillState): PillView {
   const shown = state.jobs.filter((job) => isShown(job, state.now));
-  const groups = labelGroups(state);
-  const top = groups.at(0);
-  const mode: PillMode = top === undefined ? "hidden" : top.mode;
-  const options = labelOptions(groups);
-
-  // The label as measured, when the page has measured exactly these options. Until it has
-  // (the first frame after the counts change), the full label is drawn at the width the LAST
-  // measurement chose, so the pill does not shrink for a frame and grow again.
-  const measure = state.labelMeasure;
-  const measured = measure !== null && sameStrings(measure.labels, options) ? measure.widths : null;
-  const chosen = measured !== null ? pickLabel(measured) : null;
-  const label = options[chosen?.index ?? 0] ?? "";
-  const width = chosen?.width ?? (measure !== null ? pickLabel(measure.widths).width : undefined);
+  const label = compactLabel(state);
+  const top = topJob(state);
+  const mode: PillMode = label === null ? "hidden" : top === null ? "notice" : modeOf(top.job);
+  const compact: PillCompact | null =
+    label === null
+      ? null
+      : {
+          service: label.service,
+          word: label.word,
+          tone: label.tone,
+          spinner: label.spinner,
+          more: label.more,
+          full: state.labelUntil !== null && state.now < state.labelUntil,
+        };
 
   // Waiting first, then what did not finish, then the rest — the order someone opening the
   // list needs them in.
@@ -388,8 +491,8 @@ export function pillView(state: PillState): PillView {
   // THE LIST IS CAPPED (`LIST_CAP`): the ten most recent. A job that is waiting for the user
   // is never the one left off — it is listed ahead of any job that has merely ended, however
   // old it is, because the list is the only place it can be answered from. A job past the cap
-  // is still counted in the label above, still in the store, and is listed again as the ones
-  // in front of it clear; it is not "seen" until then.
+  // is still counted in "+N", still in the store, and is listed again as the ones in front of
+  // it clear; it is not "seen" until then.
   const listed = [...shown]
     .sort((a, b) => Math.min(rank(a), 1) - Math.min(rank(b), 1) || b.updatedAt - a.updatedAt)
     .slice(0, LIST_CAP);
@@ -401,23 +504,42 @@ export function pillView(state: PillState): PillView {
       state: job.state,
       detail: detailOf(job),
       actions: actionsOf(job),
+      service: serviceOfTool(job.tool),
     }));
+  const expanded = state.expanded && shown.length > 0;
 
   return {
     mode,
-    label,
+    compact,
     // Only ever while something is actually waiting: a pulse outliving the wait would be
     // pointing at nothing.
     pulse: mode === "needs-you" && state.pulseUntil !== null && state.now < state.pulseUntil,
-    expanded: state.expanded && mode !== "hidden",
+    expanded,
     muted: state.muted,
     items,
-    ...(state.expanded && dismissAllTargets(items).length > 0 ? { dismissAll: true } : {}),
-    ...(state.expanded && state.contentHeight !== null ? { contentHeight: state.contentHeight } : {}),
-    ...(mode !== "hidden" ? { labelOptions: options } : {}),
-    ...(measured !== null && mode !== "hidden" ? { labelWidths: [...measured] } : {}),
-    ...(width !== undefined && mode !== "hidden" ? { width } : {}),
+    ...(expanded && dismissAllTargets(items).length > 0 ? { dismissAll: true } : {}),
+    notice: noticeNow(state),
+    ...(expanded && state.contentHeight !== null ? { contentHeight: state.contentHeight } : {}),
   };
+}
+
+// What "Open" shows in the island for a row that has ended (M39d): the job's own result, as the
+// run left it, with the look its ending calls for. Null when there is nothing to show.
+export function openedResult(job: Pick<JobView, "state" | "result" | "lines">): { text: string; look: ResultLook } | null {
+  const text = job.result ?? job.lines[job.lines.length - 1] ?? null;
+  if (text === null || text.trim().length === 0) return null;
+  switch (job.state) {
+    case "done":
+      return { text, look: ANSWER };
+    case "failed":
+    case "interrupted":
+      return { text, look: { kind: "error" } };
+    case "expired":
+    case "cancelled":
+      return { text, look: { kind: "cantDo" } };
+    default:
+      return null;
+  }
 }
 
 // --- Where it goes ---
@@ -429,8 +551,8 @@ export interface Rect {
   height: number;
 }
 
-// Is this screen point inside this rectangle? (The pointer, and the pill's window.) Edges on
-// the left and top are inside; on the right and bottom, outside — the usual half-open box.
+// Is this screen point inside this rectangle? (The pointer, and the jobs notch's window.) Edges
+// on the left and top are inside; on the right and bottom, outside — the usual half-open box.
 export function isPointInRect(point: { x: number; y: number }, rect: Rect): boolean {
   return (
     point.x >= rect.x &&
@@ -440,60 +562,71 @@ export function isPointInRect(point: { x: number; y: number }, rect: Rect): bool
   );
 }
 
-export const PILL_MARGIN = 16;
-// The collapsed pill at its narrowest — the M23 pill, which one group always fits.
-export const PILL_COLLAPSED = { width: 232, height: 44 } as const;
-const PILL_EXPANDED_WIDTH = 348;
-// How wide the collapsed pill may grow to fit every group in its label (M27): the open list's
-// width, so opening the list never makes the pill itself jump. Past it, "+N more".
-export const PILL_LABEL_MAX_WIDTH = PILL_EXPANDED_WIDTH;
-const PILL_ROW_HEIGHT = 84;
-const PILL_CHROME_HEIGHT = 96;
-const PILL_MAX_HEIGHT = 440;
+// The compact notch's body (M39d): shorter than the island's one row, and narrower than its
+// narrowest state, so the island always covers it (`jobsNotchFitsUnderIsland`, M39a change 4).
+export const JOBS_NOTCH_HEIGHT = 34;
+// With the full label, and folded to the icon and a dot.
+export const JOBS_NOTCH_FULL_WIDTH = 280;
+export const JOBS_NOTCH_DOT_WIDTH = 96;
+// The open list under it, and the gap between them.
+export const JOBS_LIST_WIDTH = 360;
+export const JOBS_LIST_GAP = 6;
+const JOBS_ROW_HEIGHT = 72;
+const JOBS_LIST_CHROME = 48;
+const JOBS_MAX_HEIGHT = 440;
 
-// How big the pill's window is. Collapsed: as wide as its label, as the page measured it
-// (`width`, between PILL_COLLAPSED.width and PILL_LABEL_MAX_WIDTH), and a fixed height. Open:
-// AS TALL AS ITS CONTENT, up to a ceiling — the page measures the list and reports it
-// (`contentHeight`), so one job with a long message gets a taller panel and no scrollbar,
-// where a fixed height per row used to clip the message and scroll. Before the page has
-// measured (the first frame after a click) an estimate from the row count stands in. Past the
-// ceiling the list scrolls.
-export function pillSize(
-  view: Pick<PillView, "expanded" | "items" | "contentHeight" | "width">,
-): { width: number; height: number } {
-  const pillWidth =
-    typeof view.width === "number" && Number.isFinite(view.width)
-      ? Math.max(PILL_COLLAPSED.width, Math.min(PILL_LABEL_MAX_WIDTH, Math.ceil(view.width)))
-      : PILL_COLLAPSED.width;
-  if (!view.expanded) return { width: pillWidth, height: PILL_COLLAPSED.height };
-  const estimated = PILL_CHROME_HEIGHT + Math.max(1, view.items.length) * PILL_ROW_HEIGHT;
-  const wanted = typeof view.contentHeight === "number" ? view.contentHeight : estimated;
-  const height = Math.max(PILL_COLLAPSED.height, Math.min(PILL_MAX_HEIGHT, Math.ceil(wanted)));
-  return { width: Math.max(PILL_EXPANDED_WIDTH, pillWidth), height };
+// The window before anything has been drawn: the compact notch with its full label.
+export const JOBS_NOTCH_START: Size = windowSizeFor({ width: JOBS_NOTCH_FULL_WIDTH, height: JOBS_NOTCH_HEIGHT }, null);
+
+// The island's smallest shape: its narrowest state at one row (core/notch/shape.ts).
+export function smallestIslandWindow(): Size {
+  const narrowest = Math.min(...Object.values(NOTCH_WIDTH));
+  return windowSizeFor({ width: narrowest, height: NOTCH_ROW }, null);
 }
 
-// The pill's rectangle: the bottom-right corner of a display's WORK AREA (the screen minus
-// the taskbar), inset by a margin.
+// THE ISLAND'S SMALLEST SHAPE CONTAINS THE COMPACT NOTCH (M39a change 4): both are centred at the
+// top of the same work area, so the island covers the jobs notch exactly when it is at least as
+// wide and as tall. If it ever were not, the jobs notch would show beside the island.
+export function jobsNotchFitsUnderIsland(): boolean {
+  const island = smallestIslandWindow();
+  return JOBS_NOTCH_START.width <= island.width && JOBS_NOTCH_START.height <= island.height;
+}
+
+// How big the jobs notch's window is: exactly the shape (M39a change 2). Closed: the compact
+// notch, wide for the full label or narrow for the dot. Open: the list under it, AS TALL AS ITS
+// CONTENT up to a ceiling — the page measures it and reports the window height it needs
+// (`contentHeight`); before it has, an estimate from the row count stands in.
+export function jobsNotchSize(
+  view: Pick<PillView, "expanded" | "items" | "contentHeight" | "compact">,
+): Size {
+  const full = view.expanded || view.compact?.full === true;
+  const notch = windowSizeFor(
+    { width: full ? JOBS_NOTCH_FULL_WIDTH : JOBS_NOTCH_DOT_WIDTH, height: JOBS_NOTCH_HEIGHT },
+    null,
+  );
+  if (!view.expanded) return notch;
+  const estimated =
+    JOBS_NOTCH_HEIGHT + JOBS_LIST_GAP + JOBS_LIST_CHROME + Math.max(1, view.items.length) * JOBS_ROW_HEIGHT;
+  const wanted = typeof view.contentHeight === "number" ? view.contentHeight : estimated;
+  const height = Math.max(notch.height, Math.min(JOBS_MAX_HEIGHT, Math.ceil(wanted)));
+  return { width: Math.max(JOBS_LIST_WIDTH, notch.width), height };
+}
+
+// The jobs notch's rectangle: the TOP CENTRE of a display's WORK AREA, against its top edge,
+// exactly where the island goes (core/island.ts islandBounds, the same centring) so the island
+// covers it.
 //
 // Everything here is in DIP, which is the space electron reports a work area in and the space
 // it places a window in. THERE IS NO SCALE FACTOR IN THIS FUNCTION, and that is deliberate
 // (core/types.ts, `DisplayBounds`): at 100%, 150% and 200% the same work area in DIP gives the
-// same answer, and a version that multiplied or divided by one would be right on exactly one
-// of them. The work area's own origin is carried through, because a second monitor's does not
-// start at (0, 0) — it may be negative.
-//
-// A pill larger than the work area is shrunk to fit and kept on that display rather than
-// allowed to hang off its edge onto a neighbour.
-export function pillBounds(
-  workArea: Rect,
-  size: { width: number; height: number },
-  margin: number = PILL_MARGIN,
-): Rect {
-  const width = Math.max(1, Math.min(Math.round(size.width), workArea.width - 2 * margin));
-  const height = Math.max(1, Math.min(Math.round(size.height), workArea.height - 2 * margin));
+// same answer. The work area's own origin is carried through, because a second monitor's does
+// not start at (0, 0) — it may be negative. A window larger than the work area is shrunk to fit.
+export function jobsNotchBounds(workArea: Rect, size: { width: number; height: number }): Rect {
+  const width = Math.max(1, Math.min(Math.round(size.width), workArea.width));
+  const height = Math.max(1, Math.min(Math.round(size.height), workArea.height));
   return {
-    x: Math.round(workArea.x + workArea.width - width - margin),
-    y: Math.round(workArea.y + workArea.height - height - margin),
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: Math.round(workArea.y),
     width,
     height,
   };

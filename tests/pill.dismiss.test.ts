@@ -387,10 +387,11 @@ describe("a cancelled job shows Cancelling until its step ends (M27)", () => {
     // Still running — a handler cannot be un-called — and the view says a cancel is pending.
     expect(w.manager.get(id)).toMatchObject({ state: "running", cancelRequested: true });
     expect(row(w, id)).toMatchObject({ state: "running", detail: "Cancelling — finishing step 1 of 2", actions: [] });
-    // Otherwise unchanged: same label, same mode, same rows, the done one untouched, still open.
+    // Otherwise unchanged: same mode, same rows, the done one untouched, still open. (RE-JUSTIFIED
+    // AT M39d: the label was "1 running · 1 done"; the compact notch now says "Cancelling" for
+    // the top job, which is the cancel being shown, and still counts the done one.)
     const after = w.controller.view();
-    expect(after.label).toBe(before.label);
-    expect(after.label).toBe("1 running · 1 done");
+    expect(after.compact).toMatchObject({ word: "Cancelling", spinner: true, more: 1 });
     expect(after.mode).toBe(before.mode);
     expect(after.items.map((item) => item.id).sort()).toEqual([done, id].sort());
     expect(row(w, done)).toEqual(before.items.find((item) => item.id === done));
@@ -423,8 +424,8 @@ describe("a cancelled job shows Cancelling until its step ends (M27)", () => {
     const message = "You cancelled that, so I stopped there. I'd already done step 1 of 2, but step 2 didn't run.";
     w.manager.finish(id, "cancelled", message);
     expect(w.manager.get(id)).toMatchObject({ state: "cancelled", stepsRun: 1 });
-    expect(row(w, id)).toMatchObject({ state: "cancelled", detail: message, actions: ["dismiss"] });
-    expect(w.controller.view()).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+    expect(row(w, id)).toMatchObject({ state: "cancelled", detail: message, actions: ["open", "dismiss"] });
+    expect(w.controller.view()).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
     expect(w.open()).toBe(true);
   });
 

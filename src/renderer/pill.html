@@ -4,18 +4,19 @@
     <meta charset="utf-8" />
     <title>Status</title>
     <!--
-      The status pill (M23): a small window at the bottom right that says what background jobs
-      are doing and lists the ones waiting for the user.
+      The jobs notch (M23's status pill; M39d): a compact black notch at the top centre that says
+      what background jobs are doing, and lists them when the pointer rests on it. It sits under
+      the island, which covers it while the island is up (docs/M39-plan.md, M39a change 4).
 
       A third page, like overlay.html, because it is a third WINDOW with its own requirements:
       it never takes focus, but — unlike the overlay — it does take clicks. Its script draws
       what main sends and forwards clicks; it decides nothing. See src/renderer/pill/render.ts.
     -->
     <style>
-      /* Colours, shapes and type come from theme.css (M35, B7b), imported by pill/main.ts, and
-         follow Windows' light or dark mode. Every SIZE below is unchanged by B7b: main sizes the
-         window from what this page measures (M27). And no drop shadow: the window is exactly
-         the pill's size, so a shadow would be cut off at its edges. */
+      /* Colours, shapes and type come from theme.css (M35, B7b), imported by pill/main.ts. The
+         notch is black in light and dark mode alike (--notch*), as the island's; the open list
+         follows Windows' light or dark mode. No drop shadow: the window is exactly the shape's
+         size (M39a change 2), so a shadow would be cut off at its edges. */
 
       html,
       body {
@@ -28,102 +29,156 @@
         user-select: none;
       }
 
-      /* The window is sized to its content by main; the pill sits at its bottom edge and the
-         list, when open, fills what is above it. */
-      .pill {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        gap: 6px;
-      }
-
       button {
         font: inherit;
         color: inherit;
         cursor: pointer;
       }
 
-      .summary {
+      /* The window is sized to the shape by main; the notch sits centred at its top and the list,
+         when open, fills what is below it. */
+      .pill {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* The compact notch: one SVG path (core/notch/shape.ts notchPath) and, on it, one icon and
+         one word. A button with no chrome of its own: the path is the shape. */
+      .notch {
+        position: relative;
         flex: 0 0 auto;
-        height: 44px;
-        align-self: flex-end;
-        width: 232px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        outline: none;
+      }
+      .notch-shape {
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      .notch-content {
+        position: absolute;
+        inset: 0 14px;
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 0 16px;
-        border: 1px solid var(--line);
-        border-radius: 22px;
-        background: var(--surface);
-      }
-
-      .dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--running);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--running) 22%, transparent);
-        flex: 0 0 auto;
-      }
-
-      /* One line, always. Main sizes the pill to the label as the page measured it (M27), up to
-         a cap past which it says "+N more"; the ellipsis is only for the frame before that
-         measurement arrives, or a font so large that even the shortest form does not fit. */
-      .label {
+        justify-content: center;
+        gap: 8px;
+        padding: 0 14px;
+        color: var(--notch-ink);
         font-weight: 700;
-        min-width: 0;
         white-space: nowrap;
+      }
+      .notch.folded .notch-content {
+        gap: 7px;
+        padding: 0 8px;
+      }
+      .word {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      .more {
+        color: var(--notch-muted);
+        font-weight: 600;
+      }
+      .tone-working .word {
+        color: var(--notch-ink);
+      }
+      .tone-amber .word {
+        color: var(--notch-amber);
+      }
+      .tone-blue .word {
+        color: var(--notch-link);
+      }
+      .tone-red .word {
+        color: var(--notch-red);
+      }
+      .tone-grey .word {
+        color: var(--notch-muted);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex: 0 0 auto;
+        background: var(--notch-muted);
+      }
+      .tone-working .dot {
+        background: var(--notch-ink);
+      }
+      .tone-amber .dot {
+        background: var(--notch-amber);
+      }
+      .tone-blue .dot {
+        background: var(--notch-blue);
+      }
+      .tone-red .dot {
+        background: var(--notch-red);
+      }
 
-      .mode-needs-you .summary {
-        border-color: var(--amber);
-        background: var(--amber-bg);
+      .job-icon {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+        display: block;
       }
-      .mode-needs-you .dot {
-        background: var(--amber);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 28%, transparent);
-      }
-      .mode-failed .dot {
-        background: var(--failed);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--failed) 22%, transparent);
-      }
-      .mode-done .dot {
-        background: var(--done);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--done) 22%, transparent);
+      .notch .job-icon-app {
+        color: var(--notch-muted);
       }
 
-      /* A short pulse when a job starts waiting; main turns the class off after a moment and
-         the pill holds steady amber. */
-      .pulse .summary {
+      .spinner {
+        width: 12px;
+        height: 12px;
+        flex: 0 0 auto;
+        border-radius: 50%;
+        border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-top-color: currentColor;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* A short pulse when a job starts waiting; main turns the class off after a moment and the
+         word holds steady amber. */
+      .pulse .notch-content {
         animation: pulse 0.8s ease-in-out infinite;
       }
       @keyframes pulse {
         0%,
         100% {
-          box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+          opacity: 1;
         }
         50% {
-          box-shadow: 0 0 0 7px rgba(245, 158, 11, 0);
+          opacity: 0.45;
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .pulse .summary {
+        .pulse .notch-content,
+        .spinner {
           animation: none;
-          outline: 2px solid var(--amber);
         }
       }
 
       .list {
-        flex: 1 1 auto;
+        /* Never grows: as tall as its rows, shrinking (and scrolling) only when the window is
+           shorter. A list that grew to fill the window measured the WINDOW, not its rows, so the
+           window could never shrink from the first estimate to fit them (M39d, found by
+           pill-dismiss-all-recon). */
+        flex: 0 1 auto;
+        align-self: stretch;
         min-height: 0;
         overflow-y: auto;
         border: 1px solid var(--line);
         border-radius: var(--radius-lg);
-        background: var(--surface);
+        background: var(--surface-solid);
         padding: 8px 10px;
       }
       /* B7b: a slim, themed scrollbar (the default grey one is wide and clashes). */
@@ -136,13 +191,10 @@
         background: var(--line);
       }
 
-      /* The list's own row: heading, "Dismiss all" (M27) and the chime toggle. STICKY: past the
-         panel's height ceiling the list scrolls — four rows are enough — and that is exactly
-         when Dismiss all is wanted. Unpinned, the header scrolled out of reach after 21 px
-         (measured: scripts/pill-dismiss-all-recon.cjs). -8px cancels the list's own top padding
-         so rows do not show through above it. Its background is OPAQUE (--surface's colour at
-         full alpha): at --surface's 0.96 the rows scrolling under it showed through (seen in the
-         recon's screenshot). */
+      /* The list's own row: "Clear all" at the top-left, the bell at the right. STICKY: past the
+         panel's height ceiling the list scrolls, and that is exactly when Clear all is wanted
+         (scripts/pill-dismiss-all-recon.cjs found an unpinned header out of reach after 21 px).
+         -8px cancels the list's own top padding so rows do not show through above it. */
       .header {
         position: sticky;
         top: -8px;
@@ -156,20 +208,29 @@
         border-bottom: 1px solid var(--line);
         background: var(--surface-solid);
       }
-      .controls {
-        display: flex;
-        gap: 6px;
-        flex: 0 0 auto;
-      }
       .heading {
         font-weight: 800;
+        color: var(--muted);
+      }
+      .dismiss-all {
+        border: 0;
+        background: transparent;
+        padding: 2px 0;
+        font-weight: 800;
+        color: var(--ink);
       }
       .mute {
-        border: 1px solid var(--line);
-        border-radius: var(--radius-pill);
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 50%;
         background: transparent;
-        padding: 2px 8px;
         color: var(--muted);
+      }
+      .mute[aria-pressed="true"] {
+        color: var(--failed-ink);
       }
 
       .notice {
@@ -178,21 +239,38 @@
       }
 
       .row {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
         padding: 8px 0;
         border-bottom: 1px solid var(--line);
       }
       .row:last-child {
         border-bottom: 0;
       }
+      .row > .job-icon {
+        margin-top: 2px;
+        color: var(--muted);
+      }
+      /* Linear's and GitHub's marks are their white versions, chosen for the black notch (M39b).
+         On the light list a white mark vanishes (look-recon, M39d), so there, and only there, they
+         are drawn black: both are one colour, so inverting gives the brand's own dark mark. */
+      @media (prefers-color-scheme: light) {
+        .row > .service-logo[data-service="linear"],
+        .row > .service-logo[data-service="github"] {
+          filter: invert(1);
+        }
+      }
+      .row-text {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
       .title {
         font-weight: 700;
         overflow-wrap: anywhere;
       }
-      /* Shown WHOLE and wrapped at word boundaries. It used to be capped at two lines with the
-         overflow hidden, which cut a long failure message off mid-word; main shortens anything
-         very long at a word, with an ellipsis, and the window is sized to fit what is here.
-         `break-word`, not `anywhere`: a word is broken only when it alone is wider than the
-         panel (a URL), never to fill a line. */
+      /* Shown WHOLE and wrapped at word boundaries; main shortens anything very long at a word,
+         with an ellipsis, and the window is sized to fit what is here. */
       .detail {
         color: var(--muted);
         overflow-wrap: break-word;
@@ -205,10 +283,16 @@
       .state-expired .detail {
         color: var(--failed-ink);
       }
-      .buttons {
+
+      /* The row's button, and the × it reveals: pointing at the button slides it left and shows
+         the × beside it (M39d). A running row has its spinner where the button would be. */
+      .row-actions {
+        flex: 0 0 auto;
         display: flex;
-        gap: 6px;
-        margin-top: 6px;
+        align-items: center;
+        gap: 0;
+        margin-top: 1px;
+        color: var(--muted);
       }
       .action {
         border: 1px solid var(--line);
@@ -216,20 +300,49 @@
         background: var(--surface-raised);
         padding: 3px 12px;
         font-weight: 700;
+        transition: transform 0.18s ease;
       }
       .action-review,
       .action-resume {
         border-color: var(--amber);
         background: var(--amber-bg);
       }
-
-      /* "Dismiss all" (M27), in the header beside the chime toggle, styled like it. */
-      .dismiss-all {
-        border: 1px solid var(--line);
-        border-radius: var(--radius-pill);
+      .x {
+        width: 0;
+        overflow: hidden;
+        opacity: 0;
+        padding: 0;
+        border: 0;
         background: transparent;
-        padding: 2px 8px;
         color: var(--muted);
+        font-size: 16px;
+        line-height: 1;
+        transition:
+          width 0.18s ease,
+          opacity 0.18s ease;
+      }
+      .row-actions:hover .x,
+      .row-actions:focus-within .x {
+        width: 24px;
+        opacity: 1;
+      }
+      .row-actions:hover .action,
+      .row-actions:focus-within .action {
+        transform: translateX(-4px);
+      }
+      /* A row with no button (running) shows its × beside the spinner when the row is pointed at. */
+      .row:not(:has(.action)):hover .row-actions .x {
+        width: 24px;
+        opacity: 1;
+      }
+      .x:hover {
+        color: var(--ink);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .action,
+        .x {
+          transition: none;
+        }
       }
     </style>
   </head>

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { JobManager } from "../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore, SqliteJobStore } from "../src/core/jobs/JobStore.ts";
 import type { JobStore } from "../src/core/jobs/JobStore.ts";
-import { DONE_SEEN_CLEAR_MS } from "../src/core/jobs/pill.ts";
+import { DONE_SEEN_CLEAR_MS, NOTICE_MS } from "../src/core/jobs/pill.ts";
 import type { PillView } from "../src/core/jobs/pill.ts";
 import { createDatabase } from "../src/core/memory/db.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
@@ -111,9 +111,10 @@ describe("too late: the cancel came during the last step, which finished (case a
       title: "one step",
       state: "done",
       detail: "Finished before it could be cancelled — slow result",
-      actions: ["dismiss"],
+      actions: ["open", "dismiss"],
+      service: "app",
     });
-    expect(s.pill.view()).toMatchObject({ mode: "done", label: "1 done" });
+    expect(s.pill.view()).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 0 } });
     // On the way: "Cancelling — finishing step 1 of 1" while the step was still running.
     const details = s.views.flatMap((view) => view.items.filter((item) => item.id === s.id).map((item) => item.detail));
     expect(details).toContain("Cancelling — finishing step 1 of 1");
@@ -123,14 +124,14 @@ describe("too late: the cancel came during the last step, which finished (case a
     const s = await scenario("two steps", "post");
     expect(s.ran).toEqual(["slow started", "slow finished", "post started", "post finished"]);
     expect(s.w.manager.get(s.id)).toMatchObject({ state: "done", cancelRequested: true, stepsRun: 2 });
-    expect(s.row()).toMatchObject({ state: "done", detail: "Finished before it could be cancelled — post result", actions: ["dismiss"] });
-    expect(s.pill.view()).toMatchObject({ mode: "done", label: "1 done" });
+    expect(s.row()).toMatchObject({ state: "done", detail: "Finished before it could be cancelled — post result", actions: ["open", "dismiss"] });
+    expect(s.pill.view()).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 0 } });
   });
 
   it("THE CONTRAST: the same job, nobody pressing Cancel, reads as it always did", async () => {
     const s = await scenario("one step", "none");
     expect(s.w.manager.get(s.id)).toMatchObject({ state: "done", cancelRequested: false });
-    expect(s.row()).toMatchObject({ state: "done", detail: "slow result", actions: ["dismiss"] });
+    expect(s.row()).toMatchObject({ state: "done", detail: "slow result", actions: ["open", "dismiss"] });
   });
 });
 
@@ -141,17 +142,23 @@ describe("cancelled after a step ran: shown, with its own message (case B)", () 
     const job = s.w.manager.get(s.id);
     expect(job).toMatchObject({ state: "cancelled", stepsRun: 1 });
     expect(job?.result).toContain("I'd already done step 1 of 2, but step 2 didn't run.");
-    expect(s.row()).toMatchObject({ state: "cancelled", detail: job?.result, actions: ["dismiss"] });
-    expect(s.pill.view()).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+    expect(s.row()).toMatchObject({ state: "cancelled", detail: job?.result, actions: ["open", "dismiss"] });
+    expect(s.pill.view()).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
     // The list stays open: the row did not go.
     expect(s.pill.view().expanded).toBe(true);
   });
 
-  it("cancelled BEFORE ANY STEP RAN (at its first confirm) stays hidden, as since M23", async () => {
+  // RE-JUSTIFIED AT M39d. Was "stays hidden, as since M23": the row still goes at once, and is
+  // never listed, but a cancel pressed on its row now leaves the run's own sentence in the notch
+  // for NOTICE_MS (tests/pill.compact.test.ts), so the × visibly did something. Then hidden.
+  it("cancelled BEFORE ANY STEP RAN (at its first confirm) is never listed: its sentence shows for a moment, then nothing", async () => {
     const s = await scenario("post only", "confirm");
     expect(s.ran).toEqual([]);
     expect(s.w.manager.get(s.id)).toMatchObject({ state: "cancelled", stepsRun: 0 });
     expect(s.row()).toBeUndefined();
+    expect(s.pill.view()).toMatchObject({ mode: "notice", items: [] });
+    s.w.clock.now += NOTICE_MS;
+    s.pill.tick();
     expect(s.pill.view().mode).toBe("hidden");
   });
 
@@ -227,7 +234,7 @@ describe("cancelled after a step ran: shown, with its own message (case B)", () 
     expect(w.manager.get(id)).toMatchObject({ state: "cancelled", stepsRun: 1, seenAt: null });
     w.clock.now += 24 * 60 * 60 * 1000;
     pill.tick();
-    expect(pill.view()).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+    expect(pill.view()).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
     pill.onExpand(true);
     expect(w.manager.get(id)?.seenAt).toBe(w.clock.now);
   });
@@ -275,8 +282,8 @@ describe("cancelled after a step ran: shown, with its own message (case B)", () 
     const job = w.manager.get(id);
     expect(job).toMatchObject({ state: "cancelled", stepsRun: 1 });
     expect(job?.result).toContain("I'd already done step 1 of 2, but step 2 didn't run.");
-    expect(pill.view().items.find((item) => item.id === id)).toMatchObject({ state: "cancelled", detail: job?.result, actions: ["dismiss"] });
-    expect(pill.view()).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+    expect(pill.view().items.find((item) => item.id === id)).toMatchObject({ state: "cancelled", detail: job?.result, actions: ["open", "dismiss"] });
+    expect(pill.view()).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
   });
 
   it("DISMISS ALL treats it as an ended row: it goes, with the done one beside it", async () => {
@@ -371,9 +378,9 @@ describe("a job cancelled after a step ran survives a restart, like an unseen do
         isBusy: () => false,
         now: () => now,
       });
-      expect(pill.view()).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+      expect(pill.view()).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
       expect(pill.view().items).toEqual([
-        { id: ranOne, title: "summarize then post", state: "cancelled", detail: MESSAGE, actions: ["dismiss"] },
+        { id: ranOne, title: "summarize then post", state: "cancelled", detail: MESSAGE, actions: ["open", "dismiss"], service: "app" },
       ]);
       store.close();
     });

@@ -7,8 +7,8 @@
 //   (BUILD_DIR=<dir> to use a build somewhere other than out/, e.g. while `npm run dev` runs)
 //
 // !! IT MOVES THE REAL MOUSE POINTER AND CLICKS, about ten times, for about 30 seconds, and
-// !! presses F24 once (bound to nothing in this app). Every click lands on the pill this script
-// !! shows at the bottom right, or on a plain "target" window it draws at the top left (which takes
+// !! presses F24 once (bound to nothing in this app). Every click lands on the jobs notch this
+// !! script shows at the top centre (M39d; it was the pill at the bottom right), or on a plain "target" window it draws at the top left (which takes
 // !! focus when clicked, as any window would). It opens one message box and closes it itself. Do
 // !! not touch the mouse or keyboard while it runs; the pointer is put back at the end.
 //
@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
-import { PILL_COLLAPSED } from "../../src/core/jobs/pill.ts";
+import { JOBS_NOTCH_START } from "../../src/core/jobs/pill.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
 import { PillController } from "../../src/main/pill/PillController.ts";
 import { PillWindow } from "../../src/main/pill/PillWindow.ts";
@@ -76,7 +76,7 @@ void app.whenReady().then(async () => {
     create: (options) =>
       new BrowserWindow({
         ...options,
-        ...PILL_COLLAPSED,
+        ...JOBS_NOTCH_START,
         webPreferences: { preload: join(buildDir, "preload/pill.js"), contextIsolation: true, nodeIntegration: false },
       }),
     load: (win) => win.loadFile(join(buildDir, "renderer/pill.html")),
@@ -107,7 +107,6 @@ void app.whenReady().then(async () => {
   ipcMain.on("pill:mute", (event, muted: unknown) => { if (fromPill(event)) controller.onMute(muted); });
   ipcMain.on("pill:hover", (event, inside: unknown) => { if (fromPill(event)) controller.onHover(inside); });
   ipcMain.on("pill:height", (event, height: unknown) => { if (fromPill(event)) controller.onContentHeight(height); });
-  ipcMain.on("pill:label-widths", (event, labels: unknown, widths: unknown) => { if (fromPill(event)) controller.onLabelWidths(labels, widths); });
   const timer = setInterval(() => controller.tick(), 1_000);
 
   const target = new BrowserWindow({ width: 420, height: 300, x: workArea.x + 120, y: workArea.y + 120, title: "outside-click target" });
@@ -138,26 +137,27 @@ void app.whenReady().then(async () => {
   // Two finished background jobs: the pill appears, and the watcher is prepared now.
   for (const text of ["summarize these notes", "what's on today"]) {
     const id = manager.submit(text);
-    manager.detachAttached();
+    manager.detachAttached("hotkey");
     manager.finish(id, "done", "A result.");
   }
   const preparedAt = Date.now();
   await sleep(3_000);
   expect("watcher prepared when the pill appeared, before any click", lines.some((l) => l.line.includes("cannot be watched")), false);
 
-  // 1. A real click opens it; that click must not close it.
-  const summary = await centreOf(".summary");
+  // 1. The pointer reaches the notch (hover opens it, M39d) and clicks; the click must not
+  // close it, and must not count as outside.
+  const summary = await centreOf(".notch");
   input(summary.x, summary.y, 1);
   await sleep(700);
-  expect("1. a real click on the pill opens the list (and does not count as outside)", open(), true);
-  expect("   watching began", lines.some((l) => l.line.includes("watching for presses outside the pill")), true);
+  expect("1. a real click on the jobs notch leaves the list open (and does not count as outside)", open(), true);
+  expect("   watching began", lines.some((l) => l.line.includes("watching for presses outside the jobs notch")), true);
   if (pngDir !== null) writeFileSync(join(pngDir, "outside-1-open.png"), (await win().webContents.capturePage()).toPNG());
 
-  // 2. A click inside the list, on its heading: inside.
-  const heading = await centreOf(".heading");
+  // 2. A click inside the list, on its header: inside.
+  const heading = await centreOf(".header");
   input(heading.x, heading.y, 1);
   await sleep(500);
-  expect("2. a click inside the list (its heading) leaves it open", open(), true);
+  expect("2. a click inside the list (its header) leaves it open", open(), true);
 
   // 3. Not mouse presses: F24, a window hiding and re-showing, a message box.
   input(0, 0, 0, 1);
@@ -182,9 +182,9 @@ void app.whenReady().then(async () => {
   input(targetCentre.x, targetCentre.y, 1);
   await sleep(600);
   expect("4. a real click on another window closes the list", open(), false);
-  const closed = lines.slice(before).find((l) => l.line.includes("list CLOSED: a press outside the pill"));
+  const closed = lines.slice(before).find((l) => l.line.includes("list CLOSED: a press outside the jobs notch"));
   log(`     closed ${closed === undefined ? "-" : `${closed.at - clickAt} ms after the click command was issued (it includes ~150 ms of pointer settle and PowerShell start-up)`}`);
-  expect("   watching stopped", lines.slice(before).some((l) => l.line.includes("stopped watching for presses outside the pill")), true);
+  expect("   watching stopped", lines.slice(before).some((l) => l.line.includes("stopped watching for presses outside the jobs notch")), true);
 
   // 5. Closed: a click elsewhere changes nothing, and nothing is watched.
   const quiet = lines.length;
@@ -193,7 +193,7 @@ void app.whenReady().then(async () => {
   expect("5. a click with the list closed logs nothing and opens nothing", lines.length === quiet && !open(), true);
 
   // 6. Reopen, and the outside click works a second time.
-  const summary2 = await centreOf(".summary");
+  const summary2 = await centreOf(".notch");
   input(summary2.x, summary2.y, 1);
   await sleep(700);
   expect("6. reopened by a real click", open(), true);

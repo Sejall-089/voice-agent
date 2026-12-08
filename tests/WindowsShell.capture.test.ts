@@ -752,6 +752,27 @@ describe("WindowsShell.showDictation — dictation's notch states (M39c)", () =>
     expect(window.isVisible()).toBe(false);
   });
 
+  // M39d. The island showing over the jobs notch folds an open job list (M39a change 4). Every
+  // show goes through `showWindow`, so the hook is asserted on two different paths into it, and
+  // NOT on a show of a window already up (nothing new covered the list then).
+  it("tells main each time the island goes from hidden to shown, by any path, and not when it was already up", () => {
+    const shown: string[] = [];
+    shell.attachShown(() => shown.push("shown"));
+    shell.showDictation({ kind: "dictating", app: "Notepad" });
+    expect(shown).toEqual(["shown"]);
+    shell.showDictation({ kind: "transcribing" }); // already visible
+    shell.showResult("An answer.");
+    expect(shown).toEqual(["shown"]);
+    // showInput calls the show itself with no visibility guard of its own (unlike the two above),
+    // so only showWindow's own hidden check keeps this from firing again (M39d mutation pass).
+    void shell.showInput();
+    expect(window.isVisible()).toBe(true);
+    expect(shown).toEqual(["shown"]);
+    window.hide();
+    shell.showResult("An answer.");
+    expect(shown).toEqual(["shown", "shown"]);
+  });
+
   it("copyToClipboard writes exactly the text it is given", () => {
     const write = vi.spyOn(clipboard, "writeText");
     shell.copyToClipboard("what was said");

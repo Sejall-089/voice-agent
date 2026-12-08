@@ -6,8 +6,8 @@
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
-// IT SHOWS A SMALL WINDOW AT THE BOTTOM RIGHT, MOVES THE REAL MOUSE POINTER AND CLICKS in it,
-// three times, for about ten seconds, and puts the pointer back. Do not touch the mouse while
+// IT SHOWS A SMALL WINDOW AT THE TOP CENTRE (the jobs notch, M39d; until then the pill at the
+// bottom right), MOVES THE REAL MOUSE POINTER AND CLICKS in it, four times, for about ten seconds, and puts the pointer back. Do not touch the mouse while
 // it runs. Nothing is approved, sent or opened: main is a recorder here.
 //
 // WHY THIS EXISTS. src/renderer/pill/render.test.ts draws the pill into jsdom and clicks its
@@ -76,19 +76,23 @@ writeFileSync(join(scratch, "click.ps1"), CLICK);
 const clickAt = (x, y) =>
   execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(scratch, "click.ps1"), String(Math.round(x)), String(Math.round(y))], { encoding: "utf8" });
 
+// M39d: core/jobs/pillView.ts's shape (compact, each row's service, ended rows [open, dismiss]).
 const EXPANDED = {
   mode: "needs-you",
-  label: "1 needs you",
+  compact: { service: "slack", word: "Needs your OK", tone: "amber", spinner: false, more: 2, full: true },
   pulse: false,
   expanded: true,
   muted: false,
-  notice: null,
   items: [
-    { id: "job-review", title: "post the summary to #bugs", state: "needs-you", detail: "Needs your OK — Step 2 of 2 · sendMessage", actions: ["review", "cancel"] },
-    { id: "job-failed", title: "file this bug in Linear", state: "failed", detail: "Linear said no.", actions: ["dismiss"] },
-    { id: "job-running", title: "summarize these notes", state: "running", detail: "Running — summarize", actions: ["cancel"] },
+    { id: "job-review", title: "post the summary to #bugs", state: "needs-you", detail: "Needs your OK", actions: ["review", "cancel"], service: "slack" },
+    { id: "job-failed", title: "file this bug in Linear", state: "failed", detail: "Linear said no.", actions: ["open", "dismiss"], service: "linear" },
+    { id: "job-running", title: "summarize these notes", state: "running", detail: "Summarizing", actions: ["cancel"], service: "app" },
   ],
 };
+// core/jobs/pill.ts, copied (keep in step): the open list's width; the notch's window is its
+// 280 px shape plus a 14 px shoulder each side, 34 tall.
+const OPEN = { width: 360, height: 330 };
+const COMPACT = { width: 308, height: 34 };
 
 app.whenReady().then(async () => {
   const preload = join(buildDir, "preload", "pill.js");
@@ -103,15 +107,16 @@ app.whenReady().then(async () => {
   ipcMain.on("pill:action", (_e, id, action) => received.push(`action(${id}, ${action})`));
   ipcMain.on("pill:expand", (_e, expanded) => received.push(`expand(${expanded})`));
   ipcMain.on("pill:mute", (_e, muted) => received.push(`mute(${muted})`));
+  ipcMain.on("pill:hover", (_e, inside) => received.push(`hover(${inside})`));
 
   const { workArea } = screen.getPrimaryDisplay();
-  const place = (win, width, height) =>
-    win.setBounds({ x: workArea.x + workArea.width - width - 16, y: workArea.y + workArea.height - height - 16, width, height });
+  // M39d: against the work area's top edge, centred (core/jobs/pill.ts jobsNotchBounds).
+  const place = (win, { width, height }) =>
+    win.setBounds({ x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y, width, height });
 
   const win = new BrowserWindow({
     ...PILL_WINDOW_OPTIONS,
-    width: 232,
-    height: 44,
+    ...COMPACT,
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
   });
   win.setContentProtection(true);
@@ -130,7 +135,7 @@ app.whenReady().then(async () => {
   };
 
   // --- Expanded ---
-  place(win, 348, 348);
+  place(win, OPEN);
   win.webContents.send("pill:view", EXPANDED);
   win.showInactive();
   await sleep(700);
@@ -148,24 +153,35 @@ app.whenReady().then(async () => {
   await sleep(300);
   console.log(`[recon] real click on "Review…"  ->  main received: ${JSON.stringify(received)}  pillFocused=${win.isFocused()}`);
 
+  // The × beside "Review…" cancels the waiting job (M39d): it is revealed when the pointer is on
+  // the row's buttons, which the move to it does first.
+  received.length = 0;
+  const cancel = await centreOf(".x.action-cancel");
+  clickAt(cancel.x, cancel.y);
+  await sleep(300);
+  console.log(`[recon] real click on the waiting row's ×  ->  main received: ${JSON.stringify(received)}  (expect action(job-review, cancel))`);
+
   received.length = 0;
   const mute = await centreOf(".mute");
   clickAt(mute.x, mute.y);
   await sleep(300);
-  console.log(`[recon] real click on the mute button  ->  ${JSON.stringify(received)}`);
+  console.log(`[recon] real click on the bell  ->  ${JSON.stringify(received)}`);
 
   // --- Collapsed, pulsing ---
   received.length = 0;
-  place(win, 232, 44);
+  place(win, COMPACT);
   win.webContents.send("pill:view", { ...EXPANDED, expanded: false, pulse: true });
   await sleep(500);
-  console.log(`[recon] collapsed label: ${JSON.stringify(await dom("document.querySelector('.summary .label').textContent"))}  list present: ${await dom("document.querySelector('.list') !== null")}`);
-  console.log(`[recon] pulse animation running: ${await dom("getComputedStyle(document.querySelector('.summary')).animationName")}`);
+  console.log(`[recon] compact word: ${JSON.stringify(await dom("document.querySelector('.notch-content .word').textContent"))}  list present: ${await dom("document.querySelector('.list') !== null")}`);
+  console.log(`[recon] pulse animation running: ${await dom("getComputedStyle(document.querySelector('.notch-content')).animationName")}`);
   await shot("pill-collapsed");
-  const summary = await centreOf(".summary");
-  clickAt(summary.x, summary.y);
+  // Resting on the notch sends hover(true), which opens the list in the app; the click after it
+  // must send expand(true) only (a click never closes, M39d). main is a recorder here, so the
+  // view does not change between the two.
+  const notch = await centreOf(".notch");
+  clickAt(notch.x, notch.y);
   await sleep(300);
-  console.log(`[recon] real click on the pill itself  ->  ${JSON.stringify(received)}  pillFocused=${win.isFocused()}`);
+  console.log(`[recon] real click on the notch  ->  ${JSON.stringify(received)}  (expect hover(true) then expand(true))  focused=${win.isFocused()}`);
 
   rmSync(scratch, { recursive: true, force: true });
   app.exit(0);

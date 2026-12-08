@@ -6,9 +6,9 @@
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
-// IT SHOWS WINDOWS for about twenty seconds: the command bar in the middle of the screen, the
-// status pill at the bottom right, the settings window and a pointer marker. They never take
-// focus. No key is pressed, the mouse is not touched, no microphone is opened, and nothing is
+// IT SHOWS WINDOWS for about twenty seconds: the island at the top centre, the jobs notch there
+// too (M39d; until then the status pill at the bottom right), the settings window and a pointer
+// marker. They never take focus. No key is pressed, the mouse is not touched, no microphone is opened, and nothing is
 // submitted, sent or saved: main is a fake here that only answers what the pages ask for.
 //
 // WHY THIS EXISTS. B7b changed what every window looks like, and nothing a test runs can see a
@@ -56,21 +56,31 @@ const PILL_WINDOW_OPTIONS = {
   alwaysOnTop: true,
 };
 
-const PILL_RUNNING = { mode: "running", label: "1 running", pulse: false, expanded: false, muted: false, notice: null, items: [] };
-const PILL_NEEDS_YOU = { ...PILL_RUNNING, mode: "needs-you", label: "1 needs you" };
-const PILL_EXPANDED = {
+// M39d: the jobs notch's views, in core/jobs/pillView.ts's shape (compact, not M27's label).
+const COMPACT = { service: "slack", word: "Sending", tone: "working", spinner: true, more: 0, full: true };
+const PILL_RUNNING = { mode: "running", compact: COMPACT, pulse: false, expanded: false, muted: false, items: [] };
+const PILL_NEEDS_YOU = {
+  ...PILL_RUNNING,
   mode: "needs-you",
-  label: "1 needs you",
-  pulse: false,
+  compact: { service: "slack", word: "Needs your OK", tone: "amber", spinner: false, more: 2, full: true },
+};
+const PILL_FOLDED = { ...PILL_NEEDS_YOU, compact: { ...PILL_NEEDS_YOU.compact, full: false } };
+const PILL_EXPANDED = {
+  ...PILL_NEEDS_YOU,
   expanded: true,
-  muted: false,
-  notice: null,
+  dismissAll: true,
   items: [
-    { id: "job-review", title: "post the summary to #bugs", state: "needs-you", detail: "Needs your OK — Step 2 of 2 · sendMessage", actions: ["review", "cancel"] },
-    { id: "job-failed", title: "file this bug in Linear", state: "failed", detail: "Linear said no.", actions: ["dismiss"] },
-    { id: "job-running", title: "summarize these notes", state: "running", detail: "Running — summarize", actions: ["cancel"] },
+    { id: "job-review", title: "post the summary to #bugs", state: "needs-you", detail: "Needs your OK", actions: ["review", "cancel"], service: "slack" },
+    { id: "job-failed", title: "file this bug in Linear", state: "failed", detail: "Linear said no.", actions: ["open", "dismiss"], service: "linear" },
+    { id: "job-running", title: "summarize these notes", state: "running", detail: "Summarizing", actions: ["cancel"], service: "app" },
+    { id: "job-github", title: "open an issue for the login bug", state: "done", detail: "Created issue #42.", actions: ["open", "dismiss"], service: "github" },
   ],
 };
+// core/jobs/pill.ts, copied (keep in step): the notch's window is its shape plus a 14 px shoulder
+// each side; the open list is JOBS_LIST_WIDTH wide.
+const JOBS_FULL = { width: 280 + 28, height: 34 };
+const JOBS_DOT = { width: 96 + 28, height: 34 };
+const JOBS_OPEN = { width: 360, height: 360 };
 
 // The shape of src/core/settingsForm.ts's SettingsPayload, as src/renderer/settings/Settings.test.tsx
 // builds it.
@@ -249,34 +259,53 @@ async function commandBar(theme) {
 async function pill(theme) {
   const preload = join(buildDir, "preload", "pill.js");
   const { workArea } = screen.getPrimaryDisplay();
-  const place = (win, width, height) =>
-    win.setBounds({ x: workArea.x + workArea.width - width - 16, y: workArea.y + workArea.height - height - 16, width, height });
+  // M39d: against the work area's top edge, centred, as core/jobs/pill.ts jobsNotchBounds places it.
+  const place = (win, { width, height }) =>
+    win.setBounds({ x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y, width, height });
   const win = new BrowserWindow({
     ...PILL_WINDOW_OPTIONS,
-    width: 232,
-    height: 44,
+    ...JOBS_FULL,
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false },
   });
   watchConsole(win, `pill-${theme}`);
   await win.loadFile(join(buildDir, "renderer", "pill.html"));
   win.showInactive();
 
-  place(win, 232, 44);
+  place(win, JOBS_FULL);
   win.webContents.send("pill:view", PILL_RUNNING);
   await sleep(400);
-  await shot(win, `${theme}-pill-1-running`);
-  check(`${theme}: the pill draws in Nunito`, await usesNunito(win, ".label"));
-  const summary = await surface(win, ".summary");
-  check(`${theme}: the pill's surface is ${theme}`, lightOrDark(theme, summary), summary.toFixed(2));
+  await shot(win, `${theme}-jobs-1-running`);
+  check(`${theme}: the jobs notch draws in Nunito`, await usesNunito(win, ".notch-content .word"));
+  // The notch is black in both themes, like the island; only the list follows Windows' theme.
+  // The button itself is transparent: the black is the SVG path's fill (core/notch/shape.ts).
+  const fill = await win.webContents.executeJavaScript("getComputedStyle(document.querySelector('.notch-shape path')).fill");
+  check(`${theme}: the jobs notch is black`, fill === "rgb(11, 11, 11)", fill);
 
   win.webContents.send("pill:view", PILL_NEEDS_YOU);
   await sleep(400);
-  await shot(win, `${theme}-pill-2-needs-you`);
+  await shot(win, `${theme}-jobs-2-needs-you`);
 
-  place(win, 348, 348);
+  place(win, JOBS_DOT);
+  win.webContents.send("pill:view", PILL_FOLDED);
+  await sleep(400);
+  await shot(win, `${theme}-jobs-3-folded`);
+
+  place(win, JOBS_OPEN);
   win.webContents.send("pill:view", PILL_EXPANDED);
   await sleep(400);
-  await shot(win, `${theme}-pill-3-list`);
+  await shot(win, `${theme}-jobs-4-list`);
+  const list = await surface(win, ".list");
+  check(`${theme}: the job list's surface is ${theme}`, lightOrDark(theme, list), list.toFixed(2));
+  // M39d finding: Linear's and GitHub's marks are white, and vanished on the light list. Each
+  // must be drawn, its file loaded, and dark on a light list (the page inverts them there).
+  for (const service of ["linear", "github"]) {
+    const mark = await win.webContents.executeJavaScript(`(() => {
+      const img = document.querySelector('.row > .service-logo[data-service="${service}"]');
+      return img === null ? null : { loaded: img.complete && img.naturalWidth > 0, filter: getComputedStyle(img).filter };
+    })()`);
+    const ok = mark !== null && mark.loaded && (theme === "light" ? mark.filter === "invert(1)" : mark.filter === "none");
+    check(`${theme}: ${service}'s mark in a row is loaded and ${theme === "light" ? "inverted to dark" : "left white"}`, ok, JSON.stringify(mark));
+  }
   win.destroy();
 }
 
@@ -411,7 +440,7 @@ app.whenReady().then(async () => {
   for (const channel of ["settings:voice-status", "settings:voice-check", "settings:chrome-check"]) {
     ipcMain.handle(channel, () => null);
   }
-  for (const channel of ["commandbar:submit", "commandbar:typing", "commandbar:close", "commandbar:open-settings", "commandbar:open-setup", "pill:height", "pill:label-widths", "pill:hover"]) {
+  for (const channel of ["commandbar:submit", "commandbar:typing", "commandbar:close", "commandbar:open-settings", "commandbar:open-setup", "pill:height", "pill:hover"]) {
     ipcMain.on(channel, () => undefined);
   }
 

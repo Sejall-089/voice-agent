@@ -8,9 +8,9 @@ import type { JobSummary } from "../types.ts";
 // before Friday"), the model answered in WORDS about the clipboard, 3 of 3 — "Nothing explicitly
 // asks for your OK…". Two prompt edits traded one phrasing for another (M28), so this is code.
 //
-// The case that matters is a job that IS waiting: the pill is amber and has chimed, and a typed
+// The case that matters is a job that IS waiting: the notch is amber and has chimed, and a typed
 // answer can say the opposite. So when one is, and the question uses approval or waiting words,
-// the template's own sentence ("1 job is waiting for you. Open the status pill to answer.") goes
+// the template's own sentence ("1 job is waiting for you. Open it from the notch at the top of the screen.") goes
 // in FRONT of the model's answer. Nothing is replaced, and nothing a model wrote is in the lead.
 //
 // Firing by mistake costs one TRUE sentence, and only while something really waits. When nothing

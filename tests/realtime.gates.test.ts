@@ -182,7 +182,7 @@ describe("with the screen setting off, a screen question goes without the clipbo
 });
 
 describe("a waiting job still leads an answer about approvals (answerLead)", () => {
-  const ONE_WAITING = "1 job is waiting for you. Open the status pill to answer.";
+  const ONE_WAITING = "1 job is waiting for you. Open it from the notch at the top of the screen.";
 
   it("the Realtime answer follows the fixed sentence, shown and spoken", async () => {
     const ran: string[] = [];

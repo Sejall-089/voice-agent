@@ -246,12 +246,12 @@ say there was nothing more to read.
 
 **Escape means never mind, for a running instruction too (M25).** Press Escape while the bar
 says "thinking…" and the instruction is cancelled — nothing runs, nothing comes back to the bar,
-nothing is said. If it had already started doing something, it moves to the status pill instead,
+nothing is said. If it had already started doing something, it moves to the jobs notch instead,
 where it finishes quietly and can still be cancelled. Escape while your spoken instruction is
 still being transcribed throws it away.
 
 Click somewhere else instead (or Alt+Tab) while it's thinking, and it keeps going without you:
-it moves to the status pill, finishes quietly, and keeps its Cancel button. Clicking away while
+it moves to the jobs notch, finishes quietly, and can still be cancelled there. Clicking away while
 you're recording, typing, or just reading a finished answer works as before.
 
 **"What's the time?" gets a short answer (M25).** "It's 2:51 PM." — or, for "what's the date?",
@@ -624,33 +624,35 @@ hotkey again, it carries on in the background while you say the next thing.
   write to the bar, speak, or open a dialog on you.
 - **It stops and waits when it needs you** — before anything that needs your OK, and before any
   tool that acts on whatever is on your screen (the open email, your Notion page, the media
-  keys). A small **status pill** at the bottom right turns amber, pulses once, and a short
-  **chime** plays.
-- **Click the pill** to see the list. **Review…** opens the same confirm dialog as always — the
-  pill itself never approves anything. **Resume** brings back a job that needs your screen.
-  You can cancel a job, dismiss a finished one, or mute the chime there. A job cancelled in the
-  middle of a step finishes that step first; until then its row says *Cancelling*. If that was
-  its last step, it ends done and the row says *"Finished before it could be cancelled"*; if a
-  later step was stopped, the row stays (under "didn't finish") with what it had already done,
-  until you've seen it. A job cancelled before it did anything just goes. Dismiss and Cancel
-  leave the list open so you can clear several in a row; it closes when the last one goes.
-  **Dismiss all**, at the top of the list next to the chime toggle (both stay in view when the
-  list scrolls), clears every finished, failed or expired job
-  listed — never a running or waiting one, and never one marked *interrupted*, which you
-  dismiss on its own. **Clicking anywhere outside the pill** — the desktop, another app, the
-  bar — closes the open list; otherwise it closes 10 seconds after the pointer leaves it.
-  (The pill never takes the keyboard, so a small helper watches the mouse buttons while the
-  list is open, and only then.) Pressing the hotkey
-  while that dialog is up says *"There's a confirmation waiting"* in the bar; the line goes
-  away once the dialog is answered, or as soon as you run something new from the bar.
-- **A finished background job stays in the pill until you've seen it** — green, "N done",
-  however long that takes, and across a restart. Click the pill to read its result; a minute
-  after that it clears by itself, or Dismiss clears it at once. Nothing is spoken and no chime
+  keys). A small black **jobs notch** at the top centre of the screen says **Needs your OK** in
+  amber, beside the app's logo, and a short **chime** plays. (Until M39d this was a status pill at
+  the bottom right.)
+- **The notch names the most urgent job** in one word: a spinner and *Sending*, amber *Needs
+  your OK*, blue *Answer ready*, red *Didn't work*, and "+N" for the others. After 4 seconds the
+  word folds to the logo and a coloured dot. The island covers it while the island is up.
+- **Rest the pointer on the notch** to see the list (a click works too). **Review…** opens the
+  same confirm dialog as always — the notch itself never approves anything. **Resume** brings
+  back a job that needs your screen. **Open** shows a finished job's result in the island. Point
+  at a row's buttons and a **×** slides in: on a waiting or running job it cancels it (a single
+  send then says *"Cancelled. Nothing was sent."*), on a finished one it dismisses it. The bell
+  at the top right mutes the chime. A job cancelled in the middle of a step finishes that step
+  first; until then its row says *Cancelling*. If that was its last step, it ends done and the
+  row says *"Finished before it could be cancelled"*; if a later step was stopped, the row stays
+  (red, *Stopped partway*) with what it had already done, until you've seen it. A job cancelled
+  before it did anything just goes. The × leaves the list open so you can clear several in a
+  row; it closes when the last one goes. **Clear all**, at the top left of the list (it stays in
+  view when the list scrolls), clears every finished, failed or expired job listed — never a
+  running or waiting one, and never one marked *interrupted*, which you dismiss on its own.
+  **Clicking anywhere outside it** — the desktop, another app, the bar — closes the open list;
+  otherwise it closes a second after the pointer leaves it, and when the island shows. (The
+  notch never takes the keyboard, so a small helper watches the mouse buttons while the list is
+  open, and only then.) Pressing the hotkey while that dialog is up says *"There's a
+  confirmation waiting"* in the bar; the line goes away once the dialog is answered, or as soon
+  as you run something new from the bar.
+- **A finished background job stays in the notch until you've seen it** — *Answer ready*,
+  however long that takes, and across a restart. Open it, or open the list to read it; a minute
+  after that it clears by itself, or the × clears it at once. Nothing is spoken and no chime
   plays when it finishes. (Until M26 it faded after 8 seconds, read or not.)
-- **The pill's label counts everything in it**, most urgent first — e.g. "1 running · 2 done" —
-  and its colour is the most urgent one's. It widens to fit; if even its widest isn't enough, it
-  shows the most urgent groups and "+N more". (Until M27 it counted only the most urgent group,
-  so "1 running" hid finished jobs.)
 - **A wait nobody answers expires after 30 minutes** — "expired, not run". The step is never
   run on its own.
 - **Ask "are my agents done yet?"** and it tells you: what is waiting for you, what is still
@@ -1337,8 +1339,13 @@ opens Settings. The first run
 says "Add your OpenAI key to start".
 
 M39c is built: dictation (Ctrl+M) has its own notch states, from "Dictating into Notepad" to
-"Typed 12 words into Notepad", with "Copy what you said" after a refusal. 4835 tests green across
-205 files run (143 skipped).
+"Typed 12 words into Notepad", with "Copy what you said" after a refusal.
+
+M39d is built: the status pill is now the jobs notch, a small black notch at the top centre that
+names the most urgent background job in one word ("Needs your OK", "Answer ready"…) and opens
+its list when the pointer rests on it. Rows have Review…, Resume or Open, and a × that cancels a
+waiting job ("Cancelled. Nothing was sent.") or dismisses a finished one. 4847 tests green across
+207 files run (143 skipped). M39e, the app's own confirm window, is next.
 Nothing in M39 has been watched by a person yet. The history thread has left the island; it
 returns in the Voice Agent window (M39g).
 

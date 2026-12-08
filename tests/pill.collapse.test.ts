@@ -6,12 +6,14 @@ import { interruptedText, EXPIRED } from "../src/core/jobs/messages.ts";
 import {
   clip,
   DONE_SEEN_CLEAR_MS,
-  IDLE_COLLAPSE_MS,
+  HOVER_CLOSE_MS,
   initialPillState,
   isPointInRect,
-  PILL_COLLAPSED,
-  pillBounds,
-  pillSize,
+  JOBS_LIST_WIDTH,
+  JOBS_NOTCH_HEIGHT,
+  jobsNotchBounds,
+  jobsNotchSize,
+  NOTICE_MS,
   pillView,
   reducePill,
 } from "../src/core/jobs/pill.ts";
@@ -32,9 +34,10 @@ import type { PillBrowserWindow } from "../src/main/pill/PillWindow.ts";
 // The view hid it while there was nothing to show, but the flag stayed set — so the pill came
 // back already open for the next job.
 //
-// The rule now: it opens ONLY on a click of the pill, and closes on anything that means the
-// user has moved on. Each of those is a test below, first on the pure reducer, then through
-// the controller and the real hotkey handlers.
+// The rule now: it opens on a click of the jobs notch or (M39d) the pointer resting on it, and
+// NEVER because of anything a job did; it closes on anything that means the user has moved on.
+// Each of those is a test below, first on the pure reducer, then through the controller and the
+// real hotkey handlers.
 
 const T0 = 2_000_000;
 let seq = 0;
@@ -67,7 +70,7 @@ const withJobs = (jobs: JobView[], now = T0): PillState =>
 const opened = (jobs: JobView[]): PillState =>
   apply(withJobs(jobs), { type: "hover", inside: true, now: T0 }, { type: "expand", expanded: true, now: T0 });
 
-describe("the reducer: collapsed by default, opened only by a click", () => {
+describe("the reducer: collapsed by default, opened by a click or the pointer, never by a job", () => {
   it("is collapsed initially", () => {
     expect(initialPillState(false, T0).expanded).toBe(false);
     expect(pillView(withJobs([job("running")])).expanded).toBe(false);
@@ -150,7 +153,10 @@ describe("the reducer: collapsed by default, opened only by a click", () => {
   });
 });
 
-describe("the idle timer, on a fake clock: ten seconds with the pointer off the list", () => {
+// RE-JUSTIFIED AT M39d. Was ten seconds (IDLE_COLLAPSE_MS) while only a click opened the list.
+// Hover opens it now, so leaving is the closing gesture: HOVER_CLOSE_MS (1 s). Each case below is
+// the same rule at the new length, with the boundary at exactly that length.
+describe("the idle timer, on a fake clock: HOVER_CLOSE_MS with the pointer off the list", () => {
   const leave = (state: PillState, at: number): PillState => reducePill(state, { type: "hover", inside: false, now: at });
   const enter = (state: PillState, at: number): PillState => reducePill(state, { type: "hover", inside: true, now: at });
   const tick = (state: PillState, at: number): PillState => reducePill(state, { type: "tick", now: at });
@@ -162,75 +168,99 @@ describe("the idle timer, on a fake clock: ten seconds with the pointer off the 
     expect(state.expanded).toBe(true);
   });
 
-  it("collapses 10 s after the pointer leaves — and not a tick before", () => {
+  it("collapses HOVER_CLOSE_MS after the pointer leaves — and not a tick before", () => {
+    expect(HOVER_CLOSE_MS).toBe(1_000);
     let state = leave(opened([job("needs-you")]), T0 + 1_000);
-    expect(state.collapseAt).toBe(T0 + 1_000 + IDLE_COLLAPSE_MS);
-    state = tick(state, T0 + 1_000 + IDLE_COLLAPSE_MS - 1);
+    expect(state.collapseAt).toBe(T0 + 1_000 + HOVER_CLOSE_MS);
+    state = tick(state, T0 + 1_000 + HOVER_CLOSE_MS - 1);
     expect(state.expanded).toBe(true);
-    state = tick(state, T0 + 1_000 + IDLE_COLLAPSE_MS);
+    state = tick(state, T0 + 1_000 + HOVER_CLOSE_MS);
     expect(state.expanded).toBe(false);
     expect(state.collapseAt).toBeNull();
   });
 
-  it("A RE-ENTER CANCELS IT: back on the list at 9 s, it is still open long after the 10 s mark", () => {
+  it("A RE-ENTER CANCELS IT: back on the list just before the mark, it is still open long after it", () => {
     let state = leave(opened([job("needs-you")]), T0);
-    state = enter(state, T0 + 9_000);
+    state = enter(state, T0 + HOVER_CLOSE_MS - 1);
     expect(state.collapseAt).toBeNull();
     state = tick(state, T0 + 30_000);
     expect(state.expanded).toBe(true);
   });
 
-  it("leaving again starts a FRESH ten seconds, not the remainder of the last", () => {
+  it("leaving again starts a FRESH countdown, not the remainder of the last", () => {
     let state = leave(opened([job("needs-you")]), T0);
-    state = enter(state, T0 + 9_000);
+    state = enter(state, T0 + HOVER_CLOSE_MS - 1);
     state = leave(state, T0 + 20_000);
-    state = tick(state, T0 + 29_999);
+    state = tick(state, T0 + 20_000 + HOVER_CLOSE_MS - 1);
     expect(state.expanded).toBe(true);
-    state = tick(state, T0 + 30_000);
+    state = tick(state, T0 + 20_000 + HOVER_CLOSE_MS);
     expect(state.expanded).toBe(false);
   });
 
-  it("opened with the pointer already elsewhere (it cannot be, but if it is): the ten seconds start at the click", () => {
+  it("opened with the pointer already elsewhere (a click with no hover): the countdown starts at the click", () => {
     let state = reducePill(withJobs([job("needs-you")]), { type: "expand", expanded: true, now: T0 });
-    expect(state.collapseAt).toBe(T0 + IDLE_COLLAPSE_MS);
-    state = tick(state, T0 + IDLE_COLLAPSE_MS);
+    expect(state.collapseAt).toBe(T0 + HOVER_CLOSE_MS);
+    state = tick(state, T0 + HOVER_CLOSE_MS);
     expect(state.expanded).toBe(false);
   });
 
-  it("hovering a COLLAPSED pill starts nothing and opens nothing", () => {
+  // RE-JUSTIFIED AT M39d: the rule is REVERSED. Was "hovering a COLLAPSED pill starts nothing and
+  // opens nothing"; that test would fail under the new rule, which is the point of keeping it.
+  it("RESTING THE POINTER on the collapsed jobs notch opens its list; leaving starts the countdown", () => {
     let state = withJobs([job("needs-you")]);
-    state = leave(enter(state, T0), T0 + 1_000);
+    state = enter(state, T0);
+    expect(state.expanded).toBe(true);
     expect(state.collapseAt).toBeNull();
-    state = tick(state, T0 + 60_000);
+    state = leave(state, T0 + 5_000);
+    expect(state.collapseAt).toBe(T0 + 5_000 + HOVER_CLOSE_MS);
+    state = tick(state, T0 + 5_000 + HOVER_CLOSE_MS);
     expect(state.expanded).toBe(false);
   });
 
-  it("a list closed by the timer does not reopen when the pointer comes back", () => {
-    let state = leave(opened([job("needs-you")]), T0);
-    state = tick(state, T0 + IDLE_COLLAPSE_MS);
-    state = enter(state, T0 + IDLE_COLLAPSE_MS + 500);
+  it("the pointer on a notch with no rows (a notice alone) opens nothing", () => {
+    let state = reducePill(initialPillState(false, T0), { type: "notice", text: "Cancelled. Nothing was sent.", now: T0 });
+    expect(pillView(state).mode).toBe("notice");
+    state = enter(state, T0 + 100);
     expect(state.expanded).toBe(false);
+    // And a click on it does not either.
+    state = reducePill(state, { type: "expand", expanded: true, now: T0 + 200 });
+    expect(state.expanded).toBe(false);
+    // The notice goes on its own.
+    state = tick(state, T0 + NOTICE_MS);
+    expect(pillView(state).mode).toBe("hidden");
+  });
+
+  // RE-JUSTIFIED AT M39d: REVERSED with the rule above. Was "a list closed by the timer does not
+  // reopen when the pointer comes back"; now coming back is asking for it.
+  it("a list closed by the timer reopens when the pointer comes back", () => {
+    let state = leave(opened([job("needs-you")]), T0);
+    state = tick(state, T0 + HOVER_CLOSE_MS);
+    expect(state.expanded).toBe(false);
+    state = enter(state, T0 + HOVER_CLOSE_MS + 500);
+    expect(state.expanded).toBe(true);
   });
 });
 
 describe("sizing the open list to its content", () => {
-  const row = { id: "a", title: "t", state: "failed", detail: "d", actions: [] };
+  const row = { id: "a", title: "t", state: "failed", detail: "d", actions: [], service: "app" as const };
+  const compact = null;
+  const closedSize = jobsNotchSize({ expanded: false, items: [row], compact });
 
   it("uses the page's measurement when there is one, and an estimate until then", () => {
-    const estimate = pillSize({ expanded: true, items: [row] });
-    expect(estimate.height).toBe(180);
-    expect(pillSize({ expanded: true, items: [row], contentHeight: 236 })).toEqual({ width: 348, height: 236 });
+    const estimate = jobsNotchSize({ expanded: true, items: [row], compact });
+    expect(estimate.height).toBe(JOBS_NOTCH_HEIGHT + 6 + 48 + 72);
+    expect(jobsNotchSize({ expanded: true, items: [row], compact, contentHeight: 236 })).toEqual({ width: JOBS_LIST_WIDTH, height: 236 });
     // One job with a long message is simply a taller panel — not a scrollbar.
-    expect(pillSize({ expanded: true, items: [row], contentHeight: 310 }).height).toBe(310);
+    expect(jobsNotchSize({ expanded: true, items: [row], compact, contentHeight: 310 }).height).toBe(310);
   });
 
-  it("never taller than the ceiling (then the list scrolls), never shorter than the pill itself", () => {
-    expect(pillSize({ expanded: true, items: [row], contentHeight: 5_000 }).height).toBe(440);
-    expect(pillSize({ expanded: true, items: [row], contentHeight: 3 }).height).toBe(PILL_COLLAPSED.height);
+  it("never taller than the ceiling (then the list scrolls), never shorter than the notch itself", () => {
+    expect(jobsNotchSize({ expanded: true, items: [row], compact, contentHeight: 5_000 }).height).toBe(440);
+    expect(jobsNotchSize({ expanded: true, items: [row], compact, contentHeight: 3 }).height).toBe(JOBS_NOTCH_HEIGHT);
   });
 
   it("collapsed ignores any measurement", () => {
-    expect(pillSize({ expanded: false, items: [row], contentHeight: 400 })).toEqual({ ...PILL_COLLAPSED });
+    expect(jobsNotchSize({ expanded: false, items: [row], compact, contentHeight: 400 })).toEqual(closedSize);
   });
 
   it("the measurement is kept only while open, and thrown away on close and on the next open", () => {
@@ -252,18 +282,19 @@ describe("sizing the open list to its content", () => {
     }
   });
 
-  it("THE ANCHOR DOES NOT MOVE: collapsed, open, and open-and-measured all share one bottom-right corner", () => {
+  // RE-JUSTIFIED AT M39d: the anchor is the top centre now, not the bottom-right corner.
+  it("THE ANCHOR DOES NOT MOVE: collapsed, open, and open-and-measured all share one top centre", () => {
     const workArea = { x: 0, y: 0, width: 1280, height: 672 };
-    const corners = [
-      pillSize({ expanded: false, items: [row] }),
-      pillSize({ expanded: true, items: [row] }),
-      pillSize({ expanded: true, items: [row], contentHeight: 301 }),
-      pillSize({ expanded: true, items: [row], contentHeight: 9_999 }),
+    const anchors = [
+      jobsNotchSize({ expanded: false, items: [row], compact }),
+      jobsNotchSize({ expanded: true, items: [row], compact }),
+      jobsNotchSize({ expanded: true, items: [row], compact, contentHeight: 301 }),
+      jobsNotchSize({ expanded: true, items: [row], compact, contentHeight: 9_999 }),
     ].map((size) => {
-      const bounds = pillBounds(workArea, size);
-      return [bounds.x + bounds.width, bounds.y + bounds.height];
+      const bounds = jobsNotchBounds(workArea, size);
+      return [bounds.x + bounds.width / 2, bounds.y];
     });
-    expect(corners).toEqual([[1264, 656], [1264, 656], [1264, 656], [1264, 656]]);
+    expect(anchors).toEqual([[640, 0], [640, 0], [640, 0], [640, 0]]);
   });
 
   it("isPointInRect: inside, on each edge, and outside", () => {
@@ -403,7 +434,7 @@ async function world(options: { pointerOver?: () => boolean | null } = {}) {
     clock, manager, settings, controller, pillWindow, fake, workArea, waitingJob, failedJob, flush,
     pageLoaded: async () => { loaded(); await flush(); },
     last: () => fake.sent.at(-1),
-    corner: () => { const b = fake.bounds.at(-1); return b === undefined ? null : [b.x + b.width, b.y + b.height]; },
+    anchor: () => { const b = fake.bounds.at(-1); return b === undefined ? null : [b.x + b.width / 2, b.y]; },
   };
 }
 
@@ -482,19 +513,19 @@ describe("PillController: what closes an open list", () => {
     await w.pageLoaded();
     await w.waitingJob("second");
     w.failedJob("It broke.");
-    // RE-JUSTIFIED AT M27: the label now counts every group, so it also shows the failure
-    // ARRIVED while collapsed — "2 need you" alone could not tell that from it never coming.
-    expect(w.last()).toMatchObject({ expanded: false, label: "2 need you · 1 didn't finish" });
+    // RE-JUSTIFIED AT M39d (was M27's counted label): "+2" shows the second waiting job and the
+    // failure both ARRIVED while collapsed, and the notch still names a waiting one.
+    expect(w.last()).toMatchObject({ expanded: false, compact: { word: "Needs your OK", more: 2 } });
   });
 
-  it("the idle timer runs off the controller's tick: open, pointer leaves, ten seconds, closed", async () => {
+  it("the idle timer runs off the controller's tick: open, pointer leaves, HOVER_CLOSE_MS, closed", async () => {
     const w = await world();
     await w.waitingJob();
     await w.pageLoaded();
     w.controller.onHover(true);
     w.controller.onExpand(true);
     w.controller.onHover(false);
-    w.clock.now += IDLE_COLLAPSE_MS - 1;
+    w.clock.now += HOVER_CLOSE_MS - 1;
     w.controller.tick();
     expect(w.last()?.expanded).toBe(true);
     w.clock.now += 1;
@@ -509,7 +540,7 @@ describe("PillController: what closes an open list", () => {
     w.controller.onHover(true);
     w.controller.onExpand(true);
     w.controller.onHover(false);
-    w.clock.now += 9_000;
+    w.clock.now += HOVER_CLOSE_MS - 1;
     w.controller.onHover(true);
     w.clock.now += 60_000;
     w.controller.tick();
@@ -524,8 +555,8 @@ describe("PillController: what closes an open list", () => {
     w.controller.onHover(true);
     w.controller.onExpand(true);
     over = false; // the pointer left; the window was resizing and no mouseleave arrived
-    w.controller.tick(); // the tick notices, and the ten seconds start
-    w.clock.now += IDLE_COLLAPSE_MS;
+    w.controller.tick(); // the tick notices, and the countdown starts
+    w.clock.now += HOVER_CLOSE_MS;
     w.controller.tick();
     expect(w.last()?.expanded).toBe(false);
   });
@@ -541,28 +572,30 @@ describe("PillController: what closes an open list", () => {
     expect(JSON.stringify(w.last())).toBe(before);
   });
 
-  it("the window is resized to the measured content and its bottom-right corner never moves", async () => {
+  // RE-JUSTIFIED AT M39d: the anchor is the work area's top centre, not its bottom-right corner.
+  it("the window is resized to the measured content and its top centre never moves", async () => {
     const w = await world();
     await w.waitingJob();
     await w.pageLoaded();
-    const anchor = [w.workArea.width - 16, w.workArea.height - 16];
-    expect(w.corner()).toEqual(anchor);
-    expect(w.fake.bounds.at(-1)).toMatchObject({ ...PILL_COLLAPSED });
+    const anchor = [w.workArea.width / 2, 0];
+    expect(w.anchor()).toEqual(anchor);
+    const compactBounds = w.fake.bounds.at(-1);
+    expect(compactBounds?.height).toBe(JOBS_NOTCH_HEIGHT);
 
     w.controller.onExpand(true);
-    expect(w.corner()).toEqual(anchor);
+    expect(w.anchor()).toEqual(anchor);
     const estimated = w.fake.bounds.at(-1)?.height;
 
     w.controller.onContentHeight(263); // the page measured a long, wrapped message
-    expect(w.fake.bounds.at(-1)).toMatchObject({ width: 348, height: 263 });
+    expect(w.fake.bounds.at(-1)).toMatchObject({ width: JOBS_LIST_WIDTH, height: 263 });
     expect(w.fake.bounds.at(-1)?.height).not.toBe(estimated);
-    expect(w.corner()).toEqual(anchor);
+    expect(w.anchor()).toEqual(anchor);
     // The page is sent the height main used, so it does not report the same one again.
     expect(w.last()?.contentHeight).toBe(263);
 
     w.controller.collapse();
-    expect(w.fake.bounds.at(-1)).toMatchObject({ ...PILL_COLLAPSED });
-    expect(w.corner()).toEqual(anchor);
+    expect(w.fake.bounds.at(-1)?.height).toBe(JOBS_NOTCH_HEIGHT);
+    expect(w.anchor()).toEqual(anchor);
   });
 
   it("NOT PERSISTED: opening the list writes nothing to settings, and a new controller over the same settings starts collapsed", async () => {
@@ -639,7 +672,7 @@ describe("THE REAL WIRING: an accepted hotkey press collapses an open pill", () 
     expect(events).toContain("showInput");
     // And it stays closed for the instruction that follows and the job it becomes.
     await w.waitingJob("the next instruction");
-    expect(w.last()).toMatchObject({ expanded: false, label: "2 need you" });
+    expect(w.last()).toMatchObject({ expanded: false, compact: { word: "Needs your OK", more: 1 } });
   });
 
   it("a BLOCKED press changes nothing: with a confirm waiting, the list stays as it was", async () => {

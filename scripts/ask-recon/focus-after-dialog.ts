@@ -32,7 +32,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
-import { PILL_COLLAPSED } from "../../src/core/jobs/pill.ts";
+import { JOBS_NOTCH_START } from "../../src/core/jobs/pill.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
 import { PillController } from "../../src/main/pill/PillController.ts";
 import { PillWindow } from "../../src/main/pill/PillWindow.ts";
@@ -118,7 +118,7 @@ void app.whenReady().then(async () => {
 
   const manager = new JobManager({ store: new InMemoryJobStore(), foregroundFree: () => shell.isForegroundFree() });
   const pill = new PillWindow<BrowserWindow>({
-    create: (options) => new BrowserWindow({ ...options, ...PILL_COLLAPSED, webPreferences: { preload: join(buildDir, "preload/pill.js"), contextIsolation: true, nodeIntegration: false } }),
+    create: (options) => new BrowserWindow({ ...options, ...JOBS_NOTCH_START, webPreferences: { preload: join(buildDir, "preload/pill.js"), contextIsolation: true, nodeIntegration: false } }),
     load: (win) => win.loadFile(join(buildDir, "renderer/pill.html")),
     workArea: () => screen.getPrimaryDisplay().workArea,
   });
@@ -164,7 +164,7 @@ void app.whenReady().then(async () => {
     const id = manager.submit("send these notes to fun channel");
     const gate = manager.gateFor(id);
     await gate.admit({ tools: ["sendMessage"], statusOnly: false });
-    manager.detachAttached();
+    manager.detachAttached("hotkey");
     await gate.enterStep({ tool: "sendMessage", index: 1, total: 1, foregroundOnly: false });
     const answered = gate.beforeConfirm().then(async (permit) => {
       if (permit.answer !== "go") return "not resumed";
@@ -184,7 +184,7 @@ void app.whenReady().then(async () => {
   // Click the pill open, wait for it to settle, then click Review… — re-reading the button's
   // position after the panel has been measured and resized, so the click lands on it.
   const review = async (): Promise<boolean> => {
-    const s = await centre(".summary");
+    const s = await centre(".notch");
     ps("click", s.x, s.y);
     await sleep(1_500);
     actions.length = 0;

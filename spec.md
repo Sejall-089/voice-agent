@@ -1767,7 +1767,7 @@ out):
 | the attached job | Escape |
 |---|---|
 | still planning, or queued for a slot (no step entered) | **cancels** it, silently: its "Cancelled before it started" goes to its own record, the bar is not re-shown, nothing is said, and it is never in the pill |
-| a step has been entered | **detaches** it (trigger `escape`): it carries on in the pill, silent, with its Cancel button — it may already have done something, so it is not stopped blind |
+| a step has been entered | **detaches** it (trigger `escape`): it carries on in the pill, silent, with its × to cancel it (its Cancel button until M39d) — it may already have done something, so it is not stopped blind |
 | holds the foreground (a `foreground-only` step, or its confirm is up) | leaves it alone, as before — with a confirm up, Escape is the dialog's own Cancel |
 
 And a voice instruction Escaped **during transcription** is thrown away: `VoiceSession.finish()`
@@ -1895,39 +1895,51 @@ submitted. Any other status — a narration, a result, a question — is left al
 "Thinking…", which is its own channel. Pinned by `tests/WindowsShell.capture.test.ts`; the
 real-window half is `scripts/ask-recon/confirm-waiting-line.ts`.
 
-### The status pill
+### The jobs notch (the status pill until M39d)
 
-A frameless, non-focusable, always-on-top window at the bottom right of the primary display's
-work area, excluded from screen capture, shown only with `showInactive()`.
+A frameless, non-focusable, always-on-top window **at the top centre of the primary display's
+work area, against its top edge** (M39d; the bottom right until then), excluded from screen
+capture, shown only with `showInactive()`. It is centred exactly as the island is
+(`jobsNotchBounds`, the same centring as `islandBounds`), and the island's smallest shape (448 by
+44, its narrowest state at one row) contains the compact notch (308 by 34), so **the island
+covers it** whenever the island is up (M39a change 4; `jobsNotchFitsUnderIsland`, tested). It
+stays up under the island; an open list folds when the island shows (below).
 
-| Group, most urgent first | Counts | Colour, when it is the top group present |
-|---|---|---|
-| "N needs you" | jobs waiting | amber. Pulses for 2.4 s when a job starts waiting, then steady |
-| "N didn't finish" | failed, expired or interrupted — and cancelled after a step ran (M27) — see "How long a job stays" below | red dot |
-| "N running" | running or queued | blue dot |
-| "N done" | finished background jobs not yet seen, then a minute — see below (M26) | green dot |
+**The compact notch names the most urgent job** (M39d; it replaces M27's counted groups). One
+black notch, drawn as one SVG path like the island (`notchPath`), holding:
+- **the job's app icon**: the service's own logo, from its tool (`serviceOfTool`: Slack for
+  `sendMessage`; Gmail for `sendReply`, `readEmail`, `draftReply`; Calendar for the calendar tools;
+  Notion for `addToPage`; Linear and GitHub for their connector tools), the pointer's mark for
+  `pointAt`, otherwise the app's own ring;
+- **one coloured word**:
 
-**The label counts every group present, in that order, joined by " · "** — "1 running · 2
-done" (M27). The **colour and the pulse are the top group's alone.** Until M27 the label counted
-only the top group too, so a running job hid done ones, which since M26 can wait indefinitely
-(M26's third live finding). A job cancelled before any step ran is in no group; one cancelled
-after a step ran is in "didn't finish" (M27) — it stopped partway, the same thing that group
-already counts, and its red, if it is the top group, is earned: something was done and
-something was not.
+  | Top job | Word | Colour |
+  |---|---|---|
+  | waiting at a confirm | "Needs your OK" | amber, pulsing 2.4 s when it starts waiting |
+  | waiting for the screen (foreground-only) | "Needs you" | amber |
+  | running | its verb beside a spinner ("Sending", "Summarizing", "Creating"…, fixed per tool; "Working" otherwise), or "Cancelling" | white |
+  | queued | "Queued" | white |
+  | done | "Answer ready" | blue |
+  | failed / expired / interrupted | "Didn't work" / "Expired" / "Interrupted" | red |
+  | cancelled after a step ran | "Stopped partway" | red |
 
-**The collapsed pill is as wide as its label** (M27), between 232 px (`PILL_COLLAPSED`, the M23
-pill) and **`PILL_LABEL_MAX_WIDTH`, 348 px** — the open list's width, so opening it never moves
-the pill itself. Core writes the label every way it can be written, longest first: all the
-groups; then one group fewer plus "+N more", N being the **jobs** in the groups left off; down
-to the top group alone plus "+N more" (the top group is never the one left off). The page
-measures each form off-screen at its natural width and reports the widths *with the labels they
-are for*; main drops a report for labels it is no longer showing, then shows the longest form
-within the cap at that width. If none fits, the shortest at the cap. Before a measurement (the
-frame after the counts change) the full label is drawn at the last chosen width, so the pill
-does not shrink for a frame; the stylesheet ellipsizes rather than wraps. The same
-measure-then-resize path as the open list's height. Measured in a real window by
-`scripts/pill-label-recon.cjs`: all four groups with single-digit counts fit (330 px); "+N more"
-appears only with double- or triple-digit counts.
+- **"+N"** for every other job shown.
+
+Urgency, most first: waiting, then what did not finish, then running or queued, then done; among
+equals the most recently changed. A job cancelled before any step ran is never counted. **The
+full label shows for 4 s (`LABEL_MS`) after what it says changes** (the top job, its word, or N),
+then folds to the icon and a dot in the word's colour (96 px wide; the word stays as the dot's
+`aria-label`). A finished job therefore **peeks** "Answer ready" for 4 s; the notch itself stays
+until the job has been seen, as below (M26's rule is kept: done stays until seen). Every word fits
+whole at 280 px with a logo and "+12", in a real window (`scripts/jobs-notch-label-recon.cjs`,
+144 of 144). Until M39d the label was every group counted ("1 running · 2 done"), measured
+off-screen at its natural width (M27); that label and its measuring round trip are gone.
+
+**A notice** (M39d): a fixed sentence shown in the notch for 4 s (`NOTICE_MS`) with no icon. Two
+things use it: a job cancelled from its row's × that has left the list says what its run said
+("Cancelled. Nothing was sent.", below), and Resume refused while something is open in the bar
+says why ("Finish what's open in the bar first, then resume this.").
+A notice keeps the notch up after the last job has gone, for its 4 s.
 
 **How long a job stays in the pill** (2026-10-14). The pill only — leaving it deletes nothing:
 the job's row and its action-log rows are kept.
@@ -1955,7 +1967,7 @@ it, up to 420 characters, as before) — nothing new is spoken and no chime play
 clears a done job at once. A done job that finished in the bar was never background and never
 appears. The pill's 1 s re-check is what notices a seen job's minute is up. The list shows at most **ten** jobs, the most
 recent — except that a job waiting for the user is never the one left off. A job past the ten
-is still counted in the pill's label and is not "seen" until it is listed.
+is still counted in the notch's "+N" and is not "seen" until it is listed.
 
 **One console line per pill event** (`[main] <timestamp> pill …`): a click on the pill, a
 row's button, the pointer entering or leaving, and every time the list opens or closes with
@@ -1965,12 +1977,16 @@ words only.
 
 **The list always starts collapsed** (fixed 2026-10-13, after a live run in which a list opened
 once stayed open for every later instruction). Whether it is open is one in-memory flag in the
-pill's state — never a setting, never persisted. It becomes true only on a click of the pill,
-and goes back to false on: a second click; **Review…** or **Resume** that took effect (a
-dialog or the screen is about to need the user); an accepted
-press of the instruction or dictation hotkey (the same hook that detaches the attached job,
-`main/jobs/startingSomethingElse.ts`); ten seconds with the pointer off the pill's window; and
-the pill emptying. **Dismiss, Cancel and Dismiss all do not close it** (M27): it stays open
+pill's state — never a setting, never persisted. **Since M39d the pointer resting on the notch
+opens it** (the page's `mouseenter`), as does a click; a click only ever opens, because a click
+that toggled would close the list the hover had just opened. It goes back to false on:
+**Review…** or **Resume** that took effect (a dialog or the screen is about to need the user);
+**Open** (the island shows the result); an accepted press of the instruction or dictation hotkey
+(the same hook that detaches the attached job, `main/jobs/startingSomethingElse.ts`); **a second
+(`HOVER_CLOSE_MS`) with the pointer off the window**, cancelled if it comes back first (ten
+seconds until M39d, when a click was what opened it); **the island showing** (M39d:
+`WindowsShell.attachShown`, called by every show of a hidden island, so the list does not hang
+below the island); and the pill emptying. Until M39d a second click closed it too. **Dismiss, Cancel and Dismiss all do not close it** (M27): it stays open
 while anything is still listed and closes when the last row goes — the pill emptying. Until M27
 every row button closed it, so clearing several done jobs meant reopening the pill for each
 (M26's first live finding). A Cancel on a job mid-step leaves its row, still running, until the
@@ -1989,8 +2005,8 @@ ms, reading both bits** — down now, and pressed since the last poll — and on
 bounds; a press inside (a row, the list's own buttons, the pill itself) is the page's business.
 Any outside press counts: the desktop, another app, the instruction bar.
 
-- **Watched only while the list is open**, whatever opened or closed it (a click, the hotkey,
-  Review…/Resume, ten idle seconds, the pill emptying): `WATCH` when it opens, `STOP` — the
+- **Watched only while the list is open**, whatever opened or closed it (a hover or click, the
+  hotkey, Review…/Resume/Open, a second off it, the island showing, the pill emptying): `WATCH` when it opens, `STOP` — the
   polling thread joined — when it closes. A press line arriving after that is ignored.
 - **Prepared when the pill first appears**, not at the click that opens the list: the host takes
   about 1.5 s to start. If the list is opened before it is ready, watching starts when it is.
@@ -2004,8 +2020,8 @@ Any outside press counts: the desktop, another app, the instruction bar.
   watching or idle.
 - **Mouse buttons only**: a key (a hotkey, F24), a window hiding itself, a message box opening
   and the pill hiding and re-showing are not presses — measured, not assumed.
-- **If the helper cannot start, or dies, the list works as before M27**: it closes ten seconds
-  after the pointer leaves, on a second click, Review…/Resume or the hotkey. That is said once
+- **If the helper cannot start, or dies, the list works as before M27**: it closes a second after
+  the pointer leaves (ten seconds until M39d), on Review…/Resume/Open or the hotkey. That is said once
   in the console (`outside presses cannot be watched (…)`), never swallowed, and not retried at
   the next click.
 
@@ -2023,19 +2039,34 @@ as inside; a pill on a secondary display, or mixed display scaling, is not measu
 lives on the primary display).
 
 The open panel is **sized to its content**: the page measures the list and main resizes the
-window to fit, up to 440 px, keeping the bottom-right corner fixed. A job's message is drawn
-whole and wrapped; only text over 420 characters is shortened, between words, with an
-ellipsis. Measured in a real window by `scripts/ask-recon/pill-collapse.ts`.
+window to fit, up to 440 px, keeping its top centre fixed (M39d; the bottom-right corner until
+then). The window is 360 px wide: the compact notch on top, a 6 px gap, the list under it. **The
+list never grows to fill the window** (`flex: 0 1 auto`): one that did measured the window, not
+its rows, so the window could never shrink from main's first estimate (72 px a row) to fit them,
+and two rows had 48 px under the last of them, 9 of it the list's padding (found by `scripts/pill-dismiss-all-recon.cjs`, M39d;
+now 193 px for two rows, 9 px under the last). A job's message is drawn whole and wrapped; only
+text over 420 characters is shortened, between words, with an ellipsis. Measured in a real
+window by `scripts/ask-recon/pill-collapse.ts` (before M39d; re-pointed, not re-run, since it
+moves the real mouse).
 
-Clicking it opens a list. Each row has only its own buttons — **Review…** (opens the native
-confirm dialog; approves nothing), **Resume** (a job that needs the screen), **Cancel**,
-**Dismiss** — and the list has a mute toggle for the chime. The button labels are fixed in the
+Each row shows the job's icon, its instruction and one line under it, and only its own buttons
+(M39d): **Review…** (opens the confirm dialog; approves nothing) or **Resume** (a job that needs
+the screen) on a waiting job, a spinner on a running one, **Open** on an ended one, and a **×**:
+on a waiting or running job it cancels (a waiting single send then reads "Cancelled. Nothing was
+sent.", a create "Cancelled. Nothing was created.", chosen in core by the tool's own confirm
+label; a chain keeps "You didn't approve that, so I stopped there.", since its earlier steps may
+have done something), on an ended job it dismisses. The × slides in when the pointer is on the
+row's buttons. **Open** shows the job's own result in the island, with the look its ending calls
+for (an answer for done, red for failed or interrupted, grey for expired or cancelled;
+`openedResult`), then marks it seen and dismisses its row. The chime's mute is a bell in the
+list's header. Linear's and GitHub's marks are their white versions, made for the black notch; on
+the light list they are inverted to dark (`look-recon` caught them vanishing). The button labels are fixed in the
 page's code; a row's title is the user's instruction and its detail may be a tool's result,
 and both are drawn as text. Everything the page sends is checked again in main
 (`pill/PillController.ts`): an unknown action, an unknown job, or an action that row is not
 currently offering is dropped.
 
-**Dismiss all** (M27), in the list's header row beside the chime toggle, dismisses every row **listed** that is
+**Clear all** (M27's "Dismiss all", renamed and moved to the header's top-left in M39d) dismisses every row **listed** that is
 **done, failed, expired or cancelled** (a cancelled row is listed only when a step had run) (`dismissAllTargets` in `core/jobs/pill.ts`) — never a running,
 queued or waiting job (it cancels nothing), never an **interrupted** one (it may say "may or
 may not have gone through", which is why it stays until dismissed on its own), and never a job
@@ -2043,8 +2074,8 @@ past the list's cap of ten (not on screen; it is listed next). It is offered onl
 list is open with at least one such row; the page sends no arguments (`pill:dismiss-all`), and
 main works the rows out from what it is showing at the press, so a press after the list closed,
 or with nothing ended listed, is dropped. The **header row is sticky and opaque**: past the
-panel's 440 px ceiling the list scrolls, which is when Dismiss all is most wanted, and the header
-— heading, Dismiss all, chime toggle — stays pinned to the top of what is visible, with rows
+panel's 440 px ceiling the list scrolls, which is when Clear all is most wanted, and the header
+— Clear all, the bell — stays pinned to the top of what is visible, with rows
 scrolling under it. Measured by `scripts/pill-dismiss-all-recon.cjs` (six rows, at the top and
 scrolled to the bottom): unpinned, the header was out of reach after 21 px of scroll; at
 `--surface`'s 0.96 alpha the rows showed through it. The chime toggle had been scrolling away
@@ -2057,8 +2088,8 @@ marker was set, so it may have done something the user never saw the end of). A 
 watched finish in the bar is not listed, nor one cut off before any step ran (planning, or at
 its confirm: recorded as interrupted, not shown), and neither is a status question.
 
-Where it goes is a pure function of the work area in DIP (`core/jobs/pill.ts`, `pillBounds`),
-with no scale factor in it.
+Where it goes is a pure function of the work area in DIP (`core/jobs/pill.ts`,
+`jobsNotchBounds`; `pillBounds` until M39d), with no scale factor in it.
 
 ### The chime
 
@@ -9039,6 +9070,107 @@ Post-v0:
     - **Not covered here, for M39h's checklist:** a real Ctrl+M into a real app (the bars on a
       real voice, the 4 s fold, the chip putting the words on the clipboard), and a refusal from
       an app running as administrator.
+  - [x] **M39d — background jobs in the compact notch** (2026-12-08). Tests: **4847 passed, 143
+    skipped, 207 files**; typecheck clean. Nothing ticked by a person: M39h's checklist. §5c, "The
+    jobs notch", says what it does now; this is how it got there.
+    - **Core** (`core/jobs/pill.ts`, `pillView.ts`, rewritten):
+      - `jobsNotchBounds` replaces `pillBounds`: the top centre, the island's own centring.
+      - `jobsNotchSize`: exactly the shape, full (308 by 34) or folded (124 by 34), or 360 wide
+        with the list.
+      - The compact view (`PillCompact`: service, word, tone, spinner, "+N", full) replaces M27's
+        label options; `serviceOfTool` and fixed verbs per tool.
+      - `LABEL_MS` (4 s full label, then the dot), a `notice` state (`NOTICE_MS`), hover opening
+        the list, `HOVER_CLOSE_MS` 1 s in place of M25's 10 s idle close.
+      - `actionsOf`: waiting `[review, cancel]`, running `[cancel]`, ended `[open, dismiss]`.
+        `dismissAllTargets` and `isShown` are unchanged (Clear history still calls `isShown`,
+        M38 F1).
+      - `openedResult`: what Open shows, and in which look.
+      - `jobsNotchFitsUnderIsland`: the island's smallest shape contains the compact notch.
+    - **Cancel wording** (`messages.ts`, `planner.ts`): `cancelledWording` gives "Cancelled.
+      Nothing was sent." for a gated single step whose confirm label starts "Send", "Cancelled.
+      Nothing was created." for "Create…", and keeps `CANCELLED_BY_YOU` for a chain and for
+      anything else. It is used at both of the planner's stops (entering a step, and at the
+      confirm), so a × on a lone waiting send writes the new sentence to the job and its log row.
+    - **Main:** `PillController` gains Open (`openResult` shows it in the island, then
+      `markSeen` and `acknowledge`) and the notice for a row's × (only for a job cancelled from
+      its row, only once it has left the list). `WindowsShell.attachShown` calls main each time
+      the island goes from hidden to shown; main folds an open list. The `pill:label-widths`
+      channel and `onLabelWidths` are gone.
+    - **Renderer:** `render.ts` and `pill.html` redrawn: the SVG notch with the logo, word,
+      spinner, "+N" or dot; the list with Clear all at the header's top-left and the bell at its
+      right; rows with Review…/Resume/Open and a × that slides in.
+    - **Wording that named the pill:** `statusAnswer` ("Open it from the notch at the top of the
+      screen."), `answerLead`'s comment, `CLEAR_HISTORY_CONFIRM` ("…still listed in the notch"; the
+      plan's "still waiting" was not true of the finished jobs it keeps), and the watcher's log
+      lines ("outside the jobs notch").
+    - **Found on the way, by recon, and fixed:**
+      - **The open list could never shrink to its rows.** It grew to fill the window, so the page
+        measured the window: two rows had 48 px under the last (9 of it padding) at main's first
+        estimate.
+        Now the list keeps its content height (`flex: 0 1 auto`): 193 px, 9 px under the last
+        row. `pill-dismiss-all-recon` checks it, and failed on the build before the fix.
+      - **Linear's and GitHub's marks vanished on the light list**: they are white, chosen for
+        the black notch. They are inverted to dark there only. `look-recon` checks each is loaded
+        and inverted in light, left white in dark, and failed on the build before the fix.
+      - **A click on the notch toggled the list**, so the click after a hover closed what the
+        hover had opened. A click now only opens. `render.test` re-justified: an open notch's
+        click sends nothing, which the old toggle fails (shown by restoring it).
+      - The ask-recon scripts had stale calls since M36 (`detachAttached()` with no trigger, a
+        hotkey shell missing `refocusCapture` and `beginScreenCapture`, which `pill-collapse`
+        would have thrown on). Fixed while re-pointing them; they type-check now.
+    - **My calls, for Sejal to overrule:**
+      - "A finished job peeks for 4 s, then folds away": the label folds to the dot after 4 s,
+        but the notch stays until the job is seen (M26: done stays until seen). Folding the notch
+        away would undo M26.
+      - A notch click only opens (above).
+      - A row's × on a waiting job shows its run's sentence in the notch for 4 s, since the row
+        has gone and nothing else would say what happened.
+      - Declining the confirm of a foreground job (the dialog's own Cancel) keeps today's wording;
+        it moves with the dialog in M39e.
+    - **Tests re-justified, not just re-run** (a rule changed): `pill.test` (placement, size,
+      the reducer), `pill.collapse` (hover opens, the 1 s close, the top-centre anchor),
+      `pill.outsideClick`, `pill.dismiss`, `pill.lifecycle`, `pill.cancelled` (a cancel before
+      any step now shows its notice, then hides), `jobs.simulation` (`["open","dismiss"]`),
+      `render.test`. `pill.label.test.ts` is deleted with the label it tested.
+    - **New tests:** `pill.compact.test.ts` 25 (every top-job combination, cancelled never
+      counted, verbs and services, `LABEL_MS`, the notice, containment, `openedResult`, Open, the
+      × notice, hover, Clear all, and Clear all's state check on its own); `cancelWording.test.ts`
+      2; `jobs.run` +2 (a × on a lone waiting send and create, through the real planner and
+      controller); `WindowsShell.capture` +1 (`attachShown`).
+    - **Mutations** (Edit, then reverted with Edit; `git diff` and grep checked after each):
+      | Rule broken | Caught by |
+      |---|---|
+      | a chain gets "Nothing was sent." | `cancelWording`, `jobs.run` (2) |
+      | the confirm stop ignores the wording | `jobs.run` (2) |
+      | the full label never folds | `pill.compact` (3), `pill.test` |
+      | hover never opens the list | `pill.collapse` (2), `pill.compact` (2) |
+      | Open does not acknowledge the job | `pill.compact` (Open) |
+      | the notice for every cancel, not only a row's | `pill.compact` (cancelled some other way) |
+      | the compact notch taller than the island | `pill.compact` (containment) |
+      | Clear all's states include needs-you | **survived**: the row's dismiss check also holds it. New test (a waiting row WITH a dismiss) catches it; both checks broken together: `pill.dismiss` (2) |
+      | the fold on every show, not only a hidden island's | **survived**: the test used only paths that check visibility first. Strengthened with `showInput` on a shown bar; caught |
+      | waiting and stopped urgency swapped | 31 tests across five files |
+      | the notch 8 px off the top edge | `pill.test` (6), `pill.collapse` (2) |
+      | a failed job opens as an answer | `pill.compact` (2) |
+      | a notch click toggles | `render.test` |
+    - **Recons:**
+      - `jobs-notch-label-recon.cjs` (new, replaces `pill-label-recon.cjs`, whose label is gone):
+        every word with a logo, the pointer or the app ring, and "+0", "+3", "+12", full and
+        folded, in a real window: **144 of 144** drawn whole. Its detector was shown to fail on an
+        over-long word (147 of 156).
+      - `look-recon.cjs`: the pill section re-pointed to the jobs notch (running, waiting,
+        folded, the open list): **61 of 61** in light and dark.
+      - `pill-dismiss-all-recon.cjs`: Clear all visible and clickable at the top and scrolled to
+        the bottom of eight rows, and the two-row fit: **PASS**. DOM clicks only.
+      - Re-pointed and **not run**, because they move the real mouse: `pill-render-recon.cjs`
+        (now also a real click on a waiting row's ×), `ask-recon/pill-collapse` (hover opens, the
+        1 s close, the top-centre anchor), `ask-recon/pill-outside-click`,
+        `ask-recon/confirm-waiting-line`, `ask-recon/focus-after-dialog`. `pill-click-recon.cjs`
+        is unchanged, for M39e, with Sejal's say.
+      - The pictures were looked at by Claude, not yet by Sejal.
+    - **Not covered here, for M39h's checklist:** the real pointer resting on the notch and
+      leaving it; a real × on a real waiting send; Open showing a result in the real island; the
+      list folding when the island shows; the chime with the bell; the notch at 125 % and 200 %.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

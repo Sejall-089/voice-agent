@@ -11,6 +11,34 @@ export const EXPIRED =
 
 export const CANCELLED_BEFORE_START = "Cancelled before it started. Nothing was run.";
 export const CANCELLED_BY_YOU = "You cancelled that, so I stopped there.";
+// M39d. A lone send or create cancelled while it waited for the user's OK: its handler never
+// started, so nothing went out. Said only where that is true (`cancelledWording`).
+export const CANCELLED_NOTHING_SENT = "Cancelled. Nothing was sent.";
+export const CANCELLED_NOTHING_CREATED = "Cancelled. Nothing was created.";
+
+// M39d. What a job cancelled at the gate says, chosen by code from the tool's own fixed fields,
+// never by a model (CLAUDE.md, M21: say which phase).
+//
+//   chained      a step of a chain: earlier steps may have done things, so the general
+//                "You cancelled that, so I stopped there." stands.
+//   confirmLabel the tool's approve button, a fixed string in its code. "Send…" is a send and
+//                "Create…" a create. A gated tool with no label gets the shell's default
+//                button, "Send", so it is a send too: the dialog it would have shown said so.
+//   anything else (a move, a memory change, a tool with no confirm) keeps the general wording.
+//
+// Only reached where no handler of this run had started (planner.ts `gateStopped`), which is
+// what makes "Nothing was sent" true.
+export function cancelledWording(input: {
+  chained: boolean;
+  confirmLabel: string | undefined;
+  confirmGated: boolean;
+}): string {
+  if (input.chained) return CANCELLED_BY_YOU;
+  const label = input.confirmLabel ?? (input.confirmGated ? "Send" : "");
+  if (/^Send\b/.test(label)) return CANCELLED_NOTHING_SENT;
+  if (/^Create\b/.test(label)) return CANCELLED_NOTHING_CREATED;
+  return CANCELLED_BY_YOU;
+}
 
 export const QUEUED_NOTICE =
   "Three jobs are already running, so this one is queued. It starts when one of them finishes.";

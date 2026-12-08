@@ -740,9 +740,19 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // the bar was hidden; it is the same size the window already has, so nothing is resized while
   // hidden (the island recon's flash).
   private showWindow(inactive: boolean): void {
-    if (!this.window.isVisible()) this.placeBeforeShow?.();
+    const wasHidden = !this.window.isVisible();
+    if (wasHidden) this.placeBeforeShow?.();
     if (inactive) this.window.showInactive();
     else this.window.show();
+    // M39d. The island now covers the jobs notch: an open job list, which hangs below it, folds
+    // (M39a change 4). Every show goes through here, so this cannot be missed by a new path.
+    if (wasHidden) this.onShown?.();
+  }
+
+  // M39d. Called each time the island goes from hidden to shown (main closes the job list).
+  private onShown: (() => void) | null = null;
+  attachShown(handler: () => void): void {
+    this.onShown = handler;
   }
 
   // M25. Same shape as attachPointer: run on an Escape press — and only then, not when a

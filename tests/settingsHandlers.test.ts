@@ -711,7 +711,7 @@ describe("settings:clear-history", () => {
       "Remembered facts",
       "settings",
       "keys",
-      "status pill",
+      "still listed in the notch",
       "can't be undone",
     ]) {
       expect(CLEAR_HISTORY_CONFIRM.detail).toContain(thing);

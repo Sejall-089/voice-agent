@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { CANCELLED_BY_YOU, EXPIRED, EXPIRY_MS, QUEUED_NOTICE } from "../src/core/jobs/messages.ts";
+import {
+  CANCELLED_BY_YOU,
+  CANCELLED_NOTHING_CREATED,
+  CANCELLED_NOTHING_SENT,
+  EXPIRED,
+  EXPIRY_MS,
+  QUEUED_NOTICE,
+} from "../src/core/jobs/messages.ts";
+import type { PillView } from "../src/core/jobs/pill.ts";
+import { InMemorySettings } from "../src/core/settings.ts";
+import { PillController } from "../src/main/pill/PillController.ts";
 import { jobStatusTool } from "../src/core/tools/jobStatus.ts";
 import type { Risk, Tool, ToolDeps, ToolInput } from "../src/core/types.ts";
 import { RUN_FAILED } from "../src/main/runInstruction.ts";
@@ -568,7 +578,7 @@ describe("jobStatus through the planner", () => {
 // "waiting" here is a job that genuinely paused at the gate, not a hand-made summary.
 describe("a waiting job leads a typed answer about approvals", () => {
   const MODEL_TEXT = "Nothing explicitly asks for your OK in the copied notes.";
-  const ONE_WAITING = "1 job is waiting for you. Open the status pill to answer.";
+  const ONE_WAITING = "1 job is waiting for you. Open it from the notch at the top of the screen.";
 
   async function world(options: { pause: boolean }) {
     const spies: Spies = { handled: [] };
@@ -620,5 +630,74 @@ describe("a waiting job leads a typed answer about approvals", () => {
     await w.run("what's the capital of France");
     expect(w.shell.results.at(-1)).toBe("Paris.");
     expect(w.shell.spoken.at(-1)).toBe("Paris.");
+  });
+});
+
+// M39d. A LONE send cancelled while it waits for the user's OK — the jobs notch's × on its row —
+// says nothing went out, in the planner's own fixed words, and the notch shows that sentence for
+// a moment. The run is real (planner, gate, manager); the planning call is held so the job can be
+// detached before it reaches its confirm, which is how a background send comes to wait.
+describe("M39d: the × on a lone waiting send", () => {
+  async function loneWaiting(toolName: "sendThing" | "createThing") {
+    const spies: Spies = { handled: [] };
+    const base = tools(spies, { world: { value: "#team" } });
+    const send = base.find((candidate) => candidate.name === "sendThing") as Tool;
+    const all = [...base, { ...send, name: "createThing", confirmLabel: "Create thing" }];
+    const hold = deferred();
+    const w = jobWorld({
+      script: { "do the thing": tool(toolName, { text: "hello" }) },
+      tools: all,
+      shell: { holdConfirm: true },
+      llmFor: (scripted) =>
+        new Proxy(scripted, {
+          get(target, key) {
+            if (key === "chooseTool") {
+              return async (...args: Parameters<typeof target.chooseTool>) => {
+                await hold.promise;
+                return target.chooseTool(...args);
+              };
+            }
+            const value = Reflect.get(target, key) as unknown;
+            return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+          },
+        }),
+    });
+    const views: PillView[] = [];
+    const pill = new PillController({
+      manager: w.manager,
+      settings: new InMemorySettings(),
+      surface: { render: (view) => void views.push(view) },
+      playChime: () => undefined,
+      isBusy: () => false,
+      now: () => w.clock.now,
+    });
+    const done = w.run("do the thing");
+    await settle();
+    w.manager.detachAttached("hotkey");
+    hold.resolve();
+    await settle();
+    return { w, spies, done, pill, views };
+  }
+
+  it("a send: the row's × cancels it, the log row and the job say 'Cancelled. Nothing was sent.', and the notch shows it", async () => {
+    const { w, spies, done, pill, views } = await loneWaiting("sendThing");
+    // The precondition: a lone send, waiting for its OK, in the background.
+    expect(w.manager.get("job1")).toMatchObject({ state: "needs-you", waitingFor: "confirm", total: 1 });
+    expect(views.at(-1)?.items[0]?.actions).toEqual(["review", "cancel"]);
+
+    pill.onAction("job1", "cancel");
+    await done;
+    expect(spies.handled).toEqual([]);
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.log.entries.at(-1)).toMatchObject({ tool: "sendThing", status: "cancelled", result: CANCELLED_NOTHING_SENT });
+    expect(w.manager.get("job1")).toMatchObject({ state: "cancelled", result: CANCELLED_NOTHING_SENT });
+    expect(views.at(-1)).toMatchObject({ mode: "notice", compact: { word: CANCELLED_NOTHING_SENT } });
+  });
+
+  it("a create says 'Cancelled. Nothing was created.'", async () => {
+    const { w, done, pill } = await loneWaiting("createThing");
+    pill.onAction("job1", "cancel");
+    await done;
+    expect(w.log.entries.at(-1)).toMatchObject({ tool: "createThing", status: "cancelled", result: CANCELLED_NOTHING_CREATED });
   });
 });

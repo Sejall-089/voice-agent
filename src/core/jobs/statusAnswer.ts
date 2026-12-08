@@ -76,7 +76,7 @@ export function statusAnswer(jobs: readonly JobSummary[]): StatusAnswer {
 
   let spoken = `${joined(parts)}.`;
   spoken = spoken.charAt(0).toUpperCase() + spoken.slice(1);
-  if (waiting > 0) spoken += " Open the status pill to answer.";
+  if (waiting > 0) spoken += " Open it from the notch at the top of the screen.";
   else if (working === 0) spoken = `All done: ${spoken.charAt(0).toLowerCase()}${spoken.slice(1)}`;
 
   const lines = jobs.map((job) => {

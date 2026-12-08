@@ -17,7 +17,7 @@ import { highestTier, needsConfirm, needsNarration, resolveRisk } from "./risk.t
 import { MULTIPLE_TOOL_CALLS, parallelWrapperCalls, withPlanRetry } from "./llm/toolChoice.ts";
 import { OPEN_GATE } from "./jobs/gate.ts";
 import type { GateAnswer, JobGate } from "./jobs/gate.ts";
-import { CANCELLED_BEFORE_START, CANCELLED_BY_YOU, EXPIRED } from "./jobs/messages.ts";
+import { CANCELLED_BEFORE_START, CANCELLED_BY_YOU, EXPIRED, cancelledWording } from "./jobs/messages.ts";
 import { jobsLead } from "./jobs/answerLead.ts";
 import { toSpokenConfirm, toSpokenNarration, toSpokenResult, toSpokenWithLead } from "./speech.ts";
 import { emailOpenHint } from "./contextHints.ts";
@@ -611,7 +611,10 @@ export class Planner {
       foregroundOnly: tool.background === "foreground-only",
     });
     if (entered !== "go") {
-      return await this.gateStopped(instruction, tool.name, proposed, entered, step.report);
+      // M39d. Before the tier is known (nothing is prepared yet), so only the tool's own label
+      // can say it is a send or a create: a lone one says nothing went out.
+      const wording = cancelledWording({ chained: step.chained, confirmLabel: tool.confirmLabel, confirmGated: false });
+      return await this.gateStopped(instruction, tool.name, proposed, entered, step.report, wording);
     }
     try {
       return await this.runEnteredStep(instruction, tool, proposed, context, step);
@@ -749,7 +752,10 @@ export class Planner {
     if (needsConfirm(tier)) {
       const permitted = await this.gate.beforeConfirm();
       if (permitted.answer !== "go") {
-        return await this.gateStopped(instruction, tool.name, args, permitted.answer, step.report);
+        // M39d. Cancelled while it waited for the user's OK (the jobs notch's ×): no handler has
+        // started, so a lone send says "Nothing was sent." (core/jobs/messages.ts).
+        const wording = cancelledWording({ chained: step.chained, confirmLabel: tool.confirmLabel, confirmGated: true });
+        return await this.gateStopped(instruction, tool.name, args, permitted.answer, step.report, wording);
       }
       if (permitted.waited) {
         tier = highestTier([tier, await resolveRisk(tool.risk, args, classifying)]);

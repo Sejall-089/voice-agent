@@ -1,12 +1,12 @@
-// The status pill in a REAL window, driven by the app's REAL pill controller, pill window,
+// The jobs notch (M39d; until then the status pill) in a REAL window, driven by the app's REAL pill controller, pill window,
 // job manager and instruction-hotkey handler: does the list always start collapsed, does it
 // close when it should, and is a long failure message drawn whole?
 //
 //   npm run build
 //   node scripts/ask-recon/run.mjs pill-collapse [png dir]
 //
-// !! IT MOVES THE REAL MOUSE POINTER AND CLICKS, on a small window it shows at the bottom
-// !! right of the screen, for about 60 seconds. Do not touch the mouse while it runs. It sends
+// !! IT MOVES THE REAL MOUSE POINTER AND CLICKS, on a small window it shows at the top
+// !! centre of the screen, for about 50 seconds. Do not touch the mouse while it runs. It sends
 // !! no keystrokes, makes no API calls, and approves nothing: no tool exists in it to run.
 //
 // WHY THIS EXISTS. Found live: after one click on the pill the job list stayed open for that
@@ -14,11 +14,12 @@
 // the controller and the hotkey wiring — against a FAKE window. What a fake cannot say:
 //   - that a real click on the real page reaches main as "expand", and a hotkey press then
 //     puts a collapsed pill on screen;
-//   - that `mouseleave` arrives from a window that cannot take focus, and the list closes
-//     about ten seconds later, and that coming back cancels it;
+//   - that resting the pointer on the notch opens the list with no click (M39d), that
+//     `mouseleave` arrives from a window that cannot take focus, and the list closes about a
+//     second later (HOVER_CLOSE_MS), and that coming back cancels it;
 //   - that a long failure message is drawn WHOLE — wrapped, not clipped mid-word, with no
-//     scrollbar for one job — and that the window grows to fit it without its bottom-right
-//     corner moving.
+//     scrollbar for one job — and that the window grows to fit it without its top centre
+//     moving (it hangs from the top edge, M39d).
 //
 // "The hotkey" here is the app's own `createOnInstructionHotkey` handler, called directly,
 // with main.ts's own `startingSomethingElse` as its detach hook — the real wiring, minus the
@@ -30,7 +31,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
-import { PILL_COLLAPSED, PILL_MARGIN } from "../../src/core/jobs/pill.ts";
+import { HOVER_CLOSE_MS, JOBS_NOTCH_START } from "../../src/core/jobs/pill.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
 import { createOnInstructionHotkey } from "../../src/main/instructionHotkey.ts";
 import { createStartingSomethingElse } from "../../src/main/jobs/startingSomethingElse.ts";
@@ -81,7 +82,8 @@ const LONG_FAILURE =
 
 void app.whenReady().then(async () => {
   const { workArea } = screen.getPrimaryDisplay();
-  const anchor = { right: workArea.x + workArea.width - PILL_MARGIN, bottom: workArea.y + workArea.height - PILL_MARGIN };
+  // M39d: the window hangs from the work area's top edge, centred, whatever its size.
+  const anchor = { centreX: workArea.x + workArea.width / 2, top: workArea.y };
   // The clock the job manager and the pill run on: the real one, plus a skew this script can
   // add to — the only way to watch "one hour after it was seen" without waiting an hour.
   let skew = 0;
@@ -93,7 +95,7 @@ void app.whenReady().then(async () => {
     create: (options) =>
       new BrowserWindow({
         ...options,
-        ...PILL_COLLAPSED,
+        ...JOBS_NOTCH_START,
         webPreferences: { preload: join(buildDir, "preload/pill.js"), contextIsolation: true, nodeIntegration: false },
       }),
     load: (win) => win.loadFile(join(buildDir, "renderer/pill.html")),
@@ -136,6 +138,9 @@ void app.whenReady().then(async () => {
       showInput: () => { shown.push("bar opened"); return new Promise<string>(() => undefined); },
       clearPointer: () => undefined,
       snapshotPointTarget: () => Promise.resolve(),
+      // M36: nothing is being captured here, and no screenshot is taken.
+      refocusCapture: () => false,
+      beginScreenCapture: () => undefined,
     },
     dictation: null,
     voice: null,
@@ -156,7 +161,7 @@ void app.whenReady().then(async () => {
     const listOpen = await dom<boolean>("document.querySelector('.list') !== null");
     return (
       `expanded=${String(controller.view().expanded)} drawnList=${String(listOpen)} ` +
-      `size=${b.width}x${b.height} cornerOffBy=(${b.x + b.width - anchor.right},${b.y + b.height - anchor.bottom}) ` +
+      `size=${b.width}x${b.height} topCentreOffBy=(${Math.round(b.x + b.width / 2 - anchor.centreX)},${b.y - anchor.top}) ` +
       `focused=${String(win().isFocused())}`
     );
   };
@@ -172,15 +177,16 @@ void app.whenReady().then(async () => {
     return { x: b.x + r.x, y: b.y + r.y };
   };
   const clickPill = async (): Promise<void> => {
-    const at = await centreOf(".summary");
+    const at = await centreOf(".notch");
     mouse(at.x, at.y, true);
     await sleep(700);
   };
   const away = (): void => mouse(workArea.x + 200, workArea.y + 200, false);
 
-  // --- One background job that failed with a long message. ---
+  // --- One background job that failed with a long message. The pointer starts well away. ---
+  away();
   const failed = manager.submit("create an issue on github for body format and send these notes to fun channel");
-  manager.detachAttached();
+  manager.detachAttached("hotkey");
   manager.finish(failed, "failed", LONG_FAILURE);
   await sleep(1_500);
   log(`1. a job failed, nobody clicked:        ${await state()}`);
@@ -222,36 +228,43 @@ void app.whenReady().then(async () => {
   const waiting = manager.submit("send these notes to fun channel");
   const gate = manager.gateFor(waiting);
   await gate.admit({ tools: ["sendMessage"], statusOnly: false });
-  manager.detachAttached();
+  manager.detachAttached("hotkey");
   await gate.enterStep({ tool: "sendMessage", index: 1, total: 1, foregroundOnly: false });
   void gate.beforeConfirm();
   await sleep(900);
-  log(`4. a job started waiting (needs-you):    ${await state()}  label=${JSON.stringify(controller.view().label)}`);
+  log(`4. a job started waiting (needs-you):    ${await state()}  compact=${JSON.stringify(controller.view().compact)}`);
 
-  // --- The idle timer: off the list for ten seconds; coming back cancels it. ---
+  // --- M39d: resting on the notch opens it with NO click; off it for HOVER_CLOSE_MS closes it;
+  // coming back first cancels that. The controller ticks once a second, so a close lands up to
+  // a second after HOVER_CLOSE_MS. ---
   received.length = 0;
-  await clickPill();
-  log(`5. opened again by a click:              ${await state()}`);
   away();
-  await sleep(5_000);
-  log(`   5 s after the pointer left:           ${await state()}`);
-  const back = await centreOf(".heading");
+  await sleep(1_500);
+  const notchAt = await centreOf(".notch");
+  mouse(notchAt.x, notchAt.y, false);
+  await sleep(900);
+  log(`5. the pointer RESTED on the notch, no click (expect open): ${await state()}`);
+  const back = await centreOf(".header");
   mouse(back.x, back.y, false);
-  await sleep(8_000);
-  log(`   pointer came back, 8 s more (13 s):   ${await state()}`);
   away();
-  await sleep(12_500);
-  log(`   pointer left again, 12.5 s later:     ${await state()}`);
+  await sleep(HOVER_CLOSE_MS / 2);
+  log(`   ${HOVER_CLOSE_MS / 2} ms after the pointer left (expect open): ${await state()}`);
+  mouse(back.x, back.y, false);
+  await sleep(HOVER_CLOSE_MS * 2);
+  log(`   pointer came back, ${HOVER_CLOSE_MS * 2} ms more (expect open): ${await state()}`);
+  away();
+  await sleep(HOVER_CLOSE_MS * 2 + 500);
+  log(`   pointer left again, ${HOVER_CLOSE_MS * 2 + 500} ms later (expect closed): ${await state()}`);
   log(`   from the page: ${received.filter((r) => r.startsWith("hover")).join(" ")}`);
   await shot("collapse-5-after-idle");
 
   // --- Dismiss with another row still listed: since M27 the list STAYS OPEN (until M27 every
   // row button closed it). It closes when its last row goes — step 7. ---
   await clickPill();
-  const dismiss = await centreOf(".action-dismiss");
+  const dismiss = await centreOf(".x.action-dismiss");
   mouse(dismiss.x, dismiss.y, true);
   await sleep(700);
-  log(`6. after a real click on "Dismiss" (expect still open): ${await state()}  label=${JSON.stringify(controller.view().label)}`);
+  log(`6. after a real click on a row's × (Dismiss; expect still open): ${await state()}  compact=${JSON.stringify(controller.view().compact)}`);
 
   // --- How long a job stays: cancelled goes at once; failed stays until seen, then an hour. ---
   manager.cancel(waiting);
@@ -259,7 +272,7 @@ void app.whenReady().then(async () => {
   log(`7. the waiting job was cancelled:        pillVisible=${String(pill.window()?.isVisible() ?? false)}  mode=${controller.view().mode}`);
 
   const stays = manager.submit("send these notes to fun channel");
-  manager.detachAttached();
+  manager.detachAttached("hotkey");
   manager.finish(stays, "failed", "Slack said no.");
   await sleep(1_200);
   skew += 3 * 60 * 60 * 1000; // three hours with nobody opening the list
@@ -273,7 +286,7 @@ void app.whenReady().then(async () => {
   await sleep(700);
   skew += 59 * 60 * 1000 + 50_000; // 59 min 50 s after it was seen
   await sleep(1_300);
-  log(`10. 59 min 50 s after it was seen:       pillVisible=${String(win().isVisible())}  mode=${controller.view().mode}  label=${JSON.stringify(controller.view().label)}`);
+  log(`10. 59 min 50 s after it was seen:       pillVisible=${String(win().isVisible())}  mode=${controller.view().mode}  compact=${JSON.stringify(controller.view().compact)}`);
   skew += 20_000; // past the hour
   await sleep(1_500);
   log(`11. one hour after it was seen:          pillVisible=${String(pill.window()?.isVisible() ?? false)}  mode=${controller.view().mode}  recordStillThere=${String(manager.get(stays)?.state === "failed")}`);

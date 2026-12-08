@@ -85,7 +85,7 @@ describe("three concurrent jobs, start to finish", () => {
     // All three are executing at once, each inside its first handler.
     expect(ran).toEqual(["gather", "gather", "gather"]);
     expect(["job1", "job2", "job3"].map((id) => w.manager.get(id)?.state)).toEqual(["running", "running", "running"]);
-    expect(shown()).toMatchObject({ mode: "running", label: "3 running" });
+    expect(shown()).toMatchObject({ mode: "running", compact: { tone: "working", spinner: true, more: 2 } });
     expect(sound.chimes).toBe(0);
 
     // --- The first steps finish. ---
@@ -100,7 +100,7 @@ describe("three concurrent jobs, start to finish", () => {
     expect(sound.chimes).toBe(1);
     // RE-JUSTIFIED AT M27: it pinned "2 need you", which hid job1 — done in the background and,
     // since M26, kept until seen. That was M26's third live finding. The colour is still amber.
-    expect(shown()).toMatchObject({ mode: "needs-you", label: "2 need you · 1 done", pulse: true });
+    expect(shown()).toMatchObject({ mode: "needs-you", compact: { word: "Needs your OK", more: 2 }, pulse: true });
     // Nobody was asked anything, and nothing risky or on-screen ran.
     expect(w.shell.confirmMessages).toEqual([]);
     expect(ran).toEqual(["gather", "gather", "gather"]);
@@ -138,7 +138,7 @@ describe("three concurrent jobs, start to finish", () => {
     expect(w.shell.maxOpenConfirms).toBe(1);
     // The expired job stays in the pill until dismissed.
     expect(shown()).toMatchObject({ mode: "failed" });
-    expect(shown()?.items.find((item) => item.id === "job3")?.actions).toEqual(["dismiss"]);
+    expect(shown()?.items.find((item) => item.id === "job3")?.actions).toEqual(["open", "dismiss"]);
     // No detached job ever put a result in the bar.
     expect(w.shell.results).toEqual([]);
 

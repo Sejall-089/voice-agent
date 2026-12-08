@@ -15,7 +15,7 @@ const job = (state: JobSummary["state"]): JobSummary => ({
   tool: "sendMessage",
 });
 
-const ONE_WAITING = "1 job is waiting for you. Open the status pill to answer.";
+const ONE_WAITING = "1 job is waiting for you. Open it from the notch at the top of the screen.";
 
 describe("jobsLead — fires only when a job waits AND the question is about approvals or jobs", () => {
   it.each([
@@ -31,7 +31,7 @@ describe("jobsLead — fires only when a job waits AND the question is about app
 
   it("names the other jobs too, waiting first, as the template does", () => {
     expect(jobsLead("anything need my approval", [job("running"), job("needs-you")])).toBe(
-      "1 job is waiting for you and 1 is still running. Open the status pill to answer.",
+      "1 job is waiting for you and 1 is still running. Open it from the notch at the top of the screen.",
     );
   });
 

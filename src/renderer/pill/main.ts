@@ -1,7 +1,7 @@
 import "../theme.css";
 import { renderPill, reportMeasurements } from "./render.ts";
 
-// The status pill's page (M23). Plain DOM, no React: it draws whatever main last sent and
+// The jobs notch's page (M23's status pill; the compact notch at the top centre since M39d). Plain DOM, no React: it draws whatever main last sent and
 // forwards clicks. It keeps no state, so there is nothing here that can be stale — whether the
 // list is open is main's to say, on every view.
 const root = document.getElementById("pill");
@@ -19,22 +19,21 @@ window.pill.onView((view) => {
     onExpand: (expanded) => window.pill.expand(expanded),
     onMute: (muted) => window.pill.mute(muted),
   });
-  // Tell main how tall the open list and how wide each label really is, so the window fits
-  // them (render.ts, where it can be tested).
+  // Tell main how tall the open list really is, so the window fits it (render.ts, where it can
+  // be tested).
   remeasure = () =>
     reportMeasurements(root, view, {
       contentHeight: (height) => window.pill.contentHeight(height),
-      labelWidths: (labels, widths) => window.pill.labelWidths(labels, widths),
     });
   remeasure();
 });
 
 // B7b: the font (theme.css) loads after the first paint, and it is wider than the Segoe UI drawn
-// until then. A label measured in the fallback font would be cut short once Nunito arrives, so
+// until then. A list measured in the fallback font could be cut short once Nunito arrives, so
 // every font load measures the current view again.
 document.fonts.addEventListener("loadingdone", () => remeasure?.());
 
-// The window cannot take focus, so it never blurs. Where the pointer is stands in for it:
-// main closes an open list ten seconds after the pointer leaves, and not while it is here.
+// The window cannot take focus, so it never blurs. Where the pointer is stands in for it: main
+// opens the list when the pointer rests here (M39d), and closes it a moment after it leaves.
 document.documentElement.addEventListener("mouseenter", () => window.pill.hover(true));
 document.documentElement.addEventListener("mouseleave", () => window.pill.hover(false));

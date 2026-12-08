@@ -1,13 +1,38 @@
-// The shape the status pill is drawn from (M23). On its own in this file, importing nothing,
-// because BOTH sides of the process boundary need it: main builds one (core/jobs/pill.ts) and
-// the pill's page draws one (src/renderer/pill/), and the page must not pull the job machinery
-// — or anything that knows what SQLite is — into the renderer's build to learn five types.
+// The shape the jobs notch is drawn from (M23's status pill; the jobs notch since M39d). On its
+// own in this file, importing nothing, because BOTH sides of the process boundary need it: main
+// builds one (core/jobs/pill.ts) and the jobs notch's page draws one (src/renderer/pill/), and
+// the page must not pull the job machinery — or anything that knows what SQLite is — into the
+// renderer's build to learn a few types.
 
-export type PillMode = "hidden" | "running" | "needs-you" | "failed" | "done";
+// The colour, from the most urgent job shown. "notice": no job is shown, only a sentence for a
+// moment ("Cancelled. Nothing was sent.").
+export type PillMode = "hidden" | "running" | "needs-you" | "failed" | "done" | "notice";
 
 // What a row's button asks main to do. NONE OF THEM APPROVES ANYTHING: "review" opens the
-// native confirm dialog, where the yes or no is given.
-export type PillAction = "review" | "resume" | "cancel" | "dismiss";
+// confirm dialog, where the yes or no is given. "open" (M39d) shows a finished job's result in
+// the island.
+export type PillAction = "review" | "resume" | "cancel" | "dismiss" | "open";
+
+// Which app a job is about, for its icon (core/jobs/pill.ts `serviceOfTool`). "app": none of the
+// services, or no step yet: the app's own mark.
+export type JobService = "gmail" | "calendar" | "slack" | "notion" | "linear" | "github" | "pointing" | "app";
+
+// The status word's colour (docs/M39-plan.md, the colour rule): working is the plain light text
+// with a spinner, amber needs you, blue an answer, red didn't work, grey a passing sentence.
+export type CompactTone = "working" | "amber" | "blue" | "red" | "grey";
+
+// The compact notch (M39d): one icon and one word for the most urgent job, and "+N" for the rest.
+export interface PillCompact {
+  // Null for a notice, which has no job and so no icon.
+  service: JobService | null;
+  word: string;
+  tone: CompactTone;
+  spinner: boolean;
+  // How many other jobs are shown besides this one.
+  more: number;
+  // The full label, for 4 s after it changed. False: just the icon and a dot.
+  full: boolean;
+}
 
 export interface PillItem {
   id: string;
@@ -17,33 +42,23 @@ export interface PillItem {
   // One line under the title: what it is waiting for, where it has got to, or how it ended.
   detail: string;
   actions: PillAction[];
+  service: JobService;
 }
 
 export interface PillView {
-  // The colour, from the most urgent group present.
   mode: PillMode;
-  // Every group present, most urgent first — "1 running · 2 done" (M27) — or as many as fit,
-  // with "+N more" for the jobs in the rest.
-  label: string;
-  // Every way of writing the label, longest first, for the page to measure (M27). Absent when
-  // hidden. The page measures them all and reports the widths; main picks the one that fits.
-  labelOptions?: string[];
-  // The widths main accepted for exactly these `labelOptions`. Present: there is nothing to
-  // report. Absent: the page should measure.
-  labelWidths?: number[];
-  // How wide the pill itself (the collapsed button) is drawn, in CSS pixels, once a
-  // measurement has been accepted. Absent until then: the stylesheet's width stands.
-  width?: number;
+  // What the compact notch says. Null exactly when the mode is hidden.
+  compact: PillCompact | null;
   pulse: boolean;
   expanded: boolean;
   muted: boolean;
   items: PillItem[];
-  // Is "Dismiss all" offered beside the chime toggle in the open list (M27)? Only while the list is open
-  // with at least one done, failed or expired row in it. Absent: not offered.
+  // Is "Clear all" offered at the top-left of the open list (M27's "Dismiss all")? Only while
+  // the list is open with at least one done, failed, expired or shown cancelled row in it.
   dismissAll?: boolean;
-  // A sentence shown for a moment (a resume that could not happen yet), or null/absent.
+  // A sentence shown for a moment (a resume that could not happen yet, a cancel), or null/absent.
   notice?: string | null;
-  // How tall the open list's content is, in CSS pixels, once the page has measured it and
-  // main has accepted the figure. Main sizes the window from it; absent until then.
+  // How tall the window must be for the open list, in CSS pixels, once the page has measured it
+  // and main has accepted the figure. Main sizes the window from it; absent until then.
   contentHeight?: number;
 }

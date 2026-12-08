@@ -9,6 +9,7 @@ import { InMemoryJobStore, SqliteJobStore } from "../src/core/jobs/JobStore.ts";
 import type { JobStore } from "../src/core/jobs/JobStore.ts";
 import {
   DONE_SEEN_CLEAR_MS,
+  HOVER_CLOSE_MS,
   initialPillState,
   LIST_CAP,
   pillView,
@@ -67,7 +68,7 @@ describe("the reducer: each state's lifecycle", () => {
   it("DONE that nobody has seen stays — at 8 s, a minute, a day, a month", () => {
     const done = job("done", { result: "A summary." });
     for (const later of [8_000, 60_000, HOUR, 24 * HOUR, 30 * 24 * HOUR]) {
-      expect(pillView(at([done], T0 + later)), `done after ${later} ms`).toMatchObject({ mode: "done", label: "1 done" });
+      expect(pillView(at([done], T0 + later)), `done after ${later} ms`).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 0 } });
     }
   });
 
@@ -80,7 +81,7 @@ describe("the reducer: each state's lifecycle", () => {
 
   it("several done jobs are counted: '3 done'", () => {
     const three = [job("done"), job("done"), job("done")];
-    expect(pillView(at(three, T0 + HOUR))).toMatchObject({ mode: "done", label: "3 done" });
+    expect(pillView(at(three, T0 + HOUR))).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 2 } });
     expect(pillView(at(three, T0 + HOUR)).items).toHaveLength(3);
   });
 
@@ -98,7 +99,7 @@ describe("the reducer: each state's lifecycle", () => {
       expect.arrayContaining([done.id, failed.id]),
     );
     const afterMinute = pillView(at([done, failed], T0 + DONE_SEEN_CLEAR_MS));
-    expect(afterMinute).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+    expect(afterMinute).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
     expect(afterMinute.items.map((i) => i.id)).toEqual([failed.id]);
     expect(modeAt([done, failed], T0 + HOUR)).toBe("hidden");
   });
@@ -108,7 +109,7 @@ describe("the reducer: each state's lifecycle", () => {
   // and the contrast shows the rule is about stepsRun, not about "cancelled".
   it("CANCELLED BEFORE ANY STEP RAN is removed immediately — not shown even for an instant", () => {
     expect(modeAt([job("cancelled", { stepsRun: 0 })], T0)).toBe("hidden");
-    expect(pillView(at([job("cancelled", { stepsRun: 0 }), job("running")], T0))).toMatchObject({ mode: "running", label: "1 running" });
+    expect(pillView(at([job("cancelled", { stepsRun: 0 }), job("running")], T0))).toMatchObject({ mode: "running", compact: { tone: "working", more: 0 } });
     // The contrast: cancelled after a step ran IS shown.
     expect(modeAt([job("cancelled", { stepsRun: 1 })], T0)).toBe("failed");
   });
@@ -120,7 +121,7 @@ describe("the reducer: each state's lifecycle", () => {
       for (const later of [0, 60_000, HOUR, 24 * HOUR, 30 * 24 * HOUR]) {
         expect(pillView(at([stopped], T0 + later)), `${state} after ${later} ms`).toMatchObject({
           mode: "failed",
-          label: "1 didn't finish",
+          compact: { tone: "red", more: 0 },
         });
       }
     },
@@ -182,8 +183,9 @@ describe("the list shows the ten most recent", () => {
     expect(view.items).toHaveLength(10);
     expect(view.items.map((item) => item.id)).not.toContain("f0");
     expect(view.items.map((item) => item.id)).toContain("f10");
-    // The pill itself still counts every one: nothing was cleared, only not listed.
-    expect(view.label).toBe("11 didn't finish");
+    // The notch still counts every one: nothing was cleared, only not listed. (RE-JUSTIFIED AT
+    // M39d: was the label "11 didn't finish"; now one named and "+10".)
+    expect(view.compact?.more).toBe(10);
   });
 
   it("a job WAITING for the user is never the one left off, however old it is", () => {
@@ -334,7 +336,7 @@ describe("seen: opening the list starts the one-hour clock", () => {
     w.controller.onExpand(false);
     w.clock.now += HOUR;
     w.controller.tick();
-    expect(w.controller.view()).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+    expect(w.controller.view()).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
   });
 
   it("INTERRUPTED: opening the list does not start any clock — only Dismiss removes it", () => {
@@ -384,7 +386,7 @@ describe("seen: opening the list starts the one-hour clock", () => {
     w.manager.finish(id, "done", "A summary.");
     w.clock.now += 60_000;
     w.controller.tick();
-    expect(w.controller.view()).toMatchObject({ mode: "done", label: "1 done" });
+    expect(w.controller.view()).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 0 } });
     expect(w.manager.get(id)?.seenAt).toBeNull();
 
     w.controller.onExpand(true); // the list is open with it in it: seen
@@ -413,8 +415,8 @@ describe("seen: opening the list starts the one-hour clock", () => {
       w.controller.tick();
     }
     const drawn = w.views[w.views.length - 1];
-    expect(drawn).toMatchObject({ mode: "done", label: "1 done", expanded: false });
-    expect(w.controller.view()).toMatchObject({ mode: "done", label: "1 done", expanded: false });
+    expect(drawn).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 0 }, expanded: false });
+    expect(w.controller.view()).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 0 }, expanded: false });
     expect(w.manager.get(id)?.seenAt).toBeNull();
 
     w.controller.onExpand(true);
@@ -526,7 +528,7 @@ describe("clearing from the pill deletes nothing", () => {
     const second = createDatabase(path);
     const after = world({ store: new SqliteJobStore(second), startAt: T0 + 240 * HOUR });
     expect(after.manager.get(id)).toMatchObject({ state: "failed", seenAt: null });
-    expect(after.controller.view()).toMatchObject({ mode: "failed", label: "1 didn't finish" });
+    expect(after.controller.view()).toMatchObject({ mode: "failed", compact: { tone: "red", more: 0 } });
     second.close();
   });
 
@@ -558,7 +560,7 @@ describe("clearing from the pill deletes nothing", () => {
     const second = createDatabase(path);
     const after = world({ store: new SqliteJobStore(second), startAt: T0 + 240 * HOUR });
     expect(after.manager.get(id)).toMatchObject({ state: "done", seenAt: null, result: "A summary." });
-    expect(after.controller.view()).toMatchObject({ mode: "done", label: "1 done" });
+    expect(after.controller.view()).toMatchObject({ mode: "done", compact: { word: "Answer ready", more: 0 } });
     second.close();
   });
 
@@ -672,7 +674,7 @@ describe("the diagnostic log: one line per pill event, with its reason", () => {
     w.controller.onExpand(true);
     w.controller.onHover(true);
     w.controller.onHover(false);
-    w.clock.now += 10_000;
+    w.clock.now += HOVER_CLOSE_MS;
     w.controller.tick(); // idle
     const waiting = w.background("send these notes");
     const gate = w.manager.gateFor(waiting);
@@ -685,7 +687,7 @@ describe("the diagnostic log: one line per pill event, with its reason", () => {
 
     expect(closes()).toEqual([
       "a click on the pill",
-      "10 s with the pointer off the pill",
+      "the pointer left the jobs notch",
       'the "review" button',
     ]);
     expect(w.lines.some((line) => line.endsWith(`action "review" on ${waiting}`))).toBe(true);

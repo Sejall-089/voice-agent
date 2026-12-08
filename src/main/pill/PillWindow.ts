@@ -1,8 +1,8 @@
-import { pillBounds, pillSize } from "../../core/jobs/pill.ts";
+import { jobsNotchBounds, jobsNotchSize } from "../../core/jobs/pill.ts";
 import { keepOutOfCaptures } from "../contentProtection.ts";
 import type { PillView, Rect } from "../../core/jobs/pill.ts";
 
-// The status pill's window (M23).
+// The jobs notch's window (M23's status pill; at the top centre, as a compact notch, since M39d).
 //
 // NO ELECTRON IMPORT. The window is made by a factory main.ts passes in, so everything this
 // file decides — which options the window is created with, that it is only ever shown
@@ -60,8 +60,9 @@ export interface PillWindowDeps<W extends PillBrowserWindow> {
   create: (options: PillWindowOptions) => W;
   // Load the pill's page into a new window. Resolves when it can receive a view.
   load: (window: W) => Promise<void>;
-  // The work area (DIP) of the display the pill lives on, read each time it is placed — a
-  // taskbar can move and a resolution can change while the app runs.
+  // The work area (DIP) of the display the jobs notch lives on, read each time it is placed — a
+  // taskbar can move and a resolution can change while the app runs. The island uses the same
+  // one, so the two are centred on each other (M39a change 4).
   workArea: () => Rect;
 }
 
@@ -81,7 +82,7 @@ export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
       return;
     }
     const win = this.ensure();
-    win.setBounds(pillBounds(this.deps.workArea(), pillSize(view)));
+    win.setBounds(jobsNotchBounds(this.deps.workArea(), jobsNotchSize(view)));
     // Before the page has loaded there is nobody to receive it; `ensure` sends the latest
     // view once it has. Showing an empty frame in the meantime would be a flash of nothing.
     if (!this.loaded) return;
@@ -94,10 +95,10 @@ export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
     return this.win !== null && !this.win.isDestroyed() ? this.win : null;
   }
 
-  // The display changed under it: put it back in its corner.
+  // The display changed under it: put it back at the top centre.
   reposition(): void {
     if (this.latest === null || this.latest.mode === "hidden") return;
-    this.window()?.setBounds(pillBounds(this.deps.workArea(), pillSize(this.latest)));
+    this.window()?.setBounds(jobsNotchBounds(this.deps.workArea(), jobsNotchSize(this.latest)));
   }
 
   dispose(): void {

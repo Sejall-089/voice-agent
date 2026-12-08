@@ -342,6 +342,19 @@ A new section, "Added after v0 (M39)", and an amended OUT entry for UI:
   job cancelling). Also `jobs.simulation.test.ts` and `render.test.ts`.
 - **Recons:** `pill-*` re-pointed to the top centre; `pill-click-recon` is re-run only with
   Sejal's say (it sends clicks).
+- **Built 2026-12-08 (spec.md §9 M39d), where it differs from the above:**
+  - "A 4 s peek, then it folds away": the label folds to the dot after 4 s, but the notch stays
+    until the job is seen. Folding it away would undo M26 (done stays until seen).
+  - "Click no longer needed": a click still opens, and only opens. A toggle would close the
+    list the hover had just opened.
+  - The cancel wording is chosen in core from the tool's own confirm label ("Send…" or
+    "Create…"), at both of the planner's stops; a chain keeps the general sentence.
+  - `CLEAR_HISTORY_CONFIRM` says "still listed in the notch", not "still waiting": the jobs it
+    keeps include finished ones the list still shows.
+  - **Moved to M39e:** the island saying "Waiting for your OK" while its own job waits (that is
+    the confirm's state), and the wording after a foreground job's dialog is declined.
+  - **Added, found by recon:** the open list no longer grows to fill its window (it could never
+    shrink to its rows), and Linear's and GitHub's white marks are inverted on the light list.
 
 ### M39e — the app's own confirm window, and focus style F
 - `ConfirmPresenter` interface in main: `present({question, text, approveLabel, icon}) →

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { JobManager } from "../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../src/core/jobs/JobStore.ts";
-import { IDLE_COLLAPSE_MS } from "../src/core/jobs/pill.ts";
+import { HOVER_CLOSE_MS } from "../src/core/jobs/pill.ts";
 import type { PillView, Rect } from "../src/core/jobs/pill.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
 import { PillController } from "../src/main/pill/PillController.ts";
@@ -143,7 +143,7 @@ describe("an open list closes on a press outside the pill (M27, fix B)", () => {
     w.fake.press({ x: 100, y: 100 });
     expect(w.open()).toBe(false);
     expect(w.fake.record.watching).toBe(false);
-    expect(w.lines.some((line) => line.endsWith("list CLOSED: a press outside the pill"))).toBe(true);
+    expect(w.lines.some((line) => line.endsWith("list CLOSED: a press outside the jobs notch"))).toBe(true);
   });
 
   it("a press on the instruction bar counts as outside", async () => {
@@ -199,10 +199,10 @@ describe("an open list closes on a press outside the pill (M27, fix B)", () => {
       ["the hotkey", () => w.controller.collapse()],
       ["Review…", () => w.controller.onAction(waiting, "review")],
       [
-        "ten seconds with the pointer off it",
+        "the pointer off it for HOVER_CLOSE_MS",
         () => {
           w.controller.onHover(false);
-          w.clock.now += IDLE_COLLAPSE_MS;
+          w.clock.now += HOVER_CLOSE_MS;
           w.controller.tick();
         },
       ],
@@ -242,7 +242,7 @@ describe("an open list closes on a press outside the pill (M27, fix B)", () => {
     w.fake.record.last?.({ x: 10, y: 10 }); // polled before STOP, delivered after
     expect(w.open()).toBe(false);
     expect(w.views.length).toBe(drawn);
-    expect(w.lines.some((line) => line.includes("a press outside the pill"))).toBe(false);
+    expect(w.lines.some((line) => line.includes("a press outside the jobs notch"))).toBe(false);
   });
 
   it("opened BEFORE the watcher was ready: watching starts as soon as it is, if the list is still open", async () => {
@@ -287,7 +287,7 @@ describe("when the watcher cannot watch, the list works as before — and the lo
     expect(w.open()).toBe(true);
     expect(w.fake.record.watchCalls).toBe(0);
     w.controller.onHover(false);
-    w.clock.now += IDLE_COLLAPSE_MS - 1;
+    w.clock.now += HOVER_CLOSE_MS - 1;
     w.controller.tick();
     expect(w.open()).toBe(true);
     w.clock.now += 1;
@@ -311,7 +311,7 @@ describe("when the watcher cannot watch, the list works as before — and the lo
     w.controller.onExpand(true);
     expect(w.fake.record.watchCalls).toBe(1); // not watched again
     w.controller.onHover(false);
-    w.clock.now += IDLE_COLLAPSE_MS;
+    w.clock.now += HOVER_CLOSE_MS;
     w.controller.tick();
     expect(w.open()).toBe(false);
   });

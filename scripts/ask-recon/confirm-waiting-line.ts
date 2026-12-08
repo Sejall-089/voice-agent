@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
-import { PILL_COLLAPSED } from "../../src/core/jobs/pill.ts";
+import { JOBS_NOTCH_START } from "../../src/core/jobs/pill.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
 import { CONFIRM_WAITING, createOnInstructionHotkey } from "../../src/main/instructionHotkey.ts";
 import { PillController } from "../../src/main/pill/PillController.ts";
@@ -88,7 +88,7 @@ void app.whenReady().then(async () => {
 
   const manager = new JobManager({ store: new InMemoryJobStore(), foregroundFree: () => shell.isForegroundFree() });
   const pill = new PillWindow<BrowserWindow>({
-    create: (options) => new BrowserWindow({ ...options, ...PILL_COLLAPSED, webPreferences: { preload: join(buildDir, "preload/pill.js"), contextIsolation: true, nodeIntegration: false } }),
+    create: (options) => new BrowserWindow({ ...options, ...JOBS_NOTCH_START, webPreferences: { preload: join(buildDir, "preload/pill.js"), contextIsolation: true, nodeIntegration: false } }),
     load: (win) => win.loadFile(join(buildDir, "renderer/pill.html")),
     workArea: () => screen.getPrimaryDisplay().workArea,
   });
@@ -107,7 +107,7 @@ void app.whenReady().then(async () => {
   const submitted: string[] = [];
   const onHotkey = createOnInstructionHotkey({
     shell, dictation: null, voice: null, speech: null, chain: null,
-    detach: () => void manager.detachAttached(),
+    detach: () => void manager.detachAttached("hotkey"),
     runInstruction: (text) => { submitted.push(text); return Promise.resolve(); },
   });
   if (!globalShortcut.register(COMBO, onHotkey)) { log(`could not register ${COMBO}`); app.exit(2); return; }
@@ -148,7 +148,7 @@ void app.whenReady().then(async () => {
   await bar.webContents.insertText("hello to all channels");
   await sleep(600);
   // 4. Review… in the pill: the detached dialog.
-  const s = await centre(".summary"); ps("click", s.x, s.y); await sleep(1500);
+  const s = await centre(".notch"); ps("click", s.x, s.y); await sleep(1500);
   const r = await centre(".action-review"); ps("click", r.x, r.y); await sleep(1500);
   check("Review… reached the pill and the dialog is in front", actions.includes("review") && ps("fg").startsWith("ours|#32770"), `${actions.join(",")} / ${ps("fg")}`);
   // 5. The hotkey again, with the dialog up: blocked, and the bar says so.

@@ -321,7 +321,7 @@ describe("B2. a waiting job leads an answer about approvals", () => {
       { id: "j1", instruction: "send these notes to the team", state: "needs-you", waitingFor: "confirm", tool: "tellThing" },
     ],
   };
-  const LEAD = "1 job is waiting for you. Open the status pill to answer.";
+  const LEAD = "1 job is waiting for you. Open it from the notch at the top of the screen.";
   const TEXT = "Nothing explicitly asks for your OK in the copied notes.";
 
   it("leads with the waiting sentence, and the outcome says so", async () => {

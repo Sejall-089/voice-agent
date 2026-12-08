@@ -45,7 +45,7 @@ import { PillController } from "./pill/PillController.ts";
 import { WindowsPointerWatcher } from "./shell/WindowsPointerWatcher.ts";
 import { JobManager } from "../core/jobs/JobManager.ts";
 import { SqliteJobStore } from "../core/jobs/JobStore.ts";
-import { isPointInRect, PILL_COLLAPSED } from "../core/jobs/pill.ts";
+import { isPointInRect, JOBS_NOTCH_START } from "../core/jobs/pill.ts";
 import { SqliteSettings } from "../core/settings.ts";
 import { InMemorySpeechStore } from "../core/speechStore.ts";
 import { createOnInstructionHotkey, createOnIslandInstruction } from "./instructionHotkey.ts";
@@ -1013,7 +1013,7 @@ app.whenReady().then(() => {
     create: (options) => {
       const win = new BrowserWindow({
         ...options,
-        ...PILL_COLLAPSED,
+        ...JOBS_NOTCH_START,
         webPreferences: {
           preload: join(__dirname, "../preload/pill.js"),
           contextIsolation: true,
@@ -1031,7 +1031,8 @@ app.whenReady().then(() => {
       !app.isPackaged && process.env["ELECTRON_RENDERER_URL"]
         ? win.loadURL(`${process.env["ELECTRON_RENDERER_URL"]}/pill.html`)
         : win.loadFile(join(__dirname, "../renderer/pill.html")),
-    // The primary display's work area, in DIP, read each time the pill is placed.
+    // The primary display's work area, in DIP, read each time it is placed: the island's own
+    // (islandPlacement), so the island covers it (M39d, M39a change 4).
     workArea: () => screen.getPrimaryDisplay().workArea,
   });
   statusPill = pill;
@@ -1069,7 +1070,11 @@ app.whenReady().then(() => {
       const win = pill.window();
       return win !== null && win.isVisible() ? win.getBounds() : null;
     },
+    // M39d. A finished job's Open: its result in the island, as any result is shown.
+    openResult: (text, look) => shell.showResult(text, look),
   });
+  // M39d. The island showing over the jobs notch folds an open job list (M39a change 4).
+  shell.attachShown(() => pillController.collapse("the island showed"));
   // From the pill's page, and only from it: a message on these channels from any other
   // window is dropped. What each may ask for is checked again in PillController.
   const fromPill = (event: Electron.IpcMainEvent): boolean =>
@@ -1091,9 +1096,6 @@ app.whenReady().then(() => {
   });
   ipcMain.on("pill:height", (event, height: unknown) => {
     if (fromPill(event)) pillController.onContentHeight(height);
-  });
-  ipcMain.on("pill:label-widths", (event, labels: unknown, widths: unknown) => {
-    if (fromPill(event)) pillController.onLabelWidths(labels, widths);
   });
   pillControllerRef = pillController;
   // Once a second: waits expire, a finished job fades, a held chime may be due.

@@ -145,7 +145,7 @@ export const CLEAR_HISTORY_CONFIRM = {
   detail:
     "This deletes your past instructions and their answers, and empties the app's log file. " +
     "Follow-up questions can't refer to anything from before. " +
-    "Remembered facts, your settings and your keys are kept, and so is anything still running or still in the status pill. " +
+    "Remembered facts, your settings and your keys are kept, and so is anything still running or still listed in the notch. " +
     "This can't be undone.",
   confirm: "Clear history",
   cancel: "Cancel",

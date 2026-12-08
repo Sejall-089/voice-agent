@@ -5,14 +5,18 @@ import { InMemoryJobStore } from "../src/core/jobs/JobStore.ts";
 import { FOREGROUND_BUSY } from "../src/core/jobs/messages.ts";
 import {
   initialPillState,
-  PILL_COLLAPSED,
-  PILL_MARGIN,
-  pillBounds,
-  pillSize,
+  JOBS_LIST_WIDTH,
+  JOBS_NOTCH_DOT_WIDTH,
+  JOBS_NOTCH_FULL_WIDTH,
+  JOBS_NOTCH_HEIGHT,
+  jobsNotchBounds,
+  jobsNotchSize,
+  LABEL_MS,
   pillView,
   PULSE_MS,
   reducePill,
 } from "../src/core/jobs/pill.ts";
+import { SHOULDER } from "../src/core/notch/shape.ts";
 import type { PillState, PillView } from "../src/core/jobs/pill.ts";
 import { CHIME_MUTED, InMemorySettings, readFlag } from "../src/core/settings.ts";
 import { PillController } from "../src/main/pill/PillController.ts";
@@ -56,47 +60,59 @@ describe("the pill's state reducer", () => {
     expect(pillView(initialPillState(false, T0))).toMatchObject({ mode: "hidden", items: [], pulse: false });
   });
 
-  it("running(count)", () => {
+  // RE-JUSTIFIED AT M39d. Was "3 running" (M27's counted label). The compact notch names ONE
+  // job, by a verb for its tool with a spinner, and counts the rest as "+N".
+  it("running: a spinner and the top job's verb, and +N for the others", () => {
     const view = pillView(withJobs([job("running"), job("running"), job("queued")]));
-    expect(view).toMatchObject({ mode: "running", label: "3 running" });
+    expect(view).toMatchObject({ mode: "running", compact: { word: "Sending", spinner: true, more: 2, tone: "working" } });
   });
 
-  // RE-JUSTIFIED AT M27. It pinned "1 needs you" for all four groups: under M23's rule the
-  // label was the top group alone. Now "outranks" means the COLOUR and the label's FIRST place;
-  // every other group is still counted after it, in order.
-  it("needs-you is amber and outranks everything else: its colour, and first in the label", () => {
+  // RE-JUSTIFIED AT M39d. Was the M27 label "1 needs you · 1 didn't finish · 1 running · 1 done".
+  // "Outranks" now means the waiting job is the ONE the compact notch names, in amber, whatever
+  // order the jobs arrive in; every other job is in "+N".
+  it("needs-you is amber and outranks everything else: it is the job the notch names", () => {
     const view = pillView(withJobs([job("running"), job("failed"), job("needs-you"), job("done")]));
-    expect(view).toMatchObject({ mode: "needs-you", label: "1 needs you · 1 didn't finish · 1 running · 1 done" });
-    expect(pillView(withJobs([job("needs-you"), job("needs-you")])).label).toBe("2 need you");
+    expect(view).toMatchObject({ mode: "needs-you", compact: { word: "Needs your OK", tone: "amber", spinner: false, more: 3 } });
+    expect(pillView(withJobs([job("needs-you"), job("needs-you")])).compact?.more).toBe(1);
+    // At the screen: its own word.
+    const atScreen = job("needs-you", { waitingFor: "foreground-only" });
+    expect(pillView(withJobs([atScreen])).compact?.word).toBe("Needs you");
   });
 
   // Title corrected when the rule changed: it stays while UNSEEN (this job never is), not
   // "until acknowledged" — once seen it also clears after an hour (tests/pill.lifecycle.test.ts).
   // RE-JUSTIFIED AT M27: it pinned "1 didn't finish" with a job running beside it; the running
   // job is now counted too, after the failure, and the colour is still the failure's.
+  // RE-JUSTIFIED AT M39d: the label is now the failed job's red word and "+1" for the running one.
   it("failed outranks running, and an unseen one stays however long that takes; a dismissed one is gone", () => {
     const failed = job("failed", { result: "Slack said no." });
-    const state = withJobs([failed, job("running")]);
-    expect(pillView(state)).toMatchObject({ mode: "failed", label: "1 didn't finish · 1 running" });
+    const state = withJobs([job("running"), failed]);
+    expect(pillView(state)).toMatchObject({ mode: "failed", compact: { word: "Didn't work", tone: "red", more: 1 } });
     const muchLater = reducePill(state, { type: "tick", now: T0 + 6 * 60 * 60 * 1000 });
     expect(pillView(muchLater).mode).toBe("failed");
     // Acknowledged: gone.
     expect(pillView(withJobs([{ ...failed, acknowledged: true }])).mode).toBe("hidden");
   });
 
+  // RE-JUSTIFIED AT M39d: each now has its own red word, so the two are told apart.
   it("interrupted and expired are shown like failures: each is something that did not happen", () => {
-    expect(pillView(withJobs([job("interrupted")])).mode).toBe("failed");
-    expect(pillView(withJobs([job("expired")])).mode).toBe("failed");
-    expect(pillView(withJobs([job("expired"), job("interrupted")])).label).toBe("2 didn't finish");
+    expect(pillView(withJobs([job("interrupted")]))).toMatchObject({ mode: "failed", compact: { word: "Interrupted", tone: "red" } });
+    expect(pillView(withJobs([job("expired")]))).toMatchObject({ mode: "failed", compact: { word: "Expired", tone: "red" } });
+    expect(pillView(withJobs([job("expired"), job("interrupted")])).compact?.more).toBe(1);
   });
 
   // RE-JUSTIFIED AT M26. Was "done fades: shown, then gone, with no click" (8 s). A done job now
   // waits to be seen: with no click it stays, labelled with how many there are.
-  it("done stays until seen: no click, and it is still there long after", () => {
+  // RE-JUSTIFIED AT M39d. The design's "a finished job peeks for 4 s, then folds away" is the
+  // LABEL's fold: "Answer ready" in full for LABEL_MS, then the icon and a dot. The notch itself
+  // stays until the job is seen (M26's live finding), which is what the second half pins.
+  it("done stays until seen: 'Answer ready' peeks for 4 s, then folds to a dot, and is still there long after", () => {
     const state = withJobs([job("done", { result: "Sent." })]);
-    expect(pillView(state)).toMatchObject({ mode: "done", label: "1 done" });
+    expect(pillView(state)).toMatchObject({ mode: "done", compact: { word: "Answer ready", tone: "blue", full: true } });
+    const peekOver = reducePill(state, { type: "tick", now: T0 + LABEL_MS });
+    expect(pillView(peekOver)).toMatchObject({ mode: "done", compact: { full: false } });
     const later = reducePill(state, { type: "tick", now: T0 + 24 * 60 * 60 * 1000 });
-    expect(pillView(later)).toMatchObject({ mode: "done", label: "1 done" });
+    expect(pillView(later)).toMatchObject({ mode: "done", compact: { word: "Answer ready", full: false } });
   });
 
   // The rule changed (it used to fade like a finished job): the user cancelled it themselves,
@@ -167,14 +183,22 @@ describe("the pill's state reducer", () => {
         job("done", { id: "done", result: "Sent." }),
       ]),
     );
+    // RE-JUSTIFIED AT M39d: an ended row now offers Open before its × (dismiss). The waiting and
+    // running rows are unchanged: their × is cancel, drawn as a × by the page.
     expect(view.items.map((item) => [item.id, item.actions])).toEqual([
       ["ok", ["review", "cancel"]],
       ["screen", ["resume", "cancel"]],
-      ["fail", ["dismiss"]],
+      ["fail", ["open", "dismiss"]],
       ["run", ["cancel"]],
       ["q", ["cancel"]],
-      ["done", ["dismiss"]],
+      ["done", ["open", "dismiss"]],
     ]);
+    // And each row names its app, for its icon.
+    expect(Object.fromEntries(view.items.map((item) => [item.id, item.service]))).toMatchObject({
+      ok: "slack",
+      screen: "notion",
+      run: "app",
+    });
     const detail = Object.fromEntries(view.items.map((item) => [item.id, item.detail]));
     expect(detail["ok"]).toBe("Needs your OK — Step 2 of 3 · sendMessage");
     expect(detail["screen"]).toBe("Needs you at the screen — addToPage");
@@ -186,7 +210,7 @@ describe("the pill's state reducer", () => {
   it("no row ever offers an 'approve': the only way to a yes is the dialog 'review' opens", () => {
     const view = pillView(withJobs([job("needs-you"), job("running"), job("failed"), job("done"), job("queued")]));
     const offered = new Set(view.items.flatMap((item) => item.actions));
-    expect([...offered].sort()).toEqual(["cancel", "dismiss", "review"]);
+    expect([...offered].sort()).toEqual(["cancel", "dismiss", "open", "review"]);
   });
 
   // RE-JUSTIFIED when the rule changed (the list must always start collapsed). This test used
@@ -217,22 +241,38 @@ describe("the pill's state reducer", () => {
   });
 });
 
-describe("pillBounds — bottom-right of the work area, in DIP", () => {
-  const size = { width: 232, height: 44 };
+// RE-WRITTEN AT M39d. Was "pillBounds — bottom-right of the work area". The jobs notch sits at the
+// TOP CENTRE of the work area, against its top edge, exactly where the island goes, so the
+// island covers it (M39a change 4). The DIP, scale and second-monitor cases are kept: they are
+// the same hazards at a new place.
+describe("jobsNotchBounds — top centre of the work area, in DIP", () => {
+  const size = { width: 308, height: 34 };
 
-  it("sits in the bottom-right corner, inset by the margin", () => {
-    // A 1920x1080 panel at 100%: the work area is the screen minus a 48px taskbar.
-    expect(pillBounds({ x: 0, y: 0, width: 1920, height: 1032 }, size)).toEqual({
-      x: 1920 - 232 - PILL_MARGIN,
-      y: 1032 - 44 - PILL_MARGIN,
-      width: 232,
-      height: 44,
+  it("sits centred against the work area's top edge", () => {
+    expect(jobsNotchBounds({ x: 0, y: 0, width: 1920, height: 1032 }, size)).toEqual({
+      x: (1920 - 308) / 2,
+      y: 0,
+      width: 308,
+      height: 34,
     });
   });
 
+  it("is centred exactly as the island is, so the island covers it", async () => {
+    const { islandBounds } = await import("../src/core/island.ts");
+    for (const workArea of [
+      { x: 0, y: 0, width: 1280, height: 672 },
+      { x: 0, y: 0, width: 1281, height: 672 },
+      { x: -1919, y: 48, width: 1919, height: 1000 },
+    ]) {
+      const jobs = jobsNotchBounds(workArea, size);
+      const island = islandBounds(workArea, { width: 448, height: 44 }, "top");
+      expect(jobs.x).toBeGreaterThanOrEqual(island.x);
+      expect(jobs.x + jobs.width).toBeLessThanOrEqual(island.x + island.width);
+      expect(jobs.y).toBe(island.y);
+    }
+  });
+
   it("ACROSS SCALE FACTORS: the same panel at 100%, 125%, 150% and 200% is four different work areas, and each is answered in its own DIP", () => {
-    // What electron reports for a 1920x1080 panel with a 48 DIP taskbar at each scale. This
-    // machine is the 150% row (1280x720 DIP), measured in M15's recon.
     const panels = [
       { scale: 1, workArea: { x: 0, y: 0, width: 1920, height: 1032 } },
       { scale: 1.25, workArea: { x: 0, y: 0, width: 1536, height: 816 } },
@@ -240,64 +280,62 @@ describe("pillBounds — bottom-right of the work area, in DIP", () => {
       { scale: 2, workArea: { x: 0, y: 0, width: 960, height: 492 } },
     ];
     for (const { scale, workArea } of panels) {
-      const bounds = pillBounds(workArea, size);
-      // Flush to the corner in DIP on every one of them...
-      expect(bounds.x + bounds.width + PILL_MARGIN, `scale ${scale}`).toBe(workArea.width);
-      expect(bounds.y + bounds.height + PILL_MARGIN, `scale ${scale}`).toBe(workArea.height);
-      // ...and the pill is the same DIP size at every scale: nothing multiplied it.
-      expect(bounds.width).toBe(232);
-      expect(bounds.height).toBe(44);
+      const bounds = jobsNotchBounds(workArea, size);
+      expect(bounds.x * 2 + bounds.width, `scale ${scale}`).toBe(workArea.width);
+      expect(bounds.y, `scale ${scale}`).toBe(0);
+      // The same DIP size at every scale: nothing multiplied it.
+      expect(bounds.width).toBe(308);
+      expect(bounds.height).toBe(34);
     }
   });
 
   it("takes no scale factor at all — there is no parameter to pass one in", () => {
-    expect(pillBounds.length).toBeLessThanOrEqual(2); // workArea, size (+ a defaulted margin)
+    expect(jobsNotchBounds.length).toBe(2); // workArea, size
   });
 
-  it("A SECOND MONITOR to the right: the work area's origin is carried through", () => {
-    const second = { x: 1280, y: 0, width: 2560, height: 1400 };
-    expect(pillBounds(second, size)).toEqual({
-      x: 1280 + 2560 - 232 - PILL_MARGIN,
-      y: 1400 - 44 - PILL_MARGIN,
-      width: 232,
-      height: 44,
+  it("a second monitor to the LEFT and ABOVE, or a taskbar at the top: the work area's origin is carried through", () => {
+    expect(jobsNotchBounds({ x: -1920, y: -200, width: 1920, height: 1040 }, size)).toEqual({
+      x: -1920 + (1920 - 308) / 2,
+      y: -200,
+      width: 308,
+      height: 34,
+    });
+    expect(jobsNotchBounds({ x: 0, y: 48, width: 1280, height: 672 }, size).y).toBe(48);
+  });
+
+  it("a window larger than the work area is shrunk to fit, not hung over the edge", () => {
+    expect(jobsNotchBounds({ x: 100, y: 100, width: 300, height: 200 }, { width: 360, height: 440 })).toEqual({
+      x: 100,
+      y: 100,
+      width: 300,
+      height: 200,
     });
   });
 
-  it("a second monitor to the LEFT and ABOVE: negative origins stay on that display", () => {
-    const left = { x: -1920, y: -200, width: 1920, height: 1040 };
-    const bounds = pillBounds(left, size);
-    expect(bounds).toEqual({ x: -1920 + 1920 - 232 - 16, y: -200 + 1040 - 44 - 16, width: 232, height: 44 });
-    // Entirely inside the display it was asked about.
-    expect(bounds.x).toBeGreaterThanOrEqual(left.x);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(left.x + left.width);
-    expect(bounds.y).toBeGreaterThanOrEqual(left.y);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(left.y + left.height);
-  });
-
-  it("a taskbar on the left or top moves the work area's origin, and the pill follows it", () => {
-    expect(pillBounds({ x: 62, y: 0, width: 1218, height: 720 }, size).x).toBe(62 + 1218 - 232 - 16);
-    expect(pillBounds({ x: 0, y: 48, width: 1280, height: 672 }, size).y).toBe(48 + 672 - 44 - 16);
-  });
-
-  it("a pill larger than the work area is shrunk to fit, not hung over the edge", () => {
-    const tiny = { x: 100, y: 100, width: 300, height: 200 };
-    const bounds = pillBounds(tiny, { width: 348, height: 440 });
-    expect(bounds).toEqual({ x: 116, y: 116, width: 268, height: 168 });
-  });
-
   it("fractional work areas and sizes come out as whole pixels", () => {
-    const bounds = pillBounds({ x: 0.5, y: 0.25, width: 1279.6, height: 671.7 }, { width: 232.4, height: 44.2 });
+    const bounds = jobsNotchBounds({ x: 0.5, y: 0.25, width: 1279.6, height: 671.7 }, { width: 308.4, height: 34.2 });
     for (const value of Object.values(bounds)) expect(Number.isInteger(value)).toBe(true);
   });
 
-  it("pillSize: collapsed is fixed; expanded grows with the rows and stops at a ceiling", () => {
-    const row = { id: "a", title: "", state: "running", detail: "", actions: [] };
-    expect(pillSize({ expanded: false, items: [row, row] })).toEqual({ ...PILL_COLLAPSED });
-    const one = pillSize({ expanded: true, items: [row] });
-    const three = pillSize({ expanded: true, items: [row, row, row] });
+  it("jobsNotchSize: the full label, then the dot; open grows with the rows and stops at a ceiling", () => {
+    const row = { id: "a", title: "", state: "running", detail: "", actions: [], service: "app" as const };
+    const compact = { service: "app" as const, word: "Working", tone: "working" as const, spinner: true, more: 0 };
+    // The window is exactly the shape: the body and its two shoulders.
+    expect(jobsNotchSize({ expanded: false, items: [row], compact: { ...compact, full: true } })).toEqual({
+      width: JOBS_NOTCH_FULL_WIDTH + 2 * SHOULDER,
+      height: JOBS_NOTCH_HEIGHT,
+    });
+    expect(jobsNotchSize({ expanded: false, items: [row], compact: { ...compact, full: false } })).toEqual({
+      width: JOBS_NOTCH_DOT_WIDTH + 2 * SHOULDER,
+      height: JOBS_NOTCH_HEIGHT,
+    });
+    const one = jobsNotchSize({ expanded: true, items: [row], compact: { ...compact, full: false } });
+    const three = jobsNotchSize({ expanded: true, items: [row, row, row], compact: { ...compact, full: false } });
+    expect(one.width).toBe(JOBS_LIST_WIDTH);
     expect(three.height).toBeGreaterThan(one.height);
-    expect(pillSize({ expanded: true, items: Array(40).fill(row) }).height).toBe(440);
+    expect(jobsNotchSize({ expanded: true, items: Array(40).fill(row), compact: null }).height).toBe(440);
+    // A measured height wins over the estimate.
+    expect(jobsNotchSize({ expanded: true, items: [row], compact: null, contentHeight: 222 }).height).toBe(222);
   });
 });
 
@@ -339,7 +377,14 @@ function fakeWindow() {
   return win;
 }
 
-const VIEW: PillView = { mode: "running", label: "1 running", pulse: false, expanded: false, muted: false, items: [] };
+const VIEW: PillView = {
+  mode: "running",
+  compact: { service: "app", word: "Working", tone: "working", spinner: true, more: 0, full: true },
+  pulse: false,
+  expanded: false,
+  muted: false,
+  items: [],
+};
 const WORK_AREA = { x: 0, y: 0, width: 1280, height: 672 };
 
 function windowHarness() {
@@ -418,13 +463,14 @@ describe("the pill's window (a fake BrowserWindow)", () => {
   it("is not shown, and is sent nothing, until its page has loaded — then gets the LATEST view", async () => {
     const { pill, created, loaded } = windowHarness();
     pill.render(VIEW);
-    pill.render({ ...VIEW, label: "2 running" });
+    const later: PillView = { ...VIEW, compact: { ...VIEW.compact!, more: 1 } };
+    pill.render(later);
     const win = created[0]?.win;
     expect(win?.sent).toEqual([]);
     expect(win?.isVisible()).toBe(false);
 
     await loaded();
-    expect(win?.sent).toEqual([{ channel: "pill:view", args: [{ ...VIEW, label: "2 running" }] }]);
+    expect(win?.sent).toEqual([{ channel: "pill:view", args: [later] }]);
     expect(win?.isVisible()).toBe(true);
   });
 
@@ -440,12 +486,13 @@ describe("the pill's window (a fake BrowserWindow)", () => {
     const { pill, created, loaded } = windowHarness();
     pill.render(VIEW);
     await loaded();
-    pill.render({ ...VIEW, expanded: true, items: [{ id: "a", title: "t", state: "running", detail: "", actions: ["cancel"] }] });
+    const items: PillView["items"] = [{ id: "a", title: "t", state: "running", detail: "", actions: ["cancel"], service: "app" }];
+    pill.render({ ...VIEW, expanded: true, items });
     const win = created[0]?.win;
-    expect(win?.bounds.at(0)).toEqual(pillBounds(WORK_AREA, PILL_COLLAPSED));
-    expect(win?.bounds.at(-1)).toEqual(
-      pillBounds(WORK_AREA, pillSize({ expanded: true, items: [{ id: "a", title: "t", state: "running", detail: "", actions: ["cancel"] }] })),
-    );
+    expect(win?.bounds.at(0)).toEqual(jobsNotchBounds(WORK_AREA, jobsNotchSize(VIEW)));
+    expect(win?.bounds.at(-1)).toEqual(jobsNotchBounds(WORK_AREA, jobsNotchSize({ ...VIEW, expanded: true, items })));
+    // At the top centre.
+    expect(win?.bounds.at(0)).toMatchObject({ y: 0 });
   });
 
   it("hides when there is nothing to show, reuses the same window afterwards, and shows it inactive again", async () => {
@@ -514,7 +561,7 @@ describe("PillController — the pill's buttons, and the chime", () => {
   it("draws the job list as it changes, and nothing while nothing changes", async () => {
     const h = controllerHarness();
     await h.waitingJob();
-    expect(h.last()).toMatchObject({ mode: "needs-you", label: "1 needs you" });
+    expect(h.last()).toMatchObject({ mode: "needs-you", compact: { word: "Needs your OK" } });
     const drawn = h.views.length;
     h.controller.tick();
     h.controller.tick();
