@@ -53,7 +53,7 @@ import { InMemorySpeechStore } from "../core/speechStore.ts";
 import { createOnInstructionHotkey, createOnIslandInstruction } from "./instructionHotkey.ts";
 import { claimSingleInstance } from "./singleInstance.ts";
 import { parseLaunchOptions } from "./launchOptions.ts";
-import { SettingsWindow, registerSettingsIpc } from "./settings/SettingsWindow.ts";
+import { createSettingsWindow, registerSettingsIpc } from "./settings/electronSettingsWindow.ts";
 import { createFileLog, logUnhandledRejections, teeConsole } from "./log/fileLog.ts";
 import { markWipe, runPendingWipe, wipeSentence } from "./data/wipe.ts";
 import { parseSmokeArg } from "./smoke/smokeReport.ts";
@@ -376,10 +376,12 @@ app.whenReady().then(() => {
   // nonce again, so a message from any other window is dropped there.
   // M35. The settings window, the Voice Agent window since M39g. A second launch (the Start-menu
   // entry, while this copy is already running) opens it — through M34 it only said "I'm already
-  // running". Closing it commits every History delete still waiting out its Undo.
-  const settingsWindow = new SettingsWindow({
+  // running". Closing it commits every History delete still waiting out its Undo (required, and
+  // tested through SettingsWindow: tests/settingsWindow.test.ts). HistoryDeletes is made further
+  // down, with the database, hence the ref.
+  const settingsWindow = createSettingsWindow({
     outDir: join(__dirname, ".."),
-    onClosed: () => historyDeletesRef?.commitAll(),
+    commitDeletes: () => historyDeletesRef?.commitAll(),
   });
   onSecondLaunch = () => void settingsWindow.open();
   // M39g. Clear history and Delete all my data ask in the app's own confirm window (M39e), owned by

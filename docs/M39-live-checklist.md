@@ -242,8 +242,9 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
       gone. Console, about 5 s after the delete: `[settings] deleted a history entry (N log rows)`.
 - [ ] **7.8** Delete an entry and **close the window within 5 s**. **Expect:** the console line
       `[settings] deleted a history entry …` appears **when the window closes**, and the entry is
-      gone when you reopen it. *No test can fail for this one (M39h's mutation pass): the close
-      hook lives in `SettingsWindow.ts` and `main.ts`. This box is its only check.*
+      gone when you reopen it. *`tests/settingsWindow.test.ts` covers the close committing them
+      (it was untestable until M39h); the line in `main.ts` that hands it `HistoryDeletes`, and
+      quitting with a delete waiting, are watched only here.*
 - [ ] **7.9** With a job still in the compact notch (as 4.2, not yet seen), delete its entry in
       History. **Expect:** "That one is still running or still in the notch, so it can't be deleted
       yet." and the entry stays.
@@ -275,15 +276,18 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
       say: `scripts/pill-render-recon.cjs` (a real click on a waiting row's ×),
       `scripts/ask-recon/` `pill-collapse`, `pill-outside-click`, `confirm-waiting-line`,
       `focus-after-dialog`. `confirm-zorder-recon.cjs` and `pill-click-recon.cjs` still drive the
-      native message box the app no longer uses.
+      native message box the app no longer uses. **Three of the ask-recon scripts are stale** and
+      must be updated before they can run: `confirm-waiting-line`, `focus-after-dialog` (they
+      call `attachDetachedDialogOwner`, removed in M39e) and `settings-window` (it lacks the
+      Voice Agent window's newer deps). Found at M39h; not fixed.
 
 ---
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
-- **7.8 has no test that could fail.** Closing the Voice Agent window commits waiting deletes
-  through `SettingsWindow.ts` and `main.ts`, which import electron. The mutation pass removed the
-  call with the whole suite green. `HistoryDeletes.commitAll` itself is tested.
+- **7.8's last link is untested:** the window's close committing the deletes is tested since
+  M39h (`tests/settingsWindow.test.ts`), but the line in `main.ts` passing `HistoryDeletes` to it,
+  and the commit on quit, are not.
 - **Ask again** records the Voice Agent window as the pointing target, so a "where is…" asked again
   from History looks at that window (spec.md §9 M39g).
 - **A delete that fails to commit** (another program holding the file) just reappears in History;

@@ -55,7 +55,8 @@ import { createDatabase } from "../../src/core/memory/db.ts";
 import { captureContext } from "../../src/core/planner.ts";
 import { NO_ENCRYPTION, includeClipboard, readStoredSettings, type SecretBox } from "../../src/core/secrets.ts";
 import { SqliteSettings } from "../../src/core/settings.ts";
-import { SettingsWindow, registerSettingsIpc } from "../../src/main/settings/SettingsWindow.ts";
+import type { SettingsWindow } from "../../src/main/settings/SettingsWindow.ts";
+import { createSettingsWindow, registerSettingsIpc } from "../../src/main/settings/electronSettingsWindow.ts";
 import { createSettingsIpc, type IpcHandler, type SettingsChecks } from "../../src/main/settings/settingsHandlers.ts";
 import { MockShell } from "../../src/main/shell/MockShell.ts";
 import { execFileSync } from "node:child_process";
@@ -173,7 +174,7 @@ function wire(
   restart: { canRestart: boolean; relaunch: () => void } = { canRestart: false, relaunch: () => undefined },
   voice: Parameters<typeof createSettingsIpc>[0]["voice"] = NO_VOICE,
 ) {
-  const window = new SettingsWindow({ outDir: OUT, hidden: true });
+  const window = createSettingsWindow({ outDir: OUT, hidden: true, commitDeletes: () => undefined });
   const handlers = createSettingsIpc(
     {
       store,
@@ -223,7 +224,7 @@ const VISIBLE =
   `document.documentElement.outerHTML + "|" + [...document.querySelectorAll("input")].map((i) => i.value).join("|")`;
 const STORAGE = `JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })`;
 
-async function opened(window: SettingsWindow): Promise<Electron.BrowserWindow> {
+async function opened(window: SettingsWindow<Electron.BrowserWindow>): Promise<Electron.BrowserWindow> {
   const win = window.open();
   await new Promise<void>((resolve) => win.webContents.once("did-finish-load", () => resolve()));
   await until(win, `document.getElementById("f-OPENAI_API_KEY")`);

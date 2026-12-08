@@ -938,7 +938,10 @@ copy / ask again / delete / undo / a link ─► each sends an ENTRY ID; main re
 - Answers are drawn by `ResultText`, so links in them are still only the allowlisted ones, and a
   click goes to `settings:open-link`, checked again in main.
 - **Delete one** is instant on the page and waits 5 s in MAIN (`main/settings/historyDeletes.ts`),
-  so closing the window or quitting commits it. `settings:history-delete` checks the rule at once
+  so closing the window or quitting commits it. The close is `SettingsWindow`'s required
+  `commitDeletes` (M39h: the window has no electron import, its electron half is
+  `main/settings/electronSettingsWindow.ts`, and `tests/settingsWindow.test.ts` drives it with a
+  fake window). `settings:history-delete` checks the rule at once
   (a kept entry is refused with a sentence, nothing hidden); the commit,
   `core/memory/clearHistory.ts` `deleteHistoryEntry`, checks it again, deletes the job and its
   action-log rows in one transaction, and compacts. The rule is Clear history's own

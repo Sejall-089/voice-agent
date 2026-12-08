@@ -9554,8 +9554,9 @@ Post-v0:
       mouse and keys; the restart banner after a real save.
   - [ ] **M39h — close-out** (`/milestone-closeout M39`). **Phase A done 2026-12-08; the live pass
     is owed.** Every slice of the build order is built (M39a to M39g above), the Part A items no
-    slice names included (reduced motion: every window). Tests: **5019 passed, 143 skipped, 210
-    files (+1 skipped)**; typecheck clean. Eval skipped (not run against the real model).
+    slice names included (reduced motion: every window). Tests: **5028 passed, 143 skipped, 211
+    files (+1 skipped)** after the close fix below (5019 and 210 at the mutation pass); typecheck
+    clean. Eval skipped (not run against the real model).
     - **Milestone-wide mutation pass** on the plan's list of M39 rules, each applied with an
       exact-match edit (a count check refuses a miss), the focused files run, then reverted with
       `git checkout --` from the M39g commit; `git diff` showed only the two test files below
@@ -9575,7 +9576,7 @@ Post-v0:
       | every word given the same time | `wordTiming` |
       | an error shown in the can't-do look | `notchLook`, `planner.notchLooks` (2) |
       | the shared delete rule ignores the notch's `isShown` | `clearHistory` (5); delete-one's own test agreed with it, so a pin was added (below) |
-      | the Voice Agent window not committing waiting deletes on close | **survived the whole suite**: a known gap (below) |
+      | the Voice Agent window not committing waiting deletes on close | **survived the whole suite**, then `settingsWindow` (2, new file; below) |
       | the Settings sender check off | `settingsHandlers` (every channel's "from another window") |
 
       - **Open's survivor:** every Open test opened the list first, and an open list marks its
@@ -9585,10 +9586,25 @@ Post-v0:
       - **Delete-one's agreement test** compared it with Clear history, which still agree when
         the shared rule itself breaks. It now also asserts the "in the notch" case is kept; seen
         red under the mutation.
-      - **Known gap, not fixed here:** `SettingsWindow.ts`'s `closed` handler and `main.ts`'s
-        `onClosed: () => historyDeletesRef?.commitAll()` import electron, so no test can fail if
-        closing the window stops committing. `HistoryDeletes.commitAll` itself is tested. The live
-        checklist's 7.8 is its only check; extracting it is a fix for Sejal to decide on.
+      - **The close survivor, made testable (Sejal: "Yes, make it testable"):** the rule lived
+        in `SettingsWindow.ts`, which imported electron, and in `main.ts`. `SettingsWindow` now
+        has no electron import: the window factory, Windows' theme, the preload and the page's
+        address are handed in, as `ConfirmWindow` and `PillWindow` have them, and the electron
+        half is `src/main/settings/electronSettingsWindow.ts` (which also holds
+        `registerSettingsIpc`). Committing the waiting deletes is a REQUIRED dependency
+        (`commitDeletes`), no longer an optional `onClosed`. `tests/settingsWindow.test.ts` (9)
+        drives it with a fake window that fails as Electron's does ("closed" once, from `close()`
+        or `destroy()`; async loads; "ready-to-show" later), including a real `HistoryDeletes`
+        whose timer never fires, so only the close can commit. Mutations: the call removed, caught
+        by 2 tests; `main.ts` leaving `commitDeletes` out, refused by typecheck; the theme
+        listener left on after the close, caught by 1. What is still untested is the one line in
+        `main.ts` that passes `historyDeletesRef?.commitAll()` and the `will-quit` commit; 7.8
+        stays the live check of the whole path.
+      - **Found on the way, not fixed:** three `scripts/ask-recon` scripts no longer type-check
+        and would not run: `confirm-waiting-line.ts` and `focus-after-dialog.ts` still call
+        `attachDetachedDialogOwner` (gone in M39e), and `settings-window.ts` lacks the deps added
+        since M38 (History, deletes, hotkeys, navigation; Clear history's). Typecheck does not
+        cover `scripts/`. They need updating before anyone runs them (checklist 8.3).
     - **Live checklist:** `docs/M39-live-checklist.md`, 74 boxes, written before the live pass,
       each naming its console line where one proves the path ran. Nothing ticked.
 

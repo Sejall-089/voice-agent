@@ -1370,7 +1370,7 @@ between a bot token and a webhook. **Voice and privacy** holds the voice files, 
 and what it can see. **Your data** holds the data folder, the export, Clear history and Delete all
 (now in the app's own confirm window, the last one red). **Status** shows each feature with a
 "Set up →" to its card, and the hotkeys Windows actually gave the app. A "Set up" button in the
-notch opens the right page with its card open and lit. 5019 tests green across 210 files run (143
+notch opens the right page with its card open and lit. 5028 tests green across 211 files run (143
 skipped). M39h, the close-out, has written its live checklist (`docs/M39-live-checklist.md`);
 nothing in M39 has been watched by a person yet.
 
