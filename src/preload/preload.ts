@@ -5,6 +5,7 @@ import type { NotchCaption, NotchEcho, SettingsTarget } from "../core/notch/look
 import type { IslandAnchor } from "../core/island.ts";
 import type { Size } from "../core/notch/shape.ts";
 import type { StepsView } from "../core/notch/steps.ts";
+import type { DictationView } from "../core/notch/dictation.ts";
 
 // The only surface the renderer sees. No node/electron internals leak through
 // (contextIsolation on). Channels mirror the WindowsShell IPC contract.
@@ -74,6 +75,11 @@ const api = {
   openSetup(target: SettingsTarget): void {
     ipcRenderer.send("commandbar:open-setup", target);
   },
+  // renderer → main (M39c): "Copy what you said", after dictation could not type it. Carries
+  // nothing: main copies the text IT held back, and answers whether there was any.
+  copyDictation(): Promise<boolean> {
+    return ipcRenderer.invoke("commandbar:copy-dictation") as Promise<boolean>;
+  },
   // renderer → main (M39b): the whole size the island draws, shadow room included. Main checks
   // it is this page and a finite positive size, sizes the window, and answers once it has.
   reportSize(size: Size): Promise<void> {
@@ -141,6 +147,12 @@ const api = {
     const listener = (_e: IpcRendererEvent, caption: NotchCaption | null): void => callback(caption);
     ipcRenderer.on("commandbar:caption", listener);
     return () => ipcRenderer.removeListener("commandbar:caption", listener);
+  },
+  // main → renderer (M39c): dictation's state, for the notch to draw (core/notch/dictation.ts).
+  onDictation(callback: (view: DictationView) => void): () => void {
+    const listener = (_e: IpcRendererEvent, view: DictationView): void => callback(view);
+    ipcRenderer.on("commandbar:dictation", listener);
+    return () => ipcRenderer.removeListener("commandbar:dictation", listener);
   },
   // main → renderer (M39b): speech was queued for what is showing, so the notch keeps drawing it
   // for the voice to light (renderer/notch/useLitWords.ts).

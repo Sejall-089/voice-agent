@@ -115,6 +115,91 @@ body {
   color: var(--notch-amber);
 }
 
+/* M39c. Dictation. The box is hidden: the bar is only dictation's indicator. Green is dictation
+   (Part A's colour rule), amber needs you, grey can't do, red broke. */
+.notch-content[data-kind="dictation"] .input-row {
+  display: none;
+}
+
+.dictation .lead {
+  color: var(--notch-green);
+}
+
+.dictation.tone-amber .lead,
+.dictation.tone-amber .dictation-text {
+  color: var(--notch-amber);
+}
+
+.dictation.tone-grey .lead,
+.dictation.tone-grey .dictation-text {
+  color: var(--notch-muted);
+}
+
+.dictation.tone-red .lead {
+  color: var(--notch-red);
+}
+
+.dictation-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--notch-ink);
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A line naming an app is one line (the name is cut in core, APP_NAME_MAX). A failure's or a
+   refusal's sentence wraps instead: it is not cut. */
+.dictation.tone-red .dictation-text,
+.dictation.tone-grey .dictation-text {
+  padding: 12px 0;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+/* The input host's own sentence under a refusal: how far typing got. */
+.dictation-detail {
+  padding: 0 18px 10px 46px;
+  color: var(--notch-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.dictation-actions {
+  padding: 0 18px 14px 46px;
+}
+
+.chip-button {
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--notch-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition:
+    transform 200ms var(--ease-out),
+    box-shadow 200ms ease;
+}
+
+.chip-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.chip-button:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);
+}
+
+.chip-button:disabled {
+  color: var(--notch-green);
+  cursor: default;
+}
+
 .typing-dot {
   width: 12px;
   height: 12px;

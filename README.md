@@ -152,11 +152,18 @@ whatever window currently has focus, in any app** — a terminal, Notepad, a bro
 field, Word. No tool selection, no confirm gate, because there's no plan to confirm: it's the
 literal "type what I said" primitive.
 
-It narrates *before* it types (naming the window it captured focus on, so you know where
-text is about to land before you speak — and it tells you Enter is what finishes it), and it
-refuses rather than guesses: if focus moved between speaking and typing, or the OS reports
-fewer keystrokes accepted than sent (most often an unelevated app trying to type into an
-elevated one), nothing is typed and the transcript you spoke is shown back to you instead.
+The notch says where it will type *before* you speak: "Dictating into Notepad", with a green
+keyboard, the bars and an "enter" hint. Ten seconds before the cap it turns amber. Then it shows
+"Writing down what you said…", "Typing into Notepad…", and "Typed 12 words into Notepad" (it
+doesn't repeat your words), and folds away after 4 seconds. If nothing was heard it says so in
+grey.
+
+It refuses rather than guesses. If focus moved between speaking and typing, nothing is typed,
+and the notch says so in red. If typing itself fails (most often an ordinary app trying to type
+into one running as administrator), the notch shows Windows' own sentence about how far it got:
+part of the text may already be in the window. Either way a **Copy what you said** button puts
+what you said on the clipboard, and nothing else does. What you dictate is never written to the
+log.
 
 **Enter is captured system-wide for as long as a recording is live.** That's the whole point
 of "Enter finishes it, no matter what has focus" — but it does mean that while you're
@@ -1125,10 +1132,10 @@ No extra setup beyond voice above — dictation shares the exact same `WHISPER_E
 
 | You do | It does |
 |---|---|
-| Tap the dictation hotkey | Starts listening — narrates which window it will type into, and that Enter finishes it |
+| Tap the dictation hotkey | Starts listening — the notch names the app it will type into, with an "enter" hint |
 | **Enter** | Stops, transcribes, and types the transcript at that window's cursor |
 | **Esc**, or click away | Discards the recording. Nothing is typed |
-| Wait **~80 s** (10s before the 90s cap) | A "wrap up" warning — the recording is about to pause automatically |
+| Wait **~80 s** (10s before the 90s cap) | The notch turns amber: "10 seconds left" |
 | Wait **90 s** | Mic released, audio kept — **Enter** still types it. (A safety ceiling for a forgotten Enter, not a normal session — the usual way to finish is pressing Enter. Raised from 30s after live use showed it cutting off longer dictated thoughts.) |
 
 **While a recording is live, Enter is captured system-wide** — it stops dictation instead of
@@ -1327,7 +1334,11 @@ An answer of up to three lines sits in the notch. A longer one goes in a light s
 notch (dark grey in dark mode). Words light up as they are read aloud. Errors are red, "can't do"
 is grey, and a "not set up" reply shows the service's own logo and a white "Set up" button that
 opens Settings. The first run
-says "Add your OpenAI key to start". 4775 tests green across 204 files run (143 skipped).
+says "Add your OpenAI key to start".
+
+M39c is built: dictation (Ctrl+M) has its own notch states, from "Dictating into Notepad" to
+"Typed 12 words into Notepad", with "Copy what you said" after a refusal. 4835 tests green across
+205 files run (143 skipped).
 Nothing in M39 has been watched by a person yet. The history thread has left the island; it
 returns in the Voice Agent window (M39g).
 

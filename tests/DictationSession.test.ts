@@ -32,7 +32,7 @@ function setup(options: {
   maxRecordingMs?: number;
   foreground?: (ForegroundWindow | null)[];
   failTypeWith?: string;
-}): { shell: MockShell; injector: MockInputInjector; session: DictationSession } {
+}): { shell: MockShell; injector: MockInputInjector; session: DictationSession; logs: string[] } {
   const shell = new MockShell({
     context: { selectedText: null, activeApp: null, activeWindowTitle: null },
     clips: options.clips ?? [clip(1500)],
@@ -42,13 +42,15 @@ function setup(options: {
     foreground: options.foreground ?? [NOTEPAD],
     ...(options.failTypeWith !== undefined ? { failTypeWith: options.failTypeWith } : {}),
   });
+  const logs: string[] = [];
   const session = new DictationSession(
     shell,
     options.transcriber,
     injector,
     options.maxRecordingMs !== undefined ? { maxRecordingMs: options.maxRecordingMs } : {},
+    (line) => logs.push(line),
   );
-  return { shell, injector, session };
+  return { shell, injector, session, logs };
 }
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -63,7 +65,7 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     expect(session.getState()).toBe("idle");
   });
 
-  it("begin() captures the foreground window, arms Enter, and narrates before recording", async () => {
+  it("begin() captures the foreground window, arms Enter, and shows 'dictating into' the app (M39c)", async () => {
     const { shell, session } = setup({ transcriber: new FakeTranscriber("hi") });
 
     await session.begin();
@@ -71,8 +73,14 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     expect(session.getState()).toBe("recording");
     expect(shell.recordingsStarted).toBe(1);
     expect(shell.armStopKeyCalls).toBe(1);
-    expect(shell.narrations.at(-1)).toMatch(/Untitled - Notepad/);
-    expect(shell.narrations.at(-1)).toMatch(/press Enter when done/);
+    expect(shell.dictationViews).toEqual([{ kind: "dictating", app: "Notepad" }]);
+    expect(shell.narrations).toEqual([]);
+  });
+
+  it("a window with no title is 'the focused window' to the notch (app null)", async () => {
+    const { shell, session } = setup({ transcriber: new FakeTranscriber("hi"), foreground: [{ handle: 7, title: null }] });
+    await session.begin();
+    expect(shell.dictationViews).toEqual([{ kind: "dictating", app: null }]);
   });
 
   it("pressing the stop key stops, transcribes, verifies focus, types, and disarms Enter", async () => {
@@ -85,12 +93,38 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
 
     expect(injector.typed).toEqual(["summarize this for the team"]);
     expect(session.getState()).toBe("idle");
-    expect(shell.results.at(-1)).toBe('Typed: "summarize this for the team"');
-    expect(shell.voiceStates.at(-1)).toEqual({
-      state: "idle",
-      detail: "summarize this for the team",
-    });
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "typed", words: 5, app: "Notepad" });
+    // No `detail` on idle (M39c): the bar would put it in the box as an instruction's words.
+    expect(shell.voiceStates.at(-1)).toEqual({ state: "idle" });
+    expect(shell.results).toEqual([]);
     expect(shell.disarmStopKeyCalls).toBe(1);
+  });
+
+  it("the notch sees dictating -> writing down -> typing -> typed, in order (M39c)", async () => {
+    const { shell, session, logs } = setup({ transcriber: new FakeTranscriber("hello there") });
+
+    await session.begin();
+    await shell.pressStopKey();
+
+    expect(shell.dictationViews).toEqual([
+      { kind: "dictating", app: "Notepad" },
+      { kind: "transcribing" },
+      { kind: "inserting", app: "Notepad" },
+      { kind: "typed", words: 2, app: "Notepad" },
+    ]);
+    expect(logs).toEqual(["[dictate] typed 2 words"]);
+  });
+
+  it("THE DICTATED TEXT NEVER LEAVES IN A VIEW OR A LOG LINE, typed or refused (M39c)", async () => {
+    const secret = "my bank code is quokkamarmalade";
+    for (const foreground of [[NOTEPAD], [NOTEPAD, { handle: 99, title: "Other" }]]) {
+      const { shell, session, logs } = setup({ transcriber: new FakeTranscriber(secret), foreground });
+      await session.begin();
+      await shell.pressStopKey();
+      expect(JSON.stringify(shell.dictationViews)).not.toContain("quokkamarmalade");
+      expect(JSON.stringify(shell.voiceStates)).not.toContain("quokkamarmalade");
+      expect(logs.join("\n")).not.toContain("quokkamarmalade");
+    }
   });
 
   it("passes through recording -> transcribing -> inserting in order", async () => {
@@ -115,8 +149,13 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
 
     expect(injector.typed).toHaveLength(0);
     expect(session.getState()).toBe("idle");
-    expect(shell.results.at(-1)).toMatch(/Focus moved/);
-    expect(shell.results.at(-1)).toMatch(/this should not land anywhere/);
+    // Checked before any key was sent: here "nothing was typed" is known, and the view says so.
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "refused", reason: "focusMoved", detail: null });
+
+    // "Copy what you said": the text that was heard, on the clipboard, only now.
+    expect(shell.copied).toEqual([]);
+    expect(session.copyUntyped()).toBe(true);
+    expect(shell.copied).toEqual(["this should not land anywhere"]);
   });
 
   it("refuses to type when the starting focus could not be captured at all", async () => {
@@ -130,7 +169,7 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     await shell.pressStopKey();
 
     expect(injector.typed).toHaveLength(0);
-    expect(shell.results.at(-1)).toMatch(/Focus moved/);
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "refused", reason: "focusMoved", detail: null });
   });
 
   it("surfaces a short/blocked write as a refusal, never a silent partial type", async () => {
@@ -144,8 +183,16 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
 
     expect(injector.typed).toHaveLength(0); // MockInputInjector never records a failed call
     expect(session.getState()).toBe("idle");
-    expect(shell.results.at(-1)).toMatch(/blocked partway through/);
-    expect(shell.results.at(-1)).toMatch(/open the file menu/);
+    // The host's own sentence, as it is. NOT "Nothing was typed": 4 of 38 keystrokes went in
+    // (M39c; until then that sentence was added here, which this case made untrue).
+    expect(shell.dictationViews.at(-1)).toEqual({
+      kind: "refused",
+      reason: "typingFailed",
+      detail: "Typing was blocked partway through (4/38 keystrokes delivered)",
+    });
+    expect(JSON.stringify(shell.dictationViews)).not.toMatch(/nothing was typed/i);
+    expect(session.copyUntyped()).toBe(true);
+    expect(shell.copied).toEqual(["open the file menu"]);
 
     // Not stuck: the hotkey starts a fresh recording.
     await session.begin();
@@ -166,6 +213,32 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     expect(shell.disarmStopKeyCalls).toBe(1);
     // No "didn't catch that", no message of any kind — same rule as VoiceSession.abandon().
     expect(shell.results).toEqual([]);
+    expect(shell.dictationViews).toEqual([{ kind: "dictating", app: "Notepad" }]);
+  });
+
+  it("copyUntyped() copies nothing when nothing was refused (M39c)", async () => {
+    const { shell, session } = setup({ transcriber: new FakeTranscriber("typed fine") });
+    expect(session.copyUntyped()).toBe(false);
+    await session.begin();
+    await shell.pressStopKey();
+    expect(session.copyUntyped()).toBe(false);
+    expect(shell.copied).toEqual([]);
+  });
+
+  it("a refusal's text is forgotten when a new dictation starts, or is abandoned (M39c)", async () => {
+    const OTHER: ForegroundWindow = { handle: 99, title: "Other" };
+    const { shell, session, logs } = setup({
+      transcriber: new FakeTranscriber("first take"),
+      foreground: [NOTEPAD, OTHER, NOTEPAD, NOTEPAD],
+    });
+    await session.begin();
+    await shell.pressStopKey();
+    await session.begin(); // a new dictation: the old words are not the clipboard's any more
+    expect(session.copyUntyped()).toBe(false);
+    await session.abandon();
+    expect(session.copyUntyped()).toBe(false);
+    expect(shell.copied).toEqual([]);
+    expect(logs).toEqual(["[dictate] refused, focus moved before typing"]);
   });
 
   it("a stray Enter press once idle is a harmless no-op", async () => {
@@ -191,9 +264,21 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     expect(session.getState()).toBe("stopped");
     expect(shell.recordingsStopped).toBe(1);
     expect(injector.typed).toHaveLength(0);
-    expect(shell.narrations.at(-1)).toMatch(/30s/);
-    expect(shell.narrations.at(-1)).toMatch(/press Enter/);
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "paused", seconds: 30 });
     expect(shell.disarmStopKeyCalls).toBe(0); // still armed — Enter still finishes it from here
+  });
+
+  it("ten seconds before the cap the notch warns, once, and only while still recording (M39c)", async () => {
+    vi.useFakeTimers();
+    const { shell, session } = setup({ transcriber: new FakeTranscriber("x"), maxRecordingMs: 30_000 });
+
+    await session.begin();
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(shell.dictationViews.map((v) => v.kind)).toEqual(["dictating"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "warning", app: "Notepad" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(shell.dictationViews.map((v) => v.kind)).toEqual(["dictating", "warning", "paused"]);
   });
 
   it("Enter after the cap still transcribes and types what was said", async () => {
@@ -313,7 +398,7 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
 
     expect(injector.typed).toHaveLength(0);
     expect(session.getState()).toBe("idle");
-    expect(shell.results.at(-1)).toMatch(/didn't catch that/i);
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "nothing" });
   });
 
   it("skips transcription entirely for a clip too short to be speech", async () => {
@@ -324,7 +409,8 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     await shell.pressStopKey();
 
     expect(injector.typed).toHaveLength(0);
-    expect(shell.results.at(-1)).toMatch(/didn't catch that/i);
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "nothing" });
+    expect(transcriber.calls).toHaveLength(0);
   });
 
   it("returns to idle (never stranded) when transcription fails", async () => {
@@ -336,7 +422,7 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     await shell.pressStopKey();
 
     expect(session.getState()).toBe("idle");
-    expect(shell.results.at(-1)).toMatch(/whisper exited with code 1/);
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "failed", sentence: "Couldn't transcribe that: whisper exited with code 1" });
 
     await session.begin();
     expect(session.getState()).toBe("recording");
@@ -351,7 +437,7 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     await session.begin();
 
     expect(session.getState()).toBe("idle");
-    expect(shell.results.at(-1)).toMatch(/microphone access was denied/);
+    expect(shell.dictationViews.at(-1)).toEqual({ kind: "failed", sentence: "Couldn't start recording: microphone access was denied" });
   });
 
   it("types the raw transcript verbatim — Enter stops the session but never lands in the text", async () => {

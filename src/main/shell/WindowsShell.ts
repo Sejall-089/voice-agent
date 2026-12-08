@@ -27,6 +27,7 @@ import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
 import { ANSWER, buttonFor, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
 import type { StepsView } from "../../core/notch/steps.ts";
+import { foldAfterMs, type DictationView } from "../../core/notch/dictation.ts";
 
 // What this shell needs from the speech queue — declared here rather than importing
 // SpeechSession so the dependency runs one way: the session depends on the shell (it plays
@@ -629,6 +630,25 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.barStatus = text;
   }
 
+  // M39c. Dictation's state, drawn by the notch (core/notch/dictation.ts). Shown inactive, as
+  // narrate does: dictation is about the app you are already in, and must not take its focus. A
+  // finished dictation folds away by itself (4 s typed or empty, 12 s after a refusal, for "Copy
+  // what you said"); any other state keeps the bar up.
+  showDictation(view: DictationView): void {
+    if (this.window.isDestroyed()) return;
+    if (!this.window.isVisible() && !this.confirmPending) this.showWindow(true);
+    this.window.webContents.send("commandbar:dictation", view);
+    const fold = foldAfterMs(view);
+    if (fold === null) this.cancelAutoHide();
+    else this.scheduleAutoHide(fold);
+  }
+
+  // M39c. "Copy what you said": DictationSession calls this only on that click, with the text it
+  // held back from a refusal.
+  copyToClipboard(text: string): void {
+    clipboard.writeText(text);
+  }
+
   // Take the "there's a confirmation waiting" line down — and ONLY that line, and only while it
   // is still the one on screen. Anything that has replaced it since (a result, a refusal, a
   // question, another narration) is left alone; so is "Thinking…", which is its own channel.
@@ -984,7 +1004,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     });
   }
 
-  private scheduleAutoHide(): void {
+  private scheduleAutoHide(afterMs: number = AUTO_HIDE_MS): void {
     this.cancelAutoHide();
     this.autoHideTimer = setTimeout(() => {
       this.autoHideTimer = null;
@@ -1003,7 +1023,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
         return;
       }
       if (!this.window.isFocused()) this.hide();
-    }, AUTO_HIDE_MS);
+    }, afterMs);
   }
 
   // Checked rather than notified: the voice can end without a caption ever going up (every

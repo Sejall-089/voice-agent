@@ -20,11 +20,19 @@ const everything: NotchInputs = {
   steps: null,
   echo: null,
   long: false,
+  dictation: null,
 };
 
 describe("notchKind: which state is drawn", () => {
   it("nothing going on: typing", () => {
     expect(notchKind({ ...everything, voice: "idle", thinking: false, status: null })).toBe("typing");
+  });
+
+  it("dictation outranks everything, the open microphone included: Ctrl+M's recording is not an instruction (M39c)", () => {
+    const dictating = { kind: "dictating", app: "Notepad" } as const;
+    expect(notchKind({ ...everything, dictation: dictating, voice: "recording" })).toBe("dictation");
+    expect(notchKind({ ...everything, dictation: dictating, voice: "stopped" })).toBe("dictation");
+    expect(notchKind({ ...everything, dictation: { kind: "typed", words: 3, app: null }, question: "Which channel?", steps, echo: echoOf({ kind: "answer" }) })).toBe("dictation");
   });
 
   it("a question outranks the microphone, steps, a result, narration and thinking", () => {

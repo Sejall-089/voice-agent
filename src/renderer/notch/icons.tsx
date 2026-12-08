@@ -111,6 +111,16 @@ export function HandIcon(): JSX.Element {
   );
 }
 
+// Dictation (M39c): a keyboard, green while it dictates.
+export function KeyboardIcon(): JSX.Element {
+  return (
+    <Outline>
+      <rect x="3" y="6" width="18" height="12" rx="2.5" />
+      <path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
+    </Outline>
+  );
+}
+
 // Pointing, beside "Pointing is off": an arrow cursor, in the pointer's own blue. (The services
 // have their own logos: ServiceLogo.tsx.)
 export function PointerIcon(): JSX.Element {

@@ -3,6 +3,7 @@ import {
   createOnDictateHotkey,
   dictationIsBusy,
   combineInstructionBusy,
+  onCopyDictation,
 } from "../src/main/dictate.ts";
 
 // The mutual-exclusion rule (M12, widened M12.1): DictationSession and VoiceSession share one
@@ -197,5 +198,31 @@ describe("combineInstructionBusy while a chain is running (M17)", () => {
     const busy = combineInstructionBusy({ getState: () => "idle" }, idleShell);
 
     expect(busy.getState()).toBe("idle");
+  });
+});
+
+describe("onCopyDictation: 'Copy what you said' (M39c)", () => {
+  const copier = (held: boolean) => {
+    const calls: string[] = [];
+    return { calls, copyUntyped: () => (calls.push("copy"), held) };
+  };
+
+  it("from the bar: asks the session, which copies what it held back", () => {
+    const session = copier(true);
+    expect(onCopyDictation(true, session, () => undefined)).toBe(true);
+    expect(session.calls).toEqual(["copy"]);
+  });
+
+  it("from any other window: ignored, logged, and the session is never asked", () => {
+    const session = copier(true);
+    const logs: string[] = [];
+    expect(onCopyDictation(false, session, (line) => logs.push(line))).toBe(false);
+    expect(session.calls).toEqual([]);
+    expect(logs).toEqual(["[dictate] copy ignored: not from the bar"]);
+  });
+
+  it("nothing held, or no dictation at all (voice off): false", () => {
+    expect(onCopyDictation(true, copier(false), () => undefined)).toBe(false);
+    expect(onCopyDictation(true, null, () => undefined)).toBe(false);
   });
 });

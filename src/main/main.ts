@@ -31,7 +31,7 @@ import {
 import { VoiceSession } from "./shell/VoiceSession.ts";
 import { DictationSession } from "./shell/DictationSession.ts";
 import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
-import { combineInstructionBusy, createOnDictateHotkey } from "./dictate.ts";
+import { combineInstructionBusy, createOnDictateHotkey, onCopyDictation } from "./dictate.ts";
 import { onSettingsGear, onSetupButton } from "./settingsGear.ts";
 import { IslandPlacement } from "./islandPlacement.ts";
 import { onHistoryPage } from "./historyHandler.ts";
@@ -926,6 +926,10 @@ app.whenReady().then(() => {
   // and a second process to dispose.
   shell.attachInput(injector);
   const dictation = transcriber ? new DictationSession(shell, transcriber, injector) : null;
+  // M39c: "Copy what you said" after a refusal (dictate.ts onCopyDictation).
+  ipcMain.handle("commandbar:copy-dictation", (event) =>
+    onCopyDictation(event.sender === commandBar?.webContents, dictation),
+  );
 
   // M23. "The user has started something else": detach the job that had the bar, close the
   // pill's list. The pill's controller is built further down (it needs voice, dictation and

@@ -122,6 +122,7 @@ const { onSettingsGear } = await import("../src/main/settingsGear.ts");
 const { PLAYBACK_CEILING_MS } = await import("../src/main/shell/playbackLimit.ts");
 const { FakeTranscriber } = await import("./FakeTranscriber.ts");
 const { MockInputInjector } = await import("./MockInputInjector.ts");
+const { clipboard } = await import("electron");
 
 // The global Escape handler currently held, if the bar is visible.
 function escapeHandler(): (() => void) | undefined {
@@ -697,6 +698,68 @@ describe("WindowsShell — dictation is heard by every dismissal path, with no s
 // (mocked electron), which is the only faithful way to prove the global registration itself
 // works — a unit test against MockShell (DictationSession.test.ts) proves the session's own
 // logic, but not that WindowsShell.armStopKey actually arms the real "Return" accelerator.
+describe("WindowsShell.showDictation — dictation's notch states (M39c)", () => {
+  const dictationSent = (): unknown[] => window.sent.filter((m) => m.channel === "commandbar:dictation").map((m) => m.args[0]);
+
+  it("shows the bar WITHOUT focus and sends the view", () => {
+    shell.showDictation({ kind: "dictating", app: "Notepad" });
+    expect(window.isVisible()).toBe(true);
+    expect(window.isFocused()).toBe(false);
+    expect(dictationSent()).toEqual([{ kind: "dictating", app: "Notepad" }]);
+  });
+
+  it("a typed dictation folds away after 4 s, an empty one too", () => {
+    vi.useFakeTimers();
+    for (const view of [{ kind: "typed", words: 3, app: "Notepad" }, { kind: "nothing" }] as const) {
+      shell.showDictation(view);
+      vi.advanceTimersByTime(3_999);
+      expect(window.isVisible()).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(window.isVisible()).toBe(false);
+    }
+  });
+
+  it("a refusal stays 12 s, for 'Copy what you said'", () => {
+    vi.useFakeTimers();
+    shell.showDictation({ kind: "refused", reason: "focusMoved", detail: null });
+    vi.advanceTimersByTime(11_999);
+    expect(window.isVisible()).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(window.isVisible()).toBe(false);
+  });
+
+  it("a dictation still going never folds away: a state after a finished one cancels its fold", () => {
+    vi.useFakeTimers();
+    shell.showDictation({ kind: "typed", words: 1, app: null });
+    shell.showDictation({ kind: "dictating", app: null }); // the next Ctrl+M, inside the 4 s
+    vi.advanceTimersByTime(60_000);
+    expect(window.isVisible()).toBe(true);
+  });
+
+  it("the whole run through the real shell: idle's 12 s auto-hide is replaced by the typed state's 4 s", async () => {
+    vi.useFakeTimers();
+    const dictation = new DictationSession(shell, new FakeTranscriber("hello there"), new MockInputInjector());
+    const beginning = dictation.begin();
+    await Promise.resolve();
+    ackVoiceStarted();
+    await beginning;
+    const finishing = dictation.finish();
+    await Promise.resolve();
+    ackVoiceAudio();
+    await finishing;
+    expect(dictationSent().at(-1)).toMatchObject({ kind: "typed", words: 2 });
+    vi.advanceTimersByTime(4_000);
+    expect(window.isVisible()).toBe(false);
+  });
+
+  it("copyToClipboard writes exactly the text it is given", () => {
+    const write = vi.spyOn(clipboard, "writeText");
+    shell.copyToClipboard("what was said");
+    expect(write).toHaveBeenCalledWith("what was said");
+    write.mockRestore();
+  });
+});
+
 describe("WindowsShell.armStopKey — Enter finishes a live dictation, globally", () => {
   it("is not registered before any dictation session has begun", () => {
     expect(enterHandler()).toBeUndefined();

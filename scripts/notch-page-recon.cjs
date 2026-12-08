@@ -23,6 +23,8 @@
 //          state's (core/notch/shape.ts NOTCH_WIDTH, plus the shoulders);
 //   FIT    nothing drawn is cut off: the content fits the body (or the body scrolls at its ceiling);
 //   COLOUR the notch is #0b0b0b in light and dark mode alike; the sheet follows the mode.
+// M39c adds dictation's states (Ctrl+M into another app), each also checked for a line that is
+// not cut off (DICTATION LINE).
 // And across changes: GROW the first report after a change to a bigger state is already the
 // final (or a bigger) size; SHRINK the window is not made smaller until the morph has had its time.
 const { app, BrowserWindow, ipcMain, nativeTheme, screen } = require("electron");
@@ -35,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const MORPH_MS = 380;
 const SHOULDER = 14;
-const WIDTH = { typing: 540, listening: 540, thinking: 460, answer: 520, slim: 420, ask: 520, steps: 460, status: 520, error: 460, cantDo: 460, notSetUp: 480, firstRun: 460, stopped: 520 };
+const WIDTH = { typing: 540, listening: 540, thinking: 460, answer: 520, slim: 420, ask: 520, steps: 460, status: 520, error: 460, cantDo: 460, notSetUp: 480, firstRun: 460, stopped: 520, dictation: 480 };
 
 const LONG = [
   "Priya wants to move Friday's design review, and needs an answer by tomorrow.",
@@ -65,6 +67,18 @@ const STATES = [
   ["notSetUp", (send) => send("commandbar:echo", echo("Slack isn't set up yet. Add a Slack bot token or a webhook.", { kind: "notSetUp", features: ["slack"] }, { button: { label: "Set up", target: { page: "accounts", card: "slack" } } }))],
   ["firstRun", (send) => send("commandbar:echo", echo("Add your OpenAI key to start", { kind: "firstRun" }, { button: { label: "Open settings", target: { page: "accounts", card: "openai" } } }))],
   ["ask", (send) => send("commandbar:ask", "Which channel should I send it to?")],
+  // M39c: dictation, as DictationSession sends it. The app name is the longest the notch allows
+  // (core/notch/dictation.ts APP_NAME_MAX, 32), so the lines are measured at their widest.
+  ["dictating", (send) => { send("commandbar:ask", null); send("voice:state", "recording"); send("commandbar:dictation", { kind: "dictating", app: "Visual Studio Code Insiders App" }); }, "dictation"],
+  ["dictation-warning", (send) => send("commandbar:dictation", { kind: "warning", app: "Notepad" }), "dictation"],
+  ["dictation-paused", (send) => { send("voice:state", "stopped"); send("commandbar:dictation", { kind: "paused", seconds: 90 }); }, "dictation"],
+  ["dictation-transcribing", (send) => { send("voice:state", "transcribing"); send("commandbar:dictation", { kind: "transcribing" }); }, "dictation"],
+  ["dictation-inserting", (send) => send("commandbar:dictation", { kind: "inserting", app: "Visual Studio Code Insiders App" }), "dictation"],
+  ["dictation-typed", (send) => { send("voice:state", "idle"); send("commandbar:dictation", { kind: "typed", words: 128, app: "Visual Studio Code Insiders App" }); }, "dictation"],
+  ["dictation-nothing", (send) => send("commandbar:dictation", { kind: "nothing" }), "dictation"],
+  ["dictation-refused", (send) => send("commandbar:dictation", { kind: "refused", reason: "typingFailed", detail: "Typing was blocked partway through (4/38 keystrokes delivered, Win32 error 5) — most likely the focused window has higher privileges than this app." }), "dictation"],
+  ["dictation-focus", (send) => send("commandbar:dictation", { kind: "refused", reason: "focusMoved", detail: null }), "dictation"],
+  ["dictation-failed", (send) => send("commandbar:dictation", { kind: "failed", sentence: "Couldn't transcribe that: whisper exited with code 3221225477 while it was reading its model file, which may be damaged or only partly downloaded." }), "dictation"],
 ];
 
 const MEASURE = `(() => {
@@ -86,6 +100,7 @@ const MEASURE = `(() => {
     sheetScroll: sheet ? { scroll: sheet.scrollHeight, client: sheet.clientHeight } : null,
     sheetLum: lum(sheet),
     fill: path ? getComputedStyle(path).fill : null,
+    lineCut: (() => { const t = document.querySelector(".dictation-text"); return t ? t.scrollWidth > t.clientWidth + 1 : null; })(),
   };
 })()`;
 
@@ -127,7 +142,7 @@ async function run(theme) {
   const send = (...args) => win.webContents.send(...args);
 
   let last = null;
-  for (const [name, act] of STATES) {
+  for (const [name, act, expectKind = name] of STATES) {
     const sentAt = Date.now();
     const before = reports.length;
     act(send);
@@ -135,8 +150,9 @@ async function run(theme) {
     const m = await win.webContents.executeJavaScript(MEASURE);
     const bounds = win.getBounds();
     const tag = `${theme} ${name}`;
-    check(`${tag}: the page is in this state`, m.kind === name, m.kind);
-    check(`${tag}: the shape is the state's width`, m.shapeWidth === WIDTH[name] + 2 * SHOULDER, m.shapeWidth);
+    check(`${tag}: the page is in this state`, m.kind === expectKind, m.kind);
+    check(`${tag}: the shape is the state's width`, m.shapeWidth === WIDTH[expectKind] + 2 * SHOULDER, m.shapeWidth);
+    if (expectKind === "dictation") check(`${tag}: DICTATION LINE - not cut off`, m.lineCut === false, m.lineCut);
     check(
       `${tag}: the window is exactly the size of the drawing`,
       Math.abs(bounds.width - Math.round(m.drawing.w)) <= 1 && Math.abs(bounds.height - Math.round(m.drawing.h)) <= 1,
@@ -171,6 +187,7 @@ async function run(theme) {
   }
 
   // A very long answer: the sheet stops at its ceiling and scrolls; the window stays inside 0.7.
+  send("commandbar:reset"); // the dictation look lasts until a show or a reset
   send("commandbar:ask", null);
   send("commandbar:echo", echo(VERY_LONG));
   await sleep(MORPH_MS + 450);
@@ -179,7 +196,7 @@ async function run(theme) {
   check(`${theme} very long answer: the sheet scrolls`, tall.sheetScroll !== null && tall.sheetScroll.scroll > tall.sheetScroll.client + 10, tall.sheetScroll);
   check(`${theme} very long answer: the window stays within 70% of the work area`, tallBounds.height <= Math.floor(workArea.height * 0.7), { tallBounds, workArea });
   check(`${theme} very long answer: the window is the drawing`, Math.abs(tallBounds.height - Math.round(tall.drawing.h)) <= 1, { tallBounds, drawing: tall.drawing });
-  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-14-very-long.png`), (await win.webContents.capturePage()).toPNG());
+  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${STATES.length + 1}-very-long.png`), (await win.webContents.capturePage()).toPNG());
 
   // The bottom edge (notepad-font F3): a floating shape, no shoulders.
   send("commandbar:reset");
@@ -187,7 +204,7 @@ async function run(theme) {
   await sleep(MORPH_MS + 300);
   const d = await win.webContents.executeJavaScript(`document.querySelector(".notch-shape path")?.getAttribute("d") ?? ""`);
   check(`${theme} bottom: a floating shape, no shoulders`, d.length > 0 && !d.includes("A14 14"), d.slice(0, 40));
-  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-15-bottom.png`), (await win.webContents.capturePage()).toPNG());
+  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${STATES.length + 2}-bottom.png`), (await win.webContents.capturePage()).toPNG());
   send("commandbar:anchor", "top");
 
   win.destroy();

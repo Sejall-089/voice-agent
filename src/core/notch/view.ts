@@ -5,6 +5,9 @@
 // condition held. The notch shows ONE state at a time (docs/M39-plan.md, Part A), so the
 // conditions have an order, decided here, in one place a test can reach:
 //
+//   0. dictation (M39c): Ctrl+M types into another app, and the bar is only its indicator. It is
+//      never up at the same time as a question, a run or a chain (dictate.ts blocks the hotkey
+//      for all of them), so first is simply where it is checked;
 //   1. a question the app is waiting on (amber): the user is what it waits for;
 //   2. the microphone: listening, or stopped at the 90 s cap;
 //   3. a chain's steps, while the chain runs;
@@ -19,6 +22,7 @@
 import type { NotchKind } from "./shape.ts";
 import type { NotchEcho } from "./look.ts";
 import type { StepsView } from "./steps.ts";
+import type { DictationView } from "./dictation.ts";
 
 export type BarVoice = "idle" | "recording" | "stopped" | "transcribing";
 
@@ -31,9 +35,12 @@ export interface NotchInputs {
   echo: NotchEcho | null;
   // The answer is too long for the notch (answerIsLong): it goes in the light sheet.
   long: boolean;
+  // M39c. Dictation's state, from its last view until the bar is shown or reset.
+  dictation: DictationView | null;
 }
 
 export function notchKind(inputs: NotchInputs): NotchKind {
+  if (inputs.dictation !== null) return "dictation";
   if (inputs.question !== null) return "ask";
   if (inputs.voice === "recording") return "listening";
   if (inputs.voice === "stopped") return "stopped";

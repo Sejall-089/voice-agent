@@ -16,11 +16,13 @@ import {
   HandIcon,
   InfoIcon,
   KeyIcon,
+  KeyboardIcon,
   MicIcon,
   QuestionIcon,
   StopSquareIcon,
 } from "./notch/icons.tsx";
 import { ServiceLogo } from "./notch/ServiceLogo.tsx";
+import { dictationDetail, dictationLine, type DictationView } from "../core/notch/dictation.ts";
 import type { IslandAnchor } from "../core/island.ts";
 import type { NotchEcho } from "../core/notch/look.ts";
 import type { StepsView } from "../core/notch/steps.ts";
@@ -84,6 +86,8 @@ export function CommandBar(): JSX.Element {
   const [question, setQuestion] = useState<string | null>(null);
   // M39b: a chain's steps and how far it has got, while it runs.
   const [steps, setSteps] = useState<StepsView | null>(null);
+  // M39c. Dictation (Ctrl+M) into another app: what it is doing, or how it ended.
+  const [dictation, setDictation] = useState<DictationView | null>(null);
   // M39b: which edge the island is at (notepad-font F3 moves it to the bottom).
   const [anchor, setAnchor] = useState<IslandAnchor>("top");
   // M39b: the voice is saying something now (the bars fade out).
@@ -144,6 +148,7 @@ export function CommandBar(): JSX.Element {
       setStatus(null);
       setQuestion(null);
       setSteps(null);
+      setDictation(null);
       setSpeaking(false);
       setLong(false);
       setEditing(false);
@@ -200,6 +205,7 @@ export function CommandBar(): JSX.Element {
     const offStatus = window.api.onStatus((value) => setStatus(value));
     const offReset = window.api.onReset(() => clear());
     const offSteps = window.api.onSteps((view) => setSteps(view));
+    const offDictation = window.api.onDictation((view) => setDictation(view));
     const offAnchor = window.api.onAnchor((value) => setAnchor(value));
 
     const offThinking = window.api.onThinking((on) => setThinking(on));
@@ -272,6 +278,7 @@ export function CommandBar(): JSX.Element {
       offEcho();
       offReset();
       offSteps();
+      offDictation();
       offAnchor();
       offThinking();
       offCaption();
@@ -316,7 +323,7 @@ export function CommandBar(): JSX.Element {
   };
 
   const listening = voiceRef.current === "recording" || voiceRef.current === "stopped";
-  const kind = notchKind({ voice, thinking, question, status, steps, echo, long });
+  const kind = notchKind({ voice, thinking, question, status, steps, echo, long, dictation });
   const line = LINE_KINDS.has(kind) && !editing;
   const sweep = SWEEP_KINDS.has(kind) && !editing && text.length > 0;
 
@@ -385,7 +392,7 @@ export function CommandBar(): JSX.Element {
             : line
               ? ""
               : "Ask me anything, or just talk";
-  const showBars = kind !== "typing" && kind !== "ask" && kind !== "stopped";
+  const showBars = kind !== "typing" && kind !== "ask" && kind !== "stopped" && kind !== "dictation";
   const echoText = echo?.text ?? "";
 
   const sheet =
@@ -477,6 +484,10 @@ export function CommandBar(): JSX.Element {
 
         {kind === "ask" && <div className="notch-hint">enter to answer · esc to cancel, nothing is sent</div>}
 
+        {/* M39c. Dictating into another app. The box above is hidden (styles.css): this bar is
+            only dictation's indicator, and never takes focus from the app being typed into. */}
+        {kind === "dictation" && dictation !== null && <DictationRows view={dictation} read={readLevel} />}
+
         {/* What the app is about to do inside another app, said before it does it. There is no
             undo for opening someone's reply box, so being told is the protection. */}
         {status !== null && (kind === "status" || kind === "steps") && <div className="command-status">{status}</div>}
@@ -519,6 +530,62 @@ export function CommandBar(): JSX.Element {
         {echo !== null && echo.look.kind === "answer" && <ResultText text={echo.text} />}
       </div>
     </>
+  );
+}
+
+// M39c. Dictation's line (core/notch/dictation.ts decides the words and colours), its bars, the
+// input host's own sentence under a refusal, and "Copy what you said".
+function DictationRows({ view, read }: { view: DictationView; read: () => number }): JSX.Element {
+  const line = dictationLine(view);
+  const detail = dictationDetail(view);
+  const icon =
+    view.kind === "typed" ? (
+      <CheckCircleIcon />
+    ) : view.kind === "paused" ? (
+      <StopSquareIcon />
+    ) : line.tone === "red" ? (
+      <AlertIcon />
+    ) : line.tone === "grey" ? (
+      <InfoIcon />
+    ) : (
+      <KeyboardIcon />
+    );
+  return (
+    <div className={`dictation tone-${line.tone}`} data-dictation={view.kind}>
+      <div className="notch-row">
+        <span className="lead">{icon}</span>
+        <span className="dictation-text">{line.text}</span>
+        {(line.hint !== null || line.bars !== "off") && (
+          <span className="trail">
+            {line.hint !== null && <span className="notch-hint-inline">{line.hint}</span>}
+            {line.bars !== "off" && <Bars mode={line.bars} read={read} />}
+          </span>
+        )}
+      </div>
+      {detail !== null && <div className="dictation-detail">{detail}</div>}
+      {line.copy && <CopyWhatYouSaid key={JSON.stringify(view)} />}
+    </div>
+  );
+}
+
+// The chip under a refusal. The page holds no dictated text: main copies what it held back, and
+// says whether there was anything (a new dictation since, and there is not).
+function CopyWhatYouSaid(): JSX.Element {
+  const [state, setState] = useState<"ready" | "copied" | "gone">("ready");
+  if (state === "gone") return <></>;
+  return (
+    <div className="dictation-actions">
+      <button
+        type="button"
+        className="chip-button"
+        disabled={state === "copied"}
+        onClick={() => {
+          void window.api.copyDictation().then((ok) => setState(ok ? "copied" : "gone"));
+        }}
+      >
+        {state === "copied" ? "Copied" : "Copy what you said"}
+      </button>
+    </div>
   );
 }
 

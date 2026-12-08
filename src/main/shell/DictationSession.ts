@@ -1,12 +1,7 @@
 import type { AudioClip, Transcriber } from "../../core/types.ts";
 import type { ForegroundWindow, InputInjector } from "./InputInjector.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
-import type { ResultLook } from "../../core/notch/look.ts";
-
-// M39b: how dictation's endings are drawn until M39c gives dictation its own notch states:
-// nothing heard is grey (nothing broke), every other failure red.
-const BROKE: ResultLook = { kind: "error" };
-const NOTHING: ResultLook = { kind: "cantDo" };
+import { appNameFromTitle, countWords, type DictationView } from "../../core/notch/dictation.ts";
 
 // System-wide dictation (M12): hold nothing, tap a SEPARATE hotkey to start, then press
 // ENTER to stop and type the transcript into whatever OS window currently has focus — in ANY
@@ -48,7 +43,6 @@ const DEFAULT_MIN_CLIP_MS = 300; // shorter than this is a stray keypress, not s
 const WARNING_BEFORE_CAP_MS = 10_000; // how long before the cap to give a heads-up, so a
 // long dictation never gets cut off mid-sentence blind — see the note above on why the cap
 // was raised to 90s in the first place.
-const NOTHING_HEARD = "I didn't catch that — nothing was typed.";
 
 export interface DictationSessionOptions {
   maxRecordingMs?: number;
@@ -56,15 +50,20 @@ export interface DictationSessionOptions {
 }
 
 // The shell surface dictation needs: the same microphone primitives VoiceShell already
-// defines, plus `narrate` (WindowsShell.narrate — the same commandbar:status channel M10
-// wired for `caution`-tool narration) to name the window it is about to type into before it
-// types into it, plus arm/disarmStopKey (WindowsShell's global Enter registration, scoped to
-// exactly one recording's lifetime).
+// defines, plus `showDictation` (M39c: the notch's dictation states, core/notch/dictation.ts,
+// which name the window it is about to type into before it types into it), arm/disarmStopKey
+// (WindowsShell's global Enter registration, scoped to exactly one recording's lifetime), and
+// `copyToClipboard`, used only when the user clicks "Copy what you said" after a refusal.
 export interface DictationShell extends VoiceShell {
-  narrate(text: string): void;
+  showDictation(view: DictationView): void;
   armStopKey(onStop: () => void | Promise<void>): void;
   disarmStopKey(): void;
+  copyToClipboard(text: string): void;
 }
+
+// Logged so a live run shows how each dictation ended. Never the dictated text itself: a log is
+// kept, and what someone dictates is theirs.
+type Log = (line: string) => void;
 
 export class DictationSession {
   private state: VoiceState = "idle";
@@ -75,6 +74,11 @@ export class DictationSession {
   // Where focus was when recording began — re-checked right before typing, so a focus
   // change while speaking or transcribing refuses rather than typing into the wrong window.
   private target: ForegroundWindow | null = null;
+  // The app's name for the notch ("Notepad"), from the target's title.
+  private app: string | null = null;
+  // M39c. What was heard and NOT typed (a refusal), held for "Copy what you said". Kept in main
+  // and never sent to the page: the clipboard is written only on that click, and only with this.
+  private untyped: string | null = null;
 
   private readonly maxRecordingMs: number;
   private readonly minClipMs: number;
@@ -84,6 +88,7 @@ export class DictationSession {
     private readonly transcriber: Transcriber,
     private readonly injector: InputInjector,
     options: DictationSessionOptions = {},
+    private readonly log: Log = (line) => console.log(line),
   ) {
     this.maxRecordingMs = options.maxRecordingMs ?? DEFAULT_MAX_RECORDING_MS;
     this.minClipMs = options.minClipMs ?? DEFAULT_MIN_CLIP_MS;
@@ -104,17 +109,17 @@ export class DictationSession {
 
     // Captured BEFORE the microphone opens (which takes a moment), and BEFORE anything is
     // narrated — the whole point is knowing where text will land before you speak, not after.
+    this.untyped = null;
     try {
       this.target = await this.injector.getForegroundWindow();
     } catch {
       this.target = null;
     }
+    this.app = appNameFromTitle(this.target?.title ?? null);
 
     this.enter("recording");
     this.shell.armStopKey(() => this.finish());
-    this.shell.narrate(
-      `Dictating into — ${this.target?.title ?? "the focused window"} — press Enter when done, Esc to cancel.`,
-    );
+    this.shell.showDictation({ kind: "dictating", app: this.app });
     this.capTimer = setTimeout(
       () => void this.stopAtCap(),
       this.maxRecordingMs,
@@ -125,9 +130,7 @@ export class DictationSession {
     );
     this.warningTimer = setTimeout(() => {
       if (this.is("recording")) {
-        this.shell.narrate(
-          "10 seconds left — wrap up, or recording will pause automatically.",
-        );
+        this.shell.showDictation({ kind: "warning", app: this.app });
       }
     }, warningDelay);
 
@@ -135,8 +138,7 @@ export class DictationSession {
       await this.shell.startRecording();
     } catch (error) {
       if (this.is("recording")) {
-        this.enter("idle");
-        this.shell.showResult(`Couldn't start recording: ${messageOf(error)}`, BROKE);
+        this.end({ kind: "failed", sentence: `Couldn't start recording: ${messageOf(error)}` }, "the microphone did not start");
       }
     }
   }
@@ -155,13 +157,14 @@ export class DictationSession {
     // letters corruption seen live. Moving this up makes the guard-check-and-claim atomic.
     const wasStopped = this.is("stopped");
     this.enter("transcribing");
+    this.shell.showDictation({ kind: "transcribing" });
 
     const clip = wasStopped ? this.heldClip : await this.stopRecording();
     this.heldClip = null;
     if (!clip) return;
 
     if (clip.durationMs < this.minClipMs || clip.wav.byteLength === 0) {
-      this.giveUp(NOTHING_HEARD, NOTHING);
+      this.end({ kind: "nothing" }, "nothing heard");
       return;
     }
 
@@ -169,13 +172,13 @@ export class DictationSession {
     try {
       transcript = await this.transcriber.transcribe(clip);
     } catch (error) {
-      this.giveUp(`Couldn't transcribe that: ${messageOf(error)}`);
+      this.end({ kind: "failed", sentence: `Couldn't transcribe that: ${messageOf(error)}` }, "the transcription failed");
       return;
     }
 
     const text = transcript.trim();
     if (text.length === 0) {
-      this.giveUp(NOTHING_HEARD, NOTHING);
+      this.end({ kind: "nothing" }, "nothing heard");
       return;
     }
 
@@ -189,22 +192,38 @@ export class DictationSession {
       current = null;
     }
     if (!this.focusUnchanged(current)) {
-      this.giveUp(
-        `Focus moved before I could type that — nothing was typed. You said: "${text}"`,
-      );
+      // Checked before any key is sent, so here it is KNOWN that nothing was typed.
+      this.untyped = text;
+      this.end({ kind: "refused", reason: "focusMoved", detail: null }, "refused, focus moved before typing");
       return;
     }
 
     this.enter("inserting");
+    this.shell.showDictation({ kind: "inserting", app: this.app });
     try {
       await this.injector.typeText(text);
     } catch (error) {
-      this.giveUp(`${messageOf(error)} Nothing was typed. You said: "${text}"`);
+      // NOT "nothing was typed": the host types a character at a time, and a block partway
+      // through, or a timeout, may have left some of it in the window. Its own sentence says how
+      // far it got, and is shown as it is (M39c; until then "Nothing was typed." was added to it,
+      // which a partial block made untrue).
+      this.untyped = text;
+      this.end({ kind: "refused", reason: "typingFailed", detail: messageOf(error) }, "refused, typing failed");
       return;
     }
 
-    this.enter("idle", text);
-    this.shell.showResult(`Typed: "${text}"`);
+    const words = countWords(text);
+    this.end({ kind: "typed", words, app: this.app }, `typed ${words} ${words === 1 ? "word" : "words"}`);
+  }
+
+  // "Copy what you said", after a refusal: the text that was heard and not typed goes on the
+  // clipboard, on this click and no other way. False when there is nothing held (no refusal, or a
+  // new dictation has started since).
+  copyUntyped(): boolean {
+    if (this.untyped === null) return false;
+    this.shell.copyToClipboard(this.untyped);
+    this.log(`[dictate] copied what was said to the clipboard (${this.untyped.length} characters)`);
+    return true;
   }
 
   private focusUnchanged(current: ForegroundWindow | null): boolean {
@@ -221,6 +240,7 @@ export class DictationSession {
     const wasCapturing = this.is("recording");
     this.heldClip = null;
     this.target = null;
+    this.untyped = null;
     this.enter("idle");
     if (wasCapturing) {
       try {
@@ -244,27 +264,27 @@ export class DictationSession {
     // Derived from maxRecordingMs, not a literal — this drifted out of sync with the actual
     // cap once DEFAULT_MAX_RECORDING_MS changed from 30s to 90s and would have kept
     // announcing the old duration regardless of what was actually configured.
-    const seconds = Math.round(this.maxRecordingMs / 1000);
-    this.shell.narrate(
-      `Recording paused at ${seconds}s — press Enter to type it, or Esc to discard.`,
-    );
+    this.shell.showDictation({ kind: "paused", seconds: Math.round(this.maxRecordingMs / 1000) });
   }
 
   private async stopRecording(): Promise<AudioClip | null> {
     try {
       return await this.shell.stopRecording();
     } catch (error) {
-      this.giveUp(`Couldn't finish recording: ${messageOf(error)}`);
+      this.end({ kind: "failed", sentence: `Couldn't finish recording: ${messageOf(error)}` }, "the recording did not finish");
       return null;
     }
   }
 
-  private giveUp(message: string, look: ResultLook = BROKE): void {
+  // Every ending: back to idle (which disarms Enter), the ending drawn, and one log line saying
+  // how it ended.
+  private end(view: DictationView, how: string): void {
     this.enter("idle");
-    this.shell.showResult(message, look);
+    this.shell.showDictation(view);
+    this.log(`[dictate] ${how}`);
   }
 
-  private enter(state: VoiceState, detail?: string): void {
+  private enter(state: VoiceState): void {
     if (this.capTimer !== null) {
       clearTimeout(this.capTimer);
       this.capTimer = null;
@@ -274,9 +294,11 @@ export class DictationSession {
       this.warningTimer = null;
     }
     this.state = state;
-    this.shell.showVoiceState(state, detail);
+    // No `detail`: the bar would take it as the words of an instruction (M39b puts heard words in
+    // the box), and dictated words are not one.
+    this.shell.showVoiceState(state);
     // The single centralized disarm point: every exit path (a successful finish(), every
-    // giveUp() failure branch, and abandon()) already funnels through enter("idle", …), so
+    // end() failure branch, and abandon()) already funnels through enter("idle"), so
     // this one line covers all of them — no per-call-site disarming needed. armStopKey()
     // itself is idempotent, so there's no matching "arm on entering recording" needed here;
     // begin() arms it once, directly, at the one place a fresh recording actually starts.

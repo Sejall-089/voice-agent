@@ -71,7 +71,8 @@ export type NotchKind =
   | "cantDo" // grey: it can't do that
   | "notSetUp" // a service's logo, its sentence and a button
   | "firstRun" // no OpenAI key yet
-  | "stopped"; // the 90 s recording cap
+  | "stopped" // the 90 s recording cap
+  | "dictation"; // M39c: dictating into another app (Ctrl+M), and how it ended
 
 // The body's width in each state, from the agreed mockups (tour part 1).
 export const NOTCH_WIDTH: Readonly<Record<NotchKind, number>> = {
@@ -88,6 +89,7 @@ export const NOTCH_WIDTH: Readonly<Record<NotchKind, number>> = {
   notSetUp: 480,
   firstRun: 460,
   stopped: 520,
+  dictation: 480,
 };
 
 // The one-line row's height, and the floor under any body.

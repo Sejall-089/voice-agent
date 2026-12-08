@@ -158,10 +158,11 @@ describe("a blocked microphone (dictation)", () => {
     await beginning;
 
     expect(dictation.getState()).toBe("idle");
-    // M39b: the echo is {text, look, ...}, and this one is drawn as an error (red).
-    expect(w.on("commandbar:echo").map((args) => args[0])).toContainEqual(
-      expect.objectContaining({ text: `Couldn't start recording: ${BLOCKED}`, look: { kind: "error" } }),
-    );
+    // M39c: dictation's own state, drawn red by the notch (core/notch/dictation.ts).
+    expect(w.on("commandbar:dictation").map((args) => args[0])).toContainEqual({
+      kind: "failed",
+      sentence: `Couldn't start recording: ${BLOCKED}`,
+    });
     expect(w.on("voice:state").at(-1)?.[0]).toBe("idle");
     expect(w.shell.isForegroundFree()).toBe(true);
   });

@@ -102,3 +102,23 @@ export function combineInstructionBusy(
     },
   };
 }
+
+// M39c. "Copy what you said", clicked in the notch after dictation could not type what it heard.
+// Only the bar's own page may ask (an IPC message from any other window is ignored), and the text
+// is never in the request: DictationSession copies what IT held back from the refusal, and says
+// whether there was anything. Here rather than in main.ts, where nothing could test it.
+export interface UntypedCopier {
+  copyUntyped(): boolean;
+}
+
+export function onCopyDictation(
+  fromBar: boolean,
+  dictation: UntypedCopier | null,
+  log: (line: string) => void = (line) => console.log(line),
+): boolean {
+  if (!fromBar) {
+    log("[dictate] copy ignored: not from the bar");
+    return false;
+  }
+  return dictation?.copyUntyped() ?? false;
+}

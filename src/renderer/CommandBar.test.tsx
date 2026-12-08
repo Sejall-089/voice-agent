@@ -32,6 +32,8 @@ function fakeApi() {
   // M39b: every size the page reported, kept apart from `sent`.
   const sizes: { width: number; height: number }[] = [];
   const handlers = new Map<string, (...args: never[]) => void>();
+  // M39c: what main answers to "Copy what you said" (whether it held any text).
+  const copyReply = { ok: true };
   const on =
     (name: string) =>
     (callback: (...args: never[]) => void): (() => void) => {
@@ -52,6 +54,7 @@ function fakeApi() {
     onThinking: on("thinking"),
     onCaption: on("caption"),
     onSteps: on("steps"),
+    onDictation: on("dictation"),
     onAnchor: on("anchor"),
     onSpeechQueued: on("speechQueued"),
     onSpeak: on("speak"),
@@ -62,6 +65,7 @@ function fakeApi() {
     close: () => void sent.push("close"),
     openSettings: () => void sent.push("openSettings"),
     openSetup: (target: unknown) => void sent.push(`openSetup:${JSON.stringify(target)}`),
+    copyDictation: (...args: unknown[]) => (sent.push(`copyDictation:${JSON.stringify(args)}`), Promise.resolve(copyReply.ok)),
     reportSize: (size: { width: number; height: number }) => (sizes.push(size), Promise.resolve()),
     notifyTyping: () => void sent.push("typing"),
     openResultLink: () => undefined,
@@ -74,7 +78,7 @@ function fakeApi() {
     if (handler === undefined) throw new Error(`nothing is listening for ${name}`);
     act(() => handler(...args));
   };
-  return { api, sent, fire, sizes };
+  return { api, sent, fire, sizes, copyReply };
 }
 
 let host: HTMLDivElement;
@@ -845,5 +849,106 @@ describe("the next instruction in the open island (M38 F3)", () => {
       'submit:"what\'s the date?"',
     ]);
     expect(host.querySelector(".command-echo")).toBeNull();
+  });
+});
+
+describe("dictation in the notch (M39c)", () => {
+  const row = (): Element | null => host.querySelector(".dictation");
+  const line = (): string => host.querySelector(".dictation-text")?.textContent ?? "";
+
+  it("DICTATING: the dictation state, not listening, though the microphone is open; the box is hidden", () => {
+    bridge.fire("voiceState", "recording");
+    bridge.fire("dictation", { kind: "dictating", app: "Notepad" });
+    expect(kind()).toBe("dictation");
+    expect(row()?.getAttribute("data-dictation")).toBe("dictating");
+    expect(line()).toBe("Dictating into Notepad");
+    expect(host.querySelector(".dictation .notch-hint-inline")?.textContent).toBe("enter");
+    expect(host.querySelectorAll(".dictation .notch-bars.bars-listening > i")).toHaveLength(5);
+    // The box is still in the page (the same element, never remounted), inside the row the
+    // stylesheet hides for this kind.
+    expect(box().closest(".notch-content")?.getAttribute("data-kind")).toBe("dictation");
+    expect(host.querySelector(".input-row .notch-bars")).toBeNull();
+  });
+
+  it("each state draws its own line, in its own tone", () => {
+    const cases: [unknown, string, string][] = [
+      [{ kind: "warning", app: "Notepad" }, "10 seconds left", "amber"],
+      [{ kind: "paused", seconds: 90 }, "Stopped at 90 seconds", "amber"],
+      [{ kind: "transcribing" }, "Writing down what you said…", "green"],
+      [{ kind: "inserting", app: "Notepad" }, "Typing into Notepad…", "green"],
+      [{ kind: "typed", words: 12, app: "Notepad" }, "Typed 12 words into Notepad", "green"],
+      [{ kind: "nothing" }, "Didn't catch that. Nothing was typed.", "grey"],
+      [{ kind: "refused", reason: "focusMoved", detail: null }, "Focus moved to another window, so nothing was typed.", "red"],
+      [{ kind: "failed", sentence: "Couldn't start recording: microphone access was denied" }, "Couldn't start recording: microphone access was denied", "red"],
+    ];
+    for (const [view, text, tone] of cases) {
+      bridge.fire("dictation", view);
+      expect(line()).toBe(text);
+      expect(row()?.classList.contains(`tone-${tone}`)).toBe(true);
+    }
+  });
+
+  it("writing down and typing ripple the bars; a finished dictation has none", () => {
+    bridge.fire("dictation", { kind: "transcribing" });
+    expect(host.querySelectorAll(".dictation .notch-bars.bars-thinking > i")).toHaveLength(5);
+    bridge.fire("dictation", { kind: "typed", words: 1, app: null });
+    expect(host.querySelector(".dictation .notch-bars")).toBeNull();
+    expect(line()).toBe("Typed 1 word into the focused window");
+  });
+
+  it("a refusal from typing shows the input host's own sentence, and nothing added to it", () => {
+    const detail = "Typing was blocked partway through (4/38 keystrokes delivered, Win32 error 5).";
+    bridge.fire("dictation", { kind: "refused", reason: "typingFailed", detail });
+    expect(line()).toBe("Couldn't type into that window.");
+    expect(host.querySelector(".dictation-detail")?.textContent).toBe(detail);
+    expect(row()?.textContent).not.toMatch(/nothing was typed/i);
+  });
+
+  it("COPY WHAT YOU SAID asks main and sends no text; it says Copied once main has copied", async () => {
+    bridge.fire("dictation", { kind: "refused", reason: "focusMoved", detail: null });
+    const chip = host.querySelector(".dictation .chip-button") as HTMLButtonElement;
+    expect(chip.textContent).toBe("Copy what you said");
+    await act(async () => {
+      chip.click();
+      await Promise.resolve();
+    });
+    expect(bridge.sent).toEqual(["copyDictation:[]"]);
+    expect((host.querySelector(".dictation .chip-button") as HTMLButtonElement).textContent).toBe("Copied");
+    expect((host.querySelector(".dictation .chip-button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("the chip goes when main had nothing to copy (a new dictation started since)", async () => {
+    bridge.copyReply.ok = false;
+    bridge.fire("dictation", { kind: "refused", reason: "focusMoved", detail: null });
+    await act(async () => {
+      (host.querySelector(".dictation .chip-button") as HTMLButtonElement).click();
+      await Promise.resolve();
+    });
+    expect(host.querySelector(".dictation .chip-button")).toBeNull();
+  });
+
+  it("only a refusal offers the chip", () => {
+    for (const view of [{ kind: "typed", words: 2, app: null }, { kind: "nothing" }, { kind: "failed", sentence: "x" }]) {
+      bridge.fire("dictation", view);
+      expect(host.querySelector(".dictation .chip-button")).toBeNull();
+    }
+  });
+
+  it("the instruction hotkey's show, or a reset, ends the dictation look: back to typing", () => {
+    bridge.fire("dictation", { kind: "typed", words: 4, app: "Notepad" });
+    bridge.fire("show");
+    expect(kind()).toBe("typing");
+    expect(row()).toBeNull();
+    bridge.fire("dictation", { kind: "nothing" });
+    bridge.fire("reset");
+    expect(kind()).toBe("typing");
+  });
+
+  it("a dictation that ends idle puts nothing in the box (dictated words are not an instruction)", () => {
+    bridge.fire("voiceState", "recording");
+    bridge.fire("dictation", { kind: "dictating", app: null });
+    bridge.fire("voiceState", "idle");
+    bridge.fire("dictation", { kind: "typed", words: 3, app: null });
+    expect(box().value).toBe("");
   });
 });

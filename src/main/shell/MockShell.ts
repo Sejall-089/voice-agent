@@ -10,6 +10,7 @@ import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
 import type { ResultLook } from "../../core/notch/look.ts";
 import type { StepsView } from "../../core/notch/steps.ts";
+import type { DictationView } from "../../core/notch/dictation.ts";
 
 export interface MockShellOptions {
   context: CapturedContext;
@@ -83,9 +84,11 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
   public askFocusCalls = 0;
   public readonly voiceStates: { state: VoiceState; detail?: string }[] = [];
   public readonly thinking: boolean[] = [];
-  // narrate() calls (M12: caution-tool narration AND DictationSession's window-title cue
-  // share this one list — same channel in the real WindowsShell, so one recording of it here).
+  // narrate() calls (M12: caution-tool narration).
   public readonly narrations: string[] = [];
+  // M39c. Dictation's notch states, in order, and what "Copy what you said" put on the clipboard.
+  public readonly dictationViews: DictationView[] = [];
+  public readonly copied: string[] = [];
   // Everything the planner asked to be said out loud, in order (M14) — see executeAction below
   // for why this is a list of its own rather than part of `actions`.
   public readonly spoken: string[] = [];
@@ -428,10 +431,18 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
     this.voiceStates.push(detail === undefined ? { state } : { state, detail });
   }
 
-  // Satisfies DictationShell (M12) alongside VoiceShell, so DictationSession tests can wire
-  // up a MockShell exactly the way VoiceSession tests already do.
   narrate(text: string): void {
     this.narrations.push(text);
+  }
+
+  // Satisfies DictationShell (M12, M39c) alongside VoiceShell, so DictationSession tests can wire
+  // up a MockShell exactly the way VoiceSession tests already do.
+  showDictation(view: DictationView): void {
+    this.dictationViews.push(view);
+  }
+
+  copyToClipboard(text: string): void {
+    this.copied.push(text);
   }
 
   // --- DictationShell's stop key (M12.1) ---

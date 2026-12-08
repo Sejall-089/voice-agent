@@ -875,7 +875,7 @@ idle ──begin()──► recording ──finish()──► transcribing ─�
 Enter, not a repeat press of the dictate hotkey. `finish()` fires on the global Enter press
 (armed in `begin()`, disarmed the moment the session returns to `idle` — a single centralized
 disarm inside the private `enter()` transition helper, since every exit path funnels through
-`enter("idle", …)` regardless of whether it was success, failure, or `abandon()`).
+`enter("idle")` regardless of whether it was success, failure, or `abandon()`).
 
 **The tradeoff this brings, stated plainly: for as long as a recording is live ("recording" or
 "stopped"), Enter is captured GLOBALLY** — it stops dictation and types the transcript
@@ -897,6 +897,29 @@ never cut off blind. Both are named, tunable constants (same convention as `Chro
 `FOCUS_SETTLE_MS`/`KEY_SETTLE_MS`) — the cap-reached narration derives its wording from
 `maxRecordingMs` rather than a literal, precisely so raising this constant again later can't
 silently leave the message announcing the wrong duration.
+
+**What the notch shows (M39c).** `DictationSession` no longer narrates sentences through the bar's
+status line or result. It sends STATES (`core/notch/dictation.ts`, `DictationView`) over
+`commandbar:dictation`, and the words are chosen in core:
+- dictating into the app (green), "10 seconds left" (amber), stopped at the cap (amber), writing
+  down, typing into the app, "Typed N words into the app" (folds away after 4 s);
+- "Didn't catch that. Nothing was typed." (grey, 4 s);
+- a refusal (red, 12 s) with **Copy what you said**;
+- a failure before there was anything to type (red, 12 s).
+
+The app's name is the last part of the window's title (`appNameFromTitle`), and the word count is
+`countWords`. Three rules hold this, each with a test that broke when it was broken:
+- **the dictated text never leaves main in a view or a log line.** A refusal keeps it in main, and
+  the clipboard is written only when the user clicks Copy what you said (`commandbar:copy-dictation`,
+  only from the bar's own page, carrying no text: `dictate.ts onCopyDictation`). A new dictation,
+  or abandoning one, forgets it;
+- **a refusal says "nothing was typed" only when that is known.** Focus is checked before any key
+  is sent, so a focus refusal says so. A typing failure shows the input host's own sentence (how
+  many keystrokes went in, or that it could not confirm) and adds nothing. Until M39c, "Nothing was
+  typed." was appended to it, which a block partway through made untrue;
+- **dictation outranks every other notch state** (`notchKind`), the open microphone included:
+  Ctrl+M's recording is drawn as dictation, never as an instruction being heard. Its idle state
+  carries no `detail`, which the bar would have put in the box as an instruction's words.
 
 Shares WindowsShell's existing `voiceState` field and `showVoiceState`/`hasUnsubmittedAudio`/
 `pinnedAgainstBlur` plumbing with `VoiceSession` rather than adding a second parallel "busy"
@@ -8952,6 +8975,70 @@ Post-v0:
         M39g; main's `history:page` handler stays with them.
       - The listening bars move only with a real voice, and nothing here has been watched by a
         person: M39h's checklist.
+  - [x] **M39c — dictation in the notch** (2026-12-08). Tests: **4835 passed, 143 skipped, 205
+    files (+1 skipped)**; typecheck clean. Nothing ticked by a person: M39h's checklist.
+    - **Core:** `core/notch/dictation.ts`.
+      - `DictationView` has the plan's states (dictating, warning, transcribing, inserting, typed,
+        nothing, refused), plus two the plan did not list: `paused` (the 90 s cap, which dictation
+        already had) and `failed` (the microphone or the transcription broke before there was
+        anything to type).
+      - It also holds `dictationLine` (the words, tone, bars and hint for each state),
+        `appNameFromTitle`, `countWords`, and `foldAfterMs` (4 s for typed or empty, 12 s for a
+        refusal or failure).
+      - `notchKind` puts dictation first.
+    - **Main:**
+      - `DictationSession` sends views through `showDictation` instead of narrations and results.
+      - It keeps a refused transcript for `copyUntyped()`, and forgets it on the next begin or
+        abandon.
+      - It logs one `[dictate]` line per ending, never with the text.
+      - Its idle state no longer carries the transcript as `detail`.
+      - `WindowsShell.showDictation` shows the bar inactive and folds it away by `foldAfterMs`.
+      - `copyToClipboard` is new.
+      - `dictate.ts onCopyDictation` is the `commandbar:copy-dictation` handler: from the bar only,
+        and it carries no text.
+    - **Renderer:**
+      - `DictationRows` draws the line, its bars (teal following the mic, violet while it writes
+        and types), the host's sentence under a typing refusal, and the **Copy what you said** chip
+        (it reads "Copied" once main has copied, and goes if main held nothing).
+      - The box stays mounted, hidden for this kind.
+      - A red or grey line wraps, while a line naming an app stays one line, since the name is
+        capped at 32 characters.
+    - **A truthfulness fix found on the way:** a typing failure used to show the host's sentence
+      with "Nothing was typed." appended. A block partway through ("4/38 keystrokes delivered"),
+      or an unconfirmed type, made that untrue. Now the host's sentence is shown as it is (spec
+      §4c).
+    - **My calls, for Sejal to overrule:**
+      - The bars stay teal while dictating; the keyboard icon is the green.
+      - Paused reads "Stopped at 90 seconds · enter to type it · esc to discard".
+      - A focus refusal reads "Focus moved to another window, so nothing was typed." rather than
+        the design's "Couldn't type into that window.", which stays for a typing failure.
+    - **New tests:**
+      - `notchDictation` 35;
+      - `DictationSession` rewritten, 28 (the view sequence, the warning at cap − 10 s, the text in
+        no view or log line, copy and forget);
+      - `WindowsShell.capture` +6 (the fold timings through the real shell, a later state cancels
+        a fold, the clipboard write);
+      - `dictate` +3 (`onCopyDictation`);
+      - `CommandBar` +9 (each state, the chip, show/reset ending it, nothing in the box);
+      - `notchView` +1;
+      - `micBlocked` follows the new channel.
+    - **Mutations** (Edit, then reverted with Edit; all caught):
+      | Rule broken | Caught by |
+      |---|---|
+      | "Nothing was typed." added after a typing failure | `DictationSession` (blocked write) |
+      | a new dictation keeps the last refusal's text | `DictationSession` (forgotten on begin) |
+      | the refusal's log line includes the text | `DictationSession` (2 tests) |
+      | the copy handler ignores who asked | `dictate` (another window) |
+      | a refusal folds away after 4 s | `notchDictation`, `WindowsShell.capture` |
+      | dictation drawn after the microphone check | `notchView`, `CommandBar` |
+      | the app taken from the title's first part | `appNameFromTitle` (7), `DictationSession` |
+    - **Recon:** `notch-page-recon.cjs` gained ten dictation states, measured at the longest app
+      name and with a three-line failure sentence: **386 of 386** in light and dark (size, fit,
+      the line not cut off, grow and shrink). The pictures were looked at by Claude, not yet by
+      Sejal.
+    - **Not covered here, for M39h's checklist:** a real Ctrl+M into a real app (the bars on a
+      real voice, the 4 s fold, the chip putting the words on the clipboard), and a refusal from
+      an app running as administrator.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
