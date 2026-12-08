@@ -128,6 +128,8 @@ void app.whenReady().then(async () => {
   const shell = new WindowsShell(bar);
   bar.on("blur", () => shell.handleBlur());
   ipcMain.on("commandbar:typing", () => undefined);
+  // The page reports its size; this island keeps the bounds it was given (no IslandPlacement).
+  ipcMain.handle("commandbar:size", () => undefined);
 
   const manager = new JobManager({ store: new InMemoryJobStore(), foregroundFree: () => shell.isForegroundFree() });
   const pill = new PillWindow<BrowserWindow>({

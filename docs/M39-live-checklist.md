@@ -280,7 +280,8 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
       are now updated** (spec.md §9 M39h):
       - `confirm-waiting-line` and `focus-after-dialog` now use the app's own confirm window, and
         send keys only while it is in front. Their island sits at the bottom centre, clear of the
-        jobs notch. They type-check and have **not been run**.
+        jobs notch. Run 2026-12-08 on your say: `confirm-waiting-line` 7 of 7, `focus-after-dialog`
+        all passed (cases A, B and C). A script, not a person: this box stays open.
       - `settings-window` (a hidden window, no keys or mouse) ran **32 of 32** with
         `SKIP_CHROME=1`. Its Chrome phase (B3) and voice phase (B7) were not run.
 

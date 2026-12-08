@@ -9614,7 +9614,14 @@ Post-v0:
           - Their island sits at the BOTTOM centre (`islandBounds(…, "bottom")`), because at the
             top it covers the jobs notch (M39a change 4). The bottom is the one layout the app has
             in which the island is open and the jobs notch can still be clicked.
-          - Neither has been run: they move the mouse and press keys.
+          - Run on 2026-12-08 on Sejal's say ("Yes, run them"), against a scratchpad build:
+            `confirm-waiting-line` **7 of 7** (the line shows while the confirm is up and goes when
+            it is cancelled; the typed text is kept); `focus-after-dialog` **all passed**: after
+            approve (A) and Esc (B) the island is the foreground window with the caret at the end
+            and a real "x" lands; with another app in front (C) the island takes nothing and the
+            foreground stays on that app (it went to the pill under the native box).
+          - Afterwards both got a no-op `commandbar:size` handler: the page reports its size and the
+            recon had nothing listening, which only printed errors. Not re-run after that.
         - `settings-window.ts` lacked the deps added since M38 (History, deletes, hotkeys,
           navigation; Clear history's), now stubs that fail the run if pressed. It drove the M35
           page (one Save, `h-data` sections); it now drives the Voice Agent window's sidebar pages
