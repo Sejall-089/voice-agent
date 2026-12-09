@@ -9764,6 +9764,60 @@ Post-v0:
           whole rectangle.
         - The gear is shown on hover, so a person using only the keyboard reaches it by Tab,
           not by sight, until it has focus.
+    - **Live pass 2 (Sejal, 2026-12-10): 25 of 90 ticked, five findings (P1–P5).** Section 1 was
+      re-run and section 9 watched. 1.8 is ticked (both halves) and eleven of section 9's fourteen
+      boxes. 9.9, 9.12 and 9.13 stay open: her own notes on the same run describe faults in them.
+      - **P1, fixed: a long answer did not roll as it was read** (1.5, 9.9).
+        - No word lit at all. Reproduced with her live answer (from the job store) and the
+          captions `captionsFor` makes for it.
+        - Cause: `locateSentence` compared whole words. The voice says a sentence with its
+          punctuation rewritten ("time—two" said "time, two"; "(143 skipped)" said ", 143 skipped"),
+          and the comparison lost its place at the first such word with only two misses allowed.
+        - Fix (`core/notch/wordTiming.ts`):
+          - both sides are compared as runs of letters and digits (`wordTokens`);
+          - the rest of a drawn word the voice says only part of (a URL said as its host) is
+            passed over;
+          - a sentence may miss two tokens plus one per eight (`missAllowance`);
+          - more than half of it must be found. The probe showed why: the app's own "There's
+            more." matched the "s" of "word's" and rolled the answer to its end.
+        - A long answer still rolls only a line or two: the voice reads its first part (about 250
+          characters) and offers the rest (M14).
+      - **P5, fixed: the gear over the bars took the pointer on only 31% of its face** (9.13, her
+        video).
+        - Cause: on hover the bars fade to opacity 0, and a box with opacity under 1 is stacked
+          above plain content. So the invisible bars, which still took the pointer, sat over the
+          gear, their shape following the voice.
+        - Fix: `.slot-bars` has `pointer-events: none`, and the gear is stacked above them on
+          purpose (`position: relative; z-index: 1`). 100% after the fix.
+      - **P4, not the notch: a question looked cut off above "Waiting for your OK"** (9.12).
+        - The job store holds exactly "Can you send my message to social channel on", and the
+          transcriber heard 44 characters, its length. In the waiting state no long question
+          hides text (recon, 0 of 4).
+        - Cause unknown: Enter pressed early, or the end of the recording lost. The recorder drops
+          its unfinished 4096-sample block (about 85 ms) at Enter; unproven for this run.
+        - A recorder change is her call.
+      - **P2, a design question: "Sent to #social." and the summary run together** in a chain's
+        result. Put to her; not built.
+      - **P3, queued with F8 and M34:** a calendar request answered in words asking for a start
+        time, with nothing holding the question.
+      - **Tests: 5090 passed, 143 skipped, 213 files run (+1 skipped)**, +10, all in
+        `wordTiming.test.ts`, on her live text. Typecheck clean. The suite ran against a scratch
+        SQLite build while her dev app held the repo's; plain `npm test` needs one run with the
+        app closed.
+      - **Mutations:**
+
+        | Rule | Mutation | Caught by |
+        |---|---|---|
+        | split words into letter and digit runs | whole words | `wordTokens` test only at first: the live-text cases survived on the larger allowance. New "a short sentence whose drawn words are joined by dashes", then caught |
+        | more than half must be found | `matched >= 0` | "does not find the app's own 'There's more.'" |
+        | the rest of a drawn word passed over | branch disabled | "passes over a URL's path" |
+        | the bug as shipped | whole words and an allowance of 2 | six `wordTiming` cases; recon ROLL (0 words lit) |
+        | the bars never take the pointer | both CSS rules removed | recon GEAR (31%); jsdom cannot hit-test |
+
+      - **Recon:** `scripts/notch-pass2-recon.cjs` (GEAR, ROLL and WAIT) all passed on the fixed
+        build, and failed on each broken one. It moves the pointer only inside its own test window
+        (`sendInputEvent`).
+      - **Re-watch owed:** checklist section 10 (10.1 the gear, 10.2 the roll).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

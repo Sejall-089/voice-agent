@@ -59,10 +59,32 @@ export function normalizeWord(word: string): string {
   return word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-// Where in the drawn words this sentence is: [start, end), searching from `from`. Its words are
-// matched in order; drawn words that are only punctuation are passed over, and so are up to two
-// of the sentence's words the drawing does not have (a list's "1." is drawn as a number, not a
-// word). Null when its first word cannot be found, or too much of it is missing.
+// A word's runs of letters and digits, lower case: "time—two" is ["time", "two"], "(143" is
+// ["143"], "432/434" is ["432", "434"], and punctuation alone is [].
+export function wordTokens(word: string): string[] {
+  return word
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((t) => t.length > 0);
+}
+
+// How many of a sentence's tokens may fail to line up before it is not this sentence: two, and one
+// more for every eight tokens, because the voice rewrites a long sentence in more places.
+export function missAllowance(tokens: number): number {
+  return 2 + Math.floor(tokens / 8);
+}
+
+// Where in the drawn words this sentence is: [start, end), searching from `from`.
+//
+// What is compared is each side's runs of letters and digits (wordTokens), not its words: the
+// voice says the sentence with its punctuation rewritten (M39i pass 2, finding 1.5: "time—two" is
+// drawn as one word and said "time, two"; "(143 skipped)" is said ", 143 skipped"), and comparing
+// whole words lost the place at the first such word and lit nothing for the rest of the answer.
+// The tokens are matched in order. Where they differ, a drawn token or two the voice does not say
+// (a URL's path, said as its host) is passed over, or else the said token is counted missing ("Wed"
+// said "Wednesday", a range's "to", a list's "1."). Each costs one miss, within missAllowance. Null
+// when none of its first three tokens is found, when too much of it does not line up, or when no
+// more than half of its tokens were found.
 export function locateSentence(
   displayed: readonly string[],
   sentence: string,
@@ -70,26 +92,61 @@ export function locateSentence(
 ): { start: number; end: number } | null {
   const wanted = wordPieces(sentence)
     .filter((p) => p.kind === "word")
-    .map((p) => normalizeWord(p.text))
-    .filter((w) => w.length > 0);
+    .flatMap((p) => wordTokens(p.text));
   if (wanted.length === 0) return null;
-  const norm = displayed.map(normalizeWord);
-  for (let start = Math.max(0, from); start < norm.length; start += 1) {
-    // The drawing may lack the sentence's first word or two (a list number): those count as
-    // skipped, within the same allowance as any other.
+  const allowance = missAllowance(wanted.length);
+  // The drawn tokens, each with the drawn word it belongs to.
+  const tokens: string[] = [];
+  const owner: number[] = [];
+  displayed.forEach((word, index) => {
+    if (index < from) return;
+    for (const t of wordTokens(word)) {
+      tokens.push(t);
+      owner.push(index);
+    }
+  });
+  for (let start = 0; start < tokens.length; start += 1) {
+    // The drawing may lack the sentence's first token or two (a list number): those count as
+    // missed, within the same allowance as any other.
     for (let first = 0; first < Math.min(3, wanted.length); first += 1) {
-      if (norm[start] !== wanted[first]) continue;
+      if (tokens[start] !== wanted[first]) continue;
       let at = start + 1;
-      let skipped = first;
-      for (let k = first + 1; k < wanted.length && skipped <= 2; k += 1) {
-        while (at < norm.length && norm[at] === "") at += 1;
-        if (at < norm.length && norm[at] === wanted[k]) at += 1;
-        else skipped += 1;
+      let last = start;
+      let missed = first;
+      let matched = 1;
+      for (let k = first + 1; k < wanted.length && missed <= allowance; k += 1) {
+        // The rest of a drawn word the voice said only part of (a URL said as its host) is passed
+        // over free, when the said token comes straight after that word.
+        let after = at;
+        while (after < tokens.length && owner[after] === owner[last]) after += 1;
+        if (tokens[at] === wanted[k]) {
+          last = at;
+          at += 1;
+          matched += 1;
+        } else if (after > at && tokens[after] === wanted[k]) {
+          last = after;
+          at = after + 1;
+          matched += 1;
+        } else if (tokens[at + 1] === wanted[k]) {
+          last = at + 1;
+          at += 2;
+          missed += 1;
+          matched += 1;
+        } else if (tokens[at + 2] === wanted[k]) {
+          last = at + 2;
+          at += 3;
+          missed += 2;
+          matched += 1;
+        } else {
+          missed += 1;
+        }
       }
-      if (skipped <= 2) {
+      // And most of it must be there: "There's more." is not found at the "s" of a drawn "word's".
+      if (missed <= allowance && matched * 2 > wanted.length) {
+        let end = owner[last]! + 1;
         // Trailing punctuation-only words belong to the sentence.
-        while (at < norm.length && norm[at] === "") at += 1;
-        return { start, end: at };
+        while (end < displayed.length && wordTokens(displayed[end]!).length === 0) end += 1;
+        return { start: owner[start]!, end };
       }
     }
   }

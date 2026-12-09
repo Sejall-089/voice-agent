@@ -9,6 +9,12 @@
 > all). F8 stays queued with M34; F10 is settled by rewriting 1.8's expectation. Re-run section 1,
 > then section 9, then go on from section 2.
 >
+> **LIVE PASS 2 (Sejal, 2026-12-10): 25 of 90 ticked.** Section 1 was re-run and section 9 watched.
+> 1.8 and eleven of section 9's fourteen boxes are ticked. 9.9, 9.12 and 9.13 stay open because her
+> own notes on them found faults (P1, P4, P5). Two of those are fixed (2026-12-10), with re-watch
+> boxes in the new section 10 (2 boxes, 90 in all). Five findings, P1–P5. Next: section 10, then
+> 1.6, 1.13–1.15, and on from section 2.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -89,11 +95,12 @@ if the screen looked right (CLAUDE.md, R.3).
 - [x] **1.7** Ask for a two-step chain (**"summarize my clipboard and post it to #social"**).
       **Expect:** the steps listed in the notch, the running one marked, then the confirm (section
       5). **Cancel** it. *`planner.notchLooks` covers the list; not watched.*
-- [ ] **1.8** Something that fails (with Wi-Fi off, any question). **Expect:** a **red** line.
+- [x] **1.8** Something that fails (with Wi-Fi off, any question). **Expect:** a **red** line.
       Something the app cannot do (**"order me a pizza"**): **an answer in words** saying it can't,
       drawn as an answer (white). *Rewritten at M39i (F10, Sejal's call): since M36 a reply the model
       writes in words is an answer; grey is only the refusal with no words. The red half was watched
-      in pass 1.*
+      in pass 1.* **Watched in pass 2 (2026-12-10):** the red line with Wi-Fi off, and "I can't place a
+      pizza order from here…" as a white answer.
 - [x] **1.9** Press the hotkey and talk for **90 seconds**. **Expect:** one amber line, "Stopped at
       90 seconds · enter to run · esc to discard". Esc discards; nothing runs.
 - [x] **1.10** Watch the shape change between states (typing → listening → thinking → answer).
@@ -308,39 +315,39 @@ it, and where a console line is named, until that line appears (CLAUDE.md R.3). 
 (not a person): `notch-page-recon` 432 of 434 on the M39i build, with pictures; the host's INNER
 read run against a throwaway WPF window, not yet against Notepad.*
 
-- [ ] **9.1** (F1) Press the hotkey and speak. **Expect:** the listening notch hugs the mic,
+- [x] **9.1** (F1) Press the hotkey and speak. **Expect:** the listening notch hugs the mic,
       "Listening…" and the bars (about 180 px), and every later state is only as wide as what it
       holds: "It's 10:50 PM." in a short notch, a long answer at most about 560 px.
-- [ ] **9.2** (F2) **Expect:** no text caret while listening, thinking or answering; the caret
+- [x] **9.2** (F2) **Expect:** no text caret while listening, thinking or answering; the caret
       shows while typing and while answering a question back. Click into an answered question
       line: the caret comes back there (that is editing).
-- [ ] **9.3** (F3) Speak an instruction. **Expect:** nothing written between "Listening…" and the
+- [x] **9.3** (F3) Speak an instruction. **Expect:** nothing written between "Listening…" and the
       grey question line: no "Writing down what you said…", only the violet bars. (Dictation's own
       line, 3.3, is unchanged.)
-- [ ] **9.4** (F4) From Notepad ask **"where do I change the font?"**. **Expect:** while it reads the
+- [x] **9.4** (F4) From Notepad ask **"where do I change the font?"**. **Expect:** while it reads the
       window, the ear in the question line becomes the **blue pointer icon**; no "Checking the
       controls on screen…" written or spoken. Console: `[pointing] enumerate … ms`.
-- [ ] **9.5** (F5) Move Notepad to the top of the screen and ask 9.4 again. **Expect:** the island
+- [x] **9.5** (F5) Move Notepad to the top of the screen and ask 9.4 again. **Expect:** the island
       **stays at the top**. If its answer would cover the marker, it folds to **one row** (the blue
       dot and the line being spoken) until the marker goes, then opens again. Console:
       `[pointing] island at the top, over the marker: it folds (marker area …)`, then
       `[pointing] island folded to one row: its answer would cover the marker`, and after the marker
       goes `[pointing] island unfolded`.
-- [ ] **9.6** (F5, the silent move) Ask **"where is the settings button in Notepad?"** (the case that
+- [x] **9.6** (F5, the silent move) Ask **"where is the settings button in Notepad?"** (the case that
       moved the island down unlogged). **Expect:** the island never leaves the top; if the answer
       grows into the marker after it is drawn, the fold line above appears then.
-- [ ] **9.7** (F6) 9.4's marker. **Expect:** the box hugs the word **"View"**, not the whole menu
+- [x] **9.7** (F6) 9.4's marker. **Expect:** the box hugs the word **"View"**, not the whole menu
       item. Console: `[pointing] inner read … ms (45x28 inside 75x48)` (her Notepad at 150 %; other
       sizes at other scales).
-- [ ] **9.8** (F6) Ask **"where is Notepad's settings?"**. **Expect:** the box is a small square on the
+- [x] **9.8** (F6) Ask **"where is Notepad's settings?"**. **Expect:** the box is a small square on the
       **gear glyph**, not the whole button. Console: `[pointing] inner read … ms (nothing inside the
       45x48 control)`.
 - [ ] **9.9** (F7) With the voice on, ask for something long (1.5's clipboard summary). **Expect:**
       at most **three lines** in the notch; they roll up a line at a time as they are spoken; while
       there is more below, the last line **fades**. No light sheet, no "Read all".
-- [ ] **9.10** (F7) Click the faded answer. **Expect:** it opens **in place**, growing down; past
+- [x] **9.10** (F7) Click the faded answer. **Expect:** it opens **in place**, growing down; past
       about 70 % of the screen it scrolls. Nothing opens in History.
-- [ ] **9.11** (Q/A) Any answer under a question. **Expect:** the question small and grey with the
+- [x] **9.11** (Q/A) Any answer under a question. **Expect:** the question small and grey with the
       ear, a faint hairline, then the answer larger and white: the two read as separate.
 - [ ] **9.12** (F9) 1.7's instruction (**"summarize my clipboard and post it to #social"**, or any
       long one). **Expect:** the grey question **wraps** to a second line; nothing is cut off.
@@ -349,9 +356,29 @@ read run against a throwaway WPF window, not yet against Notepad.*
       the notch shows the **gear** in the bars' place; pressing it opens the Voice Agent window.
       The gear is there on hover while thinking and answering too, never while dictating (Ctrl+M) or
       when the app asks you something.
-- [ ] **9.14** With a background job in the compact notch, press the hotkey. **Expect:** the compact
+- [x] **9.14** With a background job in the compact notch, press the hotkey. **Expect:** the compact
       notch is only its **dot** under the island (no label sticking out at the sides), and its label
       can show again once the island goes.
+
+*Pass 2 (2026-12-10): 9.1–9.8, 9.10, 9.11 and 9.14 ticked on her "section 9 all parts working
+fine". 9.9, 9.12 and 9.13 are left open: her notes on the same run found the roll not following
+the voice (P1), a question that looked cut off (P4) and a gear only partly clickable (P5).*
+
+## 10. Pass 2 re-watch: the fixes from live pass 2
+
+Built 2026-12-10 (spec.md §9 M39i, "pass 2"). *Script (not a person):
+`scripts/notch-pass2-recon.cjs`, all passed on the fixed build, and each check failed on the
+broken one.*
+
+- [ ] **10.1** (P5) With voice on, press the hotkey (listening), point at the notch and move slowly
+      over the **whole gear**, its left, right, top and bottom. **Expect:** the hand cursor and the
+      light circle everywhere on it, and a click anywhere on it opens the Voice Agent window. Same
+      while thinking. This also closes 9.13.
+- [ ] **10.2** (P1) Copy a long text and ask **"summarize my content"** with the voice on. **Expect:**
+      the words turn white as they are spoken. When the voice passes the third line, the text
+      rolls up a line. When the voice says "There's more. Want me to read the rest?", the text
+      does not jump. The voice reads only the first part of a long answer (about 250 characters)
+      and offers the rest, so it may roll only a line or two. This also closes 9.9.
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
@@ -464,7 +491,7 @@ Photos in the conversation of 2026-12-08; the console lines quoted below are fro
   - The box's expectation did not allow for that. Whether a can't-do in words should look grey is a
     design question, not a regression.
   - Settled in M39i on her call ("Keep as an answer"): 1.8's expectation is rewritten. 1.8
-    stays open for its grey half.
+    stays open for its grey half. *Ticked in pass 2, both halves watched.*
 - **F11 (1.13). The notch's gear could not be found.** Asking the app "where is the settings gear
   icon for this Dynamic Island" was refused: the island is not a window pointing reads.
   - Cause: with voice set up, the hotkey opens the notch straight into listening, and the gear is
@@ -472,3 +499,66 @@ Photos in the conversation of 2026-12-08; the console lines quoted below are fro
     voice is on.
   - Built in M39i on her call: the same gear, in the bars' slot, shown while the pointer is
     over the notch, in every state but dictation and an ask. Re-watch 9.13 owed.
+
+**Live pass 2, Sejal, 2026-12-10.** Section 1 re-run; section 9 watched.
+
+Ticked, with what came with them:
+- 1.1–1.4 and 1.9–1.12 worked again.
+- **1.8**: both halves (the red line with Wi-Fi off; "order me a pizza" as a white answer).
+- **Section 9**: she reported all parts working. 9.1–9.8, 9.10, 9.11 and 9.14 are ticked. 9.9, 9.12
+  and 9.13 are not, because her own notes on the same run describe faults in them (P1, P4, P5).
+
+Open:
+- **1.5**: ticked in pass 1 against the old light sheet. The roll that replaced it did not follow
+  the voice (P1).
+- **1.6**: she could not find a phrase that makes the app ask back. That is F8, queued with M34.
+- **1.7**: worked; the way its result reads is P2.
+- **1.13** and **1.15**: she asked how to switch Windows to dark mode and how to turn animations
+  off. Both answered, not yet run.
+- **1.14**: "will do later".
+
+- **P1 (1.5, 9.9). A long answer does not roll as the voice reads it.**
+  - What happened: no word lit at all while the voice spoke, so nothing rolled.
+  - Reproduced with her live answer from the job store and the captions the app makes for it: 0
+    words lit through the whole sentence (`notch-pass2-recon` ROLL, before the fix).
+  - Cause: the words a caption names are found in the drawn answer by comparing whole words
+    (`locateSentence`, `core/notch/wordTiming.ts`). The voice says a sentence with its punctuation
+    rewritten: "time—two" is drawn as one word and said "time, two", and "(143 skipped)" is said
+    ", 143 skipped". At the first such word the comparison lost its place, and it allowed only two
+    misses, so the sentence was not found.
+  - Fixed 2026-12-10:
+    - each side is compared as its runs of letters and digits;
+    - the rest of a drawn word the voice says only part of is passed over (a URL said as its host);
+    - a long sentence may miss more (two, plus one per eight tokens);
+    - more than half of a sentence must be found. Without that, the app's own "There's more." was
+      found at the "s" of "word's" and rolled the answer to its end; the probe caught it.
+  - The voice reads only the first part of a long answer (about 250 characters) and offers the rest
+    (M14), so a long answer rolls a line or two, not to its end.
+  - Re-watch 10.2 owed.
+- **P2 (1.7). "Sent to #social." and the summary run together.** The chain's result is the send's
+  "Sent to #social." and, after a blank line, the summary that was sent, drawn alike. She asked for
+  the two to be clearly told apart. A design question, put to her; not built.
+- **P3 (1.8 run). "Can you make an entry in calendar for today?" was answered in words asking for a
+  start time.** Nothing holds that question: a reply goes nowhere (CLAUDE.md M21). It is the same
+  shape as F8, and is queued with it and M34.
+- **P4. A long question looked cut off above "Waiting for your OK"** ("Can you send my message to
+  social channel on").
+  - What happened: the job store holds exactly that instruction, and the console says the
+    transcriber heard 44 characters, its length. The notch drew all the words it had.
+  - Checked: no long question hides text in the waiting state, in the box or past the window
+    (`notch-pass2-recon` WAIT, 0 of 4).
+  - Cause not known. Either Enter was pressed before the last words, or they were lost at the end
+    of the recording. One way they could be lost: the recorder collects sound in 4096-sample
+    blocks (about 85 ms) and drops the unfinished block when Enter stops it
+    (`src/renderer/audio/recorder.ts`). That is unproven for this run.
+  - Not fixed: a change to the recorder is her call. 9.12 stays open.
+- **P5 (9.13). The gear over the listening bars is only partly clickable.**
+  - What happened: in her video, on part of the gear the cursor stayed an arrow and the gear did not
+    light, and the dead part moved.
+  - Reproduced in the built page: 31% of the gear took the pointer, listening and thinking alike.
+  - Cause: on hover the bars fade to opacity 0 but keep taking the pointer. A box with opacity
+    under 1 is stacked above plain content, so the invisible bars sat over the gear. Their shape
+    follows the voice, which is why the dead part moved.
+  - Fixed 2026-12-10: the bars never take the pointer, and the gear is stacked above them on
+    purpose. 100% after the fix.
+  - Re-watch 10.1 owed.

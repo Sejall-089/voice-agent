@@ -5,10 +5,11 @@ philosophy, and design principles — those are still accurate and don't go
 stale. Everything else is a dated log; later files supersede earlier ones
 for *status*, not for reasoning or philosophy.
 
-**Current status (as of 2026-12-09): M0-M34, M36, M37, taskbar pointing and M38 shipped; M39 (the
+**Current status (as of 2026-12-10): M0-M34, M36, M37, taskbar pointing and M38 shipped; M39 (the
 notch) is built (M39a to M39g) and in its close-out: live pass 1 on 2026-12-08 ticked 13 of 74 and
-found F1–F11, and M39i, the fixes, is built (2026-12-09) with its 14 re-watch boxes owed
-(`docs/M39-live-checklist.md`, 13 of 88 ticked; spec.md §9 M39i). M35, the public beta release, is
+found F1–F11; M39i, the fixes, is built (2026-12-09); live pass 2 on 2026-12-10 ticked 25 of 90 and
+found P1–P5, two fixed with re-watch boxes owed (`docs/M39-live-checklist.md` section 10; spec.md
+§9 M39i). M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
@@ -342,8 +343,10 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   no caret or "Writing down" line, the pointer icon instead of "Checking the controls" (the one
   exception to caution narration), the island always at the top and folding over the marker, the
   box hugging the word, long answers rolling in three lines, the gear on hover. F8 stays with M34;
-  F10 was settled by rewriting 1.8. 13 of 88 ticked; section 9 is the re-watch. `npm test`: 5080
-  across 214 files (213 run), 143 skipped.
+  F10 was settled by rewriting 1.8. Live pass 2 (2026-12-10) ticked 25 of 90: P1 (a long answer
+  not rolling: its words were not found) and P5 (the gear partly clickable under the faded bars)
+  are fixed, with section 10 the re-watch; P2 is a design question; P3 is queued with M34; P4 was
+  the transcript, not the notch. `npm test`: 5090 across 214 files (213 run), 143 skipped.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.
