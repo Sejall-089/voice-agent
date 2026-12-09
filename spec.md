@@ -9833,7 +9833,9 @@ Post-v0:
       - **Recon:** `scripts/notch-pass2-recon.cjs` (GEAR, ROLL, WAIT and SENT) all passed on the
         fixed build; GEAR and ROLL each failed on the broken one. It moves the pointer only inside its own test window
         (`sendInputEvent`).
-      - **Re-watch owed:** checklist section 10 (10.1 the gear, 10.2 the roll, 10.3 the sent result).
+      - **Re-watched by Sejal, 2026-12-10: 10.1, 10.2 and 10.3 all worked** (the gear, the roll, the
+        sent result). They close 9.13 and 9.9: 30 of 91 ticked. Of section 9 only 9.12 stays open
+        (P4, the transcript, left as it is).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

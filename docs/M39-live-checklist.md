@@ -16,7 +16,11 @@
 > - P1 and P5, fixed;
 > - P2, built on her design call.
 >
-> P4 is left as it is on her call. Next: section 10, then 1.6, 1.13–1.15, and on from section 2.
+> P4 is left as it is on her call.
+>
+> **SECTION 10 RE-WATCH (Sejal, 2026-12-10): 30 of 91 ticked.** 10.1, 10.2 and 10.3 all worked,
+> and they close 9.13 and 9.9 as written. P1, P2 and P5 are re-watched. Of section 9 only 9.12
+> stays open (P4). Next: 1.6, 1.13–1.15, and on from section 2.
 >
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -345,7 +349,7 @@ read run against a throwaway WPF window, not yet against Notepad.*
 - [x] **9.8** (F6) Ask **"where is Notepad's settings?"**. **Expect:** the box is a small square on the
       **gear glyph**, not the whole button. Console: `[pointing] inner read … ms (nothing inside the
       45x48 control)`.
-- [ ] **9.9** (F7) With the voice on, ask for something long (1.5's clipboard summary). **Expect:**
+- [x] **9.9** (F7) With the voice on, ask for something long (1.5's clipboard summary). **Expect:**
       at most **three lines** in the notch; they roll up a line at a time as they are spoken; while
       there is more below, the last line **fades**. No light sheet, no "Read all".
 - [x] **9.10** (F7) Click the faded answer. **Expect:** it opens **in place**, growing down; past
@@ -355,7 +359,7 @@ read run against a throwaway WPF window, not yet against Notepad.*
 - [ ] **9.12** (F9) 1.7's instruction (**"summarize my clipboard and post it to #social"**, or any
       long one). **Expect:** the grey question **wraps** to a second line; nothing is cut off.
       Cancel the confirm.
-- [ ] **9.13** (F11) With voice on, press the hotkey (it opens listening). **Expect:** pointing at
+- [x] **9.13** (F11) With voice on, press the hotkey (it opens listening). **Expect:** pointing at
       the notch shows the **gear** in the bars' place; pressing it opens the Voice Agent window.
       The gear is there on hover while thinking and answering too, never while dictating (Ctrl+M) or
       when the app asks you something.
@@ -373,16 +377,16 @@ Built 2026-12-10 (spec.md §9 M39i, "pass 2"). *Script (not a person):
 `scripts/notch-pass2-recon.cjs`, all passed on the fixed build (GEAR, ROLL, WAIT, SENT). GEAR and
 ROLL each failed on the broken build.*
 
-- [ ] **10.1** (P5) With voice on, press the hotkey (listening), point at the notch and move slowly
+- [x] **10.1** (P5) With voice on, press the hotkey (listening), point at the notch and move slowly
       over the **whole gear**, its left, right, top and bottom. **Expect:** the hand cursor and the
       light circle everywhere on it, and a click anywhere on it opens the Voice Agent window. Same
       while thinking. This also closes 9.13.
-- [ ] **10.2** (P1) Copy a long text and ask **"summarize my content"** with the voice on. **Expect:**
+- [x] **10.2** (P1) Copy a long text and ask **"summarize my content"** with the voice on. **Expect:**
       the words turn white as they are spoken. When the voice passes the third line, the text
       rolls up a line. When the voice says "There's more. Want me to read the rest?", the text
       does not jump. The voice reads only the first part of a long answer (about 250 characters)
       and offers the rest, so it may roll only a line or two. This also closes 9.9.
-- [ ] **10.3** (P2) Run 1.7's chain (**"summarize my clipboard and post it on Slack channel
+- [x] **10.3** (P2) Run 1.7's chain (**"summarize my clipboard and post it on Slack channel
       social"**) and press Send. **Expect:** a status line **"Sent to #social."** with a blue check,
       then the summary that was sent **quoted under it**: indented, a thin bar on its left, a
       little dimmer. A long summary shows three lines with the last faded; a click opens it. Only
@@ -542,7 +546,7 @@ Open:
       found at the "s" of "word's" and rolled the answer to its end; the probe caught it.
   - The voice reads only the first part of a long answer (about 250 characters) and offers the rest
     (M14), so a long answer rolls a line or two, not to its end.
-  - Re-watch 10.2 owed.
+  - Re-watched 2026-12-10 (10.2, which also closes 9.9): worked.
 - **P2 (1.7). "Sent to #social." and the summary run together.** The chain's result is the send's
   "Sent to #social." and, after a blank line, the summary that was sent, drawn alike. She asked for
   the two to be clearly told apart.
@@ -552,7 +556,7 @@ Open:
     - the notch draws the first paragraph as a status line with a blue check, and the rest, the
       exact text sent, as a quote under it (`splitSent`, `core/notch/look.ts`);
     - the same text from any other tool stays a plain answer.
-  - Re-watch 10.3 owed.
+  - Re-watched 2026-12-10 (10.3): worked.
 - **P3 (1.8 run). "Can you make an entry in calendar for today?" was answered in words asking for a
   start time.** Nothing holds that question: a reply goes nowhere (CLAUDE.md M21). It is the same
   shape as F8, and is queued with it and M34.
@@ -578,4 +582,4 @@ Open:
     follows the voice, which is why the dead part moved.
   - Fixed 2026-12-10: the bars never take the pointer, and the gear is stacked above them on
     purpose. 100% after the fix.
-  - Re-watch 10.1 owed.
+  - Re-watched 2026-12-10 (10.1, which also closes 9.13): worked.
