@@ -72,10 +72,6 @@
   --notch-link: #8fbcff;
   --pointer: #2b60e4;
   --pointer-glow: rgba(43, 96, 228, 0.6);
-  /* The light sheet under a slim notch (dark grey in dark mode). */
-  --sheet-bg: #ffffff;
-  --sheet-ink: #1f2633;
-  --sheet-unlit: #a9afbb;
 
   --radius-xl: 24px;
   --radius-lg: 18px;
@@ -110,10 +106,6 @@
     --question: #ffd98a;
     --narration: #cbbcff;
     --link: #8fbcff;
-
-    --sheet-bg: #2a2c33;
-    --sheet-ink: #f2f3f7;
-    --sheet-unlit: #767c8c;
 
     --running: #5b9bff;
     --amber: #f5a524;

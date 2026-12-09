@@ -1332,8 +1332,8 @@ with curved shoulders, and its window is exactly as big as what it draws. It sho
 - a question asked back;
 - the answer.
 
-An answer of up to three lines sits in the notch. A longer one goes in a light sheet under a slim
-notch (dark grey in dark mode). Words light up as they are read aloud. Errors are red, "can't do"
+An answer of up to three lines sits in the notch. A longer one went in a light sheet under a slim
+notch (dark grey in dark mode); since M39i it rolls inside the notch instead (below). Words light up as they are read aloud. Errors are red, "can't do"
 is grey, and a "not set up" reply shows the service's own logo and a white "Set up" button that
 opens Settings. The first run
 says "Add your OpenAI key to start".
@@ -1371,8 +1371,29 @@ and what it can see. **Your data** holds the data folder, the export, Clear hist
 (now in the app's own confirm window, the last one red). **Status** shows each feature with a
 "Set up →" to its card, and the hotkeys Windows actually gave the app. A "Set up" button in the
 notch opens the right page with its card open and lit. 5028 tests green across 211 files run (143
-skipped). M39h, the close-out, has written its live checklist (`docs/M39-live-checklist.md`);
-nothing in M39 has been watched by a person yet.
+skipped) at M39g. M39h, the close-out, wrote the live checklist (`docs/M39-live-checklist.md`).
+
+**Live pass 1 (Sejal, 8 Dec 2026): 13 of 74 ticked, eleven findings.** Sections 0 and 1 were run.
+**M39i, the fixes, is built (9 Dec 2026), not yet watched**: section 9 of the checklist has a
+re-watch box for each (88 boxes now). On her design calls:
+- the notch is only as wide as what it holds (listening is about 180 px), and a long question
+  wraps instead of being cut off;
+- no text caret while listening, thinking or answering, and no "Writing down what you said…";
+- while pointing reads the window, the ear becomes the blue pointer icon: no "Checking the
+  controls on screen…", written or spoken;
+- the island always stays at the top. If its answer would cover the pointer's box, it folds to
+  one row (the line being spoken) until the box goes, and the console logs every fold;
+- the pointer's box hugs the word (Notepad's "View") or the glyph (its Settings gear), not the
+  whole padded control;
+- a long answer shows three lines, rolling up as it is read aloud, the last line faded while
+  there is more; a click opens it in place;
+- the question is small and grey above a hairline, the answer larger and white;
+- the gear shows in the right-hand slot while the pointer is over the notch, in every state but
+  dictation and a question asked back.
+
+"Send this to Slack" not asking which channel (F8) stays queued with M34. **5080 tests green across
+213 files run (143 skipped).** Next: she re-runs section 1, then section 9, then goes on from
+section 2.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is
@@ -1405,7 +1426,8 @@ live checks ticked** (`docs/notepad-font-live-checklist.md`; open: a "how do I" 
 in words). The re-watch found the island covering the thing being pointed at (Notepad's View
 menu). Fixed and re-watched the same day: while the marker is up, the island moves to the bottom
 of the screen if its place at the top would cover the marker's box, arrow or label, and it opens
-at the top again the next time. A known limit, left as it is: once the history thread makes the
+at the top again the next time. (Replaced at M39i: the island now stays at the top and folds to one
+row instead.) A known limit, left as it is: once the history thread makes the
 island tall, there is no clear place, and the marker can still be drawn on it. Asked "where can I change the font?" in Windows 11
 Notepad, the app pointed at "View" and said the font was there; it is under the Settings gear.
 For an option of the app itself (font, theme, text size), the pointing now picks Settings, Options
@@ -1451,7 +1473,7 @@ clicked. The taskbar's button names now go to the model with the window's.
   taskbar is now read through its content window, which keeps every button while the taskbar's
   own tree is empty (once for 4 minutes); R.4 re-watched; R.3 re-watched (2026-12-07: 29 controls read through the content window while the taskbar's own tree was empty, and the marker on Brave). All 14 boxes are ticked. 1.1's two other findings are
   fixed and were seen working in R.1. The previous marker no longer flashes before the new one:
-  each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" without the model's
+  each answer gets a new marker window. The answer is shorter: "Checking the controls on screen…" (since M39i the pointer icon, with no words) without the model's
   guess at the target, and "Volume Speakers" without "(Realtek(R) Audio): 88%".
 
  By default a spoken instruction is now heard by **OpenAI

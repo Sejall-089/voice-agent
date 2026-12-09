@@ -597,6 +597,20 @@ export interface ElementSurface {
   // no taskbar to read. Taskbar pointing reverses M16's "foreground window only" line for the
   // taskbar alone: it is always on screen, whatever window is in front.
   readTaskbar(): Promise<WindowElements | null>;
+  // SAFE. M39i (live finding F6): the parts INSIDE one control of the target window, its text and
+  // its images, as one rectangle in native pixels, or null when it has none. The enumerate asks
+  // UIA for control elements only, and the word "View" in Notepad's View menu is not one: it is a
+  // TextBlock of 45x28 inside a 75x48 item (scripts/hug-recon.ps1). Read for the chosen control
+  // alone, after the choice, so the box can hug the word (core/screen/hug.ts). Reads only.
+  readInner(control: InnerQuery): Promise<NativeRect | null>;
+}
+
+// Which control `readInner` reads inside: the chosen candidate's own name, type and rect, as the
+// enumerate reported them, so the reader finds the same element again.
+export interface InnerQuery {
+  name: string;
+  controlType: string;
+  rect: NativeRect;
 }
 
 // Which of these did they mean? Its own interface rather than a widening of `LLMClient`, for the
@@ -1029,6 +1043,14 @@ export interface Tool extends ToolSchema {
   // acts, so it must never change the world it is describing. If it throws, the planner treats
   // that as "we can't say what we're about to do" and nothing runs — same as confirmSummary.
   narrate?: (args: ToolInput, deps: ToolDeps) => string | Promise<string>;
+  // M39i (live finding F4, Sejal's call). How the narration reaches the user: absent, in words,
+  // shown and spoken; "pointing", as the pointer icon in the notch's first row, neither shown as
+  // words nor spoken. Only `pointAt` declares it: its narration ("Checking the controls on
+  // screen…") said nothing the violet bars did not, and reading a window changes nothing. The
+  // narration is still produced and still sent (`notify` carries the words, for a background
+  // job's record), so the gate is unchanged: the planner reads this from the tool, never from a
+  // model.
+  narrateAs?: "pointing";
   // How to SAY this tool's result (M14). The fourth optional hook, and the same shape and
   // reasoning as `narrate` and `confirmSummary`: the planner asks the tool how to describe
   // itself and never learns which tool it is asking.

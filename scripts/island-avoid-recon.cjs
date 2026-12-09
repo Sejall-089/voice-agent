@@ -1,3 +1,9 @@
+// SUPERSEDED AT M39i (2026-12-09). It measures the island moving to the BOTTOM of the work area to
+// keep clear of the marker, and M39i removed that move (live finding F5: the answer appeared at the
+// bottom centre). The island now stays at the top and folds to one row over a marker; that is
+// checked by scripts/notch-page-recon.cjs (fold) and by a person. Kept for its M38 record; its
+// result no longer says anything about the app.
+//
 // Notepad-font F3 — reconnaissance: does the island get out of the marker's way ON SCREEN, before
 // the marker shows, and does it come back to the top cleanly on the next show?
 //

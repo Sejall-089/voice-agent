@@ -5,7 +5,7 @@ import { ChimePlayer } from "./audio/chime.ts";
 import chimeUrl from "./assets/needs-you.wav";
 import { ResultText } from "./ResultText.tsx";
 import { GearIcon } from "./icons.tsx";
-import { Notch } from "./notch/Notch.tsx";
+import { Notch, type NotchReport } from "./notch/Notch.tsx";
 import { Bars } from "./notch/Bars.tsx";
 import { createSpeechFeed, useLitWords } from "./notch/useLitWords.ts";
 import {
@@ -18,23 +18,33 @@ import {
   KeyIcon,
   KeyboardIcon,
   MicIcon,
+  PointerIcon,
   QuestionIcon,
   StopSquareIcon,
 } from "./notch/icons.tsx";
 import { ServiceLogo } from "./notch/ServiceLogo.tsx";
+import { RollingAnswer } from "./notch/RollingAnswer.tsx";
 import { dictationDetail, dictationLine, type DictationView } from "../core/notch/dictation.ts";
-import type { IslandAnchor } from "../core/island.ts";
+import { readMarker } from "../core/island.ts";
+import type { Rect } from "../core/jobs/pill.ts";
 import type { NotchEcho } from "../core/notch/look.ts";
 import type { StepsView } from "../core/notch/steps.ts";
-import type { NotchKind } from "../core/notch/shape.ts";
+import { ANSWER_TEXT_WIDTH, type NotchKind } from "../core/notch/shape.ts";
 import { answerIsLong, barsMode, notchKind, type BarVoice } from "../core/notch/view.ts";
 import { WAITING_FOR_OK } from "../core/notch/confirm.ts";
 
 // M39b. The command bar, drawn as a notch at the top of the screen (docs/M39-plan.md, Part A).
 // It shows ONE state at a time, picked by core/notch/view.ts notchKind: typing, listening, the
-// 90 s stop, a question (amber), a chain's steps, a result by its look (answer, a long answer on a
-// slim notch over a light sheet, error, can't do, not set up, first run), the narration line, and
+// 90 s stop, a question (amber), a chain's steps, a result by its look (answer, error, can't do,
+// not set up, first run), the narration line, and
 // thinking. The shape, its morph and the window's size are renderer/notch/Notch.tsx.
+//
+// M39i, the fixes from live pass 1 (spec.md §9 M39i): the notch is as wide as what it holds (F1);
+// no caret but while typing or answering a question (F2); no words while what was said is written
+// down (F3); the pointer icon while a window is read for pointing (F4); a fold to one row clear of
+// the pointing marker, at the top, never the bottom (F5); a long answer rolls in three lines and a
+// click opens it (F7); a long question wraps (F9); the gear shows while the pointer is over the
+// notch (F11).
 //
 // THE BOX IS ALWAYS THE SAME TEXTAREA, at the same place in the tree, in every state: it holds
 // the focus, the typed text, a question's answer and the M38 F3 "answered" line. In the states
@@ -63,7 +73,6 @@ const LINE_KINDS: ReadonlySet<NotchKind> = new Set([
   "status",
   "steps",
   "answer",
-  "slim",
   "error",
   "cantDo",
   "notSetUp",
@@ -72,8 +81,26 @@ const LINE_KINDS: ReadonlySet<NotchKind> = new Set([
 // The states the violet sweep runs over the question in.
 const SWEEP_KINDS: ReadonlySet<NotchKind> = new Set(["thinking", "status", "steps"]);
 
-// The width the answer is drawn at inside the notch: its body, less the padding either side.
-const ANSWER_TEXT_WIDTH = 520 - 2 * 18;
+// M39i (F2): the states a caret is drawn in. Everywhere else the box keeps the keyboard, so typing
+// still replaces what is there, but only the bars show.
+const CARET_KINDS: ReadonlySet<NotchKind> = new Set(["typing", "ask"]);
+// M39i (F11): the states the gear can appear in while the pointer is over the notch. Not dictation
+// (the bar is only its indicator, and must not take focus from the app typed into), and not a
+// question (its box is the answer).
+const GEAR_KINDS: ReadonlySet<NotchKind> = new Set([
+  "typing",
+  "listening",
+  "thinking",
+  "stopped",
+  "waiting",
+  "status",
+  "steps",
+  "answer",
+  "error",
+  "cantDo",
+  "notSetUp",
+  "firstRun",
+]);
 
 export function CommandBar(): JSX.Element {
   const [text, setText] = useState("");
@@ -94,11 +121,15 @@ export function CommandBar(): JSX.Element {
   const [waiting, setWaiting] = useState(false);
   // M39f. The pointer is drawn on screen: the answer gets its blue dot.
   const [pointing, setPointing] = useState(false);
-  // M39b: which edge the island is at (notepad-font F3 moves it to the bottom).
-  const [anchor, setAnchor] = useState<IslandAnchor>("top");
+  // M39i (F5): where the pointing marker is, relative to the island's origin, while one is up.
+  const [marker, setMarker] = useState<Rect | null>(null);
+  // M39i (F4): the window is being read for pointing: the pointer icon, no words.
+  const [reading, setReading] = useState(false);
+  // M39i (F7): a long answer was clicked open.
+  const [expanded, setExpanded] = useState(false);
   // M39b: the voice is saying something now (the bars fade out).
   const [speaking, setSpeaking] = useState(false);
-  // M39b: the answer is too long for the notch, and goes in the sheet.
+  // M39b: the answer is longer than three lines (M39i: it rolls).
   const [long, setLong] = useState(false);
   // M39b: changes on every show and reset, so the notch takes its next shape at once.
   const [instantKey, setInstantKey] = useState(0);
@@ -125,7 +156,7 @@ export function CommandBar(): JSX.Element {
   const feedRef = useRef<ReturnType<typeof createSpeechFeed> | null>(null);
   const feed = (feedRef.current ??= createSpeechFeed());
   const lit = useLitWords(echo, feed);
-  const reportSize = useCallback((size: { width: number; height: number }) => window.api.reportSize(size), []);
+  const reportSize = useCallback((size: NotchReport) => window.api.reportSize(size), []);
   // One "I started typing" signal per bar opening, not one per keystroke.
   const typedRef = useRef(false);
   // M38 F3. The instruction last sent from the box, until its answer arrives: then, if the box
@@ -157,6 +188,9 @@ export function CommandBar(): JSX.Element {
       setDictation(null);
       setWaiting(false);
       setPointing(false);
+      setMarker(null);
+      setReading(false);
+      setExpanded(false);
       setSpeaking(false);
       setLong(false);
       setEditing(false);
@@ -214,6 +248,8 @@ export function CommandBar(): JSX.Element {
     // about to do is just stale.
     const offEcho = window.api.onEcho((value) => {
       setStatus(null);
+      setReading(false);
+      setExpanded(false);
       setEcho(value);
       // M38 F3: the island takes the next instruction. The one just answered is marked, so typing
       // replaces it, but ONLY if the box still holds exactly it: anything typed while the answer
@@ -223,13 +259,24 @@ export function CommandBar(): JSX.Element {
       const box = inputRef.current;
       if (sent !== null && box !== null && box.value === sent) setAnswered(true);
     });
-    const offStatus = window.api.onStatus((value) => setStatus(value));
+    // M39i (F4): a narration drawn as the pointer icon is not a line of words.
+    const offStatus = window.api.onStatus((value, icon) => {
+      if (icon === "pointing") {
+        // The pointer icon is what is happening now: an earlier line of words goes with it
+        // (notch-page-recon, M39i: the two were drawn together).
+        setReading(value !== null);
+        setStatus(null);
+        return;
+      }
+      setReading(false);
+      setStatus(value);
+    });
     const offReset = window.api.onReset(() => clear());
     const offSteps = window.api.onSteps((view) => setSteps(view));
     const offDictation = window.api.onDictation((view) => setDictation(view));
     const offConfirmWaiting = window.api.onConfirmWaiting((on) => setWaiting(on));
     const offPointing = window.api.onPointing((on) => setPointing(on));
-    const offAnchor = window.api.onAnchor((value) => setAnchor(value));
+    const offMarker = window.api.onMarker((value) => setMarker(readMarker(value)));
 
     const offThinking = window.api.onThinking((on) => setThinking(on));
     const offCaption = window.api.onCaption((caption) => {
@@ -304,7 +351,7 @@ export function CommandBar(): JSX.Element {
       offDictation();
       offConfirmWaiting();
       offPointing();
-      offAnchor();
+      offMarker();
       offThinking();
       offCaption();
       offSpeechQueued();
@@ -348,20 +395,16 @@ export function CommandBar(): JSX.Element {
   };
 
   const listening = voiceRef.current === "recording" || voiceRef.current === "stopped";
-  const kind = notchKind({ voice, thinking, question, status, steps, echo, long, dictation, waiting });
+  const kind = notchKind({ voice, thinking, question, status, steps, echo, dictation, waiting, reading });
   const line = LINE_KINDS.has(kind) && !editing;
   const sweep = SWEEP_KINDS.has(kind) && !editing && text.length > 0;
+  // M39i (F2): no caret but while typing or answering a question, or once the user types.
+  const caret = CARET_KINDS.has(kind) || editing;
 
-  // The box grows with its text, up to the height the stylesheet allows (about four lines),
-  // and scrolls vertically past that. Set from the content's own height on every change —
-  // including the resets, which is what shrinks it back to one line. As the question line it is
-  // one line.
-  useEffect(() => {
-    const box = inputRef.current;
-    if (box === null) return;
-    box.style.height = "auto";
-    if (!line) box.style.height = `${box.scrollHeight}px`;
-  }, [text, line]);
+  // THE BOX GROWS WITH ITS TEXT (M39i: in width as well as height). A hidden copy of the text sits
+  // in the same grid cell as the textarea (styles.css .input-wrap): the copy's natural width is
+  // what the notch measures, and its wrapped height is the row's height, up to about four lines,
+  // past which the textarea scrolls. The question line wraps the same way (F9: never cut off).
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (answered && e.key !== "Enter" && e.key !== "Escape" && !MODIFIER_KEYS.has(e.key)) {
@@ -412,18 +455,25 @@ export function CommandBar(): JSX.Element {
         ? "Listening…"
         : kind === "stopped"
           ? "Stopped at 90 seconds"
-          : voice === "transcribing"
-            ? "Writing down what you said…"
-            : line
-              ? ""
-              : "Ask me anything, or just talk";
+          : line
+            ? // M39i (F3): a question line has no placeholder. Writing down what was said is a
+              // thinking state, so it is a line too: no "Writing down what you said…", the bars
+              // say it. (A separate transcribing clause here survived its mutation: redundant.)
+              ""
+            : "Ask me anything, or just talk";
   const showBars = kind !== "typing" && kind !== "ask" && kind !== "stopped" && kind !== "dictation";
   const echoText = echo?.text ?? "";
+  const gear = GEAR_KINDS.has(kind);
 
-  const sheet =
-    kind === "slim" && echo !== null ? (
-      <div className="sheet-text">
-        <ResultText text={echo.text} lit={lit} />
+  // M39i (F5): what one folded row shows while the island keeps clear of the marker: the pointer's
+  // blue dot and the line being spoken. Only a result folds; nothing before it is tall enough.
+  const foldRow =
+    echo !== null && (kind === "answer" || kind === "error" || kind === "cantDo") ? (
+      <div className="notch-row fold-row">
+        <span className="pointing-dot" aria-hidden="true" />
+        <div className="echo-text">
+          <RollingAnswer key={echo.text} text={echo.text} lit={lit} lines={1} />
+        </div>
       </div>
     ) : null;
 
@@ -431,11 +481,11 @@ export function CommandBar(): JSX.Element {
     <>
       <Notch
         kind={kind}
-        anchor={anchor}
         instantKey={instantKey}
         availHeight={window.screen.availHeight}
         report={reportSize}
-        sheet={sheet}
+        marker={marker}
+        foldRow={foldRow}
       >
         {/* A question the app is waiting on: amber, above the box that answers it. */}
         {kind === "ask" && (
@@ -458,11 +508,20 @@ export function CommandBar(): JSX.Element {
               <span className="amber">
                 <StopSquareIcon />
               </span>
-            ) : kind === "ask" ? null : (
+            ) : kind === "ask" ? null : reading ? (
+              // M39i (F4): the window is being read for pointing.
+              <span className="pointer-lead">
+                <PointerIcon />
+              </span>
+            ) : (
               <EarIcon />
             )}
           </span>
           <div className="input-wrap">
+            {/* The box's text, hidden, in the same grid cell: the notch's width and the row's height. */}
+            <span className="input-sizer" aria-hidden="true">
+              {(text.length > 0 ? text : placeholder) + " "}
+            </span>
             {sweep && (
               <div className="line-sweep" aria-hidden="true">
                 {text}
@@ -470,9 +529,11 @@ export function CommandBar(): JSX.Element {
             )}
             <textarea
               ref={inputRef}
-              className={["command-input", answered ? "answered" : "", sweep ? "under-sweep" : ""].filter(Boolean).join(" ")}
+              className={["command-input", answered ? "answered" : "", sweep ? "under-sweep" : "", caret ? "" : "no-caret"]
+                .filter(Boolean)
+                .join(" ")}
               rows={1}
-              wrap={line ? "off" : "soft"}
+              wrap="soft"
               placeholder={placeholder}
               value={text}
               onChange={(e) => onChange(e.target.value)}
@@ -491,20 +552,33 @@ export function CommandBar(): JSX.Element {
               <span className="mic-hint" title="Or just talk: the hotkey listens" aria-hidden="true">
                 <MicIcon />
               </span>
-              {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
-              <button
-                type="button"
-                className="settings-gear"
-                aria-label="Settings"
-                title="Settings"
-                onClick={() => window.api.openSettings()}
-              >
-                <GearIcon />
-              </button>
             </span>
           )}
           {kind === "stopped" && <span className="trail notch-hint-inline">enter to run · esc to discard</span>}
-          {showBars && <Bars mode={barsMode(kind, speaking)} read={readLevel} />}
+          {/* M39i (F11): the right-hand slot. The bars, and the gear over them while the pointer is
+              on the notch (or the gear has the keyboard). */}
+          {(showBars || gear) && (
+            <span className="trail slot">
+              {showBars && (
+                <span className="slot-bars">
+                  <Bars mode={barsMode(kind, speaking)} read={readLevel} />
+                </span>
+              )}
+              {/* M35: the way into Settings from the bar. It opens the settings window and nothing else. */}
+              {gear && (
+                <button
+                  type="button"
+                  className="settings-gear"
+                  aria-label="Settings"
+                  title="Settings"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => window.api.openSettings()}
+                >
+                  <GearIcon />
+                </button>
+              )}
+            </span>
+          )}
         </div>
 
         {kind === "ask" && <div className="notch-hint">enter to answer · esc to cancel, nothing is sent</div>}
@@ -537,7 +611,19 @@ export function CommandBar(): JSX.Element {
             {/* M39f. The pointer's own blue, while it is on screen: this answer is what it shows. */}
             {pointing && <span className="pointing-dot" aria-hidden="true" />}
             <div className="echo-text">
-              <ResultText text={echoText} lit={lit} />
+              {long && echo !== null ? (
+                // M39i (F7): three lines at a time, rolling as they are spoken; a click opens it.
+                <RollingAnswer
+                  key={echo.text}
+                  text={echo.text}
+                  lit={lit}
+                  long={long}
+                  expanded={expanded}
+                  onExpand={() => setExpanded(true)}
+                />
+              ) : (
+                <ResultText text={echoText} lit={lit} />
+              )}
             </div>
           </div>
         )}
@@ -565,7 +651,7 @@ export function CommandBar(): JSX.Element {
           </div>
         )}
       </Notch>
-      {/* The answer, drawn hidden at the notch's text width, to tell whether it fits (long). */}
+      {/* The answer, drawn hidden at the notch's widest text, to tell whether it fits (long). */}
       <div className="notch-measure" ref={measureRef} style={{ width: ANSWER_TEXT_WIDTH }} aria-hidden="true">
         {echo !== null && echo.look.kind === "answer" && <ResultText text={echo.text} />}
       </div>

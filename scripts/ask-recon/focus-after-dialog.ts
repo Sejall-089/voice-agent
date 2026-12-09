@@ -14,9 +14,11 @@
 // M39 (updated at M39h, not yet run). The question is the app's own confirm window, wired here as
 // main.ts wires it (owned by the island; `confirm:ready` and `confirm:answer` routed to it):
 // approving is Tab (Cancel), Tab (the action), Enter; Esc cancels. The jobs notch sits at the top
-// centre UNDER the island (M39a change 4), so the island here is placed at the BOTTOM centre
-// (`islandBounds(..., "bottom")`, notepad-font F3): the one layout the app really has in which the
-// island is open and the jobs notch can still be clicked. Since M39e Windows itself activates the
+// centre UNDER the island (M39a change 4). M39i
+// removed the bottom anchor (the island is always at the top, F5), so the app no longer has a
+// layout in which the island is open and the jobs notch can be clicked. This script places the
+// island at the bottom centre BY HAND, only to reach the jobs notch: what it measures is the
+// confirm and the line, not where the island sits. Since M39e Windows itself activates the
 // confirm's owner, the island, when the confirm closes and the island is on screen (a known limit,
 // WindowsShell.afterConfirm): cases A and B measure the end state, whichever of the two did it.
 //
@@ -43,7 +45,6 @@ import { join, resolve } from "node:path";
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
 import { JOBS_NOTCH_START } from "../../src/core/jobs/pill.ts";
-import { islandBounds } from "../../src/core/island.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
 import { ConfirmWindow } from "../../src/main/confirm/ConfirmWindow.ts";
 import { PillController } from "../../src/main/pill/PillController.ts";
@@ -115,12 +116,23 @@ writeFileSync(join(scratch, "w.ps1"), PS);
 const ps = (op: string, x = 0, y = 0): string =>
   execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(scratch, "w.ps1"), op, String(Math.round(x)), String(Math.round(y)), String(process.pid)], { encoding: "utf8" }).trim();
 
+// The island's old bottom-centre rect (removed from core/island.ts at M39i), computed here.
+const bottomCentre = (
+  area: { x: number; y: number; width: number; height: number },
+  size: { width: number; height: number },
+): { x: number; y: number; width: number; height: number } => ({
+  x: Math.round(area.x + (area.width - size.width) / 2),
+  y: area.y + area.height - size.height,
+  width: size.width,
+  height: size.height,
+});
+
 void app.whenReady().then(async () => {
   const { workArea } = screen.getPrimaryDisplay();
   // The real command bar, with main.ts's options, page and preload.
-  // The island at the bottom centre (see the header): clear of the jobs notch at the top.
+  // The island at the bottom centre, by hand (see the header): clear of the jobs notch at the top.
   const bar = new BrowserWindow({
-    ...islandBounds(workArea, { width: 640, height: Math.floor(workArea.height * 0.4) }, "bottom"),
+    ...bottomCentre(workArea, { width: 640, height: Math.floor(workArea.height * 0.4) }),
     show: false, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true,
     webPreferences: { preload: join(buildDir, "preload/preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });

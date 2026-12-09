@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { IpcRendererEvent } from "electron";
 import type { NotchCaption, NotchEcho, SettingsTarget } from "../core/notch/look.ts";
-import type { IslandAnchor } from "../core/island.ts";
 import type { Size } from "../core/notch/shape.ts";
 import type { StepsView } from "../core/notch/steps.ts";
 import type { DictationView } from "../core/notch/dictation.ts";
@@ -27,8 +26,10 @@ const api = {
   // main → renderer: narration for a `caution` action — what the app is about to do inside
   // another app, sent before it does it (M10).
   // `null` takes the line down (a "confirmation waiting" that is no longer true).
-  onStatus(callback: (text: string | null) => void): () => void {
-    const listener = (_e: IpcRendererEvent, text: string | null): void => callback(text);
+  // M39i: `icon` "pointing" means the line is drawn as the pointer icon, not as its words.
+  onStatus(callback: (text: string | null, icon?: "pointing") => void): () => void {
+    const listener = (_e: IpcRendererEvent, text: string | null, icon?: "pointing"): void =>
+      callback(text, icon === "pointing" ? "pointing" : undefined);
     ipcRenderer.on("commandbar:status", listener);
     return () => ipcRenderer.removeListener("commandbar:status", listener);
   },
@@ -83,14 +84,17 @@ const api = {
   },
   // renderer → main (M39b): the whole size the island draws, shadow room included. Main checks
   // it is this page and a finite positive size, sizes the window, and answers once it has.
-  reportSize(size: Size): Promise<void> {
+  // M39i: `folded` says the notch is folded to one row clear of a pointing marker (main logs it).
+  reportSize(size: Size & { folded?: boolean }): Promise<void> {
     return ipcRenderer.invoke("commandbar:size", size) as Promise<void>;
   },
-  // main → renderer (M39b): which edge the island is at ("top" draws a notch).
-  onAnchor(callback: (anchor: IslandAnchor) => void): () => void {
-    const listener = (_e: IpcRendererEvent, anchor: IslandAnchor): void => callback(anchor);
-    ipcRenderer.on("commandbar:anchor", listener);
-    return () => ipcRenderer.removeListener("commandbar:anchor", listener);
+  // main → renderer (M39i, F5): where the pointing marker is, relative to the island's top-centre
+  // origin (core/island.ts markerRelative), or null when it has gone. The page folds to one row
+  // while a size it would take covers it. Passed on unread: the page checks it (readMarker).
+  onMarker(callback: (marker: unknown) => void): () => void {
+    const listener = (_e: IpcRendererEvent, marker: unknown): void => callback(marker);
+    ipcRenderer.on("commandbar:marker", listener);
+    return () => ipcRenderer.removeListener("commandbar:marker", listener);
   },
   // main → renderer (M39e): the confirm window is up for this island's own job (true), or gone
   // (false). The island says "Waiting for your OK" while it is up. It cannot answer anything.

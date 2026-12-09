@@ -9,6 +9,9 @@ import {
   JOBS_NOTCH_FULL_WIDTH,
   JOBS_NOTCH_HEIGHT,
   JOBS_NOTCH_START,
+  JOBS_NOTCH_DOT_WIDTH,
+  JOBS_NOTCH_UNDER_ISLAND,
+  jobsNotchSize,
   jobsNotchFitsUnderIsland,
   LABEL_MS,
   NOTICE_MS,
@@ -20,7 +23,7 @@ import {
 } from "../src/core/jobs/pill.ts";
 import type { PillState, PillView } from "../src/core/jobs/pill.ts";
 import type { ResultLook } from "../src/core/notch/look.ts";
-import { NOTCH_ROW, NOTCH_WIDTH, SHOULDER } from "../src/core/notch/shape.ts";
+import { NOTCH_ROW, NOTCH_WIDTH_RANGE, SHOULDER } from "../src/core/notch/shape.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
 import { PillController } from "../src/main/pill/PillController.ts";
 
@@ -198,15 +201,39 @@ describe("a notice: a sentence for a moment, which keeps the notch up after the 
 
 describe("THE ISLAND COVERS THE JOBS NOTCH (M39a change 4)", () => {
   // Over both size functions: the island's (core/notch/shape.ts) and the jobs notch's. If the
-  // compact notch were wider or taller than the island's smallest shape, it would show beside the
-  // island while the island is up, because the jobs notch is never hidden for it.
-  it("the island's smallest shape contains the compact notch, in width and in height", () => {
+  // jobs notch under the island were wider or taller than the island's smallest shape, it would
+  // show beside the island while the island is up, because the jobs notch is never hidden for it.
+  //
+  // M39i re-justified this: the island's width now follows its content, and its narrowest floor
+  // (listening, 160 + 28 = 188) is narrower than the full label (280 + 28 = 308). Under the old
+  // fixed widths (narrowest 420) the full label fitted; now only the dot does, so the jobs notch
+  // shows its dot while the island is up (the next describe).
+  it("the island's smallest shape contains the jobs notch's dot, in width and in height", () => {
     expect(jobsNotchFitsUnderIsland()).toBe(true);
     const island = smallestIslandWindow();
-    expect(island).toEqual({ width: Math.min(...Object.values(NOTCH_WIDTH)) + 2 * SHOULDER, height: NOTCH_ROW });
+    expect(island).toEqual({ width: Math.min(...Object.values(NOTCH_WIDTH_RANGE).map((r) => r.min)) + 2 * SHOULDER, height: NOTCH_ROW });
+    expect(island).toEqual({ width: 188, height: 44 });
+    expect(JOBS_NOTCH_UNDER_ISLAND).toEqual({ width: JOBS_NOTCH_DOT_WIDTH + 2 * SHOULDER, height: JOBS_NOTCH_HEIGHT });
+    expect(JOBS_NOTCH_UNDER_ISLAND.width).toBeLessThanOrEqual(island.width);
+    expect(JOBS_NOTCH_UNDER_ISLAND.height).toBeLessThanOrEqual(island.height);
+    // And the full label would NOT fit: the dot is needed, not a nicety.
     expect(JOBS_NOTCH_START).toEqual({ width: JOBS_NOTCH_FULL_WIDTH + 2 * SHOULDER, height: JOBS_NOTCH_HEIGHT });
-    expect(JOBS_NOTCH_START.width).toBeLessThanOrEqual(island.width);
-    expect(JOBS_NOTCH_START.height).toBeLessThanOrEqual(island.height);
+    expect(JOBS_NOTCH_START.width).toBeGreaterThan(island.width);
+  });
+});
+
+describe("while the island is up the jobs notch is its dot (M39i)", () => {
+  it("a label that would show in full shows the dot while the island is up, and in full again after", () => {
+    let state = withJobs([job("running")]);
+    expect(pillView(state).compact?.full).toBe(true);
+    state = reducePill(state, { type: "island", up: true });
+    expect(pillView(state).compact?.full).toBe(false);
+    expect(jobsNotchSize(pillView(state))).toEqual(JOBS_NOTCH_UNDER_ISLAND);
+    // A change while it is up (a second job) would show the full label: not while the island is up.
+    state = withJobs([job("running"), job("failed")], T0 + 10, state);
+    expect(pillView(state).compact?.full).toBe(false);
+    state = reducePill(state, { type: "island", up: false });
+    expect(pillView(state).compact?.full).toBe(true);
   });
 });
 

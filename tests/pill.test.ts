@@ -265,7 +265,7 @@ describe("jobsNotchBounds — top centre of the work area, in DIP", () => {
       { x: -1919, y: 48, width: 1919, height: 1000 },
     ]) {
       const jobs = jobsNotchBounds(workArea, size);
-      const island = islandBounds(workArea, { width: 448, height: 44 }, "top");
+      const island = islandBounds(workArea, { width: 448, height: 44 });
       expect(jobs.x).toBeGreaterThanOrEqual(island.x);
       expect(jobs.x + jobs.width).toBeLessThanOrEqual(island.x + island.width);
       expect(jobs.y).toBe(island.y);

@@ -128,6 +128,12 @@ export class PillController {
     this.dispatch({ type: "collapse" }, reason);
   }
 
+  // M39i. The island is on screen over the jobs notch (true), or has gone (false). While it is up
+  // the jobs notch shows its dot, never the full label, which is wider than the island can be.
+  islandShown(up: boolean): void {
+    this.dispatch({ type: "island", up }, up ? "the island showed" : "the island hid");
+  }
+
   view(): PillView {
     return pillView(this.state);
   }

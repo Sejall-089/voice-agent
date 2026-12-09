@@ -1,6 +1,7 @@
 import { ElementNotFoundError } from "../errors.ts";
 import type {
   ElementSurface,
+  NativeRect,
   TargetCheck,
   WindowElements,
   WindowProbe,
@@ -35,6 +36,11 @@ export class UnavailableElements implements ElementSurface {
   // No taskbar to offer: pointAt then refuses exactly as it did before taskbar pointing, with the
   // window read's own sentence above.
   readTaskbar(): Promise<WindowElements | null> {
+    return Promise.resolve(null);
+  }
+
+  // Nothing to read inside: the box is the control's own (M39i).
+  readInner(): Promise<NativeRect | null> {
     return Promise.resolve(null);
   }
 }

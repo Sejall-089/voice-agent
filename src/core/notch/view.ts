@@ -14,10 +14,11 @@
 //      it needs you). Never at the same time as a question or the microphone (both are refused
 //      while a confirm is up); above the steps, because a chain's step is what is waiting;
 //   3. a chain's steps, while the chain runs;
-//   4. a result, drawn by its look (answer, slim + sheet when long, error, can't do, not set up,
-//      first run);
-//   5. the narration of what it is about to do;
-//   6. working: thinking, or writing down what was said;
+//   4. a result, drawn by its look (answer, error, can't do, not set up, first run); a long answer
+//      is still an answer, rolling in three lines (M39i);
+//   5. the narration of what it is about to do, in words; (M39i) a narration drawn as the pointer
+//      icon is not a line of words, so the notch stays as it was, thinking with the icon;
+//   6. working: thinking, or writing down what was said (M39i: no words for that, F3);
 //   7. otherwise, typing.
 //
 // Pure: no DOM, no electron.
@@ -36,8 +37,9 @@ export interface NotchInputs {
   status: string | null;
   steps: StepsView | null;
   echo: NotchEcho | null;
-  // The answer is too long for the notch (answerIsLong): it goes in the light sheet.
-  long: boolean;
+  // M39i (F4). The window is being read for pointing (`notify` with the pointing icon): thinking,
+  // with the pointer icon where the ear was. Optional, as `waiting` is.
+  reading?: boolean;
   // M39c. Dictation's state, from its last view until the bar is shown or reset.
   dictation: DictationView | null;
   // M39e. The confirm window is up for this island's own job (`commandbar:confirm-waiting`).
@@ -55,7 +57,7 @@ export function notchKind(inputs: NotchInputs): NotchKind {
   if (inputs.echo !== null) {
     switch (inputs.echo.look.kind) {
       case "answer":
-        return inputs.long ? "slim" : "answer";
+        return "answer";
       case "error":
         return "error";
       case "cantDo":
@@ -67,7 +69,7 @@ export function notchKind(inputs: NotchInputs): NotchKind {
     }
   }
   if (inputs.status !== null) return "status";
-  if (inputs.thinking || inputs.voice === "transcribing") return "thinking";
+  if (inputs.reading === true || inputs.thinking || inputs.voice === "transcribing") return "thinking";
   return "typing";
 }
 
@@ -80,15 +82,18 @@ export function barsMode(kind: NotchKind, speaking: boolean): BarsMode {
   return "off";
 }
 
-// AN ANSWER LONGER THAN ABOUT THREE LINES GOES IN THE SHEET (Part A: "Short answers (up to ~3
-// lines) sit inside the black notch"). The page measures the answer as drawn at the notch's text
+// AN ANSWER LONGER THAN ABOUT THREE LINES ROLLS (Part A: "Short answers (up to ~3 lines) sit
+// inside the black notch"; M39i, F7: a longer one shows three lines at a time, rolling up as they
+// are spoken, its last line fading while there is more, and a click opens it in place). The page
+// measures the answer as drawn at the notch's text
 // width and passes its height; three lines at the notch's line height, with a little slack for a
 // list's spacing, is the limit. Where nothing can be measured (a test's DOM does no layout) the
 // height is 0, and the answer is estimated from its text instead: every paragraph or list item
 // takes at least a line, and a line holds about CHARS_PER_LINE characters.
-export const ANSWER_LINE_HEIGHT = 21;
+// M39i: the answer is larger than the question (15 px on a 22 px line), set apart from it.
+export const ANSWER_LINE_HEIGHT = 22;
 export const ANSWER_MAX_LINES = 3;
-export const CHARS_PER_LINE = 64;
+export const CHARS_PER_LINE = 60;
 
 export function answerIsLong(text: string, measuredHeight: number): boolean {
   if (Number.isFinite(measuredHeight) && measuredHeight > 0) {

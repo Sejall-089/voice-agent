@@ -776,6 +776,26 @@ describe("WindowsShell.showDictation — dictation's notch states (M39c)", () =>
     expect(shown).toEqual(["shown", "shown"]);
   });
 
+  // M39i. The jobs notch shows only its dot while the island is up (pill.ts islandUp): it is told
+  // when the island hides, by any path (the window's own hide event).
+  it("tells main each time the island hides", () => {
+    const hidden: string[] = [];
+    shell.attachHidden(() => hidden.push("hidden"));
+    shell.showResult("An answer.");
+    expect(hidden).toEqual([]);
+    window.hide();
+    expect(hidden).toEqual(["hidden"]);
+  });
+
+  // M39i (F4). pointAt's notify carries the pointer icon: the page draws the icon, not the words.
+  // A notify with no icon is sent exactly as before, with no second argument.
+  it("a notify with the pointing icon sends it with the line; one without sends the line alone", async () => {
+    await shell.executeAction({ kind: "notify", payload: "Checking the controls on screen…", icon: "pointing" });
+    await shell.executeAction({ kind: "notify", payload: "Opening the reply box…" });
+    const statuses = window.sent.filter((m) => m.channel === "commandbar:status").map((m) => m.args);
+    expect(statuses.slice(-2)).toEqual([["Checking the controls on screen…", "pointing"], ["Opening the reply box…"]]);
+  });
+
   it("copyToClipboard writes exactly the text it is given", () => {
     const write = vi.spyOn(clipboard, "writeText");
     shell.copyToClipboard("what was said");

@@ -19,7 +19,7 @@ truth for scope, stack, and decisions.
   (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). **M39
   (the notch) was started 2026-12-08 on Sejal's say**, with the plan approved after a mockup review
   of every visual. Its design and build order are in `docs/M39-plan.md`; it is built in slices
-  M39a to M39h, recon first; M39a to M39g are done; M39h, the close-out, has its phase A done and waits for Sejal's live pass (`docs/M39-live-checklist.md`, 74 boxes, none ticked). Nothing else is started without a person's say. **F7 (speech heard in another language) is built
+  M39a to M39h, recon first; M39a to M39g are done; M39h, the close-out, had its live pass 1 on 2026-12-08 (`docs/M39-live-checklist.md`, 13 of 74 ticked, findings F1–F11), and **M39i, the fixes from that pass, is built (2026-12-09)** on her design calls (spec.md §9 M39i), with its 14 re-watch boxes owed (checklist section 9, 13 of 88 ticked); she re-runs section 1, then section 9, and goes on from section 2. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -54,7 +54,10 @@ truth for scope, stack, and decisions.
 - The LLM proposes, the planner disposes: registry check + validation + confirm gate
   are deterministic and must never be bypassed.
 - Every `dangerous`-tier call (`sendMessage`, `sendReply`, a connector create) always passes
-  through `shell.confirm()`; every `caution`-tier call narrates first (`core/risk.ts`).
+  through `shell.confirm()`; every `caution`-tier call narrates first (`core/risk.ts`). One
+  exception, Sejal's call in M39i: `pointAt` announces itself as the pointer icon in the notch,
+  not in words, and is not spoken (`narrateAs: "pointing"`, read by the planner from the tool's
+  declaration, never from a model).
 - Secrets only from `.env`; never log the API key or webhook URL.
 - Unregistered requests → graceful refusal + `logMiss()`. Never invent a tool. Since M36 a
   question the model answers in plain text with no tool is an **answer** (shown, spoken, logged

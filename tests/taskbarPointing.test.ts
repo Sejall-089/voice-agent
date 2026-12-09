@@ -376,10 +376,13 @@ const VOLUME_SAID = "Volume Speakers";
 
 describe("pointing at the taskbar, through the planner", () => {
   it("from Notepad: the marker on the volume button, and the sentence names the taskbar", async () => {
-    const { outcome, screen, chooser } = await run({ taskbar: [TASKBAR], chooser: FakeChooser.picking("Volume") });
+    const { outcome, screen, chooser, elements } = await run({ taskbar: [TASKBAR], chooser: FakeChooser.picking("Volume") });
     expect(outcome.status).toBe("ok");
     expect(outcome.result).toBe(`Pointing at "${VOLUME_SAID}" — right end of the taskbar.`);
     expect(screen.pointed).toEqual([{ rect: VOLUME_DIP, label: VOLUME_SAID, surface: "taskbar" }]);
+    // M39i: the taskbar is not hugged (its boxes were watched centred, 14 of 14): nothing is read
+    // inside its button.
+    expect(elements.innerReads).toEqual([]);
     // One list: Notepad's 26, then the taskbar's 19.
     expect(chooser.asked[0]!.candidates).toHaveLength(45);
     expect(chooser.asked[0]!.candidates[26]!.number).toBe(27);

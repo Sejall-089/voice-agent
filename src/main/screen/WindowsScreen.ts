@@ -34,6 +34,7 @@ export interface WindowsScreenOptions {
   // (PointerOverlayOptions).
   flightStart?: PointerOverlayOptions["flightStart"];
   onPointing?: PointerOverlayOptions["onPointing"];
+  onCleared?: PointerOverlayOptions["onCleared"];
   log?: PointerOverlayOptions["log"];
   // For a test only: what draws the marker.
   overlay?: Pick<PointerOverlay, "point" | "clear" | "dispose" | "cue">;
@@ -53,6 +54,7 @@ export class WindowsScreen implements ScreenSurface {
         ...(options.afterShow === undefined ? {} : { afterShow: options.afterShow }),
         ...(options.flightStart === undefined ? {} : { flightStart: options.flightStart }),
         ...(options.onPointing === undefined ? {} : { onPointing: options.onPointing }),
+        ...(options.onCleared === undefined ? {} : { onCleared: options.onCleared }),
         ...(options.log === undefined ? {} : { log: options.log }),
       });
     this.beforePoint = options.beforePoint;

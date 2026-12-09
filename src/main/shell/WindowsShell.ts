@@ -224,6 +224,8 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // a direct hide(), a close, and any path nobody has written yet.
     this.window.on("hide", () => this.endCapture());
     this.window.on("closed", () => this.endCapture());
+    // M39i: the jobs notch is told (attachHidden).
+    this.window.on("hide", () => this.onHidden?.());
     // And the same binding for a question, for the same reason: one nobody can see any more
     // must not stay pending because whatever hid the bar did not go through hide().
     this.window.on("hide", () => this.endAsk(null));
@@ -625,7 +627,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // DictationSession reuses it verbatim — same channel, same reasoning — to name the window
   // it is about to type into ("Dictating into — Untitled - Notepad") rather than adding a
   // parallel status surface for a second narration source.
-  narrate(text: string): void {
+  narrate(text: string, icon?: "pointing"): void {
     // While a confirm dialog is up a hidden bar stays hidden (M19 live fix). This is the path the
     // instruction hotkey takes to say "there's a confirmation waiting" — and re-showing an
     // always-on-top bar to say so is how the bar once ended up covering the very dialog it was
@@ -637,7 +639,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // stale the instant the dialog is answered.
     if (!this.window.isVisible() && !this.confirmPending) this.showWindow(true);
     this.cancelAutoHide();
-    this.window.webContents.send("commandbar:status", text);
+    // M39i: with an icon the page draws the pointer icon instead of the words (OSShell `notify`).
+    if (icon === undefined) this.window.webContents.send("commandbar:status", text);
+    else this.window.webContents.send("commandbar:status", text, icon);
     this.barStatus = text;
   }
 
@@ -775,6 +779,13 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   private onShown: (() => void) | null = null;
   attachShown(handler: () => void): void {
     this.onShown = handler;
+  }
+
+  // M39i. Run whenever the island's window hides, by any path (bound to the window's own "hide"
+  // event, as endCapture is): the jobs notch under it may show its full label again.
+  private onHidden: (() => void) | null = null;
+  attachHidden(handler: () => void): void {
+    this.onHidden = handler;
   }
 
   // M25. Same shape as attachPointer: run on an Escape press — and only then, not when a
@@ -1133,7 +1144,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
           // Narration for `caution` tools (M10, core/risk.ts): what is about to happen inside
           // another app, said before it happens. This is the action kind the OSShell contract
           // has carried unimplemented since M0 — M10 is the first tool with something to say.
-          this.narrate(action.payload);
+          this.narrate(action.payload, action.icon);
           return { ok: true };
         }
         case "openApp": {

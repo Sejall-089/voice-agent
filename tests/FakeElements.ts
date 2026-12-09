@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type {
   ElementSurface,
+  InnerQuery,
   TargetCheck,
   NativeRect,
   UiElement,
@@ -216,6 +217,13 @@ export interface FakeElementsOptions {
   taskbar?: (WindowElements | null)[];
   // Thrown by readTaskbar(): the real reader throws an ElementNotFoundError("unreadable").
   failTaskbar?: Error;
+  // M39i. What readInner() finds inside a control, by the control's name; absent means nothing
+  // inside (null), which is every test written before the hug. The real reader finds the control
+  // again by name AND exact rect, so a query whose rect is not the enumerated one gets null here too.
+  inner?: Record<string, NativeRect | null>;
+  // Thrown by readInner(): the real reader throws an ElementNotFoundError("unreadable") on a host
+  // failure (an ERR line or a timeout).
+  failInner?: Error;
 }
 
 export class FakeElements implements ElementSurface {
@@ -232,7 +240,10 @@ export class FakeElements implements ElementSurface {
   private readonly movedTo: NativeRect | undefined;
   private readonly taskbar: (WindowElements | null)[];
   private readonly failTaskbar: Error | undefined;
+  private readonly inner: Record<string, NativeRect | null>;
+  private readonly failInner: Error | undefined;
   public verifications = 0;
+  public innerReads: InnerQuery[] = [];
   public taskbarReads = 0;
 
   constructor(options: FakeElementsOptions | WindowElements) {
@@ -246,6 +257,24 @@ export class FakeElements implements ElementSurface {
     this.movedTo = opts.movedTo;
     this.taskbar = opts.taskbar ?? [null];
     this.failTaskbar = opts.failTaskbar;
+    this.inner = opts.inner ?? {};
+    this.failInner = opts.failInner;
+  }
+
+  readInner(control: InnerQuery): Promise<NativeRect | null> {
+    this.innerReads.push(control);
+    if (this.failInner) return Promise.reject(this.failInner);
+    // As the real host: the control is found again only at the rect the enumerate reported.
+    const enumerated = this.at(Math.max(0, this.enumerations - 1)).elements.some(
+      (e) =>
+        e.name === control.name &&
+        e.rect.x === control.rect.x &&
+        e.rect.y === control.rect.y &&
+        e.rect.width === control.rect.width &&
+        e.rect.height === control.rect.height,
+    );
+    if (!enumerated) return Promise.resolve(null);
+    return Promise.resolve(this.inner[control.name] ?? null);
   }
 
   readTaskbar(): Promise<WindowElements | null> {

@@ -9,7 +9,7 @@ import type {
   PillMode,
   PillView,
 } from "./pillView.ts";
-import { NOTCH_ROW, NOTCH_WIDTH, windowSizeFor, type Size } from "../notch/shape.ts";
+import { NOTCH_ROW, NOTCH_WIDTH_RANGE, windowSizeFor, type Size } from "../notch/shape.ts";
 import { ANSWER, type ResultLook } from "../notch/look.ts";
 
 export type { CompactTone, JobService, PillAction, PillCompact, PillItem, PillMode, PillView };
@@ -82,6 +82,12 @@ export interface PillState {
   // A sentence shown for a moment, or null (M39d: moved here from the controller, so a notice
   // can keep the notch on screen after the last job left it).
   notice: { text: string; until: number } | null;
+  // M39i. The island is on screen over the jobs notch. While it is, the jobs notch is its dot,
+  // never the full label: the island's width now follows its content (core/notch/shape.ts), and
+  // its narrowest state (listening, about 200) is narrower than the full label (280), which
+  // would show beside it. The dot always fits under it (`jobsNotchFitsUnderIsland`). Optional:
+  // a state written before M39i has the island down.
+  islandUp?: boolean;
 }
 
 export type PillEvent =
@@ -99,7 +105,9 @@ export type PillEvent =
   | { type: "measured"; height: number }
   // A sentence for a moment.
   | { type: "notice"; text: string; now: number }
-  | { type: "mute"; muted: boolean };
+  | { type: "mute"; muted: boolean }
+  // M39i. The island showed (true) or hid (false).
+  | { type: "island"; up: boolean };
 
 export function initialPillState(muted: boolean, now: number): PillState {
   return {
@@ -177,6 +185,8 @@ function reduceEvent(state: PillState, event: PillEvent): PillState {
       return open({ ...state, now: event.now }, event.now);
     case "collapse":
       return state.expanded ? closed(state) : state;
+    case "island":
+      return { ...state, islandUp: event.up };
     case "hover": {
       const next: PillState = {
         ...state,
@@ -481,7 +491,7 @@ export function pillView(state: PillState): PillView {
           tone: label.tone,
           spinner: label.spinner,
           more: label.more,
-          full: state.labelUntil !== null && state.now < state.labelUntil,
+          full: state.islandUp !== true && state.labelUntil !== null && state.now < state.labelUntil,
         };
 
   // Waiting first, then what did not finish, then the rest — the order someone opening the
@@ -562,8 +572,9 @@ export function isPointInRect(point: { x: number; y: number }, rect: Rect): bool
   );
 }
 
-// The compact notch's body (M39d): shorter than the island's one row, and narrower than its
-// narrowest state, so the island always covers it (`jobsNotchFitsUnderIsland`, M39a change 4).
+// The compact notch's body (M39d): shorter than the island's one row, and (M39i: folded to its dot
+// while the island is up) narrower than its narrowest state, so the island always covers it
+// (`jobsNotchFitsUnderIsland`, M39a change 4).
 export const JOBS_NOTCH_HEIGHT = 34;
 // With the full label, and folded to the icon and a dot.
 export const JOBS_NOTCH_FULL_WIDTH = 280;
@@ -576,20 +587,23 @@ const JOBS_LIST_CHROME = 48;
 const JOBS_MAX_HEIGHT = 440;
 
 // The window before anything has been drawn: the compact notch with its full label.
-export const JOBS_NOTCH_START: Size = windowSizeFor({ width: JOBS_NOTCH_FULL_WIDTH, height: JOBS_NOTCH_HEIGHT }, null);
+export const JOBS_NOTCH_START: Size = windowSizeFor({ width: JOBS_NOTCH_FULL_WIDTH, height: JOBS_NOTCH_HEIGHT });
+// What the jobs notch is while the island is up (M39i): the icon and a dot.
+export const JOBS_NOTCH_UNDER_ISLAND: Size = windowSizeFor({ width: JOBS_NOTCH_DOT_WIDTH, height: JOBS_NOTCH_HEIGHT });
 
-// The island's smallest shape: its narrowest state at one row (core/notch/shape.ts).
+// The island's smallest shape: its narrowest state's floor at one row (core/notch/shape.ts).
 export function smallestIslandWindow(): Size {
-  const narrowest = Math.min(...Object.values(NOTCH_WIDTH));
-  return windowSizeFor({ width: narrowest, height: NOTCH_ROW }, null);
+  const narrowest = Math.min(...Object.values(NOTCH_WIDTH_RANGE).map((range) => range.min));
+  return windowSizeFor({ width: narrowest, height: NOTCH_ROW });
 }
 
-// THE ISLAND'S SMALLEST SHAPE CONTAINS THE COMPACT NOTCH (M39a change 4): both are centred at the
-// top of the same work area, so the island covers the jobs notch exactly when it is at least as
-// wide and as tall. If it ever were not, the jobs notch would show beside the island.
+// THE ISLAND'S SMALLEST SHAPE CONTAINS THE JOBS NOTCH UNDER IT (M39a change 4): both are centred at
+// the top of the same work area, so the island covers the jobs notch exactly when it is at least
+// as wide and as tall. If it ever were not, the jobs notch would show beside the island. M39i:
+// under the island the jobs notch is its dot (`islandUp`), so it is the dot that must fit.
 export function jobsNotchFitsUnderIsland(): boolean {
   const island = smallestIslandWindow();
-  return JOBS_NOTCH_START.width <= island.width && JOBS_NOTCH_START.height <= island.height;
+  return JOBS_NOTCH_UNDER_ISLAND.width <= island.width && JOBS_NOTCH_UNDER_ISLAND.height <= island.height;
 }
 
 // How big the jobs notch's window is: exactly the shape (M39a change 2). Closed: the compact
@@ -600,10 +614,7 @@ export function jobsNotchSize(
   view: Pick<PillView, "expanded" | "items" | "contentHeight" | "compact">,
 ): Size {
   const full = view.expanded || view.compact?.full === true;
-  const notch = windowSizeFor(
-    { width: full ? JOBS_NOTCH_FULL_WIDTH : JOBS_NOTCH_DOT_WIDTH, height: JOBS_NOTCH_HEIGHT },
-    null,
-  );
+  const notch = windowSizeFor({ width: full ? JOBS_NOTCH_FULL_WIDTH : JOBS_NOTCH_DOT_WIDTH, height: JOBS_NOTCH_HEIGHT });
   if (!view.expanded) return notch;
   const estimated =
     JOBS_NOTCH_HEIGHT + JOBS_LIST_GAP + JOBS_LIST_CHROME + Math.max(1, view.items.length) * JOBS_ROW_HEIGHT;

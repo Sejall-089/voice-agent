@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  ISLAND_MARGIN,
   ISLAND_MAX_FRACTION,
   ISLAND_START,
-  islandAnchorFor,
+  coversMarker,
   islandBounds,
-  islandMargin,
   islandSize,
+  markerRelative,
+  readMarker,
 } from "../src/core/island.ts";
 
 // M38a, M39b. The command bar is an island: centred on the primary display's work area, against
@@ -74,22 +74,16 @@ describe("islandBounds — top centre of the work area, against its top edge", (
   });
 });
 
-describe("islandMargin", () => {
-  it("is 0 at the top (the notch) and the margin at the bottom (floating)", () => {
-    expect(islandMargin("top")).toBe(0);
-    expect(islandMargin("bottom")).toBe(ISLAND_MARGIN);
-  });
-});
-
 describe("islandSize — exactly what the page draws, within limits", () => {
   it("is the reported width and height", () => {
     expect(islandSize({ width: 408, height: 236 }, HERS)).toEqual({ width: 408, height: 236 });
   });
 
-  it("before the page has measured, is the typing notch: 568 x 44", () => {
-    expect(ISLAND_START).toEqual({ width: 568, height: 44 });
-    expect(islandSize(null, HERS)).toEqual({ width: 568, height: 44 });
-    expect(islandSize(undefined, HERS)).toEqual({ width: 568, height: 44 });
+  // M39i: the typing notch's floor (360) and two shoulders, no longer the fixed 540 + 28.
+  it("before the page has measured, is the typing notch at its floor: 388 x 44", () => {
+    expect(ISLAND_START).toEqual({ width: 388, height: 44 });
+    expect(islandSize(null, HERS)).toEqual({ width: 388, height: 44 });
+    expect(islandSize(undefined, HERS)).toEqual({ width: 388, height: 44 });
   });
 
   it("never taller than its share of the work area — a long answer scrolls inside", () => {
@@ -107,66 +101,62 @@ describe("islandSize — exactly what the page draws, within limits", () => {
   });
 });
 
-// Notepad-font F3. Live, "point to View" drew the marker on top of the island, which covered
-// Notepad's View menu. Her work area (1280x672 DIP); an island 568 wide and 300 tall spans x 356-924,
-// and y 0-300 at the top or 364-664 at the bottom. The footprints are literal rects, not computed.
-describe("islandBounds — the bottom anchor (notepad-font F3)", () => {
-  it("sits the margin above the work area's bottom, same width and centre as at the top", () => {
-    const top = islandBounds(HERS, { width: W, height: 300 });
-    const bottom = islandBounds(HERS, { width: W, height: 300 }, "bottom");
-    expect(bottom).toEqual({ x: top.x, y: 672 - ISLAND_MARGIN - 300, width: top.width, height: 300 });
+// M39i (live finding F5). The island no longer moves to the bottom out of the marker's way: it stays
+// at the top and FOLDS to one row. The page decides, from where the marker is relative to the
+// island's top-centre origin. Her work area (1280x672 DIP, centre x 640). The footprints are literal
+// rects, the View menu's from notepad-font F3's live log; the expectations are worked by hand.
+describe("markerRelative — the marker, seen from the island's origin", () => {
+  it("is x from the work area's centre line and y from its top", () => {
+    expect(markerRelative({ x: 405, y: 115, width: 365, height: 176 }, HERS)).toEqual({ x: -235, y: 115, width: 365, height: 176 });
   });
 
-  it("grows upward at the bottom: its bottom edge stays put", () => {
-    const short = islandBounds(HERS, { width: W, height: 120 }, "bottom");
-    const tall = islandBounds(HERS, { width: W, height: 420 }, "bottom");
-    expect(short.y + short.height).toBe(672 - ISLAND_MARGIN);
-    expect(tall.y + tall.height).toBe(672 - ISLAND_MARGIN);
-  });
-
-  it("the top is still the default", () => {
-    expect(islandBounds(HERS, { width: W, height: 300 }).y).toBe(0);
+  it("subtracts the work area's own origin (a taskbar at the top moves it down)", () => {
+    const area = { x: 0, y: 48, width: 1280, height: 672 };
+    expect(markerRelative({ x: 640, y: 148, width: 10, height: 10 }, area)).toEqual({ x: 0, y: 100, width: 10, height: 10 });
   });
 });
 
-describe("islandAnchorFor — out of the marker's way (notepad-font F3)", () => {
-  const SIZE = { width: W, height: 300 };
+describe("coversMarker — would an island this size, at the top centre, cover it?", () => {
+  const VIEW = { x: -235, y: 115, width: 365, height: 176 };
 
-  it("the View menu under the island at the top: it goes to the bottom", () => {
-    expect(islandAnchorFor({ x: 405, y: 115, width: 365, height: 176 }, HERS, SIZE, "top")).toBe("bottom");
+  it("a 568 x 300 answer covers the View menu's marker", () => {
+    expect(coversMarker(VIEW, { width: 568, height: 300 })).toBe(true);
   });
 
-  it("a status-bar target low on the screen leaves it at the top", () => {
-    expect(islandAnchorFor({ x: 300, y: 560, width: 400, height: 100 }, HERS, SIZE, "top")).toBe("top");
+  it("the same island folded to one row (44 tall) clears it: the marker starts at y 115", () => {
+    expect(coversMarker(VIEW, { width: 568, height: 44 })).toBe(false);
   });
 
-  it("a taskbar target, below the work area, leaves it at the top", () => {
-    expect(islandAnchorFor({ x: 900, y: 600, width: 300, height: 120 }, HERS, SIZE, "top")).toBe("top");
+  it("a narrow island beside the marker does not cover it, however tall", () => {
+    // x -235..130 against an island 200 wide, x -100..100: they overlap. 150 wide, x -75..75: still.
+    // A marker wholly left of a 200-wide island: x -400..-120.
+    expect(coversMarker({ x: -400, y: 10, width: 280, height: 400 }, { width: 200, height: 600 })).toBe(false);
   });
 
-  it("a File menu at the top left, clear of the island, leaves it at the top", () => {
-    expect(islandAnchorFor({ x: 20, y: 100, width: 200, height: 150 }, HERS, SIZE, "top")).toBe("top");
+  it("touching edges do not count", () => {
+    expect(coversMarker({ x: 100, y: 0, width: 50, height: 50 }, { width: 200, height: 300 })).toBe(false);
+    expect(coversMarker({ x: -50, y: 44, width: 100, height: 50 }, { width: 200, height: 44 })).toBe(false);
   });
 
-  it("covered at both places: it goes where it covers less", () => {
-    // y 100-400: 200 rows under the top island, 36 under the bottom one.
-    expect(islandAnchorFor({ x: 400, y: 100, width: 100, height: 300 }, HERS, SIZE, "top")).toBe("bottom");
-    // y 200-500: 100 under the top, 136 under the bottom.
-    expect(islandAnchorFor({ x: 400, y: 200, width: 100, height: 300 }, HERS, SIZE, "top")).toBe("top");
+  it("a taskbar target below the work area is never covered", () => {
+    expect(coversMarker({ x: 260, y: 672, width: 300, height: 48 }, { width: 588, height: 470 })).toBe(false);
   });
 
-  it("an equal overlap at both places keeps it where it is", () => {
-    // y 292-372: 8 rows under each (292-300 at the top, 364-372 at the bottom).
-    const even = { x: 400, y: 292, width: 100, height: 80 };
-    expect(islandAnchorFor(even, HERS, SIZE, "top")).toBe("top");
-    expect(islandAnchorFor(even, HERS, SIZE, "bottom")).toBe("bottom");
+  it("a target right under the notch is covered even by one row (the known limit)", () => {
+    expect(coversMarker({ x: -20, y: 10, width: 40, height: 20 }, { width: 200, height: 44 })).toBe(true);
+  });
+});
+
+describe("readMarker — a marker sent over IPC, checked", () => {
+  it("passes a finite rect with a size", () => {
+    expect(readMarker({ x: -235, y: 115, width: 365, height: 176 })).toEqual({ x: -235, y: 115, width: 365, height: 176 });
   });
 
-  it("already at the bottom, a new target clear of both places leaves it there", () => {
-    expect(islandAnchorFor({ x: 20, y: 100, width: 200, height: 150 }, HERS, SIZE, "bottom")).toBe("bottom");
-  });
-
-  it("already at the bottom, a target under it sends it back to the top", () => {
-    expect(islandAnchorFor({ x: 300, y: 560, width: 400, height: 100 }, HERS, SIZE, "bottom")).toBe("top");
+  it("refuses anything else: null, a missing field, NaN, a zero size, a string", () => {
+    expect(readMarker(null)).toBeNull();
+    expect(readMarker({ x: 1, y: 2, width: 3 })).toBeNull();
+    expect(readMarker({ x: Number.NaN, y: 2, width: 3, height: 4 })).toBeNull();
+    expect(readMarker({ x: 1, y: 2, width: 0, height: 4 })).toBeNull();
+    expect(readMarker({ x: "1", y: 2, width: 3, height: 4 })).toBeNull();
   });
 });

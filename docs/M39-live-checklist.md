@@ -2,7 +2,12 @@
 
 > **LIVE PASS 1 (Sejal, 2026-12-08): 13 of 74 ticked.** Sections 0 and 1 were run. 1.6 and 1.8
 > did not go as written, and 1.13 could not be run (Findings F8, F10, F11). Sections 2 to 8 have not
-> been run yet. Eleven findings, none fixed yet.
+> been run yet. Eleven findings.
+>
+> **M39i (built 2026-12-09): the fixes for F1–F7, F9 and F11, on Sejal's design calls.** They are
+> built and tested, not yet watched: section 9 holds one re-watch box per fix (14 new boxes, 88 in
+> all). F8 stays queued with M34; F10 is settled by rewriting 1.8's expectation. Re-run section 1,
+> then section 9, then go on from section 2.
 >
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -85,8 +90,10 @@ if the screen looked right (CLAUDE.md, R.3).
       **Expect:** the steps listed in the notch, the running one marked, then the confirm (section
       5). **Cancel** it. *`planner.notchLooks` covers the list; not watched.*
 - [ ] **1.8** Something that fails (with Wi-Fi off, any question). **Expect:** a **red** line.
-      Something the app cannot do (**"order me a pizza"**): a **grey** line. Neither looks like an
-      answer.
+      Something the app cannot do (**"order me a pizza"**): **an answer in words** saying it can't,
+      drawn as an answer (white). *Rewritten at M39i (F10, Sejal's call): since M36 a reply the model
+      writes in words is an answer; grey is only the refusal with no words. The red half was watched
+      in pass 1.*
 - [x] **1.9** Press the hotkey and talk for **90 seconds**. **Expect:** one amber line, "Stopped at
       90 seconds · enter to run · esc to discard". Esc discards; nothing runs.
 - [x] **1.10** Watch the shape change between states (typing → listening → thinking → answer).
@@ -99,7 +106,8 @@ if the screen looked right (CLAUDE.md, R.3).
       of the screen, so the island must move down to keep clear (notepad-font F3). **Expect:** the
       island floats lower as a rounded shape with **no shoulders**, and the marker is not covered.
 - [ ] **1.13** Switch Windows to dark mode, then light, and repeat 1.5. **Expect:** the notch stays
-      black both times; only the sheet changes (dark grey / light).
+      black both times. *Since M39i there is no light sheet (F7): a long answer rolls inside the
+      notch (9.9).*
 - [ ] **1.14** Restart with no OpenAI key (rename it in `.env` for one run, then put it back).
       **Expect:** the notch says "Add your OpenAI key to start" with an "Open settings" button,
       which opens the Voice Agent window on Accounts with the OpenAI card open and lit.
@@ -148,7 +156,9 @@ something else while it works (or press Esc while it thinks).
 
 - [ ] **4.1** **Expect:** a compact notch at the top centre (no pill at the bottom right): the job's
       app icon, a spinner and a verb. After about 4 s it folds to the icon and a dot. When the
-      island opens, the compact notch is hidden under it, and is back when the island goes.
+      island opens, the compact notch is hidden under it, and is back when the island goes. *Since
+      M39i the compact notch is only its dot while the island is up (a narrow island no longer
+      covers its full label); 9.14.*
 - [ ] **4.2** When the job finishes. **Expect:** blue "Answer ready", folding to the dot after 4 s;
       the notch stays until you have seen it (M26: done stays until seen).
 - [ ] **4.3** Rest the mouse on it. **Expect:** the list opens on hover (no click needed), with
@@ -223,7 +233,7 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
 
 ## 7. The Voice Agent window (M39g)
 
-- [ ] **7.1** Press the gear. **Expect:** a window titled "Voice Agent", with the faint **Mica** tint
+- [ ] **7.1** Point at the notch and press the gear that appears (M39i, F11). **Expect:** a window titled "Voice Agent", with the faint **Mica** tint
       of your wallpaper behind it while it is active, in light mode and again in dark mode. The
       sidebar shows History, Accounts, Voice and privacy, Your data, Status; it opens on History.
       *`look-recon` 137 of 137 drew every page, but its pictures cannot show Mica. `npx electron
@@ -284,12 +294,64 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
       are now updated** (spec.md §9 M39h):
       - `confirm-waiting-line` and `focus-after-dialog` now use the app's own confirm window, and
         send keys only while it is in front. Their island sits at the bottom centre, clear of the
-        jobs notch. Run 2026-12-08 on your say: `confirm-waiting-line` 7 of 7, `focus-after-dialog`
+        jobs notch (placed there by hand since M39i removed the app's bottom anchor). Run 2026-12-08 on your say: `confirm-waiting-line` 7 of 7, `focus-after-dialog`
         all passed (cases A, B and C). A script, not a person: this box stays open.
       - `settings-window` (a hidden window, no keys or mouse) ran **32 of 32** with
         `SKIP_CHROME=1`. Its Chrome phase (B3) and voice phase (B7) were not run.
 
 ---
+
+## 9. M39i re-watch: the fixes from live pass 1
+
+Built 2026-12-09 (spec.md §9 M39i). Each box is a fix's re-watch: it stays open until a run shows
+it, and where a console line is named, until that line appears (CLAUDE.md R.3). *Scripts
+(not a person): `notch-page-recon` 432 of 434 on the M39i build, with pictures; the host's INNER
+read run against a throwaway WPF window, not yet against Notepad.*
+
+- [ ] **9.1** (F1) Press the hotkey and speak. **Expect:** the listening notch hugs the mic,
+      "Listening…" and the bars (about 180 px), and every later state is only as wide as what it
+      holds: "It's 10:50 PM." in a short notch, a long answer at most about 560 px.
+- [ ] **9.2** (F2) **Expect:** no text caret while listening, thinking or answering; the caret
+      shows while typing and while answering a question back. Click into an answered question
+      line: the caret comes back there (that is editing).
+- [ ] **9.3** (F3) Speak an instruction. **Expect:** nothing written between "Listening…" and the
+      grey question line: no "Writing down what you said…", only the violet bars. (Dictation's own
+      line, 3.3, is unchanged.)
+- [ ] **9.4** (F4) From Notepad ask **"where do I change the font?"**. **Expect:** while it reads the
+      window, the ear in the question line becomes the **blue pointer icon**; no "Checking the
+      controls on screen…" written or spoken. Console: `[pointing] enumerate … ms`.
+- [ ] **9.5** (F5) Move Notepad to the top of the screen and ask 9.4 again. **Expect:** the island
+      **stays at the top**. If its answer would cover the marker, it folds to **one row** (the blue
+      dot and the line being spoken) until the marker goes, then opens again. Console:
+      `[pointing] island at the top, over the marker: it folds (marker area …)`, then
+      `[pointing] island folded to one row: its answer would cover the marker`, and after the marker
+      goes `[pointing] island unfolded`.
+- [ ] **9.6** (F5, the silent move) Ask **"where is the settings button in Notepad?"** (the case that
+      moved the island down unlogged). **Expect:** the island never leaves the top; if the answer
+      grows into the marker after it is drawn, the fold line above appears then.
+- [ ] **9.7** (F6) 9.4's marker. **Expect:** the box hugs the word **"View"**, not the whole menu
+      item. Console: `[pointing] inner read … ms (45x28 inside 75x48)` (her Notepad at 150 %; other
+      sizes at other scales).
+- [ ] **9.8** (F6) Ask **"where is Notepad's settings?"**. **Expect:** the box is a small square on the
+      **gear glyph**, not the whole button. Console: `[pointing] inner read … ms (nothing inside the
+      45x48 control)`.
+- [ ] **9.9** (F7) With the voice on, ask for something long (1.5's clipboard summary). **Expect:**
+      at most **three lines** in the notch; they roll up a line at a time as they are spoken; while
+      there is more below, the last line **fades**. No light sheet, no "Read all".
+- [ ] **9.10** (F7) Click the faded answer. **Expect:** it opens **in place**, growing down; past
+      about 70 % of the screen it scrolls. Nothing opens in History.
+- [ ] **9.11** (Q/A) Any answer under a question. **Expect:** the question small and grey with the
+      ear, a faint hairline, then the answer larger and white: the two read as separate.
+- [ ] **9.12** (F9) 1.7's instruction (**"summarize my clipboard and post it to #social"**, or any
+      long one). **Expect:** the grey question **wraps** to a second line; nothing is cut off.
+      Cancel the confirm.
+- [ ] **9.13** (F11) With voice on, press the hotkey (it opens listening). **Expect:** pointing at
+      the notch shows the **gear** in the bars' place; pressing it opens the Voice Agent window.
+      The gear is there on hover while thinking and answering too, never while dictating (Ctrl+M) or
+      when the app asks you something.
+- [ ] **9.14** With a background job in the compact notch, press the hotkey. **Expect:** the compact
+      notch is only its **dot** under the island (no label sticking out at the sides), and its label
+      can show again once the island goes.
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
@@ -302,8 +364,12 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
   only the console says why.
 - **After a confirm closes**, Windows gives the keyboard to its owner, the notch, if it is on
   screen, not always back to the app you were in (spec.md §9 M39e).
-- **A tall island has no clear place** and can still be drawn over the marker (notepad-font F4, left
-  as a known limit on Sejal's say, 2026-12-07).
+- **A target right under the notch** is still covered by the one folded row (notepad-font F4, left
+  as a known limit on Sejal's say, 2026-12-07). Since M39i the console says so: `[pointing] island
+  folded to one row: its answer would cover the marker (one row still overlaps it)`.
+- **The box hugs a word only where UI Automation has it.** Notepad's View was read (scripts/
+  hug-recon.ps1); other apps may expose no inner text, and then a small square-ish button gets a
+  centred square and anything else its whole rectangle. The taskbar is not hugged.
 - **Mica shows only while the window is active** (Windows' rule); inactive it is a flat colour.
 - **"A finished job peeks for 4 s, then folds away"** was built as: the label folds to the dot after
   4 s, and the notch stays until the job is seen (M26). A Claude call, for Sejal to overrule
@@ -338,21 +404,25 @@ Photos in the conversation of 2026-12-08; the console lines quoted below are fro
   to follow the content.
   - Cause: `NOTCH_WIDTH` in `core/notch/shape.ts` is a fixed width per state, taken from the
     mockups.
-  - Not fixed.
+  - Built in M39i (2026-12-09): the width follows the content between each state's floor and
+    ceiling (`NOTCH_WIDTH_RANGE`); listening measured 180 by `notch-page-recon`. Re-watch 9.1 owed.
 - **F2. A text caret blinks in the notch while listening, thinking and answering.** She wants only
   the bars there.
   - Cause: the input box keeps the keyboard in those states, so its caret shows.
-  - Not fixed.
+  - Built in M39i: the box keeps the keyboard but draws no caret outside typing and an ask
+    (`no-caret`). Re-watch 9.2 owed.
 - **F3. "Writing down what you said…" flashes for a moment after listening.** She does not want it.
   - Cause: it is the input's placeholder while the recording is being transcribed
     (`CommandBar.tsx`).
   - Dictation's own "Writing down what you said…" (3.3) is a separate line, not yet watched.
-  - Not fixed.
+  - Built in M39i: no placeholder on a question line, transcribing included. Re-watch 9.3 owed.
 - **F4. "Checking the controls on screen…" before a pointing answer.** She does not want it: the
   violet bars already say an answer is coming.
   - Cause: it is `pointAt`'s narration. Every caution-tier call narrates before it acts, which is
     a non-negotiable (CLAUDE.md), so removing it changes that rule. Her decision.
-  - Not fixed.
+  - Built in M39i on her call ("Icon, no words"): `pointAt` declares `narrateAs: "pointing"`;
+    the planner shows the pointer icon and does not speak. CLAUDE.md's non-negotiable now names this
+    one exception. Re-watch 9.4 owed.
 - **F5. The island moved to the bottom centre** (1.12, and a "where do I change the font?" answer
   about Settings). She wants every answer in the top notch.
   - Cause: notepad-font F3 moves the island to the bottom while it would cover the marker.
@@ -360,36 +430,45 @@ Photos in the conversation of 2026-12-08; the console lines quoted below are fro
     still seen at the bottom. That line records the decision when the marker is placed. The
     answer then grew into the marker's area, and the resize that followed moved the island down
     without logging it.
-  - Not fixed.
+  - Built in M39i on her call ("Shrink to one row"): the bottom anchor is gone; the page folds
+    to one row while its answer would cover the marker, and reports `folded` with its size, so every
+    fold is logged whichever resize caused it. Re-watch 9.5 and 9.6 owed.
 - **F6. The pointer's box is bigger than the thing it points at** (Notepad's View menu, the Settings
   gear). She wants it closer to the text or icon.
   - Cause: the box is UI Automation's rectangle plus 3 px (`TRACE_GAP`, `core/screen/flight.ts`),
     and that rectangle is the whole menu item or button, padding included.
-  - Not fixed.
+  - Built in M39i after a recon (`scripts/hug-recon.ps1`): the chosen control's inner text and
+    images are read (host command INNER) and the box drawn round them; a small button with nothing
+    inside gets a centred square about its glyph (`core/screen/hug.ts`). Re-watch 9.7 and 9.8 owed.
 - **F7. Long answers: replace the light sheet with the rolling lines.** That is option A from the
   design review: the notch never grows past three lines, the answer rolls up as it is spoken, and
   "Read all" opens it in History.
-  - Not fixed.
+  - Built in M39i, changed by her later calls: no "Read all", no History. The last line fades
+    while there is more, and a click opens it in place (`core/notch/roll.ts`, `RollingAnswer`).
+    Re-watch 9.9 and 9.10 owed.
 - **F8 (1.6). "Send this to Slack" never asked which channel.**
   - What happened: the plan put `channel: "Slack"` and was refused with "I couldn't find a Slack
     channel called #Slack." A later "send hello" was answered in words ("Which channel or recipient
     should I send 'Hello' to…?"), which is not a question the app is holding: nothing waits for
     the reply (CLAUDE.md, M21).
   - Cause: this is M34's queued "unknown-channel gap", not an M39 regression.
-  - Not fixed.
+  - Not fixed: queued with M34 (her call).
 - **F9 (1.7). A long question is cut off in the grey line**: "Summarize my content and post it on
   social channel o…" lost "on Slack". She wants it to wrap to the next line or the notch to widen.
   - Cause: the question line is drawn as one line that does not wrap, inside the fixed width.
-  - Not fixed.
+  - Built in M39i: the question line wraps (up to four lines) and the notch widens with it.
+    Re-watch 9.12 owed.
 - **F10 (1.8). "Order me a pizza" came back as an ordinary answer, not a grey line.**
   - What happened: the console shows `answered [reply: model answer]`. Since M36 a reply the model
     writes in words is an answer; grey is only for a refusal with no words.
   - The box's expectation did not allow for that. Whether a can't-do in words should look grey is a
     design question, not a regression.
-  - Not fixed.
+  - Settled in M39i on her call ("Keep as an answer"): 1.8's expectation is rewritten. 1.8
+    stays open for its grey half.
 - **F11 (1.13). The notch's gear could not be found.** Asking the app "where is the settings gear
   icon for this Dynamic Island" was refused: the island is not a window pointing reads.
   - Cause: with voice set up, the hotkey opens the notch straight into listening, and the gear is
     drawn only in the typing state. So the way into the Voice Agent window is hidden whenever
     voice is on.
-  - Not fixed.
+  - Built in M39i on her call: the same gear, in the bars' slot, shown while the pointer is
+    over the notch, in every state but dictation and an ask. Re-watch 9.13 owed.

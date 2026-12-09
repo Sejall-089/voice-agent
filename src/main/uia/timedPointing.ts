@@ -35,6 +35,11 @@ export function timedElements(inner: ElementSurface, now: Clock, log: Log): Elem
     readTaskbar: () =>
       timed(now, log, "taskbar read", () => inner.readTaskbar(), (w) => (w === null ? "none" : `${w.elements.length} elements`)),
     verifyTarget: () => timed(now, log, "check", () => inner.verifyTarget(), () => null),
+    // M39i. The size of what was found inside, never its name.
+    readInner: (control) =>
+      timed(now, log, "inner read", () => inner.readInner(control), (r) =>
+        r === null ? `nothing inside the ${control.rect.width}x${control.rect.height} control` : `${r.width}x${r.height} inside ${control.rect.width}x${control.rect.height}`,
+      ),
   };
 }
 

@@ -6,6 +6,7 @@ import { ElementNotFoundError } from "../../core/errors.ts";
 import { ReplyQueue } from "./replyQueue.ts";
 import type {
   ElementSurface,
+  InnerQuery,
   TargetCheck,
   NativeRect,
   UiElement,
@@ -54,6 +55,8 @@ import type {
 //   FG            -> "FG <hwnd>"                            (the foreground window right now)
 //   CHECK <hwnd>  -> "CHECK <fgHwnd> <x> <y> <w> <h>"       or  "ERR <base64 message>"
 //   TRAY          -> "TRAY <base64 json>" or "TRAY none"    or  "ERR <code>"   (taskbar pointing)
+//   INNER <hwnd> <base64 json {name,x,y,width,height}>
+//                 -> "INNER <x> <y> <w> <h>" or "INNER none" or  "ERR <code>"   (M39i, the hug)
 //
 // `<hwnd>` of 0 means "whatever is in the foreground right now", which is only correct before
 // this app's own window takes focus — M16.9 supplies the snapshot taken at hotkey time.
@@ -262,6 +265,52 @@ while ($true) {
       $fg = ([VaUia]::GetForegroundWindow()).ToInt64()
       Write-Output ("CHECK {0} {1} {2} {3} {4}" -f $fg, $r.x, $r.y, $r.width, $r.height)
     }
+    elseif ($cmd -eq "INNER") {
+      # M39i (live finding F6): the text and image parts inside ONE control, so the pointer's box
+      # can hug the word. The enumerate asks for control elements only, and Notepad's "View" word
+      # is a TextBlock that is not one (scripts/hug-recon.ps1: a 45x28 TextBlock inside the 75x48
+      # MenuItem, under a Button of the same name). The control is found again by its name and
+      # its exact rect; its RAW subtree is walked three levels down, into parts that are not
+      # controls of their own (or carry the control's own name, as that inner Button does), so a
+      # tab's close button never widens a tab's box. Reads only.
+      $q = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[2])) | ConvertFrom-Json
+      $el = Get-Target $arg
+      $byName = New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, [string]$q.name)
+      $match = $null
+      foreach ($e in (Find-Retrying $el $byName)) {
+        $r = Rect-Of $e.Current.BoundingRectangle
+        if ($r.x -eq [int]$q.x -and $r.y -eq [int]$q.y -and $r.width -eq [int]$q.width -and $r.height -eq [int]$q.height) { $match = $e; break }
+      }
+      if ($null -eq $match) { Write-Output "INNER none"; continue }
+      $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+      $box = @{ found = $false; l = 0; t = 0; r = 0; b = 0 }
+      $queue = New-Object System.Collections.ArrayList
+      [void]$queue.Add(@($match, 0))
+      while ($queue.Count -gt 0) {
+        $item = $queue[0]; $queue.RemoveAt(0)
+        $node = $item[0]; $depth = $item[1]
+        if ($depth -ge 3) { continue }
+        $child = $walker.GetFirstChild($node)
+        while ($null -ne $child) {
+          try {
+            $c = $child.Current
+            $kind = $c.ControlType.ProgrammaticName
+            $cr = Rect-Of $c.BoundingRectangle
+            if (($kind -eq "ControlType.Text" -or $kind -eq "ControlType.Image") -and $cr.width -gt 0 -and $cr.height -gt 0) {
+              if (-not $box.found) { $box.found = $true; $box.l = $cr.x; $box.t = $cr.y; $box.r = $cr.x + $cr.width; $box.b = $cr.y + $cr.height }
+              else {
+                $box.l = [Math]::Min($box.l, $cr.x); $box.t = [Math]::Min($box.t, $cr.y)
+                $box.r = [Math]::Max($box.r, $cr.x + $cr.width); $box.b = [Math]::Max($box.b, $cr.y + $cr.height)
+              }
+            }
+            if ((-not $c.IsControlElement) -or ($c.Name -eq [string]$q.name)) { [void]$queue.Add(@($child, ($depth + 1))) }
+          } catch { }
+          $child = $walker.GetNextSibling($child)
+        }
+      }
+      if (-not $box.found) { Write-Output "INNER none" }
+      else { Write-Output ("INNER {0} {1} {2} {3}" -f $box.l, $box.t, ($box.r - $box.l), ($box.b - $box.t)) }
+    }
     else {
       Write-Output ("ERR {0}" -f (To-B64 ("unknown command: " + $cmd)))
     }
@@ -375,6 +424,20 @@ export class WindowsElements implements ElementSurface {
           : ` (its nested windows: ${read.fallback})`;
     console.log(taskbar === null ? "[pointing] no taskbar" : `[pointing] taskbar: ${taskbar.elements.length} controls${how}`);
     return taskbar;
+  }
+
+  // M39i (live finding F6). What is inside the chosen control: its text and images, as one rect.
+  // Null when there is nothing (or the control is not found again). A host failure is thrown as
+  // the usual refusal class; pointAt treats it as nothing inside.
+  async readInner(control: InnerQuery): Promise<NativeRect | null> {
+    const query = Buffer.from(
+      JSON.stringify({ name: control.name, x: control.rect.x, y: control.rect.y, width: control.rect.width, height: control.rect.height }),
+      "utf8",
+    ).toString("base64");
+    const line = await this.send(`INNER ${this.handle()} ${query}`, PROBE_TIMEOUT_MS);
+    const inner = parseInnerLine(line);
+    if (inner === undefined) throw this.hostError(line);
+    return inner;
   }
 
   dispose(): void {
@@ -574,6 +637,18 @@ export async function readTaskbarThrough(
 // One TRAY reply: the taskbar, null for "TRAY none", or undefined for anything else (an ERR line,
 // or a reply to some other command), which the caller turns into a refusal. Pure, so the three
 // shapes are tested from literal lines.
+// M39i. The INNER reply: a rect, null for "none", undefined for anything that is not an INNER reply
+// (an ERR line). A rect with a non-positive size is "none".
+export function parseInnerLine(line: string): NativeRect | null | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "INNER") return undefined;
+  if (parts[1] === "none") return null;
+  const [x, y, width, height] = parts.slice(1, 5).map(Number);
+  if ([x, y, width, height].some((v) => v === undefined || !Number.isFinite(v))) return undefined;
+  if (width! <= 0 || height! <= 0) return null;
+  return { x: x!, y: y!, width: width!, height: height! };
+}
+
 export function parseTrayLine(line: string): WindowElements | null | undefined {
   if (line === "TRAY none") return null;
   if (!line.startsWith("TRAY ")) return undefined;

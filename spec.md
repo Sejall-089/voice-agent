@@ -2516,7 +2516,7 @@ Four tiers (`core/risk.ts`, adapted from clacky's `permission.py`) replace it:
 |------|-------|--------------|
 | `safe` | read-only | run |
 | `reversible` | mutates, but recoverable (a tab, a versioned fact), or a clipboard write the user asked for | run |
-| `caution` | irreversible but routine and low-stakes | run, but **narrate first** |
+| `caution` | irreversible but routine and low-stakes | run, but **narrate first** (one exception since M39i: `pointAt` announces itself as the pointer icon, not in words, and is not spoken; `narrateAs: "pointing"`) |
 | `dangerous` | irreversible **and** high-stakes | **confirm first**, no exceptions |
 
 **The clipboard is not recoverable in itself (corrected in M29).** Until M29 this table listed
@@ -2848,7 +2848,7 @@ planner speaks at three points, and the order is deliberate at two of them:
 
 | when | order |
 |---|---|
-| `caution` narration | `notify` first, then say it |
+| `caution` narration | `notify` first, then say it (`pointAt` since M39i: `notify` with the pointer icon, not said) |
 | `dangerous` confirm | **say it before the dialog opens** — once the confirm window is up it owns the user's attention, and a question asked after the thing it is about has appeared is not a question |
 | any result, refusal, or failure | show it first (the screen is instant), then say it |
 
@@ -3230,7 +3230,8 @@ One tool, `pointAt`, in the same registry as everything else. The LLM proposes i
 "where's the send button?"
   -> planner picks pointAt { target: "the send button" }
   -> narrate: "Checking the controls on screen…"   (caution tier, said first; no target since
-                                                     taskbar finding 1.1)
+                                                     taskbar finding 1.1; since M39i drawn as the
+                                                     pointer icon and not said)
   -> readSettledWindow()     probe -> wait -> enumerate, until the control list stops moving
                              (native: 0 delay. Chromium: one 350ms settle, on class alone)
   -> buildCandidates()       filter + dedup + number, PURE — no model has run yet
@@ -9631,6 +9632,138 @@ Post-v0:
             `VOICE_PACK_DIR`: **32 of 32 passed** (S3–S6, H-B2b-1, B5). B3 and B7 were not run.
     - **Live checklist:** `docs/M39-live-checklist.md`, 74 boxes, written before the live pass,
       each naming its console line where one proves the path ran. Nothing ticked.
+    - **Live pass 1 (Sejal, 2026-12-08): 13 of 74 ticked, eleven findings (F1–F11).** The fixes
+      are M39i below (built 2026-12-09; the checklist's section 9 has their 14 re-watch boxes, 88
+      in all). The pass resumes when M39i is built: she re-runs section 1, then goes on
+      from section 2.
+  - [ ] **M39i — the fixes from live pass 1** (started 2026-12-08 on Sejal's design calls, after
+    the live pass; scope added mid-milestone, so it is written into the build order here before it
+    is built). Each item names the finding it answers:
+    1. **The width follows the content (F1, F9).** No fixed width per state: the body is as wide
+       as what it holds, between a floor and a ceiling for each state (core/notch/shape.ts). The
+       listening notch comes to about 200 px. A long question WRAPS in the grey line instead of
+       being cut off, and the notch widens up to the ceiling first.
+    2. **No caret outside typing and a question (F2).** The box keeps the keyboard, so typing
+       still works, but no caret is drawn while listening, thinking or answering; the bars alone.
+    3. **"Writing down what you said…" goes (F3).** After listening, the notch shows the ear and the
+       violet bars, no words. Dictation's own line (3.3) is a different line and stays.
+    4. **Pointing reads the window with an icon, not words (F4).** `pointAt`'s narration is drawn
+       as the pointer icon in the notch's first row, in the pointer's blue, and is not spoken. The
+       caution-tier rule is reworded for this one tool (CLAUDE.md, Non-negotiables): its
+       announcement is the icon, decided in core by the tool's declaration, never by a model.
+    5. **The island always stays at the top (F5).** The bottom anchor (notepad-font F3) is
+       removed. When the island would cover the marker, it FOLDS to one row (the line being
+       spoken) until the marker goes, and the fold is logged each time, including a fold caused
+       by an answer that grew after the marker was placed (F5's unlogged move).
+    6. **The pointer's box hugs the word or the icon (F6).** Measured first
+       (`scripts/hug-recon.ps1`, read-only, Notepad at 150 %): the View menu item is 75×48 px and
+       the word inside it is a TextBlock of 45×28; UI Automation has it, but the app's reader
+       asks for control elements only. The Settings button (45×48) has no children: its glyph
+       is not exposed. So:
+       - for a window's control, the reader reads that one control's text and image parts,
+         and the box is drawn around them;
+       - an icon-only button with nothing inside is boxed as a centred square of about 55 % of
+         its smaller side;
+       - anything else, and the taskbar, are boxed as before.
+    7. **Long answers roll (F7), replacing the light sheet.** At most three lines show, rolling up
+       as they are spoken; while there is more below, the last line fades out. A click on the
+       answer opens it in place: the notch grows down to 70 % of the screen and scrolls past
+       that. No "Read all" link, and nothing opens History.
+    8. **The question is set apart from the answer.** A small grey question with the ear, a
+       hairline under it, then a larger white answer.
+    9. **The gear appears only while the pointer is over the notch (F11).** It is the same gear,
+       in the first row's right-hand slot, in every state but dictation and a question. In
+       listening and thinking it takes the bars' place while hovered. It is also shown while it
+       has keyboard focus.
+    10. **Box 1.8's expectation is corrected (F10).** A can't-do written in words is an answer,
+        as M36 decided; only a refusal with no words is grey.
+    - **Not in M39i:** F8 (1.6, "Send this to Slack" never asking which channel) stays queued
+      with M34's unknown-channel gap.
+    - **Built 2026-12-09, not yet watched.** Tests: **5080 passed, 143 skipped, 213 files run (+1
+      skipped)**, from 5028 and 211 at M39g (+52); typecheck clean. Two new files: `hug.test.ts`
+      (15: the rule on her recon's numbers, and the host's INNER reply) and `roll.test.ts` (10).
+      The rest are new cases in `CommandBar.test.tsx` (the fold, caret and gear, the pointer icon,
+      the rolling answer), `islandPlacement`, `pill.compact`, `pointAt` (the hug through the
+      planner; the icon not spoken; only pointAt declares it), `taskbarPointing` (the taskbar is
+      not hugged), `markerLifecycle` (`cleared`) and `WindowsShell.capture` (the icon sent; the
+      hide event). Tests of removed rules (the sheet, the slim notch, the bottom anchor and its
+      floating shape) were deleted with them; the size tests were re-justified for floors, since
+      jsdom lays nothing out and every notch there is its state's floor.
+      - **How each item was built:**
+        1. `NOTCH_WIDTH_RANGE` (a floor and ceiling per state) replaces `NOTCH_WIDTH`; the content
+           is laid out at `max-content` and measured; the question is a grid cell shared with a
+           hidden copy of its text (`input-sizer`), so it wraps and the row grows. The textarea
+           gives the cell no width of its own: its 20 columns made listening 280 wide in the recon.
+        2. `no-caret` (caret-color transparent) outside typing and an ask; a click in the
+           answered line is editing and gets it back.
+        3. A question line has no placeholder, so "Writing down what you said…" is gone.
+        4. `Tool.narrateAs: "pointing"`. The planner sends `notify` with `icon: "pointing"` and skips
+           `say()`; the shell passes the icon on `commandbar:status`; the page shows the pointer
+           icon in the ear's place and drops any earlier status line (the recon drew both).
+        5. `islandAnchorFor`, `ISLAND_MARGIN`, `floatingPath` and `commandbar:anchor` are gone.
+           Main sends the marker's rectangle (`commandbar:marker`, relative to the top centre);
+           the page decides the fold (`coversMarker`) before it grows, and reports `folded` with
+           its size; `IslandPlacement.onFold` logs each change. The marker going (`cleared`, not
+           a replacement by the next answer's) sends null.
+        6. Host command INNER (WindowsElements): the chosen control found again by name and exact
+           rect, its raw subtree walked three levels for Text and Image parts.
+           `core/screen/hug.ts` picks the inner rect, an icon square (55 % of the shorter side,
+           at least 16 DIP), or the control. Taskbar buttons are not hugged.
+        7. `core/notch/roll.ts` and `RollingAnswer`: whole lines, the spoken line kept last,
+           never back up; `.more` fades the last line with a mask; a click opens it in place.
+        8. The question row on a result is 12.5 px grey with a hairline; the answer is 15 px on a
+           22 px line, white.
+        9. The gear sits in the bars' slot, hidden until `.notch-stage:hover` (or keyboard focus),
+           in every state but dictation and an ask.
+        10. Box 1.8 is rewritten in the checklist.
+        - The jobs notch while the island is up: the island's narrowest floor (188 with its
+          shoulders) is narrower than the jobs notch's full label, so while the island is shown
+          the jobs notch is only its dot (`PillState.islandUp`, from the island's show and hide).
+      - **Mutation pass** (Edit tool, each reverted with Edit; the work is uncommitted):
+
+        | Rule | Mutation | Caught by |
+        |---|---|---|
+        | `coversMarker`: touching edges don't count | `>` to `>=` | island.test "touching edges do not count" |
+        | `rollAnswer` never rolls back | `offset = snapped` | roll.test "never back up", "while the first three lines…" |
+        | `hugRect` inner must be inside the control | containment check removed | **survived**; new hug.test "sticking OUT … more than a pixel", then caught |
+        | jobs notch is its dot while the island is up | `islandUp` dropped | pill.compact "shows the dot while the island is up" |
+        | a replaced marker does not unfold the island | `clear(false)` to `clear()` | markerLifecycle "replaced by the next answer's marker" |
+        | pointAt's icon is not spoken | `say()` added back | pointAt "announces the check BEFORE…" |
+        | a fold is logged once per change | the transition check removed | islandPlacement, five cases |
+        | `readMarker` checks every field | x and y unchecked | island.test readMarker; CommandBar "a malformed marker is no marker" |
+        | pointAt draws round the inner part | inner forced to null | pointAt "reads inside the chosen control" |
+        | the shell passes the icon on | icon dropped | WindowsShell.capture "a notify with the pointing icon…" |
+        | no caret while answering | "answer" added to caret kinds | CommandBar caret tests (2) |
+        | no gear in an ask | "ask" added to gear kinds | CommandBar "not while asking" |
+        | no gear while dictating | "dictation" added | **survived**; new CommandBar "no gear while dictating", then caught |
+        | the pointer icon drops an earlier status | `setStatus(null)` removed | CommandBar "an earlier line of words goes…" (written for it) |
+        | no placeholder while transcribing | the transcribing clause removed | **survived: redundant** (a thinking state is already a line); the clause was removed and the comment says so |
+
+      - **Recons:**
+        - `notch-page-recon.cjs`, updated for M39i (widths in range, the roll, the open answer
+          scrolling, the fold and unfold, the pointer icon), run on a scratchpad build: **432 of
+          434**. Widths printed: listening 180, typing 360, a short answer 529, a long one 560.
+          The two failures, one per theme, are its GROW check on dictating. The window grew to
+          403, then 469, 11 ms apart. That is the recon sending three messages, with a frame
+          between them showing an in-between state. A frame-by-frame probe measured dictating at
+          440 from its first frame; nothing shrinks early. Left as explained, not changed.
+        - The host's INNER command, extracted from WindowsElements and run for real against a
+          throwaway WPF window (shown without activation, a padded "View" button and an
+          icon-only "Settings"). "View" returned `INNER 142 437 47 30`, the word inside a 140x106
+          button; "Settings" returned `INNER none`; a wrong rectangle returned `INNER none`. Not
+          run against Notepad (it was not open, and opening it is driving her desktop): that is
+          re-watch 9.7.
+        - `island-avoid-recon.cjs` is marked superseded (it measures the removed bottom move).
+          `confirm-waiting-line` and `focus-after-dialog` place their island at the bottom by
+          hand now.
+      - **Open limits:**
+        - A target right under the notch is still covered by the one folded row (F4's known
+          limit). The console now says so.
+        - The hug uses what UI Automation exposes: an app with no inner text gets the square
+          only for a small square-ish button, and a menu word with no inner read keeps its
+          whole rectangle.
+        - The gear is shown on hover, so a person using only the keyboard reaches it by Tab,
+          not by sight, until it has focus.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -1,6 +1,6 @@
 /* The command bar, drawn as the notch (M39b). The notch is black in light and dark mode alike, so
-   its colours are its own (--notch-* in theme.css); the light sheet under a slim notch follows
-   Windows' light or dark mode.
+   its colours are its own (--notch-* in theme.css). M39i: the light sheet is gone; a long answer
+   rolls inside the notch.
 
    The window is exactly as big as what is drawn (renderer/notch/Notch.tsx sizes it), so nothing
    here may depend on the window's own size: no 100vh, no centring in the viewport. */
@@ -14,8 +14,7 @@ body {
   font-family: var(--font);
 }
 
-/* The drawing: centred in the window, against its top (the notch) or, while the island keeps out
-   of a pointing marker's way, its bottom (notepad-font F3: a floating shape). */
+/* The drawing: centred in the window, against its top. M39i: always the top (F5). */
 .notch-stage {
   position: fixed;
   inset: 0;
@@ -26,11 +25,6 @@ body {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-}
-
-.notch-bottom .notch-drawing {
-  top: auto;
-  bottom: 0;
 }
 
 .notch-shape {
@@ -69,12 +63,40 @@ body {
   border-radius: 3px;
 }
 
+/* M39i (F1): laid out at its natural width, between the state's floor and ceiling (set inline from
+   core/notch/shape.ts), and measured; the body follows it. Text wraps at the ceiling. */
 .notch-content {
   position: absolute;
   top: 0;
   left: 50%;
   transform: translateX(-50%);
   box-sizing: border-box;
+  width: max-content;
+}
+
+/* M39i (F5): folded to one row clear of the pointing marker. The full content stays laid out,
+   hidden, so the fold is decided on the same measurement folded or not. */
+.notch-stage.folded .notch-content {
+  visibility: hidden;
+}
+
+/* The hidden full content is taller than the one row: it must not scroll the body. */
+.notch-stage.folded .notch-body {
+  overflow: hidden;
+}
+
+.notch-fold {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  animation: notch-in 200ms var(--ease-out) both;
+}
+
+.fold-row .echo-text {
+  font-size: 14px;
+  line-height: 22px;
 }
 
 /* One row: an icon, the text, and what sits at the right edge. */
@@ -215,10 +237,38 @@ body {
   flex: none;
 }
 
+/* M39i (F1, F9): the box and a hidden copy of its text share one grid cell. The copy's natural
+   width is what the notch measures; its wrapped height is the row's. */
 .input-wrap {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  display: grid;
+}
+
+.input-sizer,
+.input-wrap > .command-input,
+.input-wrap > .line-sweep {
+  grid-area: 1 / 1;
+}
+
+/* The box gives the cell no width of its own (a textarea's is its 20 columns, which made the
+   listening notch 280 wide, notch-page-recon M39i): the sizer decides, and the box fills it. */
+.input-wrap > .command-input {
+  width: 0;
+  min-width: 100%;
+}
+
+.input-sizer {
+  visibility: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  max-height: calc(4 * 1.4em);
+  pointer-events: none;
 }
 
 .command-input {
@@ -244,7 +294,13 @@ body {
   overflow-wrap: anywhere;
   overflow-x: hidden;
   overflow-y: auto;
+  height: 100%;
   max-height: calc(4 * 1.4em);
+}
+
+/* M39i (F2): the box keeps the keyboard but draws no caret while listening, thinking or answering. */
+.command-input.no-caret {
+  caret-color: transparent;
 }
 
 .command-input::placeholder {
@@ -266,13 +322,10 @@ body {
   color: var(--notch-muted);
 }
 
-/* The question line: what was asked, grey and on one line, at the top of every state after an
-   instruction. */
+/* The question line: what was asked, grey, at the top of every state after an instruction. M39i
+   (F9): it wraps, never cut off. */
 .input-row.as-line .command-input {
   color: var(--notch-muted);
-  white-space: pre;
-  overflow: hidden;
-  height: 1.4em;
 }
 
 .input-row.as-line.kind-answer,
@@ -289,16 +342,47 @@ body {
 .input-row.as-line.kind-error .command-input,
 .input-row.as-line.kind-cantDo .command-input,
 .input-row.as-line.kind-notSetUp .command-input,
-.input-row.as-line.kind-firstRun .command-input {
+.input-row.as-line.kind-firstRun .command-input,
+.input-row.as-line.kind-answer .input-sizer,
+.input-row.as-line.kind-error .input-sizer,
+.input-row.as-line.kind-cantDo .input-sizer,
+.input-row.as-line.kind-notSetUp .input-sizer,
+.input-row.as-line.kind-firstRun .input-sizer {
   font-size: 12.5px;
 }
 
-.input-row.as-line.empty {
+/* M39i: the question set apart from the answer: small and grey, a hairline under it, then the
+   answer larger and white. */
+.input-row.as-line.kind-answer:not(.empty),
+.input-row.as-line.kind-error:not(.empty),
+.input-row.as-line.kind-cantDo:not(.empty),
+.input-row.as-line.kind-notSetUp:not(.empty),
+.input-row.as-line.kind-firstRun:not(.empty) {
+  margin: 0 18px 8px;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* A result with no question above it (a background job's, opened from the jobs notch). Not the
+   thinking row: that one keeps its height, ear and bars with nothing written yet (M39i, F3). */
+.input-row.as-line.empty:not(.kind-thinking):not(.kind-waiting):not(.kind-status):not(.kind-steps) {
   min-height: 10px;
 }
 
-.input-row.as-line.empty .lead {
+.input-row.as-line.empty:not(.kind-thinking):not(.kind-waiting):not(.kind-status):not(.kind-steps) .lead,
+.input-row.as-line.empty:not(.kind-thinking):not(.kind-waiting):not(.kind-status):not(.kind-steps) .trail.slot {
   display: none;
+}
+
+/* The box stays (it keeps the keyboard for the next instruction) but takes no height. */
+.input-row.as-line.empty:not(.kind-thinking):not(.kind-waiting):not(.kind-status):not(.kind-steps) .input-wrap {
+  height: 0;
+  overflow: hidden;
+}
+
+/* M39i (F4): reading a window for pointing: the pointer icon in the ear's place. */
+.pointer-lead {
+  display: inline-flex;
 }
 
 /* Thinking: a violet light sweeps across the question, then rolls on into the bars (bars.ts, one
@@ -309,9 +393,9 @@ body {
   font-size: 15px;
   font-weight: 500;
   line-height: 1.4;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
   color: transparent;
   background-image: linear-gradient(
@@ -363,6 +447,41 @@ body {
   background: var(--notch-teal);
 }
 
+/* M39i (F11): the right-hand slot. The bars, and the gear over them while the pointer is on the
+   notch or the gear has the keyboard. */
+.trail.slot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  gap: 0;
+}
+
+.trail.slot > * {
+  grid-area: 1 / 1;
+}
+
+.slot-bars {
+  display: inline-flex;
+  transition: opacity 150ms ease;
+}
+
+.trail.slot .settings-gear {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notch-stage:hover .trail.slot .settings-gear,
+.trail.slot .settings-gear:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.notch-stage:hover .trail.slot:has(.settings-gear) .slot-bars,
+.trail.slot:has(.settings-gear:focus-visible) .slot-bars {
+  opacity: 0;
+}
+
 .mic-hint {
   display: inline-flex;
   color: var(--notch-muted);
@@ -382,6 +501,7 @@ body {
   cursor: pointer;
   outline: none;
   transition:
+    opacity 150ms ease,
     color 150ms ease,
     background 150ms ease,
     transform 200ms var(--ease-out),
@@ -544,11 +664,12 @@ body {
   }
 }
 
-/* The result, inside the notch. */
+/* The result, inside the notch. M39i: larger than the question, 15 px on a 22 px line
+   (core/notch/view.ts ANSWER_LINE_HEIGHT). */
 .command-echo {
   padding: 2px 18px 14px;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 22px;
   white-space: pre-wrap;
   word-break: break-word;
   animation: notch-in 260ms 120ms var(--ease-out) both;
@@ -646,71 +767,37 @@ body {
   color: var(--notch-ink);
 }
 
-/* The light sheet under a slim notch: a long answer, which scrolls. Words light from light grey to
-   dark. */
-.notch-sheet {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: var(--sheet-bg);
-  color: var(--sheet-ink);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
-  font-size: 13.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-  overflow-y: auto;
-  opacity: 0;
-  transition: opacity 300ms 150ms ease;
+/* M39i (F7): a long answer, three lines at a time, rolling up as they are spoken. While there is
+   more below, the last line fades out and a click opens it in place. */
+.rolling {
+  overflow: hidden;
 }
 
-.notch-sheet.on {
-  opacity: 1;
+.rolling-inner {
+  transition: transform 320ms var(--ease-out);
 }
 
-.notch-sheet .w {
-  color: var(--sheet-unlit);
+.rolling.more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), rgba(0, 0, 0, 0.12));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), rgba(0, 0, 0, 0.12));
 }
 
-.notch-sheet .w.lit {
-  color: var(--sheet-ink);
+.rolling.opener {
+  cursor: pointer;
 }
 
-.notch-sheet::-webkit-scrollbar {
-  width: 8px;
+.rolling.open {
+  overflow: visible;
 }
 
-.notch-sheet::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border-radius: 4px;
-}
-
-/* The sheet's content, hidden, at the sheet's width (Notch.tsx): its height is known before the
-   sheet is drawn. The same padding and type as the sheet. */
-.notch-sheet-measure {
-  position: fixed;
-  left: -10000px;
-  top: 0;
-  box-sizing: border-box;
-  padding: 12px 16px;
-  visibility: hidden;
-  font-size: 13.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* A hidden copy of the answer at the notch's text width: is it longer than three lines? */
+/* A hidden copy of the answer at its widest text: is it longer than three lines? */
 .notch-measure {
   position: fixed;
   left: -10000px;
   top: 0;
   visibility: hidden;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 22px;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -753,11 +840,6 @@ body {
   opacity: 0.6;
 }
 
-.notch-sheet .result-link,
-.notch-sheet .result-link.w:not(.lit) {
-  color: var(--link);
-}
-
 .result-link:focus-visible {
   box-shadow: 0 0 0 3px rgba(47, 123, 255, 0.45);
 }
@@ -780,7 +862,8 @@ body {
     animation: none;
   }
 
-  .notch-sheet,
+  .rolling-inner,
+  .slot-bars,
   .notch-bars,
   .w,
   .settings-gear,

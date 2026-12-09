@@ -46,6 +46,9 @@ export interface MarkerEvents {
   // these for the island's "Pointing at" dot.
   released?: (why: ReleaseReason) => void;
   gone?: () => void;
+  // M39i. Any marker went, drawn or not (cleared, dismissed), except one replaced by the next
+  // point(): that one's successor has already told the island where it is. The island unfolds.
+  cleared?: () => void;
 }
 
 //   result:   the answer was shown and there is no voice;
@@ -74,8 +77,9 @@ export class MarkerLifecycle {
   ) {}
 
   async point(params: URLSearchParams): Promise<void> {
-    // The previous answer goes now, window and all: a new question makes it stale.
-    this.clear();
+    // The previous answer goes now, window and all: a new question makes it stale. Not reported
+    // as `cleared`: the new marker is already placed (M39i).
+    this.clear(false);
 
     const window = this.open();
     let gone!: () => void;
@@ -134,7 +138,7 @@ export class MarkerLifecycle {
     return state === "pointed" || state === "answered";
   }
 
-  clear(): void {
+  clear(report = true): void {
     this.cancelTimer();
     const current = this.current;
     this.current = null;
@@ -142,6 +146,7 @@ export class MarkerLifecycle {
     current.window.destroy();
     current.gone();
     if (current.state === "released") this.events.gone?.();
+    if (report) this.events.cleared?.();
   }
 
   private armTimer(ms: number, then: () => void): void {

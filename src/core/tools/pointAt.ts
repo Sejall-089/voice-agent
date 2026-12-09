@@ -1,4 +1,5 @@
 import { toScreenRect } from "../screen/geometry.ts";
+import { hugRect } from "../screen/hug.ts";
 import { readSettledWindow } from "../screen/pointing.ts";
 import { resolveChoice } from "../screen/resolve.ts";
 import { sameButtonStill, taskbarCandidates, taskbarShortName } from "../screen/taskbar.ts";
@@ -89,6 +90,8 @@ export const pointAtTool: Tool = {
   // or Format menu in the Notepad ribbon or toolbar" (Notepad has no Format menu), and in 1.1 a
   // whole clause about where volume controls usually are. The answer names what was found.
   narrate: (): string => "Checking the controls on screen…",
+  // M39i (live finding F4): drawn as the pointer icon in the notch, not shown or spoken.
+  narrateAs: "pointing",
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const target = asTarget(input);
     // M36. What the planner wrote to tell the user, from the screenshot. Null when absent.
@@ -249,7 +252,14 @@ export const pointAtTool: Tool = {
     //    still the one step that fails silently rather than loudly if it is wrong, which is why
     //    `ScreenRect` is branded so nothing else can reach the overlay.
     const display = await deps.screen.displayForNative(window.windowRect);
-    const rect = toScreenRect(chosen.rect, display);
+    //    M39i (live finding F6): the box hugs the word or the icon, not the padded control
+    //    (core/screen/hug.ts). What is inside is read for this one control; a failed read is
+    //    the same as nothing inside, never a refusal: the control's own box is still right.
+    const inner = await deps.elements
+      .readInner({ name: chosen.name, controlType: chosen.controlType, rect: chosen.rect })
+      .catch(() => null);
+    const hugged = hugRect(chosen.rect, inner, chosen.controlType, display.nativeWidth / display.width);
+    const rect = toScreenRect(hugged.rect, display);
     await deps.screen.point({ rect, label: chosen.name });
 
     // The sentence stands on its own, because the marker is the disposable channel and the text

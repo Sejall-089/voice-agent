@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  floatingPath,
+  ANSWER_TEXT_WIDTH,
   NOTCH_ROW,
+  NOTCH_WIDTH_RANGE,
   notchPath,
   notchRadius,
   notchSize,
   readSize,
-  SHEET_GAP,
-  SHEET_SHADOW_BOTTOM,
-  SHEET_SHADOW_X,
   SHOULDER,
-  sheetMaxHeight,
   unionSize,
   windowSizeFor,
 } from "../src/core/notch/shape.ts";
@@ -53,54 +50,52 @@ describe("notchRadius", () => {
   });
 });
 
-describe("floatingPath: the bottom-anchored island has no shoulders", () => {
-  it("is a rounded rectangle in the same box, body from x 14", () => {
-    expect(floatingPath(100, 44, 18)).toBe(
-      "M32 0 L96 0 A18 18 0 0 1 114 18 L114 26 A18 18 0 0 1 96 44 L32 44 A18 18 0 0 1 14 26 L14 18 A18 18 0 0 1 32 0 Z",
-    );
+// M39i (live finding F1). Re-justified: until M39i the width was one fixed number per state (540
+// typing, 520 answer), whatever the content. Each case below names a width the old rule could not
+// produce: the content's own, or a floor or ceiling the content was clamped to.
+describe("notchSize: the width follows the content (M39i)", () => {
+  it("takes the content's own width between the state's floor and ceiling", () => {
+    // Listening: mic, "Listening…", the bars, measured about 196 wide.
+    expect(notchSize("listening", { width: 196, height: 44 }, 672)).toEqual({ width: 196, height: 44 });
+    // "It's 10:50 PM." under its question, 231.4 wide: rounded up.
+    expect(notchSize("answer", { width: 231.4, height: 97.4 }, 672)).toEqual({ width: 232, height: 98 });
   });
-});
-
-describe("notchSize", () => {
-  it("takes each state's agreed width, and the content's height", () => {
-    expect(notchSize("typing", 44, 672)).toEqual({ width: 540, height: 44 });
-    expect(notchSize("answer", 97.4, 672)).toEqual({ width: 520, height: 98 });
-    expect(notchSize("slim", 44, 672)).toEqual({ width: 420, height: 44 });
+  it("is never narrower than the state's floor: a typing notch leaves room to type", () => {
+    expect(notchSize("typing", { width: 120, height: 44 }, 672).width).toBe(360);
+    expect(notchSize("listening", { width: 90, height: 44 }, 672).width).toBe(160);
+  });
+  it("is never wider than the state's ceiling: past it the text wraps (F9)", () => {
+    expect(notchSize("thinking", { width: 900, height: 66 }, 672).width).toBe(560);
+    expect(notchSize("error", { width: 900, height: 66 }, 672).width).toBe(520);
+  });
+  it("with nothing measured (a test's DOM, a first frame), is the floor", () => {
+    expect(notchSize("answer", { width: 0, height: 0 }, 672)).toEqual({ width: 200, height: NOTCH_ROW });
+    expect(notchSize("answer", { width: Number.NaN, height: Number.NaN }, 672)).toEqual({ width: 200, height: NOTCH_ROW });
   });
   it("is never shorter than one row", () => {
-    expect(notchSize("thinking", 10, 672).height).toBe(NOTCH_ROW);
-    expect(notchSize("thinking", Number.NaN, 672).height).toBe(NOTCH_ROW);
+    expect(notchSize("thinking", { width: 200, height: 10 }, 672).height).toBe(NOTCH_ROW);
   });
   it("is never taller than 70 % of the work area (672 -> 470)", () => {
-    expect(notchSize("answer", 5000, 672).height).toBe(470);
+    expect(notchSize("answer", { width: 560, height: 5000 }, 672).height).toBe(470);
+  });
+  it("every state's floor is below its ceiling, and the answer's widest text is its ceiling less 18 each side", () => {
+    for (const range of Object.values(NOTCH_WIDTH_RANGE)) expect(range.min).toBeLessThan(range.max);
+    expect(ANSWER_TEXT_WIDTH).toBe(524);
   });
 });
 
 describe("windowSizeFor: the window is exactly what is drawn", () => {
   it("is the body plus its two shoulders, nothing else", () => {
-    expect(windowSizeFor({ width: 380, height: 38 }, null)).toEqual({ width: 408, height: 38 });
-  });
-  it("under a slim notch, holds the sheet and its shadow", () => {
-    expect(windowSizeFor({ width: 420, height: 44 }, { width: 500, height: 200 })).toEqual({
-      width: 500 + 2 * SHEET_SHADOW_X,
-      height: 44 + SHEET_GAP + 200 + SHEET_SHADOW_BOTTOM,
-    });
+    expect(windowSizeFor({ width: 380, height: 38 })).toEqual({ width: 408, height: 38 });
   });
   it("rounds up, so nothing drawn is clipped", () => {
-    expect(windowSizeFor({ width: 380.2, height: 38.1 }, null)).toEqual({ width: 409, height: 39 });
+    expect(windowSizeFor({ width: 380.2, height: 38.1 })).toEqual({ width: 409, height: 39 });
   });
 });
 
 describe("unionSize: the window during a change holds both shapes", () => {
   it("takes the larger of each side", () => {
     expect(unionSize({ width: 408, height: 120 }, { width: 548, height: 44 })).toEqual({ width: 548, height: 120 });
-  });
-});
-
-describe("sheetMaxHeight", () => {
-  it("leaves the notch, the gap and the shadow inside the ceiling", () => {
-    // 470 - 44 - 8 - 50
-    expect(sheetMaxHeight(44, 672)).toBe(368);
   });
 });
 

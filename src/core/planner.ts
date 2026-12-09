@@ -789,8 +789,14 @@ export class Planner {
       // it the plan preview is replaced by a narration with no indication of where in the plan
       // it belongs — and a chain's whole premise is that the user can follow along.
       const announced = `${step.label}${narration}`;
-      await this.shell.executeAction({ kind: "notify", payload: announced });
-      await this.say(toSpokenNarration(announced), announced);
+      // M39i: a tool whose announcement is an icon (pointAt) is drawn, not shown in words or
+      // spoken (types.ts `narrateAs`).
+      if (tool.narrateAs === "pointing") {
+        await this.shell.executeAction({ kind: "notify", payload: announced, icon: "pointing" });
+      } else {
+        await this.shell.executeAction({ kind: "notify", payload: announced });
+        await this.say(toSpokenNarration(announced), announced);
+      }
     }
 
     // 6b. Confirm gate — a call that resolved to `dangerous` must pass shell.confirm() first.

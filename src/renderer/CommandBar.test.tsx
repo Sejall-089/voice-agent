@@ -30,7 +30,7 @@ import { MORPH_MS } from "./notch/Notch.tsx";
 function fakeApi() {
   const sent: string[] = [];
   // M39b: every size the page reported, kept apart from `sent`.
-  const sizes: { width: number; height: number }[] = [];
+  const sizes: { width: number; height: number; folded?: boolean }[] = [];
   const handlers = new Map<string, (...args: never[]) => void>();
   // M39c: what main answers to "Copy what you said" (whether it held any text).
   const copyReply = { ok: true };
@@ -57,7 +57,7 @@ function fakeApi() {
     onDictation: on("dictation"),
     onConfirmWaiting: on("confirmWaiting"),
     onPointing: on("pointing"),
-    onAnchor: on("anchor"),
+    onMarker: on("marker"),
     onSpeechQueued: on("speechQueued"),
     onSpeak: on("speak"),
     onStopSpeaking: on("stopSpeaking"),
@@ -68,7 +68,7 @@ function fakeApi() {
     openSettings: () => void sent.push("openSettings"),
     openSetup: (target: unknown) => void sent.push(`openSetup:${JSON.stringify(target)}`),
     copyDictation: (...args: unknown[]) => (sent.push(`copyDictation:${JSON.stringify(args)}`), Promise.resolve(copyReply.ok)),
-    reportSize: (size: { width: number; height: number }) => (sizes.push(size), Promise.resolve()),
+    reportSize: (size: { width: number; height: number; folded?: boolean }) => (sizes.push(size), Promise.resolve()),
     notifyTyping: () => void sent.push("typing"),
     openResultLink: () => undefined,
     voiceStarted: () => undefined,
@@ -419,7 +419,10 @@ describe("the notch's states (M39b)", () => {
     expect(box().placeholder).toBe("Listening…");
     expect(host.querySelector(".lead .teal")).not.toBeNull();
     expect(host.querySelector(".notch-bars")?.classList.contains("bars-listening")).toBe(true);
-    expect(host.querySelector(".settings-gear")).toBeNull();
+    // M39i (F11): the gear shares the bars' slot, shown over them only while the pointer is on the
+    // notch (styles.css, :hover; a person's eyes).
+    expect(host.querySelector(".trail.slot .slot-bars .notch-bars")).not.toBeNull();
+    expect(host.querySelector(".trail.slot .settings-gear")).not.toBeNull();
   });
 
   it("STOPPED at the 90 s cap: one amber line with its keys, and Enter still runs it", () => {
@@ -443,10 +446,14 @@ describe("the notch's states (M39b)", () => {
     expect(host.querySelector(".spin")).toBeNull();
   });
 
-  it("THINKING while writing down what was said: the bars, and that sentence in the line", () => {
+  // M39i (F3): the line that said so is gone; the violet bars are all it shows.
+  it("THINKING while writing down what was said: the bars, and no words", () => {
     bridge.fire("voiceState", "transcribing");
     expect(kind()).toBe("thinking");
-    expect(box().placeholder).toBe("Writing down what you said…");
+    expect(box().placeholder).toBe("");
+    expect(host.querySelector(".input-sizer")?.textContent).toBe(" ");
+    expect(host.textContent).not.toMatch(/writing/i);
+    expect(host.querySelector(".notch-bars")?.classList.contains("bars-thinking")).toBe(true);
   });
 
   it("typing during THINKING takes the sweep off: the new text is ordinary text", () => {
@@ -464,7 +471,7 @@ describe("the notch's states (M39b)", () => {
     bridge.fire("echo", echo("It runs for 45 minutes."));
     expect(kind()).toBe("answer");
     expect(host.querySelector(".command-echo.look-answer")?.textContent).toBe("It runs for 45 minutes.");
-    expect(host.querySelector(".notch-sheet")).toBeNull();
+    expect(host.querySelector(".rolling")).toBeNull();
   });
 
   // M39f. While the pointer is drawn on screen, the answer it belongs to leads with its blue dot;
@@ -486,7 +493,9 @@ describe("the notch's states (M39b)", () => {
     expect(host.querySelector(".pointing-dot")).toBeNull();
   });
 
-  it("a LONG ANSWER goes in the light sheet under a slim notch, links and all", async () => {
+  // M39i (F7): no light sheet. A long answer stays in the notch, three lines at a time; while more
+  // is below, the last line fades (styles.css .rolling.more) and a click opens it in place.
+  it("a LONG ANSWER rolls in the notch, links and all; a click opens it, once", () => {
     const long = [
       "Priya wants to move Friday's design review, and needs an answer by tomorrow.",
       "The new time is Monday at 10, same room, for 45 minutes.",
@@ -495,12 +504,22 @@ describe("the notch's states (M39b)", () => {
       "https://linear.app/team/issue/ENG-12",
     ].join("\n");
     bridge.fire("echo", echo(long));
-    expect(kind()).toBe("slim");
-    await wait(MORPH_MS + 60);
-    expect(host.querySelector(".notch-sheet.on")?.textContent).toContain("Two people can't make Monday");
-    expect(host.querySelector(".notch-sheet .result-link")?.getAttribute("href")).toBe("https://linear.app/team/issue/ENG-12");
-    // The answer is in the sheet, not also in the notch.
-    expect(host.querySelector(".command-echo")).toBeNull();
+    expect(kind()).toBe("answer");
+    const rolling = host.querySelector(".command-echo.look-answer .rolling");
+    expect(rolling?.textContent).toContain("Two people can't make Monday");
+    expect(rolling?.querySelector(".result-link")?.getAttribute("href")).toBe("https://linear.app/team/issue/ENG-12");
+    expect(rolling?.classList.contains("more")).toBe(true);
+    expect(rolling?.classList.contains("opener")).toBe(true);
+    expect(rolling?.classList.contains("open")).toBe(false);
+    expect((rolling as HTMLElement).style.maxHeight).toBe("66px");
+    act(() => (rolling as HTMLElement).click());
+    const opened = host.querySelector(".rolling");
+    expect(opened?.classList.contains("open")).toBe(true);
+    expect(opened?.classList.contains("more")).toBe(false);
+    expect(opened?.classList.contains("opener")).toBe(false);
+    // Nothing is sent to main: it opens in place, never in History.
+    expect(bridge.sent).toEqual([]);
+    expect(host.querySelector(".notch-sheet")).toBeNull();
   });
 
   it("ASKS BACK: the question in amber's place above the box, and the keys under it", () => {
@@ -715,29 +734,29 @@ describe("words lit as they are spoken (M39b)", () => {
   });
 });
 
-describe("words lit in the sheet (M39b)", () => {
-  // Real timers: the sheet is drawn once the window has grown, which is an animation frame away.
-  it("the words in the light sheet light too", async () => {
+describe("words lit in a long answer (M39i)", () => {
+  it("the words in the rolling answer light too", async () => {
     const long = ["First line of a long answer that goes on.", "Second.", "Third.", "Fourth.", "Fifth."].join("\n");
     bridge.fire("echo", echo(long, { kind: "answer" }, { willSpeak: true }));
     bridge.fire("speechQueued");
-    expect(kind()).toBe("slim");
-    await wait(MORPH_MS + 60);
-    expect(host.querySelectorAll(".notch-sheet .w")).toHaveLength(13);
-    expect(host.querySelectorAll(".notch-sheet .w.lit")).toHaveLength(0);
+    expect(kind()).toBe("answer");
+    expect(host.querySelectorAll(".rolling .w")).toHaveLength(13);
+    expect(host.querySelectorAll(".rolling .w.lit")).toHaveLength(0);
     bridge.fire("caption", { text: "First line of a long answer that goes on.", clipMs: 20 });
     await wait(60);
-    expect(host.querySelectorAll(".notch-sheet .w.lit")).toHaveLength(9);
+    expect(host.querySelectorAll(".rolling .w.lit")).toHaveLength(9);
   });
 });
 
 // M39b. The window follows the shape (core/notch/shape.ts, Notch.tsx): reported to main, grown to
-// the union before a shape grows, shrunk to the new shape after it settles. jsdom measures every
-// body as 0 tall, so every body here is one row (44): the widths are what change.
-describe("the size the notch reports (M39b)", () => {
-  it("reports the typing notch's size when it first draws: 540 wide plus the shoulders, one row", async () => {
+// the union before a shape grows, shrunk to the new shape after it settles. M39i (F1): the width
+// follows the content between each state's floor and ceiling. jsdom lays nothing out (every
+// content box is 0 by 0), so every notch here is its state's FLOOR, one row (44) tall: the floors
+// are what change. That the width follows real text is the recon's and a person's eyes.
+describe("the size the notch reports (M39b, M39i)", () => {
+  it("reports the typing notch's size when it first draws: its floor (360) plus the shoulders, one row", async () => {
     await nextFrame();
-    expect(bridge.sizes.at(-1)).toEqual({ width: 568, height: 44 });
+    expect(bridge.sizes.at(-1)).toEqual({ width: 388, height: 44, folded: false });
   });
 
   it("a NARROWER state: the shape shrinks first, and only then the window", async () => {
@@ -748,7 +767,7 @@ describe("the size the notch reports (M39b)", () => {
     // Nothing yet: the window already holds the bigger old shape while the new one animates.
     expect(bridge.sizes.slice(before)).toEqual([]);
     await wait(MORPH_MS + 60);
-    expect(bridge.sizes.slice(before)).toEqual([{ width: 488, height: 44 }]);
+    expect(bridge.sizes.slice(before)).toEqual([{ width: 268, height: 44, folded: false }]);
   });
 
   it("a BIGGER state: the window grows to hold both first, before the shape moves", async () => {
@@ -756,41 +775,167 @@ describe("the size the notch reports (M39b)", () => {
     bridge.fire("echo", echo("Couldn't finish.", { kind: "error" }));
     await wait(MORPH_MS + 60);
     const before = bridge.sizes.length;
-    const long = ["One long line of an answer that goes on and on.", "Two.", "Three.", "Four.", "Five."].join("\n");
-    bridge.fire("echo", echo(long));
-    // Not drawn yet: the window has not grown to hold it.
-    expect(host.querySelector(".notch-sheet")).toBeNull();
+    bridge.fire("ask", "Which channel should I send it to?");
     await nextFrame();
-    // The sheet with its shadow room (500 + 2 x 36), under the notch (44 + 8 + the sheet + 50).
     const grown = bridge.sizes.slice(before);
-    expect(grown[0]).toEqual({ width: 572, height: 103 });
+    expect(grown[0]).toEqual({ width: 388, height: 44, folded: false });
+    // The shape has not moved yet: the window grew first.
+    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBeLessThan(388);
     await wait(MORPH_MS + 60);
-    expect(host.querySelector(".notch-sheet.on")).not.toBeNull();
-    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(448);
+    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(388);
   });
 
   it("a SHOW takes the typing shape at once, with no morph from the last answer", async () => {
     await nextFrame();
     bridge.fire("echo", echo("Couldn't finish.", { kind: "error" }));
     await wait(MORPH_MS + 60);
-    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(488);
+    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(268);
     bridge.fire("show");
-    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(568);
+    expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(388);
   });
 });
 
-// M39b (notepad-font F3): at the bottom of the work area the island floats; a notch only makes
-// sense against the top edge.
-describe("the island's edge (M39b)", () => {
-  it("is a notch at the top, and a floating shape with no shoulders at the bottom", () => {
-    expect(host.querySelector(".notch-stage")?.classList.contains("notch-top")).toBe(true);
-    const top = host.querySelector(".notch-shape path")?.getAttribute("d") ?? "";
-    expect(top.startsWith("M0 0 A14 14")).toBe(true);
-    bridge.fire("anchor", "bottom");
-    expect(host.querySelector(".notch-stage")?.classList.contains("notch-bottom")).toBe(true);
-    const bottom = host.querySelector(".notch-shape path")?.getAttribute("d") ?? "";
-    expect(bottom.startsWith("M0 0")).toBe(false);
-    expect(bottom).not.toContain("A14 14");
+// M39i (F5): the island is always a notch at the top. While a pointing marker is up and the answer
+// would cover it, it folds to one row showing the line being spoken, and says so in its report.
+describe("the island and the pointing marker (M39i)", () => {
+  const answer = (): void => {
+    enter("where do I change the font?");
+    press("Enter");
+    bridge.fire("echo", echo('Open "View", then Zoom.'));
+  };
+
+  it("is always a notch at the top: there is no other edge", () => {
+    const d = host.querySelector(".notch-shape path")?.getAttribute("d") ?? "";
+    expect(d.startsWith("M0 0 A14 14")).toBe(true);
+    expect(host.querySelector(".notch-bottom")).toBeNull();
+  });
+
+  it("a marker under the answer folds it to one row, which says it folded; the marker going unfolds it", async () => {
+    answer();
+    await wait(MORPH_MS + 60);
+    expect(host.querySelector(".notch-stage")?.classList.contains("folded")).toBe(false);
+    // Just under the top edge, inside the 44-tall notch, centred.
+    bridge.fire("marker", { x: -40, y: 10, width: 80, height: 20 });
+    expect(host.querySelector(".notch-stage")?.classList.contains("folded")).toBe(true);
+    expect(host.querySelector(".notch-fold .fold-row .pointing-dot")).not.toBeNull();
+    expect(host.querySelector(".notch-fold .rolling")?.textContent).toBe('Open "View", then Zoom.');
+    expect(host.querySelector(".notch-content")?.getAttribute("aria-hidden")).toBe("true");
+    await wait(MORPH_MS + 60);
+    expect(bridge.sizes.at(-1)?.folded).toBe(true);
+    bridge.fire("marker", null);
+    expect(host.querySelector(".notch-stage")?.classList.contains("folded")).toBe(false);
+    expect(host.querySelector(".notch-fold")).toBeNull();
+    await wait(MORPH_MS + 60);
+    expect(bridge.sizes.at(-1)?.folded).toBe(false);
+  });
+
+  it("a marker the answer does not reach leaves it whole", () => {
+    answer();
+    bridge.fire("marker", { x: -40, y: 300, width: 80, height: 20 });
+    expect(host.querySelector(".notch-stage")?.classList.contains("folded")).toBe(false);
+  });
+
+  it("only a result folds: typing over the marker's place does not", () => {
+    bridge.fire("marker", { x: -40, y: 10, width: 80, height: 20 });
+    expect(kind()).toBe("typing");
+    expect(host.querySelector(".notch-stage")?.classList.contains("folded")).toBe(false);
+  });
+
+  it("what main sends is read, never trusted: a malformed marker is no marker", () => {
+    answer();
+    bridge.fire("marker", { x: "0", y: 10, width: 80, height: 20 });
+    expect(host.querySelector(".notch-stage")?.classList.contains("folded")).toBe(false);
+  });
+});
+
+// M39i (F4): pointAt announces itself as the pointer icon in the ear's place, with no words.
+describe("reading the window for pointing (M39i)", () => {
+  it("the pointer icon replaces the ear, no status line is drawn, and the answer takes it down", () => {
+    enter("where do I change the font?");
+    press("Enter");
+    bridge.fire("thinking", true);
+    expect(host.querySelector(".pointer-lead")).toBeNull();
+    bridge.fire("status", "Checking the controls on screen…", "pointing");
+    expect(kind()).toBe("thinking");
+    expect(host.querySelector(".input-row .lead .pointer-lead")).not.toBeNull();
+    expect(host.querySelector(".command-status")).toBeNull();
+    expect(host.textContent).not.toContain("Checking the controls");
+    bridge.fire("echo", echo('Open "View".'));
+    expect(host.querySelector(".pointer-lead")).toBeNull();
+  });
+
+  // notch-page-recon (M39i) drew the two together: an earlier line of words stayed under the icon.
+  it("an earlier line of words goes when the pointer icon comes", () => {
+    bridge.fire("status", "Reading the open email…");
+    expect(host.querySelector(".command-status")).not.toBeNull();
+    bridge.fire("status", "Checking the controls on screen…", "pointing");
+    expect(host.querySelector(".command-status")).toBeNull();
+    expect(kind()).toBe("thinking");
+    expect(host.querySelector(".pointer-lead")).not.toBeNull();
+  });
+
+  it("a status with no icon is still a line of words, as before", () => {
+    bridge.fire("status", "Opening the reply box in Gmail…");
+    expect(host.querySelector(".command-status")?.textContent).toBe("Opening the reply box in Gmail…");
+    expect(host.querySelector(".pointer-lead")).toBeNull();
+  });
+});
+
+// M39i (F2, F11): no caret while listening, thinking or answering; the gear in every state but
+// dictation (nothing there is to be clicked) and an ask (its keys are the way out).
+describe("the caret and the gear (M39i)", () => {
+  it("the caret shows while typing or answering a question, and nowhere else", () => {
+    expect(box().classList.contains("no-caret")).toBe(false);
+    bridge.fire("voiceState", "recording");
+    expect(box().classList.contains("no-caret")).toBe(true);
+    bridge.fire("voiceState", "idle");
+    enter("summarize this");
+    press("Enter");
+    bridge.fire("thinking", true);
+    expect(box().classList.contains("no-caret")).toBe(true);
+    bridge.fire("thinking", false);
+    bridge.fire("echo", echo("Done."));
+    expect(box().classList.contains("no-caret")).toBe(true);
+    bridge.fire("ask", "Which channel?");
+    expect(box().classList.contains("no-caret")).toBe(false);
+  });
+
+  it("a click in the answered line gives the caret back: that is editing", () => {
+    enter("summarize this");
+    press("Enter");
+    bridge.fire("echo", echo("Done."));
+    expect(box().classList.contains("no-caret")).toBe(true);
+    act(() => void box().dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    expect(box().classList.contains("no-caret")).toBe(false);
+  });
+
+  it("the gear is there in an answer and while thinking, and not while asking", () => {
+    enter("summarize this");
+    press("Enter");
+    bridge.fire("thinking", true);
+    expect(host.querySelector(".trail.slot .settings-gear")).not.toBeNull();
+    bridge.fire("thinking", false);
+    bridge.fire("echo", echo("Done."));
+    expect(host.querySelector(".trail.slot .settings-gear")).not.toBeNull();
+    bridge.fire("ask", "Which channel?");
+    expect(host.querySelector(".settings-gear")).toBeNull();
+  });
+
+  // Dictation's bar is only its indicator: nothing on it is to be clicked, and it must not take
+  // focus from the app being typed into (mutation pass, M39i: this survived without the case).
+  it("no gear while dictating", () => {
+    bridge.fire("voiceState", "recording");
+    bridge.fire("dictation", { kind: "dictating", app: "Notepad" });
+    expect(kind()).toBe("dictation");
+    expect(host.querySelector(".settings-gear")).toBeNull();
+  });
+
+  it("pressing the gear does not take focus from the box", () => {
+    bridge.fire("voiceState", "recording");
+    const gear = host.querySelector(".settings-gear") as HTMLButtonElement;
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    gear.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
   });
 });
 

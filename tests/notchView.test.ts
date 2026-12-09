@@ -19,7 +19,6 @@ const everything: NotchInputs = {
   status: "Reading…",
   steps: null,
   echo: null,
-  long: false,
   dictation: null,
 };
 
@@ -62,15 +61,10 @@ describe("notchKind: which state is drawn", () => {
 
   it("a result is drawn by its look, over narration and thinking", () => {
     expect(notchKind({ ...everything, echo: echoOf({ kind: "answer" }) })).toBe("answer");
-    expect(notchKind({ ...everything, echo: echoOf({ kind: "answer" }), long: true })).toBe("slim");
     expect(notchKind({ ...everything, echo: echoOf({ kind: "error" }) })).toBe("error");
     expect(notchKind({ ...everything, echo: echoOf({ kind: "cantDo" }) })).toBe("cantDo");
     expect(notchKind({ ...everything, echo: echoOf({ kind: "notSetUp", features: ["slack"] }) })).toBe("notSetUp");
     expect(notchKind({ ...everything, echo: echoOf({ kind: "firstRun" }) })).toBe("firstRun");
-  });
-
-  it("`long` only moves an ANSWER into the sheet: an error stays in the notch", () => {
-    expect(notchKind({ ...everything, echo: echoOf({ kind: "error" }), long: true })).toBe("error");
   });
 
   it("narration outranks thinking", () => {
@@ -81,6 +75,16 @@ describe("notchKind: which state is drawn", () => {
     expect(notchKind({ ...everything, status: null })).toBe("thinking");
     expect(notchKind({ ...everything, status: null, thinking: false })).toBe("thinking");
     expect(notchKind({ ...everything, status: null, voice: "idle" })).toBe("thinking");
+  });
+
+  // M39i (F4). Pointing's narration is drawn as the pointer icon, not a line of words: the notch
+  // stays thinking, even with nothing else saying it is working (the planner's thinking flag off).
+  it("reading a window for pointing is thinking, under a result and a narration line", () => {
+    const quiet = { ...everything, voice: "idle" as const, thinking: false, status: null };
+    expect(notchKind({ ...quiet, reading: true })).toBe("thinking");
+    expect(notchKind({ ...quiet, reading: false })).toBe("typing");
+    expect(notchKind({ ...quiet, reading: true, echo: echoOf({ kind: "answer" }) })).toBe("answer");
+    expect(notchKind({ ...quiet, reading: true, status: "Reading…" })).toBe("status");
   });
 });
 
@@ -97,23 +101,24 @@ describe("barsMode", () => {
   });
 });
 
-describe("answerIsLong: the notch or the sheet", () => {
-  it("measured: more than three lines at the notch's line height (with a little slack)", () => {
-    expect(answerIsLong("anything", 21 * 3)).toBe(false);
-    expect(answerIsLong("anything", 21 * 3 + 6)).toBe(false);
-    expect(answerIsLong("anything", 21 * 3 + 7)).toBe(true);
+// M39i: a long answer rolls instead of moving to the sheet, and the answer's line is 22, not 21.
+describe("answerIsLong: whole, or rolling in three lines", () => {
+  it("measured: more than three lines at the answer's 22 px line height (with a little slack)", () => {
+    expect(answerIsLong("anything", 22 * 3)).toBe(false);
+    expect(answerIsLong("anything", 22 * 3 + 6)).toBe(false);
+    expect(answerIsLong("anything", 22 * 3 + 7)).toBe(true);
   });
 
   it("measured wins over the text: a short text drawn tall (a list) is long", () => {
     expect(answerIsLong("1. a\n2. b", 120)).toBe(true);
   });
 
-  it("not measured (0): estimated from the text, a line per paragraph or item and 64 characters to a line", () => {
+  it("not measured (0): estimated from the text, a line per paragraph or item and 60 characters to a line", () => {
     expect(answerIsLong("It runs for 45 minutes.", 0)).toBe(false);
     expect(answerIsLong("one\ntwo\nthree", 0)).toBe(false);
     expect(answerIsLong("one\ntwo\nthree\nfour", 0)).toBe(true);
-    expect(answerIsLong("x".repeat(64 * 3), 0)).toBe(false);
-    expect(answerIsLong("x".repeat(64 * 3 + 1), 0)).toBe(true);
+    expect(answerIsLong("x".repeat(60 * 3), 0)).toBe(false);
+    expect(answerIsLong("x".repeat(60 * 3 + 1), 0)).toBe(true);
     // Blank lines between paragraphs are not lines of text.
     expect(answerIsLong("one\n\ntwo\n\nthree", 0)).toBe(false);
   });

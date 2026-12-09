@@ -36,7 +36,10 @@ export interface CapturedContext {
 export type LocalAction =
   | { kind: "openUrl"; payload: string }
   | { kind: "copyToClipboard"; payload: string }
-  | { kind: "notify"; payload: string }
+  // M39i: `icon: "pointing"` draws the narration as the pointer icon in the notch instead of
+  // showing its words (core/types.ts `narrateAs`). The words still travel, for a background
+  // job's record and for a shell that has no notch.
+  | { kind: "notify"; payload: string; icon?: "pointing" }
   // M14. Say this out loud. An ACTION rather than a method on this interface, for the same
   // reason narration is one: the core asks the shell to do a thing, and whether this install
   // can actually speak is the shell's business, not the planner's. A shell with no synthesizer

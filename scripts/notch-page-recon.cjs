@@ -15,14 +15,19 @@
 // no layout, so CommandBar.test.tsx cannot say that each state's notch is the size it should be,
 // that the WINDOW ends up exactly the size of what is drawn (M39a: a transparent pixel inside the
 // window takes the click), that it grows before a shape grows and shrinks only after a shape has
-// shrunk, that a long answer's sheet is drawn and scrolls, or what any of it looks like. With a png
-// dir it saves a picture of every state for a person.
+// shrunk, that a long answer rolls in three lines and opens on a click, or what any of it looks
+// like. With a png dir it saves a picture of every state for a person.
+//
+// M39i (updated, not yet run): the width follows the content (F1), the light sheet is gone (F7),
+// the bottom anchor is gone and the island folds over a marker instead (F5), and reading the
+// window for pointing is the pointer icon (F4). Each is checked below.
 //
 // Checked per state, after the morph has settled:
-//   SIZE   the window's size equals the drawing's (to the pixel), and the shape's width is the
-//          state's (core/notch/shape.ts NOTCH_WIDTH, plus the shoulders);
+//   SIZE   the window's size equals the drawing's (to the pixel), and the shape's width is inside
+//          the state's range (core/notch/shape.ts NOTCH_WIDTH_RANGE, plus the shoulders); every
+//          width is printed, so a person can see the listening notch is narrow;
 //   FIT    nothing drawn is cut off: the content fits the body (or the body scrolls at its ceiling);
-//   COLOUR the notch is #0b0b0b in light and dark mode alike; the sheet follows the mode.
+//   COLOUR the notch is #0b0b0b in light and dark mode alike.
 // M39c adds dictation's states (Ctrl+M into another app), each also checked for a line that is
 // not cut off (DICTATION LINE).
 // And across changes: GROW the first report after a change to a bigger state is already the
@@ -37,7 +42,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const MORPH_MS = 380;
 const SHOULDER = 14;
-const WIDTH = { typing: 540, listening: 540, thinking: 460, answer: 520, slim: 420, ask: 520, steps: 460, status: 520, error: 460, cantDo: 460, notSetUp: 480, firstRun: 460, stopped: 520, dictation: 480 };
+// core/notch/shape.ts NOTCH_WIDTH_RANGE (copied: a .cjs script cannot import TypeScript).
+const RANGE = {
+  typing: [360, 560], listening: [160, 560], thinking: [160, 560], answer: [200, 560], ask: [360, 560],
+  steps: [300, 520], status: [200, 560], error: [240, 520], cantDo: [240, 520], notSetUp: [300, 560],
+  firstRun: [300, 560], stopped: [360, 560], dictation: [240, 520], waiting: [200, 520],
+};
+const LINE = 22; // core/notch/view.ts ANSWER_LINE_HEIGHT
 
 const LONG = [
   "Priya wants to move Friday's design review, and needs an answer by tomorrow.",
@@ -49,7 +60,7 @@ const LONG = [
   "- Nobody has replied about the budget line yet.",
   "https://github.com/example-user/example-repo/issues/3",
 ].join("\n");
-const VERY_LONG = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a very long answer, which the sheet must scroll.`).join("\n");
+const VERY_LONG = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a very long answer, which the notch must scroll once opened.`).join("\n");
 
 const echo = (text, look = { kind: "answer" }, extra = {}) => ({ text, look, willSpeak: false, button: null, ...extra });
 
@@ -59,9 +70,11 @@ const STATES = [
   ["stopped", (send) => send("voice:state", "stopped")],
   ["thinking", (send) => { send("voice:state", "idle", "where do I change the font in Notepad?"); send("commandbar:thinking", true); }],
   ["status", (send) => send("commandbar:status", "Reading the open email and drafting a reply…")],
+  // M39i (F4): reading the window for pointing is the pointer icon, as thinking.
+  ["reading", (send) => send("commandbar:status", "Checking the controls on screen…", "pointing"), "thinking"],
   ["steps", (send) => send("commandbar:steps", { labels: ["Read the open email", "Summarize text", "Send a message"], asksOk: [false, false, true], running: 1, done: 1 })],
   ["answer", (send) => { send("commandbar:steps", null); send("commandbar:thinking", false); send("commandbar:echo", echo("It runs for 45 minutes. It starts Monday at 10, in the same room as before.")); }],
-  ["slim", (send) => send("commandbar:echo", echo(LONG))],
+  ["long", (send) => send("commandbar:echo", echo(LONG)), "answer"],
   ["error", (send) => send("commandbar:echo", echo("I couldn't finish that: something went wrong before anything was done. Check your connection and try again.", { kind: "error" }))],
   ["cantDo", (send) => send("commandbar:echo", echo("I can't do that yet. It's noted, so it can be added later.", { kind: "cantDo" }))],
   ["notSetUp", (send) => send("commandbar:echo", echo("Slack isn't set up yet. Add a Slack bot token or a webhook.", { kind: "notSetUp", features: ["slack"] }, { button: { label: "Set up", target: { page: "accounts", card: "slack" } } }))],
@@ -85,7 +98,7 @@ const MEASURE = `(() => {
   const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
   const body = document.querySelector(".notch-body");
   const content = document.querySelector(".notch-content");
-  const sheet = document.querySelector(".notch-sheet");
+  const rolling = document.querySelector(".rolling");
   const path = document.querySelector(".notch-shape path");
   const lum = (el) => { if (!el) return null; const [r, g, b] = getComputedStyle(el).backgroundColor.match(/[\\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
   return {
@@ -96,9 +109,13 @@ const MEASURE = `(() => {
     body: r(body),
     bodyScroll: body ? { scroll: body.scrollHeight, client: body.clientHeight } : null,
     content: r(content),
-    sheet: r(sheet),
-    sheetScroll: sheet ? { scroll: sheet.scrollHeight, client: sheet.clientHeight } : null,
-    sheetLum: lum(sheet),
+    sheet: r(document.querySelector(".notch-sheet")),
+    rolling: r(rolling),
+    rollingMore: rolling ? rolling.classList.contains("more") : null,
+    rollingOpen: rolling ? rolling.classList.contains("open") : null,
+    pointerLead: document.querySelector(".pointer-lead") !== null,
+    statusWords: document.querySelector(".command-status")?.textContent ?? null,
+    folded: document.querySelector(".notch-stage")?.classList.contains("folded") ?? null,
     fill: path ? getComputedStyle(path).fill : null,
     lineCut: (() => { const t = document.querySelector(".dictation-text"); return t ? t.scrollWidth > t.clientWidth + 1 : null; })(),
   };
@@ -151,7 +168,9 @@ async function run(theme) {
     const bounds = win.getBounds();
     const tag = `${theme} ${name}`;
     check(`${tag}: the page is in this state`, m.kind === expectKind, m.kind);
-    check(`${tag}: the shape is the state's width`, m.shapeWidth === WIDTH[expectKind] + 2 * SHOULDER, m.shapeWidth);
+    const [floor, ceiling] = RANGE[expectKind];
+    console.log(`      ${tag}: notch ${m.shapeWidth - 2 * SHOULDER} wide, ${Math.round(m.drawing.h)} tall`);
+    check(`${tag}: the shape's width is inside the state's range`, m.shapeWidth >= floor + 2 * SHOULDER && m.shapeWidth <= ceiling + 2 * SHOULDER, m.shapeWidth);
     if (expectKind === "dictation") check(`${tag}: DICTATION LINE - not cut off`, m.lineCut === false, m.lineCut);
     check(
       `${tag}: the window is exactly the size of the drawing`,
@@ -162,11 +181,13 @@ async function run(theme) {
     const scrolls = m.bodyScroll.scroll > m.bodyScroll.client + 1;
     check(`${tag}: the content fits the body`, !scrolls && m.content.h <= m.body.h + 1, { content: m.content, body: m.body });
     check(`${tag}: the notch is #0b0b0b`, m.fill === "rgb(11, 11, 11)", m.fill);
-    if (name === "slim") {
-      check(`${tag}: the long answer is in a sheet under the notch`, m.sheet !== null && m.sheet.y >= m.body.h, m.sheet);
-      check(`${tag}: the sheet follows the mode`, m.sheetLum !== null && (theme === "light" ? m.sheetLum > 0.8 : m.sheetLum < 0.3), m.sheetLum);
-    } else {
-      check(`${tag}: no sheet`, m.sheet === null, m.sheet);
+    check(`${tag}: no sheet (M39i)`, m.sheet === null, m.sheet);
+    if (name === "long") {
+      check(`${tag}: the long answer rolls in the notch, three lines tall`, m.rolling !== null && Math.abs(m.rolling.h - 3 * LINE) <= 1, m.rolling);
+      check(`${tag}: more below, so its last line fades`, m.rollingMore === true, m.rollingMore);
+    }
+    if (name === "reading") {
+      check(`${tag}: the pointer icon, and no words`, m.pointerLead === true && m.statusWords === null, { pointerLead: m.pointerLead, words: m.statusWords });
     }
     // GROW / SHRINK, measured from the reports this change made.
     const mine = reports.slice(before);
@@ -186,26 +207,40 @@ async function run(theme) {
     if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${String(STATES.findIndex(([n]) => n === name) + 1).padStart(2, "0")}-${name}.png`), (await win.webContents.capturePage()).toPNG());
   }
 
-  // A very long answer: the sheet stops at its ceiling and scrolls; the window stays inside 0.7.
+  // A very long answer: three lines until it is clicked; opened, it grows down and stops at 70 % of
+  // the work area, where the notch scrolls.
   send("commandbar:reset"); // the dictation look lasts until a show or a reset
   send("commandbar:ask", null);
   send("commandbar:echo", echo(VERY_LONG));
   await sleep(MORPH_MS + 450);
+  const shut = await win.webContents.executeJavaScript(MEASURE);
+  check(`${theme} very long answer: three lines until it is opened`, shut.rolling !== null && Math.abs(shut.rolling.h - 3 * LINE) <= 1 && shut.rollingOpen === false, shut.rolling);
+  await win.webContents.executeJavaScript(`document.querySelector(".rolling")?.click()`);
+  await sleep(MORPH_MS + 450);
   const tall = await win.webContents.executeJavaScript(MEASURE);
   const tallBounds = win.getBounds();
-  check(`${theme} very long answer: the sheet scrolls`, tall.sheetScroll !== null && tall.sheetScroll.scroll > tall.sheetScroll.client + 10, tall.sheetScroll);
+  check(`${theme} very long answer: a click opens it in place`, tall.rollingOpen === true, tall.rollingOpen);
+  check(`${theme} very long answer: opened, the notch scrolls at its ceiling`, tall.bodyScroll !== null && tall.bodyScroll.scroll > tall.bodyScroll.client + 10, tall.bodyScroll);
   check(`${theme} very long answer: the window stays within 70% of the work area`, tallBounds.height <= Math.floor(workArea.height * 0.7), { tallBounds, workArea });
   check(`${theme} very long answer: the window is the drawing`, Math.abs(tallBounds.height - Math.round(tall.drawing.h)) <= 1, { tallBounds, drawing: tall.drawing });
   if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${STATES.length + 1}-very-long.png`), (await win.webContents.capturePage()).toPNG());
 
-  // The bottom edge (notepad-font F3): a floating shape, no shoulders.
+  // M39i (F5): no bottom edge. A marker the answer would cover folds it to one row; the marker
+  // going unfolds it. The marker is relative to the work area's top centre (core/island.ts).
   send("commandbar:reset");
-  send("commandbar:anchor", "bottom");
-  await sleep(MORPH_MS + 300);
-  const d = await win.webContents.executeJavaScript(`document.querySelector(".notch-shape path")?.getAttribute("d") ?? ""`);
-  check(`${theme} bottom: a floating shape, no shoulders`, d.length > 0 && !d.includes("A14 14"), d.slice(0, 40));
-  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${STATES.length + 2}-bottom.png`), (await win.webContents.capturePage()).toPNG());
-  send("commandbar:anchor", "top");
+  send("commandbar:echo", echo(LONG));
+  await sleep(MORPH_MS + 450);
+  send("commandbar:marker", { x: -40, y: 30, width: 80, height: 32 });
+  await sleep(MORPH_MS + 450);
+  const folded = await win.webContents.executeJavaScript(MEASURE);
+  const foldedBounds = win.getBounds();
+  check(`${theme} fold: over a marker the answer folds to one row`, folded.folded === true && foldedBounds.height === 44, { folded: folded.folded, foldedBounds });
+  check(`${theme} fold: still a notch at the top`, foldedBounds.y === workArea.y, foldedBounds);
+  if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${STATES.length + 2}-folded.png`), (await win.webContents.capturePage()).toPNG());
+  send("commandbar:marker", null);
+  await sleep(MORPH_MS + 450);
+  const unfolded = await win.webContents.executeJavaScript(MEASURE);
+  check(`${theme} fold: the marker gone, it unfolds`, unfolded.folded === false && win.getBounds().height > 44, { folded: unfolded.folded, bounds: win.getBounds() });
 
   win.destroy();
 }

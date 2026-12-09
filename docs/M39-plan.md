@@ -4,6 +4,18 @@
 three-part tour). This file is M39's build order: anything added later is folded in here
 (CLAUDE.md, "Scope added mid-milestone"). Progress and results are recorded in spec.md §9 M39.
 
+**Changed after live pass 1 (M39i, 2026-12-09, Sejal's calls; spec.md §9 M39i).** Part A below
+is the design as approved on 2026-12-08, kept as it was; where M39i changed it, M39i wins:
+- the notch's width follows its content (no fixed width per state); a long question wraps;
+- no light sheet: a long answer rolls inside the notch, three lines, the last faded, a click
+  opens it in place; no "Read all";
+- no bottom anchor and no floating shape: the island stays at the top and folds to one row
+  over the pointer's box;
+- pointing's "checking" line is the pointer icon, not words, and is not spoken;
+- the gear shows only while the pointer is over the notch, in every state but dictation and an
+  ask;
+- the pointer's box hugs the word or glyph where UI Automation has it.
+
 ## Context
 
 Sejal asked (2026-12-08) for the command-bar island to become a MacBook-style notch, for the

@@ -341,3 +341,60 @@ describe("the pointing marker's window (taskbar finding 1.1)", () => {
     expect(lifecycle.isWaiting()).toBe(true);
   });
 });
+
+// M39i (F5). The island folds to one row while a marker is up and unfolds when it goes: it is
+// told by `cleared`, for any marker that went (drawn or not), but NOT for one replaced by the next
+// point(), whose own position the island has already been told.
+describe("the island is told when the marker goes (M39i)", () => {
+  let cleared: number;
+  let lifecycle: MarkerLifecycle;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    cleared = 0;
+    lifecycle = new MarkerLifecycle(() => new FakeWindow(20), 15_000, { cleared: () => (cleared += 1) });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function point(label: string): Promise<void> {
+    const done = lifecycle.point(params(label));
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+  }
+
+  it("cleared by hand: told once", async () => {
+    await point("File");
+    lifecycle.clear();
+    lifecycle.clear();
+    expect(cleared).toBe(1);
+  });
+
+  it("dismissed after its time: told", async () => {
+    await point("File");
+    lifecycle.cue({ kind: "result", willSpeak: false });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(cleared).toBe(1);
+  });
+
+  it("cleared before it was ever drawn: still told (the island may have folded for it)", async () => {
+    await point("File");
+    lifecycle.clear();
+    expect(cleared).toBe(1);
+  });
+
+  it("replaced by the next answer's marker: not told; the next one's going is", async () => {
+    await point("File");
+    await point("View");
+    expect(cleared).toBe(0);
+    lifecycle.clear();
+    expect(cleared).toBe(1);
+  });
+
+  it("nothing up: clearing tells nothing", () => {
+    lifecycle.clear();
+    expect(cleared).toBe(0);
+  });
+});

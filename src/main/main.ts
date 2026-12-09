@@ -292,14 +292,19 @@ app.whenReady().then(() => {
   // M38a. The island's size follows its page; a display change re-places it.
   // M39b: the page reports the whole size it draws (width and height), and is answered once the
   // window has it, so it can grow the window before a shape grows (core/notch/shape.ts). It is
-  // told which edge the island is at, to draw a notch at the top or a floating shape at the bottom.
-  const island = new IslandPlacement(
-    commandBar,
-    () => screen.getPrimaryDisplay().workArea,
-    (anchor) => {
-      if (commandBar !== null && !commandBar.isDestroyed()) commandBar.webContents.send("commandbar:anchor", anchor);
+  // M39i (F5): it always stays at the top. While a pointing marker is up the page is told where
+  // it is, and folds to one row rather than cover it; every fold and unfold is logged.
+  const island = new IslandPlacement(commandBar, () => screen.getPrimaryDisplay().workArea, {
+    onMarker: (marker) => {
+      if (commandBar !== null && !commandBar.isDestroyed()) commandBar.webContents.send("commandbar:marker", marker);
     },
-  );
+    onFold: (folded, covers) =>
+      console.log(
+        folded
+          ? `[pointing] island folded to one row: its answer would cover the marker${covers ? " (one row still overlaps it)" : ""}`
+          : "[pointing] island unfolded",
+      ),
+  });
   ipcMain.handle("commandbar:size", (event, size: unknown) =>
     island.onSize(event.sender === commandBar?.webContents, size),
   );
@@ -656,7 +661,7 @@ app.whenReady().then(() => {
 
   // The screen surface is now purely the overlay plus the display lookup — it stopped taking
   // pictures at M16.10, so it is built exactly when pointing is on and never otherwise.
-  // Notepad-font F3: the island moves out of the marker's way before the marker is drawn.
+  // M39i: before the marker is drawn the island is told where it will be, and folds if it covers it.
   const screenSurfaceOrNull = pointing
     ? new WindowsScreen({
         // M39e: a marker shown while a question is up is put behind the question again.
@@ -666,12 +671,15 @@ app.whenReady().then(() => {
         flightStart: (display) =>
           flightStartFor(islandWindow.isVisible() ? islandWindow.getBounds() : null, display),
         onPointing: (on) => shell.showPointing(on),
+        // M39i: the marker went, drawn or not: the island may unfold.
+        onCleared: () => island.markerGone(),
         log: (line) => console.log(line),
         beforePoint: (footprint) => {
-          const anchor = island.avoid(footprint);
-          // Never the target's name or the answer: where the island went, and the area it kept clear of.
+          const told = island.avoid(footprint);
+          // Never the target's name or the answer: whether the island was told, whether it covers
+          // the marker as it stands, and the area the marker draws.
           console.log(
-            `[pointing] island ${anchor === null ? "hidden, left alone" : `at the ${anchor}`} ` +
+            `[pointing] island ${!told.told ? "hidden, not told" : told.covers ? "at the top, over the marker: it folds" : "at the top, clear of the marker"} ` +
               `(marker area ${Math.round(footprint.x)},${Math.round(footprint.y)} ` +
               `${Math.round(footprint.width)}x${Math.round(footprint.height)})`,
           );
@@ -1195,7 +1203,12 @@ app.whenReady().then(() => {
     openResult: (text, look) => shell.showResult(text, look),
   });
   // M39d. The island showing over the jobs notch folds an open job list (M39a change 4).
-  shell.attachShown(() => pillController.collapse("the island showed"));
+  shell.attachShown(() => {
+    pillController.collapse("the island showed");
+    pillController.islandShown(true);
+  });
+  // M39i: and when it hides, the jobs notch may show its full label again.
+  shell.attachHidden(() => pillController.islandShown(false));
   // From the pill's page, and only from it: a message on these channels from any other
   // window is dropped. What each may ask for is checked again in PillController.
   const fromPill = (event: Electron.IpcMainEvent): boolean =>

@@ -891,14 +891,17 @@ the microphone, so it is re-placed and re-sized, never recreated. Since M38 it i
   hands `IslandPlacement.avoid` the marker's footprint: its framed box, its arrow and its label at
   the label's largest (`core/screen/markerPlacement.ts` `markerFootprint`, computed with the same
   `arrowFor`/`labelAt` the overlay page runs, in the frame `overlayPlacement` gives its window).
-  - The island goes to the top or the bottom centre of the work area, whichever covers none of it
-    (`core/island.ts` `islandAnchorFor`; at the bottom it grows upward).
-  - Each height report re-checks it while the marker is held.
-  - A hidden island is never moved.
-  - It returns to the top only at the next show from hidden (`placeForShow`).
-  - The log says where it went (`[pointing] island at the bottom …`).
-  - `scripts/island-avoid-recon.cjs` read the screen: the island had left the top before the
-    marker appeared in 6 of 6 rounds, and came back with no flash at the old place in 6 of 6.
+  - **Since M39i (live finding F5) the island never leaves the top.** Main sends the page the
+    marker's rectangle, relative to the work area's top centre (`commandbar:marker`,
+    `core/island.ts` `markerRelative`). The page decides before it grows: if the shape it is
+    about to take would cover the marker (`coversMarker`), it takes one row instead, showing the
+    line being spoken. It reports `folded` with its size, so `IslandPlacement.onFold` logs every
+    change whichever resize caused it (`[pointing] island folded to one row…`, `… unfolded`).
+  - The marker going (`MarkerLifecycle`'s `cleared`; not its replacement by the next answer's)
+    sends null, and the page unfolds.
+  - A hidden island is told nothing.
+  - Until M39i it moved to the bottom centre instead (`islandAnchorFor`, removed);
+    `scripts/island-avoid-recon.cjs` measured that move and is kept, marked superseded.
 - **Nothing is resized on hide.** A recon (`scripts/island-recon.cjs`) showed a resize while hidden
   flashing the old answer at the next show (3 of 16); leaving the size alone through the hide and
   letting the next report shrink it gave 0 of 24.

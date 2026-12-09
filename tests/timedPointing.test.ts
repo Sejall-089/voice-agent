@@ -6,6 +6,7 @@ import type {
   ChoiceResult,
   ElementChooser,
   ElementSurface,
+  NativeRect,
   TargetCheck,
   WindowElements,
   WindowProbe,
@@ -39,7 +40,12 @@ const WINDOW: WindowElements = {
   ] as WindowElements["elements"],
 };
 
-function surface(clock: Clock, costs: Partial<Record<keyof ElementSurface, number>>, fail?: Error): ElementSurface {
+function surface(
+  clock: Clock,
+  costs: Partial<Record<keyof ElementSurface, number>>,
+  fail?: Error,
+  inner: NativeRect | null = null,
+): ElementSurface {
   const after = async <T>(stage: keyof ElementSurface, value: T): Promise<T> => {
     await Promise.resolve();
     clock.t += costs[stage] ?? 0;
@@ -51,6 +57,7 @@ function surface(clock: Clock, costs: Partial<Record<keyof ElementSurface, numbe
     enumerate: () => after("enumerate", WINDOW),
     readTaskbar: () => after<WindowElements | null>("readTaskbar", null),
     verifyTarget: () => after<TargetCheck>("verifyTarget", { stillCurrent: true, rect: WINDOW.windowRect }),
+    readInner: () => after<NativeRect | null>("readInner", inner),
   };
 }
 
@@ -81,6 +88,23 @@ describe("timing the window reader (finding 1.2)", () => {
     const timed = timedElements(surface(clock, { enumerate: 10 }), clock.now, (l) => lines.push(l));
     await timed.enumerate();
     expect(lines.join("\n")).not.toMatch(/Secret Project|File|Edit/);
+  });
+
+  // M39i. The inner read is logged by size only: what was found inside, and in what. The re-watch
+  // reads "nothing inside" to tell the icon rule from the word.
+  it("logs the inner read by sizes, never the control's name", async () => {
+    const clock = new Clock();
+    const lines: string[] = [];
+    const control = { name: "View", controlType: "MenuItem", rect: { x: 587, y: 166, width: 75, height: 48 } };
+    const found = timedElements(surface(clock, { readInner: 30 }, undefined, { x: 602, y: 176, width: 45, height: 28 }), clock.now, (l) => lines.push(l));
+    expect(await found.readInner(control)).toEqual({ x: 602, y: 176, width: 45, height: 28 });
+    const none = timedElements(surface(clock, { readInner: 20 }), clock.now, (l) => lines.push(l));
+    expect(await none.readInner({ ...control, name: "Settings", rect: { x: 1673, y: 166, width: 45, height: 48 } })).toBeNull();
+    expect(lines).toEqual([
+      "[pointing] inner read 30 ms (45x28 inside 75x48)",
+      "[pointing] inner read 20 ms (nothing inside the 45x48 control)",
+    ]);
+    expect(lines.some((line) => line.includes("View") || line.includes("Settings"))).toBe(false);
   });
 
   it("a failed call is logged with its duration and refusal, and the SAME error is rethrown", async () => {

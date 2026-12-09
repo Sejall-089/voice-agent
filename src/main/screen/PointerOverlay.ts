@@ -21,6 +21,8 @@ export interface PointerOverlayOptions {
   flightStart?: (display: Rect) => Point;
   // M39f. The marker started drawing (true) or went (false): the island's "Pointing at" dot.
   onPointing?: (on: boolean) => void;
+  // M39i. A marker went, drawn or not, other than by being replaced: the island unfolds.
+  onCleared?: () => void;
   // M39f. One line for the log when a marker is released, saying why.
   log?: (line: string) => void;
 }
@@ -75,6 +77,7 @@ export class PointerOverlay {
       this.options.onPointing?.(true);
     },
     gone: () => this.options.onPointing?.(false),
+    cleared: () => this.options.onCleared?.(),
   });
   // Where the next window is placed: the display the current answer falls on.
   private bounds: Rect | null = null;

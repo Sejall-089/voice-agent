@@ -48,6 +48,9 @@ interface Wiring {
   screen?: Screenshot;
   // What the planner passes as `target` (default TARGET).
   target?: string;
+  // M39i. What is inside a control, by name, and a failing inner read.
+  inner?: Record<string, { x: number; y: number; width: number; height: number } | null>;
+  failInner?: Error;
 }
 
 function setup(wiring: Wiring = {}) {
@@ -59,6 +62,8 @@ function setup(wiring: Wiring = {}) {
     ...(wiring.probeCounts ? { probeCounts: wiring.probeCounts } : {}),
     ...(wiring.switchedAway ? { switchedAway: true } : {}),
     ...(wiring.movedTo ? { movedTo: wiring.movedTo } : {}),
+    ...(wiring.inner ? { inner: wiring.inner } : {}),
+    ...(wiring.failInner ? { failInner: wiring.failInner } : {}),
   });
   const chooser = wiring.chooser ?? FakeChooser.picking("File");
 
@@ -179,7 +184,18 @@ describe("what reaches the chooser", () => {
     const { shell } = await run({ chooser: FakeChooser.picking("File") });
     // M16 takes no screenshot at all, so "Looking at your screen…" would now be a false
     // statement about what the app just did.
-    expect(shell.actions).toEqual([{ kind: "notify", payload: "Checking the controls on screen…" }]);
+    // M39i (F4): announced as the pointer icon in the notch, and NOT spoken (`narrateAs:
+    // "pointing"`, from the tool's declaration). The words stay on the action for the log.
+    expect(shell.actions).toEqual([{ kind: "notify", payload: "Checking the controls on screen…", icon: "pointing" }]);
+    expect(shell.spoken.filter((t) => t.includes("Checking"))).toEqual([]);
+  });
+
+  // The exception is pointAt's alone: every other caution-tier tool still says its narration
+  // aloud (CLAUDE.md's non-negotiable). The planner reads it from the tool, never from a model.
+  it("only pointAt declares the pointing look: no other registered tool does", () => {
+    const registry = buildRegistry({ gmail: true, pointing: true });
+    const declared = registry.filter((t) => t.narrateAs !== undefined).map((t) => t.name);
+    expect(declared).toEqual(["pointAt"]);
   });
 
   // M37 finding 2 and taskbar finding 1.1. The narration used to end "…for <target>", and
@@ -515,3 +531,28 @@ async function run(wiring: Wiring) {
     : await parts.planner.run("where is it?");
   return { ...parts, outcome };
 }
+
+// M39i (live finding F6). The box hugs the word: the chosen control's inner parts are read, for
+// that control alone, and drawn around instead of its padded rectangle. Through the planner, so
+// the read is shown to happen at the right control and to reach the drawn rect.
+describe("the box hugs the word (M39i, F6)", () => {
+  // Inside File's native 4,49 62x48: 18,60 33x27, which is DIP 12,40 22x18 on the 1.5x display.
+  const FILE_TEXT = { x: 18, y: 60, width: 33, height: 27 };
+
+  it("reads inside the chosen control, and draws around what it found", async () => {
+    const { screen, elements } = await run({ chooser: FakeChooser.picking("File"), inner: { File: FILE_TEXT } });
+    expect(elements.innerReads).toEqual([{ name: "File", controlType: "MenuItem", rect: { x: 4, y: 49, width: 62, height: 48 } }]);
+    expect(screen.pointed).toEqual([{ rect: { x: 12, y: 40, width: 22, height: 18 }, label: "File" }]);
+  });
+
+  it("a failed inner read is no refusal: the control's own rect, as before", async () => {
+    const { screen, outcome } = await run({ chooser: FakeChooser.picking("File"), failInner: new Error("host gone") });
+    expect(outcome.status).toBe("ok");
+    expect(screen.pointed).toEqual([{ rect: { x: 3, y: 33, width: 41, height: 32 }, label: "File" }]);
+  });
+
+  it("nothing inside: the control's own rect (File is too wide to be squared as an icon)", async () => {
+    const { screen } = await run({ chooser: FakeChooser.picking("File"), inner: { File: null } });
+    expect(screen.pointed).toEqual([{ rect: { x: 3, y: 33, width: 41, height: 32 }, label: "File" }]);
+  });
+});
