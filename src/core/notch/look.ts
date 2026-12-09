@@ -13,7 +13,11 @@ import type { ActionStatus } from "../types.ts";
 import type { Feature } from "../setup.ts";
 
 export type ResultLook =
-  | { kind: "answer" }
+  // `sent`: the result of a send (a tool declaring `resultShape: "sent"`): its first paragraph is
+  // the outcome ("Sent to #social."), and everything after the first blank line is the exact text
+  // that was sent. The notch draws the outcome as a status line and the text as a quote under it
+  // (M39i pass 2, P2: drawn alike, the two read as one muddle).
+  | { kind: "answer"; sent?: true }
   | { kind: "error" }
   | { kind: "cantDo" }
   // One or more features a plan named that are not configured, in plan order.
@@ -22,6 +26,19 @@ export type ResultLook =
   | { kind: "firstRun" };
 
 export const ANSWER: ResultLook = { kind: "answer" };
+export const SENT: ResultLook = { kind: "answer", sent: true };
+
+// A sent result, split where its tool put the break: the outcome (the first paragraph) and the text
+// that was sent (everything after the first blank line, unchanged). Null when there is no text
+// after the outcome: then it is drawn as a plain answer.
+export function splitSent(text: string): { outcome: string; sent: string } | null {
+  const match = /\r?\n[ \t]*\r?\n/.exec(text);
+  if (match === null) return null;
+  const outcome = text.slice(0, match.index).trim();
+  const sent = text.slice(match.index + match[0].length).replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
+  if (outcome.length === 0 || sent.trim().length === 0) return null;
+  return { outcome, sent };
+}
 
 // What main sends the notch for a result (commandbar:echo), and for each sentence the voice
 // starts (commandbar:caption).

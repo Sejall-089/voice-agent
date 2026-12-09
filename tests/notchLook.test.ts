@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lookForStatus, readSettingsTarget, setupButton } from "../src/core/notch/look.ts";
+import { lookForStatus, readSettingsTarget, setupButton, splitSent } from "../src/core/notch/look.ts";
 import type { ActionStatus } from "../src/core/types.ts";
 
 // M39b. The colour rule, decided from the status the app logged (core/notch/look.ts).
@@ -49,5 +49,32 @@ describe("readSettingsTarget: only targets the app makes", () => {
     for (const bad of [null, "accounts", { page: "accounts" }, { page: "elsewhere", card: "slack" }, { page: "accounts", card: "../x" }, { page: "accounts", card: 5 }]) {
       expect(readSettingsTarget(bad)).toBeNull();
     }
+  });
+});
+
+// M39i pass 2 (P2). A send's result split where its tool put the break: the outcome, then the
+// text that was sent. The tool declares the shape (resultShape: "sent"); this only finds the break.
+describe("splitSent: the outcome, then the exact text sent", () => {
+  it("splits at the first blank line", () => {
+    expect(splitSent("Sent to #social.\n\nShip it on Friday.")).toEqual({ outcome: "Sent to #social.", sent: "Ship it on Friday." });
+  });
+  it("keeps the webhook's note (one line break) with the outcome", () => {
+    const note = "(You asked for #help. A webhook posts to its own channel and ignores this.)";
+    expect(splitSent(`Sent to #social via your Slack webhook.\n${note}\n\nhello`)).toEqual({
+      outcome: `Sent to #social via your Slack webhook.\n${note}`,
+      sent: "hello",
+    });
+  });
+  it("keeps the sent text's own blank lines and lists, unchanged", () => {
+    const body = "Standup:\n\n- shipped the notch\n- fixed the roll\n\nThanks";
+    expect(splitSent(`Sent.\n\n${body}`)?.sent).toBe(body);
+  });
+  it("accepts Windows line breaks and a blank line with spaces in it", () => {
+    expect(splitSent("Sent.\r\n  \r\nhello")).toEqual({ outcome: "Sent.", sent: "hello" });
+  });
+  it("is null when nothing follows the outcome, or there is no outcome", () => {
+    expect(splitSent("Sent to #social.")).toBeNull();
+    expect(splitSent("Sent to #social.\n\n   ")).toBeNull();
+    expect(splitSent("\n\nhello")).toBeNull();
   });
 });

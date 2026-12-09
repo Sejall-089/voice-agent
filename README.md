@@ -1393,15 +1393,16 @@ re-watch box for each (88 boxes now). On her design calls:
 
 "Send this to Slack" not asking which channel (F8) stays queued with M34.
 
-**Live pass 2 (Sejal, 10 Dec 2026): 25 of 90 ticked, five findings (P1–P5).** Two are fixed, with
-re-watch boxes in section 10:
+**Live pass 2 (Sejal, 10 Dec 2026): 25 of 91 ticked, five findings (P1–P5).** Three are built,
+with re-watch boxes in section 10:
 - a long answer now rolls as it is read: its words had not been found, because the voice says
   them with the punctuation rewritten ("time—two" as "time, two");
-- the gear is clickable over its whole face: the faded bars had been sitting on top of it.
+- the gear is clickable over its whole face: the faded bars had been sitting on top of it;
+- a send's result reads as a status line, "Sent to #social." with a blue check, and the exact text
+  sent quoted under it (her design call).
 
-A question that looked cut off was the transcript itself ending early, not the notch. How a sent
-chain's result should read ("Sent to #social." and the summary) is her design call.
-**5090 tests green across 213 files run (143 skipped).** Next: section 10, then 1.6, 1.13–1.15,
+A question that looked cut off was the transcript itself ending early, not the notch; the recorder
+is left as it is, on her call. **5101 tests green across 213 files run (143 skipped).** Next: section 10, then 1.6, 1.13–1.15,
 and on from section 2.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35

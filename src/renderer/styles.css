@@ -732,6 +732,31 @@ body {
   min-width: 0;
 }
 
+/* M39i pass 2 (P2, Sejal's call). A send's result: the outcome as a status line with a blue check
+   (blue: the colour rule's "everything else"), then the exact text sent, quoted: indented, a thin
+   bar on its left, a little dimmer and smaller. */
+.sent-outcome {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.sent-check {
+  flex: none;
+  display: inline-flex;
+  padding-top: 3px;
+  color: var(--notch-blue);
+}
+
+.sent-quote {
+  margin: 8px 0 0 4px;
+  padding-left: 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 14px;
+}
+
 .look-cantDo .echo-text {
   color: var(--notch-muted);
 }

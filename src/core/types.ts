@@ -1051,6 +1051,11 @@ export interface Tool extends ToolSchema {
   // job's record), so the gate is unchanged: the planner reads this from the tool, never from a
   // model.
   narrateAs?: "pointing";
+  // M39i pass 2 (live finding P2, Sejal's call). "sent": this tool's result is the outcome, a blank
+  // line, then the exact text it sent ("Sent to #social.", a blank line, the message). The notch draws the
+  // outcome as a status line and the text as a quote under it (core/notch/look.ts SENT). Declared
+  // in the tool's code, read by the planner; never inferred from a result's text.
+  resultShape?: "sent";
   // How to SAY this tool's result (M14). The fourth optional hook, and the same shape and
   // reasoning as `narrate` and `confirmSummary`: the planner asks the tool how to describe
   // itself and never learns which tool it is asking.

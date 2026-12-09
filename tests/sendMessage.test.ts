@@ -3,6 +3,7 @@ import { Planner } from "../src/core/planner.ts";
 import { registry } from "../src/core/registry.ts";
 import { UnresolvedReferenceError } from "../src/core/errors.ts";
 import { checkChannel, sendMessageTool } from "../src/core/tools/sendMessage.ts";
+import { splitSent } from "../src/core/notch/look.ts";
 import { createDatabase } from "../src/core/memory/db.ts";
 import { SqliteMemory } from "../src/core/memory/SqliteMemory.ts";
 import { SlackSender, webhookChannelWarning } from "../src/core/senders/SlackSender.ts";
@@ -595,6 +596,9 @@ describe("sendMessage — honest about where a webhook posts", () => {
       const outcome = await s.turn(send(asked), "send these");
       expect(outcome.status).toBe("ok");
       expect(s.shell.results).toEqual([`${head}\n\nFORMATTED`]);
+      // M39i pass 2 (P2): the webhook's note stays with the outcome; the quote is the message.
+      expect(s.shell.looks).toEqual([{ kind: "answer", sent: true }]);
+      expect(splitSent(s.shell.results[0]!)).toEqual({ outcome: head, sent: "FORMATTED" });
     });
   });
 

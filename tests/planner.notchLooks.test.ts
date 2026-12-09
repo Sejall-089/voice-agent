@@ -81,6 +81,24 @@ describe("the look each result is shown with", () => {
     expect(h.shell.looks).toEqual([{ kind: "answer" }]);
   });
 
+  // M39i pass 2 (P2). Decided from the tool's own declaration, never from the result's text: a tool
+  // that does not declare it keeps the plain answer even when its result has the same shape.
+  it("a tool declaring resultShape 'sent': the sent look; the same text from another tool: the plain answer", async () => {
+    const sends: Tool = { ...tool("postThing", "safe", () => Promise.resolve("Sent to #x.\n\nhello")), resultShape: "sent" };
+    const lookalike = tool("readThing", "safe", () => Promise.resolve("Sent to #x.\n\nhello"));
+    const h = harness(
+      [
+        { kind: "tool", name: "postThing", input: {} },
+        { kind: "tool", name: "readThing", input: {} },
+      ],
+      [sends, lookalike],
+    );
+    await h.planner.run("post the thing");
+    await h.planner.run("read the thing");
+    expect(h.shell.results).toEqual(["Sent to #x.\n\nhello", "Sent to #x.\n\nhello"]);
+    expect(h.shell.looks).toEqual([{ kind: "answer", sent: true }, { kind: "answer" }]);
+  });
+
   it("a plain-text answer (M36): the plain answer", async () => {
     const h = harness([{ kind: "none", text: "Paris." }], [ok("readThing")]);
     await h.planner.run("what is the capital of France?");

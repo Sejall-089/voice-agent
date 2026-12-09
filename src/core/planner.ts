@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { OSShell } from "../main/shell/OSShell.ts";
 import { toToolSchemas } from "./registry.ts";
 import { UserFixableError } from "./errors.ts";
-import { lookForStatus, notSetUpLook, type ResultLook } from "./notch/look.ts";
+import { lookForStatus, notSetUpLook, SENT, type ResultLook } from "./notch/look.ts";
 import { stepFinished, stepStarted, stepsView, type StepsView } from "./notch/steps.ts";
 import { UnavailableSender } from "./senders/SlackSender.ts";
 import { UnavailableGmail } from "./gmail/UnavailableGmail.ts";
@@ -891,7 +891,8 @@ export class Planner {
         result,
         status: "ok",
       });
-      this.shell.showResult(result, lookForStatus("ok"));
+      // M39i pass 2 (P2): a send's result is drawn as the outcome over the quoted text it sent.
+      this.shell.showResult(result, tool.resultShape === "sent" ? SENT : lookForStatus("ok"));
       // SPOKEN ONLY WHEN IT IS THE ANSWER. Inside a chain the intermediate steps are shown but
       // not said: mid-chain the app is working rather than answering, and `toSpokenResult`'s
       // "want me to read the rest?" offer would be a lie when the hotkey that would answer it

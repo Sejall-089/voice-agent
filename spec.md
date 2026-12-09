@@ -9764,7 +9764,7 @@ Post-v0:
           whole rectangle.
         - The gear is shown on hover, so a person using only the keyboard reaches it by Tab,
           not by sight, until it has focus.
-    - **Live pass 2 (Sejal, 2026-12-10): 25 of 90 ticked, five findings (P1–P5).** Section 1 was
+    - **Live pass 2 (Sejal, 2026-12-10): 25 of 91 ticked, five findings (P1–P5).** Section 1 was
       re-run and section 9 watched. 1.8 is ticked (both halves) and eleven of section 9's fourteen
       boxes. 9.9, 9.12 and 9.13 stay open: her own notes on the same run describe faults in them.
       - **P1, fixed: a long answer did not roll as it was read** (1.5, 9.9).
@@ -9795,13 +9795,24 @@ Post-v0:
           hides text (recon, 0 of 4).
         - Cause unknown: Enter pressed early, or the end of the recording lost. The recorder drops
           its unfinished 4096-sample block (about 85 ms) at Enter; unproven for this run.
-        - A recorder change is her call.
-      - **P2, a design question: "Sent to #social." and the summary run together** in a chain's
-        result. Put to her; not built.
+        - Left as it is on her call ("Leave it"): no recorder change.
+      - **P2, built on her call ("Status line, then quoted text"): "Sent to #social." and the
+        summary ran together** in a chain's result, drawn alike.
+        - A new `Tool.resultShape: "sent"` is declared by `sendMessage` and `sendReply`, whose
+          results are "outcome, a blank line, the exact text sent".
+        - The planner gives that result the `SENT` look, read from the tool, never the text.
+        - The notch splits it at the first blank line (`splitSent`). It draws the outcome as a
+          status line with a blue check and the rest as a quote: indented, a bar on its left,
+          dimmer. A long quote rolls in three lines.
+        - Only the outcome's words light: only it is read aloud.
+        - A finished job opened from the jobs notch still shows as a plain answer (its look is
+          its status's).
       - **P3, queued with F8 and M34:** a calendar request answered in words asking for a start
         time, with nothing holding the question.
-      - **Tests: 5090 passed, 143 skipped, 213 files run (+1 skipped)**, +10, all in
-        `wordTiming.test.ts`, on her live text. Typecheck clean. The suite ran against a scratch
+      - **Tests: 5101 passed, 143 skipped, 213 files run (+1 skipped)**, +21:
+        - 10 in `wordTiming.test.ts`, on her live text;
+        - 11 for P2: `notchLook`, `planner.notchLooks`, both `sendMessage` modes (the quote is
+          what Slack was sent), `CommandBar` and a registry invariant in `pointAt.test.ts`. Typecheck clean. The suite ran against a scratch
         SQLite build while her dev app held the repo's; plain `npm test` needs one run with the
         app closed.
       - **Mutations:**
@@ -9813,11 +9824,16 @@ Post-v0:
         | the rest of a drawn word passed over | branch disabled | "passes over a URL's path" |
         | the bug as shipped | whole words and an allowance of 2 | six `wordTiming` cases; recon ROLL (0 words lit) |
         | the bars never take the pointer | both CSS rules removed | recon GEAR (31%); jsdom cannot hit-test |
+        | the sent look comes from the tool's declaration | the declaration ignored | 5 tests: `planner.notchLooks`, `sendMessage` (both modes) |
+        | only the sent look is split | any answer split | CommandBar "the same text as a plain answer…" |
+        | only the outcome lights | the quote lit too | CommandBar "only the outcome's words light…" |
+        | split at a blank line, not a line break | a single break splits | `notchLook` "keeps the webhook's note…", `sendMessage` webhook results (2) |
+        | both send tools declare it | `sendReply`'s declaration removed | `pointAt` "only the two send tools declare…" |
 
-      - **Recon:** `scripts/notch-pass2-recon.cjs` (GEAR, ROLL and WAIT) all passed on the fixed
-        build, and failed on each broken one. It moves the pointer only inside its own test window
+      - **Recon:** `scripts/notch-pass2-recon.cjs` (GEAR, ROLL, WAIT and SENT) all passed on the
+        fixed build; GEAR and ROLL each failed on the broken one. It moves the pointer only inside its own test window
         (`sendInputEvent`).
-      - **Re-watch owed:** checklist section 10 (10.1 the gear, 10.2 the roll).
+      - **Re-watch owed:** checklist section 10 (10.1 the gear, 10.2 the roll, 10.3 the sent result).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

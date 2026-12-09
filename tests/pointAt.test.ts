@@ -198,6 +198,15 @@ describe("what reaches the chooser", () => {
     expect(declared).toEqual(["pointAt"]);
   });
 
+  // M39i pass 2 (P2). The sent look is declared by the two tools whose result is "outcome, a blank
+  // line, the exact text sent", both dangerous (their text was approved in the confirm window).
+  it("only the two send tools declare the sent result shape, both dangerous", () => {
+    const registry = buildRegistry({ gmail: true, pointing: true });
+    const declared = registry.filter((t) => t.resultShape !== undefined);
+    expect(declared.map((t) => t.name).sort()).toEqual(["sendMessage", "sendReply"]);
+    expect(declared.every((t) => t.risk === "dangerous" && t.resultShape === "sent")).toBe(true);
+  });
+
   // M37 finding 2 and taskbar finding 1.1. The narration used to end "…for <target>", and
   // `target` is the planner's guess, written before any control was read: live it was "the Font
   // or Format menu in the Notepad ribbon or toolbar" (Notepad has no Format menu) and, in 1.1, a

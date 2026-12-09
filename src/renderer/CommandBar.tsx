@@ -27,7 +27,7 @@ import { RollingAnswer } from "./notch/RollingAnswer.tsx";
 import { dictationDetail, dictationLine, type DictationView } from "../core/notch/dictation.ts";
 import { readMarker } from "../core/island.ts";
 import type { Rect } from "../core/jobs/pill.ts";
-import type { NotchEcho } from "../core/notch/look.ts";
+import { splitSent, type NotchEcho } from "../core/notch/look.ts";
 import type { StepsView } from "../core/notch/steps.ts";
 import { ANSWER_TEXT_WIDTH, type NotchKind } from "../core/notch/shape.ts";
 import { answerIsLong, barsMode, notchKind, type BarVoice } from "../core/notch/view.ts";
@@ -463,6 +463,8 @@ export function CommandBar(): JSX.Element {
             : "Ask me anything, or just talk";
   const showBars = kind !== "typing" && kind !== "ask" && kind !== "stopped" && kind !== "dictation";
   const echoText = echo?.text ?? "";
+  // M39i pass 2 (P2). A send's result, split where its tool put the break (core/notch/look.ts).
+  const sent = echo !== null && echo.look.kind === "answer" && echo.look.sent === true ? splitSent(echo.text) : null;
   const gear = GEAR_KINDS.has(kind);
 
   // M39i (F5): what one folded row shows while the island keeps clear of the marker: the pointer's
@@ -611,7 +613,33 @@ export function CommandBar(): JSX.Element {
             {/* M39f. The pointer's own blue, while it is on screen: this answer is what it shows. */}
             {pointing && <span className="pointing-dot" aria-hidden="true" />}
             <div className="echo-text">
-              {long && echo !== null ? (
+              {sent !== null && echo !== null ? (
+                // M39i pass 2 (P2, Sejal's call): a send's outcome as a status line with a check,
+                // and the exact text it sent quoted under it. Only the outcome is read aloud, so
+                // only its words light; the quote is drawn as it is.
+                <>
+                  <div className="sent-outcome">
+                    <span className="sent-check" aria-hidden="true">
+                      <CheckCircleIcon />
+                    </span>
+                    <ResultText text={sent.outcome} lit={lit} />
+                  </div>
+                  <div className="sent-quote" aria-label="What was sent">
+                    {long ? (
+                      <RollingAnswer
+                        key={echo.text}
+                        text={sent.sent}
+                        lit={undefined}
+                        long={long}
+                        expanded={expanded}
+                        onExpand={() => setExpanded(true)}
+                      />
+                    ) : (
+                      <ResultText text={sent.sent} />
+                    )}
+                  </div>
+                </>
+              ) : long && echo !== null ? (
                 // M39i (F7): three lines at a time, rolling as they are spoken; a click opens it.
                 <RollingAnswer
                   key={echo.text}

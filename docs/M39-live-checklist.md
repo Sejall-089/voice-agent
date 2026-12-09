@@ -9,11 +9,14 @@
 > all). F8 stays queued with M34; F10 is settled by rewriting 1.8's expectation. Re-run section 1,
 > then section 9, then go on from section 2.
 >
-> **LIVE PASS 2 (Sejal, 2026-12-10): 25 of 90 ticked.** Section 1 was re-run and section 9 watched.
+> **LIVE PASS 2 (Sejal, 2026-12-10): 25 of 91 ticked.** Section 1 was re-run and section 9 watched.
 > 1.8 and eleven of section 9's fourteen boxes are ticked. 9.9, 9.12 and 9.13 stay open because her
-> own notes on them found faults (P1, P4, P5). Two of those are fixed (2026-12-10), with re-watch
-> boxes in the new section 10 (2 boxes, 90 in all). Five findings, P1–P5. Next: section 10, then
-> 1.6, 1.13–1.15, and on from section 2.
+> own notes on them found faults (P1, P4, P5). Five findings, P1–P5. Built 2026-12-10, with
+> re-watch boxes in the new section 10 (3 boxes, 91 in all):
+> - P1 and P5, fixed;
+> - P2, built on her design call.
+>
+> P4 is left as it is on her call. Next: section 10, then 1.6, 1.13–1.15, and on from section 2.
 >
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -367,8 +370,8 @@ the voice (P1), a question that looked cut off (P4) and a gear only partly click
 ## 10. Pass 2 re-watch: the fixes from live pass 2
 
 Built 2026-12-10 (spec.md §9 M39i, "pass 2"). *Script (not a person):
-`scripts/notch-pass2-recon.cjs`, all passed on the fixed build, and each check failed on the
-broken one.*
+`scripts/notch-pass2-recon.cjs`, all passed on the fixed build (GEAR, ROLL, WAIT, SENT). GEAR and
+ROLL each failed on the broken build.*
 
 - [ ] **10.1** (P5) With voice on, press the hotkey (listening), point at the notch and move slowly
       over the **whole gear**, its left, right, top and bottom. **Expect:** the hand cursor and the
@@ -379,6 +382,11 @@ broken one.*
       rolls up a line. When the voice says "There's more. Want me to read the rest?", the text
       does not jump. The voice reads only the first part of a long answer (about 250 characters)
       and offers the rest, so it may roll only a line or two. This also closes 9.9.
+- [ ] **10.3** (P2) Run 1.7's chain (**"summarize my clipboard and post it on Slack channel
+      social"**) and press Send. **Expect:** a status line **"Sent to #social."** with a blue check,
+      then the summary that was sent **quoted under it**: indented, a thin bar on its left, a
+      little dimmer. A long summary shows three lines with the last faded; a click opens it. Only
+      "Sent to #social." is read aloud. The same applies to a Gmail reply ("Sent.", then the reply).
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
@@ -537,7 +545,14 @@ Open:
   - Re-watch 10.2 owed.
 - **P2 (1.7). "Sent to #social." and the summary run together.** The chain's result is the send's
   "Sent to #social." and, after a blank line, the summary that was sent, drawn alike. She asked for
-  the two to be clearly told apart. A design question, put to her; not built.
+  the two to be clearly told apart.
+  - Built 2026-12-10 on her call ("Status line, then quoted text"):
+    - `sendMessage` and `sendReply` declare `resultShape: "sent"` in their code, and the planner
+      gives their result the sent look;
+    - the notch draws the first paragraph as a status line with a blue check, and the rest, the
+      exact text sent, as a quote under it (`splitSent`, `core/notch/look.ts`);
+    - the same text from any other tool stays a plain answer.
+  - Re-watch 10.3 owed.
 - **P3 (1.8 run). "Can you make an entry in calendar for today?" was answered in words asking for a
   start time.** Nothing holds that question: a reply goes nowhere (CLAUDE.md M21). It is the same
   shape as F8, and is queued with it and M34.
@@ -551,7 +566,9 @@ Open:
     of the recording. One way they could be lost: the recorder collects sound in 4096-sample
     blocks (about 85 ms) and drops the unfinished block when Enter stops it
     (`src/renderer/audio/recorder.ts`). That is unproven for this run.
-  - Not fixed: a change to the recorder is her call. 9.12 stays open.
+  - Left as it is on her call (2026-12-10, "Leave it"): no recorder change. If it happens again,
+    she notes the words she said, so an early Enter can be told from a clipped end. 9.12 stays
+    open.
 - **P5 (9.13). The gear over the listening bars is only partly clickable.**
   - What happened: in her video, on part of the gear the cursor stayed an arrow and the gear did not
     light, and the dead part moved.

@@ -477,6 +477,7 @@ export const sendMessageTool: Tool = {
     required: ["channel"],
   },
   risk: "dangerous",
+  resultShape: "sent",
   background: "ok",
   planPhrase: "post a message to Slack",
   // With no `notes`, it sends what the user copied — it reads the clipboard itself, so a plan

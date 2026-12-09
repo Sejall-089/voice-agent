@@ -1,4 +1,4 @@
-// M39i pass 2 (2026-12-10): THREE THINGS SEJAL SAW ON HER SCREEN, checked in the built page.
+// M39i pass 2 (2026-12-10): FOUR THINGS SEJAL SAW ON HER SCREEN, checked in the built page.
 //
 //   npm run build            (or electron-vite build --outDir <dir>)
 //   npx electron scripts/notch-pass2-recon.cjs [build dir, default "out"]
@@ -24,6 +24,9 @@
 //   WAIT   (finding A) a long question looked cut off above "Waiting for your OK". Pass: in the
 //          waiting state no question hides text, in the box or past the window. (Her case was the
 //          transcript itself ending early; this shows the notch is not the cause.)
+//   SENT   (finding P2) "Sent to #social." and the summary sent read as one muddle. Built on her
+//          call: the outcome as a status line with a check, the text sent quoted under it. Pass:
+//          both drawn, inside the window, and a long quote rolls in three lines.
 const { app, BrowserWindow, ipcMain, screen } = require("electron");
 const { join, resolve } = require("node:path");
 app.commandLine.appendSwitch("mute-audio");
@@ -138,6 +141,21 @@ app.whenReady().then(async () => {
     send("commandbar:confirm-waiting", false);
   }
   verdict(hidden === 0, `WAIT: ${hidden} of ${QUESTIONS.length} long questions hide text above "Waiting for your OK"`);
+
+  // SENT (finding P2, built on her call): a send's result is the outcome with a check, then the
+  // text sent, quoted, inside the window; a long one rolls in three lines like any long answer.
+  for (const [name, text, rolls] of [
+    ["short", "Sent to #social.\n\nShip the notch on Friday: the roll and the gear are fixed.", false],
+    ["long", `Sent to #social.\n\n${LIVE}`, true],
+  ]) {
+    send("commandbar:reset");
+    send("voice:state", "idle", "Summarize my clipboard and post it on Slack channel social.");
+    send("commandbar:echo", { text, look: { kind: "answer", sent: true }, willSpeak: false, button: null });
+    await sleep(1200);
+    const m = await js(`(() => { const o = document.querySelector('.sent-outcome'); const q = document.querySelector('.sent-quote'); return { outcome: o ? o.textContent : null, check: !!document.querySelector('.sent-check svg'), quote: q ? q.textContent.slice(0, 20) : null, bottom: q ? q.getBoundingClientRect().bottom : null, ih: innerHeight, rolling: !!document.querySelector('.sent-quote .rolling.more') }; })()`);
+    const ok = m.outcome === "Sent to #social." && m.check && m.quote !== null && !m.quote.startsWith("Sent") && m.bottom <= m.ih && m.rolling === rolls;
+    verdict(ok, `SENT ${name}: outcome ${JSON.stringify(m.outcome)} with a check, quote "${m.quote}…" inside the window (${Math.round(m.bottom)} of ${m.ih})${rolls ? ", rolling" : ""}`);
+  }
 
   console.log(failed === 0 ? "\nall passed" : `\n${failed} failed`);
   app.exit(failed === 0 ? 0 : 1);

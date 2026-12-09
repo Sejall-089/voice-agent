@@ -21,6 +21,7 @@ export const sendReplyTool: Tool = {
     "before anything is sent.",
   inputSchema: { type: "object", properties: {}, required: [] },
   risk: "dangerous",
+  resultShape: "sent",
   background: "foreground-only",
   planPhrase: "send the Gmail reply",
   confirmLabel: "Send reply",

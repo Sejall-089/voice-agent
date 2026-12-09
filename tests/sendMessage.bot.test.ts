@@ -4,6 +4,7 @@ import { Planner } from "../src/core/planner.ts";
 import { registry } from "../src/core/registry.ts";
 import { UnresolvedReferenceError, UserFixableError } from "../src/core/errors.ts";
 import { sendMessageTool } from "../src/core/tools/sendMessage.ts";
+import { splitSent } from "../src/core/notch/look.ts";
 import { createDatabase } from "../src/core/memory/db.ts";
 import { SqliteMemory } from "../src/core/memory/SqliteMemory.ts";
 import { SEND_ERRORS, SlackBotSender } from "../src/core/senders/SlackBotSender.ts";
@@ -133,6 +134,9 @@ describe("bot mode — the dialog and the result name the real channel", () => {
     expect(s.shell.confirmMessages).toEqual(["Send to #help?\n\nFORMATTED"]);
     expect(s.sends()).toEqual([{ channel: "#help", text: "FORMATTED" }]);
     expect(s.shell.results).toEqual(["Sent to #help.\n\nFORMATTED"]);
+    // M39i pass 2 (P2): drawn as the outcome over a quote, and the quote is what Slack was sent.
+    expect(s.shell.looks).toEqual([{ kind: "answer", sent: true }]);
+    expect(splitSent(s.shell.results[0]!)).toEqual({ outcome: "Sent to #help.", sent: s.sends()[0]!.text });
   });
 
   it.each(["HELP", " #Help ", "help"])("shows and sends Slack's name for %j, never the typed text", async (typed) => {

@@ -493,6 +493,40 @@ describe("the notch's states (M39b)", () => {
     expect(host.querySelector(".pointing-dot")).toBeNull();
   });
 
+  // M39i pass 2 (P2, Sejal's call): a send's result was "Sent to #social." and the summary, drawn
+  // alike, and read as one muddle. Now the outcome is a status line with a check, and the text sent
+  // is quoted under it. Only an echo with the sent look is drawn so; the same text as a plain
+  // answer is not (the look comes from the tool's declaration, never the text).
+  it("a SENT result: the outcome with a check, then the sent text quoted under it", () => {
+    bridge.fire("echo", echo("Sent to #social.\n\nShip the notch on Friday.\n- roll fixed", { kind: "answer", sent: true }));
+    expect(kind()).toBe("answer");
+    expect(host.querySelector(".sent-outcome")?.textContent).toBe("Sent to #social.");
+    expect(host.querySelector(".sent-outcome .sent-check svg")).not.toBeNull();
+    const quote = host.querySelector(".sent-quote");
+    expect(quote?.textContent).toContain("Ship the notch on Friday.");
+    expect(quote?.textContent).toContain("roll fixed");
+    expect(quote?.textContent).not.toContain("Sent to #social.");
+  });
+
+  it("the same text as a plain answer is drawn as one answer, with no quote", () => {
+    bridge.fire("echo", echo("Sent to #social.\n\nShip the notch on Friday."));
+    expect(host.querySelector(".sent-outcome")).toBeNull();
+    expect(host.querySelector(".sent-quote")).toBeNull();
+    expect(host.querySelector(".command-echo.look-answer")?.textContent).toContain("Sent to #social.");
+  });
+
+  it("a sent look with nothing after the outcome is a plain answer", () => {
+    bridge.fire("echo", echo("Sent to #social.", { kind: "answer", sent: true }));
+    expect(host.querySelector(".sent-quote")).toBeNull();
+    expect(host.querySelector(".command-echo.look-answer")?.textContent).toBe("Sent to #social.");
+  });
+
+  it("only the outcome's words light as the voice reads it; the quote is drawn as it is", () => {
+    bridge.fire("echo", echo("Sent to #social.\n\nShip it.", { kind: "answer", sent: true }, { willSpeak: true }));
+    expect(host.querySelectorAll(".sent-outcome .w").length).toBe(3);
+    expect(host.querySelectorAll(".sent-quote .w").length).toBe(0);
+  });
+
   // M39i (F7): no light sheet. A long answer stays in the notch, three lines at a time; while more
   // is below, the last line fades (styles.css .rolling.more) and a click opens it in place.
   it("a LONG ANSWER rolls in the notch, links and all; a click opens it, once", () => {
