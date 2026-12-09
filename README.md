@@ -1403,8 +1403,8 @@ with re-watch boxes in section 10:
 
 A question that looked cut off was the transcript itself ending early, not the notch; the recorder
 is left as it is, on her call. **She re-watched all three the same day: they work (30 of 91
-ticked).** **5101 tests green across 213 files run (143 skipped).** Next: 1.6, 1.13–1.15, and on
-from section 2.
+ticked), and so do 1.13 (dark and light mode) and 1.15 (animations off): 32 of 91.** **5101 tests
+green across 213 files run (143 skipped).** Next: 1.14, and on from section 2.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

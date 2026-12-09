@@ -20,7 +20,11 @@
 >
 > **SECTION 10 RE-WATCH (Sejal, 2026-12-10): 30 of 91 ticked.** 10.1, 10.2 and 10.3 all worked,
 > and they close 9.13 and 9.9 as written. P1, P2 and P5 are re-watched. Of section 9 only 9.12
-> stays open (P4). Next: 1.6, 1.13–1.15, and on from section 2.
+> stays open (P4).
+>
+> **1.13 AND 1.15 (Sejal, 2026-12-10): 32 of 91 ticked.** Both worked. Section 1's open boxes are
+> now 1.6 (F8, queued with M34) and 1.14 ("will do later"). Next: 1.14 when she is ready, and on
+> from section 2.
 >
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
@@ -119,14 +123,15 @@ if the screen looked right (CLAUDE.md, R.3).
 - [x] **1.12** Ask "where do I change the font?" from a Notepad window you have moved to the **top**
       of the screen, so the island must move down to keep clear (notepad-font F3). **Expect:** the
       island floats lower as a rounded shape with **no shoulders**, and the marker is not covered.
-- [ ] **1.13** Switch Windows to dark mode, then light, and repeat 1.5. **Expect:** the notch stays
+- [x] **1.13** Switch Windows to dark mode, then light, and repeat 1.5. **Expect:** the notch stays
       black both times. *Since M39i there is no light sheet (F7): a long answer rolls inside the
-      notch (9.9).*
+      notch (9.9).* **Watched 2026-12-10:** worked.
 - [ ] **1.14** Restart with no OpenAI key (rename it in `.env` for one run, then put it back).
       **Expect:** the notch says "Add your OpenAI key to start" with an "Open settings" button,
       which opens the Voice Agent window on Accounts with the OpenAI card open and lit.
-- [ ] **1.15** Turn Windows animations **off** and press the hotkey, then ask something. **Expect:**
+- [x] **1.15** Turn Windows animations **off** and press the hotkey, then ask something. **Expect:**
       the changes are quick (no long morph), and nothing is left half-drawn. Turn them back on.
+      **Watched 2026-12-10:** worked.
 
 ## 2. "Not set up" replies (M39b, deep links M39g)
 
@@ -526,7 +531,7 @@ Open:
 - **1.6**: she could not find a phrase that makes the app ask back. That is F8, queued with M34.
 - **1.7**: worked; the way its result reads is P2.
 - **1.13** and **1.15**: she asked how to switch Windows to dark mode and how to turn animations
-  off. Both answered, not yet run.
+  off. Both answered; later the same day she ran both, and both worked (ticked).
 - **1.14**: "will do later".
 
 - **P1 (1.5, 9.9). A long answer does not roll as the voice reads it.**

@@ -7,9 +7,9 @@ for *status*, not for reasoning or philosophy.
 
 **Current status (as of 2026-12-10): M0-M34, M36, M37, taskbar pointing and M38 shipped; M39 (the
 notch) is built (M39a to M39g) and in its close-out: live pass 1 on 2026-12-08 ticked 13 of 74 and
-found F1–F11; M39i, the fixes, is built (2026-12-09); live pass 2 on 2026-12-10 ticked 25 of 90 and
+found F1–F11; M39i, the fixes, is built (2026-12-09); live pass 2 on 2026-12-10 ticked 25 of 91 and
 found P1–P5; three were built and re-watched the same day, working (`docs/M39-live-checklist.md`,
-30 of 91 ticked; spec.md §9 M39i). M35, the public beta release, is
+32 of 91 ticked; spec.md §9 M39i). M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
@@ -346,7 +346,7 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   F10 was settled by rewriting 1.8. Live pass 2 (2026-12-10) ticked 25 of 91: P1 (a long answer
   not rolling: its words were not found) and P5 (the gear partly clickable under the faded bars)
   are fixed, and P2 (a send's result as a status line over the quoted text) is built on her call,
-  all three re-watched and working (30 of 91 ticked); P3 is queued with M34; P4 was the transcript, not the notch, and is
+  all three re-watched and working, and 1.13 and 1.15 then worked (32 of 91 ticked); P3 is queued with M34; P4 was the transcript, not the notch, and is
   left as it is. `npm test`: 5101 across 214 files (213 run), 143 skipped.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
