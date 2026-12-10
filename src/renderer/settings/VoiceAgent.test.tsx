@@ -55,6 +55,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     seeScreen: true,
     voiceMode: { mode: "realtime", unavailable: null },
     sendWhileSpeaking: true,
+    privateDictation: false,
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -118,6 +119,11 @@ function fakeBridge(
       calls.push(["setSendWhileSpeaking", on]);
       current = { ...current, sendWhileSpeaking: on };
       return Promise.resolve({ sendWhileSpeaking: on });
+    },
+    setPrivateDictation: (on: boolean) => {
+      calls.push(["setPrivateDictation", on]);
+      current = { ...current, privateDictation: on };
+      return Promise.resolve({ privateDictation: on });
     },
     setVoiceMode: (mode: "realtime" | "local") => {
       calls.push(["setVoiceMode", mode]);
@@ -437,11 +443,26 @@ describe("Voice and privacy: the switches apply at once", () => {
     expect(toggle("Send while I speak")?.checked).toBe(false);
   });
 
+  it("Private dictation (M41f): off by default, its own call, no Save; it says what goes to OpenAI", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await goTo("Voice and privacy");
+    expect(toggle("Private dictation")?.checked).toBe(false);
+    expect(host!.textContent).toContain("what you dictate goes to OpenAI");
+    expect(host!.textContent).toContain("Your words are never changed");
+    await click(toggle("Private dictation"));
+    expect(calls).toContainEqual(["setPrivateDictation", true]);
+    expect(calls.some((c) => c[0] === "save" || c[0] === "setSendWhileSpeaking" || c[0] === "setVoiceMode")).toBe(false);
+    expect(toggle("Private dictation")?.checked).toBe(true);
+  });
+
   it("Send while I speak is not shown when the voice is on this computer (nothing is sent to stream)", async () => {
     const { bridge } = fakeBridge(payload({ voiceMode: { mode: "local", unavailable: null } }));
     await mount(bridge);
     await goTo("Voice and privacy");
     expect(toggle("Send while I speak")).toBeNull();
+    // Nor Private dictation: with the voice on this computer, dictation already stays here.
+    expect(toggle("Private dictation")).toBeNull();
   });
 
   it("how it hears you (M37b): two choice cards saying where the recording goes; switches at once", async () => {

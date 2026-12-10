@@ -153,6 +153,19 @@ export function setSendWhileSpeaking(store: SettingsStore, on: boolean): void {
   store.set(SEND_WHILE_SPEAKING, on ? "1" : "0");
 }
 
+// M41f. "Private dictation": dictation (Ctrl+M) is heard by whisper on this PC, as before M41f.
+// Off by default (Sejal, 2026-12-10: dictation is OpenAI plus a cleanup pass). Only "1" turns it
+// on, so a missing or unreadable value sends dictation the way the setting's page says it goes.
+export const PRIVATE_DICTATION = "voice.privateDictation";
+
+export function privateDictation(store: SettingsStore): boolean {
+  return store.get(PRIVATE_DICTATION) === "1";
+}
+
+export function setPrivateDictation(store: SettingsStore, on: boolean): void {
+  store.set(PRIVATE_DICTATION, on ? "1" : "0");
+}
+
 // What the settings window is shown. Plain values as they are; secrets as presence only.
 export type FieldView =
   | { secret: false; value: string; source: ConfigSource | null }

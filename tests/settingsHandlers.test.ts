@@ -11,6 +11,7 @@ import {
   seeScreen,
   voiceMode,
   sendWhileSpeaking,
+  privateDictation,
   readStoredSettings,
   type SecretBox,
 } from "../src/core/secrets.ts";
@@ -331,7 +332,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.navigation.take()).toEqual({ page: "accounts", card: "openai" });
   });
 
-  it("lists exactly these twenty-six channels", () => {
+  it("lists exactly these twenty-seven channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -350,6 +351,7 @@ describe("every channel answers the settings window only", () => {
       "settings:restart",
       "settings:save",
       "settings:set-clipboard",
+      "settings:set-private-dictation",
       "settings:set-screen",
       "settings:set-send-while-speaking",
       "settings:set-voice-mode",
@@ -471,6 +473,27 @@ describe("settings:set-send-while-speaking (M41c)", () => {
     expect(await w.call("settings:set-send-while-speaking", "on")).toBeNull();
     expect(await w.call("settings:set-send-while-speaking", 1)).toBeNull();
     expect(sendWhileSpeaking(w.store)).toBe(false);
+  });
+});
+
+describe("settings:set-private-dictation (M41f)", () => {
+  it("is off by default (dictation goes to OpenAI and is cleaned); switching it is stored and reported back", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).privateDictation).toBe(false);
+    expect(privateDictation(w.store)).toBe(false);
+    expect(await w.call("settings:set-private-dictation", true)).toEqual({ privateDictation: true });
+    expect(privateDictation(w.store)).toBe(true);
+    expect(((await w.call("settings:get")) as SettingsPayload).privateDictation).toBe(true);
+    expect(await w.call("settings:set-private-dictation", false)).toEqual({ privateDictation: false });
+    expect(privateDictation(w.store)).toBe(false);
+  });
+
+  it("ignores anything but a boolean", async () => {
+    const w = world();
+    await w.call("settings:set-private-dictation", true);
+    expect(await w.call("settings:set-private-dictation", "off")).toBeNull();
+    expect(await w.call("settings:set-private-dictation", 0)).toBeNull();
+    expect(privateDictation(w.store)).toBe(true);
   });
 });
 

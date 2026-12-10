@@ -19,7 +19,8 @@ import {
 import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
-import { includeClipboard, readStoredSettings, seeScreen, sendWhileSpeaking, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { RealtimeDictationTranscriber } from "../core/llm/realtime/RealtimeDictationTranscriber.ts";
 import { dismissedWhileRecording, forwardVoiceChunk, typedOverRecording } from "../core/llm/realtime/streamRouting.ts";
 import { grabScreen } from "./screen/ScreenGrabber.ts";
 import { keepOutOfCaptures } from "./contentProtection.ts";
@@ -91,7 +92,7 @@ import { realtimeAvailability, describeVoice, type RealtimeAvailability } from "
 import { RealtimePress, RealtimeSlot } from "../core/llm/realtime/press.ts";
 import { RealtimeSession, CONNECT_TIMEOUT_MS } from "../core/llm/realtime/session.ts";
 import { RealtimePlanningClient } from "../core/llm/realtime/RealtimePlanningClient.ts";
-import { RealtimeTranscriber } from "../core/llm/realtime/RealtimeTranscriber.ts";
+import { DICTATION_LOCAL_MISSING, RealtimeTranscriber } from "../core/llm/realtime/RealtimeTranscriber.ts";
 import { openRealtime } from "./realtime/RealtimeConnection.ts";
 import { ChromeGmail } from "../core/gmail/ChromeGmail.ts";
 import { UnavailableGmail } from "../core/gmail/UnavailableGmail.ts";
@@ -1061,7 +1062,44 @@ app.whenReady().then(() => {
   // the whole app. A second WindowsInputInjector would mean a second ~500ms Add-Type compile
   // and a second process to dispose.
   shell.attachInput(injector);
-  const dictation = transcriber ? new DictationSession(shell, transcriber, injector) : null;
+  // M41f. Dictation hears through its OWN press (never the bar's, so one cannot take the other's
+  // session), when Realtime is available, "How it hears you" is OpenAI Realtime and Private
+  // dictation is off; all three read at each dictation. Then its words are cleaned, and typed only
+  // if core/dictationCleanup.ts accepts the cleaned text. whisper is behind every failure, as for
+  // the bar, so dictation now works with no whisper at all whenever Realtime does.
+  const dictationSlot = new RealtimeSlot(() => {
+    if (!realtime.available || voiceMode(settings) !== "realtime" || privateDictation(settings)) return null;
+    const { model, transcribeModel, apiKey } = realtime;
+    return new RealtimePress(
+      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
+      CONNECT_TIMEOUT_MS,
+      (code) => console.log(`[realtime] not connected (${code}): this dictation uses whisper`),
+      { stream: sendWhileSpeaking(settings) },
+    );
+  });
+  const dictationTranscriber = realtime.available
+    ? new RealtimeDictationTranscriber({
+        hearer: new RealtimeTranscriber({
+          press: () => dictationSlot.current(),
+          transcribeModel: realtime.transcribeModel,
+          local: transcriber,
+          // Dictation draws its own states in the notch; why whisper heard it is logged.
+          notify: (line) => console.log(`[dictate] ${line}`),
+          onUsage: usageLog,
+          log: (line) => console.log(line),
+          localMissing: DICTATION_LOCAL_MISSING,
+        }),
+        press: () => dictationSlot.current(),
+        model: realtime.model,
+        onUsage: usageLog,
+        log: (line) => console.log(line),
+      })
+    : transcriber;
+  const dictation = dictationTranscriber
+    ? new DictationSession(shell, dictationTranscriber, injector, {
+        realtime: { begin: () => dictationSlot.begin(), close: () => dictationSlot.take()?.close() },
+      })
+    : null;
   // M39c: "Copy what you said" after a refusal (dictate.ts onCopyDictation).
   ipcMain.handle("commandbar:copy-dictation", (event) =>
     onCopyDictation(event.sender === commandBar?.webContents, dictation),
@@ -1153,7 +1191,12 @@ app.whenReady().then(() => {
     dismissedWhileRecording(wasRecording, realtimeSlot.current());
   });
   // M41c. The recording as it is spoken: to the press, only while the BAR records.
-  shell.onVoiceChunk((pcm) => forwardVoiceChunk(pcm, voice?.getState() === "recording", realtimeSlot.current()));
+  // M41f. And to the dictation's press, only while DICTATION records. One microphone: at most one
+  // of the two is recording.
+  shell.onVoiceChunk((pcm) => {
+    forwardVoiceChunk(pcm, voice?.getState() === "recording", realtimeSlot.current());
+    forwardVoiceChunk(pcm, dictation?.getState() === "recording", dictationSlot.current());
+  });
 
   // M23. The status pill and the needs-you chime. Built last, because "is the microphone or
   // the speaker busy" needs voice, dictation and speech to exist.
@@ -1265,7 +1308,7 @@ app.whenReady().then(() => {
   console.log(
     dictation
       ? `[main] dictation ready - ${dictateHotkey ?? "(no free hotkey)"} types into the focused window`
-      : "[main] dictation disabled - voice is off (WHISPER_EXE_PATH / WHISPER_MODEL_PATH not set)",
+      : "[main] dictation disabled - no voice (no OpenAI Realtime, and WHISPER_EXE_PATH / WHISPER_MODEL_PATH not set)",
   );
   // Said out loud at startup, every run, on purpose. This is the one capability that can send a
   // picture of the user's screen off the machine, and an install where it is quietly on is

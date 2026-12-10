@@ -24,6 +24,8 @@ export interface SettingsPayload {
   voiceMode: { mode: "realtime" | "local"; unavailable: string | null };
   // M41c. "Send while I speak": the recording streams to OpenAI as it is spoken.
   sendWhileSpeaking: boolean;
+  // M41f. "Private dictation": Ctrl+M is heard by whisper on this PC, not OpenAI.
+  privateDictation: boolean;
   // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
   // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };

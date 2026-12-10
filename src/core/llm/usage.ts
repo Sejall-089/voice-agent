@@ -26,7 +26,9 @@ export type LLMPurpose =
   | "point"
   | "complete"
   // M37b. OpenAI Realtime turning the recording into the instruction's words.
-  | "transcribe";
+  | "transcribe"
+  // M41f. Realtime tidying a dictation's words (the cleanup pass).
+  | "dictate";
 
 // One call's token counts, as the provider reported them.
 export interface LLMUsage {

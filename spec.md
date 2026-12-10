@@ -256,11 +256,16 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
     - Nothing is sent before the press, and the recording is never stored.
   - **Hold-to-talk (M41d).** Holding the hotkey and releasing it sends. A tap keeps the Enter
     behaviour.
-  - **Cloud dictation (M41f).** Ctrl+M streams to OpenAI the same way. The transcript then gets
-    a cleanup pass (fillers, punctuation, casing) on the same session. A deterministic guard in
-    core types the raw transcript whenever the cleanup changed the words. **"Private dictation"**
-    (off by default) keeps dictation on whisper, on this PC, and so does an unreachable
-    OpenAI.
+  - **Cloud dictation (M41f, built 2026-12-10).** Ctrl+M goes to OpenAI the same way as the bar
+    (streamed with Send while I speak), on a press of its own, when Realtime is available, How it
+    hears you is OpenAI Realtime, and **Private dictation** (off by default) is off. Otherwise
+    whisper hears it, as before. The words Realtime heard get a cleanup pass (fillers,
+    punctuation, casing) on the same session, out of band, with no tools, the transcript sent as
+    data between tags. **`core/dictationCleanup.ts` types the cleaned text only when it has the
+    same words in the same order** (fillers and a stumbled repeat aside; one changed word in ten,
+    rounded down), adds no line break, wrapping quotes or markup, and is not much longer.
+    Otherwise, and on a timeout, error or cut-short reply, the words as heard are typed. Words
+    whisper heard are never cleaned. Dictation now works with no whisper whenever Realtime does.
   - **Your words (M41e).** The transcription may carry a vocabulary prompt, built in code from
     channel, app and connector names and short remembered facts. It never contains clipboard,
     screen or history text.
@@ -10197,6 +10202,43 @@ Post-v0:
             no test;
           - so does the wiring in `main.ts`;
           - the live checklist covers both.
+      - **M41f, cloud dictation with a checked cleanup, built 2026-12-10** (her "Yes, build M41f";
+        not yet live-run, not yet evaluated against the real model):
+        - **Its own press.** A second `RealtimeSlot` in main, opened by `DictationSession` as the
+          recording starts (after the administrator refusal, so a refused dictation never
+          connects) and closed at its single idle point, on every ending. Escape clears what
+          streamed and closes. Chunks reach it only while DICTATION records.
+        - **When.** Realtime available, How it hears you is OpenAI Realtime, Private dictation
+          (`voice.privateDictation`, off by default) off. All read at each dictation. Otherwise
+          whisper, as before.
+        - **Hear, then clean.** `RealtimeTranscriber.hear()` now says who heard the words.
+          `RealtimeDictationTranscriber` cleans only Realtime's, on the same session, out of
+          band, no tools, the transcript between `<transcript>` tags as data
+          (`DICTATION_CLEANUP_SYSTEM`). Usage is recorded as `dictate`.
+        - **The guard** (`core/dictationCleanup.ts`, pure) types the cleaned text only when its
+          words match what was heard (fillers out of both, a stumbled repeat once, one changed word
+          in ten rounded down), with no added line break, wrapping quotes or markup, and no more
+          than 20 characters or a fifth longer. Otherwise what was heard is typed, and the log says
+          why (`[dictate] cleanup not used (<reason>)`), never the words.
+        - **The wait.** The plan said 1.5 s. Built as 1.5 s plus 8 ms a character, at most 8 s,
+          because a long dictation's reply takes longer to write; the eval is to measure it.
+        - **No whisper needed.** Dictation now registers whenever Realtime is available. With
+          Private dictation on and no whisper, it says so (`DICTATION_LOCAL_MISSING`).
+        - **Not shown in the notch:** why whisper heard it (logged as `[dictate] …`).
+        - **Mutation pass, 10 of 10 caught:**
+          - one more changed word allowed;
+          - line breaks allowed;
+          - fillers counted as words;
+          - whisper's words sent to be cleaned (only the F7 case catches it: in the others the
+            press is already given up);
+          - the cleaned text typed without the guard;
+          - endings that never close the press;
+          - the press opened before the administrator refusal;
+          - Private dictation on by default;
+          - wrapping quotes allowed;
+          - markup allowed.
+        - **Owed:** a real-model eval of the cleanup (accept rate, wait times, the injection case),
+          on her say; the live pass.
   - [ ] **M42 — beta for other people** (takes M35's owed items):
     - onboarding;
     - a signed installer and auto-update;

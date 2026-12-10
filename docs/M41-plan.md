@@ -327,3 +327,21 @@ Built as planned, with these settled in the build:
   run.
 - **Tests:** `tests/realtimeStream.test.ts` (39), against an async fake that connects late.
   Mutation pass 10 of 10 (spec.md §9 M41c).
+
+### M41f, cloud dictation (built 2026-12-10)
+Built as planned, with these settled in the build:
+- **Its own press**, never the bar's: a second `RealtimeSlot`, begun by `DictationSession` after its
+  refusals and closed at its one idle point.
+- **Follows How it hears you.** With "On this computer" chosen, dictation stays on whisper too;
+  Private dictation is the switch for keeping it local while the bar uses Realtime. The card shows
+  only with Realtime chosen.
+- **The guard's rule:** same words in the same order after fillers (sounds only: um, uh, er, ah,
+  hmm and their spellings) and stumbled repeats; one changed word in ten, rounded down; no line
+  break, wrapping quotes or markup the transcript did not have; at most 20 characters or a fifth
+  longer. "like" and "you know" count as words.
+- **The wait:** 1.5 s plus 8 ms a character, at most 8 s (the plan's flat 1.5 s would time out
+  every long dictation). To be measured.
+- **Why whisper heard it** is logged, not drawn in the notch.
+- **Tests:** `tests/dictationCleanup.test.ts` (19) and `tests/realtimeDictation.test.ts` (18).
+  Mutation pass 10 of 10 (spec.md §9 M41f).
+- **Owed:** the real-model eval of the cleanup, on her say; the live pass.

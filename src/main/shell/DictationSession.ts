@@ -44,9 +44,18 @@ const WARNING_BEFORE_CAP_MS = 10_000; // how long before the cap to give a heads
 // long dictation never gets cut off mid-sentence blind — see the note above on why the cap
 // was raised to 90s in the first place.
 
+// M41f. The dictation's own Realtime press: opened as the recording starts (after the refusals,
+// so a refused dictation never connects), and closed at every ending. Closing clears anything
+// streamed and not committed, so Escape mid-dictation leaves nothing on the server's buffer.
+export interface DictationPressLink {
+  begin(): void;
+  close(): void;
+}
+
 export interface DictationSessionOptions {
   maxRecordingMs?: number;
   minClipMs?: number;
+  realtime?: DictationPressLink;
 }
 
 // The shell surface dictation needs: the same microphone primitives VoiceShell already
@@ -82,6 +91,7 @@ export class DictationSession {
 
   private readonly maxRecordingMs: number;
   private readonly minClipMs: number;
+  private readonly press: DictationPressLink | null;
 
   constructor(
     private readonly shell: DictationShell,
@@ -92,6 +102,7 @@ export class DictationSession {
   ) {
     this.maxRecordingMs = options.maxRecordingMs ?? DEFAULT_MAX_RECORDING_MS;
     this.minClipMs = options.minClipMs ?? DEFAULT_MIN_CLIP_MS;
+    this.press = options.realtime ?? null;
   }
 
   getState(): VoiceState {
@@ -126,6 +137,7 @@ export class DictationSession {
     }
 
     this.enter("recording");
+    this.press?.begin();
     this.shell.armStopKey(() => this.finish());
     this.shell.showDictation({ kind: "dictating", app: this.app });
     this.capTimer = setTimeout(
@@ -312,6 +324,8 @@ export class DictationSession {
     // begin() arms it once, directly, at the one place a fresh recording actually starts.
     if (state === "idle") {
       this.shell.disarmStopKey();
+      // M41f. The same single point closes the dictation's press, on every ending.
+      this.press?.close();
     }
   }
 }

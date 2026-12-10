@@ -13,8 +13,14 @@ your PC to the services you configured, under your own account with each.
   (Settings → Privacy), your voice is transcribed locally by whisper.cpp. Audio is written to a
   temporary file for one transcription and deleted right after, including when it fails. The
   default is **OpenAI Realtime**, which sends the recording to OpenAI: see below.
-- **Dictation** (Ctrl+M, typing what you say into any window) is always transcribed locally,
-  whichever you chose.
+- **Dictation** (Ctrl+M, typing what you say into any window) goes the way **How it hears you**
+  says. With OpenAI Realtime (the default), what you dictate goes to OpenAI, streamed as you
+  speak when **Send while I speak** is on, and the words it heard go back once more to be tidied
+  (filler sounds out, punctuation and capitals fixed). The tidied text is typed only if it has
+  your words; otherwise what was heard is typed. Turn on **Private dictation** (Settings → Voice
+  and privacy) to keep dictation on this PC, heard by whisper. If you press Escape while
+  dictating with Send while I speak on, what you said has already reached OpenAI, though nothing
+  is done with it. What you dictate is never written to the log.
 - **Text to speech.** Spoken replies are made locally by Piper, always. No reply audio comes from
   or goes to anyone.
 - **The voice files** (only if you press *Download voice files* in Settings): about 240 MB, fetched

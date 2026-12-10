@@ -129,9 +129,10 @@ export class RealtimeSession {
     }
   }
 
-  // Ask for one response and wait for it to finish.
-  async respond(create: Record<string, unknown>): Promise<RealtimeResponse> {
-    const done = await this.request("plan", [create], (e) => e.type === "response.done", this.timeouts.planMs);
+  // Ask for one response and wait for it to finish. `timeoutMs` (M41f): dictation's cleanup waits
+  // far less than a plan, and a wait that runs out breaks the session as any other does.
+  async respond(create: Record<string, unknown>, timeoutMs: number = this.timeouts.planMs): Promise<RealtimeResponse> {
+    const done = await this.request("plan", [create], (e) => e.type === "response.done", timeoutMs);
     return (done["response"] ?? {}) as RealtimeResponse;
   }
 

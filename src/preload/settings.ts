@@ -44,6 +44,10 @@ const settings = {
   setSendWhileSpeaking(on: boolean): Promise<{ sendWhileSpeaking: boolean } | null> {
     return ipcRenderer.invoke("settings:set-send-while-speaking", on);
   },
+  // M41f. Applies at the next dictation.
+  setPrivateDictation(on: boolean): Promise<{ privateDictation: boolean } | null> {
+    return ipcRenderer.invoke("settings:set-private-dictation", on);
+  },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).
   test(section: TestSection, typed: Record<string, string>): Promise<TestReply> {

@@ -147,10 +147,16 @@ It never guesses.
 
 Not one of the tasks above — it never touches the planner, the registry, or memory. Hold
 nothing: tap the **dictation hotkey** (separate from the instruction hotkey) to start
-listening, then **press Enter** to stop and **type the raw transcript at the cursor of
+listening, then **press Enter** to stop and **type what you said at the cursor of
 whatever window currently has focus, in any app** — a terminal, Notepad, a browser text
 field, Word. No tool selection, no confirm gate, because there's no plan to confirm: it's the
 literal "type what I said" primitive.
+
+Since M41f, with *How it hears you* on **OpenAI Realtime**, dictation is heard by OpenAI and then
+tidied: "um" and "uh" out, punctuation and capitals fixed. The tidied text is typed only if code
+finds the same words in it (no rewording, no answer, no added line break, which would send a chat
+message); otherwise what was heard is typed. **Private dictation** (Settings → Voice and privacy)
+keeps it on this PC, heard by whisper, as before.
 
 The notch says where it will type *before* you speak: "Dictating into Notepad", with a green
 keyboard, the bars and an "enter" hint. Ten seconds before the cap it turns amber. Then it shows
@@ -851,9 +857,9 @@ failed only after you pressed Send.
 | `SLACK_WEBHOOK_CHANNEL` | Optional. The channel that webhook was created for, written **with quotes**: `SLACK_WEBHOOK_CHANNEL="#social"`. Unquoted, a value starting with `#` is read by `.env` as a comment and becomes empty; the app logs a warning at startup when the variable is present but blank. A Slack app webhook posts to that one channel **whatever channel you name**, so this is only a label: with it the confirm and result say "Send to #social via your Slack webhook?", without it "Send via your Slack webhook?". The channel you asked for is shown as a note, never as the destination. |
 | `LLM_REALTIME_MODEL` | Optional (M37b). The OpenAI Realtime model that hears and plans a spoken instruction when Settings → Privacy → *How it hears you* is **OpenAI Realtime** (the default). Needs `LLM_PROVIDER=openai` and `OPENAI_API_KEY`. Blank: `gpt-realtime-2.1-mini`; the other choice is `gpt-realtime-2`. Anything else stops the app at startup. The console prints `voice: …` saying which is in use. |
 | `LLM_TRANSCRIBE_MODEL` | Optional (M40). The model that turns your recording into words on that Realtime session. Blank: `gpt-transcribe` (measured fastest of the replacements, $0.0045 a minute). The others: `gpt-live-transcribe`, `gpt-realtime-whisper`, and `gpt-4o-mini-transcribe`, the old default, kept as a rollback until OpenAI shuts it down on 2027-02-26. Anything else stops the app at startup. The `voice: …` line names it (`hears with …`), and each spoken line logs `[voice] heard by <model>: …`. |
-| `WHISPER_EXE_PATH` · `WHISPER_MODEL_PATH` · `WHISPER_LANGUAGE` | Voice on this computer **and** dictation (M12). Optional. Used when *How it hears you* is **On this computer**, when OpenAI Realtime can't be reached, and always for dictation. Leave them blank and dictation never activates, and the bar's microphone works only through OpenAI Realtime; typed commands work exactly as before. |
+| `WHISPER_EXE_PATH` · `WHISPER_MODEL_PATH` · `WHISPER_LANGUAGE` | Voice on this computer **and** dictation (M12). Optional. Used when *How it hears you* is **On this computer**, when OpenAI Realtime can't be reached, and for dictation with Private dictation on (M41f). Leave them blank and dictation and the bar's microphone work only through OpenAI Realtime; typed commands work exactly as before. |
 | `HOTKEY` | Optional. Pins the instruction-bar combo instead of letting the app pick the first free one. |
-| `DICTATE_HOTKEY` | Optional. Pins the **dictation** combo (M12) — separate from `HOTKEY` above. Needs `WHISPER_*` set too, or there's no transcriber to dictate with. |
+| `DICTATE_HOTKEY` | Optional. Pins the **dictation** combo (M12) — separate from `HOTKEY` above. Needs OpenAI Realtime or `WHISPER_*` set, or there's no transcriber to dictate with. |
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GOOGLE_REFRESH_TOKEN` | Tasks 12-14 (M13). All three, or the calendar tools aren't offered at all. The refresh token comes from `npm run calendar:connect` — it's a **secret**, and the app never logs it or puts it in an error. |
 | `CHROME_DEBUG_URL` | From source only (M35): a Chrome you started yourself, for the Gmail and Notion tools. It overrides the agent's own Chrome, which the installed app starts from Settings ("Launch Chrome for the agent"). Blank: those tools use the agent's Chrome once its check has passed, and otherwise say they aren't set up. |
 | `LINEAR_API_KEY` | Optional (M19). The Linear connector's key; blank, and the Linear tools say they are not set up. A **secret**. See "Setting up Linear". |
@@ -1074,7 +1080,7 @@ other people's calendars; reads all-day events but won't write one.
 `OPENAI_API_KEY` and sends the recording to OpenAI. The setup below is for transcription **on
 this PC** (whisper.cpp): audio never leaves the machine and there's no STT API key. It is used
 when Settings → Privacy → *How it hears you* is **On this computer**, as the fallback when
-Realtime can't be reached, and always for dictation. Since F7 it also hears a recording again
+Realtime can't be reached, and for dictation with Private dictation on (M41f). Since F7 it also hears a recording again
 when Realtime returns it in another script (Japanese, say) although English was asked for; with
 no whisper set up, the bar asks you to say it again.
 
@@ -1130,9 +1136,9 @@ verbatim.
 
 ### Setting up dictation (optional)
 
-No extra setup beyond voice above — dictation shares the exact same `WHISPER_EXE_PATH` /
-`WHISPER_MODEL_PATH` transcriber, so if voice already works, dictation does too, on its own
-**separate** hotkey.
+No extra setup beyond voice above. With OpenAI Realtime available, dictation needs nothing else
+(M41f). On this computer it shares the exact same `WHISPER_EXE_PATH` / `WHISPER_MODEL_PATH`
+transcriber, so if voice already works, dictation does too, on its own **separate** hotkey.
 
 | You do | It does |
 |---|---|

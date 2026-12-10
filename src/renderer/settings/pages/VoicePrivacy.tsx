@@ -31,6 +31,10 @@ export function VoicePrivacy(props: {
     const reply = await window.settings.setSendWhileSpeaking(on);
     if (reply !== null) setPayload({ ...payload, sendWhileSpeaking: reply.sendWhileSpeaking });
   };
+  const onPrivateDictation = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setPrivateDictation(on);
+    if (reply !== null) setPayload({ ...payload, privateDictation: reply.privateDictation });
+  };
   const onVoiceMode = async (mode: "realtime" | "local"): Promise<void> => {
     const reply = await window.settings.setVoiceMode(mode);
     if (reply !== null) setPayload({ ...payload, voiceMode: { ...payload.voiceMode, mode: reply.mode } });
@@ -73,8 +77,9 @@ export function VoicePrivacy(props: {
         </button>
       </div>
       <p className="intro">
-        Applies at the next press. Either way, replies are spoken on this PC, what you said goes to
-        OpenAI as text so it can be planned, and dictation (Ctrl+M) stays on this PC.
+        Applies at the next press. Either way, replies are spoken on this PC, and what you said goes
+        to OpenAI as text so it can be planned. Dictation (Ctrl+M) goes the same way as the choice
+        here, unless Private dictation is on.
       </p>
       {payload.voiceMode.unavailable !== null && (
         <p className="intro" role="status">
@@ -95,7 +100,27 @@ export function VoicePrivacy(props: {
           <p className="intro">
             Faster: your voice goes to OpenAI as you talk, so the words are ready when you stop. If
             you press Escape or start typing, what you said has already reached OpenAI, and nothing
-            is done with it. When it is off, the recording goes only when you press Enter.
+            is done with it. When it is off, the recording goes only when you press Enter. The same
+            goes for dictation.
+          </p>
+        </Card>
+      )}
+      {payload.voiceMode.mode === "realtime" && (
+        <Card id="private-dictation" spot={spot}>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={payload.privateDictation}
+              onChange={(e) => void onPrivateDictation(e.target.checked)}
+            />
+            Private dictation
+          </label>
+          <p className="intro">
+            When it is off, what you dictate goes to OpenAI, which writes it down and tidies it: “um”
+            and “uh” out, punctuation and capitals fixed. Your words are never changed: if the tidied
+            text says anything else, what you said is typed as heard. When it is on, dictation is
+            heard on this PC by whisper, which needs the voice files.
           </p>
         </Card>
       )}

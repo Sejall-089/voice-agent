@@ -16,6 +16,8 @@ import {
   setSeeScreen,
   setSendWhileSpeaking,
   sendWhileSpeaking,
+  privateDictation,
+  setPrivateDictation,
   setVoiceMode,
   settingsView,
   voiceMode,
@@ -257,6 +259,7 @@ export function createSettingsIpc(
       seeScreen: seeScreen(deps.store),
       voiceMode: { mode: voiceMode(deps.store), unavailable: realtimeUnavailable(config) },
       sendWhileSpeaking: sendWhileSpeaking(deps.store),
+      privateDictation: privateDictation(deps.store),
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -371,6 +374,14 @@ export function createSettingsIpc(
       setSendWhileSpeaking(deps.store, on);
       deps.log(`[settings] send while I speak: ${on ? "on" : "off"}`);
       return { sendWhileSpeaking: sendWhileSpeaking(deps.store) };
+    }),
+
+    // M41f. Read at the next dictation.
+    "settings:set-private-dictation": guarded("set-private-dictation", async (on) => {
+      if (typeof on !== "boolean") return null;
+      setPrivateDictation(deps.store, on);
+      deps.log(`[settings] private dictation: ${on ? "on" : "off"}`);
+      return { privateDictation: privateDictation(deps.store) };
     }),
 
     "settings:test": guarded("test", async (section, typed) => {

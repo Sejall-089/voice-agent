@@ -16,7 +16,8 @@ import { wavToRealtimePcm } from "./resample.ts";
 //   - the session failed after the recording went: it did reach OpenAI.
 //
 // With no press at all (local voice chosen, or Realtime not available) it is whisper, silently,
-// as before M37. Dictation never comes here: it keeps whisper in every mode.
+// as before M37. Since M41f dictation hears through one too, on its own press
+// (RealtimeDictationTranscriber), and asks `hear()` whose words it got: only Realtime's are cleaned.
 
 export const REALTIME_NOT_USED =
   "OpenAI Realtime wasn't available, so I listened on this computer instead. Nothing was sent to it.";
@@ -32,6 +33,10 @@ export const REALTIME_NOT_ENGLISH =
 export const REALTIME_NOT_ENGLISH_NO_WHISPER = "OpenAI Realtime heard that in another language. Please say it again.";
 export const LOCAL_VOICE_MISSING =
   "Voice on this computer isn't set up (no whisper). Choose OpenAI Realtime in Settings, or set up whisper.";
+// M41f. Dictation's own wording: with Private dictation on, choosing Realtime alone is not the fix.
+export const DICTATION_LOCAL_MISSING =
+  "Dictation on this computer needs the voice files. Download them in Settings, or let dictation use " +
+  "OpenAI (OpenAI Realtime chosen, Private dictation off).";
 
 export interface RealtimeTranscriberDeps {
   // The press being listened to now (the slot's current one), or null for local voice.
@@ -47,12 +52,25 @@ export interface RealtimeTranscriberDeps {
   // The console: a phase and a code, never a message; and for each line heard, which path heard
   // it, its length and its script (heardScript.ts), never its words (F7).
   log?: (line: string) => void;
+  // What is said when whisper is needed and not installed (M41f: dictation says it its own way).
+  localMissing?: string;
+}
+
+// M41f. The words, and who heard them: OpenAI Realtime, or the computer's whisper (after a
+// failure, for F7, or with no press).
+export interface Heard {
+  text: string;
+  by: "realtime" | "whisper";
 }
 
 export class RealtimeTranscriber implements Transcriber {
   constructor(private readonly deps: RealtimeTranscriberDeps) {}
 
   async transcribe(clip: AudioClip): Promise<string> {
+    return (await this.hear(clip)).text;
+  }
+
+  async hear(clip: AudioClip): Promise<Heard> {
     const press = this.deps.press();
     if (press === null) return this.local(clip, null);
 
@@ -106,13 +124,13 @@ export class RealtimeTranscriber implements Transcriber {
   // Outside the tries on purpose: a whisper failure while hearing it again is not a Realtime
   // failure, and must not give up the press or run whisper a second time. `how` names the path
   // (M41c), so a re-watch can tell from the log which one ran.
-  private async heard(clip: AudioClip, text: string, how: string): Promise<string> {
+  private async heard(clip: AudioClip, text: string, how: string): Promise<Heard> {
     this.deps.log?.(`[voice] heard by ${this.deps.transcribeModel} (${how}): ${describeHeard(text)}`);
     if (TRANSCRIBE_LANGUAGE === "en" && heardScript(text) === "other") return this.notEnglish(clip);
-    return text;
+    return { text, by: "realtime" };
   }
 
-  private async notEnglish(clip: AudioClip): Promise<string> {
+  private async notEnglish(clip: AudioClip): Promise<Heard> {
     if (this.deps.local === null) {
       this.deps.log?.("[voice] not English, and no whisper to hear it again: asked to say it again");
       throw new Error(REALTIME_NOT_ENGLISH_NO_WHISPER);
@@ -123,14 +141,14 @@ export class RealtimeTranscriber implements Transcriber {
 
   // whisper, saying first why (when Realtime was meant to hear it). With no whisper, the
   // Realtime failure itself is what the bar shows: its message is fixed wording, never the API's.
-  private async local(clip: AudioClip, line: string | null, failure?: RealtimeError): Promise<string> {
+  private async local(clip: AudioClip, line: string | null, failure?: RealtimeError): Promise<Heard> {
     if (this.deps.local === null) {
       if (failure !== undefined) throw failure;
-      throw new Error(LOCAL_VOICE_MISSING);
+      throw new Error(this.deps.localMissing ?? LOCAL_VOICE_MISSING);
     }
     if (line !== null) this.deps.notify(line);
     const text = await this.deps.local.transcribe(clip);
     this.deps.log?.(`[voice] heard by whisper: ${describeHeard(text)}`);
-    return text;
+    return { text, by: "whisper" };
   }
 }
