@@ -222,8 +222,9 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
   (Settings → Privacy, store key `voice.mode`) is on **OpenAI Realtime**, which is the default. At
   each press a Realtime socket opens (`wss://api.openai.com/v1/realtime`, model
   `LLM_REALTIME_MODEL`, default `gpt-realtime-2.1-mini`) carrying only transcription settings. At
-  Enter the recording is sent, transcribed there (`gpt-4o-mini-transcribe`), and the transcript is
-  the instruction. Escape, typing over it, or nothing heard closes the socket with nothing sent.
+  Enter the recording is sent, transcribed there by the transcription model
+  (`LLM_TRANSCRIBE_MODEL`, M40: its default moves off `gpt-4o-mini-transcribe`, which OpenAI shuts
+  down on 2027-02-26, to the successor M40's recon picks), and the transcript is the instruction. Escape, typing over it, or nothing heard closes the socket with nothing sent.
 - **The same session plans the instruction, in text, and nothing else changes.** The planner, the
   registry check, every gate and every confirm dialog are the same code; only the model call is a
   Realtime out-of-band text response (`RealtimePlanningClient`). Text that comes WITH a tool call
@@ -9958,7 +9959,20 @@ Post-v0:
         (clicks act on a control found through UI Automation); a fixed risky-name list in core
         decides which clicks confirm; text read from the web, a file or an email is data, never
         instructions.
-  - [ ] **M40 — move off `gpt-4o-mini-transcribe`** before OpenAI's 2027-02-26 shutdown. Next.
+  - [ ] **M40 — move off `gpt-4o-mini-transcribe`** before OpenAI's 2027-02-26 shutdown.
+        **Started 2026-12-10; plan approved** (`docs/M40-plan.md`).
+    - **What OpenAI's pages say (read 2026-12-10), to be confirmed by recon:** the replacement is
+      `gpt-live-transcribe` or `gpt-transcribe`; both take `languages` (plural) in place of
+      `language`, and not both. The app sends `language: "en"`, so changing only the name would
+      likely fail every `session.update` and send every press to whisper. `gpt-transcribe`
+      transcribes after a committed turn (the app's push to talk); `gpt-live-transcribe` streams,
+      which gains nothing while the recording leaves only at Enter. The pinned
+      `gpt-4o-mini-transcribe-2025-03-20` goes earlier, on 2027-01-20 (the app uses the alias).
+    - **Build order:** M40a this scope line; M40b recon (free `session.update` probes, then a paid
+      language-and-latency run on her say, then she picks the default); M40c `LLM_TRANSCRIBE_MODEL`
+      (closed list, each model's language field decided in core), tests with a fake that rejects
+      what the server rejects, a mutation pass; the app-path eval on her say; the live checklist,
+      with F7's owed re-watch folded in.
   - [ ] **M41 — web search** (OpenAI's `web_search`, a `safe` tool; sources as links), with P12.
   - [ ] **M42 — reading files, PDFs and web pages** (`readFile`, `readPage`).
   - [ ] **M43 — walkthroughs**, up to 15 pointed steps, each grounded when its turn comes.

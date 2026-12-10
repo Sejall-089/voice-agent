@@ -25,8 +25,9 @@ truth for scope, stack, and decisions.
   to M34. **The capabilities roadmap (M40 to M49) was approved 2026-12-10** (`docs/capabilities-roadmap.md`;
   spec.md §9): web search, reading files and pages, walkthroughs, clicking, the agent loop,
   routines, more apps, learned preferences, then Mac. Each milestone gets its own Plan Mode plan
-  and §2 change first; until then §2 and the scope guardrails below stand as written. Next: M40
-  (moving off `gpt-4o-mini-transcribe`), in Plan Mode. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
+  and §2 change first; until then §2 and the scope guardrails below stand as written. **M40 (moving off
+  `gpt-4o-mini-transcribe`) is started, plan approved 2026-12-10** (`docs/M40-plan.md`): recon
+  first, and the paid runs only on her say. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
