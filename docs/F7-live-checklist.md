@@ -9,6 +9,9 @@
 > A ticked box means **a person at the keyboard watched it happen in the running app**: no test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
 >
+> **Folded into M40's live pass (2026-12-10):** boxes 1.2 and 1.3 of `docs/M40-live-checklist.md`
+> are this checklist's 1.1 and 1.2 on the new transcription model; a tick there ticks them here.
+>
 > Before starting: restart `npm run dev` after pulling. *How it hears you* is **OpenAI Realtime**
 > (Settings → Privacy). The console is where `npm run dev` runs.
 

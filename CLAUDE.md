@@ -27,8 +27,8 @@ truth for scope, stack, and decisions.
   routines, more apps, learned preferences, then Mac. Each milestone gets its own Plan Mode plan
   and §2 change first; until then §2 and the scope guardrails below stand as written. **M40 (moving off
   `gpt-4o-mini-transcribe`) is started, plan approved 2026-12-10** (`docs/M40-plan.md`): recon
-  done, `gpt-transcribe` chosen as the default, M40c built (`LLM_TRANSCRIBE_MODEL`); the app-path
-  eval (her say) and the live pass are owed. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
+  done, `gpt-transcribe` chosen as the default, M40c built (`LLM_TRANSCRIBE_MODEL`), the app-path
+  eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`, F7's re-watch folded in). Nothing else is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

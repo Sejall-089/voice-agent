@@ -10052,8 +10052,15 @@ Post-v0:
       - Tests: 5152 passed, 143 skipped, across 215 files (+1 skipped), against a scratch node
         build of SQLite while the dev app ran (plain `npm test` still wants one run with the app
         closed). Typecheck clean.
-      - **Owed:** the app-path eval (`scripts/realtime-app-recon.ts`, on her say), then
-        `docs/M40-live-checklist.md` and her live pass, with F7's re-watch folded in.
+    - **The app-path eval** (2026-12-10, on Sejal's "Yes, run it"; `scripts/realtime-app-recon.ts`:
+      the app's own press, transcriber, planning client and connection, `gpt-transcribe` as the app
+      resolves it; Piper-spoken clips, 6 cases × 2): **12 of 12 right, 0 errors**, every transcript
+      the phrase said. Medians against M37b's run on `gpt-4o-mini-transcribe`: connected 1.21 s
+      after the press (1.1); the words 1.02 s after Enter (0.91); the decision 2.19 s (2.29);
+      **first audio ≈ 2.38 s after Enter (≈ 2.4)**. About $0.07 by the script's pessimistic meter.
+      Its meter now counts a duration-billed transcription (it had read one as free).
+    - **Owed:** her live pass (`docs/M40-live-checklist.md`, written 2026-12-10, 15 boxes), with
+      F7's re-watch folded in (its 1.2 and 1.3).
   - [ ] **M41 — web search** (OpenAI's `web_search`, a `safe` tool; sources as links), with P12.
   - [ ] **M42 — reading files, PDFs and web pages** (`readFile`, `readPage`).
   - [ ] **M43 — walkthroughs**, up to 15 pointed steps, each grounded when its turn comes.

@@ -67,7 +67,8 @@ clip, 1.9 s on a 14 s one, against 1.2-1.9 s and 4.4-5.7 s for the streaming mod
 cheapest. One new item, folded into M40c below: the new models report usage as
 `{"type":"duration","seconds":N}`, which `usageFromRealtime` drops today.
 
-**Default chosen: `gpt-transcribe`** (Sejal, 2026-12-10). M40c built the same day (spec §9 M40).
+**Default chosen: `gpt-transcribe`** (Sejal, 2026-12-10). M40c built the same day; the app-path
+eval 12 of 12, as before; `docs/M40-live-checklist.md` written for her live pass (spec §9 M40).
 
 ### M40c — the change, against fakes (MockShell first, nothing in `/core` imports electron)
 - **Added after M40b's paid run:** `src/core/llm/usage.ts` reads a transcription's
