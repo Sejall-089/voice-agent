@@ -10124,6 +10124,13 @@ Post-v0:
         - M41e: the vocabulary prompt.
         - M41f: cloud dictation.
         - Then the eval, the mutation pass and the live checklist.
+      - **M41b step 1, the free `prompt` probe (2026-12-10):**
+        - `transcription.prompt` is accepted by `gpt-transcribe`, `gpt-live-transcribe` and the 4o
+          models;
+        - it is refused by `gpt-realtime-whisper` (`invalid_value`, param
+          `…transcription.prompt`).
+      - **The key-hold recon** (`scripts/key-hold-recon.cjs`, reads only) is written, and her run
+        is owed. The paid recon (streaming latency, and her voice set) is on her say.
   - [ ] **M42 — beta for other people** (takes M35's owed items):
     - onboarding;
     - a signed installer and auto-update;

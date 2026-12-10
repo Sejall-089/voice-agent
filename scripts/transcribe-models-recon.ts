@@ -19,14 +19,15 @@
 //
 //   npx vite-node scripts/transcribe-models-recon.ts --out <dir>               # DRY: prints the plan
 //   REAL_MODEL=1 npx vite-node scripts/transcribe-models-recon.ts --out <dir>  # free, sends no audio
+//   add --shapes prompt to probe only the M41b vocabulary-hint shape (no fixture written with it)
 //   add --save-fixtures to write the whole events to tests/fixtures/realtime/transcribe-shapes.json
 
 import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openRealtime } from "../src/main/realtime/RealtimeConnection.ts";
-import { REALTIME_SAMPLE_RATE, type RealtimeEvent, type RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
-import { readRealtimeModel } from "../src/core/llm/modelSettings.ts";
+import { REALTIME_SAMPLE_RATE, transcriptionSettings, type RealtimeEvent, type RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
+import { readRealtimeModel, TRANSCRIBE_MODELS } from "../src/core/llm/modelSettings.ts";
 import { asTheAppResolves, realModelGate } from "../tests/eval/realModel.ts";
 
 function arg(name: string): string | undefined {
@@ -49,11 +50,26 @@ const gate = realModelGate({
 // transcription id the key lists is probed too.
 const CANDIDATES = ["gpt-transcribe", "gpt-live-transcribe", "gpt-4o-mini-transcribe"];
 
-type Shape = "languages" | "language" | "both" | "neither";
-const SHAPES: Shape[] = ["languages", "language", "both", "neither"];
+// M41b (2026-12-10): `--shapes prompt` probes only the M41e question: does each model accept a
+// `prompt` (the vocabulary hint) beside its documented language field? The hint here is fixed
+// text with nothing personal in it. Without --shapes, the M40 shapes run as before.
+type Shape = "languages" | "language" | "both" | "neither" | "prompt";
+const ALL_SHAPES: Shape[] = ["languages", "language", "both", "neither"];
+const shapesArg = arg("shapes");
+const SHAPES: Shape[] = shapesArg === undefined ? ALL_SHAPES : (shapesArg.split(",") as Shape[]);
+for (const shape of SHAPES) {
+  if (![...ALL_SHAPES, "prompt"].includes(shape)) throw new Error(`unknown shape ${shape}`);
+}
+const PROMPT_HINT = "Slack, Linear, GitHub, Notion, Spotify, Notepad, #social, #bugs";
 
 function transcriptionOf(model: string, shape: Shape): Record<string, unknown> {
   switch (shape) {
+    case "prompt": {
+      // The app's own documented field for the model, as transcriptionSettings decides it; models
+      // the app does not list get `language`, as the older ones take.
+      const known = Object.hasOwn(TRANSCRIBE_MODELS, model) ? transcriptionSettings(model) : { model, language: "en" };
+      return { ...known, prompt: PROMPT_HINT };
+    }
     case "languages":
       return { model, languages: ["en"] };
     case "language":
@@ -194,7 +210,9 @@ async function main(): Promise<void> {
     `${JSON.stringify({ realtimeModel, listed, rows: rows.map(({ event: _event, ...row }) => row) }, null, 2)}\n`,
   );
   console.log(`\nwrote ${join(OUT!, "transcribe-models-recon.json")}`);
-  if (process.argv.includes("--save-fixtures")) {
+  if (process.argv.includes("--save-fixtures") && shapesArg !== undefined) {
+    console.log("--save-fixtures is ignored with --shapes: the fixture holds the full M40 shape set.");
+  } else if (process.argv.includes("--save-fixtures")) {
     // The fake server (tests/realtimeFake.ts) answers a session.update the way these did.
     const shapes: Record<string, unknown> = {};
     for (const row of rows) {

@@ -249,3 +249,29 @@ is sent when OpenAI Realtime hears you". It ships in the commit that makes it tr
 - **With Send while I speak off**, the recording goes only when you press Enter, as before.
 - **Dictation (Ctrl+M)** is sent the same way and tidied by the same model (fillers, punctuation),
   unless **Private dictation** is on, which keeps it on this computer.
+
+## Build notes
+
+### M41b step 1, the free `prompt` probe (2026-12-10)
+`REAL_MODEL=1 npx vite-node scripts/transcribe-models-recon.ts --out <dir> --shapes prompt`. One
+`session.update` per model, on the app's own socket. No audio was sent. The hint was fixed text
+with nothing personal in it.
+- **Accepted, echoed back unchanged beside the documented language field:** `gpt-transcribe`,
+  `gpt-live-transcribe`, `gpt-4o-mini-transcribe` (with both snapshots) and `gpt-4o-transcribe`.
+- **Refused:** `gpt-realtime-whisper`, with `invalid_value` on the param
+  `session.audio.input.transcription.prompt`. So M41e marks it in `TRANSCRIBE_MODELS` as taking no
+  prompt.
+- **Refused as a transcriber,** as in M40: `gpt-4o-transcribe-diarize`.
+
+### M41b step 2, the key-hold recon (written 2026-12-10; her run owed)
+`npx electron scripts/key-hold-recon.cjs --seconds 40 --out <file>`, with ELECTRON_RUN_AS_NODE
+cleared. It reads only and sends no keys.
+- **What it measures:**
+  - whether `GetAsyncKeyState` sees the keys held while `RegisterHotKey` owns the combination;
+  - how many hotkey callbacks one long hold fires (auto-repeat);
+  - how late a release is seen.
+- **The smoke run** (4 s, no keys pressed): the poller is ready 1.5 s after start, the same
+  warm-up as `WindowsPointerWatcher`. With Voice Agent running, the app's combinations are taken,
+  so the script falls back to Ctrl+Alt+F11 and says so.
+- **Her run is owed.** It is best done with Voice Agent closed, so the app's own combinations are
+  the ones measured.
