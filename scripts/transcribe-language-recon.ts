@@ -1,31 +1,38 @@
 // F7 (M38 live pass, Sejal 2026-12-07): DOES OPENAI REALTIME'S TRANSCRIPTION COME BACK IN ANOTHER
-// LANGUAGE, THOUGH THE APP ASKS FOR ENGLISH?
+// LANGUAGE, THOUGH THE APP ASKS FOR ENGLISH? And since M40b (Sejal, 2026-12-10: "Yes, run it"):
+// HOW DO THE REPLACEMENTS FOR gpt-4o-mini-transcribe COMPARE, IN THE APP'S OWN SESSION?
 //
 // Sejal's spoken "what is this?" became "これは何ですか?" in the thread and was answered in Japanese.
-// The app's session asks gpt-4o-mini-transcribe for `language: "en"` (protocol.ts); others report
-// the model ignoring that on short clips. This script measures it on this machine, through the
-// app's OWN code: its socket (openRealtime), its session.update (transcriptionSession), its audio
-// events (audioEvents) and its resampler (wavToRealtimePcm), one FRESH session per trial as the
-// app opens one per hotkey press. What is varied:
-//   - the condition: the app's session.update as it is (`app`), and the same with an English hint
-//     in the transcription prompt (`hint`), to learn whether a hint is worth adding;
+// This script measures it on this machine, through the app's OWN code: its socket (openRealtime),
+// its session.update (transcriptionSession, with only the transcription object swapped per model),
+// its audio events (audioEvents) and its resampler (wavToRealtimePcm), one FRESH session per trial
+// as the app opens one per hotkey press. What is varied:
+//   - the transcription model (`--transcribe`, repeatable; default: today's model only), each sent
+//     the language field it takes (M40b step 1: the new models `languages`, the older `language`);
+//   - the condition: the app's session.update as it is (`app`), and, with `--conditions app,hint`,
+//     the same with an English hint in the transcription prompt (F7 found it changed nothing);
 //   - the clip: as Piper speaks it (`plain`), with 1.5 s of silence either side (the app's
-//     recording runs from the press to Enter), and at a fifth of the volume (`quiet`).
-// Also recorded, once per condition: what `session.updated` says the transcription config is, so
-// we know whether the server kept `language: "en"` at all.
+//     recording runs from the press to Enter), at a fifth of the volume (`quiet`), and one long
+//     instruction (`long`, about 15-20 s, a real instruction's length).
+// Recorded per trial (M40b): the script of the words (F7's question), whether they match what was
+// said (word error rate after lower-casing and dropping punctuation), the time from the commit to
+// the first completed event, the time to open and set up the session, how many completed events
+// ONE commit produced (a grace wait after the first, since the app takes only the first), whether
+// `usage` came back and its fields, and the detected `languages` when the model returns them.
 //
 // The clips are spoken by local Piper, never anyone's real voice: a gap. Sejal's own voice and
 // microphone are what the live failure had, and no recording of it exists. Local whisper hears
 // every clip too (free), as the guard's fallback would.
 //
-// IT SENDS AUDIO TO OPENAI (paid; Sejal approved this run on 2026-12-07): transcription only, no
-// response is ever asked for, so the realtime model generates nothing. About 3 s of audio per
-// trial at gpt-4o-mini-transcribe's price; the estimate is printed before anything is sent.
-// Nothing creates, posts or sends anywhere else. The key comes from .env and is never printed.
+// IT SENDS AUDIO TO OPENAI (paid; Sejal approved F7's run on 2026-12-07 and M40b's on 2026-12-10):
+// transcription only, no response is ever asked for, so the realtime model generates nothing. The
+// estimate is printed before anything is sent and `--cap` stops it. Nothing creates, posts or
+// sends anywhere else. The key comes from .env and is never printed.
 //
 //   npx vite-node scripts/transcribe-language-recon.ts --out <dir>               # DRY: clips and whisper only
 //   REAL_MODEL=1 npx vite-node scripts/transcribe-language-recon.ts --out <dir>  # paid
 //   options: --trials N (default 5)  --cap 0.10 (USD, hard stop on the estimate)
+//            --transcribe <model> (repeatable)  --conditions app[,hint]  --no-long
 //
 // Sending goes through the repo's real-model gate (tests/eval/realModel.ts): no REAL_MODEL=1, no
 // audio leaves. The transcriptions are not LLMClient calls, so the gate counts 0 of them, and this
@@ -47,9 +54,17 @@ function arg(name: string): string | undefined {
   const at = process.argv.indexOf(`--${name}`);
   return at === -1 ? undefined : process.argv[at + 1];
 }
+function args(name: string): string[] {
+  const out: string[] = [];
+  process.argv.forEach((value, i) => {
+    if (value === `--${name}` && process.argv[i + 1] !== undefined) out.push(process.argv[i + 1]!);
+  });
+  return out;
+}
 const OUT = arg("out");
 const TRIALS = Number(arg("trials") ?? "5");
 const CAP_USD = Number(arg("cap") ?? "0.10");
+const LONG = !process.argv.includes("--no-long");
 if (OUT === undefined) throw new Error("--out <dir> is required");
 
 const env = asTheAppResolves(process.env as Record<string, string | undefined>);
@@ -63,14 +78,32 @@ const gate = realModelGate({
 const DRY = !gate.real;
 
 const PHRASES = ["what is this?", "what's this?", "where is the volume?", "what time is it?", "point at the clock", "summarize this"];
+const LONG_PHRASE =
+  "Summarize the email from Priya about the quarterly budget review, then post the three main points " +
+  "to the social channel in Slack, and remind me tomorrow at nine to follow up with the finance team " +
+  "about the travel costs and the new laptop order.";
 const HINT = "The speaker is speaking English. Transcribe in English only, exactly as said.";
-// gpt-4o-mini-transcribe, per minute of audio (OpenAI's price list, 2026): an estimate only.
-const USD_PER_MINUTE = 0.003;
 
-type Variant = "plain" | "padded" | "quiet";
-const VARIANTS: Variant[] = ["plain", "padded", "quiet"];
+// Per model: the language field it takes (M40b step 1, transcribe-models-recon.ts) and its price
+// per minute of audio (OpenAI's model pages, read 2026-12-10). gpt-4o-mini-transcribe is priced
+// per token; 0.003 a minute is F7's estimate. An estimate only.
+const MODELS: Record<string, { field: "languages" | "language"; usdPerMinute: number }> = {
+  "gpt-transcribe": { field: "languages", usdPerMinute: 0.0045 },
+  "gpt-live-transcribe": { field: "languages", usdPerMinute: 0.017 },
+  "gpt-realtime-whisper": { field: "language", usdPerMinute: 0.017 },
+  "gpt-4o-mini-transcribe": { field: "language", usdPerMinute: 0.003 },
+};
+const TRANSCRIBERS = args("transcribe").length > 0 ? args("transcribe") : ["gpt-4o-mini-transcribe"];
+for (const m of TRANSCRIBERS) if (!(m in MODELS)) throw new Error(`--transcribe ${m}: not one of ${Object.keys(MODELS).join(", ")}`);
+
+type Variant = "plain" | "padded" | "quiet" | "long";
+const SHORT_VARIANTS: Variant[] = ["plain", "padded", "quiet"];
 type Condition = "app" | "hint";
-const CONDITIONS: Condition[] = ["app", "hint"];
+const CONDITIONS = (arg("conditions") ?? "app").split(",") as Condition[];
+for (const c of CONDITIONS) if (c !== "app" && c !== "hint") throw new Error(`--conditions: ${c} is not app or hint`);
+
+// How long after the first completed event to keep counting more for the same commit.
+const GRACE_MS = 1_500;
 
 // --- clips -------------------------------------------------------------------------------------
 
@@ -99,7 +132,7 @@ function wavOf(rate: number, samples: Int16Array): Uint8Array {
 
 function variantOf(wav: Uint8Array, variant: Variant): Uint8Array {
   const { rate, samples } = readPcm16Wav(wav);
-  if (variant === "plain") return wav;
+  if (variant === "plain" || variant === "long") return wav;
   if (variant === "quiet") return wavOf(rate, samples.map((s) => Math.round(s / 5)));
   const pad = Math.round(rate * 1.5);
   const out = new Int16Array(samples.length + pad * 2);
@@ -107,50 +140,129 @@ function variantOf(wav: Uint8Array, variant: Variant): Uint8Array {
   return wavOf(rate, out);
 }
 
-// --- one fresh session per trial, as the app opens one per press --------------------------------
+// --- matching ----------------------------------------------------------------------------------
 
-function waitFor(transport: RealtimeTransport, match: (e: RealtimeEvent) => boolean, ms: number): Promise<RealtimeEvent> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("timeout")), ms);
-    transport.onEvent((event) => {
-      if (event.type === "error") {
-        clearTimeout(timer);
-        const code = (event["error"] as { code?: unknown } | undefined)?.code;
-        reject(new Error(`error event (${typeof code === "string" ? code : "no code"})`));
-      } else if (match(event)) {
-        clearTimeout(timer);
-        resolve(event);
-      }
-    });
-  });
+const words = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[^\p{L}\p{N}' ]+/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+
+// Word error rate: word-level edit distance over the length of what was said.
+function wer(said: string, heard: string): number {
+  const a = words(said);
+  const b = words(heard);
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return a.length === 0 ? 0 : d[a.length]![b.length]! / a.length;
 }
 
-function sessionUpdate(model: string, condition: Condition): Record<string, unknown> {
-  const update = transcriptionSession(model);
-  if (condition === "app") return update;
+// --- one fresh session per trial, as the app opens one per press --------------------------------
+
+const SAFE = /^[A-Za-z0-9_.\-[\]]{1,120}$/;
+const safe = (value: unknown): string | null => (typeof value === "string" && SAFE.test(value) ? value : null);
+
+function sessionUpdate(realtimeModel: string, transcribeModel: string, condition: Condition): Record<string, unknown> {
+  const update = transcriptionSession(realtimeModel);
   const session = update["session"] as { audio: { input: { transcription: Record<string, unknown> } } };
-  session.audio.input.transcription["prompt"] = HINT;
+  const transcription: Record<string, unknown> = { model: transcribeModel };
+  if (MODELS[transcribeModel]!.field === "languages") transcription["languages"] = ["en"];
+  else transcription["language"] = "en";
+  if (condition === "hint") transcription["prompt"] = HINT;
+  session.audio.input.transcription = transcription;
   return update;
 }
 
-async function trial(model: string, apiKey: string, condition: Condition, pcm: Int16Array) {
-  const transport = await openRealtime(model, apiKey);
+interface TrialResult {
+  echo: unknown;
+  connectMs: number;
+  failed: boolean;
+  failCode: string | null;
+  transcript: string | null;
+  firstDeltaMs: number | null;
+  completedMs: number | null;
+  completedCount: number;
+  extraTranscripts: string[];
+  usage: unknown;
+  languages: unknown;
+}
+
+async function trial(realtimeModel: string, transcribeModel: string, apiKey: string, condition: Condition, pcm: Int16Array): Promise<TrialResult> {
+  const opened = Date.now();
+  const transport: RealtimeTransport = await openRealtime(realtimeModel, apiKey);
+  const events: { at: number; event: RealtimeEvent }[] = [];
+  let wake: (() => void) | null = null;
+  let closed = false;
+  transport.onEvent((event) => {
+    events.push({ at: Date.now(), event });
+    wake?.();
+  });
+  transport.onClose(() => {
+    closed = true;
+    wake?.();
+  });
+  const until = async (match: (e: RealtimeEvent) => boolean, ms: number): Promise<RealtimeEvent> => {
+    const deadline = Date.now() + ms;
+    for (;;) {
+      const err = events.find((e) => e.event.type === "error");
+      if (err) {
+        const code = (err.event["error"] as { code?: unknown } | undefined)?.code;
+        throw new Error(`error event (${safe(code) ?? "no code"})`);
+      }
+      const hit = events.find((e) => match(e.event));
+      if (hit) return hit.event;
+      if (closed) throw new Error("closed");
+      const left = deadline - Date.now();
+      if (left <= 0) throw new Error("timeout");
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, left);
+        wake = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      wake = null;
+    }
+  };
   try {
-    const updated = waitFor(transport, (e) => e.type === "session.updated", 10_000);
-    transport.send(sessionUpdate(model, condition));
-    const echo = await updated;
-    const done = waitFor(
-      transport,
-      (e) =>
-        e.type === "conversation.item.input_audio_transcription.completed" ||
-        e.type === "conversation.item.input_audio_transcription.failed",
-      20_000,
-    );
-    for (const event of audioEvents(pcm)) transport.send(event);
-    const result = await done;
-    const transcript = typeof result["transcript"] === "string" ? result["transcript"] : null;
+    transport.send(sessionUpdate(realtimeModel, transcribeModel, condition));
+    const echo = await until((e) => e.type === "session.updated", 10_000);
+    const connectMs = Date.now() - opened;
+    const sent = events.length;
+    const audio = audioEvents(pcm);
+    for (const event of audio) transport.send(event);
+    const committed = Date.now();
+    const isDone = (e: RealtimeEvent): boolean =>
+      e.type === "conversation.item.input_audio_transcription.completed" || e.type === "conversation.item.input_audio_transcription.failed";
+    const first = await until(isDone, 30_000);
+    await new Promise((resolve) => setTimeout(resolve, GRACE_MS));
+    const after = events.slice(sent);
+    const done = after.filter((e) => isDone(e.event));
+    const firstDone = done[0]!;
+    const delta = after.find((e) => e.event.type === "conversation.item.input_audio_transcription.delta");
+    const failed = first.type.endsWith("failed");
+    const failCode = failed ? safe((first["error"] as { code?: unknown } | undefined)?.code) : null;
+    const transcript = typeof first["transcript"] === "string" ? first["transcript"] : null;
     const session = echo["session"] as { audio?: { input?: { transcription?: unknown } } } | undefined;
-    return { echo: session?.audio?.input?.transcription ?? null, failed: result.type.endsWith("failed"), transcript };
+    return {
+      echo: session?.audio?.input?.transcription ?? null,
+      connectMs,
+      failed,
+      failCode,
+      transcript,
+      firstDeltaMs: delta ? delta.at - committed : null,
+      completedMs: firstDone.at - committed,
+      completedCount: done.length,
+      extraTranscripts: done.slice(1).map((e) => (typeof e.event["transcript"] === "string" ? e.event["transcript"] : "")),
+      usage: first["usage"] ?? null,
+      languages: first["languages"] ?? null,
+    };
   } finally {
     transport.close();
   }
@@ -159,6 +271,12 @@ async function trial(model: string, apiKey: string, condition: Condition, pcm: I
 // --- main ----------------------------------------------------------------------------------------
 
 let voice: PiperSynthesizer | null = null;
+
+const median = (xs: number[]): number | null => {
+  if (xs.length === 0) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)]!;
+};
 
 async function main(): Promise<void> {
   mkdirSync(OUT!, { recursive: true });
@@ -182,17 +300,26 @@ async function main(): Promise<void> {
   const clips: { phrase: string; variant: Variant; wav: Uint8Array; seconds: number }[] = [];
   for (const phrase of PHRASES) {
     const spoken = await speaker.synthesize(phrase);
-    for (const variant of VARIANTS) {
+    for (const variant of SHORT_VARIANTS) {
       const wav = variantOf(spoken, variant);
       const { rate, samples } = readPcm16Wav(wav);
       clips.push({ phrase, variant, wav, seconds: samples.length / rate });
     }
   }
-  const audioSeconds = clips.reduce((sum, c) => sum + c.seconds, 0) * TRIALS * CONDITIONS.length;
-  console.log(`${clips.length} clips; ${TRIALS} trials x ${CONDITIONS.length} conditions = ${clips.length * TRIALS * CONDITIONS.length} transcriptions`);
-  const estimate = (audioSeconds / 60) * USD_PER_MINUTE;
+  if (LONG) {
+    const wav = await speaker.synthesize(LONG_PHRASE);
+    const { rate, samples } = readPcm16Wav(wav);
+    clips.push({ phrase: LONG_PHRASE, variant: "long", wav, seconds: samples.length / rate });
+    console.log(`long clip: ${(samples.length / rate).toFixed(1)} s`);
+  }
+  const perPass = clips.reduce((sum, c) => sum + c.seconds, 0) * TRIALS * CONDITIONS.length;
+  const estimate = TRANSCRIBERS.reduce((sum, m) => sum + (perPass / 60) * MODELS[m]!.usdPerMinute, 0);
+  console.log(
+    `${clips.length} clips; ${TRIALS} trials x ${CONDITIONS.length} condition(s) x ${TRANSCRIBERS.length} model(s) = ` +
+      `${clips.length * TRIALS * CONDITIONS.length * TRANSCRIBERS.length} transcriptions`,
+  );
   console.log(gate.line);
-  console.log(`audio to send: ${audioSeconds.toFixed(0)} s, estimated $${estimate.toFixed(3)} (cap $${CAP_USD.toFixed(2)})`);
+  console.log(`audio to send: ${((perPass * TRANSCRIBERS.length) / 60).toFixed(1)} min, estimated $${estimate.toFixed(3)} (cap $${CAP_USD.toFixed(2)})`);
   if (!DRY && estimate > CAP_USD) throw new Error("the estimate is over --cap; nothing was sent. Lower --trials or raise --cap.");
 
   const whisperHeard: Record<string, string> = {};
@@ -219,37 +346,71 @@ async function main(): Promise<void> {
 
   const rows: Record<string, unknown>[] = [];
   const echoes: Record<string, unknown> = {};
-  const tally = new Map<string, { latin: number; other: number; none: number; failed: number; error: number }>();
-  for (const condition of CONDITIONS) {
-    for (const c of clips) {
-      const pcm = wavToRealtimePcm(c.wav);
-      for (let t = 0; t < TRIALS; t += 1) {
-        const key = `${condition} | ${c.variant}`;
-        const counts = tally.get(key) ?? { latin: 0, other: 0, none: 0, failed: 0, error: 0 };
-        tally.set(key, counts);
-        try {
-          const r = await trial(model, apiKey, condition, pcm);
-          if (!(condition in echoes)) {
-            echoes[condition] = r.echo;
-            console.log(`session.updated transcription config (${condition}): ${JSON.stringify(r.echo)}`);
+  interface Tally {
+    latin: number;
+    other: number;
+    none: number;
+    failed: number;
+    error: number;
+    exact: number;
+    wer: number[];
+    completedMs: number[];
+    connectMs: number[];
+    multi: number;
+    usage: number;
+  }
+  const tally = new Map<string, Tally>();
+  for (const transcribeModel of TRANSCRIBERS) {
+    for (const condition of CONDITIONS) {
+      for (const c of clips) {
+        const pcm = wavToRealtimePcm(c.wav);
+        for (let t = 0; t < TRIALS; t += 1) {
+          const key = `${transcribeModel} | ${condition} | ${c.variant}`;
+          const n = tally.get(key) ?? { latin: 0, other: 0, none: 0, failed: 0, error: 0, exact: 0, wer: [], completedMs: [], connectMs: [], multi: 0, usage: 0 };
+          tally.set(key, n);
+          try {
+            const r = await trial(model, transcribeModel, apiKey, condition, pcm);
+            const echoKey = `${transcribeModel} | ${condition}`;
+            if (!(echoKey in echoes)) {
+              echoes[echoKey] = r.echo;
+              console.log(`session.updated transcription config (${echoKey}): ${JSON.stringify(r.echo)}`);
+              console.log(`  first usage seen: ${JSON.stringify(r.usage)}; languages: ${JSON.stringify(r.languages)}`);
+            }
+            n.connectMs.push(r.connectMs);
+            if (r.completedMs !== null) n.completedMs.push(r.completedMs);
+            if (r.completedCount > 1) n.multi += 1;
+            if (r.usage !== null) n.usage += 1;
+            if (r.failed || r.transcript === null) n.failed += 1;
+            else {
+              n[heardScript(r.transcript)] += 1;
+              const w = wer(c.phrase, r.transcript);
+              n.wer.push(w);
+              if (w === 0) n.exact += 1;
+            }
+            const script = r.transcript === null ? null : heardScript(r.transcript);
+            rows.push({ transcribeModel, condition, phrase: c.phrase, variant: c.variant, trial: t, ...r, script, wer: r.transcript === null ? null : wer(c.phrase, r.transcript) });
+            if (script === "other") console.log(`  NOT ENGLISH: ${key} | "${c.phrase}" -> ${JSON.stringify(r.transcript)}`);
+            if (r.failed) console.log(`  failed: ${key} | "${c.phrase}" (${r.failCode ?? "no code"})`);
+            if (r.completedCount > 1) console.log(`  ${r.completedCount} completed events for one commit: ${key}`);
+          } catch (error) {
+            n.error += 1;
+            rows.push({ transcribeModel, condition, phrase: c.phrase, variant: c.variant, trial: t, error: error instanceof Error ? error.message : "error" });
+            console.log(`  error: ${key} | "${c.phrase.slice(0, 30)}": ${error instanceof Error ? error.message : "error"}`);
           }
-          if (r.failed || r.transcript === null) counts.failed += 1;
-          else counts[heardScript(r.transcript)] += 1;
-          const script = r.transcript === null ? null : heardScript(r.transcript);
-          rows.push({ condition, phrase: c.phrase, variant: c.variant, trial: t, failed: r.failed, transcript: r.transcript, script });
-          if (script === "other") console.log(`  NOT ENGLISH: ${condition} | ${c.variant} | "${c.phrase}" -> ${JSON.stringify(r.transcript)}`);
-        } catch (error) {
-          counts.error += 1;
-          rows.push({ condition, phrase: c.phrase, variant: c.variant, trial: t, error: error instanceof Error ? error.message : "error" });
-          console.log(`  error: ${condition} | ${c.variant} | "${c.phrase}": ${error instanceof Error ? error.message : "error"}`);
         }
       }
     }
   }
 
-  console.log("\ncondition | variant: latin / other / none / failed / error");
-  for (const [key, n] of tally) console.log(`  ${key}: ${n.latin} / ${n.other} / ${n.none} / ${n.failed} / ${n.error}`);
-  writeFileSync(join(OUT!, "transcribe-language-recon.json"), `${JSON.stringify({ model, echoes, whisperHeard, rows }, null, 2)}\n`);
+  console.log("\nmodel | condition | variant: latin/other/none/failed/error | exact | mean WER | median ms to words | median ms to set up | >1 completed | usage");
+  for (const [key, n] of tally) {
+    const meanWer = n.wer.length === 0 ? "-" : (n.wer.reduce((a, b) => a + b, 0) / n.wer.length).toFixed(3);
+    console.log(
+      `  ${key}: ${n.latin}/${n.other}/${n.none}/${n.failed}/${n.error} | ${n.exact} | ${meanWer} | ${median(n.completedMs) ?? "-"} | ` +
+        `${median(n.connectMs) ?? "-"} | ${n.multi} | ${n.usage}`,
+    );
+  }
+  writeFileSync(join(OUT!, "transcribe-language-recon.json"), `${JSON.stringify({ model, transcribers: TRANSCRIBERS, echoes, whisperHeard, rows }, null, 2)}\n`);
   console.log(`\nwrote ${join(OUT!, "transcribe-language-recon.json")}`);
 }
 

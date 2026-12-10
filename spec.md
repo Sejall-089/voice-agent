@@ -9996,6 +9996,28 @@ Post-v0:
         Realtime endpoint as "not supported" (transcription sessions only), though its config was
         accepted in the app's `realtime` session: whether it then TRANSCRIBES there is for the paid
         run to show.
+    - **M40b step 2, paid recon (2026-12-10, on Sejal's "Yes, run it";
+      `scripts/transcribe-language-recon.ts --transcribe …`, about $0.19 of audio):** the app's
+      socket and session, `gpt-realtime-2.1-mini` as the session model, a fresh session per trial;
+      F7's six phrases (plain, padded, quiet) and one 14.3 s instruction, Piper's voice, 5 trials
+      each, 95 transcriptions per model, 380 in all.
+      - **Every one of the 380 came back in English, 0 failed, 0 errors, exactly one completed
+        event per commit, and `usage` every time.** `gpt-transcribe` does transcribe inside the
+        app's `realtime` session, whatever its model page says.
+      - Word for word: 95 of 95 for `gpt-transcribe`, `gpt-live-transcribe` and
+        `gpt-realtime-whisper`; 90 of 95 for `gpt-4o-mini-transcribe`, whose only difference was
+        "at 9" for "at nine" in the long clip.
+      - **Median time from the commit to the words:** short clips `gpt-transcribe` 764-800 ms,
+        `gpt-4o-mini-transcribe` 730-747, `gpt-realtime-whisper` 1203-1596, `gpt-live-transcribe`
+        1236-1859; the long clip 1945, 1865, 4389 and 5665 ms. The streaming models are slower
+        here because the whole recording arrives at once, at Enter. Setting up a session: about
+        1.1-1.2 s for all.
+      - **`usage` changed shape:** the new models report `{"type":"duration","seconds":N}` (whole
+        seconds, 2 to 15 here), not tokens. Today's `usageFromRealtime` returns null on it, so the
+        transcription's cost would silently drop out of the `[llm]` log: folded into M40c.
+      - `gpt-transcribe` also returns the language it detected: `[{"code":"en"}]` on all 95.
+      - Whisper heard all 19 clips in Latin script. As in F7, Piper's voice is not hers: her own
+        voice is the live checklist's.
   - [ ] **M41 — web search** (OpenAI's `web_search`, a `safe` tool; sources as links), with P12.
   - [ ] **M42 — reading files, PDFs and web pages** (`readFile`, `readPage`).
   - [ ] **M43 — walkthroughs**, up to 15 pointed steps, each grounded when its turn comes.

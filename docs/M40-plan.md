@@ -60,7 +60,19 @@ $0.0045 a minute, the two streaming models $0.017.
    length) to the six short phrases. Same gate (`REAL_MODEL=1`), same `--cap`.
 3. Report the table; she picks the default. Recon output and dates go in spec §9 M40.
 
+**What M40b step 2 changed (paid recon, 2026-12-10; spec §9 M40):** all four models heard all 95
+clips in English, one completed event per commit, so the session's "join by `item_id`" branch
+is not needed. `gpt-transcribe` was the fastest replacement (about 0.8 s to the words on a short
+clip, 1.9 s on a 14 s one, against 1.2-1.9 s and 4.4-5.7 s for the streaming models) and the
+cheapest. One new item, folded into M40c below: the new models report usage as
+`{"type":"duration","seconds":N}`, which `usageFromRealtime` drops today.
+
 ### M40c — the change, against fakes (MockShell first, nothing in `/core` imports electron)
+- **Added after M40b's paid run:** `src/core/llm/usage.ts` reads a transcription's
+  `{"type":"duration","seconds":N}` usage (the new models) as well as the token form (the old),
+  and `llm-prices.json` gains a per-minute price for the duration-priced models, so the `[llm]`
+  line still shows the transcription's seconds and cost. Tested with both shapes as recon
+  recorded them, and a mutation dropping the duration form.
 - `src/core/llm/modelSettings.ts`: `TRANSCRIBE_MODELS` (closed table, only models measured in
   M40b) and `readTranscribeModel(env)` reading **`LLM_TRANSCRIBE_MODEL`**, copying
   `readRealtimeModel`: blank means the default, an unknown value throws at startup with the list.
