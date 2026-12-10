@@ -50,6 +50,10 @@
 > **10.7 (Sejal, 2026-12-10): 40 of 95.** Worked. P7 is closed, its gap included. Section 10 is
 > complete. Next: 1.14 when she is ready, and on from section 3.
 >
+> **1.14, 3.1–3.6 (Sejal, 2026-12-10): 46 of 95.** 1.14 and 3.1–3.5 worked. 3.6 found P9: over an
+> elevated Notepad, Enter did not finish dictation, which ran on to the 90 s cap. The cause is
+> being narrowed down: her run of `scripts/hotkey-mechanism-recon.cjs --listen 20` is next.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -150,7 +154,7 @@ if the screen looked right (CLAUDE.md, R.3).
 - [x] **1.13** Switch Windows to dark mode, then light, and repeat 1.5. **Expect:** the notch stays
       black both times. *Since M39i there is no light sheet (F7): a long answer rolls inside the
       notch (9.9).* **Watched 2026-12-10:** worked.
-- [ ] **1.14** Restart with no OpenAI key (rename it in `.env` for one run, then put it back).
+- [x] **1.14** Restart with no OpenAI key (rename it in `.env` for one run, then put it back).
       **Expect:** the notch says "Add your OpenAI key to start" with an "Open settings" button,
       which opens the Voice Agent window on Accounts with the OpenAI card open and lit.
 - [x] **1.15** Turn Windows animations **off** and press the hotkey, then ask something. **Expect:**
@@ -186,16 +190,16 @@ if the screen looked right (CLAUDE.md, R.3).
 
 ## 3. Dictation (M39c)
 
-- [ ] **3.1** In Notepad press **Ctrl+M**. **Expect:** a slim notch with a **green** keyboard icon,
+- [x] **3.1** In Notepad press **Ctrl+M**. **Expect:** a slim notch with a **green** keyboard icon,
       "Dictating into Notepad", the bars moving with your voice, and an "Enter" hint. Console:
       `[dictate] hotkey accepted`.
-- [ ] **3.2** Keep talking to 80 seconds. **Expect:** amber "10 seconds left".
-- [ ] **3.3** Press Enter. **Expect:** "Writing down what you said…", then "Typing into Notepad…",
+- [x] **3.2** Keep talking to 80 seconds. **Expect:** amber "10 seconds left".
+- [x] **3.3** Press Enter. **Expect:** "Writing down what you said…", then "Typing into Notepad…",
       then "Typed N words into Notepad" (the words NOT repeated in the notch), folding away after
       about 4 s. Console: `[dictate] typed N words`, and never the words themselves.
-- [ ] **3.4** Ctrl+M, say nothing, Enter. **Expect:** grey "Didn't catch that. Nothing was typed."
+- [x] **3.4** Ctrl+M, say nothing, Enter. **Expect:** grey "Didn't catch that. Nothing was typed."
       Console: `[dictate] nothing heard`.
-- [ ] **3.5** Ctrl+M in Notepad, speak, then click into another window before pressing Enter.
+- [x] **3.5** Ctrl+M in Notepad, speak, then click into another window before pressing Enter.
       **Expect:** red "Focus moved to another window, so nothing was typed." and a **Copy what you
       said** chip; it stays about 12 s. Press the chip: it reads "Copied", and pasting gives your
       words. Console: `[dictate] refused, focus moved before typing`, then `[dictate] copied what
@@ -203,6 +207,8 @@ if the screen looked right (CLAUDE.md, R.3).
 - [ ] **3.6** Ctrl+M into an app running **as administrator** (an elevated Notepad). **Expect:** red
       "Couldn't type into that window." with the host's sentence, and the chip. Console: `[dictate]
       refused, typing failed`.
+      *Pass 2 (2026-12-10): not as expected (P9). Enter did not finish the dictation; it recorded
+      on to the 90 s cap.*
 
 ## 4. Background jobs in the compact notch (M39d)
 
@@ -690,4 +696,22 @@ wraps.
   - Done 2026-12-10: the probe log line now names the window's class, never its title. Watch 10.6.
   - 10.6 (2026-12-10): after a restart, it pointed at Claude's microphone each time. Not reproduced;
     left open as a note, not a box.
+
+**1.14 and section 3 (2026-12-10).** 1.14 and 3.1–3.5 worked.
+
+- **P9 (3.6). Over an elevated Notepad, Enter did not finish dictation.**
+  - What happened: Ctrl+M in a Notepad run as administrator started dictation. Enter did nothing,
+    and it recorded on to the 90 s cap.
+  - The log: `[dictate] hotkey accepted`, then her further Ctrl+M presses (each accepted, each a
+    no-op mid-recording). Then, later, `refused, focus moved before typing`: Enter finished it
+    once another window was in front.
+  - Measured: Electron 33 registers Enter and a Ctrl combination the same way, with
+    RegisterHotKey (`scripts/hotkey-mechanism-recon.cjs`: a second claim on either is refused
+    with error 1409). So the way the keys are registered does not explain Ctrl+M arriving and
+    Enter not.
+  - Next: her run of the script's listen mode over an elevated Notepad, which shows which keys
+    reach a non-elevated app while an elevated window is in front.
+  - Whatever that shows, the app cannot type into an elevated window: Windows blocks that from a
+    non-elevated one. So the likely fix is to refuse at Ctrl+M, before recording, with a sentence
+    saying the window runs as administrator.
 

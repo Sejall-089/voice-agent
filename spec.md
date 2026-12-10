@@ -9874,6 +9874,15 @@ Post-v0:
         - The probe log line now names the window's class (never its title), so the next one names
           itself. 10.6 (2026-12-10): it pointed at Claude each time; not reproduced, kept as a note.
         - Tests: 5114 passed, 143 skipped, 214 files run (+1 skipped). 40 of 95 ticked.
+      - 1.14 and 3.1–3.5 then worked: 46 of 95.
+      - **P9, open (3.6): over an elevated Notepad, Enter did not finish dictation.** It recorded on
+        to the 90 s cap.
+        - Electron 33 registers Enter and Ctrl+M the same way, with RegisterHotKey
+          (`scripts/hotkey-mechanism-recon.cjs`, error 1409 on a second claim). So that does not
+          explain why one arrived and the other did not.
+        - Her run of its listen mode over an elevated window is next.
+        - Likely fix: refuse at Ctrl+M when the window runs as administrator, since Windows blocks
+          typing into it from this app anyway.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
