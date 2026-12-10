@@ -100,8 +100,14 @@ const TOOLS = toToolSchemas(buildRegistry({ gmail: true, notion: true, calendar:
 // ($10/M), a planning call's all at the image rate ($0.8/M, above text's $0.6), output at the
 // dearer of its rates. The first version priced the planning prompt's ~7k text tokens as audio
 // and stopped the run at two trials on a figure ten times the bill.
+// M40: the new transcription models report seconds, not tokens; priced at the dearest
+// per-minute rate on her key ($0.017, the streaming models).
 let spentUsd = 0;
 const meter = (usage: LLMUsage): void => {
+  if (usage.audioSeconds !== undefined) {
+    spentUsd += (usage.audioSeconds / 60) * 0.017;
+    return;
+  }
   const [input, output] = usage.purpose === "transcribe" ? [10, 20] : [0.8, 2.4];
   spentUsd += (usage.promptTokens * input + usage.outputTokens * output) / 1_000_000;
 };
