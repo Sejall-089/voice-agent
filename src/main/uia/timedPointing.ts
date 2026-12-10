@@ -30,7 +30,7 @@ type Log = (line: string) => void;
 
 export function timedElements(inner: ElementSurface, now: Clock, log: Log): ElementSurface {
   return {
-    probe: () => timed(now, log, "probe", () => inner.probe(), (p) => `${p.count} elements`),
+    probe: () => timed(now, log, "probe", () => inner.probe(), (p) => `${p.count} elements, ${p.windowClass || "no class"}`),
     enumerate: () => timed(now, log, "enumerate", () => inner.enumerate(), (w) => `${w.elements.length} elements`),
     readTaskbar: () =>
       timed(now, log, "taskbar read", () => inner.readTaskbar(), (w) => (w === null ? "none" : `${w.elements.length} elements`)),

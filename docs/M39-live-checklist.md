@@ -36,6 +36,12 @@
 > closed. Section 2 has only 2.4 left (installed build). Next: 1.14 when she is ready, and on from
 > section 3.
 >
+> **P7 AND P8 (Sejal, 2026-12-10): 37 of 94.** Her pointing photos were two findings. P7: the
+> marker was drawn over the Voice Agent window, which she had opened while it thought. That is
+> fixed, re-watch 10.5. P8: the same question in front of Claude was answered once from the
+> taskbar. That read a near-empty window instead of Claude's. The cause is not yet pinned down,
+> and the log now names the window's class: watch 10.6.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -422,6 +428,14 @@ ROLL each failed on the broken build.*
       the Pointing switch is on and **greyed out**, it cannot be flipped, and under it: "Set by
       POINTING_ENABLED in .env, which overrides this. Remove that line from .env and restart to use
       this." Then blank the line, restart, and run 2.3.
+- [ ] **10.5** (P7) With Claude in front, ask "point me to the microphone button", and while it is
+      thinking, open the Voice Agent window. **Expect:** no marker is drawn over the Voice Agent
+      window. The notch says "You've switched away from Claude — ask me again and I'll look at
+      whatever's in front now." Open it within the first few seconds; see the gap under P7.
+- [ ] **10.6** (P8) Restart the app, click on Claude, then ask "point me to the microphone button"
+      three times. **Expect:** each answer points at Claude's "Press and hold to record". If one
+      points at the taskbar instead, copy the `[pointing] probe` lines above it from the terminal:
+      they now name the window's class, which says what was read.
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
@@ -631,3 +645,30 @@ wraps.
     which line holds it and how to free it (`Field.tsx`).
   - Re-watched 2026-12-10: 10.4 and 2.3 both worked.
 - **2.4** needs the installed build; the box now says how. It can wait for the release pass.
+
+**Her pointing photos (2026-12-10), two findings.**
+
+- **P7. The marker was drawn over the Voice Agent window** (photo 1).
+  - What happened: she asked to be pointed at Claude's microphone and opened the Voice Agent window
+    while it thought. The marker and its "Press and hold to record" tag were drawn on top of the
+    Voice Agent window, where Claude's button had been before the window covered it.
+  - Cause: just before drawing, the app checks the window it read is still in front (M16.9). Focus on
+    any of the app's own windows passed that check, because the bar holds focus during a call. The
+    Voice Agent window is the app's own too. The log showed the check passing (`check 73 ms`).
+  - Fixed 2026-12-10: focus on the Voice Agent window now counts as moving away, as an alt-tab does
+    (`uia/stillCurrent.ts`). Re-watch 10.5.
+  - Gap: the check runs when the answer is chosen, and the marker appears when the voice reaches the
+    sentence naming it, about 2–3 s later. Opening the window inside those seconds still shows the
+    marker over it.
+- **P8. The same question, answered from the taskbar once** (photos 2 and 3).
+  - What happened: "point me to the microphone button", Claude in front both times. One answer
+    pointed at Claude's "Press and hold to record". The other, the first question after a restart,
+    pointed at the taskbar's volume icon.
+  - What the log shows: the taskbar answer read a window of **2 elements** (`probe 30 ms (2
+    elements)`), not Claude's ~240, so the chooser had only the taskbar to pick from. The model was
+    not the cause.
+  - Not yet known: which window that was. A read-only recon (`scripts/cold-tree-recon.ts`) ruled out
+    two guesses: Claude's tree going cold (it read 217 after 39 minutes idle), and the hidden
+    "Windows Input Experience" and Settings windows (0 elements each, which would be refused).
+  - Done 2026-12-10: the probe log line now names the window's class, never its title. Watch 10.6.
+

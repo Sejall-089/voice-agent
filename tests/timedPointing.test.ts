@@ -75,7 +75,8 @@ describe("timing the window reader (finding 1.2)", () => {
     expect((await timed.verifyTarget()).stillCurrent).toBe(true);
 
     expect(lines).toEqual([
-      "[pointing] probe 95 ms (412 elements)",
+      // M39 live pass 2: the class too (never the title), so a read of the wrong window shows.
+      "[pointing] probe 95 ms (412 elements, Chrome_WidgetWin_1)",
       "[pointing] enumerate 18400 ms (2 elements)",
       "[pointing] taskbar read 120 ms (none)",
       "[pointing] check 40 ms",

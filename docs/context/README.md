@@ -9,7 +9,7 @@ for *status*, not for reasoning or philosophy.
 notch) is built (M39a to M39g) and in its close-out: live pass 1 on 2026-12-08 ticked 13 of 74 and
 found F1–F11; M39i, the fixes, is built (2026-12-09); live pass 2 on 2026-12-10 ticked 25 of 91 and
 found P1–P5; three were built and re-watched the same day, working (`docs/M39-live-checklist.md`,
-37 of 92 ticked, with P6, a setting held by `.env` drawn disabled, fixed and re-watched; spec.md §9 M39i). M35, the public beta release, is
+37 of 94 ticked, with P6, a setting held by `.env` drawn disabled, fixed and re-watched; P7 fixed, re-watch owed; P8 open; spec.md §9 M39i). M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
@@ -346,8 +346,8 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   F10 was settled by rewriting 1.8. Live pass 2 (2026-12-10) ticked 25 of 91: P1 (a long answer
   not rolling: its words were not found) and P5 (the gear partly clickable under the faded bars)
   are fixed, and P2 (a send's result as a status line over the quoted text) is built on her call,
-  all three re-watched and working, and 1.13 and 1.15 then worked, then 9.12, 2.1 and 2.2, then 10.4 and 2.3 (37 of 92 ticked); P6 (a switch `.env` held still moved) is fixed and re-watched; P3 is queued with M34; P4 was the transcript, not the notch, and is
-  left as it is. `npm test`: 5102 across 214 files (213 run), 143 skipped.
+  all three re-watched and working, and 1.13 and 1.15 then worked, then 9.12, 2.1 and 2.2, then 10.4 and 2.3 (37 of 94 ticked); P7 (the marker over the Voice Agent window) is fixed, P8 (a near-empty read) is open; P6 (a switch `.env` held still moved) is fixed and re-watched; P3 is queued with M34; P4 was the transcript, not the notch, and is
+  left as it is. `npm test`: 5108 across 215 files (214 run), 143 skipped.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

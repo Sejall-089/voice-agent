@@ -638,20 +638,26 @@ app.whenReady().then(() => {
   // then, which the host reads as "whatever is in the foreground".
   let pointTarget: number | null = null;
 
+  const handleOf = (w: BrowserWindow): number => {
+    try {
+      return Number(w.getNativeWindowHandle().readBigUInt64LE(0));
+    } catch {
+      return 0;
+    }
+  };
   const elements = pointing
     ? new WindowsElements({
         target: () => pointTarget,
         // Our own windows, so `verifyTarget` can tell "the bar has focus, as expected" from
         // "the user switched to a third application". Read live rather than captured: the
         // overlay window is created lazily, so a list taken at startup would miss it.
-        ownWindows: () =>
-          BrowserWindow.getAllWindows().map((w) => {
-            try {
-              return Number(w.getNativeWindowHandle().readBigUInt64LE(0));
-            } catch {
-              return 0;
-            }
-          }),
+        ownWindows: () => BrowserWindow.getAllWindows().map(handleOf),
+        // M39 live pass 2: the Voice Agent window is ours, but a person opens it; focus there
+        // means they moved away from the window that was read (uia/stillCurrent.ts).
+        userWindows: () => {
+          const voiceAgent = settingsWindow.window();
+          return voiceAgent === null || voiceAgent.isDestroyed() ? [] : [handleOf(voiceAgent)];
+        },
       })
     : null;
   elementsSurface = elements;

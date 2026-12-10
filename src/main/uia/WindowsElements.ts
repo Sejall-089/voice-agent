@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ElementNotFoundError } from "../../core/errors.ts";
 import { ReplyQueue } from "./replyQueue.ts";
+import { isStillCurrent } from "./stillCurrent.ts";
 import type {
   ElementSurface,
   InnerQuery,
@@ -337,6 +338,9 @@ export interface WindowsElementsOptions {
   // focus for the whole of a pointAt call, so "is the target still foreground" is always false —
   // the real question is whether focus has moved to a THIRD application.
   ownWindows: () => number[];
+  // Of those, the ones a person opens and works in: the Voice Agent window. Focus on one of these
+  // means they moved away, as for a third application (stillCurrent.ts, M39 live pass 2).
+  userWindows?: () => number[];
   // The window the user was looking at, captured BEFORE the command bar took focus (M16.9).
   // Returning null means "whatever is in the foreground now", which is right only for a caller
   // that has not stolen focus.
@@ -386,11 +390,13 @@ export class WindowsElements implements ElementSurface {
     const foreground = Number(parts[1] ?? 0);
     const target = Number(this.options.target() ?? 0);
     const ours = this.options.ownWindows();
+    const userOpened = this.options.userWindows?.() ?? [];
 
     return {
-      // Current if focus is on the window we read, or on one of our own windows (the bar, the
-      // overlay). Anything else means the user has moved to a third application.
-      stillCurrent: foreground === target || ours.includes(foreground),
+      // Current if focus is on the window we read, or on one of our own windows the call puts in
+      // front (the bar, the overlay). Anything else, the Voice Agent window included, means the
+      // user has moved away.
+      stillCurrent: isStillCurrent({ foreground, target, ours, userOpened }),
       rect: {
         x: Number(parts[2] ?? 0),
         y: Number(parts[3] ?? 0),

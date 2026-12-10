@@ -9851,6 +9851,22 @@ Post-v0:
           only code and comments.
         - Tests: 5102 passed, 143 skipped, 213 files run (+1 skipped). Re-watched 2026-12-10: 10.4 and 2.3 both
         worked, 37 of 92. Section 9 is complete (9.12 worked, so P4 needed nothing).
+      - **P7, fixed: the marker was drawn over the Voice Agent window.**
+        - She opened the Voice Agent window while a pointing question was thinking, and the marker
+          was drawn over it, where Claude's button had been.
+        - Cause: the check before drawing (M16.9) passed whenever any of the app's own windows was
+          in front, and the Voice Agent window is one.
+        - Fix: focus on the Voice Agent window counts as moving away (`uia/stillCurrent.ts`,
+          `userWindows` in `WindowsElements`).
+        - Tests: `stillCurrent.test.ts`. Mutation (the exception removed): caught.
+        - Gap: opening the window in the 2–3 s between the check and the voice reaching the
+          sentence still shows the marker over it. Re-watch 10.5.
+      - **P8, open: the same question once read a 2-element window and answered from the taskbar.**
+        - Not Claude's tree going cold, and not the hidden input or Settings windows; the read-only
+          `scripts/cold-tree-recon.ts` measured each.
+        - The probe log line now names the window's class (never its title), so the next one names
+          itself. Watch 10.6.
+        - Tests: 5108 passed, 143 skipped, 214 files run (+1 skipped).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

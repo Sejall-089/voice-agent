@@ -1406,8 +1406,11 @@ is left as it is, on her call. **She re-watched all three the same day: they wor
 ticked), and so do 1.13 (dark and light mode) and 1.15 (animations off): 32 of 91.** **5101 tests
 green across 213 files run (143 skipped).** Then 9.12, 2.1 and 2.2 worked (35 of 92). 2.3 found the Pointing
 switch moving while `.env`'s `POINTING_ENABLED=1` kept Pointing on. A setting `.env` holds is now
-greyed out, naming the line to remove; 10.4 and 2.3 then worked (37 of 92). **5102 tests green.**
-Next: 1.14, and on from section 3.
+greyed out, naming the line to remove; 10.4 and 2.3 then worked (37 of 92). Her pointing photos
+found P7: the marker was drawn over the Voice Agent window, opened while it thought. Fixed, so focus
+there now counts as moving away. They also found P8: one answer read a near-empty window and
+pointed at the taskbar. Its cause is open; the log now names the window's class. **5108 tests
+green.** Next: 10.5, 10.6, 1.14, and on from section 3.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is
