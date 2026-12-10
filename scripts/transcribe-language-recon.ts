@@ -32,14 +32,22 @@
 //   npx vite-node scripts/transcribe-language-recon.ts --out <dir>               # DRY: clips and whisper only
 //   REAL_MODEL=1 npx vite-node scripts/transcribe-language-recon.ts --out <dir>  # paid
 //   options: --trials N (default 5)  --cap 0.10 (USD, hard stop on the estimate)
-//            --transcribe <model> (repeatable)  --conditions app[,hint]  --no-long
+//            --transcribe <model> (repeatable)  --conditions app[,hint][,vocab]  --no-long
+//            --pace burst|stream (M41b)  --clips voice-set (her recorded voice set, M41b)
+//
+// M41b (Sejal, 2026-12-10: "Yes, run it"): `--pace stream` sends each clip as the app will once
+// "Send while I speak" is built. The app's own append events go out in 100 ms chunks at speaking
+// pace, each chunk when its audio would have been recorded. The commit goes the moment the last
+// chunk is sent: that is Enter. Recorded besides the above: how many transcription deltas arrived
+// before the commit, and the time from the commit to the words, which is what a person waits for
+// after Enter. The default `--pace burst` is M40's: the whole clip sent at once, at Enter.
 //
 // Sending goes through the repo's real-model gate (tests/eval/realModel.ts): no REAL_MODEL=1, no
 // audio leaves. The transcriptions are not LLMClient calls, so the gate counts 0 of them, and this
 // script's own estimate stops it at --cap.
 
 import "dotenv/config";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openRealtime } from "../src/main/realtime/RealtimeConnection.ts";
 import { audioEvents, transcriptionSession, transcriptionSettings, type RealtimeEvent, type RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
@@ -65,6 +73,11 @@ const OUT = arg("out");
 const TRIALS = Number(arg("trials") ?? "5");
 const CAP_USD = Number(arg("cap") ?? "0.10");
 const LONG = !process.argv.includes("--no-long");
+const PACE = arg("pace") ?? "burst";
+if (PACE !== "burst" && PACE !== "stream") throw new Error(`--pace ${PACE}: burst or stream`);
+// One streamed chunk: 100 ms at the session's 24 kHz.
+const STREAM_CHUNK_SAMPLES = 2_400;
+const STREAM_CHUNK_MS = 100;
 if (OUT === undefined) throw new Error("--out <dir> is required");
 
 const env = asTheAppResolves(process.env as Record<string, string | undefined>);
@@ -95,11 +108,25 @@ const MODELS: Record<string, { usdPerMinute: number }> = {
 const TRANSCRIBERS = args("transcribe").length > 0 ? args("transcribe") : ["gpt-4o-mini-transcribe"];
 for (const m of TRANSCRIBERS) if (!(m in MODELS)) throw new Error(`--transcribe ${m}: not one of ${Object.keys(MODELS).join(", ")}`);
 
-type Variant = "plain" | "padded" | "quiet" | "long";
+type Variant = "plain" | "padded" | "quiet" | "long" | "voice";
 const SHORT_VARIANTS: Variant[] = ["plain", "padded", "quiet"];
-type Condition = "app" | "hint";
+// M41b step 4: `--clips <dir>` uses her recorded voice set (scripts/voice-set-record.cjs:
+// phrases.json and 01.wav, 02.wav, ...) in place of Piper's clips, and the `vocab` condition sends
+// the vocabulary prompt M41e will build, read from <dir>/vocab.txt (one term per line) or, without
+// it, the fixed list below. Nothing in it comes from a clipboard, a screen or a history.
+const CLIPS_DIR = arg("clips");
+type Condition = "app" | "hint" | "vocab";
 const CONDITIONS = (arg("conditions") ?? "app").split(",") as Condition[];
-for (const c of CONDITIONS) if (c !== "app" && c !== "hint") throw new Error(`--conditions: ${c} is not app or hint`);
+for (const c of CONDITIONS) if (c !== "app" && c !== "hint" && c !== "vocab") throw new Error(`--conditions: ${c} is not app, hint or vocab`);
+const DEFAULT_VOCAB = ["Slack", "Linear", "GitHub", "Notion", "Gmail", "Spotify", "Notepad", "YouTube", "Priya", "social", "bugs", "notch", "lo-fi", "Grafana"];
+function vocabPrompt(): string {
+  const file = CLIPS_DIR === undefined ? null : join(CLIPS_DIR, "vocab.txt");
+  const terms =
+    file !== null && existsSync(file)
+      ? readFileSync(file, "utf8").split(/\r?\n/).map((t) => t.trim()).filter((t) => t.length > 0)
+      : DEFAULT_VOCAB;
+  return terms.join(", ");
+}
 
 // How long after the first completed event to keep counting more for the same commit.
 const GRACE_MS = 1_500;
@@ -174,6 +201,10 @@ function sessionUpdate(realtimeModel: string, transcribeModel: string, condition
     const session = update["session"] as { audio: { input: { transcription: Record<string, unknown> } } };
     session.audio.input.transcription = { ...transcriptionSettings(transcribeModel), prompt: HINT };
   }
+  if (condition === "vocab") {
+    const session = update["session"] as { audio: { input: { transcription: Record<string, unknown> } } };
+    session.audio.input.transcription = { ...transcriptionSettings(transcribeModel), prompt: vocabPrompt() };
+  }
   return update;
 }
 
@@ -184,6 +215,7 @@ interface TrialResult {
   failCode: string | null;
   transcript: string | null;
   firstDeltaMs: number | null;
+  deltasBeforeCommit: number;
   completedMs: number | null;
   completedCount: number;
   extraTranscripts: string[];
@@ -233,8 +265,22 @@ async function trial(realtimeModel: string, transcribeModel: string, apiKey: str
     const echo = await until((e) => e.type === "session.updated", 10_000);
     const connectMs = Date.now() - opened;
     const sent = events.length;
-    const audio = audioEvents(pcm);
-    for (const event of audio) transport.send(event);
+    if (PACE === "stream") {
+      // Each chunk goes when its 100 ms of audio would have been recorded; the app's own events
+      // (audioEvents) build the appends, and each slice's trailing commit is dropped.
+      const audioStart = Date.now();
+      const chunks = Math.ceil(pcm.length / STREAM_CHUNK_SAMPLES);
+      for (let i = 0; i < chunks; i += 1) {
+        const due = audioStart + (i + 1) * STREAM_CHUNK_MS;
+        const wait = due - Date.now();
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        const slice = pcm.subarray(i * STREAM_CHUNK_SAMPLES, (i + 1) * STREAM_CHUNK_SAMPLES);
+        for (const event of audioEvents(slice)) if (event["type"] !== "input_audio_buffer.commit") transport.send(event);
+      }
+      transport.send({ type: "input_audio_buffer.commit" });
+    } else {
+      for (const event of audioEvents(pcm)) transport.send(event);
+    }
     const committed = Date.now();
     const isDone = (e: RealtimeEvent): boolean =>
       e.type === "conversation.item.input_audio_transcription.completed" || e.type === "conversation.item.input_audio_transcription.failed";
@@ -255,6 +301,7 @@ async function trial(realtimeModel: string, transcribeModel: string, apiKey: str
       failCode,
       transcript,
       firstDeltaMs: delta ? delta.at - committed : null,
+      deltasBeforeCommit: after.filter((e) => e.event.type === "conversation.item.input_audio_transcription.delta" && e.at < committed).length,
       completedMs: firstDone.at - committed,
       completedCount: done.length,
       extraTranscripts: done.slice(1).map((e) => (typeof e.event["transcript"] === "string" ? e.event["transcript"] : "")),
@@ -296,7 +343,19 @@ async function main(): Promise<void> {
       : null;
 
   const clips: { phrase: string; variant: Variant; wav: Uint8Array; seconds: number }[] = [];
-  for (const phrase of PHRASES) {
+  if (CLIPS_DIR !== undefined) {
+    const phrases = JSON.parse(readFileSync(join(CLIPS_DIR, "phrases.json"), "utf8")) as string[];
+    phrases.forEach((phrase, i) => {
+      const file = join(CLIPS_DIR, `${String(i + 1).padStart(2, "0")}.wav`);
+      if (!existsSync(file)) return;
+      const wav = new Uint8Array(readFileSync(file));
+      const { rate, samples } = readPcm16Wav(wav);
+      clips.push({ phrase, variant: "voice", wav, seconds: samples.length / rate });
+    });
+    console.log(`her voice set: ${clips.length} of ${phrases.length} phrases recorded (${CLIPS_DIR})`);
+    if (CONDITIONS.includes("vocab")) console.log(`vocabulary prompt: ${vocabPrompt()}`);
+  }
+  for (const phrase of CLIPS_DIR === undefined ? PHRASES : []) {
     const spoken = await speaker.synthesize(phrase);
     for (const variant of SHORT_VARIANTS) {
       const wav = variantOf(spoken, variant);
@@ -304,7 +363,7 @@ async function main(): Promise<void> {
       clips.push({ phrase, variant, wav, seconds: samples.length / rate });
     }
   }
-  if (LONG) {
+  if (LONG && CLIPS_DIR === undefined) {
     const wav = await speaker.synthesize(LONG_PHRASE);
     const { rate, samples } = readPcm16Wav(wav);
     clips.push({ phrase: LONG_PHRASE, variant: "long", wav, seconds: samples.length / rate });
@@ -356,6 +415,7 @@ async function main(): Promise<void> {
     connectMs: number[];
     multi: number;
     usage: number;
+    deltasBefore: number[];
   }
   const tally = new Map<string, Tally>();
   for (const transcribeModel of TRANSCRIBERS) {
@@ -364,7 +424,7 @@ async function main(): Promise<void> {
         const pcm = wavToRealtimePcm(c.wav);
         for (let t = 0; t < TRIALS; t += 1) {
           const key = `${transcribeModel} | ${condition} | ${c.variant}`;
-          const n = tally.get(key) ?? { latin: 0, other: 0, none: 0, failed: 0, error: 0, exact: 0, wer: [], completedMs: [], connectMs: [], multi: 0, usage: 0 };
+          const n = tally.get(key) ?? { latin: 0, other: 0, none: 0, failed: 0, error: 0, exact: 0, wer: [], completedMs: [], connectMs: [], multi: 0, usage: 0, deltasBefore: [] };
           tally.set(key, n);
           try {
             const r = await trial(model, transcribeModel, apiKey, condition, pcm);
@@ -377,6 +437,7 @@ async function main(): Promise<void> {
             n.connectMs.push(r.connectMs);
             if (r.completedMs !== null) n.completedMs.push(r.completedMs);
             if (r.completedCount > 1) n.multi += 1;
+            n.deltasBefore.push(r.deltasBeforeCommit);
             if (r.usage !== null) n.usage += 1;
             if (r.failed || r.transcript === null) n.failed += 1;
             else {
@@ -389,6 +450,7 @@ async function main(): Promise<void> {
             rows.push({ transcribeModel, condition, phrase: c.phrase, variant: c.variant, trial: t, ...r, script, wer: r.transcript === null ? null : wer(c.phrase, r.transcript) });
             if (script === "other") console.log(`  NOT ENGLISH: ${key} | "${c.phrase}" -> ${JSON.stringify(r.transcript)}`);
             if (r.failed) console.log(`  failed: ${key} | "${c.phrase}" (${r.failCode ?? "no code"})`);
+            if (c.variant === "voice" && r.transcript !== null && wer(c.phrase, r.transcript) > 0) console.log(`  miss: ${key} | "${c.phrase}" -> ${JSON.stringify(r.transcript)}`);
             if (r.completedCount > 1) console.log(`  ${r.completedCount} completed events for one commit: ${key}`);
           } catch (error) {
             n.error += 1;
@@ -400,15 +462,16 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log("\nmodel | condition | variant: latin/other/none/failed/error | exact | mean WER | median ms to words | median ms to set up | >1 completed | usage");
+  console.log(`\npace: ${PACE}. "ms to words" is from the commit (Enter) to the first completed event.`);
+  console.log("model | condition | variant: latin/other/none/failed/error | exact | mean WER | median ms to words | median ms to set up | >1 completed | usage | median deltas before commit");
   for (const [key, n] of tally) {
     const meanWer = n.wer.length === 0 ? "-" : (n.wer.reduce((a, b) => a + b, 0) / n.wer.length).toFixed(3);
     console.log(
       `  ${key}: ${n.latin}/${n.other}/${n.none}/${n.failed}/${n.error} | ${n.exact} | ${meanWer} | ${median(n.completedMs) ?? "-"} | ` +
-        `${median(n.connectMs) ?? "-"} | ${n.multi} | ${n.usage}`,
+        `${median(n.connectMs) ?? "-"} | ${n.multi} | ${n.usage} | ${median(n.deltasBefore) ?? "-"}`,
     );
   }
-  writeFileSync(join(OUT!, "transcribe-language-recon.json"), `${JSON.stringify({ model, transcribers: TRANSCRIBERS, echoes, whisperHeard, rows }, null, 2)}\n`);
+  writeFileSync(join(OUT!, "transcribe-language-recon.json"), `${JSON.stringify({ model, pace: PACE, transcribers: TRANSCRIBERS, echoes, whisperHeard, rows }, null, 2)}\n`);
   console.log(`\nwrote ${join(OUT!, "transcribe-language-recon.json")}`);
 }
 

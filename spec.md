@@ -10130,7 +10130,21 @@ Post-v0:
         - it is refused by `gpt-realtime-whisper` (`invalid_value`, param
           `…transcription.prompt`).
       - **The key-hold recon** (`scripts/key-hold-recon.cjs`, reads only) is written, and her run
-        is owed. The paid recon (streaming latency, and her voice set) is on her say.
+        is owed.
+      - **M41b step 3, streaming at speaking pace** (2026-12-10, her "Yes, run it"; about $0.06;
+        114 transcriptions):
+        - All 114 came back in English, with 0 failures. Every short clip was word for word.
+        - **Median from the commit to the words:**
+          - `gpt-transcribe`: 718–729 ms short, against 764–800 ms sent at Enter; 947 ms long,
+            against 1945 ms;
+          - `gpt-live-transcribe`: 801–849 ms short; 931 ms long, against 5665 ms.
+        - About 0.7 s after the commit is the floor. The final transcript comes only after the
+          commit, though `gpt-live-transcribe` sends deltas before it.
+        - **So streaming saves the upload:** about 1 s on a long instruction, little on a short
+          one. The default stays `gpt-transcribe`. The "0.4 s" target is revised to about
+          0.75 s for a short command (`docs/M41-plan.md`).
+        - Her voice set (`scripts/voice-set-record.cjs`, kept in the git-ignored `voice-set/`) is
+          owed, and so is its scoring run on her say.
   - [ ] **M42 — beta for other people** (takes M35's owed items):
     - onboarding;
     - a signed installer and auto-update;

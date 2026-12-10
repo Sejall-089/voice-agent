@@ -275,3 +275,38 @@ cleared. It reads only and sends no keys.
   so the script falls back to Ctrl+Alt+F11 and says so.
 - **Her run is owed.** It is best done with Voice Agent closed, so the app's own combinations are
   the ones measured.
+
+### M41b step 3, streaming at speaking pace (2026-12-10, on Sejal's "Yes, run it"; about $0.06)
+`REAL_MODEL=1 npx vite-node scripts/transcribe-language-recon.ts --out <dir> --pace stream --trials 3
+--transcribe gpt-transcribe --transcribe gpt-live-transcribe`.
+- **The setup.** The app's own socket, session and append events. The clips went in 100 ms chunks,
+  each sent when its audio would have been recorded, and the commit went with the last chunk,
+  which is Enter. Piper's voice, F7's six phrases (plain, padded, quiet) and a 14.4 s instruction.
+  3 trials each, 57 transcriptions per model.
+- **All 114 came back in English, with 0 failures and 0 errors.** Every short clip was word for
+  word on both models. On the long clip: `gpt-transcribe` 3 of 3, `gpt-live-transcribe` 1 of 3
+  (mean WER 0.015).
+- **Median from the commit (Enter) to the words, streamed, against M40's run at Enter:**
+
+  | Model | Short clips, streamed | Short clips, at Enter | Long clip, streamed | Long clip, at Enter |
+  |---|---|---|---|---|
+  | `gpt-transcribe` | 718–729 ms | 764–800 ms | 947 ms | 1945 ms |
+  | `gpt-live-transcribe` | 801–849 ms | 1236–1859 ms | 931 ms | 5665 ms |
+
+- **The finding that changes the plan's target:**
+  - About 0.7 s after the commit is the floor, on both models. The server writes the final
+    transcript only after the commit, even when it has had the audio for seconds.
+  - `gpt-live-transcribe` does send deltas before the commit: a median of 45 on the long clip and
+    5 on the padded clips. But its final transcript is not faster.
+  - So streaming takes away the upload, not the transcription. That saves about 1 s on a 14 s
+    instruction and about 50–80 ms on a short one, plus whatever the app spends at Enter moving
+    the WAV and resampling it. M40's app-path eval: 1.02 s from Enter to words, against the
+    recon's 0.76–0.80 s.
+- **Consequence for M41:**
+  - The default stays **`gpt-transcribe`**: faster to the final words, exact, and a quarter of the
+    price.
+  - The target "Enter to words of about 0.4 s or less" is not reachable by streaming alone. The
+    realistic figure for a short command is about 0.75 s, measured in the app-path eval. Long
+    instructions gain about 1 s.
+  - `gpt-live-transcribe`'s early deltas could show your words in the bar while you speak. That
+    is a possible addition to M41c, not a speed gain.
