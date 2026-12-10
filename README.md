@@ -1429,7 +1429,13 @@ YouTube" was refused, the model leaving the URL blank; deferred to the coming ca
 gaps: 1.6 waits on F8 (queued with M34), 2.4 needs the installed build, 5.7 (a real Slack send) and
 7.15 (clearing history for real) are optional, 6.4 (the pointer's 3 s safety net) is seen only by
 chance, and 8.3 (the scripts that click) runs only on her say. **5132 tests green across 215 files
-run (143 skipped).** Next: her plan for the agent's capabilities, which takes P12 in.
+run (143 skipped).**
+
+**Next: the capabilities roadmap (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** In order:
+moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40), web search (M41), reading
+files, PDFs and web pages (M42), pointed walkthroughs of up to 15 steps (M43), clicking for you
+(M44), running on its own (M45), routines (M46), more apps (M47), learned preferences (M48), and Mac
+(M49). Each gets its own plan before any code.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

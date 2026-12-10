@@ -59,7 +59,11 @@ priority.
    - Use the free Windows 11 Enterprise evaluation ISO: create the VM with type Windows 11, tick
      Enable Audio Input, and share `dist` read-only.
    - Do the sitting there. Step 9 should then show the VC++ message.
-9. **Gaps against HeyClicky (heyclicky.com, compared 2026-12-04).** These are features HeyClicky
+9. **Gaps against HeyClicky (heyclicky.com, compared 2026-12-04).** *(2026-12-10: the
+   capabilities roadmap, `docs/capabilities-roadmap.md`, now covers web search (M41), reading files,
+   PDFs and pages (M42), walkthroughs (M43), clicking and open-ended agents (M44, M45), routines and
+   launch at login (M46), adding connectors from the app (M47), learning preferences (M48) and Mac
+   (M49), each with its scope change approved in outline.)* These are features HeyClicky
    already ships, as its site and changelog (to 1.1.7) describe them, that nothing above covers.
    Gaps already listed above are left out: screen Q&A, "forget", a third connector, the Calendar
    button, the hotkey setting, auto-update and signing. Gaps that spec.md §2 rules out are left

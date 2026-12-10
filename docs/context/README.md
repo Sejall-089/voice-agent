@@ -8,8 +8,8 @@ for *status*, not for reasoning or philosophy.
 **Current status (as of 2026-12-10): M0-M34, M36, M37, taskbar pointing, M38 and M39 shipped. M39
 (the notch) closed 2026-12-10 after two live passes, 91 of 97 ticked (`docs/M39-live-checklist.md`),
 with named gaps (1.6 waits on F8, 2.4 the installed build, 5.7 and 7.15 optional, 6.4 by chance, 8.3
-on her say; spec.md §9 M39). P12 (a link request refused) is deferred to her coming capabilities
-plan. M35, the public beta release, is
+on her say; spec.md §9 M39). P12 (a link request refused) is deferred to the capabilities roadmap (M40 to M49), approved 2026-12-10
+(`docs/capabilities-roadmap.md`): next is M40, in Plan Mode. M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with

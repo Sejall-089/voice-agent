@@ -16,8 +16,9 @@ Update 11 for *status*. Update 11 stopped at taskbar pointing, with M38 unplanne
   (`docs/M39-live-checklist.md`), with six named gaps (below).
 - **M35, the public beta release, is still paused after B7b.** B8 (CI), B9 (docs), B10 (the demo
   script) and H-B7b are owed. `docs/M35-release-checklist.md`.
-- **Next: Sejal's plan for the agent's capabilities** (what it handles, and how). It has no
-  plan file yet. P12 goes into it (see "Open findings").
+- **Next: the capabilities roadmap, M40 to M49**, approved 2026-12-10
+  (`docs/capabilities-roadmap.md`; spec §9). M40, moving off `gpt-4o-mini-transcribe`, comes
+  first; P12 goes into M41 (web search). Each milestone gets its own Plan Mode plan first.
 - **Tests:** 5132 passed across 215 files run (+1 skipped), 143 skipped (the opt-in real-model
   evals), at M39's close. Typecheck clean.
 
@@ -148,9 +149,10 @@ then M39h (the close-out) and M39i (the fixes from live pass 1).
 
 ## What the next session needs
 
-1. **The capabilities plan is Sejal's to set out.** Use Plan Mode once she does; fold P12 in.
-   Anything that changes what the model picks is measured by an eval against the real model, and
-   that runs only on her say.
+1. **Start M40 in Plan Mode**, from `docs/capabilities-roadmap.md` (approved 2026-12-10: the order
+   M40 to M49, her four answers, the rules that stay). Each milestone's §2 change goes in its own
+   first commit. Anything that changes what the model picks is measured by an eval against the
+   real model, and that runs only on her say.
 2. **The dev app is usually running**, and it holds the electron build of better-sqlite3. Do not
    kill it. Run the suite through a scratch config that aliases a node build of better-sqlite3;
    always through `npm test` or `node scripts/vitest.mjs run <file>`.

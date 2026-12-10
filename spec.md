@@ -9941,6 +9941,34 @@ Post-v0:
       not reproduced, its log line (the window's class) kept; F2 of the notepad-font checklist
       seen again, still queued.
 
+- [ ] **The capabilities roadmap, M40 to M49.** Approved by Sejal 2026-12-10, after she compared
+      the app with HeyClicky and asked for: pointed walkthroughs of up to 15 steps, many apps, web
+      search, reading files, PDFs and web pages, learning her preferences, clicking for her,
+      running on its own, routines, and Mac. She gave leave to change any scope rule in the way.
+      The plan, what blocks each item today, and the rules that stay are in
+      `docs/capabilities-roadmap.md`. **Approved: the order and the scope changes it names.** Each
+      milestone still gets its own Plan Mode plan, and its §2 change in its first commit; §2 is
+      unchanged until then.
+      - **Her answers (2026-12-10):** OpenAI's own web search on her key; always ask before a
+        risky action, also when running on its own (a routine holds such a step in the notch);
+        Mac last, when she has one, the code kept Mac-ready meanwhile; style learned silently,
+        anything affecting actions asked once, all of it listed and deletable.
+      - **Rules that stay:** the model proposes and the code disposes (every step of an agent
+        run, a routine or a click passes the gates); a coordinate never comes from a model
+        (clicks act on a control found through UI Automation); a fixed risky-name list in core
+        decides which clicks confirm; text read from the web, a file or an email is data, never
+        instructions.
+  - [ ] **M40 — move off `gpt-4o-mini-transcribe`** before OpenAI's 2027-02-26 shutdown. Next.
+  - [ ] **M41 — web search** (OpenAI's `web_search`, a `safe` tool; sources as links), with P12.
+  - [ ] **M42 — reading files, PDFs and web pages** (`readFile`, `readPage`).
+  - [ ] **M43 — walkthroughs**, up to 15 pointed steps, each grounded when its turn comes.
+  - [ ] **M44 — clicking for you** through UI Automation patterns, risky names confirmed.
+  - [ ] **M45 — running on its own**: the agent loop, bounded (15 steps, 5 minutes, a call cap).
+  - [ ] **M46 — routines and launch at login.**
+  - [ ] **M47 — more apps**: add an MCP server, OAuth in the app, several accounts.
+  - [ ] **M48 — learning preferences, and "forget"** (takes M34's memory housekeeping).
+  - [ ] **M49 — Mac**, only when a Mac is available.
+
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
 the opt-in real-model evals, which make no API calls unless asked. M19 added 132 over M18's

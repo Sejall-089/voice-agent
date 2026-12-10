@@ -22,7 +22,11 @@ truth for scope, stack, and decisions.
   and 7.15 are optional, 6.4 is seen only by chance, 8.3 runs on her say). Carried out of it: P12
   ("give me the link for YouTube" refused, the model left `openTarget`'s url blank) is deferred on
   her call to her coming plan for the agent's capabilities, to be folded in there; P3 goes with F8
-  to M34. Next: her capabilities plan. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
+  to M34. **The capabilities roadmap (M40 to M49) was approved 2026-12-10** (`docs/capabilities-roadmap.md`;
+  spec.md §9): web search, reading files and pages, walkthroughs, clicking, the agent loop,
+  routines, more apps, learned preferences, then Mac. Each milestone gets its own Plan Mode plan
+  and §2 change first; until then §2 and the scope guardrails below stand as written. Next: M40
+  (moving off `gpt-4o-mini-transcribe`), in Plan Mode. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
