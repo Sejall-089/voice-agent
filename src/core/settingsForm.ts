@@ -28,6 +28,8 @@ export interface SettingsPayload {
   privateDictation: boolean;
   // M41f. "Tidy what I dictate": the cleanup pass, off by default.
   tidyDictation: boolean;
+  // M41e. "Help it hear my names": the vocabulary prompt, off by default.
+  hearMyNames: boolean;
   // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
   // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };

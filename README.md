@@ -703,7 +703,10 @@ a person: `spec.md` §9, M23.
 5. **Voice is optional.** With your OpenAI key alone, the bar already hears you: by default a
    spoken instruction goes to **OpenAI Realtime** (Settings → Privacy → *How it hears you*; see
    [PRIVACY.md](PRIVACY.md)). Since M41, **Send while I speak** (on by default) sends your voice
-   as you talk, so the words are ready when you stop. Turn it off to send only at Enter. To hear replies, to dictate, or to keep your voice on this PC, in
+   as you talk, so the words are ready when you stop. Turn it off to send only at Enter.
+   **Help it hear my names** (off by default) sends a short list of your channel, app and
+   remembered names with each recording, so they're spelled your way. To hear replies, or to keep
+   your voice on this PC, in
    Settings → **Voice**, press **Download voice files (about 240 MB)**.
    - What it fetches: whisper.cpp 1.9.2 and its `base.en` model, Piper 1.2.0 and the ljspeech
      voice, from GitHub and Hugging Face.

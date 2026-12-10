@@ -104,6 +104,11 @@ With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and
   asks for the words of what was sent. Then the planning call above goes over the same
   connection, as text and the picture of the screen, exactly the content listed above. Typed
   instructions use it too.
+- **Help it hear my names** (off by default, Settings → Voice and privacy): when it is on, each
+  press also sends a short list of names so they are spelled your way. The list holds your
+  Slack channel names, the apps the app opens, the services it connects to, and short things you
+  asked it to remember (three words or fewer). It never holds what you copied, your screen or
+  your history.
 - **If you press Escape or start typing**, what was sent is cleared, and on Escape the
   connection is closed at once. **What you said before that has already reached OpenAI**,
   though nothing is done with it.

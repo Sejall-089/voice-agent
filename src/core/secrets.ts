@@ -180,6 +180,19 @@ export function setTidyDictation(store: SettingsStore, on: boolean): void {
   store.set(TIDY_DICTATION, on ? "1" : "0");
 }
 
+// M41e. "Help it hear my names": the vocabulary (core/vocabulary.ts) goes with each recording as
+// the transcription's prompt. OFF by default until her voice test shows it helps (docs/M41-plan.md:
+// "it stays only if her voice test shows it helps"). Only "1" turns it on.
+export const HEAR_MY_NAMES = "voice.hearMyNames";
+
+export function hearMyNames(store: SettingsStore): boolean {
+  return store.get(HEAR_MY_NAMES) === "1";
+}
+
+export function setHearMyNames(store: SettingsStore, on: boolean): void {
+  store.set(HEAR_MY_NAMES, on ? "1" : "0");
+}
+
 // What the settings window is shown. Plain values as they are; secrets as presence only.
 export type FieldView =
   | { secret: false; value: string; source: ConfigSource | null }

@@ -70,6 +70,15 @@ const shapeOf = (transcription: Record<string, unknown>): UpdateShape => {
   const many = "languages" in transcription;
   return one && many ? "both" : many ? "languages" : one ? "language" : "neither";
 };
+// M41b's free probe (2026-12-10, docs/M41-plan.md): the models that echoed `transcription.prompt`
+// back. gpt-realtime-whisper refused it with `invalid_value` on the param below. The code and the
+// param were recorded; the message was not (the recon prints no API text), so it is written here.
+const PROMPT_ACCEPTED_BY: readonly string[] = ["gpt-transcribe", "gpt-live-transcribe", "gpt-4o-mini-transcribe"];
+export const PROMPT_REFUSED_EVENT: RealtimeEvent = {
+  type: "error",
+  error: { type: "invalid_request_error", code: "invalid_value", message: "(not recorded)", param: "session.audio.input.transcription.prompt" },
+};
+
 // What the real server said for a transcription model it does not offer this key
 // (gpt-4o-transcribe-diarize, recorded): the fake says it for any model it has no recording of.
 const UNKNOWN_MODEL_ERROR = (): RealtimeEvent => transcribeShape("gpt-4o-transcribe-diarize", "neither")!.event;
@@ -179,6 +188,12 @@ export class FakeRealtimeTransport implements RealtimeTransport {
     const session = update["session"] as { audio?: { input?: { transcription?: Record<string, unknown> } } } | undefined;
     const transcription = session?.audio?.input?.transcription ?? {};
     const model = String(transcription["model"]);
+    // M41e. A `prompt` is answered from M41b's probe, kept HERE and not read from the app's
+    // TRANSCRIBE_MODELS, so the fake cannot agree with a wrong table.
+    if ("prompt" in transcription && !PROMPT_ACCEPTED_BY.includes(model)) {
+      this.later([PROMPT_REFUSED_EVENT]);
+      return;
+    }
     const answer = transcribeShape(model, shapeOf(transcription));
     if (answer === undefined) {
       this.later([UNKNOWN_MODEL_ERROR()]);
@@ -266,9 +281,11 @@ export async function fakeSession(
   script: FakeScript = {},
   timeouts: RealtimeSessionTimeouts = {},
   transcribeModel: string = TRANSCRIBE_DEFAULT_MODEL,
+  // M41e: the vocabulary, as the app passes it.
+  transcribePrompt: string | null = null,
 ): Promise<{ session: RealtimeSession; transport: FakeRealtimeTransport }> {
   const transport = new FakeRealtimeTransport(script);
-  const session = await RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini", transcribeModel, timeouts);
+  const session = await RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini", transcribeModel, timeouts, transcribePrompt);
   return { session, transport };
 }
 

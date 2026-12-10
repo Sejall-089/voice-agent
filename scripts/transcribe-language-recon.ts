@@ -57,6 +57,7 @@ import { heardScript } from "../src/core/speech/heardScript.ts";
 import { PiperSynthesizer } from "../src/core/synthesizers/PiperSynthesizer.ts";
 import { WhisperCppTranscriber } from "../src/core/transcribers/WhisperCppTranscriber.ts";
 import { asTheAppResolves, realModelGate } from "../tests/eval/realModel.ts";
+import { vocabularyPrompt, vocabularyTerm } from "../src/core/vocabulary.ts";
 
 function arg(name: string): string | undefined {
   const at = process.argv.indexOf(`--${name}`);
@@ -125,7 +126,8 @@ function vocabPrompt(): string {
     file !== null && existsSync(file)
       ? readFileSync(file, "utf8").split(/\r?\n/).map((t) => t.trim()).filter((t) => t.length > 0)
       : DEFAULT_VOCAB;
-  return terms.join(", ");
+  // M41e: the app's own wording and filter, so the voice test sends what the app sends.
+  return vocabularyPrompt(terms.flatMap((t) => vocabularyTerm(t) ?? []));
 }
 
 // How long after the first completed event to keep counting more for the same commit.
@@ -201,10 +203,8 @@ function sessionUpdate(realtimeModel: string, transcribeModel: string, condition
     const session = update["session"] as { audio: { input: { transcription: Record<string, unknown> } } };
     session.audio.input.transcription = { ...transcriptionSettings(transcribeModel), prompt: HINT };
   }
-  if (condition === "vocab") {
-    const session = update["session"] as { audio: { input: { transcription: Record<string, unknown> } } };
-    session.audio.input.transcription = { ...transcriptionSettings(transcribeModel), prompt: vocabPrompt() };
-  }
+  // M41e: the app's own builder, which drops the prompt for a model that takes none.
+  if (condition === "vocab") return transcriptionSession(realtimeModel, transcribeModel, vocabPrompt());
   return update;
 }
 

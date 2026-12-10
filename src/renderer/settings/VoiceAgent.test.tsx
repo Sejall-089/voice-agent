@@ -57,6 +57,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     sendWhileSpeaking: true,
     privateDictation: false,
     tidyDictation: false,
+    hearMyNames: false,
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -130,6 +131,11 @@ function fakeBridge(
       calls.push(["setTidyDictation", on]);
       current = { ...current, tidyDictation: on };
       return Promise.resolve({ tidyDictation: on });
+    },
+    setHearMyNames: (on: boolean) => {
+      calls.push(["setHearMyNames", on]);
+      current = { ...current, hearMyNames: on };
+      return Promise.resolve({ hearMyNames: on });
     },
     setVoiceMode: (mode: "realtime" | "local") => {
       calls.push(["setVoiceMode", mode]);
@@ -474,6 +480,19 @@ describe("Voice and privacy: the switches apply at once", () => {
     expect(toggle("Tidy what I dictate")?.checked).toBe(true);
   });
 
+  it("Help it hear my names (M41e): off by default, its own call, no Save; names what is sent and what never is", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await goTo("Voice and privacy");
+    expect(toggle("Help it hear my names")?.checked).toBe(false);
+    expect(host!.textContent).toContain("your Slack channels");
+    expect(host!.textContent).toContain("Never what you copied, your screen or your history");
+    await click(toggle("Help it hear my names"));
+    expect(calls).toContainEqual(["setHearMyNames", true]);
+    expect(calls.some((c) => c[0] === "save" || c[0] === "setTidyDictation")).toBe(false);
+    expect(toggle("Help it hear my names")?.checked).toBe(true);
+  });
+
   it("Tidy what I dictate is not shown with Private dictation on (nothing goes to OpenAI to tidy)", async () => {
     const { bridge } = fakeBridge(payload({ privateDictation: true }));
     await mount(bridge);
@@ -490,6 +509,7 @@ describe("Voice and privacy: the switches apply at once", () => {
     // Nor Private dictation: with the voice on this computer, dictation already stays here.
     expect(toggle("Private dictation")).toBeNull();
     expect(toggle("Tidy what I dictate")).toBeNull();
+    expect(toggle("Help it hear my names")).toBeNull();
   });
 
   it("how it hears you (M37b): two choice cards saying where the recording goes; switches at once", async () => {

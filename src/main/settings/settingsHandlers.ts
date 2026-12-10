@@ -20,6 +20,8 @@ import {
   setPrivateDictation,
   tidyDictation,
   setTidyDictation,
+  hearMyNames,
+  setHearMyNames,
   setVoiceMode,
   settingsView,
   voiceMode,
@@ -263,6 +265,7 @@ export function createSettingsIpc(
       sendWhileSpeaking: sendWhileSpeaking(deps.store),
       privateDictation: privateDictation(deps.store),
       tidyDictation: tidyDictation(deps.store),
+      hearMyNames: hearMyNames(deps.store),
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -393,6 +396,14 @@ export function createSettingsIpc(
       setTidyDictation(deps.store, on);
       deps.log(`[settings] tidy what I dictate: ${on ? "on" : "off"}`);
       return { tidyDictation: tidyDictation(deps.store) };
+    }),
+
+    // M41e. Read at the next press.
+    "settings:set-hear-my-names": guarded("set-hear-my-names", async (on) => {
+      if (typeof on !== "boolean") return null;
+      setHearMyNames(deps.store, on);
+      deps.log(`[settings] help it hear my names: ${on ? "on" : "off"}`);
+      return { hearMyNames: hearMyNames(deps.store) };
     }),
 
     "settings:test": guarded("test", async (section, typed) => {

@@ -369,3 +369,17 @@ Built as planned, with these settled in the build:
     say how often there is anything to clean.
   - **Her call (2026-12-10): opt-in.** "Tidy what I dictate", off by default, read at each
     dictation; off sends no cleanup at all.
+
+### M41e, your words (built 2026-12-10)
+Built as planned, with these settled in the build:
+- **Off by default**, as "Help it hear my names", until her voice set shows it helps. Run:
+  `REAL_MODEL=1 npx vite-node scripts/transcribe-language-recon.ts --clips voice-set --conditions app,vocab`.
+  It now sends the app's own wording, with `voice-set/vocab.txt` (one term per line) standing in for
+  her channels and remembered names.
+- **The prompt:** "Names and words that may come up: …". At most 60 terms and 600 characters.
+  Each term is one line, at most 3 words, and carries only a name's marks.
+- **Sources** are passed in as four lists, so nothing else can reach the prompt. Slack's names come
+  from the cache only.
+- **`gpt-realtime-whisper`** takes no prompt (M41b), so it is dropped for it in
+  `transcriptionSettings`.
+- **Tests:** `tests/vocabulary.test.ts` (20). Mutation pass 8 of 8 (spec.md §9 M41e).

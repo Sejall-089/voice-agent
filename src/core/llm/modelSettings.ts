@@ -128,14 +128,19 @@ export const REALTIME_DEFAULT_MODEL = "gpt-realtime-2.1-mini";
 //   - the older models refuse `languages` (`invalid_parameter`);
 //   - every model refuses both fields together.
 // A model is added here when it has been measured, not when it exists.
+//
+// TAKES A PROMPT (M41b's free probe, 2026-12-10): gpt-transcribe, gpt-live-transcribe and the 4o
+// models echoed `transcription.prompt` back; gpt-realtime-whisper refused it (`invalid_value`, param
+// `session.audio.input.transcription.prompt`). M41e's vocabulary goes only where it is taken.
 export interface TranscribeModel {
   languageField: "languages" | "language";
+  takesPrompt: boolean;
 }
 export const TRANSCRIBE_MODELS: Readonly<Record<string, TranscribeModel>> = {
-  "gpt-transcribe": { languageField: "languages" },
-  "gpt-live-transcribe": { languageField: "languages" },
-  "gpt-realtime-whisper": { languageField: "language" },
-  "gpt-4o-mini-transcribe": { languageField: "language" },
+  "gpt-transcribe": { languageField: "languages", takesPrompt: true },
+  "gpt-live-transcribe": { languageField: "languages", takesPrompt: true },
+  "gpt-realtime-whisper": { languageField: "language", takesPrompt: false },
+  "gpt-4o-mini-transcribe": { languageField: "language", takesPrompt: true },
 };
 export const TRANSCRIBE_DEFAULT_MODEL = "gpt-transcribe";
 

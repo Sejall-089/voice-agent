@@ -39,6 +39,10 @@ export function VoicePrivacy(props: {
     const reply = await window.settings.setTidyDictation(on);
     if (reply !== null) setPayload({ ...payload, tidyDictation: reply.tidyDictation });
   };
+  const onHearMyNames = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setHearMyNames(on);
+    if (reply !== null) setPayload({ ...payload, hearMyNames: reply.hearMyNames });
+  };
   const onVoiceMode = async (mode: "realtime" | "local"): Promise<void> => {
     const reply = await window.settings.setVoiceMode(mode);
     if (reply !== null) setPayload({ ...payload, voiceMode: { ...payload.voiceMode, mode: reply.mode } });
@@ -106,6 +110,24 @@ export function VoicePrivacy(props: {
             you press Escape or start typing, what you said has already reached OpenAI, and nothing
             is done with it. When it is off, the recording goes only when you press Enter. The same
             goes for dictation.
+          </p>
+        </Card>
+      )}
+      {payload.voiceMode.mode === "realtime" && (
+        <Card id="hear-my-names" spot={spot}>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={payload.hearMyNames}
+              onChange={(e) => void onHearMyNames(e.target.checked)}
+            />
+            Help it hear my names
+          </label>
+          <p className="intro">
+            Sends a short list of names with each recording, so OpenAI spells them your way: your
+            Slack channels, the apps it opens, the services it connects to, and short things you asked
+            it to remember. Never what you copied, your screen or your history.
           </p>
         </Card>
       )}

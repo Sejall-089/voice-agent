@@ -127,6 +127,12 @@ export class SlackChannelDirectory implements ChannelDirectory {
     this.refreshDeadlineMs = options.refreshDeadlineMs ?? 20_000;
   }
 
+  // M41e. The channel names already cached, for the vocabulary; [] before the first fetch. Never
+  // fetches: a press must not wait on Slack, and the vocabulary is a hint.
+  cachedNames(): readonly string[] {
+    return this.cache?.names ?? [];
+  }
+
   async resolve(input: string): Promise<ChannelLookup> {
     // NEVER REJECTS. Everything below is written not to throw; this is the backstop for a bug,
     // and what it says is a fixed code, not whatever was thrown.

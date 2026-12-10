@@ -267,9 +267,16 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
     rounded down), adds no line break, wrapping quotes or markup, and is not much longer.
     Otherwise, and on a timeout, error or cut-short reply, the words as heard are typed. Words
     whisper heard are never cleaned. Dictation now works with no whisper whenever Realtime does.
-  - **Your words (M41e).** The transcription may carry a vocabulary prompt, built in code from
-    channel, app and connector names and short remembered facts. It never contains clipboard,
-    screen or history text.
+  - **Your words (M41e, built 2026-12-10).** With **Help it hear my names** on (`voice.hearMyNames`,
+    **off by default** until her voice test shows it helps), the transcription carries a
+    vocabulary prompt built in code (`core/vocabulary.ts`) at each press. Its sources are:
+    - Slack channel names already cached;
+    - remembered facts' subjects and values of three words or fewer;
+    - the apps it opens;
+    - the services it connects to.
+    At most 60 terms and 600 characters. It goes only to models that take a prompt (not
+    `gpt-realtime-whisper`). It never contains clipboard, screen or history text, and the log
+    gives only its size.
 
 **Added after v0 (taskbar pointing, after M37) — asked for by Sejal 2026-12-06 ("why this is not
 sovlable"), planned and approved the same day.** One M16 line is reversed on purpose:
@@ -10203,6 +10210,37 @@ Post-v0:
             no test;
           - so does the wiring in `main.ts`;
           - the live checklist covers both.
+      - **M41e, your words, built 2026-12-10** (her "Yes, build M41e"; not yet live-run):
+        - **Off by default.** The plan says it stays only if her voice test shows it helps, and the
+          M41f eval showed a feature can be safe and still not worth its cost. So "Help it hear my
+          names" (Settings → Voice and privacy, shown with Realtime chosen) starts off, and her
+          voice-set run with `--conditions app,vocab` decides.
+        - **Built at each press** in core (`pressVocabulary`): read only with the switch on. A
+          source that fails to read leaves the press without a vocabulary, never without a voice.
+          The log says `[realtime] hearing with N of your words`.
+        - **The terms:** one line, at most 3 words and 40 characters, a letter in each, only a
+          name's marks (letters, digits, space, `#` first, `' & . _ -`). Case-insensitive repeats
+          are dropped. The order is channels as `#name`, remembered names, apps, services.
+        - **Where it goes:** `TRANSCRIBE_MODELS[...].takesPrompt`, from M41b's probe. Every model
+          but `gpt-realtime-whisper` takes it. `transcriptionSettings` drops it for the others, so
+          a session never fails for carrying it.
+        - **Slack's names** come from the directory's cache (`cachedNames`), never a fetch made
+          for this.
+        - **The voice-set recon** now sends the app's own wording and filter, through
+          `transcriptionSession`.
+        - **The fake** refuses a prompt to `gpt-realtime-whisper` from its own table of the
+          probe's results, never the app's.
+        - **Mutation pass, 8 of 8 caught, one after a fix:**
+          - prompt sent to every model;
+          - the switch ignored;
+          - no character cap;
+          - no three-word limit;
+          - any character allowed;
+          - on by default;
+          - channels moved down the order;
+          - the cache read starting a Slack fetch. This survived at first because the mutation
+            looked up an empty name, which never fetches; it was redone with a real name and
+            caught, and the test now also waits for a late fetch.
       - **M41f, cloud dictation with a checked cleanup, built 2026-12-10** (her "Yes, build M41f";
         not yet live-run, not yet evaluated against the real model):
         - **Its own press.** A second `RealtimeSlot` in main, opened by `DictationSession` as the

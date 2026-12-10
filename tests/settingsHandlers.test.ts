@@ -13,6 +13,7 @@ import {
   sendWhileSpeaking,
   privateDictation,
   tidyDictation,
+  hearMyNames,
   readStoredSettings,
   type SecretBox,
 } from "../src/core/secrets.ts";
@@ -333,7 +334,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.navigation.take()).toEqual({ page: "accounts", card: "openai" });
   });
 
-  it("lists exactly these twenty-eight channels", () => {
+  it("lists exactly these twenty-nine channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -352,6 +353,7 @@ describe("every channel answers the settings window only", () => {
       "settings:restart",
       "settings:save",
       "settings:set-clipboard",
+      "settings:set-hear-my-names",
       "settings:set-private-dictation",
       "settings:set-screen",
       "settings:set-send-while-speaking",
@@ -475,6 +477,27 @@ describe("settings:set-send-while-speaking (M41c)", () => {
     expect(await w.call("settings:set-send-while-speaking", "on")).toBeNull();
     expect(await w.call("settings:set-send-while-speaking", 1)).toBeNull();
     expect(sendWhileSpeaking(w.store)).toBe(false);
+  });
+});
+
+describe("settings:set-hear-my-names (M41e)", () => {
+  it("is off by default (until her voice test shows it helps); switching it is stored and reported back", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).hearMyNames).toBe(false);
+    expect(hearMyNames(w.store)).toBe(false);
+    expect(await w.call("settings:set-hear-my-names", true)).toEqual({ hearMyNames: true });
+    expect(hearMyNames(w.store)).toBe(true);
+    expect(((await w.call("settings:get")) as SettingsPayload).hearMyNames).toBe(true);
+    expect(await w.call("settings:set-hear-my-names", false)).toEqual({ hearMyNames: false });
+    expect(hearMyNames(w.store)).toBe(false);
+  });
+
+  it("ignores anything but a boolean", async () => {
+    const w = world();
+    await w.call("settings:set-hear-my-names", true);
+    expect(await w.call("settings:set-hear-my-names", "off")).toBeNull();
+    expect(await w.call("settings:set-hear-my-names", 0)).toBeNull();
+    expect(hearMyNames(w.store)).toBe(true);
   });
 });
 

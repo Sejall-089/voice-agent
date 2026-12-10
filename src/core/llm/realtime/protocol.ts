@@ -9,8 +9,9 @@ import { CHOOSE_SYSTEM, renderRequest } from "../prompt.ts";
 //
 // HOW THE APP USES IT, settled by M37a's measurements (spec.md §9 M37):
 //   - The session only TRANSCRIBES. `session.update` carries the audio format and the
-//     transcription model (LLM_TRANSCRIBE_MODEL, M40) — no instructions, no tools, nothing of the user's — and it is sent at
-//     the hotkey, before anything is said.
+//     transcription model (LLM_TRANSCRIBE_MODEL, M40) — no instructions, no tools — and it is sent
+//     at the hotkey, before anything is said. Nothing of the user's is in it, except, with "Help it
+//     hear my names" on (M41e, off by default), the vocabulary core/vocabulary.ts built.
 //   - Each decision is an OUT-OF-BAND response (`conversation: "none"`) that brings its own
 //     instructions, tools and input: the app's own request text (`renderRequest`) and the
 //     screenshot. So the model decides on what gpt-5-mini is shown — the transcript as text,
@@ -49,16 +50,21 @@ export interface RealtimeTransport {
 // The transcription settings for one model (M40): its language in the one field it takes, never
 // both (the server refuses both together). A model the table does not know is a programming
 // error: readTranscribeModel has already refused it at startup.
-export function transcriptionSettings(transcribeModel: string): Record<string, unknown> {
+// M41e: `prompt` (the vocabulary) goes only to a model that takes one; for the others it is dropped
+// here, so a session never fails to start for carrying it.
+export function transcriptionSettings(transcribeModel: string, prompt: string | null = null): Record<string, unknown> {
   // Own keys only: "toString" must not find Object.prototype's.
   const known = Object.hasOwn(TRANSCRIBE_MODELS, transcribeModel) ? TRANSCRIBE_MODELS[transcribeModel] : undefined;
   if (known === undefined) throw new Error(`not a known transcription model: ${transcribeModel}`);
-  return known.languageField === "languages"
-    ? { model: transcribeModel, languages: [TRANSCRIBE_LANGUAGE] }
-    : { model: transcribeModel, language: TRANSCRIBE_LANGUAGE };
+  const settings: Record<string, unknown> =
+    known.languageField === "languages"
+      ? { model: transcribeModel, languages: [TRANSCRIBE_LANGUAGE] }
+      : { model: transcribeModel, language: TRANSCRIBE_LANGUAGE };
+  if (prompt !== null && prompt.length > 0 && known.takesPrompt) settings["prompt"] = prompt;
+  return settings;
 }
 
-export function transcriptionSession(model: string, transcribeModel: string): Record<string, unknown> {
+export function transcriptionSession(model: string, transcribeModel: string, prompt: string | null = null): Record<string, unknown> {
   return {
     type: "session.update",
     session: {
@@ -70,7 +76,7 @@ export function transcriptionSession(model: string, transcribeModel: string): Re
           format: { type: "audio/pcm", rate: REALTIME_SAMPLE_RATE },
           // Push to talk: the app commits when Enter is pressed. Nothing is decided by silence.
           turn_detection: null,
-          transcription: transcriptionSettings(transcribeModel),
+          transcription: transcriptionSettings(transcribeModel, prompt),
         },
       },
     },

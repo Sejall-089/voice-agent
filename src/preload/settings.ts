@@ -52,6 +52,10 @@ const settings = {
   setTidyDictation(on: boolean): Promise<{ tidyDictation: boolean } | null> {
     return ipcRenderer.invoke("settings:set-tidy-dictation", on);
   },
+  // M41e. Applies at the next press.
+  setHearMyNames(on: boolean): Promise<{ hearMyNames: boolean } | null> {
+    return ipcRenderer.invoke("settings:set-hear-my-names", on);
+  },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).
   test(section: TestSection, typed: Record<string, string>): Promise<TestReply> {

@@ -67,6 +67,8 @@ export class RealtimeSession {
     model: string,
     transcribeModel: string,
     timeouts: RealtimeSessionTimeouts = {},
+    // M41e. The vocabulary for this press, or null. Sent only where the model takes it.
+    transcribePrompt: string | null = null,
   ): Promise<RealtimeSession> {
     let transport: RealtimeTransport;
     try {
@@ -76,7 +78,7 @@ export class RealtimeSession {
     }
     const session = new RealtimeSession(transport, timeouts);
     try {
-      await session.request("connect", [transcriptionSession(model, transcribeModel)], (e) => e.type === "session.updated", session.timeouts.connectMs);
+      await session.request("connect", [transcriptionSession(model, transcribeModel, transcribePrompt)], (e) => e.type === "session.updated", session.timeouts.connectMs);
     } catch (error) {
       session.close();
       throw error;

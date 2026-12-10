@@ -19,7 +19,9 @@ import {
 import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
-import { includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { hearMyNames, includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { CONNECTOR_NAMES, pressVocabulary } from "../core/vocabulary.ts";
+import { BUILT_IN_APPS } from "../core/apps.ts";
 import { RealtimeDictationTranscriber } from "../core/llm/realtime/RealtimeDictationTranscriber.ts";
 import { dismissedWhileRecording, forwardVoiceChunk, typedOverRecording } from "../core/llm/realtime/streamRouting.ts";
 import { grabScreen } from "./screen/ScreenGrabber.ts";
@@ -1007,11 +1009,26 @@ app.whenReady().then(() => {
   // M37b. The press's Realtime session: started by the hotkey (after its guards), used by the
   // bar's transcriber, then taken by the instruction. Null — local voice — when Realtime is not
   // available here or Settings says "on this computer"; the setting is read at every press.
+  // M41e. "Help it hear my names" (off by default), read at every press: the vocabulary from the
+  // four sources core/vocabulary.ts allows, and nothing else.
+  const vocabularyForPress = (): string | null =>
+    pressVocabulary(
+      hearMyNames(settings),
+      () => ({
+        channels: slackDirectory?.cachedNames() ?? [],
+        facts: memory.query(""),
+        apps: BUILT_IN_APPS.map((app) => app.label),
+        connectors: CONNECTOR_NAMES,
+      }),
+      (line) => console.log(line),
+    );
+
   const realtimeSlot = new RealtimeSlot(() => {
     if (!realtime.available || voiceMode(settings) !== "realtime") return null;
     const { model, transcribeModel, apiKey } = realtime;
+    const vocabulary = vocabularyForPress();
     return new RealtimePress(
-      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
+      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel, {}, vocabulary),
       CONNECT_TIMEOUT_MS,
       (code) => console.log(`[realtime] not connected (${code}): this instruction uses whisper and the chat model`),
       // M41c. "Send while I speak", read at every press like the voice setting.
@@ -1070,8 +1087,9 @@ app.whenReady().then(() => {
   const dictationSlot = new RealtimeSlot(() => {
     if (!realtime.available || voiceMode(settings) !== "realtime" || privateDictation(settings)) return null;
     const { model, transcribeModel, apiKey } = realtime;
+    const vocabulary = vocabularyForPress();
     return new RealtimePress(
-      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
+      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel, {}, vocabulary),
       CONNECT_TIMEOUT_MS,
       (code) => console.log(`[realtime] not connected (${code}): this dictation uses whisper`),
       { stream: sendWhileSpeaking(settings) },
