@@ -1432,11 +1432,19 @@ gaps: 1.6 waits on F8 (queued with M34), 2.4 needs the installed build, 5.7 (a r
 chance, and 8.3 (the scripts that click) runs only on her say. **5132 tests green across 215 files
 run (143 skipped).**
 
-**Next: the capabilities roadmap (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** In order:
-moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40), web search (M41), reading
-files, PDFs and web pages (M42), pointed walkthroughs of up to 15 steps (M43), clicking for you
-(M44), running on its own (M45), routines (M46), more apps (M47), learned preferences (M48), and Mac
-(M49). Each gets its own plan before any code.
+**Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
+things: the app used by many people, and doing tasks by voice. In order:
+1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).
+2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
+3. A beta for other people: onboarding, a signed installer, auto-update and opt-in crash
+   reports, with each user bringing their own key (M42).
+4. Web search and reading files and pages (M43).
+5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
+6. Pointing and clicking where Windows exposes no controls (M46).
+7. Routines (M47), more apps (M48) and learned preferences (M49).
+8. Hosted accounts (M50), then Mac (M51).
+
+Each milestone gets its own plan before any code.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

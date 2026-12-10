@@ -9943,7 +9943,8 @@ Post-v0:
       not reproduced, its log line (the window's class) kept; F2 of the notepad-font checklist
       seen again, still queued.
 
-- [ ] **The capabilities roadmap, M40 to M49.** Approved by Sejal 2026-12-10, after she compared
+- [ ] **The capabilities roadmap, M40 to M49 (v1; its order is replaced by v2, M40 to M51, at
+      the end of this entry).** Approved by Sejal 2026-12-10, after she compared
       the app with HeyClicky and asked for: pointed walkthroughs of up to 15 steps, many apps, web
       search, reading files, PDFs and web pages, learning her preferences, clicking for her,
       running on its own, routines, and Mac. She gave leave to change any scope rule in the way.
@@ -10061,15 +10062,58 @@ Post-v0:
       Its meter now counts a duration-billed transcription (it had read one as free).
     - **Owed:** her live pass (`docs/M40-live-checklist.md`, written 2026-12-10, 15 boxes), with
       F7's re-watch folded in (its 1.2 and 1.3).
-  - [ ] **M41 — web search** (OpenAI's `web_search`, a `safe` tool; sources as links), with P12.
-  - [ ] **M42 — reading files, PDFs and web pages** (`readFile`, `readPage`).
-  - [ ] **M43 — walkthroughs**, up to 15 pointed steps, each grounded when its turn comes.
-  - [ ] **M44 — clicking for you** through UI Automation patterns, risky names confirmed.
-  - [ ] **M45 — running on its own**: the agent loop, bounded (15 steps, 5 minutes, a call cap).
-  - [ ] **M46 — routines and launch at login.**
-  - [ ] **M47 — more apps**: add an MCP server, OAuth in the app, several accounts.
-  - [ ] **M48 — learning preferences, and "forget"** (takes M34's memory housekeeping).
-  - [ ] **M49 — Mac**, only when a Mac is available.
+  - **Roadmap v2, approved by Sejal 2026-12-10** (`docs/capabilities-roadmap.md`, top half). It
+    replaces the order of M41 to M49 above. She asked for two things: the app used by many people,
+    and doing tasks by voice, not only answering and pointing, as HeyClicky does. She gave leave
+    to change any rule or architecture.
+    - **Her answers:**
+      - each user brings their own key now, with the code kept ready for a hosted backend later;
+      - a beta of 10–100 people, on Windows first;
+      - user data stays on each PC;
+      - tasks happen on websites, in desktop apps, and across several apps;
+      - the beta comes first, then the task engine.
+    - **Rules v2 changes**, each in §2 only with its milestone:
+      - the recording may go while you speak (M41);
+      - cloud dictation (M41);
+      - signing, auto-update and opt-in crash reports (M42);
+      - clicking and the agent loop (M44–M45);
+      - a model's coordinate as a last resort, snapped, shown and confirmed (M46);
+      - scheduling (M47).
+    - **Rules that stay:**
+      - the gates on every step;
+      - a fixed risky-name list that confirms;
+      - content read from a page, file or email is data;
+      - keys never logged;
+      - no clicks in the app's own or in elevated windows;
+      - no accounts until M50.
+  - [ ] **M41 — hear faster**:
+    - streaming while you speak (`gpt-live-transcribe` on the open socket), and hold-to-talk;
+    - a vocabulary prompt built in code from your names;
+    - cloud dictation with a cleanup pass, with local whisper as the fallback and "Private mode";
+    - the transcriber test on her voice (a second provider only on her say).
+  - [ ] **M42 — beta for other people** (takes M35's owed items):
+    - onboarding;
+    - a signed installer and auto-update;
+    - CI;
+    - opt-in crash reports, scrubbed of text;
+    - a spend meter and a monthly cap;
+    - one `CredentialSource` seam for every provider client.
+  - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
+        with P12.
+  - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
+        two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
+        Automation patterns and the keyboard, and confirms risky names.
+  - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
+        the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
+  - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
+        control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
+        eval first, on her say.
+  - [ ] **M47 — routines and launch at login** (v1's M46).
+  - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
+  - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
+  - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,
+        quotas and billing. Planned only after the beta has run.
+  - [ ] **M51 — Mac** (v1's M49), only when a Mac is available.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

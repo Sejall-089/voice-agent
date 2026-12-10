@@ -22,10 +22,22 @@ truth for scope, stack, and decisions.
   and 7.15 are optional, 6.4 is seen only by chance, 8.3 runs on her say). Carried out of it: P12
   ("give me the link for YouTube" refused, the model left `openTarget`'s url blank) is deferred on
   her call to her coming plan for the agent's capabilities, to be folded in there; P3 goes with F8
-  to M34. **The capabilities roadmap (M40 to M49) was approved 2026-12-10** (`docs/capabilities-roadmap.md`;
-  spec.md §9): web search, reading files and pages, walkthroughs, clicking, the agent loop,
-  routines, more apps, learned preferences, then Mac. Each milestone gets its own Plan Mode plan
-  and §2 change first; until then §2 and the scope guardrails below stand as written. **M40 (moving off
+  to M34. **Roadmap v2 (M40 to M51) was approved 2026-12-10** (`docs/capabilities-roadmap.md`,
+  top half; spec.md §9), replacing v1's order the same day. It covers many users and doing tasks
+  by voice:
+  - M41 hear faster;
+  - M42 beta for other people (bring your own key, signed, auto-update);
+  - M43 web search and reading;
+  - M44 and M45 the task engine (desktop, then websites);
+  - M46 points from a screenshot where UI Automation is blind;
+  - M47 routines;
+  - M48 more apps;
+  - M49 preferences;
+  - M50 hosted accounts;
+  - M51 Mac.
+
+  Each milestone gets its own Plan Mode plan and §2 change first. Until then §2 and the scope
+  guardrails below stand as written. **M40 (moving off
   `gpt-4o-mini-transcribe`) is started, plan approved 2026-12-10** (`docs/M40-plan.md`): recon
   done, `gpt-transcribe` chosen as the default, M40c built (`LLM_TRANSCRIBE_MODEL`), the app-path
   eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`, F7's re-watch folded in). Nothing else is started without a person's say. **F7 (speech heard in another language) is built
@@ -55,6 +67,11 @@ truth for scope, stack, and decisions.
   MCP connectors, screenshots sent with an instruction and plain-text answers (M36), and the
   recording sent to OpenAI Realtime with "How it hears you" on Realtime (M37b) are all built —
   do not stop for those.
+- **Two process tiers (roadmap v2, 2026-12-10).** The **full process** (Plan Mode, recon, a
+  mutation pass, a live checklist, her ticks) applies to anything that can send, delete, click,
+  pay or run on its own. The **light process** (the typecheck, the suite, one person's look)
+  applies to prompt wording, visuals and docs. It has no mutation pass and no numbered checklist,
+  unless the change lets something act.
 - **MockShell first.** Build and test the core against `MockShell` before wiring the
   real `WindowsShell`. `/core` must never import `electron`.
 

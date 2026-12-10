@@ -8,9 +8,24 @@ for *status*, not for reasoning or philosophy.
 **Current status (as of 2026-12-10): M0-M34, M36, M37, taskbar pointing, M38 and M39 shipped. M39
 (the notch) closed 2026-12-10 after two live passes, 91 of 97 ticked (`docs/M39-live-checklist.md`),
 with named gaps (1.6 waits on F8, 2.4 the installed build, 5.7 and 7.15 optional, 6.4 by chance, 8.3
-on her say; spec.md §9 M39). P12 (a link request refused) is deferred to the capabilities roadmap (M40 to M49), approved 2026-12-10
-(`docs/capabilities-roadmap.md`): M40 is started, plan approved 2026-12-10 (`docs/M40-plan.md`): `gpt-transcribe` chosen, M40c built, the app-path eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`). M35, the public beta release, is
-paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
+on her say; spec.md §9 M39). The capabilities roadmap v1 (M40 to M49) was approved 2026-12-10, and
+its order was replaced the same day by **roadmap v2 (M40 to M51)**, which covers many users and
+doing tasks by voice (`docs/capabilities-roadmap.md`, top half). The v2 order:
+- M41 hear faster;
+- M42 beta for other people;
+- M43 web search and reading, with P12 (a link request refused);
+- M44 and M45 the task engine;
+- M46 screen points;
+- M47 routines;
+- M48 more apps;
+- M49 preferences;
+- M50 hosted accounts;
+- M51 Mac.
+
+M40 is started, plan approved 2026-12-10 (`docs/M40-plan.md`): `gpt-transcribe` chosen, M40c
+built, the app-path eval 12 of 12. Her live pass is owed (`docs/M40-live-checklist.md`). M35, the
+public beta release, is paused after B7b (`docs/M35-release-checklist.md`), and its owed items are
+folded into M42. M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
 all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-12-07 with

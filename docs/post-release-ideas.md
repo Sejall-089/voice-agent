@@ -22,7 +22,7 @@ priority.
    fixed list. If every one is taken, it has no hotkey and only the console says so ("Set HOTKEY
    in .env"), which an installed app cannot do. The beta's README Limits says this (B9). Found by
    the C7a `.env` listing, 2026-11-20.
-5. **Code signing and auto-update.** Both were deferred for the beta. Signing removes the
+5. **Code signing and auto-update.** *(Now in roadmap v2's M42, 2026-12-10.)* Both were deferred for the beta. Signing removes the
    SmartScreen warning. The downloaded whisper-cli and Piper are unsigned too.
    - **electron-builder 26**, pinned in B7 at 25.1.8, a long-settled release for Electron 33.
      npm warns that its build-time tree pulls in old `tar@6` / `glob@10`, which never ship in the
@@ -59,7 +59,11 @@ priority.
    - Use the free Windows 11 Enterprise evaluation ISO: create the VM with type Windows 11, tick
      Enable Audio Input, and share `dist` read-only.
    - Do the sitting there. Step 9 should then show the VC++ message.
-9. **Gaps against HeyClicky (heyclicky.com, compared 2026-12-04).** *(2026-12-10: the
+9. **Gaps against HeyClicky (heyclicky.com, compared 2026-12-04).** *(2026-12-10, later:
+   roadmap v2 renumbers what follows. Web search and reading are M43. Walkthroughs, clicking and
+   the agent loop are the task engine, M44 (desktop) and M45 (websites), plus M46 for screen
+   points. Routines are M47, connectors M48, preferences M49 and Mac M51. Code signing and
+   auto-update (idea 5) are M42.)* *(2026-12-10: the
    capabilities roadmap, `docs/capabilities-roadmap.md`, now covers web search (M41), reading files,
    PDFs and pages (M42), walkthroughs (M43), clicking and open-ended agents (M44, M45), routines and
    launch at login (M46), adding connectors from the app (M47), learning preferences (M48) and Mac
