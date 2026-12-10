@@ -1,5 +1,6 @@
 import { RealtimeError } from "../../errors.ts";
 import type { RealtimeSession } from "./session.ts";
+import { RealtimeStream } from "./stream.ts";
 
 // One press of the hotkey's Realtime session (M37b), started when the bar opens and used by the
 // instruction that press produces: first to transcribe (if it was spoken), then to plan.
@@ -9,10 +10,17 @@ import type { RealtimeSession } from "./session.ts";
 // NEVER REJECTS — a press whose connection failed, timed out, or was given up on answers null,
 // and the caller uses the computer's own voice and gpt-5-mini instead.
 
+export interface RealtimePressOptions {
+  // M41c, "Send while I speak": the recording is streamed to the session as it is spoken.
+  stream?: boolean;
+}
+
 export class RealtimePress {
   private session: RealtimeSession | null = null;
   private ended = false;
   private readonly ready_: Promise<RealtimeSession | null>;
+  // M41c. The recording as it is spoken, when "Send while I speak" is on; null otherwise.
+  readonly stream: RealtimeStream | null;
 
   constructor(
     start: () => Promise<RealtimeSession>,
@@ -20,7 +28,10 @@ export class RealtimePress {
     timeoutMs: number,
     // Told why a connection was not made: a code, never a message.
     onUnavailable: (code: string) => void = () => undefined,
+    options: RealtimePressOptions = {},
   ) {
+    const stream = options.stream === true ? new RealtimeStream() : null;
+    this.stream = stream;
     this.ready_ = new Promise<RealtimeSession | null>((resolve) => {
       let settled = false;
       const settle = (session: RealtimeSession | null, code?: string): void => {
@@ -33,11 +44,15 @@ export class RealtimePress {
         clearTimeout(timer);
         if (session !== null && this.ended) {
           session.close();
+          stream?.unavailable();
           resolve(null);
           return;
         }
         if (session === null && code !== undefined) onUnavailable(code);
         this.session = session;
+        // M41c. The kept chunks go now, BEFORE `ready()` answers anyone.
+        if (session === null) stream?.unavailable();
+        else stream?.attach(session);
         resolve(session);
       };
       const timer = setTimeout(() => settle(null, "timeout"), timeoutMs);
@@ -70,6 +85,9 @@ export class RealtimePress {
   close(): void {
     if (this.ended) return;
     this.ended = true;
+    // An uncommitted recording is cleared before the socket goes (Escape mid-speech, M41c); after
+    // Enter the stream has ended and this sends nothing.
+    this.stream?.cancel();
     this.session?.close();
     this.session = null;
   }

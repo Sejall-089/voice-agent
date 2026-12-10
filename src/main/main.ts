@@ -19,7 +19,8 @@ import {
 import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
-import { includeClipboard, readStoredSettings, seeScreen, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { includeClipboard, readStoredSettings, seeScreen, sendWhileSpeaking, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { dismissedWhileRecording, forwardVoiceChunk, typedOverRecording } from "../core/llm/realtime/streamRouting.ts";
 import { grabScreen } from "./screen/ScreenGrabber.ts";
 import { keepOutOfCaptures } from "./contentProtection.ts";
 import { notSetUpSentence, slackConfigured, type Feature } from "../core/setup.ts";
@@ -1012,6 +1013,8 @@ app.whenReady().then(() => {
       () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
       CONNECT_TIMEOUT_MS,
       (code) => console.log(`[realtime] not connected (${code}): this instruction uses whisper and the chat model`),
+      // M41c. "Send while I speak", read at every press like the voice setting.
+      { stream: sendWhileSpeaking(settings) },
     );
   });
 
@@ -1135,11 +1138,22 @@ app.whenReady().then(() => {
   // mean to dictate", and neither should ever produce a stray transcript. Both sessions'
   // abandon() no-op when idle, so it is safe to call both unconditionally — exactly one of
   // them can ever be non-idle at a time (mutual exclusion above / in dictate.ts).
-  shell.onTypingStarted(() => void voice?.abandon());
+  //
+  // M41c. With "Send while I speak", typing clears what was streamed (the session stays, the
+  // typed instruction plans on it), and a dismissal while recording clears it and closes the
+  // socket at once. The rules are in core/llm/realtime/streamRouting.ts, with their tests.
+  shell.onTypingStarted(() => {
+    void voice?.abandon();
+    typedOverRecording(realtimeSlot.current());
+  });
   shell.onDismissed(() => {
+    const wasRecording = voice?.getState() === "recording";
     void voice?.abandon();
     void dictation?.abandon();
+    dismissedWhileRecording(wasRecording, realtimeSlot.current());
   });
+  // M41c. The recording as it is spoken: to the press, only while the BAR records.
+  shell.onVoiceChunk((pcm) => forwardVoiceChunk(pcm, voice?.getState() === "recording", realtimeSlot.current()));
 
   // M23. The status pill and the needs-you chime. Built last, because "is the microphone or
   // the speaker busy" needs voice, dictation and speech to exist.

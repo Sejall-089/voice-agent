@@ -675,7 +675,7 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
       });
       await transcriber.transcribe(clip(SPEECH));
       expect(log).toEqual([
-        "[voice] heard by gpt-transcribe: 8 chars, other",
+        "[voice] heard by gpt-transcribe (sent at Enter): 8 chars, other",
         "[voice] not English: whisper hears it again",
         "[voice] heard by whisper: 16 chars, latin",
       ]);
@@ -707,13 +707,13 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
     it("heard by Realtime: the model, the length and the script", async () => {
       const { transcriber, log } = logged({ transcript: "what does this chart say?" });
       await transcriber.transcribe(clip(SPEECH));
-      expect(log).toEqual(["[voice] heard by gpt-transcribe: 25 chars, latin"]);
+      expect(log).toEqual(["[voice] heard by gpt-transcribe (sent at Enter): 25 chars, latin"]);
     });
 
     it("names whichever model LLM_TRANSCRIBE_MODEL chose, not a fixed one (M40)", async () => {
       const { transcriber, log } = logged({ transcript: "what does this chart say?" }, { transcribeModel: "gpt-realtime-whisper" });
       await transcriber.transcribe(clip(SPEECH));
-      expect(log).toEqual(["[voice] heard by gpt-realtime-whisper: 25 chars, latin"]);
+      expect(log).toEqual(["[voice] heard by gpt-realtime-whisper (sent at Enter): 25 chars, latin"]);
     });
 
     it("heard by whisper (local voice chosen): says whisper", async () => {

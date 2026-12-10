@@ -54,6 +54,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     includeClipboard: true,
     seeScreen: true,
     voiceMode: { mode: "realtime", unavailable: null },
+    sendWhileSpeaking: true,
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -112,6 +113,11 @@ function fakeBridge(
       calls.push(["setScreen", on]);
       current = { ...current, seeScreen: on };
       return Promise.resolve({ seeScreen: on });
+    },
+    setSendWhileSpeaking: (on: boolean) => {
+      calls.push(["setSendWhileSpeaking", on]);
+      current = { ...current, sendWhileSpeaking: on };
+      return Promise.resolve({ sendWhileSpeaking: on });
     },
     setVoiceMode: (mode: "realtime" | "local") => {
       calls.push(["setVoiceMode", mode]);
@@ -417,6 +423,25 @@ describe("Voice and privacy: the switches apply at once", () => {
     expect(calls).toContainEqual(["setScreen", false]);
     expect(calls.some((c) => c[0] === "save" || c[0] === "setClipboard")).toBe(false);
     expect(toggle("see my screen")?.checked).toBe(false);
+  });
+
+  it("Send while I speak (M41c): on by default, its own call, no Save; it says a cancelled recording was sent", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await goTo("Voice and privacy");
+    expect(toggle("Send while I speak")?.checked).toBe(true);
+    expect(host!.textContent).toContain("what you said has already reached OpenAI");
+    await click(toggle("Send while I speak"));
+    expect(calls).toContainEqual(["setSendWhileSpeaking", false]);
+    expect(calls.some((c) => c[0] === "save" || c[0] === "setScreen" || c[0] === "setVoiceMode")).toBe(false);
+    expect(toggle("Send while I speak")?.checked).toBe(false);
+  });
+
+  it("Send while I speak is not shown when the voice is on this computer (nothing is sent to stream)", async () => {
+    const { bridge } = fakeBridge(payload({ voiceMode: { mode: "local", unavailable: null } }));
+    await mount(bridge);
+    await goTo("Voice and privacy");
+    expect(toggle("Send while I speak")).toBeNull();
   });
 
   it("how it hears you (M37b): two choice cards saying where the recording goes; switches at once", async () => {

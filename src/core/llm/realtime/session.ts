@@ -1,7 +1,7 @@
 import { RealtimeError, type RealtimePhase } from "../../errors.ts";
 import type { RealtimeUsageBlock } from "../usage.ts";
 import type { RealtimeResponse } from "./parseResponse.ts";
-import { audioEvents, transcriptionSession, type RealtimeEvent, type RealtimeTransport } from "./protocol.ts";
+import { appendEvents, audioEvents, CLEAR_EVENT, COMMIT_EVENT, transcriptionSession, type RealtimeEvent, type RealtimeTransport } from "./protocol.ts";
 
 // One Realtime connection, for one press of the hotkey (M37b). Request and answer, one at a
 // time: the app never has two things in flight on a session, so each wait is for the next
@@ -17,6 +17,7 @@ export const PLAN_TIMEOUT_MS = 30_000;
 
 const TRANSCRIBED = "conversation.item.input_audio_transcription.completed";
 const TRANSCRIBE_FAILED = "conversation.item.input_audio_transcription.failed";
+const isTranscribed = (e: RealtimeEvent): boolean => e.type === TRANSCRIBED || e.type === TRANSCRIBE_FAILED;
 
 interface Waiter {
   phase: RealtimePhase;
@@ -86,18 +87,46 @@ export class RealtimeSession {
   // Send the recording and wait for its words. "" when nothing was said. `usage` is tokens for the
   // older models and seconds of audio for the new ones (M40b).
   async transcribe(pcm: Int16Array): Promise<{ text: string; usage: RealtimeUsageBlock | undefined }> {
-    const done = await this.request(
-      "transcribe",
-      audioEvents(pcm),
-      (e) => e.type === TRANSCRIBED || e.type === TRANSCRIBE_FAILED,
-      this.timeouts.transcribeMs,
-    );
+    return this.heard(await this.request("transcribe", audioEvents(pcm), isTranscribed, this.timeouts.transcribeMs));
+  }
+
+  private heard(done: RealtimeEvent): { text: string; usage: RealtimeUsageBlock | undefined } {
     if (done.type === TRANSCRIBE_FAILED) throw this.fail(new RealtimeError("transcribe", codeOf(done)));
     const transcript = done["transcript"];
     return {
       text: typeof transcript === "string" ? transcript : "",
       usage: done["usage"] as RealtimeUsageBlock | undefined,
     };
+  }
+
+  // M41c. Part of a recording, sent as it is spoken. Sends only: nothing answers an append, so
+  // nothing waits (the one-waiter rule is untouched). A send that throws breaks the session, so
+  // the commit at Enter fails and the recording goes to whisper, saying it reached OpenAI. Ignored
+  // once the session is broken or closed.
+  append(pcm: Int16Array): void {
+    if (this.broken !== null || this.closed || pcm.length === 0) return;
+    try {
+      for (const event of appendEvents(pcm)) this.transport.send(event);
+    } catch {
+      this.fail(new RealtimeError("transcribe", "send_failed"));
+    }
+  }
+
+  // M41c. Enter, for a streamed recording: everything was already appended, so only the commit
+  // goes, and the words are waited for as `transcribe` waits for them.
+  async commitAndWait(): Promise<{ text: string; usage: RealtimeUsageBlock | undefined }> {
+    return this.heard(await this.request("transcribe", [{ ...COMMIT_EVENT }], isTranscribed, this.timeouts.transcribeMs));
+  }
+
+  // M41c. A streamed recording cancelled (typing over it, Escape): what was appended and not
+  // committed is dropped. Best effort: a broken or closed session has nothing left to drop.
+  clear(): void {
+    if (this.broken !== null || this.closed) return;
+    try {
+      this.transport.send({ ...CLEAR_EVENT });
+    } catch {
+      this.fail(new RealtimeError("transcribe", "send_failed"));
+    }
   }
 
   // Ask for one response and wait for it to finish.

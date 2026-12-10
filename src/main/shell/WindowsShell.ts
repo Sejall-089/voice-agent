@@ -50,6 +50,9 @@ export interface Speaker {
 // limit computed from the clip (playbackLimit.ts). Reusing this one there is what cut every
 // utterance longer than 15 s short (M24).
 const RENDERER_REPLY_TIMEOUT_MS = 15_000;
+// M41c. A streamed frame is about 85 ms (4096 samples at 48 kHz, 1366 at 16 kHz); the tail at the
+// stop is shorter. One second of 16 kHz is far past either.
+const MAX_VOICE_CHUNK_SAMPLES = 16_000;
 
 // How long a result stays on screen when the bar was never focused (the voice path shows
 // it with showInactive, so the usual blur-to-hide never fires).
@@ -1022,6 +1025,16 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // VoiceSession.abandon(); the shell only carries the signal.
   onTypingStarted(handler: () => void): void {
     ipcMain.on("commandbar:typing", handler);
+  }
+
+  // M41c. The recording as it is spoken, from the bar's renderer only: 16 kHz PCM16 frames. A
+  // message from any other sender, or anything that is not a bounded Int16Array, is dropped.
+  onVoiceChunk(handler: (pcm: Int16Array) => void): void {
+    ipcMain.on("voice:chunk", (event, pcm: unknown) => {
+      if (event.sender !== this.window.webContents) return;
+      if (!(pcm instanceof Int16Array) || pcm.length === 0 || pcm.length > MAX_VOICE_CHUNK_SAMPLES) return;
+      handler(pcm);
+    });
   }
 
   // One-shot request/response over IPC, with a timeout so a dead renderer can't hang the

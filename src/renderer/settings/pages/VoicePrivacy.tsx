@@ -27,6 +27,10 @@ export function VoicePrivacy(props: {
     const reply = await window.settings.setScreen(on);
     if (reply !== null) setPayload({ ...payload, seeScreen: reply.seeScreen });
   };
+  const onSendWhileSpeaking = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setSendWhileSpeaking(on);
+    if (reply !== null) setPayload({ ...payload, sendWhileSpeaking: reply.sendWhileSpeaking });
+  };
   const onVoiceMode = async (mode: "realtime" | "local"): Promise<void> => {
     const reply = await window.settings.setVoiceMode(mode);
     if (reply !== null) setPayload({ ...payload, voiceMode: { ...payload.voiceMode, mode: reply.mode } });
@@ -76,6 +80,24 @@ export function VoicePrivacy(props: {
         <p className="intro" role="status">
           {payload.voiceMode.unavailable}
         </p>
+      )}
+      {payload.voiceMode.mode === "realtime" && (
+        <Card id="send-while-speaking" spot={spot}>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={payload.sendWhileSpeaking}
+              onChange={(e) => void onSendWhileSpeaking(e.target.checked)}
+            />
+            Send while I speak
+          </label>
+          <p className="intro">
+            Faster: your voice goes to OpenAI as you talk, so the words are ready when you stop. If
+            you press Escape or start typing, what you said has already reached OpenAI, and nothing
+            is done with it. When it is off, the recording goes only when you press Enter.
+          </p>
+        </Card>
       )}
 
       <h2 className="group">What it can see</h2>

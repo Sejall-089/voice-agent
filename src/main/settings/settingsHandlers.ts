@@ -14,6 +14,8 @@ import {
   seeScreen,
   setIncludeClipboard,
   setSeeScreen,
+  setSendWhileSpeaking,
+  sendWhileSpeaking,
   setVoiceMode,
   settingsView,
   voiceMode,
@@ -254,6 +256,7 @@ export function createSettingsIpc(
       includeClipboard: includeClipboard(deps.store),
       seeScreen: seeScreen(deps.store),
       voiceMode: { mode: voiceMode(deps.store), unavailable: realtimeUnavailable(config) },
+      sendWhileSpeaking: sendWhileSpeaking(deps.store),
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -360,6 +363,14 @@ export function createSettingsIpc(
       setVoiceMode(deps.store, mode);
       deps.log(`[settings] voice: ${mode === "realtime" ? "OpenAI Realtime" : "on this computer"}`);
       return { mode: voiceMode(deps.store) };
+    }),
+
+    // M41c. The same shape again, read at the next hotkey press.
+    "settings:set-send-while-speaking": guarded("set-send-while-speaking", async (on) => {
+      if (typeof on !== "boolean") return null;
+      setSendWhileSpeaking(deps.store, on);
+      deps.log(`[settings] send while I speak: ${on ? "on" : "off"}`);
+      return { sendWhileSpeaking: sendWhileSpeaking(deps.store) };
     }),
 
     "settings:test": guarded("test", async (section, typed) => {

@@ -3,7 +3,7 @@ import { describeHeard, heardScript } from "../../speech/heardScript.ts";
 import type { AudioClip, Transcriber } from "../../types.ts";
 import { reportUsage, usageFromRealtime, type UsageSink } from "../usage.ts";
 import type { RealtimePress } from "./press.ts";
-import { TRANSCRIBE_LANGUAGE } from "./protocol.ts";
+import { REALTIME_SAMPLE_RATE, TRANSCRIBE_LANGUAGE } from "./protocol.ts";
 import { wavToRealtimePcm } from "./resample.ts";
 
 // The bar's transcriber when OpenAI Realtime is the voice (M37b). The recording is sent on the
@@ -59,6 +59,28 @@ export class RealtimeTranscriber implements Transcriber {
     const session = await press.ready();
     if (session === null) return this.local(clip, REALTIME_NOT_USED, new RealtimeError("connect", "unavailable"));
 
+    // M41c. Streamed as it was spoken: only the commit is left. Any failure here is after audio
+    // went, so whisper hears the WAV and the bar says the recording reached OpenAI.
+    // With nothing streamed (no chunk ever arrived), the WAV goes at Enter as before M41: a commit
+    // of an empty buffer would fail, and the bar would wrongly say the recording reached OpenAI.
+    const stream = press.stream;
+    if (stream !== null && stream.isStreaming() && stream.sentSamples() === 0) stream.cancel();
+    if (stream !== null && stream.isStreaming()) {
+      const seconds = (stream.sentSamples() / REALTIME_SAMPLE_RATE).toFixed(1);
+      let text: string;
+      try {
+        const heard = await stream.finish();
+        text = heard.text;
+        reportUsage(this.deps.onUsage, usageFromRealtime("transcribe", this.deps.transcribeModel, heard.usage));
+      } catch (error) {
+        press.fail();
+        const failure = error instanceof RealtimeError ? error : new RealtimeError("transcribe", "error");
+        this.deps.log?.(`[realtime] streamed transcription failed (${failure.code}): used whisper`);
+        return this.local(clip, REALTIME_SENT_FAILED, failure);
+      }
+      return this.heard(clip, text, `streamed ${seconds} s before Enter`);
+    }
+
     let pcm: Int16Array;
     try {
       pcm = wavToRealtimePcm(clip.wav);
@@ -78,9 +100,14 @@ export class RealtimeTranscriber implements Transcriber {
       this.deps.log?.(`[realtime] transcription failed (${failure.code}): used whisper`);
       return this.local(clip, REALTIME_SENT_FAILED, failure);
     }
-    // Outside the try on purpose: a whisper failure while hearing it again is not a Realtime
-    // failure, and must not give up the press or run whisper a second time.
-    this.deps.log?.(`[voice] heard by ${this.deps.transcribeModel}: ${describeHeard(text)}`);
+    return this.heard(clip, text, "sent at Enter");
+  }
+
+  // Outside the tries on purpose: a whisper failure while hearing it again is not a Realtime
+  // failure, and must not give up the press or run whisper a second time. `how` names the path
+  // (M41c), so a re-watch can tell from the log which one ran.
+  private async heard(clip: AudioClip, text: string, how: string): Promise<string> {
+    this.deps.log?.(`[voice] heard by ${this.deps.transcribeModel} (${how}): ${describeHeard(text)}`);
     if (TRANSCRIBE_LANGUAGE === "en" && heardScript(text) === "other") return this.notEnglish(clip);
     return text;
   }

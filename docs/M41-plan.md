@@ -310,3 +310,20 @@ cleared. It reads only and sends no keys.
     instructions gain about 1 s.
   - `gpt-live-transcribe`'s early deltas could show your words in the bar while you speak. That
     is a possible addition to M41c, not a speed gain.
+
+### M41c, send while I speak (built 2026-12-10)
+Built as planned, with these settled in the build:
+- **Typing over a recording clears the buffer but keeps the socket**, because the typed
+  instruction is planned on that session. Escape while recording clears and closes it at once.
+  A dismissal after Enter leaves the press alone, as before.
+- **No chunk at all** (a microphone that delivered nothing): the WAV goes at Enter, so an empty
+  commit never fails a good recording.
+- **The 300 ms minimum** needed no new code: a clip under it never reaches the transcriber, and
+  its socket closes with the instruction.
+- **`gpt-live-transcribe`'s early deltas** (words in the bar while you speak) are not built.
+  Still a possible addition.
+- **What is streamed equals the WAV**, sample for sample. The downsampler needed `Math.fround` to
+  match the batch path's Float32Array; the tests found the one-step difference on their first
+  run.
+- **Tests:** `tests/realtimeStream.test.ts` (39), against an async fake that connects late.
+  Mutation pass 10 of 10 (spec.md §9 M41c).

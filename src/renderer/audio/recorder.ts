@@ -1,4 +1,4 @@
-import { downsampleTo16k, encodeWav, TARGET_SAMPLE_RATE } from "./wav.ts";
+import { downsampleTo16k, encodeWav, StreamDownsampler, TARGET_SAMPLE_RATE } from "./wav.ts";
 import { levelOf } from "./level.ts";
 
 // Microphone capture, renderer-side (M7). The command-bar window already exists and has
@@ -22,6 +22,7 @@ export class MicRecorder {
   private source: MediaStreamAudioSourceNode | null = null;
   private chunks: Float32Array[] = [];
   private lastLevel = 0;
+  private streamer: { downsampler: StreamDownsampler; onChunk: (pcm: Int16Array) => void } | null = null;
 
   isRecording(): boolean {
     return this.stream !== null;
@@ -32,7 +33,10 @@ export class MicRecorder {
     return this.stream === null ? 0 : this.lastLevel;
   }
 
-  async start(): Promise<void> {
+  // M41c. `onChunk`, when given, receives the recording AS IT IS SPOKEN: 16 kHz PCM16, frame by
+  // frame, the same samples the finished WAV will hold (StreamDownsampler), and the last few at
+  // `stop()`, before the clip is returned. Main decides whether any of it goes anywhere.
+  async start(onChunk?: (pcm: Int16Array) => void): Promise<void> {
     if (this.stream) return; // already recording; the state machine owns the toggle
 
     // Browser echo-cancellation/noise-suppression genuinely help whisper on a laptop mic.
@@ -45,11 +49,17 @@ export class MicRecorder {
     this.source = this.context.createMediaStreamSource(this.stream);
     this.processor = this.context.createScriptProcessor(FRAME_SIZE, 1, 1);
 
+    const streamer = onChunk === undefined ? null : new StreamDownsampler(this.context.sampleRate);
+    this.streamer = streamer === null ? null : { downsampler: streamer, onChunk: onChunk! };
     this.processor.onaudioprocess = (event): void => {
       // The event buffer is reused by the browser — copy, don't retain.
       const frame = new Float32Array(event.inputBuffer.getChannelData(0));
       this.chunks.push(frame);
       this.lastLevel = levelOf(frame);
+      if (streamer !== null) {
+        const pcm = streamer.push(frame);
+        if (pcm.length > 0) onChunk!(pcm);
+      }
     };
 
     this.source.connect(this.processor);
@@ -64,6 +74,12 @@ export class MicRecorder {
   async stop(): Promise<RecordedClip> {
     const sampleRate = this.context?.sampleRate ?? TARGET_SAMPLE_RATE;
     const chunks = this.chunks;
+    // M41c. The tail of the stream goes before the clip, so main has every sample at Enter.
+    const streamer = this.streamer;
+    if (streamer !== null) {
+      const tail = streamer.downsampler.flush();
+      if (tail.length > 0) streamer.onChunk(tail);
+    }
     await this.teardown();
 
     const samples = concat(chunks);
@@ -96,6 +112,7 @@ export class MicRecorder {
     }
     this.chunks = [];
     this.lastLevel = 0;
+    this.streamer = null;
   }
 }
 

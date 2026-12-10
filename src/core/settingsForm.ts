@@ -22,6 +22,8 @@ export interface SettingsPayload {
   // M37b. How a spoken instruction is heard: OpenAI Realtime or whisper on this PC. `unavailable`
   // says why Realtime cannot be used with the settings as saved (null when it can).
   voiceMode: { mode: "realtime" | "local"; unavailable: string | null };
+  // M41c. "Send while I speak": the recording streams to OpenAI as it is spoken.
+  sendWhileSpeaking: boolean;
   // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
   // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };

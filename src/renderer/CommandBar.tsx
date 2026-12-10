@@ -290,7 +290,8 @@ export function CommandBar(): JSX.Element {
     const offVoiceStart = window.api.onVoiceStart(() => {
       setEcho(null);
       void recorder
-        .start()
+        // M41c: every frame goes to main as it is spoken; main decides whether it goes further.
+        .start((pcm) => window.api.sendVoiceChunk(pcm))
         .then(() => window.api.voiceStarted())
         .catch((error: unknown) => window.api.voiceStarted(describe(error)));
     });

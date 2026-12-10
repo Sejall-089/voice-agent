@@ -40,6 +40,10 @@ const settings = {
   setVoiceMode(mode: "realtime" | "local"): Promise<{ mode: "realtime" | "local" } | null> {
     return ipcRenderer.invoke("settings:set-voice-mode", mode);
   },
+  // M41c. Applies at the next hotkey press — no Save, no restart.
+  setSendWhileSpeaking(on: boolean): Promise<{ sendWhileSpeaking: boolean } | null> {
+    return ipcRenderer.invoke("settings:set-send-while-speaking", on);
+  },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).
   test(section: TestSection, typed: Record<string, string>): Promise<TestReply> {

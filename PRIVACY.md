@@ -93,11 +93,16 @@ With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and
   only its settings (the transcription model, `gpt-transcribe` unless `LLM_TRANSCRIBE_MODEL` says
   otherwise, and the audio format). Nothing you said or have on
   screen is in it.
-- **When you press Enter**, the recording of what you said goes over that connection to be
-  transcribed. Then the planning call above goes over the same connection, as text and the
-  picture of the screen, exactly the content listed above. Typed instructions use it too.
-- **If you press Escape, start typing, or nothing was heard**, the connection is closed and
-  nothing was sent.
+- **While you speak** (with **Send while I speak** on, the default), your voice goes over that
+  connection as you talk, so the words are ready when you stop. **When you press Enter**, the app
+  asks for the words of what was sent. Then the planning call above goes over the same
+  connection, as text and the picture of the screen, exactly the content listed above. Typed
+  instructions use it too.
+- **If you press Escape or start typing**, what was sent is cleared, and on Escape the
+  connection is closed at once. **What you said before that has already reached OpenAI**,
+  though nothing is done with it.
+- **With Send while I speak off** (Settings → Voice and privacy), the recording goes only when
+  you press Enter. Escape, typing, or nothing heard then sends nothing.
 - **If OpenAI Realtime can't be reached**, the app listens on this computer instead and says
   nothing was sent. If it was reached but didn't send back what you said, the app listens on
   this computer and says your recording did reach OpenAI.

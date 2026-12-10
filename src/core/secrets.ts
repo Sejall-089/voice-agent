@@ -140,6 +140,19 @@ export function setVoiceMode(store: SettingsStore, mode: VoiceMode): void {
   store.set(VOICE_MODE, mode);
 }
 
+// M41c. "Send while I speak": with OpenAI Realtime hearing, the recording streams to OpenAI as it
+// is spoken, instead of all at Enter. DEFAULT ON — Sejal's decision, 2026-12-10 — so absent means
+// on; only "0" turns it off. Read at every press. With it off, the recording goes at Enter (M37b).
+export const SEND_WHILE_SPEAKING = "voice.sendWhileSpeaking";
+
+export function sendWhileSpeaking(store: SettingsStore): boolean {
+  return store.get(SEND_WHILE_SPEAKING) !== "0";
+}
+
+export function setSendWhileSpeaking(store: SettingsStore, on: boolean): void {
+  store.set(SEND_WHILE_SPEAKING, on ? "1" : "0");
+}
+
 // What the settings window is shown. Plain values as they are; secrets as presence only.
 export type FieldView =
   | { secret: false; value: string; source: ConfigSource | null }

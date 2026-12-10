@@ -77,7 +77,12 @@ export function transcriptionSession(model: string, transcribeModel: string): Re
   };
 }
 
-export function audioEvents(pcm: Int16Array): Record<string, unknown>[] {
+export const COMMIT_EVENT = { type: "input_audio_buffer.commit" } as const;
+// M41c. Drops what was appended and not committed: a recording cancelled while it streamed.
+export const CLEAR_EVENT = { type: "input_audio_buffer.clear" } as const;
+
+// The appends alone (M41c: a streamed recording sends these as it is spoken, and commits at Enter).
+export function appendEvents(pcm: Int16Array): Record<string, unknown>[] {
   const events: Record<string, unknown>[] = [];
   for (let start = 0; start < pcm.length; start += APPEND_CHUNK_SAMPLES) {
     const chunk = pcm.subarray(start, Math.min(pcm.length, start + APPEND_CHUNK_SAMPLES));
@@ -86,8 +91,12 @@ export function audioEvents(pcm: Int16Array): Record<string, unknown>[] {
       audio: Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength).toString("base64"),
     });
   }
-  events.push({ type: "input_audio_buffer.commit" });
   return events;
+}
+
+// The whole recording at once, then the commit: the recording sent at Enter (M37b).
+export function audioEvents(pcm: Int16Array): Record<string, unknown>[] {
+  return [...appendEvents(pcm), { ...COMMIT_EVENT }];
 }
 
 const imageUrl = (shot: Screenshot): string => `data:${shot.mime};base64,${shot.base64}`;

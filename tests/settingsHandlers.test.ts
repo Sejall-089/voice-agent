@@ -10,6 +10,7 @@ import {
   includeClipboard,
   seeScreen,
   voiceMode,
+  sendWhileSpeaking,
   readStoredSettings,
   type SecretBox,
 } from "../src/core/secrets.ts";
@@ -330,7 +331,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.navigation.take()).toEqual({ page: "accounts", card: "openai" });
   });
 
-  it("lists exactly these twenty-five channels", () => {
+  it("lists exactly these twenty-six channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -350,6 +351,7 @@ describe("every channel answers the settings window only", () => {
       "settings:save",
       "settings:set-clipboard",
       "settings:set-screen",
+      "settings:set-send-while-speaking",
       "settings:set-voice-mode",
       "settings:take-target",
       "settings:test",
@@ -448,6 +450,27 @@ describe("settings:set-clipboard applies at once", () => {
     const w = world();
     expect(await w.call("settings:set-clipboard", "0")).toBeNull();
     expect(includeClipboard(w.store)).toBe(true);
+  });
+});
+
+describe("settings:set-send-while-speaking (M41c)", () => {
+  it("is on by default (Sejal, 2026-12-10); switching it is stored and reported back", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).sendWhileSpeaking).toBe(true);
+    expect(sendWhileSpeaking(w.store)).toBe(true);
+    expect(await w.call("settings:set-send-while-speaking", false)).toEqual({ sendWhileSpeaking: false });
+    expect(sendWhileSpeaking(w.store)).toBe(false);
+    expect(((await w.call("settings:get")) as SettingsPayload).sendWhileSpeaking).toBe(false);
+    expect(await w.call("settings:set-send-while-speaking", true)).toEqual({ sendWhileSpeaking: true });
+    expect(sendWhileSpeaking(w.store)).toBe(true);
+  });
+
+  it("ignores anything but a boolean", async () => {
+    const w = world();
+    await w.call("settings:set-send-while-speaking", false);
+    expect(await w.call("settings:set-send-while-speaking", "on")).toBeNull();
+    expect(await w.call("settings:set-send-while-speaking", 1)).toBeNull();
+    expect(sendWhileSpeaking(w.store)).toBe(false);
   });
 });
 

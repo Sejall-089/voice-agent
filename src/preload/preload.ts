@@ -150,6 +150,11 @@ const api = {
   voiceStarted(error?: string): void {
     ipcRenderer.send("voice:started", null, error);
   },
+  // renderer → main (M41c): the recording as it is spoken, 16 kHz PCM16, a frame at a time. Main
+  // forwards it only to a press streaming with "Send while I speak" on, and drops it otherwise.
+  sendVoiceChunk(pcm: Int16Array): void {
+    ipcRenderer.send("voice:chunk", pcm);
+  },
   // renderer → main: the finished clip (or an error explaining why there isn't one).
   sendAudio(clip: { wav: Uint8Array; durationMs: number } | null, error?: string): void {
     ipcRenderer.send("voice:audio", clip, error);

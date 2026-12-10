@@ -241,11 +241,18 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
   went falls back to whisper and says the recording reached OpenAI.
 - **Changed by M41 (hear faster; approved by Sejal 2026-12-10, `docs/M41-plan.md`). Each line
   holds from the step that builds it. Until then, the lines above stand.**
-  - **Send while I speak (M41c).** A setting, on by default.
+  - **Send while I speak (M41c, built 2026-12-10).** A setting, on by default, in Settings →
+    Voice and privacy, shown only when the voice is OpenAI Realtime.
     - With it on, audio goes to OpenAI as you speak, from the moment the press's socket is ready.
-    - Escape, typing over the recording, or a clip shorter than the minimum clears the buffer and
-      closes the socket. **A cancelled recording has still been sent, and PRIVACY.md says so.**
-    - With it off, the recording goes at Enter, as above.
+      Chunks spoken before that are kept, and sent first, in order. At Enter only the last few
+      samples and the commit go.
+    - **Escape** while recording clears the buffer and closes the socket at once. **Typing** over
+      the recording clears the buffer but keeps the socket, because the typed instruction is
+      planned on it. A clip shorter than the minimum is never committed, and its socket closes
+      with the instruction. **A cancelled recording has still been sent, and PRIVACY.md says
+      so.**
+    - With it off, or when no chunk ever arrived, the recording goes at Enter, as above.
+    - What is streamed is sample for sample the WAV that whisper would hear. A test pins it.
     - Nothing is sent before the press, and the recording is never stored.
   - **Hold-to-talk (M41d).** Holding the hotkey and releasing it sends. A tap keeps the Enter
     behaviour.
@@ -10145,6 +10152,51 @@ Post-v0:
           0.75 s for a short command (`docs/M41-plan.md`).
         - Her voice set (`scripts/voice-set-record.cjs`, kept in the git-ignored `voice-set/`) is
           owed, and so is its scoring run on her say.
+      - **M41c, send while I speak, built 2026-12-10** (her "Yes, build M41c"; not yet live-run):
+        - **The renderer** downsamples each microphone frame to 16 kHz PCM16 as it arrives
+          (`StreamDownsampler`, `wav.ts`) and sends it on `voice:chunk`. The WAV at the stop is
+          unchanged, for whisper and the F7 guard.
+        - **Main** forwards a chunk only from the bar window, only an `Int16Array` of up to 16,000
+          samples, and only while the BAR is recording (`streamRouting.ts`), so dictation never
+          streams.
+        - **Core:** `RealtimeStream` (`stream.ts`) resamples to 24 kHz (`StreamResampler`), keeps
+          chunks until the press's socket opens, and sends them, in order, before `ready()`
+          answers. At Enter, `finish()` sends the last samples and commits. `RealtimeSession` gained
+          `append`, `commitAndWait` and `clear`.
+        - **Sample for sample:** the streamed audio equals the WAV resampled, as sent at Enter
+          before M41. Tests pin it at 48, 44.1, 32 and 16 kHz and across chunk splits. The first
+          run found one sample in about a hundred off by one step (a float32 rounding the batch
+          path does and the stream did not), now fixed.
+        - **Cancel:**
+          - Escape while recording clears and closes;
+          - typing clears and keeps the socket for the typed plan;
+          - after Enter, dismissing leaves the press alone, as before.
+        - **Fallbacks:**
+          - no chunk ever arrived: the WAV goes at Enter, instead of an empty commit (the fake
+            refuses one, as the server does);
+          - a stream or commit failure: whisper hears the WAV, with `REALTIME_SENT_FAILED`;
+          - no socket: `REALTIME_NOT_USED`.
+        - **The log** names the path: `[voice] heard by <model> (streamed N s before Enter)` or
+          `(sent at Enter)`.
+        - **The switch:** Settings → Voice and privacy → **Send while I speak**, on by default,
+          shown only with Realtime chosen, read at each press. PRIVACY.md says a cancelled
+          recording has already reached OpenAI.
+        - **Mutation pass, 10 of 10 caught:**
+          - kept chunks reordered;
+          - a cancel that does not clear;
+          - dismiss closing after Enter;
+          - dictation chunks forwarded;
+          - an empty stream committed;
+          - a streamed failure saying nothing was sent;
+          - the stream attached after `ready()` answers;
+          - the switch off still streaming;
+          - the default off;
+          - the resampler dropping its left neighbour.
+        - **Gaps:**
+          - the IPC guard in `WindowsShell.onVoiceChunk` (sender, type, size) lives in main and has
+            no test;
+          - so does the wiring in `main.ts`;
+          - the live checklist covers both.
   - [ ] **M42 — beta for other people** (takes M35's owed items):
     - onboarding;
     - a signed installer and auto-update;

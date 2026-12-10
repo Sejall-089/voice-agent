@@ -88,6 +88,17 @@ export function completedFor(model: string, transcript: string): RealtimeEvent {
   return event;
 }
 
+// M41c. NOT RECORDED: a commit with nothing appended could not be provoked by the recons (the app
+// never sends one). Written from OpenAI's Realtime reference: the server refuses an empty buffer
+// with an `error` event, code `input_audio_buffer_commit_empty`. The fake refuses one too, so a
+// stream that loses its audio cannot pass against it.
+export const COMMIT_EMPTY_EVENT: RealtimeEvent = {
+  type: "error",
+  error: { type: "invalid_request_error", code: "input_audio_buffer_commit_empty", message: "Error committing input audio buffer: buffer too small.", param: null },
+};
+// M41c. NOT RECORDED either: the reference's reply to `input_audio_buffer.clear`.
+export const CLEARED_EVENT: RealtimeEvent = { type: "input_audio_buffer.cleared" };
+
 export type ResponseScript = RealtimeEvent[] | "close" | "silent";
 
 export interface FakeScript {
@@ -111,13 +122,31 @@ export class FakeRealtimeTransport implements RealtimeTransport {
 
   constructor(private readonly script: FakeScript = {}) {}
 
+  // M41c. The audio appended since the last commit or clear, as the server's buffer holds it.
+  private buffer: Int16Array[] = [];
+  // Every committed buffer, in order: what the server actually transcribed.
+  public readonly committedAudio: Int16Array[] = [];
+  // Set to make the next send throw, as a socket that died mid-stream does.
+  public failSends = false;
+
   send(event: Record<string, unknown>): void {
     if (this.closed) throw new Error("socket is closed");
+    if (this.failSends) throw new Error("socket write failed");
     this.sent.push(event);
     const type = String(event["type"]);
     if (type === "session.update") this.answerUpdate(event);
+    if (type === "input_audio_buffer.append") this.buffer.push(decodePcm(String(event["audio"])));
+    if (type === "input_audio_buffer.clear") {
+      this.buffer = [];
+      this.later([CLEARED_EVENT]);
+    }
     if (type === "input_audio_buffer.commit") this.answerCommit();
     if (type === "response.create") this.answerResponse();
+  }
+
+  // M41c. Every append's audio since the socket opened, joined: what was sent, committed or not.
+  appendedAudio(): Int16Array {
+    return joinPcm(this.sent.filter((e) => e["type"] === "input_audio_buffer.append").map((e) => decodePcm(String(e["audio"]))));
   }
 
   onEvent(listener: (event: RealtimeEvent) => void): void {
@@ -160,6 +189,13 @@ export class FakeRealtimeTransport implements RealtimeTransport {
   }
 
   private answerCommit(): void {
+    const audio = joinPcm(this.buffer);
+    this.buffer = [];
+    if (audio.length === 0) {
+      this.later([COMMIT_EMPTY_EVENT]);
+      return;
+    }
+    this.committedAudio.push(audio);
     const transcript = this.script.transcript ?? "what's the capital of France?";
     if (transcript === "silent") return;
     if (transcript === "close") {
@@ -207,6 +243,23 @@ export class FakeRealtimeTransport implements RealtimeTransport {
   }
 }
 
+function decodePcm(base64: string): Int16Array {
+  const bytes = Buffer.from(base64, "base64");
+  const out = new Int16Array(bytes.length >> 1);
+  for (let i = 0; i < out.length; i += 1) out[i] = bytes.readInt16LE(i * 2);
+  return out;
+}
+
+export function joinPcm(parts: Int16Array[]): Int16Array {
+  const out = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
 // A session over a fake, started the way the app starts one: by default with the app's default
 // transcription model (M40).
 export async function fakeSession(
@@ -222,19 +275,27 @@ export async function fakeSession(
 // A press over a fake: what the hotkey begins and an instruction takes.
 export function fakePress(
   script: FakeScript = {},
-  options: { timeoutMs?: number; timeouts?: RealtimeSessionTimeouts; unavailable?: string[]; transcribeModel?: string } = {},
+  options: {
+    timeoutMs?: number;
+    timeouts?: RealtimeSessionTimeouts;
+    unavailable?: string[];
+    transcribeModel?: string;
+    // M41c: "Send while I speak".
+    stream?: boolean;
+    // M41c: how long the socket takes to open, so chunks can arrive before it (the app's ~1.2 s).
+    connectDelayMs?: number;
+  } = {},
 ): { press: RealtimePress; transport: FakeRealtimeTransport } {
   const transport = new FakeRealtimeTransport(script);
+  const open = (): Promise<FakeRealtimeTransport> =>
+    options.connectDelayMs === undefined
+      ? Promise.resolve(transport)
+      : new Promise((resolve) => setTimeout(() => resolve(transport), options.connectDelayMs));
   const press = new RealtimePress(
-    () =>
-      RealtimeSession.start(
-        () => Promise.resolve(transport),
-        "gpt-realtime-2.1-mini",
-        options.transcribeModel ?? TRANSCRIBE_DEFAULT_MODEL,
-        options.timeouts ?? {},
-      ),
+    () => RealtimeSession.start(open, "gpt-realtime-2.1-mini", options.transcribeModel ?? TRANSCRIBE_DEFAULT_MODEL, options.timeouts ?? {}),
     options.timeoutMs ?? 5_000,
     (code) => options.unavailable?.push(code),
+    { stream: options.stream === true },
   );
   return { press, transport };
 }

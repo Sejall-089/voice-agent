@@ -57,6 +57,84 @@ function downmix(samples: Int16Array, channels: number): Int16Array {
   return out;
 }
 
+// M41c. `resampleLinear`, chunk by chunk, for a recording streamed as it is spoken. THE SAME
+// OUTPUT, sample for sample, as `resampleLinear` over the whole recording: so what OpenAI hears
+// streamed is exactly what it heard sent at Enter, and what whisper hears from the WAV.
+//
+// An output sample needs the input sample to the right of its position, so each `push` emits only
+// the samples whose right neighbour has arrived; `flush` (at Enter) emits the rest with the whole-
+// recording rule (the last sample repeated, and `round(n * to / from)` samples in all).
+export class StreamResampler {
+  private readonly step: number;
+  // Input samples not yet passed; `base` is the index of the first one in the whole recording.
+  private pending: Int16Array = new Int16Array(0);
+  private base = 0;
+  private received = 0;
+  private produced = 0;
+  private flushed = false;
+
+  constructor(
+    private readonly from: number,
+    private readonly to: number,
+  ) {
+    this.step = from / to;
+  }
+
+  push(samples: Int16Array): Int16Array {
+    if (this.flushed || samples.length === 0) return new Int16Array(0);
+    const joined = new Int16Array(this.pending.length + samples.length);
+    joined.set(this.pending, 0);
+    joined.set(samples, this.pending.length);
+    this.pending = joined;
+    this.received += samples.length;
+    if (this.from === this.to) return this.take(this.received);
+    // Emit i while its right neighbour (floor(i * step) + 1) has arrived.
+    let end = this.produced;
+    while (Math.floor(end * this.step) + 1 < this.received) end += 1;
+    return this.take(end);
+  }
+
+  flush(): Int16Array {
+    if (this.flushed) return new Int16Array(0);
+    this.flushed = true;
+    if (this.received === 0) return new Int16Array(0);
+    const total = this.from === this.to ? this.received : Math.round((this.received * this.to) / this.from);
+    return this.take(total);
+  }
+
+  // Output samples [produced, end), then drop the input no later sample can need.
+  private take(end: number): Int16Array {
+    const count = Math.max(0, end - this.produced);
+    const out = new Int16Array(count);
+    const last = this.received - 1;
+    for (let k = 0; k < count; k += 1) {
+      const i = this.produced + k;
+      if (this.from === this.to) {
+        out[k] = this.at(i);
+        continue;
+      }
+      const position = i * this.step;
+      const left = Math.floor(position);
+      const fraction = position - left;
+      const a = this.at(Math.min(left, last));
+      const b = this.at(Math.min(left + 1, last));
+      out[k] = Math.round(a + (b - a) * fraction);
+    }
+    this.produced += count;
+    // The last sample is always kept: the whole-recording rule repeats it at the end.
+    const keepFrom = this.from === this.to ? this.produced : Math.min(Math.floor(this.produced * this.step), this.received - 1);
+    if (keepFrom > this.base) {
+      this.pending = this.pending.slice(keepFrom - this.base);
+      this.base = keepFrom;
+    }
+    return out;
+  }
+
+  private at(index: number): number {
+    return this.pending[index - this.base]!;
+  }
+}
+
 export function resampleLinear(samples: Int16Array, from: number, to: number): Int16Array {
   if (from === to) return samples.slice();
   if (samples.length === 0) return new Int16Array(0);
