@@ -42,6 +42,11 @@
 > taskbar. That read a near-empty window instead of Claude's. The cause is not yet pinned down,
 > and the log now names the window's class: watch 10.6.
 >
+> **10.5 AND 10.6 (Sejal, 2026-12-10): 39 of 95.** Both worked. 10.6 pointed at Claude's
+> microphone each time, so P8 did not come back; it stays noted, and the log will name the window
+> if it does. On her say, the window is now also checked at the moment the marker draws (P7's gap):
+> re-watch 10.7.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -428,14 +433,19 @@ ROLL each failed on the broken build.*
       the Pointing switch is on and **greyed out**, it cannot be flipped, and under it: "Set by
       POINTING_ENABLED in .env, which overrides this. Remove that line from .env and restart to use
       this." Then blank the line, restart, and run 2.3.
-- [ ] **10.5** (P7) With Claude in front, ask "point me to the microphone button", and while it is
+- [x] **10.5** (P7) With Claude in front, ask "point me to the microphone button", and while it is
       thinking, open the Voice Agent window. **Expect:** no marker is drawn over the Voice Agent
       window. The notch says "You've switched away from Claude — ask me again and I'll look at
       whatever's in front now." Open it within the first few seconds; see the gap under P7.
-- [ ] **10.6** (P8) Restart the app, click on Claude, then ask "point me to the microphone button"
+- [x] **10.6** (P8) Restart the app, click on Claude, then ask "point me to the microphone button"
       three times. **Expect:** each answer points at Claude's "Press and hold to record". If one
       points at the taskbar instead, copy the `[pointing] probe` lines above it from the terminal:
       they now name the window's class, which says what was read.
+- [ ] **10.7** (P7's gap) With Claude in front and the voice on, ask "point me to the microphone
+      button". When the answer **appears**, before the voice reaches "Pointing at", open the Voice
+      Agent window. **Expect:** no marker anywhere. The terminal shows `[main] pointer withdrawn at
+      release (the voice started the sentence naming it): the window it read is no longer in
+      front`. Then ask again without opening anything: the marker draws as before.
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
@@ -658,8 +668,12 @@ wraps.
   - Fixed 2026-12-10: focus on the Voice Agent window now counts as moving away, as an alt-tab does
     (`uia/stillCurrent.ts`). Re-watch 10.5.
   - Gap: the check runs when the answer is chosen, and the marker appears when the voice reaches the
-    sentence naming it, about 2–3 s later. Opening the window inside those seconds still shows the
+    sentence naming it, about 2–3 s later. Opening the window inside those seconds still showed the
     marker over it.
+  - Re-watched 2026-12-10 (10.5): worked.
+  - The gap closed 2026-12-10, on her say: the release asks again, just before drawing
+    (`markerLifecycle.ts`). False, or a check that fails, draws nothing, and the log says
+    `pointer withdrawn`. Re-watch 10.7.
 - **P8. The same question, answered from the taskbar once** (photos 2 and 3).
   - What happened: "point me to the microphone button", Claude in front both times. One answer
     pointed at Claude's "Press and hold to record". The other, the first question after a restart,
@@ -671,4 +685,6 @@ wraps.
     two guesses: Claude's tree going cold (it read 217 after 39 minutes idle), and the hidden
     "Windows Input Experience" and Settings windows (0 elements each, which would be refused).
   - Done 2026-12-10: the probe log line now names the window's class, never its title. Watch 10.6.
+  - 10.6 (2026-12-10): after a restart, it pointed at Claude's microphone each time. Not reproduced;
+    left open as a note, not a box.
 

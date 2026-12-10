@@ -398,3 +398,115 @@ describe("the island is told when the marker goes (M39i)", () => {
     expect(cleared).toBe(0);
   });
 });
+
+// M39 live pass 2, P7 (Sejal, 2026-12-10). pointAt checks the window it read is still in front
+// just before it answers, but the marker draws when the voice reaches the sentence naming the
+// target, 2–3 s later. Opening the Voice Agent window in between drew the marker over it. Now the
+// release asks again. The check is async with its own delay, as the real one is (a PowerShell
+// round trip): CLAUDE.md, M16.9.
+describe("the marker asks again, at the release, whether the window it read is still in front", () => {
+  let windows: FakeWindow[];
+  let events: string[];
+  let inFront: boolean | "fails";
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    windows = [];
+    events = [];
+    inFront = true;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function make(): MarkerLifecycle {
+    return new MarkerLifecycle(
+      () => {
+        const win = new FakeWindow(20);
+        windows.push(win);
+        return win;
+      },
+      15_000,
+      {
+        released: (why: ReleaseReason) => events.push(`released: ${why}`),
+        gone: () => events.push("gone"),
+        cleared: () => events.push("cleared"),
+        withdrawn: (why: ReleaseReason) => events.push(`withdrawn: ${why}`),
+      },
+      undefined,
+      () =>
+        new Promise<boolean>((resolve, reject) => {
+          // Read when the check RUNS, not when it was asked for: the user may move meanwhile.
+          setTimeout(() => (inFront === "fails" ? reject(new Error("ERR uia-failed")) : resolve(inFront)), 40);
+        }),
+    );
+  }
+
+  async function pointAndRelease(lifecycle: MarkerLifecycle): Promise<void> {
+    const done = lifecycle.point(params("Press and hold to record"));
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    lifecycle.cue({ kind: "result", willSpeak: false });
+  }
+
+  it("still in front: draws after the check, not before it", async () => {
+    const lifecycle = make();
+    await pointAndRelease(lifecycle);
+    expect(windows[0]!.releases).toBe(0); // the check has not answered yet
+    await vi.advanceTimersByTimeAsync(100);
+    expect(windows[0]!.releases).toBe(1);
+    expect(events).toEqual(["released: result"]);
+  });
+
+  it("moved away (the Voice Agent window opened) before the release: nothing is drawn, the marker goes", async () => {
+    const lifecycle = make();
+    await pointAndRelease(lifecycle);
+    inFront = false;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(windows[0]!.releases).toBe(0);
+    expect(windows[0]!.destroyed).toBe(true);
+    expect(events).toEqual(["cleared", "withdrawn: result"]);
+  });
+
+  it("a check that fails draws nothing either", async () => {
+    const lifecycle = make();
+    inFront = "fails";
+    await pointAndRelease(lifecycle);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(windows[0]!.releases).toBe(0);
+    expect(events).toEqual(["cleared", "withdrawn: result"]);
+  });
+
+  it("a second release while the first is checked is ignored: one check, one draw", async () => {
+    const lifecycle = make();
+    await pointAndRelease(lifecycle);
+    lifecycle.release("fallback");
+    lifecycle.cue({ kind: "result", willSpeak: false });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(windows[0]!.releases).toBe(1);
+    expect(events).toEqual(["released: result"]);
+  });
+
+  it("a new question while the check runs: the old answer neither draws nor reports", async () => {
+    const lifecycle = make();
+    await pointAndRelease(lifecycle);
+    const next = lifecycle.point(params("File"));
+    await vi.advanceTimersByTimeAsync(100);
+    await next;
+    expect(windows[0]!.destroyed).toBe(true);
+    expect(windows[0]!.releases).toBe(0);
+    expect(events).not.toContain("withdrawn: result");
+    expect(events).not.toContain("released: result");
+  });
+
+  it("drawn after the check, it is still dismissed 15 s after the draw", async () => {
+    const lifecycle = make();
+    await pointAndRelease(lifecycle);
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(14_800);
+    expect(windows[0]!.destroyed).toBe(false);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(windows[0]!.destroyed).toBe(true);
+  });
+});

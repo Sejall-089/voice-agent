@@ -680,6 +680,9 @@ app.whenReady().then(() => {
         // M39i: the marker went, drawn or not: the island may unfold.
         onCleared: () => island.markerGone(),
         log: (line) => console.log(line),
+        // M39 live pass 2 (P7): asked again as the marker is about to draw, 2–3 s after pointAt's
+        // own check. `elements` exists whenever pointing is on, which is when this is built.
+        stillCurrent: async () => (elements === null ? false : (await elements.verifyTarget()).stillCurrent),
         beforePoint: (footprint) => {
           const told = island.avoid(footprint);
           // Never the target's name or the answer: whether the island was told, whether it covers

@@ -49,7 +49,17 @@ export interface MarkerEvents {
   // M39i. Any marker went, drawn or not (cleared, dismissed), except one replaced by the next
   // point(): that one's successor has already told the island where it is. The island unfolds.
   cleared?: () => void;
+  // M39 live pass 2 (P7). Released, but not drawn: the window that was read is no longer in front
+  // (or the check could not say). The marker goes, as it would by `clear`.
+  withdrawn?: (why: ReleaseReason) => void;
 }
+
+// M39 live pass 2 (P7). Asked once more at the release, the moment the marker would draw: is the
+// window that was read still the one in front? pointAt asks the same just before it answers, but
+// the voice reaches the sentence naming the target 2–3 s later, and a person can open the Voice
+// Agent window, or switch apps, in between. False, or a check that fails, draws nothing: a marker
+// over the wrong window costs more than a missing one (pointAt.ts, M15's asymmetry).
+export type StillCurrentCheck = () => Promise<boolean>;
 
 //   result:   the answer was shown and there is no voice;
 //   sentence: the voice started the sentence naming the target;
@@ -61,8 +71,9 @@ interface Current {
   window: MarkerWindow;
   label: string;
   gone: () => void;
-  // Shown and waiting (`pointed` or `answered`), or drawn (`released`). Null while it loads.
-  state: CueState | "released" | null;
+  // Shown and waiting (`pointed` or `answered`), being checked before drawing (`checking`), or
+  // drawn (`released`). Null while it loads.
+  state: CueState | "checking" | "released" | null;
 }
 
 export class MarkerLifecycle {
@@ -74,6 +85,7 @@ export class MarkerLifecycle {
     private readonly dismissAfterMs: number,
     private readonly events: MarkerEvents = {},
     private readonly fallbackMs: number = RELEASE_FALLBACK_MS,
+    private readonly stillCurrent: StillCurrentCheck | null = null,
   ) {}
 
   async point(params: URLSearchParams): Promise<void> {
@@ -112,7 +124,7 @@ export class MarkerLifecycle {
   // no marker waiting: one drawn, loading or gone has nothing left to wait for.
   cue(event: CueEvent): void {
     const current = this.current;
-    if (current === null || current.state === null || current.state === "released") return;
+    if (current === null || current.state === null || current.state === "checking" || current.state === "released") return;
     const step = onCue(current.state, current.label, event);
     if (step.release) {
       this.release(event.kind === "result" ? "result" : event.text === null ? "ended" : "sentence");
@@ -122,10 +134,34 @@ export class MarkerLifecycle {
     if (step.fallbackMs !== null) this.armTimer(step.fallbackMs, () => this.release("fallback"));
   }
 
-  // Draw it now. Once per marker; the dismiss starts here.
+  // Draw it now, once the window that was read is checked to be still in front. Once per marker;
+  // the dismiss starts at the draw.
   release(why: ReleaseReason): void {
     const current = this.current;
-    if (current === null || current.state === null || current.state === "released") return;
+    if (current === null || current.state === null || current.state === "checking" || current.state === "released") return;
+    if (this.stillCurrent === null) {
+      this.draw(current, why);
+      return;
+    }
+    current.state = "checking";
+    // Nothing else may release or dismiss it while it is checked; a clear() still ends it.
+    this.cancelTimer();
+    const check = this.stillCurrent;
+    void check()
+      .catch(() => false)
+      .then((still) => {
+        // Cleared or replaced while the check ran: that marker is gone already.
+        if (this.current !== current) return;
+        if (still) {
+          this.draw(current, why);
+          return;
+        }
+        this.clear();
+        this.events.withdrawn?.(why);
+      });
+  }
+
+  private draw(current: Current, why: ReleaseReason): void {
     current.state = "released";
     current.window.release();
     this.events.released?.(why);

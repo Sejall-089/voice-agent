@@ -36,6 +36,7 @@ export interface WindowsScreenOptions {
   onPointing?: PointerOverlayOptions["onPointing"];
   onCleared?: PointerOverlayOptions["onCleared"];
   log?: PointerOverlayOptions["log"];
+  stillCurrent?: PointerOverlayOptions["stillCurrent"];
   // For a test only: what draws the marker.
   overlay?: Pick<PointerOverlay, "point" | "clear" | "dispose" | "cue">;
   // For a test only: the display a DIP rect falls on.
@@ -56,6 +57,7 @@ export class WindowsScreen implements ScreenSurface {
         ...(options.onPointing === undefined ? {} : { onPointing: options.onPointing }),
         ...(options.onCleared === undefined ? {} : { onCleared: options.onCleared }),
         ...(options.log === undefined ? {} : { log: options.log }),
+        ...(options.stillCurrent === undefined ? {} : { stillCurrent: options.stillCurrent }),
       });
     this.beforePoint = options.beforePoint;
     // The same lookup PointerOverlay.point places its window with.

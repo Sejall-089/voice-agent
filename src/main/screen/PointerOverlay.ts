@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { keepOutOfCaptures } from "../contentProtection.ts";
 import { app, BrowserWindow, screen } from "electron";
 import type { PointerTarget } from "../../core/types.ts";
-import { MarkerLifecycle, type MarkerWindow, type ReleaseReason } from "./markerLifecycle.ts";
+import { MarkerLifecycle, type MarkerWindow, type ReleaseReason, type StillCurrentCheck } from "./markerLifecycle.ts";
 import type { Rect } from "../../core/jobs/pill.ts";
 // overlayParams and overlayPlacement live in core since notepad-font F3, beside the footprint the
 // island keeps clear of (core/screen/markerPlacement.ts).
@@ -25,6 +25,9 @@ export interface PointerOverlayOptions {
   onCleared?: () => void;
   // M39f. One line for the log when a marker is released, saying why.
   log?: (line: string) => void;
+  // M39 live pass 2 (P7). Is the window that was read still in front? Asked at the release; false
+  // draws nothing (markerLifecycle.ts).
+  stillCurrent?: StillCurrentCheck;
 }
 
 // The on-screen marker (M15). A transparent, click-through, always-on-top window covering one
@@ -69,16 +72,27 @@ const RELEASED_BECAUSE: Record<ReleaseReason, string> = {
 // picture on screen for a moment (markerLifecycle.ts has the recon's numbers). Now each point()
 // opens a window that has never painted anything, and clear() destroys it.
 export class PointerOverlay {
-  constructor(private readonly options: PointerOverlayOptions = {}) {}
+  private readonly lifecycle: MarkerLifecycle;
 
-  private readonly lifecycle = new MarkerLifecycle(() => this.openWindow(), DISMISS_AFTER_MS, {
-    released: (why) => {
-      this.options.log?.(`[main] pointer released: ${RELEASED_BECAUSE[why]}`);
-      this.options.onPointing?.(true);
+  constructor(private readonly options: PointerOverlayOptions = {}) {
+    this.lifecycle = new MarkerLifecycle(
+    () => this.openWindow(),
+    DISMISS_AFTER_MS,
+    {
+      released: (why) => {
+        this.options.log?.(`[main] pointer released: ${RELEASED_BECAUSE[why]}`);
+        this.options.onPointing?.(true);
+      },
+      gone: () => this.options.onPointing?.(false),
+      cleared: () => this.options.onCleared?.(),
+      // The re-watch's proof line (10.7).
+      withdrawn: (why) =>
+        this.options.log?.(`[main] pointer withdrawn at release (${RELEASED_BECAUSE[why]}): the window it read is no longer in front`),
     },
-    gone: () => this.options.onPointing?.(false),
-    cleared: () => this.options.onCleared?.(),
-  });
+    undefined,
+    options.stillCurrent ?? null,
+  );
+  }
   // Where the next window is placed: the display the current answer falls on.
   private bounds: Rect | null = null;
   // Monotonic, so no two navigations ever share a URL. See `load()`. With a new window per answer
