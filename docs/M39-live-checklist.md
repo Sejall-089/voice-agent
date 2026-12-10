@@ -71,6 +71,10 @@
 > **SECTION 5 (Sejal, 2026-12-10): 67 of 97.** "Section 5 worked right." 5.7 (a real send to Slack,
 > optional) is left open until she says she sent one. Next: section 6.
 >
+> **SECTION 6 (Sejal, 2026-12-10): 73 of 97.** 6.1, 6.2 and 6.5–6.8 worked. 6.3 and 6.4 were unclear
+> as written and are rewritten as steps. Her terminal showed all six pointing runs released by
+> the voice naming the target, so neither the no-voice path nor the safety net had run yet.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -290,27 +294,33 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
 
 ## 6. The pointer (M39f)
 
-- [ ] **6.1** From Notepad ask **"where do I change the font?"** with the voice on. **Expect:** a blue
+- [x] **6.1** From Notepad ask **"where do I change the font?"** with the voice on. **Expect:** a blue
       cursor (white edge, upright) flies out of the notch on a curve, as the voice **starts the
       sentence naming the control**; it traces a snug rounded box round the control like a pen,
       a small ripple where it lands, then a light fill, a glow, and the name tag on the cursor's
       tail at the box's bottom-right corner. Console: `[main] pointer released: the voice started
       the sentence naming it`.
-- [ ] **6.2** The answer in the notch has a **blue dot** while the marker is up, gone with it.
-- [ ] **6.3** Same with the voice turned off (no voice files, or speech off). **Expect:** it flies as
-      soon as the answer shows. Console: `[main] pointer released: the answer showed, with no
-      voice`.
-- [ ] **6.4** If the voice never says the control's name (a different phrasing). **Expect:** it still
-      flies within a few seconds. Console: `[main] pointer released: the fallback, nothing released
-      it in time` or `…: the voice ended before naming it`.
-- [ ] **6.5** Ask **"where is the volume?"** (a tray icon). **Expect:** the box is centred on the
+- [x] **6.2** The answer in the notch has a **blue dot** while the marker is up, gone with it.
+- [ ] **6.3** The pointer with the app's voice **off**. Steps: in `.env`, put `#` at the start of
+      the `PIPER_EXE_PATH` and `PIPER_MODEL_PATH` lines; restart `npm run dev`; check the terminal
+      says `[main] voice output disabled`. From Notepad ask "where do I change the font?".
+      **Expect:** no voice; the cursor flies as soon as the answer appears in the notch. Terminal:
+      `[main] pointer released: the answer showed, with no voice`. Then remove the two `#` and
+      restart, so the voice is back.
+- [ ] **6.4** The safety net: the voice speaks but never says the button's name. It cannot be made to
+      happen on purpose (it depends on the model's wording), so this box is watched by chance. In
+      any later pointing run, if the terminal's `[main] pointer released:` line ends with `the
+      fallback, nothing released it in time` or `the voice ended before naming it`, check that the
+      marker still drew, within about 3 seconds of the voice starting. Covered by
+      `pointingCue.test.ts` and `markerLifecycle.test.ts` until then.
+- [x] **6.5** Ask **"where is the volume?"** (a tray icon). **Expect:** the box is centred on the
       icon with an equal gap on every side, the cursor upright with its tip on the box's **right
       edge**, the tag **above**. **Take a photo and zoom it**: the box must sit on the volume icon,
       not one icon off (taskbar lesson R.1).
-- [ ] **6.6** Ask about a taskbar button (**"where's Notepad on my taskbar?"**). **Expect:** as 6.5.
-- [ ] **6.7** Ask about something the app cannot find (**"where is the warp drive?"**). **Expect:**
+- [x] **6.6** Ask about a taskbar button (**"where's Notepad on my taskbar?"**). **Expect:** as 6.5.
+- [x] **6.7** Ask about something the app cannot find (**"where is the warp drive?"**). **Expect:**
       words only in the notch, grey question line with a pointer icon, nothing drawn.
-- [ ] **6.8** With Windows animations **off**, 6.1 again. **Expect:** the box, fill and tag drawn at
+- [x] **6.8** With Windows animations **off**, 6.1 again. **Expect:** the box, fill and tag drawn at
       once, no flight.
 
 ## 7. The Voice Agent window (M39g)
