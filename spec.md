@@ -239,6 +239,24 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
   **On this computer**, when the provider is not OpenAI, or with no OpenAI key. A Realtime connect
   failure falls back to whisper with "Nothing was sent"; a transcription failure after the audio
   went falls back to whisper and says the recording reached OpenAI.
+- **Changed by M41 (hear faster; approved by Sejal 2026-12-10, `docs/M41-plan.md`). Each line
+  holds from the step that builds it. Until then, the lines above stand.**
+  - **Send while I speak (M41c).** A setting, on by default.
+    - With it on, audio goes to OpenAI as you speak, from the moment the press's socket is ready.
+    - Escape, typing over the recording, or a clip shorter than the minimum clears the buffer and
+      closes the socket. **A cancelled recording has still been sent, and PRIVACY.md says so.**
+    - With it off, the recording goes at Enter, as above.
+    - Nothing is sent before the press, and the recording is never stored.
+  - **Hold-to-talk (M41d).** Holding the hotkey and releasing it sends. A tap keeps the Enter
+    behaviour.
+  - **Cloud dictation (M41f).** Ctrl+M streams to OpenAI the same way. The transcript then gets
+    a cleanup pass (fillers, punctuation, casing) on the same session. A deterministic guard in
+    core types the raw transcript whenever the cleanup changed the words. **"Private dictation"**
+    (off by default) keeps dictation on whisper, on this PC, and so does an unreachable
+    OpenAI.
+  - **Your words (M41e).** The transcription may carry a vocabulary prompt, built in code from
+    channel, app and connector names and short remembered facts. It never contains clipboard,
+    screen or history text.
 
 **Added after v0 (taskbar pointing, after M37) — asked for by Sejal 2026-12-06 ("why this is not
 sovlable"), planned and approved the same day.** One M16 line is reversed on purpose:
@@ -10091,6 +10109,21 @@ Post-v0:
     - a vocabulary prompt built in code from your names;
     - cloud dictation with a cleanup pass, with local whisper as the fallback and "Private mode";
     - the transcriber test on her voice (a second provider only on her say).
+    - **Started 2026-12-10; plan approved** (`docs/M41-plan.md`).
+      - **Her answers:**
+        - "Send while I speak" is on by default;
+        - dictation is OpenAI plus a cleanup pass, with "Private dictation" for whisper;
+        - the voice test uses OpenAI models only ("whatever is best"), with ElevenLabs kept as a
+          later option.
+      - **Build order:**
+        - M41a: the §2 scope lines.
+        - M41b: recon. The `prompt` probe and the key-hold watch are free; streaming latency and
+          her voice set are paid, on her say.
+        - M41c: streaming.
+        - M41d: hold-to-talk.
+        - M41e: the vocabulary prompt.
+        - M41f: cloud dictation.
+        - Then the eval, the mutation pass and the live checklist.
   - [ ] **M42 — beta for other people** (takes M35's owed items):
     - onboarding;
     - a signed installer and auto-update;

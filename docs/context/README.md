@@ -23,7 +23,7 @@ doing tasks by voice (`docs/capabilities-roadmap.md`, top half). The v2 order:
 - M51 Mac.
 
 M40 is started, plan approved 2026-12-10 (`docs/M40-plan.md`): `gpt-transcribe` chosen, M40c
-built, the app-path eval 12 of 12. Her live pass is owed (`docs/M40-live-checklist.md`). M35, the
+built, the app-path eval 12 of 12. Her live pass is owed (`docs/M40-live-checklist.md`). M41 (hear faster) is started, plan approved 2026-12-10 (`docs/M41-plan.md`). M35, the
 public beta release, is paused after B7b (`docs/M35-release-checklist.md`), and its owed items are
 folded into M42. M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by

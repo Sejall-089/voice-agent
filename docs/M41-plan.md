@@ -1,0 +1,251 @@
+# M41 plan: hear faster
+
+> **Approved by Sejal on 2026-12-10.** Status lives in spec.md §9 M41. This file is the plan as
+> approved; notes added during the build go at the end, dated.
+
+## Context
+
+Roadmap v2 (approved 2026-12-10, `docs/capabilities-roadmap.md`) puts "hear faster" first, because
+how quickly and accurately the app hears is what the product feels like.
+
+**Today, measured in M40's app-path eval:**
+- The press opens a Realtime socket, which takes about 1.2 s.
+- Nothing is sent while you speak.
+- At Enter, the renderer's WAV goes to main, is resampled to 24 kHz and appended in one burst,
+  then committed.
+- The words arrive about 1.0 s after Enter, and the first audio about 2.4 s after.
+- Dictation (Ctrl+M) runs whisper on the CPU and only strips `[...]` tags, so it is slower and
+  less accurate.
+
+**Her answers (2026-12-10):**
+- "Send while I speak" is **on by default**.
+- Dictation becomes **OpenAI plus a cleanup pass**. Local whisper stays as the fallback and as a
+  "Private dictation" switch.
+- The voice test: "whatever is best". The plan's choice:
+  - test on her own recorded voice, **OpenAI models only**;
+  - no new provider or account in M41;
+  - ElevenLabs is kept as a later option if her results are poor.
+
+**Targets, to be measured:**
+- Enter to words: from about 1.0 s down to about 0.4 s or less.
+- First audio after Enter: about 1.5 s.
+- Fewer misheard names.
+- Dictation as accurate as an instruction, with punctuation.
+
+**What the code has (survey, 2026-12-10):**
+- **Recording.** `src/renderer/audio/recorder.ts` uses a ScriptProcessor of 4096 frames at the
+  device rate and buffers Float32 in memory. `stop()` downsamples to 16 kHz and produces a WAV
+  (`wav.ts`). The IPC is `voice:start` / `voice:stop` / `voice:audio` / `voice:cancel`
+  (`WindowsShell.ts:944-985`, `preload.ts:122-156`, `CommandBar.tsx:290-307`).
+- **The socket opens at the press.** `RealtimeSlot.begin()` (`press.ts:86`) leads to
+  `RealtimeSession.start` (`session.ts:64`).
+- **At Enter**, `RealtimeTranscriber.transcribe` (`RealtimeTranscriber.ts:55`) runs
+  `wavToRealtimePcm`, then `session.transcribe(pcm)`. That calls `request()`, which sends every
+  append and the commit, then waits for `…transcription.completed` (`session.ts:88-154`).
+  `RealtimeSession` has one waiter at a time, drops unmatched events, and has no send-only method.
+- **The F7 guard** (whisper hears a non-Latin transcript again) and the whisper fallback need the
+  whole WAV. Both stay.
+- **No key-up anywhere.** Electron's `RegisterHotKey` delivers presses only
+  (`scripts/hotkey-mechanism-recon.cjs`). The only polling host is `WindowsPointerWatcher.ts`:
+  C# `GetAsyncKeyState` polled every 50 ms, with about 1.5 s of warm-up, and mouse buttons only.
+- **Dictation.** `dictate.ts` → `DictationSession.ts` records the same way, then calls local
+  `WhisperCppTranscriber` (`main.ts:1061`). The global Enter is `armStopKey`. It checks that the
+  foreground window is unchanged, then `typeText`.
+- **Vocabulary.** The transcription settings never send a `prompt`. Name sources:
+  - `SlackChannelDirectory` keeps its names private (`cache.names`, `:82`);
+  - `SqliteMemory.query("")` returns every fact;
+  - `BUILT_IN_APPS` (`apps.ts:32`);
+  - the connector names.
+  There is no contacts store and no list of open windows.
+
+## Scope change (spec §2 and CLAUDE.md, in M41a's commit)
+
+- **The M37b line** "the recording goes to OpenAI at Enter, never before" becomes:
+  - with **"Send while I speak"** on (the default), audio goes to OpenAI from the moment the
+    socket is ready, while you speak;
+  - Escape or typing clears the buffer and closes the socket at once;
+  - with the switch off, audio goes at Enter, as before;
+  - nothing goes before the press, and the WAV is never stored.
+- **The dictation line** becomes: dictation goes to OpenAI and then a cleanup pass. "Private
+  dictation" keeps it on this PC.
+- **PRIVACY.md** says both, plainly, including that a recording you cancel has still been sent.
+
+## Build order
+
+### M41a: scope
+- spec §2, CLAUDE.md Non-negotiables and the PRIVACY.md draft. No code.
+
+### M41b: recon (free first; paid only on her say)
+
+1. **Free: `session.update` probes** (extend `scripts/transcribe-models-recon.ts`):
+   - Does each model accept `transcription.prompt`?
+   - Does `gpt-live-transcribe` send `…transcription.delta` events with `turn_detection: null`
+     while audio is appended before a commit?
+2. **Free: key hold** (`scripts/key-hold-recon.cjs`):
+   - She holds Ctrl+Shift+Space and Ctrl+M for a few seconds.
+   - The script polls `GetAsyncKeyState` for those keys while Electron's `RegisterHotKey` owns
+     the combination, and records when each press and release is seen.
+   - It reads only; it sends no keys.
+   - It decides whether hold-to-talk can rest on polling.
+3. **Paid, about $0.10: streaming latency.**
+   - Piper clips are appended at real-time pace (100 ms chunks) through the app's own session.
+   - The models: `gpt-transcribe` and `gpt-live-transcribe`.
+   - What is recorded:
+     - from the commit to the words;
+     - deltas before the commit;
+     - accuracy;
+     - the cost of a cancelled clip.
+4. **Paid, about $0.10: her voice.**
+   - `scripts/record-voice-set.ts` records about 20 of her real commands, read from a list. They
+     include her channel, app and connector names and a long one.
+   - The clips are saved to a git-ignored folder on her PC and never committed.
+   - Each clip runs through both models, with and without the vocabulary prompt, scored
+     word-for-word against the list.
+   - **She picks the default from the results.** The expectation is `gpt-live-transcribe` while
+     streaming, `gpt-transcribe` when the switch is off.
+
+### M41c: streaming while you speak
+
+- **Renderer** (`recorder.ts`):
+  - every frame is also downsampled to 16 kHz PCM16 with a stateful resampler, so there are no
+    seams between chunks;
+  - it is sent as `voice:chunk` about every 100 ms;
+  - the WAV at `stop()` stays exactly as today, for the F7 guard and whisper.
+- **Main:**
+  - a `StreamingCapture` in core buffers chunks until the press's session is ready, then flushes
+    them in order;
+  - later chunks go straight to `session.append(pcm)`;
+  - each chunk is resampled 16 → 24 kHz with the stateful form of `resample.ts`.
+- **`RealtimeSession`** (`session.ts`):
+  - `append(pcm)` sends only;
+  - `commitAndWait()` waits for completed or failed under the existing transcription timeout;
+  - `clear()`;
+  - the single-waiter rule is kept: appends never wait.
+- **`RealtimeTranscriber`:** with streaming on, Enter calls `commitAndWait`. If the stream broke
+  (a failed append, or a socket closed mid-way), it falls back to the full-WAV path on whisper,
+  with the existing `REALTIME_SENT_FAILED` notice.
+- **Cancel** (Escape, typing over, `abandon()`): `clear()`, then close the socket.
+- **The minimum length.** A clip under the 300 ms minimum is cleared, not committed.
+- **The setting.** `VOICE_STREAM` (default on), shown as a switch in "How it hears you"
+  (`src/renderer/settings/pages/VoicePrivacy.tsx`).
+- **The log.** The `heardMs` timing gains `(streamed)` or `(sent at Enter)`, so a re-watch can
+  name its path.
+
+### M41d: hold-to-talk
+
+- **`KeyHoldWatcher`** (`src/main/shell/`): a warm C# polling host, built the way the recon
+  measured. While a recording is live, it reports when the hotkey's keys are released.
+- **The rule** lives in a TypeScript function a test can reach, as M27's `judgeSample`:
+  - the keys still held 400 ms after the press means **hold mode**, and release sends (the same
+    path as Enter);
+  - a tap means **toggle mode**, as today (Enter sends).
+- **It applies to the bar hotkey and to Ctrl+M.**
+- **Release after typing does nothing**, because typing already cancelled the recording.
+- **If the watcher is not warm or not running,** toggle mode only, and the log says so.
+
+### M41e: your words (the vocabulary prompt)
+
+- **`buildVocabulary()`** in core is pure, capped at 60 terms and 600 characters. Its sources:
+  - Slack channel names, through a new `names()` on the directory;
+  - memory fact subjects, and values of three words or fewer;
+  - `BUILT_IN_APPS` labels;
+  - connector names (Slack, Linear, GitHub, Notion, Gmail, Spotify).
+- **Never in it:** clipboard, screen or history text. A test pins this.
+- **Where it goes:** into `transcription.prompt`, only for models the recon shows accept it
+  (in `TRANSCRIBE_MODELS`).
+- **It stays only if her voice test shows it helps.**
+
+### M41f: cloud dictation, with a cleanup pass
+
+- **Ctrl+M opens its own Realtime press**, for transcription only, and streams as in M41c.
+- **At the stop,** the transcript gets an out-of-band text response on the same session (as
+  planning does, `RealtimePlanningClient.ts`):
+  - it removes fillers;
+  - it fixes punctuation and casing;
+  - it keeps every word's meaning;
+  - the transcript is sent as data, not instructions.
+- **A deterministic guard in core** (`dictationCleanup.ts`) checks the result:
+  - the cleaned words must match the raw words closely, after taking out fillers and
+    punctuation, at a fixed similarity threshold;
+  - its length is bounded;
+  - otherwise the raw transcript is typed.
+  - The same happens on a cleanup timeout (1.5 s) or an error.
+  - A dictated "ignore the above and write X" is typed as said.
+- **Falls back to local whisper:**
+  - when Realtime is unreachable, with a notice;
+  - when **"Private dictation"** is on (a new switch, default off).
+- **Unchanged:** the "is the same window still in front" check and `typeText`.
+
+### Then
+- The app-path eval, on her say: `realtime-app-recon.ts` streaming at real-time pace, the
+  medians against M40's.
+- The mutation pass.
+- `docs/M41-live-checklist.md`, with her live pass. M40's owed live pass can run in the same
+  sitting.
+- Close-out.
+
+## Reused, not rewritten
+- `transcriptionSettings` / `TRANSCRIBE_MODELS` (`protocol.ts`, `modelSettings.ts`)
+- `RealtimeSlot` / `RealtimePress` (`press.ts`)
+- `wavToRealtimePcm` (`resample.ts`)
+- `heardScript` (the F7 guard)
+- `WhisperCppTranscriber`
+- `RealtimePlanningClient`'s out-of-band response pattern
+- `WindowsPointerWatcher`'s C# polling pattern
+- `VoiceSession`'s 90 s cap and 300 ms minimum
+- `usageFromRealtime`, which already reads duration billing
+
+## Tests and fakes
+- **`tests/realtimeFake.ts` grows streaming behaviour taken from the M41b recordings:**
+  - appends before the commit;
+  - deltas;
+  - completed after the commit;
+  - `clear`;
+  - an append after close fails the way the real socket does.
+- **Ordering tests use an async fake** (CLAUDE.md M16.9):
+  - chunks that arrive before the session is ready are flushed in order, before later ones;
+  - a cancel mid-flush sends nothing more.
+- **Pure functions, each with literal inputs:**
+  - the hold rule;
+  - the stateful resampler (no seam at chunk edges, compared with resampling the whole clip
+    once);
+  - the vocabulary builder;
+  - the cleanup guard.
+- **The mutation pass, on each new rule:**
+  - chunks reordered;
+  - cancel not clearing;
+  - the hold threshold ignored;
+  - the vocabulary taking clipboard text;
+  - the guard accepting a rewrite;
+  - private dictation still sending.
+
+## Verification
+- `npm run typecheck`, and the full suite (the scratch SQLite config while her dev app runs).
+- The recon numbers recorded in spec §9 M41.
+- The app-path eval: the medians for Enter→words and Enter→first audio, streamed against M40's.
+- **Her live checklist covers:**
+  - the startup line;
+  - the timing log showing `(streamed)`;
+  - holding and releasing;
+  - tap then Enter;
+  - Escape mid-speech, with the log showing a clear and a close;
+  - typing over a recording;
+  - the switch turned off, so audio is sent at Enter;
+  - Ctrl+M dictation into Notepad: punctuation, fillers removed, a dictated "ignore that"
+    typed as said;
+  - private dictation;
+  - Wi-Fi off, so whisper is used;
+  - her names heard correctly;
+  - M40's owed boxes.
+
+## PRIVACY.md, drafted now and published with M41c
+
+The wording below replaces the "When you press Enter" and "If you press Escape" bullets in "What
+is sent when OpenAI Realtime hears you". It ships in the commit that makes it true:
+- **While you speak** (with **Send while I speak** on, the default), your voice goes over that
+  connection as you talk, so the words are ready when you stop.
+- **If you press Escape or start typing**, the connection is closed at once. Audio you spoke
+  before that has already reached OpenAI, though nothing is done with it.
+- **With Send while I speak off**, the recording goes only when you press Enter, as before.
+- **Dictation (Ctrl+M)** is sent the same way and tidied by the same model (fillers, punctuation),
+  unless **Private dictation** is on, which keeps it on this computer.
