@@ -26,9 +26,9 @@ shows the sentence as written) is built and its re-watch is owed (`docs/caption-
 re-watched (`docs/notepad-font-live-checklist.md`, 3 of 4 ticked). Its F3 (the island covered
 what was pointed at) is fixed and re-watched; its F4 (a tall island has no clear place) is
 left as a known limit on her say.**
-The newest context file is `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07), a summary of M37 and
-taskbar pointing and what M38 needs. `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) summarizes M20
-to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for
+The newest context file is `PROJECT_CONTEXT_UPDATE_12.md` (2026-12-10), a summary of M38 and M39
+and what comes next. `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07) summarizes M37 and taskbar
+pointing, and `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) M20 to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for
 each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live checklist:
 
 - **M20 - GitHub issues, the second connector.** `docs/M20-live-checklist.md`: 15 boxes
@@ -364,11 +364,12 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
-2. `PROJECT_CONTEXT_UPDATE_11.md` — status through taskbar pointing, and what M38 needs
-3. `PROJECT_CONTEXT_UPDATE_10.md` — M20 to M36
-4. `spec.md` §9 (M20 to M37, taskbar pointing) and the checklists above — the detail behind them
-5. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
-6. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
+2. `PROJECT_CONTEXT_UPDATE_12.md` — status through M39, and what comes next
+3. `PROJECT_CONTEXT_UPDATE_11.md` — M37 and taskbar pointing
+4. `PROJECT_CONTEXT_UPDATE_10.md` — M20 to M36
+5. `spec.md` §9 (M20 to M39) and the checklists above — the detail behind them
+6. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
+7. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
    through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus
    `future_scope_post_m14.md`
 
@@ -399,3 +400,6 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 - `PROJECT_CONTEXT_UPDATE_10.md`: M20 to M36 - still accurate about them, but its status and
   "what the next session needs" (M37) are done. M37 and taskbar pointing are covered by
   `PROJECT_CONTEXT_UPDATE_11.md`.
+- `PROJECT_CONTEXT_UPDATE_11.md`: M37 and taskbar pointing - still accurate about them, but its
+  status and "what the next session needs" (M38) are done. M38 and M39 are covered by
+  `PROJECT_CONTEXT_UPDATE_12.md`.
