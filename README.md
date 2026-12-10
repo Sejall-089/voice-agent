@@ -1410,8 +1410,8 @@ greyed out, naming the line to remove; 10.4 and 2.3 then worked (37 of 92). Her 
 found P7: the marker was drawn over the Voice Agent window, opened while it thought. Fixed, so focus
 there now counts as moving away. They also found P8: one answer read a near-empty window and
 pointed at the taskbar. Its cause is open; the log now names the window's class. 10.5 and 10.6 then
-worked (39 of 95), and the window is now checked again as the marker draws. **5114 tests green.**
-Next: 10.7, 1.14, and on from section 3.
+worked, and the window is now checked again as the marker draws; 10.7 then worked (40 of 95).
+**5114 tests green.** Next: 1.14, and on from section 3.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

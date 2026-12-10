@@ -9867,13 +9867,13 @@ Post-v0:
           - the answer ignored (always draw);
           - a second release during the check not ignored;
           - a superseded marker's check still acting.
-        - Re-watch 10.7.
+        - Re-watched 2026-12-10 (10.7): worked. P7 closed.
       - **P8, open: the same question once read a 2-element window and answered from the taskbar.**
         - Not Claude's tree going cold, and not the hidden input or Settings windows; the read-only
           `scripts/cold-tree-recon.ts` measured each.
         - The probe log line now names the window's class (never its title), so the next one names
           itself. 10.6 (2026-12-10): it pointed at Claude each time; not reproduced, kept as a note.
-        - Tests: 5114 passed, 143 skipped, 214 files run (+1 skipped). 39 of 95 ticked.
+        - Tests: 5114 passed, 143 skipped, 214 files run (+1 skipped). 40 of 95 ticked.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

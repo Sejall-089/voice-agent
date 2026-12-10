@@ -47,6 +47,9 @@
 > if it does. On her say, the window is now also checked at the moment the marker draws (P7's gap):
 > re-watch 10.7.
 >
+> **10.7 (Sejal, 2026-12-10): 40 of 95.** Worked. P7 is closed, its gap included. Section 10 is
+> complete. Next: 1.14 when she is ready, and on from section 3.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -441,7 +444,7 @@ ROLL each failed on the broken build.*
       three times. **Expect:** each answer points at Claude's "Press and hold to record". If one
       points at the taskbar instead, copy the `[pointing] probe` lines above it from the terminal:
       they now name the window's class, which says what was read.
-- [ ] **10.7** (P7's gap) With Claude in front and the voice on, ask "point me to the microphone
+- [x] **10.7** (P7's gap) With Claude in front and the voice on, ask "point me to the microphone
       button". When the answer **appears**, before the voice reaches "Pointing at", open the Voice
       Agent window. **Expect:** no marker anywhere. The terminal shows `[main] pointer withdrawn at
       release (the voice started the sentence naming it): the window it read is no longer in
@@ -673,7 +676,7 @@ wraps.
   - Re-watched 2026-12-10 (10.5): worked.
   - The gap closed 2026-12-10, on her say: the release asks again, just before drawing
     (`markerLifecycle.ts`). False, or a check that fails, draws nothing, and the log says
-    `pointer withdrawn`. Re-watch 10.7.
+    `pointer withdrawn`. Re-watched 2026-12-10 (10.7): worked.
 - **P8. The same question, answered from the taskbar once** (photos 2 and 3).
   - What happened: "point me to the microphone button", Claude in front both times. One answer
     pointed at Claude's "Press and hold to record". The other, the first question after a restart,
