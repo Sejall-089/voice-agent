@@ -9973,6 +9973,29 @@ Post-v0:
       (closed list, each model's language field decided in core), tests with a fake that rejects
       what the server rejects, a mutation pass; the app-path eval on her say; the live checklist,
       with F7's owed re-watch folded in.
+    - **M40b step 1, free recon (2026-12-10, `scripts/transcribe-models-recon.ts`):** the app's
+      own socket, one `session.update` per model and shape, no audio, nothing generated; error
+      code, type and param recorded, never the message.
+      - Her key lists: `gpt-transcribe`, `gpt-live-transcribe`, `gpt-realtime-whisper`,
+        `gpt-4o-transcribe`, `gpt-4o-transcribe-diarize`, `gpt-4o-mini-transcribe` (and its
+        `-2025-03-20`, `-2025-12-15` snapshots), `whisper-1`.
+      - **`gpt-transcribe` and `gpt-live-transcribe`** accept `languages: ["en"]` AND the old
+        `language: "en"`, which the server turns into `languages: ["en"]` (echo:
+        `"language":null,"languages":["en"]`). Both fields together: `invalid_value`. So the
+        plan's premise was wrong: changing only the name would have worked today. The app still
+        sends `languages` to these two, the documented shape, so it does not rest on the server
+        converting an old field it may stop accepting.
+      - **`gpt-4o-mini-transcribe` (and snapshots), `gpt-4o-transcribe`, `gpt-realtime-whisper`**
+        take only `language`; `languages` is `invalid_parameter`, param
+        `session.audio.input.transcription.languages`. `gpt-4o-transcribe-diarize` is refused
+        as a Realtime transcriber (`invalid_parameter`, param `…transcription.model`).
+      - Neither field: accepted by every one but diarize.
+      - **Prices (OpenAI's model pages, 2026-12-10):** `gpt-transcribe` $0.0045 a minute;
+        `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017 a minute; `gpt-4o-mini-transcribe`
+        $1.25 / $5 per 1M audio tokens, marked Deprecated. `gpt-transcribe`'s page lists the
+        Realtime endpoint as "not supported" (transcription sessions only), though its config was
+        accepted in the app's `realtime` session: whether it then TRANSCRIBES there is for the paid
+        run to show.
   - [ ] **M41 — web search** (OpenAI's `web_search`, a `safe` tool; sources as links), with P12.
   - [ ] **M42 — reading files, PDFs and web pages** (`readFile`, `readPage`).
   - [ ] **M43 — walkthroughs**, up to 15 pointed steps, each grounded when its turn comes.

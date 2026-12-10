@@ -30,6 +30,13 @@ F7's language check, and an eval on her say.
 
 Expected default: **`gpt-transcribe`**, unless the recon numbers say otherwise.
 
+**What M40b step 1 changed (free recon, 2026-12-10; spec §9 M40):** the new models also accept
+the old `language` and convert it, so the premise above was wrong; only both fields together are
+refused (`invalid_value`). The older models refuse `languages` (`invalid_parameter`). The
+per-model field stays in the plan, sending the documented shape. `gpt-realtime-whisper` is also on
+her key (takes `language`, $0.017 a minute) and joins the paid run. Prices: `gpt-transcribe`
+$0.0045 a minute, the two streaming models $0.017.
+
 ## Build order
 
 ### M40a — the scope line first (first commit)
