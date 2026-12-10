@@ -77,6 +77,32 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     expect(shell.narrations).toEqual([]);
   });
 
+  // M39 live 3.6 (Sejal, 2026-12-10, P9). Over a Notepad run as administrator, Enter never reached
+  // the app (Windows gives a non-elevated app no keys while an elevated window is in front), so the
+  // recording ran to the 90 s cap. Now such a window is refused before the microphone opens.
+  it("a window run as administrator is refused before recording: no microphone, no Enter armed", async () => {
+    const { shell, session, logs } = setup({
+      transcriber: new FakeTranscriber("hi"),
+      foreground: [{ handle: 9, title: "Untitled - Notepad", aboveUs: true }],
+    });
+    await session.begin();
+    expect(session.getState()).toBe("idle");
+    expect(shell.recordingsStarted).toBe(0);
+    expect(shell.armStopKeyCalls).toBe(0);
+    expect(shell.dictationViews).toEqual([{ kind: "elevated", app: "Notepad" }]);
+    expect(logs).toContain("[dictate] refused, the window runs as administrator");
+  });
+
+  it("a window not known to run above the app records as before", async () => {
+    const { shell, session } = setup({
+      transcriber: new FakeTranscriber("hi"),
+      foreground: [{ handle: 9, title: "Untitled - Notepad", aboveUs: false }],
+    });
+    await session.begin();
+    expect(shell.recordingsStarted).toBe(1);
+    expect(shell.dictationViews).toEqual([{ kind: "dictating", app: "Notepad" }]);
+  });
+
   it("a window with no title is 'the focused window' to the notch (app null)", async () => {
     const { shell, session } = setup({ transcriber: new FakeTranscriber("hi"), foreground: [{ handle: 7, title: null }] });
     await session.begin();

@@ -9881,8 +9881,16 @@ Post-v0:
           (`scripts/hotkey-mechanism-recon.cjs`, error 1409 on a second claim). So that does not
           explain why one arrived and the other did not.
         - Her run of its listen mode over an elevated window is next.
-        - Likely fix: refuse at Ctrl+M when the window runs as administrator, since Windows blocks
-          typing into it from this app anyway.
+        - Her listen run: Enter reached a non-elevated app from an ordinary Notepad and not from an
+          elevated one.
+        - Fixed: the input host's FG reply now carries the window's integrity level and its own
+          (`IntegrityOfWindow`, `parseForegroundReply`, `runsAboveUs`). Dictation refuses a higher
+          one before recording, with a grey line saying so (`DictationView` "elevated").
+        - An unreadable level (-1, system processes) is not a refusal.
+        - Tests: `foregroundReply.test.ts`, `DictationSession.test.ts`, `notchDictation.test.ts`.
+          Mutations, each caught: the refusal skipped; `>` made `>=` with the own-level check
+          dropped.
+        - 5125 passed, 143 skipped, 215 files run (+1 skipped). Re-watch: 3.6, rewritten.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -87,6 +87,20 @@ describe("dictationLine: each state's words, colour, bars and hint", () => {
     expect(dictationDetail(view)).toBe("Typing was blocked partway through (4/38 keystrokes delivered)");
   });
 
+  // M39 live 3.6 (P9): refused before recording, so "nothing was recorded" is known, and there is
+  // nothing to copy. Grey, as a can't-do.
+  it("a window run as administrator: grey, says so, nothing to copy", () => {
+    expect(dictationLine({ kind: "elevated", app: "Notepad" })).toEqual({
+      text: "Notepad runs as administrator, so I can't type into it. Nothing was recorded.",
+      hint: null,
+      tone: "grey",
+      bars: "off",
+      copy: false,
+    });
+    expect(dictationLine({ kind: "elevated", app: null }).text).toMatch(/^That window runs as administrator/);
+    expect(foldAfterMs({ kind: "elevated", app: null })).toBe(DICTATION_REFUSED_MS);
+  });
+
   it("only a refusal has a detail line", () => {
     expect(dictationDetail({ kind: "refused", reason: "focusMoved", detail: null })).toBeNull();
     expect(dictationDetail({ kind: "failed", sentence: "x" })).toBeNull();

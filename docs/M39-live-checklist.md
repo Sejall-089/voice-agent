@@ -54,6 +54,11 @@
 > elevated Notepad, Enter did not finish dictation, which ran on to the 90 s cap. The cause is
 > being narrowed down: her run of `scripts/hotkey-mechanism-recon.cjs --listen 20` is next.
 >
+> **P9 FIXED (2026-12-10).** Her listen run: Enter reached the script from the ordinary Notepad and
+> not from the elevated one. Windows gives this app no keys while a window run as administrator is
+> in front. Dictation now reads the window's integrity level at Ctrl+M and refuses such a window
+> before recording. 3.6 is rewritten for that; re-watch it.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -204,11 +209,13 @@ if the screen looked right (CLAUDE.md, R.3).
       said** chip; it stays about 12 s. Press the chip: it reads "Copied", and pasting gives your
       words. Console: `[dictate] refused, focus moved before typing`, then `[dictate] copied what
       was said to the clipboard (N characters)`.
-- [ ] **3.6** Ctrl+M into an app running **as administrator** (an elevated Notepad). **Expect:** red
-      "Couldn't type into that window." with the host's sentence, and the chip. Console: `[dictate]
-      refused, typing failed`.
-      *Pass 2 (2026-12-10): not as expected (P9). Enter did not finish the dictation; it recorded
-      on to the 90 s cap.*
+- [ ] **3.6** Ctrl+M into an app running **as administrator** (an elevated Notepad). **Expect
+      (rewritten 2026-12-10, P9):** nothing is recorded. The notch shows grey "Notepad runs as
+      administrator, so I can't type into it. Nothing was recorded.", with no Copy chip, and folds
+      after about 12 s. Console: `[dictate] refused, the window runs as administrator`. Then Ctrl+M
+      in an ordinary Notepad still dictates as in 3.1.
+      *Pass 2 (2026-12-10): not as first written (P9). Enter did not finish the dictation; it
+      recorded on to the 90 s cap.*
 
 ## 4. Background jobs in the compact notch (M39d)
 
@@ -714,4 +721,15 @@ wraps.
   - Whatever that shows, the app cannot type into an elevated window: Windows blocks that from a
     non-elevated one. So the likely fix is to refuse at Ctrl+M, before recording, with a sentence
     saying the window runs as administrator.
+  - Her listen run: Enter reached the script once, from the ordinary Notepad, and not from the
+    elevated one. Ctrl+Alt+F11 reached it from neither: on her laptop F11 likely needs Fn, so that
+    half says nothing. So Windows gives this app no keys while an elevated window is in front.
+    Ctrl+M starting the dictation is not yet explained; the fix does not depend on it.
+  - Fixed 2026-12-10: the input host reads the window's integrity level beside its own
+    (`IntegrityOfWindow`), and dictation refuses a higher one before the microphone opens:
+    grey, "… runs as administrator, so I can't type into it. Nothing was recorded."
+  - A level the host cannot read (system processes, measured -1) is not a refusal; dictation
+    goes on as before there.
+  - Through the real host on her PC, Claude's window read as not above. Only she can make an
+    elevated window (a UAC prompt), so the refusal itself is the re-watch: 3.6, rewritten.
 

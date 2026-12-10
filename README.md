@@ -1412,8 +1412,10 @@ there now counts as moving away. They also found P8: one answer read a near-empt
 pointed at the taskbar. Its cause is open; the log now names the window's class. 10.5 and 10.6 then
 worked, and the window is now checked again as the marker draws; 10.7 then worked (40 of 95).
 **5114 tests green.** 1.14 and 3.1–3.5 then worked (46 of 95). 3.6 found P9: over a Notepad run as
-administrator, Enter did not finish dictation. Being narrowed down with
-`scripts/hotkey-mechanism-recon.cjs`. Next: its listen run, then on from 3.6 and section 4.
+administrator, Enter did not finish dictation. Her run of
+`scripts/hotkey-mechanism-recon.cjs` showed Windows gives this app no keys while a window run as
+administrator is in front. So Ctrl+M now refuses such a window before recording, in grey. **5125
+tests green.** Next: re-watch 3.6, then section 4.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

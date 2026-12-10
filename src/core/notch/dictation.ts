@@ -31,7 +31,10 @@ export type DictationView =
   // host's own sentence when typing itself failed; null when focus moved first.
   | { kind: "refused"; reason: "focusMoved" | "typingFailed"; detail: string | null }
   // It broke before there was anything to type (red): the microphone, or the transcription.
-  | { kind: "failed"; sentence: string };
+  | { kind: "failed"; sentence: string }
+  // M39 live 3.6 (P9). The window runs as administrator, so nothing was recorded (grey: can't do).
+  // Windows gives this app no keys while it is in front, so Enter could not have finished it.
+  | { kind: "elevated"; app: string | null };
 
 // How long a FINISHED dictation stays on screen before the notch folds away. A typed one or an
 // empty one says all it has to at a glance; a refusal waits longer, for "Copy what you said".
@@ -40,7 +43,7 @@ export const DICTATION_REFUSED_MS = 12_000;
 
 export function foldAfterMs(view: DictationView): number | null {
   if (view.kind === "typed" || view.kind === "nothing") return DICTATION_DONE_MS;
-  if (view.kind === "refused" || view.kind === "failed") return DICTATION_REFUSED_MS;
+  if (view.kind === "refused" || view.kind === "failed" || view.kind === "elevated") return DICTATION_REFUSED_MS;
   return null;
 }
 
@@ -124,6 +127,14 @@ export function dictationLine(view: DictationView): DictationLine {
       };
     case "failed":
       return { text: view.sentence, hint: null, tone: "red", bars: "off", copy: false };
+    case "elevated":
+      return {
+        text: `${view.app ?? "That window"} runs as administrator, so I can't type into it. Nothing was recorded.`,
+        hint: null,
+        tone: "grey",
+        bars: "off",
+        copy: false,
+      };
   }
 }
 

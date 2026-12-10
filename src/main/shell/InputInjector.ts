@@ -23,6 +23,10 @@ export interface ForegroundWindow {
   // Best-effort window title, for narration ("Dictating into — Untitled - Notepad"). Null
   // when the OS could not name it; that is not a reason to refuse, only to narrate blindly.
   title: string | null;
+  // M39 live 3.6 (P9): the window's process runs at a higher integrity level than this app (run as
+  // administrator). Windows then delivers no keys to this app (Enter cannot finish dictation) and
+  // blocks typing into it, so dictation refuses before it records. Absent means not known to.
+  aboveUs?: boolean;
 }
 
 export interface InputInjector {

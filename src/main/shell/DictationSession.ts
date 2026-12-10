@@ -117,6 +117,14 @@ export class DictationSession {
     }
     this.app = appNameFromTitle(this.target?.title ?? null);
 
+    // M39 live 3.6 (P9). A window run as administrator: Windows gives this app no keys while it is
+    // in front, so Enter could not finish a recording (it ran to the cap), and it would block the
+    // typing anyway. Refused before the microphone opens; nothing is recorded or held.
+    if (this.target?.aboveUs === true) {
+      this.end({ kind: "elevated", app: this.app }, "refused, the window runs as administrator");
+      return;
+    }
+
     this.enter("recording");
     this.shell.armStopKey(() => this.finish());
     this.shell.showDictation({ kind: "dictating", app: this.app });

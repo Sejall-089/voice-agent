@@ -208,6 +208,54 @@ public static class VoiceAgentInput {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
 
+    // M39 live 3.6 (P9): the integrity level of a window's process, so dictation can refuse a
+    // window that runs as administrator before it records. Windows delivers no keys to this app
+    // while such a window is in front (her listen run of scripts/hotkey-mechanism-recon.cjs:
+    // Enter reached the script from an ordinary Notepad, not from an elevated one), and would
+    // block the typing anyway. -1 when it cannot be read (system processes): not a refusal.
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")]
+    public static extern bool CloseHandle(IntPtr h);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool GetTokenInformation(IntPtr t, int cls, IntPtr buf, int len, out int ret);
+    [DllImport("advapi32.dll")]
+    public static extern IntPtr GetSidSubAuthority(IntPtr sid, uint n);
+    [DllImport("advapi32.dll")]
+    public static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+
+    public static int IntegrityOfProcess(IntPtr process) {
+        IntPtr token;
+        if (!OpenProcessToken(process, 0x0008, out token)) return -1; // TOKEN_QUERY
+        try {
+            int size;
+            GetTokenInformation(token, 25, IntPtr.Zero, 0, out size); // TokenIntegrityLevel
+            if (size <= 0) return -1;
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try {
+                if (!GetTokenInformation(token, 25, buf, size, out size)) return -1;
+                IntPtr sid = Marshal.ReadIntPtr(buf);
+                int count = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
+                return Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(count - 1)));
+            } finally { Marshal.FreeHGlobal(buf); }
+        } finally { CloseHandle(token); }
+    }
+
+    public static int IntegrityOfWindow(IntPtr hWnd) {
+        uint pid;
+        GetWindowThreadProcessId(hWnd, out pid);
+        if (pid == 0) return -1;
+        IntPtr p = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (p == IntPtr.Zero) return -1;
+        try { return IntegrityOfProcess(p); } finally { CloseHandle(p); }
+    }
+
     public static INPUT KeyEvent(char ch, bool keyUp) {
         INPUT inp = new INPUT();
         inp.type = INPUT_KEYBOARD;
@@ -247,6 +295,9 @@ function Get-ForegroundTitle {
     return $sb.ToString()
 }
 
+# This process's own level, once: the same as the app's, which started it.
+$OwnIntegrity = [VoiceAgentInput]::IntegrityOfProcess([VoiceAgentInput]::GetCurrentProcess())
+
 Write-Output "READY"
 
 while ($true) {
@@ -280,7 +331,8 @@ while ($true) {
             } else {
                 $title = Get-ForegroundTitle -Handle $h
                 $titleB64 = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($title))
-                Write-Output "\${tag}FG $($h.ToInt64()) $titleB64"
+                $integrity = [VoiceAgentInput]::IntegrityOfWindow($h)
+                Write-Output "\${tag}FG $($h.ToInt64()) $titleB64 $integrity $OwnIntegrity"
             }
         } elseif ($line.StartsWith("TYPE ")) {
             $b64 = $line.Substring(5)
@@ -512,17 +564,13 @@ export class WindowsInputInjector implements InputInjector {
     const line = await this.request("FG", budgetFor(0));
     if (line === "FG NONE") return null;
 
-    const match = /^FG (-?\d+) (\S*)$/.exec(line);
-    if (!match) {
+    const window = parseForegroundReply(line);
+    if (window === null) {
       throw new Error(
         `The input host returned an unreadable foreground reply: ${line}`,
       );
     }
-    const [, handleText, titleB64] = match;
-    const handle = Number(handleText);
-    const title =
-      titleB64 && titleB64.length > 0 ? decodeBase64Utf16(titleB64) : null;
-    return { handle, title: title && title.length > 0 ? title : null };
+    return window;
   }
 
   async typeText(text: string): Promise<void> {
@@ -616,6 +664,28 @@ export class WindowsInputInjector implements InputInjector {
 
 function encodeBase64Utf16(text: string): string {
   return Buffer.from(text, "utf16le").toString("base64");
+}
+
+// "FG <hwnd> <base64 title> <window integrity> <own integrity>". The two levels are absent from a
+// host older than M39 live 3.6, and -1 where the host could not read one; either way the window
+// is not taken to run above this app.
+export function parseForegroundReply(line: string): ForegroundWindow | null {
+  const match = /^FG (-?\d+) (\S*)(?: (-?\d+) (-?\d+))?$/.exec(line);
+  if (!match) return null;
+  const [, handleText, titleB64, windowLevel, ownLevel] = match;
+  const title = titleB64 && titleB64.length > 0 ? decodeBase64Utf16(titleB64) : null;
+  return {
+    handle: Number(handleText),
+    title: title && title.length > 0 ? title : null,
+    aboveUs: runsAboveUs(Number(windowLevel ?? -1), Number(ownLevel ?? -1)),
+  };
+}
+
+// True only when both levels are known and the window's is higher (an app run as administrator
+// is 12288 against an ordinary 8192). An unreadable level is not a refusal: a system window
+// cannot be read, and dictation then goes on as before M39 live 3.6.
+export function runsAboveUs(windowLevel: number, ownLevel: number): boolean {
+  return windowLevel >= 0 && ownLevel >= 0 && windowLevel > ownLevel;
 }
 
 function decodeBase64Utf16(base64: string): string {
