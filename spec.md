@@ -9849,8 +9849,8 @@ Post-v0:
           scanner reads JSX text only with both tags on the same line: the new sentence was
           invisible to it until put on one line. A scan of `src/` for `.env` lines it skips found
           only code and comments.
-        - Tests: 5102 passed, 143 skipped, 213 files run (+1 skipped). Re-watch 10.4 owed. Of section 9 only 9.12 stays open
-        (P4, the transcript, left as it is).
+        - Tests: 5102 passed, 143 skipped, 213 files run (+1 skipped). Re-watched 2026-12-10: 10.4 and 2.3 both
+        worked, 37 of 92. Section 9 is complete (9.12 worked, so P4 needed nothing).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
