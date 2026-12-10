@@ -3,7 +3,8 @@ import { RealtimeError } from "../src/core/errors.ts";
 import { choiceFromRealtime, type RealtimeResponse } from "../src/core/llm/realtime/parseResponse.ts";
 import { RealtimePlanningClient } from "../src/core/llm/realtime/RealtimePlanningClient.ts";
 import { RealtimePress, RealtimeSlot } from "../src/core/llm/realtime/press.ts";
-import { APPEND_CHUNK_SAMPLES, REALTIME_CLOSING, audioEvents } from "../src/core/llm/realtime/protocol.ts";
+import { TRANSCRIBE_MODELS } from "../src/core/llm/modelSettings.ts";
+import { APPEND_CHUNK_SAMPLES, REALTIME_CLOSING, audioEvents, transcriptionSession, transcriptionSettings } from "../src/core/llm/realtime/protocol.ts";
 import {
   LOCAL_VOICE_MISSING,
   REALTIME_NOT_ENGLISH,
@@ -20,11 +21,13 @@ import type { LLMUsage } from "../src/core/llm/usage.ts";
 import type { ActionLogEntry, AudioClip, CapturedContext, LLMClient, ToolChoice, ToolSchema, Transcriber } from "../src/core/types.ts";
 import {
   cancelledResponseDone,
+  completedFor,
   fakePress,
   fakeSession,
   FakeRealtimeTransport,
   recorded,
   responseOf,
+  transcribeShape,
   withOutput,
 } from "./realtimeFake.ts";
 
@@ -212,7 +215,7 @@ describe("a Realtime session", () => {
   it("a wrong key (recorded: the socket opens, then an error and a close) fails while connecting, and the key never appears", async () => {
     const transport = new FakeRealtimeTransport({ connect: "bad_key" });
     try {
-      await RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini");
+      await RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini", "gpt-transcribe");
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(RealtimeError);
@@ -223,15 +226,22 @@ describe("a Realtime session", () => {
   });
 
   it("a socket that will not open fails while connecting", async () => {
-    await expect(RealtimeSession.start(() => Promise.reject(new Error("ECONNREFUSED")), "m")).rejects.toMatchObject({ phase: "connect", code: "unreachable" });
+    await expect(RealtimeSession.start(() => Promise.reject(new Error("ECONNREFUSED")), "m", "gpt-transcribe")).rejects.toMatchObject({ phase: "connect", code: "unreachable" });
   });
 
   it("transcribes: the audio, a commit, and the words back", async () => {
     const { session, transport } = await fakeSession({ transcript: "what's this error?" });
     const { text, usage } = await session.transcribe(new Int16Array([1, 2, 3]));
     expect(text).toBe("what's this error?");
-    expect(usage).toMatchObject({ input_tokens: expect.any(Number) });
+    // gpt-transcribe, the default since M40, reports seconds of audio, not tokens (M40b).
+    expect(usage).toEqual({ type: "duration", seconds: 2 });
     expect(transport.sentTypes()).toEqual(["session.update", "input_audio_buffer.append", "input_audio_buffer.commit"]);
+  });
+
+  it("with the rollback model, the usage is tokens, as M37a recorded it (M40)", async () => {
+    const { session } = await fakeSession({ transcript: "what's this error?" }, {}, "gpt-4o-mini-transcribe");
+    const { usage } = await session.transcribe(new Int16Array([1, 2, 3]));
+    expect(usage).toMatchObject({ type: "tokens", input_tokens: expect.any(Number), output_tokens: expect.any(Number) });
   });
 
   it("a failed transcription is a `transcribe` failure with its code", async () => {
@@ -259,6 +269,101 @@ describe("a Realtime session", () => {
   });
 });
 
+// M40. Which language field each transcription model is sent. Checked against what the REAL
+// server answered (tests/fixtures/realtime/transcribe-shapes.json, recorded by
+// scripts/transcribe-models-recon.ts), never against the table it comes from: a test that compared
+// transcriptionSettings with TRANSCRIBE_MODELS would only prove the code agrees with itself.
+describe("the transcription settings each model is sent (M40)", () => {
+  it("every model the app knows is sent a shape the real server ACCEPTED, with the language in it", () => {
+    expect(Object.keys(TRANSCRIBE_MODELS).length).toBeGreaterThan(0);
+    for (const model of Object.keys(TRANSCRIBE_MODELS)) {
+      const sent = transcriptionSettings(model);
+      const shape = "language" in sent && "languages" in sent ? "both" : "languages" in sent ? "languages" : "language" in sent ? "language" : "neither";
+      expect(shape, model).not.toBe("neither");
+      expect(transcribeShape(model, shape)?.outcome, `${model} sent ${shape}`).toBe("accepted");
+      expect(sent["model"]).toBe(model);
+    }
+  });
+
+  it("no model is ever sent both fields: the server refuses that for every model (recorded)", () => {
+    for (const model of Object.keys(TRANSCRIBE_MODELS)) {
+      expect(transcribeShape(model, "both")?.outcome, model).toBe("error");
+      const sent = transcriptionSettings(model);
+      expect("language" in sent && "languages" in sent, model).toBe(false);
+    }
+  });
+
+  it("the new models get their documented `languages`, not the old field the server only converts today", () => {
+    expect(transcriptionSettings("gpt-transcribe")).toEqual({ model: "gpt-transcribe", languages: ["en"] });
+    expect(transcriptionSettings("gpt-live-transcribe")).toEqual({ model: "gpt-live-transcribe", languages: ["en"] });
+    // The precondition that makes this a choice and not a necessity: the old field is accepted too.
+    expect(transcribeShape("gpt-transcribe", "language")?.outcome).toBe("accepted");
+    expect(transcriptionSettings("gpt-4o-mini-transcribe")).toEqual({ model: "gpt-4o-mini-transcribe", language: "en" });
+    expect(transcriptionSettings("gpt-realtime-whisper")).toEqual({ model: "gpt-realtime-whisper", language: "en" });
+  });
+
+  it("the session.update carries the chosen model, in the audio input's transcription and nowhere else", async () => {
+    const { transport } = await fakeSession({}, {}, "gpt-realtime-whisper");
+    const update = transport.sent[0]!;
+    expect(update).toEqual(transcriptionSession("gpt-realtime-2.1-mini", "gpt-realtime-whisper"));
+    const session = update["session"] as { model: string; audio: { input: { transcription: unknown } } };
+    expect(session.model).toBe("gpt-realtime-2.1-mini");
+    expect(session.audio.input.transcription).toEqual({ model: "gpt-realtime-whisper", language: "en" });
+  });
+
+  it("a model the table does not know is refused in code, before anything is sent", () => {
+    expect(() => transcriptionSettings("gpt-4o-transcribe-diarize")).toThrow("not a known transcription model");
+    expect(() => transcriptionSettings("toString")).toThrow("not a known transcription model");
+  });
+
+  // The failure path, with the real server's recorded answer: a session.update the server refuses
+  // fails while CONNECTING, so the bar falls to whisper and says nothing was sent.
+  it("a refused session.update (recorded: `languages` to the old model) fails as `connect`, and the bar uses whisper", async () => {
+    class Misshapen extends FakeRealtimeTransport {
+      override send(event: Record<string, unknown>): void {
+        if (event["type"] === "session.update") {
+          const input = (event["session"] as { audio: { input: { transcription: Record<string, unknown> } } }).audio.input;
+          input.transcription = { model: "gpt-4o-mini-transcribe", languages: ["en"] };
+        }
+        super.send(event);
+      }
+    }
+    const transport = new Misshapen();
+    await expect(RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini", "gpt-4o-mini-transcribe")).rejects.toMatchObject({
+      phase: "connect",
+      code: "invalid_parameter",
+    });
+
+    const unavailable: string[] = [];
+    const press = new RealtimePress(
+      () => RealtimeSession.start(() => Promise.resolve(new Misshapen()), "gpt-realtime-2.1-mini", "gpt-4o-mini-transcribe"),
+      5_000,
+      (code) => unavailable.push(code),
+    );
+    const whisper = new RecordingWhisper();
+    const lines: string[] = [];
+    const transcriber = new RealtimeTranscriber({ press: () => press, transcribeModel: "gpt-4o-mini-transcribe", local: whisper, notify: (l) => lines.push(l) });
+    expect(await transcriber.transcribe(clip(SPEECH))).toBe("heard by whisper");
+    expect(unavailable).toEqual(["invalid_parameter"]);
+    expect(lines).toEqual([REALTIME_NOT_USED]);
+  });
+
+  it("the fake answers a model it has no recording for as the server answered one it does not offer", async () => {
+    const transport = new FakeRealtimeTransport();
+    const events: string[] = [];
+    transport.onEvent((e) => events.push(`${e.type}:${String((e["error"] as { code?: string } | undefined)?.code)}`));
+    transport.send({ type: "session.update", session: { audio: { input: { transcription: { model: "gpt-9-transcribe" } } } } });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(events).toEqual(["error:invalid_parameter"]);
+  });
+
+  it("each model's completed event: duration usage for the new ones, tokens for the old, languages from gpt-transcribe alone", () => {
+    expect(completedFor("gpt-transcribe", "hi")).toMatchObject({ usage: { type: "duration", seconds: 2 }, languages: [{ code: "en" }] });
+    expect(completedFor("gpt-live-transcribe", "hi")).not.toHaveProperty("languages");
+    expect(completedFor("gpt-4o-mini-transcribe", "hi")).toMatchObject({ usage: { type: "tokens" } });
+  });
+});
+
 describe("a press: started at the hotkey, used by its instruction", () => {
   it("never rejects: a failed connection is null, and says why with a code", async () => {
     const unavailable: string[] = [];
@@ -272,7 +377,7 @@ describe("a press: started at the hotkey, used by its instruction", () => {
     const transport = new FakeRealtimeTransport();
     const press = new RealtimePress(() => new Promise<RealtimeSession>((resolve) => (finish = resolve)), 10);
     expect(await press.ready()).toBeNull();
-    finish(await RealtimeSession.start(() => Promise.resolve(transport), "m"));
+    finish(await RealtimeSession.start(() => Promise.resolve(transport), "m", "gpt-transcribe"));
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(transport.closedByApp).toBe(true);
   });
@@ -430,13 +535,15 @@ describe("the planning client", () => {
 });
 
 describe("the bar's transcriber: Realtime, with the computer's whisper behind it", () => {
-  function setup(script: Parameters<typeof fakePress>[0], options: { whisper?: boolean; noPress?: boolean } = {}) {
-    const { press, transport } = fakePress(script);
+  function setup(script: Parameters<typeof fakePress>[0], options: { whisper?: boolean; noPress?: boolean; transcribeModel?: string } = {}) {
+    const transcribeModel = options.transcribeModel ?? "gpt-transcribe";
+    const { press, transport } = fakePress(script, { transcribeModel });
     const whisper = new RecordingWhisper();
     const lines: string[] = [];
     const usage: LLMUsage[] = [];
     const transcriber = new RealtimeTranscriber({
       press: () => (options.noPress === true ? null : press),
+      transcribeModel,
       local: options.whisper === false ? null : whisper,
       notify: (line) => lines.push(line),
       onUsage: (u) => usage.push(u),
@@ -449,8 +556,19 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
     expect(await transcriber.transcribe(clip(SPEECH))).toBe("what does this chart say?");
     expect(whisper.calls).toBe(0);
     expect(lines).toEqual([]);
-    expect(usage).toEqual([expect.objectContaining({ purpose: "transcribe", model: "gpt-4o-mini-transcribe" })]);
+    // M40: the default model, and its seconds of audio (no tokens) — before M40 a duration usage
+    // read as "no usage", and the transcription left the log.
+    expect(usage).toEqual([
+      { purpose: "transcribe", model: "gpt-transcribe", promptTokens: 0, cachedTokens: 0, reasoningTokens: null, outputTokens: 0, audioSeconds: 2 },
+    ]);
     expect(transport.sentTypes()).toEqual(["session.update", "input_audio_buffer.append", "input_audio_buffer.commit"]);
+  });
+
+  it("usage is labelled with the model the session hears with, not a fixed one (M40)", async () => {
+    const { transcriber, usage } = setup({ transcript: "what time is it?" }, { transcribeModel: "gpt-4o-mini-transcribe" });
+    await transcriber.transcribe(clip(SPEECH));
+    expect(usage).toEqual([expect.objectContaining({ purpose: "transcribe", model: "gpt-4o-mini-transcribe", promptTokens: expect.any(Number) })]);
+    expect(usage[0]).not.toHaveProperty("audioSeconds");
   });
 
   it("local voice chosen (no press): whisper, silently", async () => {
@@ -538,7 +656,7 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
         },
       };
       const lines: string[] = [];
-      const transcriber = new RealtimeTranscriber({ press: () => press, local: broken, notify: (l) => lines.push(l) });
+      const transcriber = new RealtimeTranscriber({ press: () => press, transcribeModel: "gpt-transcribe", local: broken, notify: (l) => lines.push(l) });
       await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("whisper-cli exited 1");
       expect(calls).toBe(1);
       expect(lines).toEqual([REALTIME_NOT_ENGLISH]);
@@ -550,13 +668,14 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
       const log: string[] = [];
       const transcriber = new RealtimeTranscriber({
         press: () => press,
+        transcribeModel: "gpt-transcribe",
         local: new RecordingWhisper(),
         notify: () => undefined,
         log: (line) => log.push(line),
       });
       await transcriber.transcribe(clip(SPEECH));
       expect(log).toEqual([
-        "[voice] heard by gpt-4o-mini-transcribe: 8 chars, other",
+        "[voice] heard by gpt-transcribe: 8 chars, other",
         "[voice] not English: whisper hears it again",
         "[voice] heard by whisper: 16 chars, latin",
       ]);
@@ -571,11 +690,13 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
 
   // F7: the next line heard in the wrong language must name the path that heard it.
   describe("the log names which path heard each line, never its words (F7)", () => {
-    function logged(script: Parameters<typeof fakePress>[0], options: { noPress?: boolean } = {}) {
-      const { press } = fakePress(script);
+    function logged(script: Parameters<typeof fakePress>[0], options: { noPress?: boolean; transcribeModel?: string } = {}) {
+      const transcribeModel = options.transcribeModel ?? "gpt-transcribe";
+      const { press } = fakePress(script, { transcribeModel });
       const log: string[] = [];
       const transcriber = new RealtimeTranscriber({
         press: () => (options.noPress === true ? null : press),
+        transcribeModel,
         local: new RecordingWhisper(),
         notify: () => undefined,
         log: (line) => log.push(line),
@@ -586,7 +707,13 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
     it("heard by Realtime: the model, the length and the script", async () => {
       const { transcriber, log } = logged({ transcript: "what does this chart say?" });
       await transcriber.transcribe(clip(SPEECH));
-      expect(log).toEqual(["[voice] heard by gpt-4o-mini-transcribe: 25 chars, latin"]);
+      expect(log).toEqual(["[voice] heard by gpt-transcribe: 25 chars, latin"]);
+    });
+
+    it("names whichever model LLM_TRANSCRIBE_MODEL chose, not a fixed one (M40)", async () => {
+      const { transcriber, log } = logged({ transcript: "what does this chart say?" }, { transcribeModel: "gpt-realtime-whisper" });
+      await transcriber.transcribe(clip(SPEECH));
+      expect(log).toEqual(["[voice] heard by gpt-realtime-whisper: 25 chars, latin"]);
     });
 
     it("heard by whisper (local voice chosen): says whisper", async () => {

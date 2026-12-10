@@ -15,7 +15,8 @@
 ## 1. Every spoken line names its path
 
 - [ ] **1.1** Hold the hotkey, say **"what is this?"** and press Enter. **Expect:** it runs as
-      usual, and the console shows `[voice] heard by gpt-4o-mini-transcribe: 13 chars, latin` (the
+      usual, and the console shows `[voice] heard by gpt-transcribe: 13 chars, latin` (the model is
+      `gpt-transcribe` since M40, or whatever `LLM_TRANSCRIBE_MODEL` names; the
       count may differ by a character or two). No words of what you said are in that line.
 - [ ] **1.2** Say a few more short ones over the session, as you normally would. **Expect:** each
       has one `[voice] heard by …` line. **If any reads `other`**, that is F7 caught: the next

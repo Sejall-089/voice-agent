@@ -514,7 +514,7 @@ app.whenReady().then(() => {
   // One usage log for every model call, chat and Realtime alike, so the session total is one.
   const usageLog = createUsageLog(priceText, (line) => console.log(`[llm] ${line}`));
   // M37b. Whether OpenAI Realtime can be the voice here (OpenAI and a key). Throws, like the
-  // other model settings, on an LLM_REALTIME_MODEL it does not know.
+  // other model settings, on an LLM_REALTIME_MODEL or (M40) LLM_TRANSCRIBE_MODEL it does not know.
   let realtime: RealtimeAvailability;
   try {
     llm = createLLMClient(config["LLM_PROVIDER"], usageLog, config);
@@ -1007,9 +1007,9 @@ app.whenReady().then(() => {
   // available here or Settings says "on this computer"; the setting is read at every press.
   const realtimeSlot = new RealtimeSlot(() => {
     if (!realtime.available || voiceMode(settings) !== "realtime") return null;
-    const { model, apiKey } = realtime;
+    const { model, transcribeModel, apiKey } = realtime;
     return new RealtimePress(
-      () => RealtimeSession.start(() => openRealtime(model, apiKey), model),
+      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
       CONNECT_TIMEOUT_MS,
       (code) => console.log(`[realtime] not connected (${code}): this instruction uses whisper and the chat model`),
     );
@@ -1030,6 +1030,7 @@ app.whenReady().then(() => {
   const barTranscriber = realtime.available
     ? new RealtimeTranscriber({
         press: () => realtimeSlot.current(),
+        transcribeModel: realtime.transcribeModel,
         local: transcriber,
         notify: (line) => shell.narrate(line),
         onUsage: usageLog,

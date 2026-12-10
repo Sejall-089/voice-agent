@@ -196,7 +196,7 @@ class NoChatFallback implements LLMClient {
 function realtimeClient(sink: UsageSink): LLMClient {
   const availability = realtimeAvailability(asTheAppResolves(process.env));
   if (!availability.available) throw new Error(availability.reason);
-  const { model, apiKey } = availability;
+  const { model, transcribeModel, apiKey } = availability;
   const rates = RATES[model] ?? RATES["gpt-realtime-2"]!;
   return {
     async chooseTool(...args: Parameters<LLMClient["chooseTool"]>): Promise<ToolChoice> {
@@ -204,7 +204,7 @@ function realtimeClient(sink: UsageSink): LLMClient {
         throw new Error(`the $${CAP_USD} cap is reached ($${stats.spentUsd.toFixed(3)}); no call was made`);
       }
       const press = new RealtimePress(
-        () => RealtimeSession.start(() => openRealtime(model, apiKey), model),
+        () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
         CONNECT_TIMEOUT_MS,
       );
       try {

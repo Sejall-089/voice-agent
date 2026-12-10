@@ -46,7 +46,8 @@ import { buildRegistry, toToolSchemas } from "../src/core/registry.ts";
 import { CHOOSE_SYSTEM, renderRequest } from "../src/core/llm/prompt.ts";
 import { planToolFor } from "../src/core/llm/plan.ts";
 import { OpenAILLMClient } from "../src/core/llm/openai.ts";
-import { readModelSettings } from "../src/core/llm/modelSettings.ts";
+import { readModelSettings, readTranscribeModel } from "../src/core/llm/modelSettings.ts";
+import { transcriptionSettings } from "../src/core/llm/realtime/protocol.ts";
 import { PiperSynthesizer } from "../src/core/synthesizers/PiperSynthesizer.ts";
 import { WhisperCppTranscriber } from "../src/core/transcribers/WhisperCppTranscriber.ts";
 import type { Screenshot } from "../src/core/screen/screenshot.ts";
@@ -375,7 +376,7 @@ function sessionUpdate(model: string): Record<string, unknown> {
           input: {
             format: { type: "audio/pcm", rate: 24000 },
             turn_detection: null,
-            transcription: { model: "gpt-4o-mini-transcribe", language: "en" },
+            transcription: transcriptionSettings(readTranscribeModel(env)),
           },
         },
       },
@@ -394,7 +395,7 @@ function sessionUpdate(model: string): Record<string, unknown> {
         input: {
           format: { type: "audio/pcm", rate: 24000 },
           turn_detection: null,
-          transcription: { model: "gpt-4o-mini-transcribe", language: "en" },
+          transcription: transcriptionSettings(readTranscribeModel(env)),
         },
         output: { format: { type: "audio/pcm", rate: 24000 }, voice: "marin" },
       },

@@ -173,7 +173,8 @@ async function main(): Promise<void> {
   }
   const availability = realtimeAvailability(env);
   if (!availability.available) throw new Error(availability.reason);
-  const { model, apiKey } = availability;
+  const { model, transcribeModel, apiKey } = availability;
+  console.log(`transcription model (as the app resolves it): ${transcribeModel}`);
   console.log(`model ${model}`);
 
   const rows: Record<string, unknown>[] = [];
@@ -187,7 +188,7 @@ async function main(): Promise<void> {
       const notices: string[] = [];
       const pressed = performance.now();
       const press = new RealtimePress(
-        () => RealtimeSession.start(() => openRealtime(model, apiKey), model),
+        () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
         CONNECT_TIMEOUT_MS,
         (code) => notices.push(`not connected: ${code}`),
       );
@@ -196,7 +197,7 @@ async function main(): Promise<void> {
         row["pressToReadyMs"] = Math.round(performance.now() - pressed);
         if (session === null) throw new Error("no session");
 
-        const transcriber = new RealtimeTranscriber({ press: () => press, local: null, notify: (line) => notices.push(line), onUsage: meter });
+        const transcriber = new RealtimeTranscriber({ press: () => press, transcribeModel, local: null, notify: (line) => notices.push(line), onUsage: meter });
         const enter = performance.now();
         const transcript = await transcriber.transcribe(clips.get(c.key)!);
         const heard = performance.now();

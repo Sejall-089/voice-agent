@@ -40,16 +40,27 @@ export interface LLMUsage {
   reasoningTokens: number | null;
   // Every billed output token, reasoning included.
   outputTokens: number;
+  // M40. Seconds of audio, for a call billed by duration rather than tokens (the transcription
+  // models after gpt-4o-mini-transcribe report `{"type":"duration","seconds":N}`). Absent for a
+  // call billed by tokens; when present, the token counts are 0 and mean nothing.
+  audioSeconds?: number;
 }
 
 export type UsageSink = (usage: LLMUsage) => void;
 
 // USD per one million tokens.
-export interface ModelPrice {
+export interface TokenPrice {
   input: number;
   cachedInput: number;
   output: number;
 }
+
+// M40. USD per minute of audio, for a model billed by duration (OpenAI's model pages).
+export interface MinutePrice {
+  perMinute: number;
+}
+
+export type ModelPrice = TokenPrice | MinutePrice;
 
 export type PriceTable = Readonly<Record<string, ModelPrice>>;
 
@@ -62,7 +73,8 @@ export interface ParsedPriceTable {
 const isPrice = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-// `{ "models": { "<model id>": { "input": n, "cachedInput": n, "output": n } } }`.
+// `{ "models": { "<model id>": { "input": n, "cachedInput": n, "output": n } } }`, or, for a
+// model billed by duration (M40), `{ "<model id>": { "perMinute": n } }`.
 //
 // Never throws: a missing or unreadable table means "no costs", not "no app". Anything else in
 // the file (a `_note`, a date) is ignored.
@@ -87,11 +99,15 @@ export function parsePriceTable(text: string | null): ParsedPriceTable {
   const problems: string[] = [];
   for (const [model, entry] of Object.entries(models as Record<string, unknown>)) {
     const fields = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : {};
-    const { input, cachedInput, output } = fields;
-    if (isPrice(input) && isPrice(cachedInput) && isPrice(output)) {
+    const { input, cachedInput, output, perMinute } = fields;
+    const tokenFields = input !== undefined || cachedInput !== undefined || output !== undefined;
+    // An entry with both kinds of price is refused: which one applies would be a guess.
+    if (perMinute === undefined && isPrice(input) && isPrice(cachedInput) && isPrice(output)) {
       prices[model] = { input, cachedInput, output };
+    } else if (!tokenFields && isPrice(perMinute)) {
+      prices[model] = { perMinute };
     } else {
-      problems.push(`the price for "${model}" needs numeric input, cachedInput and output`);
+      problems.push(`the price for "${model}" needs numeric input, cachedInput and output, or perMinute alone`);
     }
   }
   return { prices, problems };
@@ -101,9 +117,14 @@ export function parsePriceTable(text: string | null): ParsedPriceTable {
 //
 // Cached input is billed at its own rate and the rest of the prompt at the input rate.
 // Reasoning tokens are already inside `outputTokens` and are NOT added a second time.
+//
+// M40: a duration-billed call is priced only by a per-minute price, and a token-billed call only
+// by a per-token one. A mismatch is "no price", never a guess.
 export function estimateCost(usage: LLMUsage, prices: PriceTable): number | null {
   const price = prices[usage.model];
   if (price === undefined) return null;
+  if ("perMinute" in price) return usage.audioSeconds === undefined ? null : (usage.audioSeconds / 60) * price.perMinute;
+  if (usage.audioSeconds !== undefined) return null;
   const cached = Math.min(usage.cachedTokens, usage.promptTokens);
   return (
     ((usage.promptTokens - cached) * price.input +
@@ -174,9 +195,13 @@ const usd = (amount: number): string => `$${amount.toFixed(4)}`;
 export function formatUsageLine({ usage, costUsd, session }: RecordedUsage): string {
   const sessionCost =
     usd(session.costUsd) + (session.unpricedCalls > 0 ? ` + ${session.unpricedCalls} unpriced` : "");
+  const counts =
+    usage.audioSeconds !== undefined
+      ? `audio ${usage.audioSeconds} s, `
+      : `prompt ${usage.promptTokens} (cached ${usage.cachedTokens}), ` +
+        `output ${usage.outputTokens} (reasoning ${usage.reasoningTokens ?? "n/a"}), `;
   return (
-    `${usage.purpose} ${usage.model}: prompt ${usage.promptTokens} (cached ${usage.cachedTokens}), ` +
-    `output ${usage.outputTokens} (reasoning ${usage.reasoningTokens ?? "n/a"}), ` +
+    `${usage.purpose} ${usage.model}: ${counts}` +
     `est ${costUsd === null ? "no price for this model" : usd(costUsd)}` +
     ` | session: ${session.calls} ${session.calls === 1 ? "call" : "calls"}, ` +
     `output ${session.outputTokens}, est ${sessionCost}`
@@ -270,10 +295,17 @@ export function usageFromAnthropic(
 // reasoning ones — the same arithmetic as the chat API, under different names. Image and audio
 // input tokens are counted at the model's one input price in llm-prices.json, which is a
 // slight undercount for images on gpt-realtime-2.1-mini ($0.80 against $0.60 a million).
+//
+// M40b: the transcription models after gpt-4o-mini-transcribe report no tokens at all, only
+// `{"type":"duration","seconds":N}` (whole seconds, measured 2 to 15). Before M40 that read as
+// "no usage" and the transcription silently left the log.
 export interface RealtimeUsageBlock {
+  type?: string;
+  seconds?: number;
   input_tokens?: number;
   output_tokens?: number;
-  input_token_details?: { cached_tokens?: number } | null;
+  // A transcription's token usage also splits text and audio (recorded, M37a); not read.
+  input_token_details?: { cached_tokens?: number; text_tokens?: number; audio_tokens?: number } | null;
   output_token_details?: { reasoning_tokens?: number } | null;
 }
 
@@ -283,6 +315,10 @@ export function usageFromRealtime(
   usage: RealtimeUsageBlock | null | undefined,
 ): LLMUsage | null {
   if (usage === null || usage === undefined) return null;
+  if (usage.type === "duration") {
+    if (typeof usage.seconds !== "number" || !Number.isFinite(usage.seconds) || usage.seconds < 0) return null;
+    return { purpose, model, promptTokens: 0, cachedTokens: 0, reasoningTokens: null, outputTokens: 0, audioSeconds: usage.seconds };
+  }
   if (usage.input_tokens === undefined || usage.output_tokens === undefined) return null;
   return {
     purpose,

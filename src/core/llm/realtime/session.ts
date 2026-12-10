@@ -60,9 +60,11 @@ export class RealtimeSession {
 
   // Open the socket and set it up to transcribe. Throws a `connect` RealtimeError — including
   // for a wrong key, which opens and then fails. Nothing of the user's is sent here.
+  // `transcribeModel` (M40) is what hears the recording; `model` plans.
   static async start(
     open: () => Promise<RealtimeTransport>,
     model: string,
+    transcribeModel: string,
     timeouts: RealtimeSessionTimeouts = {},
   ): Promise<RealtimeSession> {
     let transport: RealtimeTransport;
@@ -73,7 +75,7 @@ export class RealtimeSession {
     }
     const session = new RealtimeSession(transport, timeouts);
     try {
-      await session.request("connect", [transcriptionSession(model)], (e) => e.type === "session.updated", session.timeouts.connectMs);
+      await session.request("connect", [transcriptionSession(model, transcribeModel)], (e) => e.type === "session.updated", session.timeouts.connectMs);
     } catch (error) {
       session.close();
       throw error;
@@ -81,7 +83,8 @@ export class RealtimeSession {
     return session;
   }
 
-  // Send the recording and wait for its words. "" when nothing was said.
+  // Send the recording and wait for its words. "" when nothing was said. `usage` is tokens for the
+  // older models and seconds of audio for the new ones (M40b).
   async transcribe(pcm: Int16Array): Promise<{ text: string; usage: RealtimeUsageBlock | undefined }> {
     const done = await this.request(
       "transcribe",

@@ -90,7 +90,8 @@ Model providers have their own data policies for API traffic. Check your provide
 With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and an OpenAI key:
 
 - **When you press the hotkey**, the app opens a connection to OpenAI's Realtime API carrying
-  only its settings (the transcription model and the audio format). Nothing you said or have on
+  only its settings (the transcription model, `gpt-transcribe` unless `LLM_TRANSCRIBE_MODEL` says
+  otherwise, and the audio format). Nothing you said or have on
   screen is in it.
 - **When you press Enter**, the recording of what you said goes over that connection to be
   transcribed. Then the planning call above goes over the same connection, as text and the

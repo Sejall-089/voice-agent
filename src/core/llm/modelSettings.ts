@@ -116,6 +116,40 @@ export function describeModelSettings(settings: ModelSettings): string {
 export const REALTIME_MODELS: readonly string[] = ["gpt-realtime-2.1-mini", "gpt-realtime-2"];
 export const REALTIME_DEFAULT_MODEL = "gpt-realtime-2.1-mini";
 
+// M40. The model that turns the recording into words on the Realtime session. OpenAI shuts
+// gpt-4o-mini-transcribe down on 2027-02-26. M40b measured the replacements in the app's own
+// session (spec.md §9 M40): every model heard all 95 clips in English, and gpt-transcribe was the
+// fastest replacement (about 0.8 s to the words) at the lowest price, so it is the default (Sejal,
+// 2026-12-10). gpt-4o-mini-transcribe stays as a rollback until its shutdown; remove it then.
+//
+// THE LANGUAGE FIELD IS PER MODEL, decided here and never guessed (M40b's free recon):
+//   - the new models take `languages: ["en"]`, their documented field. They also accept the old
+//     `language` today and convert it, but the app does not rest on that;
+//   - the older models refuse `languages` (`invalid_parameter`);
+//   - every model refuses both fields together.
+// A model is added here when it has been measured, not when it exists.
+export interface TranscribeModel {
+  languageField: "languages" | "language";
+}
+export const TRANSCRIBE_MODELS: Readonly<Record<string, TranscribeModel>> = {
+  "gpt-transcribe": { languageField: "languages" },
+  "gpt-live-transcribe": { languageField: "languages" },
+  "gpt-realtime-whisper": { languageField: "language" },
+  "gpt-4o-mini-transcribe": { languageField: "language" },
+};
+export const TRANSCRIBE_DEFAULT_MODEL = "gpt-transcribe";
+
+export function readTranscribeModel(env: Env): string {
+  const model = value(env, "LLM_TRANSCRIBE_MODEL") ?? TRANSCRIBE_DEFAULT_MODEL;
+  if (!Object.hasOwn(TRANSCRIBE_MODELS, model)) {
+    throw new Error(
+      `LLM_TRANSCRIBE_MODEL=${model} is not a transcription model this app knows. ` +
+        `Use one of: ${Object.keys(TRANSCRIBE_MODELS).join(", ")} — or leave it unset for ${TRANSCRIBE_DEFAULT_MODEL}.`,
+    );
+  }
+  return model;
+}
+
 export function readRealtimeModel(env: Env): string {
   const model = value(env, "LLM_REALTIME_MODEL") ?? REALTIME_DEFAULT_MODEL;
   if (!REALTIME_MODELS.includes(model)) {

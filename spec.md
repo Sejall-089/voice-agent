@@ -223,8 +223,9 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
   each press a Realtime socket opens (`wss://api.openai.com/v1/realtime`, model
   `LLM_REALTIME_MODEL`, default `gpt-realtime-2.1-mini`) carrying only transcription settings. At
   Enter the recording is sent, transcribed there by the transcription model
-  (`LLM_TRANSCRIBE_MODEL`, M40: its default moves off `gpt-4o-mini-transcribe`, which OpenAI shuts
-  down on 2027-02-26, to the successor M40's recon picks), and the transcript is the instruction. Escape, typing over it, or nothing heard closes the socket with nothing sent.
+  (`LLM_TRANSCRIBE_MODEL`, M40: default `gpt-transcribe`, chosen by Sejal on 2026-12-10 from M40b's
+  measurements, in place of `gpt-4o-mini-transcribe`, which OpenAI shuts down on 2027-02-26), and
+  the transcript is the instruction. Escape, typing over it, or nothing heard closes the socket with nothing sent.
 - **The same session plans the instruction, in text, and nothing else changes.** The planner, the
   registry check, every gate and every confirm dialog are the same code; only the model call is a
   Realtime out-of-band text response (`RealtimePlanningClient`). Text that comes WITH a tool call
@@ -10018,6 +10019,41 @@ Post-v0:
       - `gpt-transcribe` also returns the language it detected: `[{"code":"en"}]` on all 95.
       - Whisper heard all 19 clips in Latin script. As in F7, Piper's voice is not hers: her own
         voice is the live checklist's.
+    - **The default: `gpt-transcribe`** (Sejal, 2026-12-10: "Yes, build M40c").
+    - **M40c, built 2026-12-10** (against fakes; the app-path eval and the live pass still owed):
+      - `LLM_TRANSCRIBE_MODEL` (`modelSettings.ts` `readTranscribeModel`, `TRANSCRIBE_MODELS`):
+        `gpt-transcribe` by default; `gpt-live-transcribe`, `gpt-realtime-whisper` and
+        `gpt-4o-mini-transcribe` (a rollback, to be removed at its 2027-02-26 shutdown); anything
+        else, including a name only the prototype has ("toString"), stops the app at startup
+        naming the variable. Not in the Settings window, like `LLM_REALTIME_MODEL`.
+      - Each model's language field is in that table: `languages: ["en"]` for the two new models,
+        `language: "en"` for the others, never both (`protocol.ts` `transcriptionSettings`).
+      - The model is threaded through `RealtimeAvailability`, `RealtimeSession.start`, the
+        transcriber's usage and its `[voice] heard by <model>` line, and the startup line
+        (`voice: OpenAI Realtime (gpt-realtime-2.1-mini, hears with gpt-transcribe)`).
+      - **Usage by duration** (`usage.ts`): `{"type":"duration","seconds":N}` becomes
+        `audioSeconds`, priced by a `perMinute` entry in `llm-prices.json`
+        (`transcribe gpt-transcribe: audio 2 s, est $0.0002`). A duration call with a token price,
+        or the reverse, is "no price", never a guess; an entry with both kinds is refused.
+      - **The fake** (`tests/realtimeFake.ts`) answers every `session.update` from what the real
+        server answered (`tests/fixtures/realtime/transcribe-shapes.json`, recorded free by
+        `scripts/transcribe-models-recon.ts --save-fixtures`), and refuses a model it has no
+        recording of as the server refused one it does not offer. The new models' completed event
+        is the recorded one with M40b's usage and languages put in (marked: not recorded whole).
+      - **Found while testing:** `transcriptionSettings("toString")` found
+        `Object.prototype.toString` through the table and sent it. Fixed with own-key lookups in
+        both places.
+      - **Mutations, each with the Edit tool and reverted:** the old field sent to a new model (1
+        test failed); both fields sent (28: the fake refuses it as the server does); the default
+        left at the old model (4); usage labelled with a fixed model (1); the log naming a fixed
+        model (1); an unknown model accepted (1); the startup check finding prototype keys (1);
+        the duration form not read (4); a duration call priced by a token price (1); the fake made
+        lenient about a refused shape (1). None survived.
+      - Tests: 5152 passed, 143 skipped, across 215 files (+1 skipped), against a scratch node
+        build of SQLite while the dev app ran (plain `npm test` still wants one run with the app
+        closed). Typecheck clean.
+      - **Owed:** the app-path eval (`scripts/realtime-app-recon.ts`, on her say), then
+        `docs/M40-live-checklist.md` and her live pass, with F7's re-watch folded in.
   - [ ] **M41 — web search** (OpenAI's `web_search`, a `safe` tool; sources as links), with P12.
   - [ ] **M42 — reading files, PDFs and web pages** (`readFile`, `readPage`).
   - [ ] **M43 — walkthroughs**, up to 15 pointed steps, each grounded when its turn comes.

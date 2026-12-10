@@ -3,7 +3,7 @@ import { describeHeard, heardScript } from "../../speech/heardScript.ts";
 import type { AudioClip, Transcriber } from "../../types.ts";
 import { reportUsage, usageFromRealtime, type UsageSink } from "../usage.ts";
 import type { RealtimePress } from "./press.ts";
-import { TRANSCRIBE_LANGUAGE, TRANSCRIBE_MODEL } from "./protocol.ts";
+import { TRANSCRIBE_LANGUAGE } from "./protocol.ts";
 import { wavToRealtimePcm } from "./resample.ts";
 
 // The bar's transcriber when OpenAI Realtime is the voice (M37b). The recording is sent on the
@@ -36,6 +36,9 @@ export const LOCAL_VOICE_MISSING =
 export interface RealtimeTranscriberDeps {
   // The press being listened to now (the slot's current one), or null for local voice.
   press: () => RealtimePress | null;
+  // The model the press's session transcribes with (M40, LLM_TRANSCRIBE_MODEL): named in the
+  // usage record and the `[voice] heard by …` line.
+  transcribeModel: string;
   // whisper, or null when it is not installed.
   local: Transcriber | null;
   // The bar's status line.
@@ -68,7 +71,7 @@ export class RealtimeTranscriber implements Transcriber {
     try {
       const heard = await session.transcribe(pcm);
       text = heard.text;
-      reportUsage(this.deps.onUsage, usageFromRealtime("transcribe", TRANSCRIBE_MODEL, heard.usage));
+      reportUsage(this.deps.onUsage, usageFromRealtime("transcribe", this.deps.transcribeModel, heard.usage));
     } catch (error) {
       press.fail();
       const failure = error instanceof RealtimeError ? error : new RealtimeError("transcribe", "error");
@@ -77,7 +80,7 @@ export class RealtimeTranscriber implements Transcriber {
     }
     // Outside the try on purpose: a whisper failure while hearing it again is not a Realtime
     // failure, and must not give up the press or run whisper a second time.
-    this.deps.log?.(`[voice] heard by ${TRANSCRIBE_MODEL}: ${describeHeard(text)}`);
+    this.deps.log?.(`[voice] heard by ${this.deps.transcribeModel}: ${describeHeard(text)}`);
     if (TRANSCRIBE_LANGUAGE === "en" && heardScript(text) === "other") return this.notEnglish(clip);
     return text;
   }

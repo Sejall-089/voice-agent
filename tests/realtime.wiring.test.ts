@@ -98,6 +98,7 @@ describe("whether Realtime can be the voice here", () => {
     expect(realtimeAvailability({ LLM_PROVIDER: "openai", OPENAI_API_KEY: "sk-test" })).toEqual({
       available: true,
       model: "gpt-realtime-2.1-mini",
+      transcribeModel: "gpt-transcribe",
       apiKey: "sk-test",
     });
     expect(realtimeAvailability({ LLM_PROVIDER: "openai", OPENAI_API_KEY: "k", LLM_REALTIME_MODEL: "gpt-realtime-2" })).toMatchObject({
@@ -108,9 +109,30 @@ describe("whether Realtime can be the voice here", () => {
     );
   });
 
+  // M40. OpenAI shuts gpt-4o-mini-transcribe down on 2027-02-26; M40b measured the replacements
+  // and Sejal chose gpt-transcribe (2026-12-10).
+  it("hears with gpt-transcribe by default, takes each measured model, and refuses one it does not know (M40)", () => {
+    const base = { LLM_PROVIDER: "openai", OPENAI_API_KEY: "k" };
+    expect(realtimeAvailability(base)).toMatchObject({ transcribeModel: "gpt-transcribe" });
+    expect(realtimeAvailability({ ...base, LLM_TRANSCRIBE_MODEL: "  " })).toMatchObject({ transcribeModel: "gpt-transcribe" });
+    for (const model of ["gpt-transcribe", "gpt-live-transcribe", "gpt-realtime-whisper", "gpt-4o-mini-transcribe"]) {
+      expect(realtimeAvailability({ ...base, LLM_TRANSCRIBE_MODEL: model })).toMatchObject({ transcribeModel: model });
+    }
+    expect(() => realtimeAvailability({ ...base, LLM_TRANSCRIBE_MODEL: "whisper-1" })).toThrow(
+      "LLM_TRANSCRIBE_MODEL=whisper-1 is not a transcription model this app knows. Use one of: gpt-transcribe, " +
+        "gpt-live-transcribe, gpt-realtime-whisper, gpt-4o-mini-transcribe — or leave it unset for gpt-transcribe.",
+    );
+    // A name the table would find only through the prototype is still unknown.
+    expect(() => realtimeAvailability({ ...base, LLM_TRANSCRIBE_MODEL: "toString" })).toThrow("LLM_TRANSCRIBE_MODEL=toString");
+    // Without OpenAI, an unknown value is never read: there is no Realtime to set up.
+    expect(realtimeAvailability({ LLM_PROVIDER: "anthropic", LLM_TRANSCRIBE_MODEL: "whisper-1" })).toMatchObject({ available: false });
+  });
+
   it("the startup line says which voice, and never the key", () => {
     const on = realtimeAvailability({ LLM_PROVIDER: "openai", OPENAI_API_KEY: "sk-secret-123" });
-    expect(describeVoice(on, "realtime")).toBe("voice: OpenAI Realtime (gpt-realtime-2.1-mini); whisper if it is unreachable");
+    expect(describeVoice(on, "realtime")).toBe(
+      "voice: OpenAI Realtime (gpt-realtime-2.1-mini, hears with gpt-transcribe); whisper if it is unreachable",
+    );
     expect(describeVoice(on, "local")).toBe("voice: on this computer (whisper), as chosen in Settings");
     expect(describeVoice(realtimeAvailability({ LLM_PROVIDER: "anthropic" }), "realtime")).toBe(
       "voice: on this computer (whisper) — OpenAI Realtime needs LLM_PROVIDER=openai",

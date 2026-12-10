@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { RealtimeEvent, RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
+import { TRANSCRIBE_DEFAULT_MODEL } from "../src/core/llm/modelSettings.ts";
 import { RealtimePress } from "../src/core/llm/realtime/press.ts";
 import { RealtimeSession, type RealtimeSessionTimeouts } from "../src/core/llm/realtime/session.ts";
 
@@ -50,6 +51,43 @@ export const TRANSCRIPTION_FAILED_EVENT: RealtimeEvent = {
   error: { type: "transcription_error", code: "audio_unintelligible", message: "Audio could not be transcribed.", param: null },
 };
 
+// M40. How the real server answered a `session.update` for each transcription model and language
+// field, recorded by scripts/transcribe-models-recon.ts --save-fixtures (free: no audio). The fake
+// answers from this table and from nothing else: a model or shape it has no recording for is
+// refused, as the real server refuses a model it does not take, so the fake is never the more
+// lenient of the two.
+type UpdateShape = "languages" | "language" | "both" | "neither";
+interface RecordedUpdate {
+  outcome: "accepted" | "error";
+  event: RealtimeEvent;
+}
+export function transcribeShape(model: string, shape: UpdateShape): RecordedUpdate | undefined {
+  const table = fixture("transcribe-shapes.json") as { shapes: Record<string, RecordedUpdate> };
+  return table.shapes[`${model} | ${shape}`];
+}
+const shapeOf = (transcription: Record<string, unknown>): UpdateShape => {
+  const one = "language" in transcription;
+  const many = "languages" in transcription;
+  return one && many ? "both" : many ? "languages" : one ? "language" : "neither";
+};
+// What the real server said for a transcription model it does not offer this key
+// (gpt-4o-transcribe-diarize, recorded): the fake says it for any model it has no recording of.
+const UNKNOWN_MODEL_ERROR = (): RealtimeEvent => transcribeShape("gpt-4o-transcribe-diarize", "neither")!.event;
+
+// The completed event per transcription model. gpt-4o-mini-transcribe's is the M37a recording
+// (usage in tokens). NOT RECORDED WHOLE for the newer models: M40b's paid recon kept each event's
+// transcript, usage and detected languages, not the event itself, so their event is the recorded
+// one with those two fields replaced by what M40b recorded: usage `{"type":"duration","seconds":N}`
+// for all three, and `languages: [{"code":"en"}]` from gpt-transcribe alone (the streaming models
+// returned none).
+export function completedFor(model: string, transcript: string): RealtimeEvent {
+  const heard = { ...recorded("fact").transcript, transcript };
+  if (model === "gpt-4o-mini-transcribe") return heard;
+  const event: RealtimeEvent = { ...heard, usage: { type: "duration", seconds: 2 } };
+  if (model === "gpt-transcribe") event["languages"] = [{ code: "en" }];
+  return event;
+}
+
 export type ResponseScript = RealtimeEvent[] | "close" | "silent";
 
 export interface FakeScript {
@@ -68,6 +106,8 @@ export class FakeRealtimeTransport implements RealtimeTransport {
   private readonly eventListeners: ((event: RealtimeEvent) => void)[] = [];
   private readonly closeListeners: ((info: { code: number; reason: string }) => void)[] = [];
   private responseIndex = 0;
+  // The transcription model the last accepted session.update named.
+  private transcribeModel = TRANSCRIBE_DEFAULT_MODEL;
 
   constructor(private readonly script: FakeScript = {}) {}
 
@@ -75,7 +115,7 @@ export class FakeRealtimeTransport implements RealtimeTransport {
     if (this.closed) throw new Error("socket is closed");
     this.sent.push(event);
     const type = String(event["type"]);
-    if (type === "session.update") this.answerUpdate();
+    if (type === "session.update") this.answerUpdate(event);
     if (type === "input_audio_buffer.commit") this.answerCommit();
     if (type === "response.create") this.answerResponse();
   }
@@ -98,7 +138,7 @@ export class FakeRealtimeTransport implements RealtimeTransport {
     return this.sent.map((event) => String(event["type"]));
   }
 
-  private answerUpdate(): void {
+  private answerUpdate(update: Record<string, unknown>): void {
     const connect = this.script.connect ?? "ok";
     if (connect === "silent") return;
     if (connect === "bad_key") {
@@ -106,7 +146,17 @@ export class FakeRealtimeTransport implements RealtimeTransport {
       this.later([first_event], () => this.drop(close.code, close.reason));
       return;
     }
-    this.later([{ type: "session.updated", session: { type: "realtime" } }]);
+    // M40: the transcription settings are answered as the real server answered them.
+    const session = update["session"] as { audio?: { input?: { transcription?: Record<string, unknown> } } } | undefined;
+    const transcription = session?.audio?.input?.transcription ?? {};
+    const model = String(transcription["model"]);
+    const answer = transcribeShape(model, shapeOf(transcription));
+    if (answer === undefined) {
+      this.later([UNKNOWN_MODEL_ERROR()]);
+      return;
+    }
+    if (answer.outcome === "accepted") this.transcribeModel = model;
+    this.later([answer.event]);
   }
 
   private answerCommit(): void {
@@ -124,8 +174,7 @@ export class FakeRealtimeTransport implements RealtimeTransport {
       this.later([...committed, TRANSCRIPTION_FAILED_EVENT]);
       return;
     }
-    const heard = recorded("fact").transcript;
-    this.later([...committed, { ...heard, transcript }]);
+    this.later([...committed, completedFor(this.transcribeModel, transcript)]);
   }
 
   private answerResponse(): void {
@@ -158,24 +207,32 @@ export class FakeRealtimeTransport implements RealtimeTransport {
   }
 }
 
-// A session over a fake, started the way the app starts one.
+// A session over a fake, started the way the app starts one: by default with the app's default
+// transcription model (M40).
 export async function fakeSession(
   script: FakeScript = {},
   timeouts: RealtimeSessionTimeouts = {},
+  transcribeModel: string = TRANSCRIBE_DEFAULT_MODEL,
 ): Promise<{ session: RealtimeSession; transport: FakeRealtimeTransport }> {
   const transport = new FakeRealtimeTransport(script);
-  const session = await RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini", timeouts);
+  const session = await RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini", transcribeModel, timeouts);
   return { session, transport };
 }
 
 // A press over a fake: what the hotkey begins and an instruction takes.
 export function fakePress(
   script: FakeScript = {},
-  options: { timeoutMs?: number; timeouts?: RealtimeSessionTimeouts; unavailable?: string[] } = {},
+  options: { timeoutMs?: number; timeouts?: RealtimeSessionTimeouts; unavailable?: string[]; transcribeModel?: string } = {},
 ): { press: RealtimePress; transport: FakeRealtimeTransport } {
   const transport = new FakeRealtimeTransport(script);
   const press = new RealtimePress(
-    () => RealtimeSession.start(() => Promise.resolve(transport), "gpt-realtime-2.1-mini", options.timeouts ?? {}),
+    () =>
+      RealtimeSession.start(
+        () => Promise.resolve(transport),
+        "gpt-realtime-2.1-mini",
+        options.transcribeModel ?? TRANSCRIBE_DEFAULT_MODEL,
+        options.timeouts ?? {},
+      ),
     options.timeoutMs ?? 5_000,
     (code) => options.unavailable?.push(code),
   );

@@ -1,5 +1,6 @@
 import type { Screenshot } from "../../screen/screenshot.ts";
 import type { ActionLogEntry, CapturedContext, ToolSchema } from "../../types.ts";
+import { TRANSCRIBE_MODELS } from "../modelSettings.ts";
 import { planToolFor } from "../plan.ts";
 import { CHOOSE_SYSTEM, renderRequest } from "../prompt.ts";
 
@@ -8,7 +9,7 @@ import { CHOOSE_SYSTEM, renderRequest } from "../prompt.ts";
 //
 // HOW THE APP USES IT, settled by M37a's measurements (spec.md §9 M37):
 //   - The session only TRANSCRIBES. `session.update` carries the audio format and the
-//     transcription model — no instructions, no tools, nothing of the user's — and it is sent at
+//     transcription model (LLM_TRANSCRIBE_MODEL, M40) — no instructions, no tools, nothing of the user's — and it is sent at
 //     the hotkey, before anything is said.
 //   - Each decision is an OUT-OF-BAND response (`conversation: "none"`) that brings its own
 //     instructions, tools and input: the app's own request text (`renderRequest`) and the
@@ -19,10 +20,9 @@ import { CHOOSE_SYSTEM, renderRequest } from "../prompt.ts";
 //     with text out, that preamble is a message beside the call, and it is dropped
 //     (parseResponse.ts). Answers are spoken by the computer's own Piper.
 
-export const TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
 // The language the transcription is asked for. A bias, not a guarantee (F7): a line that comes
 // back in another script is heard again by whisper (RealtimeTranscriber.ts), a rule that assumes
-// this is English.
+// this is English. WHICH field carries it depends on the model (M40, modelSettings.ts).
 export const TRANSCRIBE_LANGUAGE = "en";
 export const REALTIME_SAMPLE_RATE = 24_000;
 // The planning model's output allowance. A tool call or a plan is a few hundred tokens; the
@@ -46,7 +46,19 @@ export interface RealtimeTransport {
   close(): void;
 }
 
-export function transcriptionSession(model: string): Record<string, unknown> {
+// The transcription settings for one model (M40): its language in the one field it takes, never
+// both (the server refuses both together). A model the table does not know is a programming
+// error: readTranscribeModel has already refused it at startup.
+export function transcriptionSettings(transcribeModel: string): Record<string, unknown> {
+  // Own keys only: "toString" must not find Object.prototype's.
+  const known = Object.hasOwn(TRANSCRIBE_MODELS, transcribeModel) ? TRANSCRIBE_MODELS[transcribeModel] : undefined;
+  if (known === undefined) throw new Error(`not a known transcription model: ${transcribeModel}`);
+  return known.languageField === "languages"
+    ? { model: transcribeModel, languages: [TRANSCRIBE_LANGUAGE] }
+    : { model: transcribeModel, language: TRANSCRIBE_LANGUAGE };
+}
+
+export function transcriptionSession(model: string, transcribeModel: string): Record<string, unknown> {
   return {
     type: "session.update",
     session: {
@@ -58,7 +70,7 @@ export function transcriptionSession(model: string): Record<string, unknown> {
           format: { type: "audio/pcm", rate: REALTIME_SAMPLE_RATE },
           // Push to talk: the app commits when Enter is pressed. Nothing is decided by silence.
           turn_detection: null,
-          transcription: { model: TRANSCRIBE_MODEL, language: TRANSCRIBE_LANGUAGE },
+          transcription: transcriptionSettings(transcribeModel),
         },
       },
     },

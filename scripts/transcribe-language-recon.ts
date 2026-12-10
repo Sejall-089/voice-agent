@@ -42,7 +42,7 @@ import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openRealtime } from "../src/main/realtime/RealtimeConnection.ts";
-import { audioEvents, transcriptionSession, type RealtimeEvent, type RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
+import { audioEvents, transcriptionSession, transcriptionSettings, type RealtimeEvent, type RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
 import { readPcm16Wav, wavToRealtimePcm } from "../src/core/llm/realtime/resample.ts";
 import { readRealtimeModel } from "../src/core/llm/modelSettings.ts";
 import { heardScript } from "../src/core/speech/heardScript.ts";
@@ -84,14 +84,13 @@ const LONG_PHRASE =
   "about the travel costs and the new laptop order.";
 const HINT = "The speaker is speaking English. Transcribe in English only, exactly as said.";
 
-// Per model: the language field it takes (M40b step 1, transcribe-models-recon.ts) and its price
-// per minute of audio (OpenAI's model pages, read 2026-12-10). gpt-4o-mini-transcribe is priced
+// Per model: its price per minute of audio (OpenAI's model pages, read 2026-12-10). gpt-4o-mini-transcribe is priced
 // per token; 0.003 a minute is F7's estimate. An estimate only.
-const MODELS: Record<string, { field: "languages" | "language"; usdPerMinute: number }> = {
-  "gpt-transcribe": { field: "languages", usdPerMinute: 0.0045 },
-  "gpt-live-transcribe": { field: "languages", usdPerMinute: 0.017 },
-  "gpt-realtime-whisper": { field: "language", usdPerMinute: 0.017 },
-  "gpt-4o-mini-transcribe": { field: "language", usdPerMinute: 0.003 },
+const MODELS: Record<string, { usdPerMinute: number }> = {
+  "gpt-transcribe": { usdPerMinute: 0.0045 },
+  "gpt-live-transcribe": { usdPerMinute: 0.017 },
+  "gpt-realtime-whisper": { usdPerMinute: 0.017 },
+  "gpt-4o-mini-transcribe": { usdPerMinute: 0.003 },
 };
 const TRANSCRIBERS = args("transcribe").length > 0 ? args("transcribe") : ["gpt-4o-mini-transcribe"];
 for (const m of TRANSCRIBERS) if (!(m in MODELS)) throw new Error(`--transcribe ${m}: not one of ${Object.keys(MODELS).join(", ")}`);
@@ -169,13 +168,12 @@ const SAFE = /^[A-Za-z0-9_.\-[\]]{1,120}$/;
 const safe = (value: unknown): string | null => (typeof value === "string" && SAFE.test(value) ? value : null);
 
 function sessionUpdate(realtimeModel: string, transcribeModel: string, condition: Condition): Record<string, unknown> {
-  const update = transcriptionSession(realtimeModel);
-  const session = update["session"] as { audio: { input: { transcription: Record<string, unknown> } } };
-  const transcription: Record<string, unknown> = { model: transcribeModel };
-  if (MODELS[transcribeModel]!.field === "languages") transcription["languages"] = ["en"];
-  else transcription["language"] = "en";
-  if (condition === "hint") transcription["prompt"] = HINT;
-  session.audio.input.transcription = transcription;
+  // Since M40c the app's own transcriptionSession carries the model's language field.
+  const update = transcriptionSession(realtimeModel, transcribeModel);
+  if (condition === "hint") {
+    const session = update["session"] as { audio: { input: { transcription: Record<string, unknown> } } };
+    session.audio.input.transcription = { ...transcriptionSettings(transcribeModel), prompt: HINT };
+  }
   return update;
 }
 

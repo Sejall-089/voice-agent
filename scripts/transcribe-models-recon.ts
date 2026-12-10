@@ -19,6 +19,7 @@
 //
 //   npx vite-node scripts/transcribe-models-recon.ts --out <dir>               # DRY: prints the plan
 //   REAL_MODEL=1 npx vite-node scripts/transcribe-models-recon.ts --out <dir>  # free, sends no audio
+//   add --save-fixtures to write the whole events to tests/fixtures/realtime/transcribe-shapes.json
 
 import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -107,6 +108,9 @@ interface Row {
   model: string;
   shape: Shape;
   outcome: "accepted" | "error" | "failed";
+  // The whole event, kept only for --save-fixtures (tests/fixtures/realtime/transcribe-shapes.json),
+  // never printed. Any key-shaped text in it is masked before it is written.
+  event?: RealtimeEvent;
   echo?: unknown;
   code?: string | null;
   type?: string | null;
@@ -128,10 +132,10 @@ async function probe(realtimeModel: string, apiKey: string, model: string, shape
     const event = await answer;
     if (event.type === "error") {
       const error = event["error"] as { code?: unknown; type?: unknown; param?: unknown } | undefined;
-      return { model, shape, outcome: "error", code: safe(error?.code), type: safe(error?.type), param: safe(error?.param) };
+      return { model, shape, outcome: "error", event, code: safe(error?.code), type: safe(error?.type), param: safe(error?.param) };
     }
     const session = event["session"] as { audio?: { input?: { transcription?: unknown } } } | undefined;
-    return { model, shape, outcome: "accepted", echo: session?.audio?.input?.transcription ?? null };
+    return { model, shape, outcome: "accepted", event, echo: session?.audio?.input?.transcription ?? null };
   } catch (error) {
     return { model, shape, outcome: "failed", failure: error instanceof Error ? safe(error.message) ?? "error" : "error" };
   } finally {
@@ -184,8 +188,22 @@ async function main(): Promise<void> {
       console.log(`  ${model} | ${shape}: ${row.outcome} ${detail}`);
     }
   }
-  writeFileSync(join(OUT!, "transcribe-models-recon.json"), `${JSON.stringify({ realtimeModel, listed, rows }, null, 2)}\n`);
+  const masked = (value: unknown): unknown => JSON.parse(JSON.stringify(value).replace(/sk-[A-Za-z0-9_*-]+/g, "sk-***"));
+  writeFileSync(
+    join(OUT!, "transcribe-models-recon.json"),
+    `${JSON.stringify({ realtimeModel, listed, rows: rows.map(({ event: _event, ...row }) => row) }, null, 2)}\n`,
+  );
   console.log(`\nwrote ${join(OUT!, "transcribe-models-recon.json")}`);
+  if (process.argv.includes("--save-fixtures")) {
+    // The fake server (tests/realtimeFake.ts) answers a session.update the way these did.
+    const shapes: Record<string, unknown> = {};
+    for (const row of rows) {
+      if (row.event !== undefined) shapes[`${row.model} | ${row.shape}`] = { outcome: row.outcome, event: masked(row.event) };
+    }
+    const file = new URL("../tests/fixtures/realtime/transcribe-shapes.json", import.meta.url);
+    writeFileSync(file, `${JSON.stringify({ recorded: new Date().toISOString().slice(0, 10), realtimeModel, shapes }, null, 2)}\n`);
+    console.log("wrote tests/fixtures/realtime/transcribe-shapes.json");
+  }
 }
 
 main()

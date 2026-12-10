@@ -830,7 +830,7 @@ const watched = (transport: RealtimeTransport): RealtimeTransport => ({
 function realtimeClient(sink: UsageSink): LLMClient {
   const availability = realtimeAvailability(asTheAppResolves(process.env));
   if (!availability.available) throw new Error(availability.reason);
-  const { model, apiKey } = availability;
+  const { model, transcribeModel, apiKey } = availability;
   const rates = REALTIME_RATES[model] ?? REALTIME_RATES["gpt-realtime-2"]!;
   return {
     async chooseTool(...args: Parameters<LLMClient["chooseTool"]>): Promise<ToolChoice> {
@@ -838,7 +838,7 @@ function realtimeClient(sink: UsageSink): LLMClient {
         throw new Error(`the $${REALTIME_CAP_USD} cap is reached ($${realtimeStats.spentUsd.toFixed(3)}); no call was made`);
       }
       const press = new RealtimePress(
-        () => RealtimeSession.start(async () => watched(await openRealtime(model, apiKey)), model),
+        () => RealtimeSession.start(async () => watched(await openRealtime(model, apiKey)), model, transcribeModel),
         CONNECT_TIMEOUT_MS,
       );
       try {

@@ -7,6 +7,7 @@ import {
   estimateCost,
   formatUsageLine,
   parsePriceTable,
+  usageFromRealtime,
   type LLMUsage,
   type PriceTable,
 } from "../src/core/llm/usage.ts";
@@ -371,9 +372,10 @@ describe("the price table is data", () => {
       }),
     );
     expect(parsed.prices).toEqual(PRICES);
+    // M40 added "or perMinute alone" to the sentence: a duration-billed model's price.
     expect(parsed.problems).toEqual([
-      'the price for "gpt-5-mini" needs numeric input, cachedInput and output',
-      'the price for "negative" needs numeric input, cachedInput and output',
+      'the price for "gpt-5-mini" needs numeric input, cachedInput and output, or perMinute alone',
+      'the price for "negative" needs numeric input, cachedInput and output, or perMinute alone',
     ]);
   });
 
@@ -423,5 +425,86 @@ describe("the app's usage log", () => {
       "usage: no price table was found (llm-prices.json) — costs may be missing",
       "planning gpt-5: prompt 10 (cached 0), output 5 (reasoning 0), est no price for this model | session: 1 call, output 5, est $0.0000 + 1 unpriced",
     ]);
+  });
+});
+
+// M40. The transcription models after gpt-4o-mini-transcribe report `{"type":"duration","seconds":N}`
+// (M40b's paid recon: every one of 285 transcriptions on the three new models, whole seconds 2 to
+// 15), and OpenAI prices them by the minute. The shapes below are what recon recorded, written out
+// here as literals.
+describe("a transcription billed by duration (M40)", () => {
+  const DURATION = { type: "duration", seconds: 15 };
+  const TOKENS = { type: "tokens", total_tokens: 28, input_tokens: 20, input_token_details: { text_tokens: 1, audio_tokens: 19 }, output_tokens: 8 };
+  const MIXED: PriceTable = {
+    "gpt-transcribe": { perMinute: 0.0045 },
+    "gpt-4o-mini-transcribe": { input: 1.25, cachedInput: 1.25, output: 5 },
+  };
+
+  it("reads seconds of audio from a duration usage, with no tokens", () => {
+    expect(usageFromRealtime("transcribe", "gpt-transcribe", DURATION)).toEqual({
+      purpose: "transcribe",
+      model: "gpt-transcribe",
+      promptTokens: 0,
+      cachedTokens: 0,
+      reasoningTokens: null,
+      outputTokens: 0,
+      audioSeconds: 15,
+    });
+  });
+
+  it("still reads the token form, with no seconds", () => {
+    const usage = usageFromRealtime("transcribe", "gpt-4o-mini-transcribe", TOKENS);
+    expect(usage).toMatchObject({ promptTokens: 20, outputTokens: 8 });
+    expect(usage).not.toHaveProperty("audioSeconds");
+  });
+
+  it("a duration with no usable seconds is no usage, not a free call", () => {
+    expect(usageFromRealtime("transcribe", "gpt-transcribe", { type: "duration" })).toBeNull();
+    expect(usageFromRealtime("transcribe", "gpt-transcribe", { type: "duration", seconds: -1 })).toBeNull();
+    expect(usageFromRealtime("transcribe", "gpt-transcribe", { type: "duration", seconds: Number.NaN })).toBeNull();
+  });
+
+  it("is priced by the minute; tokens by the token; a mismatch is no price, never a guess", () => {
+    const seconds = usageFromRealtime("transcribe", "gpt-transcribe", DURATION)!;
+    expect(estimateCost(seconds, MIXED)).toBeCloseTo((15 / 60) * 0.0045, 12);
+    const tokens = usageFromRealtime("transcribe", "gpt-4o-mini-transcribe", TOKENS)!;
+    expect(estimateCost(tokens, MIXED)).toBeCloseTo((20 * 1.25 + 8 * 5) / 1_000_000, 12);
+    expect(estimateCost({ ...tokens, model: "gpt-transcribe" }, MIXED)).toBeNull();
+    expect(estimateCost({ ...seconds, model: "gpt-4o-mini-transcribe" }, MIXED)).toBeNull();
+  });
+
+  it("the table takes perMinute alone, and refuses it mixed with token prices", () => {
+    const parsed = parsePriceTable(
+      JSON.stringify({
+        models: {
+          "gpt-transcribe": { perMinute: 0.0045 },
+          both: { perMinute: 0.01, input: 1, cachedInput: 1, output: 1 },
+          neither: { perMinute: "0.01" },
+        },
+      }),
+    );
+    expect(parsed.prices).toEqual({ "gpt-transcribe": { perMinute: 0.0045 } });
+    expect(parsed.problems).toEqual([
+      'the price for "both" needs numeric input, cachedInput and output, or perMinute alone',
+      'the price for "neither" needs numeric input, cachedInput and output, or perMinute alone',
+    ]);
+  });
+
+  it("the committed llm-prices.json prices every transcription model the app can use", () => {
+    const { prices, problems } = parsePriceTable(readFileSync(new URL("../llm-prices.json", import.meta.url), "utf8"));
+    expect(problems).toEqual([]);
+    expect(prices["gpt-transcribe"]).toEqual({ perMinute: 0.0045 });
+    expect(prices["gpt-live-transcribe"]).toEqual({ perMinute: 0.017 });
+    expect(prices["gpt-realtime-whisper"]).toEqual({ perMinute: 0.017 });
+    expect(prices["gpt-4o-mini-transcribe"]).toEqual({ input: 1.25, cachedInput: 1.25, output: 5 });
+  });
+
+  it("the log line says the seconds and the cost, and the session total includes it", () => {
+    const lines: string[] = [];
+    const sink = createUsageLog(JSON.stringify({ models: { ...PRICES, ...MIXED } }), (line) => lines.push(line));
+    sink(usageFromRealtime("transcribe", "gpt-transcribe", { type: "duration", seconds: 60 })!);
+    sink({ purpose: "planning", model: "gpt-5", promptTokens: 10, cachedTokens: 0, reasoningTokens: 0, outputTokens: 5 });
+    expect(lines[0]).toBe("transcribe gpt-transcribe: audio 60 s, est $0.0045 | session: 1 call, output 0, est $0.0045");
+    expect(lines[1]).toMatch(/^planning gpt-5: prompt 10 \(cached 0\), output 5 \(reasoning 0\), est \$0\.0001 \| session: 2 calls, output 5, est \$0\.0046$/);
   });
 });
