@@ -9911,7 +9911,13 @@ Post-v0:
         - Re-watched 2026-12-10 (10.8): worked. 58 of 97 ticked; then section 5 (all but the optional
           real send, 5.7): 67 of 97; then section 6 but 6.3 (voice off) and 6.4 (the fallback, by
           chance only), rewritten as steps: 73 of 97; then 6.3 and section 7 but 7.12 (rewritten with
-          a field to change) and 7.15 (Clear history, optional): 88 of 97. 5132 passed, 143 skipped, 215 files run (+1 skipped).
+          a field to change) and 7.15 (Clear history, optional): 88 of 97; then 7.12 and 8.1: 90 of 97.
+      - **P12, queued: "give me the link for YouTube" was refused with "teach me".** The model called
+        `openTarget` with no `url` (its description names that very case), so the handler refused.
+        A request for a link is also routed to opening one, not answered. Plan choice, so a fix
+        needs an eval against the real model, on her say. Slack-channel links are rightly refused
+        (her workspace's URL is unknown). The same pass saw F2 again ("how can I change the font?"
+        answered in words); it stays with F2. 5132 passed, 143 skipped, 215 files run (+1 skipped).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

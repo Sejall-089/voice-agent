@@ -79,6 +79,10 @@
 > did not know which field to change; rewritten with one) and 7.15 (Clear history, optional and
 > destructive, not tried).
 >
+> **7.12 AND 8.1 (Sejal, 2026-12-10): 90 of 97.** Both worked. 8.2 is rewritten with a question to
+> ask. Three photos from outside the checklist: one is F2 again (notepad-font checklist, queued),
+> two are a new finding, P12 (below).
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -363,7 +367,7 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
       the page puts the cursor in the search. Search for nonsense: "Nothing matches “…”."
 - [x] **7.11** Scroll to the bottom of History. **Expect:** "Show older" when there are more than 20,
       adding the older ones below.
-- [ ] **7.12** **Accounts:** open the **Linear** card. Note what its **Team** field holds (probably
+- [x] **7.12** **Accounts:** open the **Linear** card. Note what its **Team** field holds (probably
       empty), type `test` into it, and press that card's **Save**. **Expect:** only that card saves,
       and one banner at the top, on one line even with the window at its narrowest. From
       `npm run dev` it reads "Saved. Restart the app to apply." with no button (the dev server
@@ -381,10 +385,15 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
 
 ## 8. Carried over — still not watched
 
-- [ ] **8.1** The notch's shoulders at **100 %** and **125 %** display scale: no seam, no gap at the
+- [x] **8.1** The notch's shoulders at **100 %** and **125 %** display scale: no seam, no gap at the
       top edge (M39a measured 150 % only).
 - [ ] **8.2** A link in an earlier answer opens in the browser (M38 checklist 3.2's skipped link
-      half; History now carries it, 7.3).
+      half; History now carries it, 7.3). Only https links to github.com and linear.app are drawn
+      as links (`core/resultLinks.ts`), and none of your History answers has one yet. Ask **"What
+      is the GitHub address of the Electron project? Just tell me, don't open it."** **Expect:** an
+      answer with a `https://github.com/…` link. Then in the Voice Agent window's History, click
+      that link: it opens in your browser. (If it opens the browser straight away instead, that
+      is P12's routing; say so, and the box stays open.)
 - [ ] **8.3** Recons that send real clicks or move the mouse, re-pointed but **not run**, for your
       say: `scripts/pill-render-recon.cjs` (a real click on a waiting row's ×),
       `scripts/ask-recon/` `pill-collapse`, `pill-outside-click`, `confirm-waiting-line`,
@@ -802,3 +811,24 @@ wraps.
     compared against the CSS colour and passed the old CSS: blind, rewritten to take the thumb's
     colour from the picture.
   - Re-watch 10.8. Re-watched 2026-12-10: worked.
+
+**Outside the checklist (2026-12-10, three photos).**
+
+- **F2 again (notepad-font checklist, queued).** In Notepad, "How can I change the font?" was
+  answered in words, generically ("In most text editors…"), and not pointed (action log: no tool,
+  `answered`). "Where can I change the font?" just before and after pointed at Settings. Same
+  shape as F2's "how do I switch to dark mode?"; it stays with F2, not a new finding.
+- **P12. "Give me the link for X" is refused with "teach me".**
+  - "Can you give me the link for opening the YouTube?": the model called `openTarget` with
+    `target: "youtube"` and **no `url`**, so the handler refused with "I don't know what
+    "youtube" refers to yet — teach me with: remember youtube is <the URL>." (action log, the
+    `refused` row). The tool's description names exactly this case ('youtube' ->
+    'https://youtube.com'), and the model left the field empty anyway.
+  - Two Slack-channel asks went the same way ("Open Source", "social channel on Slack"). Those
+    refusals are right in substance: the app has no way to know her workspace's channel URL. The
+    wording ("teach me with: remember …") is the one way it can learn one.
+  - Two separate faults, then: a request for a link is routed to **opening** one, not answered;
+    and for a public site the model leaves `url` blank. Both are plan choice (the model), so a
+    fix is a prompt or description change, measured by an eval against the real model, which
+    runs only on her say. Not fixed; queued.
+

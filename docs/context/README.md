@@ -9,7 +9,7 @@ for *status*, not for reasoning or philosophy.
 notch) is built (M39a to M39g) and in its close-out: live pass 1 on 2026-12-08 ticked 13 of 74 and
 found F1–F11; M39i, the fixes, is built (2026-12-09); live pass 2 on 2026-12-10 ticked 25 of 91 and
 found P1–P5; three were built and re-watched the same day, working (`docs/M39-live-checklist.md`,
-88 of 97 ticked (P9, P10 and P11 closed; sections 5–7 done but 5.7, 6.4, 7.12 and 7.15), with P6, a setting held by `.env` drawn disabled, fixed and re-watched; P7 fixed and re-watched, its release re-check too (10.7); P8 not reproduced; spec.md §9 M39i). M35, the public beta release, is
+90 of 97 ticked (P9, P10 and P11 closed; P12, a link request refused, queued), with P6, a setting held by `.env` drawn disabled, fixed and re-watched; P7 fixed and re-watched, its release re-check too (10.7); P8 not reproduced; spec.md §9 M39i). M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with
