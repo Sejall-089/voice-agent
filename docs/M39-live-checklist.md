@@ -75,6 +75,10 @@
 > as written and are rewritten as steps. Her terminal showed all six pointing runs released by
 > the voice naming the target, so neither the no-voice path nor the safety net had run yet.
 >
+> **6.3 AND SECTION 7 (Sejal, 2026-12-10): 88 of 97.** 6.3 worked. Section 7 worked but 7.12 (she
+> did not know which field to change; rewritten with one) and 7.15 (Clear history, optional and
+> destructive, not tried).
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -301,7 +305,7 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
       tail at the box's bottom-right corner. Console: `[main] pointer released: the voice started
       the sentence naming it`.
 - [x] **6.2** The answer in the notch has a **blue dot** while the marker is up, gone with it.
-- [ ] **6.3** The pointer with the app's voice **off**. Steps: in `.env`, put `#` at the start of
+- [x] **6.3** The pointer with the app's voice **off**. Steps: in `.env`, put `#` at the start of
       the `PIPER_EXE_PATH` and `PIPER_MODEL_PATH` lines; restart `npm run dev`; check the terminal
       says `[main] voice output disabled`. From Notepad ask "where do I change the font?".
       **Expect:** no voice; the cursor flies as soon as the answer appears in the notch. Terminal:
@@ -325,51 +329,54 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
 
 ## 7. The Voice Agent window (M39g)
 
-- [ ] **7.1** Point at the notch and press the gear that appears (M39i, F11). **Expect:** a window titled "Voice Agent", with the faint **Mica** tint
+- [x] **7.1** Point at the notch and press the gear that appears (M39i, F11). **Expect:** a window titled "Voice Agent", with the faint **Mica** tint
       of your wallpaper behind it while it is active, in light mode and again in dark mode. The
       sidebar shows History, Accounts, Voice and privacy, Your data, Status; it opens on History.
       *`look-recon` 137 of 137 drew every page, but its pictures cannot show Mica. `npx electron
       scripts/look-recon.cjs <build> <pngs> --mica` saves a desktop picture of it (the window takes
       focus about two seconds per theme).*
-- [ ] **7.2** The minimise, maximise and close buttons at the top right, in Windows' own style, with
+- [x] **7.2** The minimise, maximise and close buttons at the top right, in Windows' own style, with
       symbols readable in light and dark; drag the window by its top strip.
-- [ ] **7.3** **History:** your real entries, newest first, a heading per day, "said" or "typed",
+- [x] **7.3** **History:** your real entries, newest first, a heading per day, "said" or "typed",
       and red "didn't work" on a failed one. A long answer shows three lines with the third fading,
       and a click opens it; a **short answer is not faded**. The link in an answer opens in the
       browser. *`history-recon` 19 of 19 on fixtures.*
-- [ ] **7.4** Press the copy icon on an answer. **Expect:** a green check for a moment; pasting gives
+- [x] **7.4** Press the copy icon on an answer. **Expect:** a green check for a moment; pasting gives
       that answer. Console: `[settings] copied a history answer`.
-- [ ] **7.5** Press **Ask again** on an entry. **Expect:** the notch opens with that instruction in
+- [x] **7.5** Press **Ask again** on an entry. **Expect:** the notch opens with that instruction in
       the box, caret at its end, in the typing look, and **nothing runs** until you press Enter.
       No microphone. Console: `[settings] ask again: the island opened with an earlier instruction`.
-- [ ] **7.6** Delete an entry. **Expect:** it is gone at once, and "Deleted. Undo" shows. Press
+- [x] **7.6** Delete an entry. **Expect:** it is gone at once, and "Deleted. Undo" shows. Press
       **Undo** within 5 s: it is back. Console: `[settings] history entry delete undone`.
-- [ ] **7.7** Delete an entry and wait more than 5 s. Close and reopen the window. **Expect:** still
+- [x] **7.7** Delete an entry and wait more than 5 s. Close and reopen the window. **Expect:** still
       gone. Console, about 5 s after the delete: `[settings] deleted a history entry (N log rows)`.
-- [ ] **7.8** Delete an entry and **close the window within 5 s**. **Expect:** the console line
+- [x] **7.8** Delete an entry and **close the window within 5 s**. **Expect:** the console line
       `[settings] deleted a history entry …` appears **when the window closes**, and the entry is
       gone when you reopen it. *`tests/settingsWindow.test.ts` covers the close committing them
       (it was untestable until M39h); the line in `main.ts` that hands it `HistoryDeletes`, and
       quitting with a delete waiting, are watched only here.*
-- [ ] **7.9** With a job still in the compact notch (as 4.2, not yet seen), delete its entry in
+- [x] **7.9** With a job still in the compact notch (as 4.2, not yet seen), delete its entry in
       History. **Expect:** "That one is still running or still in the notch, so it can't be deleted
       yet." and the entry stays.
-- [ ] **7.10** **Search:** type a word from one answer. **Expect:** the list narrows after a short
+- [x] **7.10** **Search:** type a word from one answer. **Expect:** the list narrows after a short
       pause. Type **"didn't work"**: only failed entries. Esc clears it; **Ctrl+F** from anywhere on
       the page puts the cursor in the search. Search for nonsense: "Nothing matches “…”."
-- [ ] **7.11** Scroll to the bottom of History. **Expect:** "Show older" when there are more than 20,
+- [x] **7.11** Scroll to the bottom of History. **Expect:** "Show older" when there are more than 20,
       adding the older ones below.
-- [ ] **7.12** **Accounts:** open a card, change a field, press its **Save**. **Expect:** that card
-      saves on its own; a change that needs a restart shows one banner at the top, "Saved. Restart to
-      apply." with "Restart now" on one line, even with the window at its narrowest.
-- [ ] **7.13** Slack's **Bot token / Webhook** switch shows that way's fields. Switch, change
+- [ ] **7.12** **Accounts:** open the **Linear** card. Note what its **Team** field holds (probably
+      empty), type `test` into it, and press that card's **Save**. **Expect:** only that card saves,
+      and one banner at the top, on one line even with the window at its narrowest. From
+      `npm run dev` it reads "Saved. Restart the app to apply." with no button (the dev server
+      cannot relaunch itself); "Restart now" shows only in the installed build (with 2.4). Then
+      put the field back as it was, Save again, and do not restart in between.
+- [x] **7.13** Slack's **Bot token / Webhook** switch shows that way's fields. Switch, change
       nothing, switch back: nothing is lost. Press **Test** on a card: its sentence shows.
-- [ ] **7.14** **Status:** each row with a coloured dot; "Set up →" on the ones not set takes you to
+- [x] **7.14** **Status:** each row with a coloured dot; "Set up →" on the ones not set takes you to
       their card. The hotkeys listed are the ones that work on your PC (press them to check).
 - [ ] **7.15** **(Destructive; last, and only if you want to.)** Your data → **Clear history…**.
       **Expect:** the app's own confirm window, normal colours, its text saying that anything
       "still running or still listed in the notch" is kept. Confirm: History empties except those. Console: `[settings] cleared history: …`.
-- [ ] **7.16** Your data → **Delete all my data…** **Expect:** the app's own confirm window with a
+- [x] **7.16** Your data → **Delete all my data…** **Expect:** the app's own confirm window with a
       **red** approve button and Cancel first; Enter or Esc cancels. **Press Cancel only.**
 
 ## 8. Carried over — still not watched

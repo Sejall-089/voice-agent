@@ -9910,7 +9910,8 @@ Post-v0:
           rewritten.
         - Re-watched 2026-12-10 (10.8): worked. 58 of 97 ticked; then section 5 (all but the optional
           real send, 5.7): 67 of 97; then section 6 but 6.3 (voice off) and 6.4 (the fallback, by
-          chance only), rewritten as steps: 73 of 97. 5132 passed, 143 skipped, 215 files run (+1 skipped).
+          chance only), rewritten as steps: 73 of 97; then 6.3 and section 7 but 7.12 (rewritten with
+          a field to change) and 7.15 (Clear history, optional): 88 of 97. 5132 passed, 143 skipped, 215 files run (+1 skipped).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —
