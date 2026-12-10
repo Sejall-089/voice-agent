@@ -5,11 +5,11 @@ philosophy, and design principles — those are still accurate and don't go
 stale. Everything else is a dated log; later files supersede earlier ones
 for *status*, not for reasoning or philosophy.
 
-**Current status (as of 2026-12-10): M0-M34, M36, M37, taskbar pointing and M38 shipped; M39 (the
-notch) is built (M39a to M39g) and in its close-out: live pass 1 on 2026-12-08 ticked 13 of 74 and
-found F1–F11; M39i, the fixes, is built (2026-12-09); live pass 2 on 2026-12-10 ticked 25 of 91 and
-found P1–P5; three were built and re-watched the same day, working (`docs/M39-live-checklist.md`,
-91 of 97 ticked (P9, P10 and P11 closed; P12, a link request refused, deferred to the coming capabilities plan), with P6, a setting held by `.env` drawn disabled, fixed and re-watched; P7 fixed and re-watched, its release re-check too (10.7); P8 not reproduced; spec.md §9 M39i). M35, the public beta release, is
+**Current status (as of 2026-12-10): M0-M34, M36, M37, taskbar pointing, M38 and M39 shipped. M39
+(the notch) closed 2026-12-10 after two live passes, 91 of 97 ticked (`docs/M39-live-checklist.md`),
+with named gaps (1.6 waits on F8, 2.4 the installed build, 5.7 and 7.15 optional, 6.4 by chance, 8.3
+on her say; spec.md §9 M39). P12 (a link request refused) is deferred to her coming capabilities
+plan. M35, the public beta release, is
 paused after B7b (`docs/M35-release-checklist.md`). M36, screen talk (screenshots sent with an
 instruction, plain answers, arrow pointing, follow-ups), closed 2026-12-05 after a live run by
 a person, with named gaps (see M36 below). M37 (realtime voice, captions) closed 2026-12-06 with

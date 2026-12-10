@@ -630,7 +630,10 @@ tag above), all in #2B60E4. The geometry is pure (`core/screen/flight.ts`) and t
 island's keep-clear footprint both draw from it. *When* is decided in core
 (`core/screen/pointingCue.ts`) from what the shell reports: the answer shown with no voice, the
 voice starting the sentence that names the target, or the voice ending first; every wait has a
-3 s fallback, so a marker is never lost, and the 15 s dismiss starts at the release. Main
+3 s fallback, so a marker is never lost, and the 15 s dismiss starts at the release. At the release
+the window that was read is checked again (`main/uia/stillCurrent.ts`, M39 live finding P7): if the
+person has moved to another window, the Voice Agent window included, nothing is drawn and the log
+says why. Main
 releases the page by calling its own function, as `flight-recon` did: no preload, no IPC.
 
 **The taskbar is read too (after M37).** `ElementSurface.readTaskbar()` reads `Shell_TrayWnd` the

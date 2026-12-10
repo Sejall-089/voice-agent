@@ -8829,8 +8829,11 @@ Post-v0:
     - **Not covered:** main.ts's wiring has no test (it is in main.ts); the log line is the
       re-watch's proof that the path ran. A second monitor was not tried. A target large enough to
       overlap both places keeps the island where it covers less, so part of it can still be hidden.
-- [ ] **M39 — the notch.** Asked for by Sejal 2026-12-08. Every visual was agreed from mockups, one
-      item at a time, then re-checked in a three-part tour. Plan approved the same day. **The design
+- [x] **M39 — the notch.** Asked for by Sejal 2026-12-08. Every visual was agreed from mockups, one
+      item at a time, then re-checked in a three-part tour. Plan approved the same day. **Closed
+      2026-12-10 by Sejal ("close M39 with these as open gaps") after two live passes, 91 of 97
+      ticked** (`docs/M39-live-checklist.md`), with the gaps named under "Closed" at the end of
+      this entry. **The design
       and the build order are in `docs/M39-plan.md`:** anything added later is folded in there. The
       scope is in §2, "Added after v0 (M39)".
       - The island becomes a MacBook-style notch.
@@ -9553,7 +9556,7 @@ Post-v0:
       and Undo against her real history, and closing the window inside the 5 s; Ask again
       opening the notch filled in; a copy reaching the clipboard; the red Delete all confirm by
       mouse and keys; the restart banner after a real save.
-  - [ ] **M39h — close-out** (`/milestone-closeout M39`). **Phase A done 2026-12-08; the live pass
+  - [x] **M39h — close-out** (`/milestone-closeout M39`). **Phase A done 2026-12-08; the live pass
     is owed.** Every slice of the build order is built (M39a to M39g above), the Part A items no
     slice names included (reduced motion: every window). Tests: **5028 passed, 143 skipped, 211
     files (+1 skipped)** after the close fix below (5019 and 210 at the mutation pass); typecheck
@@ -9636,7 +9639,7 @@ Post-v0:
       are M39i below (built 2026-12-09; the checklist's section 9 has their 14 re-watch boxes, 88
       in all). The pass resumes when M39i is built: she re-runs section 1, then goes on
       from section 2.
-  - [ ] **M39i — the fixes from live pass 1** (started 2026-12-08 on Sejal's design calls, after
+  - [x] **M39i — the fixes from live pass 1** (started 2026-12-08 on Sejal's design calls, after
     the live pass; scope added mid-milestone, so it is written into the build order here before it
     is built). Each item names the finding it answers:
     1. **The width follows the content (F1, F9).** No fixed width per state: the body is as wide
@@ -9911,7 +9914,8 @@ Post-v0:
         - Re-watched 2026-12-10 (10.8): worked. 58 of 97 ticked; then section 5 (all but the optional
           real send, 5.7): 67 of 97; then section 6 but 6.3 (voice off) and 6.4 (the fallback, by
           chance only), rewritten as steps: 73 of 97; then 6.3 and section 7 but 7.12 (rewritten with
-          a field to change) and 7.15 (Clear history, optional): 88 of 97; then 7.12 and 8.1: 90 of 97; then 8.2: 91 of 97.
+          a field to change) and 7.15 (Clear history, optional): 88 of 97; then 7.12 and 8.1: 90 of 97; then 8.2: 91 of 97. 5132 passed, 143 skipped, 215 files run (+1
+          skipped).
       - **P12, queued: "give me the link for YouTube" was refused with "teach me".** The model called
         `openTarget` with no `url` (its description names that very case), so the handler refused.
         A request for a link is also routed to opening one, not answered. Plan choice, so a fix
@@ -9920,7 +9924,22 @@ Post-v0:
         answered in words); it stays with F2.
         - **Deferred on Sejal's call (2026-12-10)** to her coming plan for the agent's capabilities
           (what it handles and how), to be folded into that plan rather than fixed alone. The fix
-          as proposed: the plan proposed 2026-12-10: reproduce in an eval on the app's Realtime path; two prompt lines (a request FOR a link is answered in words, `openTarget` only for "open/go to"; a well-known public site always gets its `url`); re-measure with controls ("open YouTube", "open my dashboard", "where do I change the font?", a fact question, "is anything waiting for me?"); keep only if the numbers hold. About 80 real-model calls, on her say. 5132 passed, 143 skipped, 215 files run (+1 skipped).
+          as proposed: the plan proposed 2026-12-10: reproduce in an eval on the app's Realtime path; two prompt lines (a request FOR a link is answered in words, `openTarget` only for "open/go to"; a well-known public site always gets its `url`); re-measure with controls ("open YouTube", "open my dashboard", "where do I change the font?", a fact question, "is anything waiting for me?"); keep only if the numbers hold. About 80 real-model calls, on her say.
+    - **Closed 2026-12-10** on Sejal's say, 91 of 97 ticked. Tests at close: **5132 passed, 143
+      skipped, 215 files run (+1 skipped)**; typecheck clean. Eval skipped (not run against the
+      real model). The open boxes, M39's named gaps:
+  - **1.6** ("send this to Slack" should ask which channel): waits on F8, queued with M34.
+  - **2.4**: needs the installed build, not `npm run dev`.
+  - **5.7** (a real send to Slack): optional, never done.
+  - **6.4** (the 3 s safety net when the voice never names the target): seen only by chance;
+    covered by `pointingCue.test.ts` and `markerLifecycle.test.ts`.
+  - **7.15** (Clear history for real): optional and destructive, not tried.
+  - **8.3** (the recons that click or move the mouse): run only on her say. `confirm-waiting-line`
+    (7 of 7) and `focus-after-dialog` passed on 2026-12-08, and `settings-window` 32 of 32 without
+    its Chrome and voice phases; a script is not a person, so the box stays open.
+      Carried out of M39: P12, deferred to her capabilities plan (above); P3 with F8 to M34; P8
+      not reproduced, its log line (the window's class) kept; F2 of the notepad-font checklist
+      seen again, still queued.
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

@@ -85,6 +85,13 @@
 >
 > **8.2 (Sejal, 2026-12-10): 91 of 97.** Worked: the GitHub link in History opened in her browser.
 >
+> **CLOSED (Sejal, 2026-12-10: "close M39 with these as open gaps"): 91 of 97 ticked.** The six
+> open boxes are M39's named gaps, as they stand: 1.6 (waits on F8, queued with M34), 2.4 (the
+> installed build), 5.7 (a real Slack send, optional), 6.4 (the fallback, seen only by chance;
+> tests cover it), 7.15 (Clear history for real, optional) and 8.3 (the click recons, on her say).
+> Carried out of M39: P12 (a link request refused), deferred to her capabilities plan; P3 with F8
+> to M34; P8 not reproduced, its log line kept.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.

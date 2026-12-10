@@ -1309,7 +1309,8 @@ no inbox, no Notion account, no Google account, no OAuth flow, and no OS keystro
 
 ## Status — what's proved, and what isn't
 
-**M39 (the notch) is being built (8 Dec 2026).** The plan is approved. The design and build order are in `docs/M39-plan.md`:
+**M39 (the notch) closed on 10 Dec 2026**, after two live passes: 91 of 97 checks watched, with the
+open six named as gaps (below). The plan was approved on 8 Dec. The design and build order are in `docs/M39-plan.md`:
 - the island becomes a MacBook-style notch;
 - the status pill becomes a compact notch at the top;
 - the confirm dialog becomes the app's own window;
@@ -1423,6 +1424,12 @@ but 6.3 and 6.4, rewritten as steps (73 of 97). 6.3 and section 7 then worked bu
 optional 7.15 (88 of 97); 7.12 and 8.1 then worked (90 of 97). P12, queued: "give me the link for
 YouTube" was refused, the model leaving the URL blank; deferred to the coming capabilities plan.
 8.2 then worked (91 of 97).
+
+**M39 closed (10 Dec 2026), 91 of 97 ticked**, on Sejal's say. The six open boxes are its named
+gaps: 1.6 waits on F8 (queued with M34), 2.4 needs the installed build, 5.7 (a real Slack send) and
+7.15 (clearing history for real) are optional, 6.4 (the pointer's 3 s safety net) is seen only by
+chance, and 8.3 (the scripts that click) runs only on her say. **5132 tests green across 215 files
+run (143 skipped).** Next: her plan for the agent's capabilities, which takes P12 in.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is
