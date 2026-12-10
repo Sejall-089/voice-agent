@@ -9917,7 +9917,10 @@ Post-v0:
         A request for a link is also routed to opening one, not answered. Plan choice, so a fix
         needs an eval against the real model, on her say. Slack-channel links are rightly refused
         (her workspace's URL is unknown). The same pass saw F2 again ("how can I change the font?"
-        answered in words); it stays with F2. 5132 passed, 143 skipped, 215 files run (+1 skipped).
+        answered in words); it stays with F2.
+        - **Deferred on Sejal's call (2026-12-10)** to her coming plan for the agent's capabilities
+          (what it handles and how), to be folded into that plan rather than fixed alone. The fix
+          as proposed: the plan proposed 2026-12-10: reproduce in an eval on the app's Realtime path; two prompt lines (a request FOR a link is answered in words, `openTarget` only for "open/go to"; a well-known public site always gets its `url`); re-measure with controls ("open YouTube", "open my dashboard", "where do I change the font?", a fact question, "is anything waiting for me?"); keep only if the numbers hold. About 80 real-model calls, on her say. 5132 passed, 143 skipped, 215 files run (+1 skipped).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

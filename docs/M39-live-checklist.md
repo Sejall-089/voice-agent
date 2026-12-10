@@ -833,4 +833,6 @@ wraps.
     and for a public site the model leaves `url` blank. Both are plan choice (the model), so a
     fix is a prompt or description change, measured by an eval against the real model, which
     runs only on her say. Not fixed; queued.
+  - **Deferred on her call (2026-12-10)** to her coming plan for what the agent handles and how,
+    to be folded in there. The plan as proposed: the plan proposed 2026-12-10: reproduce in an eval on the app's Realtime path; two prompt lines (a request FOR a link is answered in words, `openTarget` only for "open/go to"; a well-known public site always gets its `url`); re-measure with controls ("open YouTube", "open my dashboard", "where do I change the font?", a fact question, "is anything waiting for me?"); keep only if the numbers hold. About 80 real-model calls, on her say.
 
