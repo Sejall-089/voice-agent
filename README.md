@@ -1421,7 +1421,7 @@ its rounded corners (P11): fixed. **5132 tests green.** 10.8 and 10.9 then worke
 logged as played and heard (58 of 97). Section 5, the confirm window, then worked (67 of 97), and section 6
 but 6.3 and 6.4, rewritten as steps (73 of 97). 6.3 and section 7 then worked but 7.12 and the
 optional 7.15 (88 of 97); 7.12 and 8.1 then worked (90 of 97). P12, queued: "give me the link for
-YouTube" was refused, the model leaving the URL blank. Next: 8.2.
+YouTube" was refused, the model leaving the URL blank. 8.2 then worked (91 of 97).
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is

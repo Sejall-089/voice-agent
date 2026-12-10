@@ -83,6 +83,8 @@
 > ask. Three photos from outside the checklist: one is F2 again (notepad-font checklist, queued),
 > two are a new finding, P12 (below).
 >
+> **8.2 (Sejal, 2026-12-10): 91 of 97.** Worked: the GitHub link in History opened in her browser.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -387,7 +389,7 @@ Each box starts with **"send 'checklist test' to #social"** (or your channel).
 
 - [x] **8.1** The notch's shoulders at **100 %** and **125 %** display scale: no seam, no gap at the
       top edge (M39a measured 150 % only).
-- [ ] **8.2** A link in an earlier answer opens in the browser (M38 checklist 3.2's skipped link
+- [x] **8.2** A link in an earlier answer opens in the browser (M38 checklist 3.2's skipped link
       half; History now carries it, 7.3). Only https links to github.com and linear.app are drawn
       as links (`core/resultLinks.ts`), and none of your History answers has one yet. Ask **"What
       is the GitHub address of the Electron project? Just tell me, don't open it."** **Expect:** an

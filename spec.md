@@ -9911,7 +9911,7 @@ Post-v0:
         - Re-watched 2026-12-10 (10.8): worked. 58 of 97 ticked; then section 5 (all but the optional
           real send, 5.7): 67 of 97; then section 6 but 6.3 (voice off) and 6.4 (the fallback, by
           chance only), rewritten as steps: 73 of 97; then 6.3 and section 7 but 7.12 (rewritten with
-          a field to change) and 7.15 (Clear history, optional): 88 of 97; then 7.12 and 8.1: 90 of 97.
+          a field to change) and 7.15 (Clear history, optional): 88 of 97; then 7.12 and 8.1: 90 of 97; then 8.2: 91 of 97.
       - **P12, queued: "give me the link for YouTube" was refused with "teach me".** The model called
         `openTarget` with no `url` (its description names that very case), so the handler refused.
         A request for a link is also routed to opening one, not answered. Plan choice, so a fix
