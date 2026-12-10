@@ -19,7 +19,7 @@ import {
 import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
-import { includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, type SecretBox } from "../core/secrets.ts";
 import { RealtimeDictationTranscriber } from "../core/llm/realtime/RealtimeDictationTranscriber.ts";
 import { dismissedWhileRecording, forwardVoiceChunk, typedOverRecording } from "../core/llm/realtime/streamRouting.ts";
 import { grabScreen } from "./screen/ScreenGrabber.ts";
@@ -1064,8 +1064,8 @@ app.whenReady().then(() => {
   shell.attachInput(injector);
   // M41f. Dictation hears through its OWN press (never the bar's, so one cannot take the other's
   // session), when Realtime is available, "How it hears you" is OpenAI Realtime and Private
-  // dictation is off; all three read at each dictation. Then its words are cleaned, and typed only
-  // if core/dictationCleanup.ts accepts the cleaned text. whisper is behind every failure, as for
+  // dictation is off; all three read at each dictation. With "Tidy what I dictate" on (off by
+  // default) its words are then cleaned, and typed only if core/dictationCleanup.ts accepts them. whisper is behind every failure, as for
   // the bar, so dictation now works with no whisper at all whenever Realtime does.
   const dictationSlot = new RealtimeSlot(() => {
     if (!realtime.available || voiceMode(settings) !== "realtime" || privateDictation(settings)) return null;
@@ -1091,6 +1091,8 @@ app.whenReady().then(() => {
         }),
         press: () => dictationSlot.current(),
         model: realtime.model,
+        // Off by default since the M41f eval (Sejal, 2026-12-10).
+        tidy: () => tidyDictation(settings),
         onUsage: usageLog,
         log: (line) => console.log(line),
       })

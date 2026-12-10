@@ -18,6 +18,8 @@ import {
   sendWhileSpeaking,
   privateDictation,
   setPrivateDictation,
+  tidyDictation,
+  setTidyDictation,
   setVoiceMode,
   settingsView,
   voiceMode,
@@ -260,6 +262,7 @@ export function createSettingsIpc(
       voiceMode: { mode: voiceMode(deps.store), unavailable: realtimeUnavailable(config) },
       sendWhileSpeaking: sendWhileSpeaking(deps.store),
       privateDictation: privateDictation(deps.store),
+      tidyDictation: tidyDictation(deps.store),
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -382,6 +385,14 @@ export function createSettingsIpc(
       setPrivateDictation(deps.store, on);
       deps.log(`[settings] private dictation: ${on ? "on" : "off"}`);
       return { privateDictation: privateDictation(deps.store) };
+    }),
+
+    // M41f. Read at the next dictation.
+    "settings:set-tidy-dictation": guarded("set-tidy-dictation", async (on) => {
+      if (typeof on !== "boolean") return null;
+      setTidyDictation(deps.store, on);
+      deps.log(`[settings] tidy what I dictate: ${on ? "on" : "off"}`);
+      return { tidyDictation: tidyDictation(deps.store) };
     }),
 
     "settings:test": guarded("test", async (section, typed) => {

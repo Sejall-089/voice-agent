@@ -7,7 +7,8 @@ import type { RealtimePress } from "./press.ts";
 import { dictationCleanupResponse } from "./protocol.ts";
 import type { Heard } from "./RealtimeTranscriber.ts";
 
-// M41f. Dictation's transcriber when OpenAI Realtime is the voice: hear, then clean.
+// M41f. Dictation's transcriber when OpenAI Realtime is the voice: hear, then (only with "Tidy what
+// I dictate" on, which is off by default since the eval) clean.
 //
 //   1. The recording is heard on the dictation's own press, exactly as the bar's is
 //      (RealtimeTranscriber: streamed or sent at the stop, whisper behind every failure, F7).
@@ -42,6 +43,9 @@ export interface RealtimeDictationDeps {
   press: () => RealtimePress | null;
   // The realtime model that writes the cleanup, for the usage record.
   model: string;
+  // "Tidy what I dictate", read at each dictation. Off: the words are typed as heard, and nothing
+  // more is sent.
+  tidy: () => boolean;
   onUsage?: UsageSink;
   log?: (line: string) => void;
   // How long the cleanup may take, for what was heard. Defaults to `cleanupTimeoutMs`; a test
@@ -55,6 +59,7 @@ export class RealtimeDictationTranscriber implements Transcriber {
   async transcribe(clip: AudioClip): Promise<string> {
     const heard = await this.deps.hearer.hear(clip);
     if (heard.by !== "realtime") return heard.text;
+    if (!this.deps.tidy()) return heard.text;
     const raw = heard.text.trim();
     if (raw.length === 0) return heard.text;
 

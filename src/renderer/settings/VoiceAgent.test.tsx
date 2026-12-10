@@ -56,6 +56,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     voiceMode: { mode: "realtime", unavailable: null },
     sendWhileSpeaking: true,
     privateDictation: false,
+    tidyDictation: false,
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -124,6 +125,11 @@ function fakeBridge(
       calls.push(["setPrivateDictation", on]);
       current = { ...current, privateDictation: on };
       return Promise.resolve({ privateDictation: on });
+    },
+    setTidyDictation: (on: boolean) => {
+      calls.push(["setTidyDictation", on]);
+      current = { ...current, tidyDictation: on };
+      return Promise.resolve({ tidyDictation: on });
     },
     setVoiceMode: (mode: "realtime" | "local") => {
       calls.push(["setVoiceMode", mode]);
@@ -449,11 +455,31 @@ describe("Voice and privacy: the switches apply at once", () => {
     await goTo("Voice and privacy");
     expect(toggle("Private dictation")?.checked).toBe(false);
     expect(host!.textContent).toContain("what you dictate goes to OpenAI");
-    expect(host!.textContent).toContain("Your words are never changed");
     await click(toggle("Private dictation"));
     expect(calls).toContainEqual(["setPrivateDictation", true]);
     expect(calls.some((c) => c[0] === "save" || c[0] === "setSendWhileSpeaking" || c[0] === "setVoiceMode")).toBe(false);
     expect(toggle("Private dictation")?.checked).toBe(true);
+  });
+
+  it("Tidy what I dictate (M41f): off by default, its own call, no Save; says words are never changed and what it costs", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await goTo("Voice and privacy");
+    expect(toggle("Tidy what I dictate")?.checked).toBe(false);
+    expect(host!.textContent).toContain("Your words are never changed");
+    expect(host!.textContent).toContain("adds about a second");
+    await click(toggle("Tidy what I dictate"));
+    expect(calls).toContainEqual(["setTidyDictation", true]);
+    expect(calls.some((c) => c[0] === "save" || c[0] === "setPrivateDictation")).toBe(false);
+    expect(toggle("Tidy what I dictate")?.checked).toBe(true);
+  });
+
+  it("Tidy what I dictate is not shown with Private dictation on (nothing goes to OpenAI to tidy)", async () => {
+    const { bridge } = fakeBridge(payload({ privateDictation: true }));
+    await mount(bridge);
+    await goTo("Voice and privacy");
+    expect(toggle("Private dictation")?.checked).toBe(true);
+    expect(toggle("Tidy what I dictate")).toBeNull();
   });
 
   it("Send while I speak is not shown when the voice is on this computer (nothing is sent to stream)", async () => {
@@ -463,6 +489,7 @@ describe("Voice and privacy: the switches apply at once", () => {
     expect(toggle("Send while I speak")).toBeNull();
     // Nor Private dictation: with the voice on this computer, dictation already stays here.
     expect(toggle("Private dictation")).toBeNull();
+    expect(toggle("Tidy what I dictate")).toBeNull();
   });
 
   it("how it hears you (M37b): two choice cards saying where the recording goes; switches at once", async () => {

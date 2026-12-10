@@ -259,7 +259,8 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
   - **Cloud dictation (M41f, built 2026-12-10).** Ctrl+M goes to OpenAI the same way as the bar
     (streamed with Send while I speak), on a press of its own, when Realtime is available, How it
     hears you is OpenAI Realtime, and **Private dictation** (off by default) is off. Otherwise
-    whisper hears it, as before. The words Realtime heard get a cleanup pass (fillers,
+    whisper hears it, as before. With **Tidy what I dictate** on (`voice.tidyDictation`, **off by
+    default** since the eval, Sejal 2026-12-10), the words Realtime heard get a cleanup pass (fillers,
     punctuation, casing) on the same session, out of band, with no tools, the transcript sent as
     data between tags. **`core/dictationCleanup.ts` types the cleaned text only when it has the
     same words in the same order** (fillers and a stumbled repeat aside; one changed word in ten,
@@ -10260,8 +10261,11 @@ Post-v0:
           - **Not yet measured:** fillers in real transcripts. These transcripts were written with
             fillers, and `gpt-transcribe` already punctuates and capitalises, so her voice set will
             say how often there is anything to clean.
-          - **Her call, pending:** keep the cleanup on by default, make it a switch that is off by
-            default, or drop it.
+          - **Her call (2026-12-10): opt-in.** "Tidy what I dictate" (Settings → Voice and privacy,
+            shown with Realtime chosen and Private dictation off) is off by default, read at each
+            dictation. Off, the words are typed as Realtime heard them and no cleanup is sent. On,
+            the same request and guard as above. Mutations: the switch ignored (2 tests caught it),
+            on by default (1).
   - [ ] **M42 — beta for other people** (takes M35's owed items):
     - onboarding;
     - a signed installer and auto-update;

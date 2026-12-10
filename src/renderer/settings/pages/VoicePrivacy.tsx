@@ -35,6 +35,10 @@ export function VoicePrivacy(props: {
     const reply = await window.settings.setPrivateDictation(on);
     if (reply !== null) setPayload({ ...payload, privateDictation: reply.privateDictation });
   };
+  const onTidyDictation = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setTidyDictation(on);
+    if (reply !== null) setPayload({ ...payload, tidyDictation: reply.tidyDictation });
+  };
   const onVoiceMode = async (mode: "realtime" | "local"): Promise<void> => {
     const reply = await window.settings.setVoiceMode(mode);
     if (reply !== null) setPayload({ ...payload, voiceMode: { ...payload.voiceMode, mode: reply.mode } });
@@ -117,10 +121,26 @@ export function VoicePrivacy(props: {
             Private dictation
           </label>
           <p className="intro">
-            When it is off, what you dictate goes to OpenAI, which writes it down and tidies it: “um”
-            and “uh” out, punctuation and capitals fixed. Your words are never changed: if the tidied
-            text says anything else, what you said is typed as heard. When it is on, dictation is
-            heard on this PC by whisper, which needs the voice files.
+            When it is off, what you dictate goes to OpenAI, which writes it down. When it is on,
+            dictation is heard on this PC by whisper, which needs the voice files.
+          </p>
+        </Card>
+      )}
+      {payload.voiceMode.mode === "realtime" && !payload.privateDictation && (
+        <Card id="tidy-dictation" spot={spot}>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={payload.tidyDictation}
+              onChange={(e) => void onTidyDictation(e.target.checked)}
+            />
+            Tidy what I dictate
+          </label>
+          <p className="intro">
+            What OpenAI wrote down goes back to it once more: “um” and “uh” out, punctuation and
+            capitals fixed. Your words are never changed: if the tidied text says anything else, what
+            you said is typed as heard. It adds about a second before typing, sometimes more.
           </p>
         </Card>
       )}

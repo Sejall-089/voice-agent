@@ -166,6 +166,20 @@ export function setPrivateDictation(store: SettingsStore, on: boolean): void {
   store.set(PRIVATE_DICTATION, on ? "1" : "0");
 }
 
+// M41f, after its eval. "Tidy what I dictate": the words OpenAI heard go back once more to take out
+// "um" and fix punctuation, and are typed only if core/dictationCleanup.ts accepts the result. OFF
+// by default (Sejal, 2026-12-10): the eval found it safe but slow for its gain (median 1.25 s
+// added, 13 of 30 used changed anything). Only "1" turns it on.
+export const TIDY_DICTATION = "voice.tidyDictation";
+
+export function tidyDictation(store: SettingsStore): boolean {
+  return store.get(TIDY_DICTATION) === "1";
+}
+
+export function setTidyDictation(store: SettingsStore, on: boolean): void {
+  store.set(TIDY_DICTATION, on ? "1" : "0");
+}
+
 // What the settings window is shown. Plain values as they are; secrets as presence only.
 export type FieldView =
   | { secret: false; value: string; source: ConfigSource | null }

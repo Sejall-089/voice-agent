@@ -48,6 +48,10 @@ const settings = {
   setPrivateDictation(on: boolean): Promise<{ privateDictation: boolean } | null> {
     return ipcRenderer.invoke("settings:set-private-dictation", on);
   },
+  // M41f. Applies at the next dictation.
+  setTidyDictation(on: boolean): Promise<{ tidyDictation: boolean } | null> {
+    return ipcRenderer.invoke("settings:set-tidy-dictation", on);
+  },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).
   test(section: TestSection, typed: Record<string, string>): Promise<TestReply> {

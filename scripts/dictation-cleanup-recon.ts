@@ -165,6 +165,8 @@ outer: for (let trial = 1; trial <= TRIALS; trial += 1) {
         hearer: { hear: async () => ({ text: c.heard, by: "realtime" }) },
         press: () => press,
         model,
+        // The eval measures the cleanup, so it is on here whatever Settings says.
+        tidy: () => true,
         onUsage: meter,
         log: (line) => log.push(line),
         timeoutMs: () => 15_000,

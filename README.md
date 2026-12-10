@@ -152,10 +152,11 @@ whatever window currently has focus, in any app** — a terminal, Notepad, a bro
 field, Word. No tool selection, no confirm gate, because there's no plan to confirm: it's the
 literal "type what I said" primitive.
 
-Since M41f, with *How it hears you* on **OpenAI Realtime**, dictation is heard by OpenAI and then
-tidied: "um" and "uh" out, punctuation and capitals fixed. The tidied text is typed only if code
-finds the same words in it (no rewording, no answer, no added line break, which would send a chat
-message); otherwise what was heard is typed. **Private dictation** (Settings → Voice and privacy)
+Since M41f, with *How it hears you* on **OpenAI Realtime**, dictation is heard by OpenAI. Turn on
+**Tidy what I dictate** (off by default; it adds about a second) to have it tidied too: "um" and
+"uh" out, punctuation and capitals fixed. The tidied text is typed only if code finds the same
+words in it (no rewording, no answer, no added line break, which would send a chat message);
+otherwise what was heard is typed. **Private dictation** (Settings → Voice and privacy)
 keeps it on this PC, heard by whisper, as before.
 
 The notch says where it will type *before* you speak: "Dictating into Notepad", with a green

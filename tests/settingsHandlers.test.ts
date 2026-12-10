@@ -12,6 +12,7 @@ import {
   voiceMode,
   sendWhileSpeaking,
   privateDictation,
+  tidyDictation,
   readStoredSettings,
   type SecretBox,
 } from "../src/core/secrets.ts";
@@ -332,7 +333,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.navigation.take()).toEqual({ page: "accounts", card: "openai" });
   });
 
-  it("lists exactly these twenty-seven channels", () => {
+  it("lists exactly these twenty-eight channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -354,6 +355,7 @@ describe("every channel answers the settings window only", () => {
       "settings:set-private-dictation",
       "settings:set-screen",
       "settings:set-send-while-speaking",
+      "settings:set-tidy-dictation",
       "settings:set-voice-mode",
       "settings:take-target",
       "settings:test",
@@ -473,6 +475,27 @@ describe("settings:set-send-while-speaking (M41c)", () => {
     expect(await w.call("settings:set-send-while-speaking", "on")).toBeNull();
     expect(await w.call("settings:set-send-while-speaking", 1)).toBeNull();
     expect(sendWhileSpeaking(w.store)).toBe(false);
+  });
+});
+
+describe("settings:set-tidy-dictation (M41f, after its eval)", () => {
+  it("is off by default (Sejal, 2026-12-10); switching it is stored and reported back", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).tidyDictation).toBe(false);
+    expect(tidyDictation(w.store)).toBe(false);
+    expect(await w.call("settings:set-tidy-dictation", true)).toEqual({ tidyDictation: true });
+    expect(tidyDictation(w.store)).toBe(true);
+    expect(((await w.call("settings:get")) as SettingsPayload).tidyDictation).toBe(true);
+    expect(await w.call("settings:set-tidy-dictation", false)).toEqual({ tidyDictation: false });
+    expect(tidyDictation(w.store)).toBe(false);
+  });
+
+  it("ignores anything but a boolean", async () => {
+    const w = world();
+    await w.call("settings:set-tidy-dictation", true);
+    expect(await w.call("settings:set-tidy-dictation", "off")).toBeNull();
+    expect(await w.call("settings:set-tidy-dictation", 0)).toBeNull();
+    expect(tidyDictation(w.store)).toBe(true);
   });
 });
 

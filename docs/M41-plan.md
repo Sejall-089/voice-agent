@@ -367,5 +367,5 @@ Built as planned, with these settled in the build:
   - **Not yet measured:** fillers in real transcripts. These transcripts were written with
     fillers, and `gpt-transcribe` already punctuates and capitalises, so her voice set will
     say how often there is anything to clean.
-  - **Her call, pending:** keep the cleanup on by default, make it a switch that is off by
-    default, or drop it.
+  - **Her call (2026-12-10): opt-in.** "Tidy what I dictate", off by default, read at each
+    dictation; off sends no cleanup at all.

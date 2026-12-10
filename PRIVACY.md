@@ -15,9 +15,9 @@ your PC to the services you configured, under your own account with each.
   default is **OpenAI Realtime**, which sends the recording to OpenAI: see below.
 - **Dictation** (Ctrl+M, typing what you say into any window) goes the way **How it hears you**
   says. With OpenAI Realtime (the default), what you dictate goes to OpenAI, streamed as you
-  speak when **Send while I speak** is on, and the words it heard go back once more to be tidied
-  (filler sounds out, punctuation and capitals fixed). The tidied text is typed only if it has
-  your words; otherwise what was heard is typed. Turn on **Private dictation** (Settings → Voice
+  speak when **Send while I speak** is on. With **Tidy what I dictate** on (off by default), the
+  words it heard go back once more to be tidied (filler sounds out, punctuation and capitals
+  fixed); the tidied text is typed only if it has your words, otherwise what was heard is typed. Turn on **Private dictation** (Settings → Voice
   and privacy) to keep dictation on this PC, heard by whisper. If you press Escape while
   dictating with Send while I speak on, what you said has already reached OpenAI, though nothing
   is done with it. What you dictate is never written to the log.
