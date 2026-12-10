@@ -68,6 +68,9 @@
 > and she heard it. With 4.8's mute half already watched, 4.8 is ticked too. Sections 1–4, 9 and 10
 > are done except 1.6 (F8) and 2.4 (installed build). Next: section 5.
 >
+> **SECTION 5 (Sejal, 2026-12-10): 67 of 97.** "Section 5 worked right." 5.7 (a real send to Slack,
+> optional) is left open until she says she sent one. Next: section 6.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -263,26 +266,26 @@ something else while it works (or press Esc while it thinks).
 
 Each box starts with **"send 'checklist test' to #social"** (or your channel).
 
-- [ ] **5.1** **Expect:** a window centred on the screen, no title bar, no subtitle: Slack's logo,
+- [x] **5.1** **Expect:** a window centred on the screen, no title bar, no subtitle: Slack's logo,
       the question (with "via your Slack webhook" and its note, if you use one), the exact text, and
       two equal filled buttons, **Cancel** then **Send**. The notch stays on screen behind it saying
       amber "Waiting for your OK". The window is in front of the notch.
-- [ ] **5.2** Press **Esc**. **Expect:** it closes; nothing sent; "Cancelled. Nothing was sent."
-- [ ] **5.3** Press **Enter** without touching anything. **Expect:** Cancel, exactly as 5.2.
-- [ ] **5.4** Press **Tab** twice. **Expect:** Cancel, then Send, each **lifting and glowing** in its
+- [x] **5.2** Press **Esc**. **Expect:** it closes; nothing sent; "Cancelled. Nothing was sent."
+- [x] **5.3** Press **Enter** without touching anything. **Expect:** Cancel, exactly as 5.2.
+- [x] **5.4** Press **Tab** twice. **Expect:** Cancel, then Send, each **lifting and glowing** in its
       own colour, with **no ring**. Then Esc.
-- [ ] **5.5** Press **Alt+F4**. **Expect:** it closes as a Cancel; nothing sent.
-- [ ] **5.6** Ask while typing in Notepad (the hotkey, then the send). **Expect:** the confirm takes
+- [x] **5.5** Press **Alt+F4**. **Expect:** it closes as a Cancel; nothing sent.
+- [x] **5.6** Ask while typing in Notepad (the hotkey, then the send). **Expect:** the confirm takes
       the keyboard from Notepad: Esc closes it, and no Esc reaches Notepad. Afterwards, note where
       the keyboard is (known limit: it can go to the notch, not back to Notepad).
 - [ ] **5.7** **Only if you want a real message in Slack:** press **Send** (mouse, or Tab to it and
       Enter). **Expect:** the notch says "Sending…", then the result ("Sent to #social"). The text
       in Slack is exactly what the window showed.
-- [ ] **5.8** From a waiting row in the jobs list (as 4.6), press **Review…**. **Expect:** the same
+- [x] **5.8** From a waiting row in the jobs list (as 4.6), press **Review…**. **Expect:** the same
       window, in front of the compact notch and the list. Cancel it.
-- [ ] **5.9** Ask a "where is" question and, while the marker is on screen, a send. **Expect:** the
+- [x] **5.9** Ask a "where is" question and, while the marker is on screen, a send. **Expect:** the
       marker goes when the confirm opens, and the confirm is in front. Cancel.
-- [ ] **5.10** Every other button in the app with Tab (the jobs list, the Voice Agent window).
+- [x] **5.10** Every other button in the app with Tab (the jobs list, the Voice Agent window).
       **Expect:** the same lift and glow, no ring (focus style F).
 
 ## 6. The pointer (M39f)

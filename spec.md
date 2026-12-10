@@ -9908,7 +9908,8 @@ Post-v0:
           before the fix, 1 px (the border) after.
         - Its first version, comparing against the CSS colour, passed the old CSS and was
           rewritten.
-        - Re-watched 2026-12-10 (10.8): worked. 58 of 97 ticked. 5132 passed, 143 skipped, 215 files run (+1 skipped).
+        - Re-watched 2026-12-10 (10.8): worked. 58 of 97 ticked; then section 5 (all but the optional
+          real send, 5.7): 67 of 97. 5132 passed, 143 skipped, 215 files run (+1 skipped).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

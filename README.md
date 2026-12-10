@@ -1418,7 +1418,8 @@ administrator is in front. So Ctrl+M now refuses such a window before recording,
 tests green.** 3.6 and section 4 then worked except the chime (55 of 97). With the bell on, no chime
 was heard (P10): the log now says what the chime decided. The jobs list's scroll bar stuck out past
 its rounded corners (P11): fixed. **5132 tests green.** 10.8 and 10.9 then worked, the chime
-logged as played and heard (58 of 97). Next: section 5.
+logged as played and heard (58 of 97). Section 5, the confirm window, then worked (67 of 97). Next:
+section 6.
 
 **M38 (the island, chat history, Clear history) is closed (7 Dec 2026): a person ticked 32 of 35
 live checks** (`docs/M38-live-checklist.md`; the gaps it closed with are in `spec.md` §9). The command bar is
