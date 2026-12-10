@@ -40,7 +40,9 @@ const DECISIONS: [string, string, Decision][] = [
   ["src/core/settingsForm.ts", "Using the Chrome at CHROME_DEBUG_URL (.env)", "dev-only"],
   ["src/main/main.ts", "Set HOTKEY in .env", "B9 + post-release"],
   ["src/main/main.ts", "Set DICTATE_HOTKEY in .env", "B9 + post-release"],
-  ["src/renderer/settings/Field.tsx", "Set by .env (overrides this)", "dev-only"],
+  // M39 live 2.3: a box .env holds is disabled and names its line. Only ever shown from source:
+  // installed, no value comes from .env.
+  ["src/renderer/settings/Field.tsx", "in .env, which overrides this", "dev-only"],
 ];
 
 const mentions = (): Mention[] => findEnvMentions(fileURLToPath(new URL("..", import.meta.url))) as Mention[];

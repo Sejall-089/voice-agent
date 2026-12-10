@@ -491,7 +491,33 @@ describe("secrets", () => {
     await mount(bridge);
     await goTo("Accounts");
     await openCard("linear");
-    expect(input("LINEAR_API_KEY").closest(".field")?.textContent).toContain("Set by .env (overrides this)");
+    expect(input("LINEAR_API_KEY").closest(".field")?.textContent).toContain(
+      "Set by LINEAR_API_KEY in .env, which overrides this. Remove that line from .env and restart to use this.",
+    );
+    // It cannot change anything from source, so it cannot be typed into either.
+    expect(input("LINEAR_API_KEY").disabled).toBe(true);
+  });
+
+  // M39 live 2.3 (Sejal, 2026-12-10): with POINTING_ENABLED=1 in .env she switched Pointing off,
+  // and Pointing stayed on. The switch moved and saved; .env won, as core/config.ts says it does
+  // from source. Now a switch .env holds cannot be flipped, and says which line holds it.
+  it("a switch held by .env is disabled and names the line; the same switch from settings is enabled", async () => {
+    const held = fakeBridge(payload({ view: view({ POINTING_ENABLED: { secret: false, value: "1", source: "env" } }) }));
+    await mount(held.bridge);
+    await goTo("Voice and privacy");
+    expect(input("POINTING_ENABLED").checked).toBe(true);
+    expect(input("POINTING_ENABLED").disabled).toBe(true);
+    expect(input("POINTING_ENABLED").closest(".field")?.textContent).toContain("Set by POINTING_ENABLED in .env");
+    await click(input("POINTING_ENABLED"));
+    expect(input("POINTING_ENABLED").checked).toBe(true);
+    expect(held.calls.some((c) => c[0] === "save")).toBe(false);
+    unmount();
+
+    const own = fakeBridge(payload({ view: view({ POINTING_ENABLED: { secret: false, value: "1", source: "settings" } }) }));
+    await mount(own.bridge);
+    await goTo("Voice and privacy");
+    expect(input("POINTING_ENABLED").disabled).toBe(false);
+    expect(input("POINTING_ENABLED").closest(".field")?.textContent).not.toContain(".env");
   });
 });
 

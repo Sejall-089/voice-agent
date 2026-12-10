@@ -9835,7 +9835,21 @@ Post-v0:
         (`sendInputEvent`).
       - **Re-watched by Sejal, 2026-12-10: 10.1, 10.2 and 10.3 all worked** (the gear, the roll, the
         sent result). They close 9.13 and 9.9: 30 of 91 ticked. 1.13 (dark and light mode) and 1.15
-        (animations off) then worked too: 32 of 91. Of section 9 only 9.12 stays open
+        (animations off) then worked too: 32 of 91. Then 9.12, 2.1 and 2.2: 35 of 92.
+      - **P6, fixed: the Pointing switch moved but Pointing stayed on** (2.3).
+        - Her `.env` holds `POINTING_ENABLED=1`, and from source a non-blank `.env` value wins (M35,
+          `core/config.ts`). The rule stands.
+        - The window only labelled the switch "Set by .env (overrides this)". It still let it flip
+          and save a value that could not apply.
+        - Fix: a box `.env` holds is disabled, whatever its kind, and names its line and how to
+          free it (`Field.tsx`).
+        - Test: `VoiceAgent.test.tsx`, the held switch disabled and saving nothing, the same switch
+          from settings enabled. Mutation (the switch's `disabled` removed): caught.
+        - The C7 inventory (`envMentions.test.ts`) caught the wording change. It also showed its
+          scanner reads JSX text only with both tags on the same line: the new sentence was
+          invisible to it until put on one line. A scan of `src/` for `.env` lines it skips found
+          only code and comments.
+        - Tests: 5102 passed, 143 skipped, 213 files run (+1 skipped). Re-watch 10.4 owed. Of section 9 only 9.12 stays open
         (P4, the transcript, left as it is).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the

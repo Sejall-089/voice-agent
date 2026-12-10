@@ -10,7 +10,14 @@ export function Field(props: { field: FieldDef; payload: SettingsPayload; form: 
   const { field, payload, form } = props;
   const [shown, setShown] = useState(false);
   const view = payload.view[field.key];
+  // M39 live 2.3 (2026-12-10): from source a non-blank .env value wins (core/config.ts), so a box
+  // it holds cannot change anything. It is drawn disabled, not merely labelled: the switch for
+  // Pointing flipped, saved, and Pointing stayed on.
   const fromEnv = view?.source === "env";
+  // On one line, tags and all: the C7 scanner (scripts/env-mentions.mjs) reads JSX text only
+  // between a > and a < on the same line.
+  // prettier-ignore
+  const envNote = fromEnv ? <span className="env-note">Set by {field.key} in .env, which overrides this. Remove that line from .env and restart to use this.</span> : null;
   const id = `f-${field.key}`;
   const value = form.value(field.key);
   const removed = form.removed(field.key);
@@ -23,6 +30,7 @@ export function Field(props: { field: FieldDef; payload: SettingsPayload; form: 
           <input
             id={id}
             type={shown ? "text" : "password"}
+            disabled={fromEnv}
             autoComplete="off"
             spellCheck={false}
             value={value}
@@ -49,7 +57,7 @@ export function Field(props: { field: FieldDef; payload: SettingsPayload; form: 
     }
     case "select":
       control = (
-        <select id={id} value={value} onChange={(e) => form.change(field.key, e.target.value)}>
+        <select id={id} value={value} disabled={fromEnv} onChange={(e) => form.change(field.key, e.target.value)}>
           {(field.options ?? []).map((option) => (
             <option key={option} value={option}>
               {option}
@@ -64,6 +72,7 @@ export function Field(props: { field: FieldDef; payload: SettingsPayload; form: 
           id={id}
           type="checkbox"
           role="switch"
+          disabled={fromEnv}
           checked={value === "1"}
           onChange={(e) => form.change(field.key, e.target.checked ? "1" : "")}
         />
@@ -71,7 +80,7 @@ export function Field(props: { field: FieldDef; payload: SettingsPayload; form: 
       break;
     default:
       control = (
-        <input id={id} type="text" spellCheck={false} value={value} onChange={(e) => form.change(field.key, e.target.value)} />
+        <input id={id} type="text" spellCheck={false} value={value} disabled={fromEnv} onChange={(e) => form.change(field.key, e.target.value)} />
       );
   }
   // A switch is drawn like the page's other switches (box first, then its words), not in the
@@ -84,7 +93,7 @@ export function Field(props: { field: FieldDef; payload: SettingsPayload; form: 
           <span>{field.label}</span>
         </label>
         {field.hint !== undefined && <span className="hint">{field.hint}</span>}
-        {fromEnv && <span className="env-note">Set by .env (overrides this)</span>}
+        {envNote}
       </div>
     );
   }
@@ -93,7 +102,7 @@ export function Field(props: { field: FieldDef; payload: SettingsPayload; form: 
       <label htmlFor={id}>{field.label}</label>
       {control}
       {field.hint !== undefined && <span className="hint">{field.hint}</span>}
-      {fromEnv && <span className="env-note">Set by .env (overrides this)</span>}
+      {envNote}
     </div>
   );
 }

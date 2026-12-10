@@ -26,6 +26,11 @@
 > now 1.6 (F8, queued with M34) and 1.14 ("will do later"). Next: 1.14 when she is ready, and on
 > from section 2.
 >
+> **9.12, 2.1–2.4 (Sejal, 2026-12-10): 35 of 92 ticked.** 9.12, 2.1 and 2.2 worked, so section 9 is
+> complete. 2.3 could not be run as written: `POINTING_ENABLED=1` in her `.env` held Pointing on
+> while the switch moved (finding P6). That is fixed, with re-watch box 10.4 (92 boxes now). 2.4
+> needs the installed build; how to run it is under the box.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -135,18 +140,30 @@ if the screen looked right (CLAUDE.md, R.3).
 
 ## 2. "Not set up" replies (M39b, deep links M39g)
 
-- [ ] **2.1** With Linear not set up, ask **"file a Linear bug about the login button"**.
+- [x] **2.1** With Linear not set up, ask **"file a Linear bug about the login button"**.
       **Expect:** Linear's logo in its own colours, the fixed sentence, and a white **Set up**
       button. No "Open Settings (the gear in this bar)" in the sentence.
-- [ ] **2.2** Press **Set up**. **Expect:** the Voice Agent window opens on **Accounts**, the Linear
+- [x] **2.2** Press **Set up**. **Expect:** the Voice Agent window opens on **Accounts**, the Linear
       card **open, scrolled into view and lit** for about a second and a half. With the window
       already open on another page, the same: it moves to Accounts. *`look-recon` drove the deep
       link by message (Slack, open and lit); not from a real notch button.*
 - [ ] **2.3** Turn Pointing **off** and ask "where's the save button?". **Expect:** the pointer's
       blue arrow in place of a logo, the sentence, and a white **Turn on** button that opens Voice
       and privacy with the Pointing card lit.
+      *Pass 2 (2026-12-10): not run as written (P6). From source, `POINTING_ENABLED=1` in `.env`
+      holds Pointing on, whatever the switch says. To run it: change that line to
+      `POINTING_ENABLED=` (blank), restart, switch Pointing off in Voice and privacy, restart if
+      asked, then ask.*
 - [ ] **2.4** (Packaged build only, `npm run build:win`; skip in dev.) Ask to add a calendar event.
       **Expect:** grey, Calendar's logo, no button.
+      *How (2026-12-10):*
+      1. `npm run build:win` makes `dist/Voice-Agent-Setup-1.0.0-beta.1.exe`. Install it.
+      2. The installed app reads no `.env`, so add your OpenAI key in the Voice Agent window,
+         under Accounts.
+      3. Ask "add lunch tomorrow at 1 to my calendar".
+
+      The installed version does not offer Google Calendar, so this checks the grey "not in this
+      version" reply. It can wait for the release pass (M35); nothing in dev reaches it.
 
 ## 3. Dictation (M39c)
 
@@ -361,7 +378,7 @@ read run against a throwaway WPF window, not yet against Notepad.*
       about 70 % of the screen it scrolls. Nothing opens in History.
 - [x] **9.11** (Q/A) Any answer under a question. **Expect:** the question small and grey with the
       ear, a faint hairline, then the answer larger and white: the two read as separate.
-- [ ] **9.12** (F9) 1.7's instruction (**"summarize my clipboard and post it to #social"**, or any
+- [x] **9.12** (F9) 1.7's instruction (**"summarize my clipboard and post it to #social"**, or any
       long one). **Expect:** the grey question **wraps** to a second line; nothing is cut off.
       Cancel the confirm.
 - [x] **9.13** (F11) With voice on, press the hotkey (it opens listening). **Expect:** pointing at
@@ -396,6 +413,10 @@ ROLL each failed on the broken build.*
       then the summary that was sent **quoted under it**: indented, a thin bar on its left, a
       little dimmer. A long summary shows three lines with the last faded; a click opens it. Only
       "Sent to #social." is read aloud. The same applies to a Gmail reply ("Sent.", then the reply).
+- [ ] **10.4** (P6) With `POINTING_ENABLED=1` still in `.env`, open Voice and privacy. **Expect:**
+      the Pointing switch is on and **greyed out**, it cannot be flipped, and under it: "Set by
+      POINTING_ENABLED in .env, which overrides this. Remove that line from .env and restart to use
+      this." Then blank the line, restart, and run 2.3.
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
@@ -588,3 +609,20 @@ Open:
   - Fixed 2026-12-10: the bars never take the pointer, and the gear is stacked above them on
     purpose. 100% after the fix.
   - Re-watched 2026-12-10 (10.1, which also closes 9.13): worked.
+
+**Later the same day (2026-12-10).** 9.12, 2.1 and 2.2 worked. 9.12 also settles P4: the question
+wraps.
+
+- **P6 (2.3). The Pointing switch moved, but Pointing stayed on.**
+  - What happened: she switched Pointing off in Voice and privacy and asked; Pointing was still
+    on.
+  - Cause: her `.env` has `POINTING_ENABLED=1`. From source, a non-blank `.env` value wins key by
+    key (`core/config.ts`, M35's rule: the developer override). The window printed "Set by .env
+    (overrides this)" under the switch, but still let it flip and save a value that could not
+    apply.
+  - The rule itself stands: it is how a developer's `.env` works, and the installed app reads no
+    `.env`.
+  - Fixed 2026-12-10: any box `.env` holds is drawn disabled (switch, select, text, key). It says
+    which line holds it and how to free it (`Field.tsx`).
+  - Re-watch 10.4 owed. 2.3 itself waits for the line to be blanked.
+- **2.4** needs the installed build; the box now says how. It can wait for the release pass.
