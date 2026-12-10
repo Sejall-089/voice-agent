@@ -51,7 +51,18 @@ export interface ChimeDeps {
   // Is this job waiting for the user right now?
   isWaiting: (jobId: string) => boolean;
   now?: () => number;
+  // M39 live pass 2 (P10, Sejal, 2026-12-10): with the bell on she heard no chime, and nothing had
+  // recorded whether one was played, held or skipped. One line per decision, in fixed words with
+  // the job's id: never an instruction or a result.
+  log?: (line: string) => void;
 }
+
+// Why a job's change of state made no sound, or did, in the words of the log line.
+const WHY: Record<ChimeDecision, string> = {
+  play: "played",
+  defer: "held: the microphone or the app's voice is busy; it plays when they are quiet",
+  skip: "skipped",
+};
 
 // Holds the two pieces of state the decision needs between calls: when a chime last played,
 // and which jobs are owed one.
@@ -76,6 +87,16 @@ export class Chime {
     });
     if (decision === "play") this.play();
     if (decision === "defer") this.deferred.add(jobId);
+    // Logged only where a job starts waiting: every other change of state is no chime by design.
+    if (state === "needs-you" && previous !== "needs-you") {
+      const why =
+        decision !== "skip"
+          ? WHY[decision]
+          : this.deps.isMuted()
+            ? "skipped: muted"
+            : "skipped: one played under 2 s ago covers it";
+      this.deps.log?.(`chime for ${jobId}: ${why}`);
+    }
     return decision;
   }
 
@@ -87,10 +108,17 @@ export class Chime {
     const owed = [...this.deferred];
     this.deferred.clear();
     // Muted in the meantime: the chimes that were held are dropped, not saved up.
-    if (this.deps.isMuted()) return false;
+    if (this.deps.isMuted()) {
+      this.deps.log?.(`held chime for ${owed.join(", ")}: dropped, muted meanwhile`);
+      return false;
+    }
     // Dropped unless a job that asked for it is still waiting. One chime, however many are.
-    if (!owed.some((jobId) => this.deps.isWaiting(jobId))) return false;
+    if (!owed.some((jobId) => this.deps.isWaiting(jobId))) {
+      this.deps.log?.(`held chime for ${owed.join(", ")}: dropped, nothing is waiting any more`);
+      return false;
+    }
     this.play();
+    this.deps.log?.(`held chime for ${owed.join(", ")}: played`);
     return true;
   }
 

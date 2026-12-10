@@ -59,6 +59,11 @@
 > in front. Dictation now reads the window's integrity level at Ctrl+M and refuses such a window
 > before recording. 3.6 is rewritten for that; re-watch it.
 >
+> **3.6 AND SECTION 4 (Sejal, 2026-12-10): 55 of 97.** 3.6 worked: P9 is closed. Section 4 worked,
+> except the bell. P10: with the chime on she heard none, so 4.8 stays open, and the log now says
+> what the chime decided. P11: the list's scroll bar stuck out past its rounded corners. That is
+> fixed, re-watch 10.8.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -209,7 +214,7 @@ if the screen looked right (CLAUDE.md, R.3).
       said** chip; it stays about 12 s. Press the chip: it reads "Copied", and pasting gives your
       words. Console: `[dictate] refused, focus moved before typing`, then `[dictate] copied what
       was said to the clipboard (N characters)`.
-- [ ] **3.6** Ctrl+M into an app running **as administrator** (an elevated Notepad). **Expect
+- [x] **3.6** Ctrl+M into an app running **as administrator** (an elevated Notepad). **Expect
       (rewritten 2026-12-10, P9):** nothing is recorded. The notch shows grey "Notepad runs as
       administrator, so I can't type into it. Nothing was recorded.", with no Copy chip, and folds
       after about 12 s. Console: `[dictate] refused, the window runs as administrator`. Then Ctrl+M
@@ -222,29 +227,30 @@ if the screen looked right (CLAUDE.md, R.3).
 Start a job that runs in the background: ask for a summary, then press the hotkey again for
 something else while it works (or press Esc while it thinks).
 
-- [ ] **4.1** **Expect:** a compact notch at the top centre (no pill at the bottom right): the job's
+- [x] **4.1** **Expect:** a compact notch at the top centre (no pill at the bottom right): the job's
       app icon, a spinner and a verb. After about 4 s it folds to the icon and a dot. When the
       island opens, the compact notch is hidden under it, and is back when the island goes. *Since
       M39i the compact notch is only its dot while the island is up (a narrow island no longer
       covers its full label); 9.14.*
-- [ ] **4.2** When the job finishes. **Expect:** blue "Answer ready", folding to the dot after 4 s;
+- [x] **4.2** When the job finishes. **Expect:** blue "Answer ready", folding to the dot after 4 s;
       the notch stays until you have seen it (M26: done stays until seen).
-- [ ] **4.3** Rest the mouse on it. **Expect:** the list opens on hover (no click needed), with
+- [x] **4.3** Rest the mouse on it. **Expect:** the list opens on hover (no click needed), with
       "Clear all" at the header's top-left and a bell at its right. Move away: it closes about a
       second later. Console: `pill hover enter`, then `pill list OPENED: …`.
-- [ ] **4.4** On a finished row press **Open**. **Expect:** its answer shows in the island as an
+- [x] **4.4** On a finished row press **Open**. **Expect:** its answer shows in the island as an
       answer, and the row leaves the list. Console: `pill action "open" on <id> -> opened`.
-- [ ] **4.5** Point at a row's button. **Expect:** it slides left and a × appears; × on a finished row
+- [x] **4.5** Point at a row's button. **Expect:** it slides left and a × appears; × on a finished row
       removes it.
-- [ ] **4.6** Make a send wait in the background (**"send 'checklist test' to #social"**, then Esc
+- [x] **4.6** Make a send wait in the background (**"send 'checklist test' to #social"**, then Esc
       before the confirm, so it waits in the notch). **Expect:** amber "Needs your OK". Open the list
       and press that row's **×**. **Expect:** nothing reaches Slack; the notch says "Cancelled.
       Nothing was sent." for a few seconds. Console: `pill action "cancel" on <id> -> cancelled`.
-- [ ] **4.7** With one waiting send AND some finished rows, press **Clear all**. **Expect:** only
+- [x] **4.7** With one waiting send AND some finished rows, press **Clear all**. **Expect:** only
       the finished and failed rows go; the waiting send stays. Then × it (nothing is sent).
 - [ ] **4.8** Press the bell. **Expect:** the needs-you chime is muted (no sound on the next
       waiting job); press again to unmute.
-- [ ] **4.9** Change the display scale to **125 %**, then **200 %** (or the highest offered), with
+      *Pass 2 (2026-12-10): with the bell on she heard no chime (P10); watch 10.9.*
+- [x] **4.9** Change the display scale to **125 %**, then **200 %** (or the highest offered), with
       a job in the notch. **Expect:** the compact notch stays centred at the top, whole, at each.
       Put the scale back.
 
@@ -462,6 +468,15 @@ ROLL each failed on the broken build.*
       Agent window. **Expect:** no marker anywhere. The terminal shows `[main] pointer withdrawn at
       release (the voice started the sentence naming it): the window it read is no longer in
       front`. Then ask again without opening anything: the marker draws as before.
+- [ ] **10.8** (P11) Have enough jobs in the notch that its list scrolls (five or more). Hover
+      to open it. **Expect:** the scroll bar starts below the top-right rounded corner and ends
+      above the bottom-right one; nothing sticks out of the panel, at the top or scrolled to the
+      bottom.
+- [ ] **10.9** (P10) With the bell **on**, ask "send 'checklist test' to #social", press **Esc**
+      before the confirm, and then do nothing (no hotkey, no talking) for a few seconds.
+      **Expect:** one short chime. Copy the terminal's `chime for job-…` line, and any `held
+      chime` line after it. They say whether it played, was held for the microphone or voice, or
+      was skipped and why. Then × the waiting send.
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
@@ -733,3 +748,28 @@ wraps.
   - Through the real host on her PC, Claude's window read as not above. Only she can make an
     elevated window (a UAC prompt), so the refusal itself is the re-watch: 3.6, rewritten.
 
+**3.6 and section 4 (2026-12-10).** 3.6 worked: P9 closed. Section 4 worked except the bell.
+
+- **P10 (4.8). With the bell on, no chime was heard.**
+  - The chime plays once when a background job starts waiting for her. It is held while the
+    microphone or the app's voice is busy and played when they are quiet. It is skipped when
+    muted, or when another played under 2 s before.
+  - Nothing recorded which of those happened, and her session shows waits that began while she
+    was already speaking the next question. So the cause is not known.
+  - The playing itself was measured in M23 (`scripts/chime-recon.cjs`: a hidden window plays it).
+  - Done 2026-12-10: each decision is now logged (`chime for <job>: played / held … / skipped:
+    muted / skipped: one played under 2 s ago`, and `held chime …: played / dropped, …`), never
+    with words from the job. Tests: `chime.test.ts`, one per branch. Mutation (the skip reasons
+    swapped): caught.
+  - Watch 10.9.
+- **P11. The list's scroll bar stuck out past its rounded corners** (her photo: the top-right
+  corner).
+  - Reproduced on the built page: the bar ran the panel's full height, so its ends crossed the
+    18 px corners.
+  - Fixed 2026-12-10: the track keeps clear of the corners (`pill.html`,
+    `::-webkit-scrollbar-track { margin-block: var(--radius-lg) }`).
+  - `scripts/pill-dismiss-all-recon.cjs` now reads the picture (CORNERS): the old CSS ran 16 px of
+    thumb into each corner (FAIL), the fix 1 px, the border's crossing (PASS). Its first version
+    compared against the CSS colour and passed the old CSS: blind, rewritten to take the thumb's
+    colour from the picture.
+  - Re-watch 10.8.

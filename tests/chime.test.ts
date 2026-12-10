@@ -82,6 +82,7 @@ function harness() {
     muted: false,
     busy: false,
     waiting: new Set<string>(),
+    log: [] as string[],
   };
   const chime = new Chime({
     play: () => (world.played += 1),
@@ -89,6 +90,7 @@ function harness() {
     isBusy: () => world.busy,
     isWaiting: (id) => world.waiting.has(id),
     now: () => world.now,
+    log: (line) => world.log.push(line),
   });
   const pause = (id: string): void => {
     world.waiting.add(id);
@@ -96,6 +98,77 @@ function harness() {
   };
   return { world, chime, pause };
 }
+
+// M39 live pass 2 (P10, Sejal, 2026-12-10): with the bell on she heard no chime, and the log could
+// not say whether one was played, held or skipped. Each decision is now a line, and each line
+// must say what really happened: a test per branch, checked against `played`.
+describe("Chime — the log says which way each decision went", () => {
+  it("played: the line says played, and it did", () => {
+    const { world, pause } = harness();
+    pause("job-a");
+    expect(world.played).toBe(1);
+    expect(world.log).toEqual(["chime for job-a: played"]);
+  });
+
+  it("held while busy, then played once quiet: two lines, one sound", () => {
+    const { world, chime, pause } = harness();
+    world.busy = true;
+    pause("job-a");
+    expect(world.played).toBe(0);
+    world.busy = false;
+    chime.flush();
+    expect(world.played).toBe(1);
+    expect(world.log).toEqual([
+      "chime for job-a: held: the microphone or the app's voice is busy; it plays when they are quiet",
+      "held chime for job-a: played",
+    ]);
+  });
+
+  it("muted: says so, and nothing played", () => {
+    const { world, pause } = harness();
+    world.muted = true;
+    pause("job-a");
+    expect(world.played).toBe(0);
+    expect(world.log).toEqual(["chime for job-a: skipped: muted"]);
+  });
+
+  it("held, then the job stopped waiting: dropped, and says why", () => {
+    const { world, chime, pause } = harness();
+    world.busy = true;
+    pause("job-a");
+    world.waiting.delete("job-a");
+    world.busy = false;
+    chime.flush();
+    expect(world.played).toBe(0);
+    expect(world.log.at(-1)).toBe("held chime for job-a: dropped, nothing is waiting any more");
+  });
+
+  it("held, then muted: dropped, and says why", () => {
+    const { world, chime, pause } = harness();
+    world.busy = true;
+    pause("job-a");
+    world.muted = true;
+    world.busy = false;
+    chime.flush();
+    expect(world.played).toBe(0);
+    expect(world.log.at(-1)).toBe("held chime for job-a: dropped, muted meanwhile");
+  });
+
+  it("a second job inside 2 s: covered by the first, and says so", () => {
+    const { world, pause } = harness();
+    pause("job-a");
+    world.now += 500;
+    pause("job-b");
+    expect(world.played).toBe(1);
+    expect(world.log.at(-1)).toBe("chime for job-b: skipped: one played under 2 s ago covers it");
+  });
+
+  it("no line for a change that is not a job starting to wait", () => {
+    const { world, chime } = harness();
+    chime.onJobState("job-a", "done", "running");
+    expect(world.log).toEqual([]);
+  });
+});
 
 describe("Chime — with a clock and a fake player", () => {
   it("one job waiting: one chime", () => {

@@ -185,6 +185,11 @@
       .list::-webkit-scrollbar {
         width: 10px;
       }
+      /* M39 live pass 2 (P11, Sejal, 2026-12-10): the bar ran the panel's full height, so its ends
+         stuck out past the rounded corners. The track keeps clear of them. */
+      .list::-webkit-scrollbar-track {
+        margin-block: var(--radius-lg);
+      }
       .list::-webkit-scrollbar-thumb {
         border: 3px solid var(--surface-solid);
         border-radius: 999px;

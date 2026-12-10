@@ -9891,6 +9891,21 @@ Post-v0:
           Mutations, each caught: the refusal skipped; `>` made `>=` with the own-level check
           dropped.
         - 5125 passed, 143 skipped, 215 files run (+1 skipped). Re-watch: 3.6, rewritten.
+        - Re-watched 2026-12-10 (3.6): worked. P9 closed. Section 4 then worked except 4.8: 55 of 97.
+      - **P10, open: with the bell on, no chime was heard (4.8).**
+        - Nothing recorded whether the chime was played, held for the microphone or voice, or
+          skipped, so the cause is unknown.
+        - Each decision is now logged in fixed words with the job's id (`core/jobs/chime.ts`
+          `log`).
+        - Tests: `chime.test.ts`, one per branch. Mutation (the skip reasons swapped): caught.
+          Watch 10.9.
+      - **P11, fixed: the jobs list's scroll bar stuck out past its rounded corners.**
+        - The track now keeps clear of the corners (`pill.html`).
+        - `pill-dismiss-all-recon.cjs` CORNERS reads the picture: 16 px of thumb in each corner
+          before the fix, 1 px (the border) after.
+        - Its first version, comparing against the CSS colour, passed the old CSS and was
+          rewritten.
+        - Re-watch 10.8. 5132 passed, 143 skipped, 215 files run (+1 skipped).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

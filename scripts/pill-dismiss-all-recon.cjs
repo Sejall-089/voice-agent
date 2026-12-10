@@ -7,6 +7,13 @@
 // of reach; the foot was made sticky. Then the button moved beside the chime toggle, whose row
 // it found scrolled out of reach after 21 px; that row is now sticky instead.
 //
+// M39 live pass 2 (P11, Sejal, 2026-12-10): the scroll bar's ends stuck out past the panel's
+// rounded corners. A CORNERS line now reads the picture itself: in the strip where the bar runs,
+// inside each rounded corner's height, it finds the longest run of the thumb's colour down the
+// bar. With the list at its top the thumb is at the top corner, scrolled to the bottom at the
+// bottom one. Under 4 px is a pass (the panel's border, the same colour, crosses in 1-2 px).
+// Measured 2026-12-10: the CSS as it was ran the thumb into both corners; the fix leaves neither.
+//
 //   npm run build            (or: npx electron-vite build --outDir <dir>, and pass <dir>)
 //   npx electron scripts/pill-dismiss-all-recon.cjs [build dir, default "out"] [png dir]
 //
@@ -69,6 +76,44 @@ const WIDTH = 360;
 const MAX_HEIGHT = 440;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Pixels the thumb's colour inside the rounded corner at the list's top or bottom edge, in the
+// bar's strip at its right. The thumb's colour is read from the picture, not from CSS (a first
+// version compared against --line and was blind: the colour on screen is not the variable's).
+// It is the commonest opaque colour, other than the panel's own, down the middle of the strip,
+// between the corners. `box` is in page pixels; the picture may be scaled.
+function thumbInCorner(image, box, where) {
+  const size = image.getSize();
+  const scale = size.width / box.viewport;
+  const bitmap = image.toBitmap(); // BGRA
+  const at = (x, y) => {
+    const i = (Math.round(y) * size.width + Math.round(x)) * 4;
+    return [bitmap[i + 2], bitmap[i + 1], bitmap[i], bitmap[i + 3]];
+  };
+  const near = (a, b) => Math.abs(a[0] - b[0]) <= 8 && Math.abs(a[1] - b[1]) <= 8 && Math.abs(a[2] - b[2]) <= 8;
+  const panel = at((box.right - 40) * scale, ((box.top + box.bottom) / 2) * scale);
+  const counts = new Map();
+  for (let y = (box.top + box.radius) * scale; y < (box.bottom - box.radius) * scale; y += 1) {
+    const p = at((box.right - 5) * scale, y);
+    if (p[3] < 250 || near(p, panel)) continue;
+    const key = p.slice(0, 3).join(",");
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  if (counts.size === 0) return { count: -1, thumb: null };
+  const thumb = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number);
+  // The longest unbroken run of thumb colour down the middle of the bar's strip, inside the corner.
+  // The panel's own 1px border is the same colour and curves through the corner, but crosses that
+  // column in a pixel or two; the thumb runs down it.
+  const y0 = Math.round((where === "top" ? box.top : box.bottom - box.radius) * scale);
+  const y1 = Math.round((where === "top" ? box.top + box.radius : box.bottom) * scale);
+  let count = 0, run = 0;
+  for (let y = Math.max(0, y0); y < Math.min(size.height, y1); y += 1) {
+    const p = at((box.right - 5) * scale, y);
+    run = p[3] >= 250 && near(p, thumb) ? run + 1 : 0;
+    count = Math.max(count, run);
+  }
+  return { count, thumb };
+}
 
 app.whenReady().then(async () => {
   const preload = join(buildDir, "preload", "pill.js");
@@ -139,6 +184,7 @@ app.whenReady().then(async () => {
   console.log(`[recon] "Clear all" in the same row as the chime bell: ${layout.sameRowAsChime}`);
   console.log(`[recon] every button drawn: ${JSON.stringify(layout.buttons)}`);
   let reachable = layout.listScrolls;
+  const corners = [];
   for (const where of ["top", "bottom"]) {
     const scrolled = await scrollTo(where);
     await sleep(150);
@@ -147,8 +193,17 @@ app.whenReady().then(async () => {
       if (selector === ".dismiss-all") reachable = reachable && r.present && r.visible && r.hit;
       console.log(`[recon] scrolled to the ${where} (scrollTop ${scrolled}): ${selector} visible=${r.visible} click-at-centre-hits-it=${r.hit}`);
     }
-    if (pngDir !== null) writeFileSync(join(pngDir, `pill-dismiss-all-${where}.png`), (await win.webContents.capturePage()).toPNG());
+    const shot = await win.webContents.capturePage();
+    if (pngDir !== null) writeFileSync(join(pngDir, `pill-dismiss-all-${where}.png`), shot.toPNG());
+    const box = await dom(`(() => {
+      const list = document.querySelector('.list'), r = list.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, right: r.right, radius: parseFloat(getComputedStyle(list).borderTopRightRadius), viewport: innerWidth };
+    })()`);
+    const { count: inCorner, thumb } = thumbInCorner(shot, box, where);
+    corners.push(inCorner);
+    console.log(`[recon] CORNERS scrolled to the ${where}: ${inCorner} px, the longest run of thumb colour (rgb ${thumb}) down the bar inside the rounded ${where} corner (under 4 = only the border crosses it; -1 = no thumb found, which proves nothing)`);
   }
+  console.log(`[recon] CORNERS ${corners.every((n) => n >= 0 && n < 4) ? "PASS" : "FAIL"}: the scroll bar stays inside the panel's rounded corners${layout.listScrolls ? "" : " (the list did not scroll, so this proves nothing)"}`);
   console.log(`[recon] ${reachable ? "PASS" : "FAIL"}: "Clear all" visible and clickable with the list at its top AND scrolled to its bottom${layout.listScrolls ? "" : " (the list did not scroll, so this proves nothing)"}`);
 
   await dom(`document.querySelector('.dismiss-all').click()`);

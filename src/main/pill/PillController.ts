@@ -88,6 +88,7 @@ export class PillController {
       isBusy: deps.isBusy,
       isWaiting: (id) => deps.manager.get(id)?.state === "needs-you",
       now: this.now,
+      log: (line) => this.say(line),
     });
 
     deps.manager.onChange((change) => {
