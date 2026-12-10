@@ -63,6 +63,21 @@ describe("the cleanup is NOT typed when it changes anything else (M41f)", () => 
     expect(accepted("hello there", "<transcript>Hello there.</transcript>").accepted).toBe(false);
   });
 
+  // M41f eval (gpt-realtime-2.1-mini, 2026-12-10): one trial in three came back as "Post this in
+  // social, the demo went well.", and the words-only rule typed it.
+  it("a symbol that was heard is dropped (the real model's #social to social)", () => {
+    expect(accepted("Post this in #social, the demo went well.", "Post this in social, the demo went well.")).toEqual({
+      accepted: false,
+      reason: "symbol dropped",
+    });
+    expect(accepted("ask @priya about it", "Ask Priya about it.")).toEqual({ accepted: false, reason: "symbol dropped" });
+    expect(accepted("ask @priya about it", "Ask @priya about it.").accepted).toBe(true);
+  });
+
+  it("a symbol heard once and doubled is markup added", () => {
+    expect(accepted("post it in #social", "Post it in ##social.")).toEqual({ accepted: false, reason: "markup added" });
+  });
+
   it("much longer than what was heard", () => {
     expect(accepted("ship it", "Ship it, and then let everyone in the team know about it.")).toEqual({ accepted: false, reason: "too long" });
   });
