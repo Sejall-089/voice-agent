@@ -9899,13 +9899,16 @@ Post-v0:
           `log`).
         - Tests: `chime.test.ts`, one per branch. Mutation (the skip reasons swapped): caught.
           Watch 10.9.
+        - 10.9 (2026-12-10), a quiet run: logged `played`, and heard. The silent runs began while
+          she was speaking her next question (held, or cut off by the microphone opening); they
+          logged nothing to show which. Closed.
       - **P11, fixed: the jobs list's scroll bar stuck out past its rounded corners.**
         - The track now keeps clear of the corners (`pill.html`).
         - `pill-dismiss-all-recon.cjs` CORNERS reads the picture: 16 px of thumb in each corner
           before the fix, 1 px (the border) after.
         - Its first version, comparing against the CSS colour, passed the old CSS and was
           rewritten.
-        - Re-watch 10.8. 5132 passed, 143 skipped, 215 files run (+1 skipped).
+        - Re-watched 2026-12-10 (10.8): worked. 58 of 97 ticked. 5132 passed, 143 skipped, 215 files run (+1 skipped).
 
 **v0 status: complete.** *(The counts in this paragraph are history, as of M19, 2026-10-09; the
 current count is in M27's close-out record above.)* **1214 tests green** (`npm test`) across 63 files, plus 55 skipped —

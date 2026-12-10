@@ -64,6 +64,10 @@
 > what the chime decided. P11: the list's scroll bar stuck out past its rounded corners. That is
 > fixed, re-watch 10.8.
 >
+> **10.8 AND 10.9 (Sejal, 2026-12-10): 58 of 97.** Both worked. Her log: `chime for job-…: played`,
+> and she heard it. With 4.8's mute half already watched, 4.8 is ticked too. Sections 1–4, 9 and 10
+> are done except 1.6 (F8) and 2.4 (installed build). Next: section 5.
+>
 > A ticked box means **a person at the keyboard watched it happen in the
 > running app**: no test, eval or recon script earns a tick here. An open box means *not seen
 > by a person*, not *failing*.
@@ -247,9 +251,10 @@ something else while it works (or press Esc while it thinks).
       Nothing was sent." for a few seconds. Console: `pill action "cancel" on <id> -> cancelled`.
 - [x] **4.7** With one waiting send AND some finished rows, press **Clear all**. **Expect:** only
       the finished and failed rows go; the waiting send stays. Then × it (nothing is sent).
-- [ ] **4.8** Press the bell. **Expect:** the needs-you chime is muted (no sound on the next
+- [x] **4.8** Press the bell. **Expect:** the needs-you chime is muted (no sound on the next
       waiting job); press again to unmute.
-      *Pass 2 (2026-12-10): with the bell on she heard no chime (P10); watch 10.9.*
+      *Pass 2 (2026-12-10): with the bell on she heard no chime (P10). The mute half worked. 10.9
+      then played and was heard, so both halves are watched.*
 - [x] **4.9** Change the display scale to **125 %**, then **200 %** (or the highest offered), with
       a job in the notch. **Expect:** the compact notch stays centred at the top, whole, at each.
       Put the scale back.
@@ -468,11 +473,11 @@ ROLL each failed on the broken build.*
       Agent window. **Expect:** no marker anywhere. The terminal shows `[main] pointer withdrawn at
       release (the voice started the sentence naming it): the window it read is no longer in
       front`. Then ask again without opening anything: the marker draws as before.
-- [ ] **10.8** (P11) Have enough jobs in the notch that its list scrolls (five or more). Hover
+- [x] **10.8** (P11) Have enough jobs in the notch that its list scrolls (five or more). Hover
       to open it. **Expect:** the scroll bar starts below the top-right rounded corner and ends
       above the bottom-right one; nothing sticks out of the panel, at the top or scrolled to the
       bottom.
-- [ ] **10.9** (P10) With the bell **on**, ask "send 'checklist test' to #social", press **Esc**
+- [x] **10.9** (P10) With the bell **on**, ask "send 'checklist test' to #social", press **Esc**
       before the confirm, and then do nothing (no hotkey, no talking) for a few seconds.
       **Expect:** one short chime. Copy the terminal's `chime for job-…` line, and any `held
       chime` line after it. They say whether it played, was held for the microphone or voice, or
@@ -762,6 +767,10 @@ wraps.
     with words from the job. Tests: `chime.test.ts`, one per branch. Mutation (the skip reasons
     swapped): caught.
   - Watch 10.9.
+  - 10.9 (2026-12-10), a quiet run: `chime for job-…: played`, and she heard it. The earlier
+    silent ones started waiting while she was speaking her next question, when a chime is held
+    and the microphone opening cuts off one playing. Most likely that, but those runs logged
+    nothing to show it. Closed; the log now names the branch if it happens again.
 - **P11. The list's scroll bar stuck out past its rounded corners** (her photo: the top-right
   corner).
   - Reproduced on the built page: the bar ran the panel's full height, so its ends crossed the
@@ -772,4 +781,4 @@ wraps.
     thumb into each corner (FAIL), the fix 1 px, the border's crossing (PASS). Its first version
     compared against the CSS colour and passed the old CSS: blind, rewritten to take the thumb's
     colour from the picture.
-  - Re-watch 10.8.
+  - Re-watch 10.8. Re-watched 2026-12-10: worked.
