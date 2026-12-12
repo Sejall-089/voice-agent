@@ -440,7 +440,8 @@ Built as planned, with these settled in the build:
   the first reading at once. That first run found an EPIPE crash at dispose (QUIT written to a
   killed host, with no error listener), now handled. `WindowsPointerWatcher` had the same gap. It
   was reproduced 1 in 5 (`scripts/pointer-watcher-dispose-recon.ts --watch`) and fixed
-  2026-12-13: 0 of 12 after. The input injector and the UIA host still have it (spec.md §9).
+  2026-12-13: 0 of 12 after. The input injector and the UIA host had it too. Neither crashed in 60
+  cycles (`scripts/host-dispose-recon.ts`), and both got the listener as a guard.
 - **Falls back to Enter, with a log line,** when the watcher is not ready, has no reading by
   400 ms, or fails mid-hold.
 - **Tests:** 39 new, in `tests/holdToTalk.test.ts`, `tests/windowsKeyWatcher.test.ts`,

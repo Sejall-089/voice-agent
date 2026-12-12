@@ -10237,7 +10237,9 @@ Post-v0:
           1 run in 5 by `scripts/pointer-watcher-dispose-recon.ts --watch` (watch, stop, dispose:
           the pill's sequence at quit), fixed on her say 2026-12-13, and then ran clean 0 of 12.
           `WindowsInputInjector.ts` (QUIT, then kill) and `WindowsElements.ts` (end, then kill)
-          have the same gap. They are not yet reproduced or fixed.
+          had the same gap. Neither crashed in 60 start-and-quit cycles
+          (`scripts/host-dispose-recon.ts`, with and without `--inflight`). They got the same
+          listener on her say, 2026-12-13, as a guard rather than a proven fix.
         - **Tests:** 39 new. Mutation pass 11 of 12; the twelfth was a check that could never
           fail, now removed.
         - **Live:** `docs/M41-live-checklist.md` §§2 and 3.

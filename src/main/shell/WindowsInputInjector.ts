@@ -504,6 +504,12 @@ export class WindowsInputInjector implements InputInjector {
 
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk: string) => channel.receive(chunk));
+      // A write to a host that has died (at dispose, or mid-use) can fail with EPIPE, and with no
+      // listener that error is thrown and takes the app down. The pointer watcher's did, 1 quit in
+      // 5 (scripts/pointer-watcher-dispose-recon.ts). Here it was NOT reproduced in 60 cycles
+      // (scripts/host-dispose-recon.ts, 2026-12-13): a guard, not a proven fix. The death itself is
+      // reported by the exit handler below.
+      child.stdin.on("error", () => {});
       child.stderr.setEncoding("utf8");
       child.stderr.on("data", () => {
         // Diagnostic only. A real failure surfaces through a rejected request instead —
