@@ -59,6 +59,7 @@ function hotkey(typed: string, heard: string, runInstruction: (instruction: stri
       clearPointer: () => undefined,
       // Async like the real one (CLAUDE.md: a synchronous fake cannot test ordering).
       beginScreenCapture: () => {},
+      submitSpoken: () => false,
       snapshotPointTarget: () => new Promise((resolve) => setTimeout(resolve, 0)),
     },
     dictation: null,

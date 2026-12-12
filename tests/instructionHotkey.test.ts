@@ -78,6 +78,7 @@ function harness(
     beginScreenCapture: () => {
       screenBegins.push(events.length);
     },
+    submitSpoken: () => false,
     // M16.9, CORRECTED AT M16.11. This fake used to be SYNCHRONOUS, and that is exactly why the
     // test below passed while the shipped app was broken.
     //
@@ -646,6 +647,7 @@ function hotkeyShellFrom(shell: MockShell): {
   showInput: () => Promise<string>;
   clearPointer: () => void;
   beginScreenCapture: () => void;
+  submitSpoken: () => boolean;
   snapshotPointTarget: () => Promise<void>;
 } {
   return {
@@ -657,6 +659,7 @@ function hotkeyShellFrom(shell: MockShell): {
     showInput: () => shell.showInput(),
     clearPointer: () => {},
     beginScreenCapture: () => {},
+    submitSpoken: () => false,
     snapshotPointTarget: () => Promise.resolve(),
   };
 }
@@ -771,6 +774,7 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
       },
       clearPointer: () => events.push("clearPointer"),
       beginScreenCapture: () => {},
+      submitSpoken: () => false,
       snapshotPointTarget: () => later(1),
     };
     const voice = {
@@ -933,6 +937,7 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
         },
         clearPointer: () => undefined,
         beginScreenCapture: () => {},
+        submitSpoken: () => false,
         snapshotPointTarget: () => later(1),
       },
       dictation: null,
@@ -993,6 +998,7 @@ describe("a second press while the bar's voice capture is under way (M32)", () =
         },
         clearPointer: () => undefined,
         beginScreenCapture: () => {},
+        submitSpoken: () => false,
         snapshotPointTarget: () => later(1),
       },
       dictation: null,

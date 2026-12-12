@@ -745,6 +745,7 @@ decide whether to speak or type after the bar is up. It replaces Windows' window
 
 | You do | It does |
 |---|---|
+| **Hold** Alt+Space, speak, **let go** (M41d) | Stops, transcribes, runs it: no Enter needed |
 | **Speak**, then **Enter** | Stops, transcribes, runs it |
 | **Start typing** | Silently cancels the recording — no stray transcript |
 | Type, then **Enter** | Runs the typed text |
@@ -752,6 +753,11 @@ decide whether to speak or type after the bar is up. It replaces Windows' window
 | Wait **90 s** | Mic released, audio kept — **Enter** still runs it, however long you leave it |
 
 **Workflow:** select text → **Ctrl+C** → **Alt+Space** → speak or type.
+
+**Hold or tap (M41d).** Keep the hotkey down past about 0.4 s and it's a hold: letting go sends.
+A quicker tap keeps the old way: speak, then Enter. Ctrl+M dictation works the same way. While a
+press is being tracked, the app reads whether that hotkey's own keys are still down (no other key,
+and nothing you type); until that watcher has started, about 1.5 s after launch, it is tap only.
 
 **How it looks (M35, B7b).**
 - Every window (the bar, the status pill, Settings and the pointer's label) shares one rounded,

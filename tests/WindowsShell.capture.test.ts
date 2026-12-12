@@ -273,6 +273,42 @@ describe("WindowsShell.showInput cleanup (M8 regression guard)", () => {
     }
   });
 
+  // M41d. Letting go of a held hotkey ends the capture as Enter on an empty box does.
+  it("submitSpoken ends a recording capture with '' as Enter would, and is not a dismissal", async () => {
+    let dismissed = 0;
+    shell.onDismissed(() => (dismissed += 1));
+    const capture = shell.showInput();
+    shell.showVoiceState("recording");
+    expect(shell.submitSpoken()).toBe(true);
+    await expect(capture).resolves.toBe("");
+    expect(dismissed).toBe(0);
+    // Once: the capture it ended is gone.
+    expect(shell.submitSpoken()).toBe(false);
+  });
+
+  it("submitSpoken works on a recording held at the 90 s cap", async () => {
+    const capture = shell.showInput();
+    shell.showVoiceState("recording");
+    shell.showVoiceState("stopped");
+    expect(shell.submitSpoken()).toBe(true);
+    await expect(capture).resolves.toBe("");
+  });
+
+  it("submitSpoken does nothing when the voice is not recording (typed over) or nothing is open", async () => {
+    expect(shell.submitSpoken()).toBe(false);
+    const capture = shell.showInput();
+    let settled = false;
+    void capture.then(() => (settled = true));
+    shell.showVoiceState("idle");
+    expect(shell.submitSpoken()).toBe(false);
+    shell.showVoiceState("transcribing");
+    expect(shell.submitSpoken()).toBe(false);
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    ipcMain.emit("commandbar:submit", {}, "typed instead");
+    await expect(capture).resolves.toBe("typed instead");
+  });
+
   it("refuses to auto-hide while voice is holding a capped, unsubmitted recording", async () => {
     // The regression this guards: auto-hide is the ONLY automatic route to hide(), and
     // hide() tells voice to discard. Before this, "stopped" did not count as busy, so a

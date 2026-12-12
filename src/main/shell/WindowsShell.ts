@@ -409,6 +409,18 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     });
   }
 
+  // M41d. Letting go of a held hotkey: the capture ends as Enter on an empty box ends it — the
+  // same `resolveInput("")` the submit channel runs — and only while that capture is pending, no
+  // question is up, and its voice is recording or held at the cap. The renderer's own Enter also
+  // clears a stale "confirmation waiting", and so does this.
+  submitSpoken(): boolean {
+    if (this.pendingInput === null || this.pendingAsk !== null) return false;
+    if (this.voiceState !== "recording" && this.voiceState !== "stopped") return false;
+    this.clearConfirmWaiting();
+    this.resolveInput("");
+    return true;
+  }
+
   // Ends the in-flight capture, if there is one. Safe to call any number of times.
   private resolveInput(text: string): void {
     const resolve = this.pendingInput;

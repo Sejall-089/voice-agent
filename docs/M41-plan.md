@@ -417,3 +417,34 @@ Built as planned, with these settled in the build:
   - It replaces Windows' window menu while the app runs.
 - **For M41d:** the hold watcher must poll the keys of the accelerator actually registered: Alt
   and Space, a fallback's, or a `HOTKEY` override's. Never a fixed list.
+
+### M41d, hold-to-talk (built 2026-12-12)
+Built as planned, with these settled in the build:
+- **The rule** is in `core/holdToTalk.ts`. Any of the keys up before 400 ms is a tap, and Enter
+  sends. All of them still down at 400 ms is a hold, and letting go sends: the same path as Enter
+  (`shell.submitSpoken`, `DictationSession.finish`), and only while the voice is still recording.
+- **Let go means all of the keys up,** not the first. Dictation types next, and a Ctrl still down
+  would turn the typing into shortcuts. Her run measured the keys coming up within about 90 ms of
+  each other.
+- **Repeats:** `gate` drops the hotkey's auto-repeats while the same press is tracked, and logs
+  that once. It is decided by the watcher's reading, never by the voice state.
+- **Which keys** come from the accelerator Windows granted (`acceleratorKeys`), read at each press.
+  Super, AltGr and punctuation are not watched, and such a hotkey is tap-only, with a log line
+  saying so.
+- **The watcher** is `main/shell/WindowsKeyWatcher.ts`: a persistent PowerShell host polling
+  `GetAsyncKeyState`'s high bit every 20 ms, warmed at startup.
+  - Each WATCH carries an id the samples echo, so a reading from an ended watch cannot let go of
+    the next press.
+  - It reads only: a test pins that its script calls nothing that sends keys or messages.
+- **Run through the app's own class** with `scripts/key-watcher-recon.ts`: ready in about 1.5 s,
+  the first reading at once. That first run found an EPIPE crash at dispose (QUIT written to a
+  killed host, with no error listener), now handled. `WindowsPointerWatcher` has the same missing
+  listener; it is left as it was, and noted in spec.md §9.
+- **Falls back to Enter, with a log line,** when the watcher is not ready, has no reading by
+  400 ms, or fails mid-hold.
+- **Tests:** 39 new, in `tests/holdToTalk.test.ts`, `tests/windowsKeyWatcher.test.ts`,
+  `tests/holdHotkeys.test.ts` and `tests/WindowsShell.capture.test.ts`. The fakes are asynchronous.
+- **Mutation pass, 12 mutations:** 11 caught. The twelfth (a hold decided without checking the
+  keys) survived because the check could never fail, since every reading is judged as it arrives.
+  It was removed.
+- **Live:** `docs/M41-live-checklist.md` §§2 and 3.

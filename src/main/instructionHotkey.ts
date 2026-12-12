@@ -73,6 +73,10 @@ export interface InstructionHotkeyShell {
   // (core/screen/screenshot.ts `ScreenshotSlot`). A no-op when the setting is off — nothing is
   // captured at all then. Never awaited here: the bar must not wait for a picture.
   beginScreenCapture(): void;
+  // M41d. Letting go of a held hotkey: ends the bar's capture exactly as Enter on an empty box
+  // does, and only while its voice is recording or held at the cap. False otherwise (typed
+  // over, dismissed, already sent), and then it does nothing.
+  submitSpoken(): boolean;
 }
 
 export interface VoiceLike {
@@ -136,6 +140,20 @@ export interface InstructionHotkeyDeps {
   // M37b. Where the press's Realtime session is started and handed over
   // (core/llm/realtime/press.ts, `RealtimeSlot`). Absent, or starting nothing: local voice.
   realtime?: { begin(): void; take(): PressLike | null };
+  // M41d. Hold-to-talk (core/holdToTalk.ts HoldBinding.press): a spoken press is tracked, and
+  // letting go after a hold sends (`spokenRelease`). Absent: Enter only, as before.
+  hold?: { press(onRelease: () => boolean): void };
+}
+
+// M41d. What letting go of the bar's held hotkey does: Enter on an empty box, only while the
+// voice is still recording (or held at the cap). Typing over the recording abandoned it, so a
+// later release does nothing.
+export function spokenRelease(voice: VoiceLike, shell: Pick<InstructionHotkeyShell, "submitSpoken">): () => boolean {
+  return () => {
+    const state = voice.getState();
+    if (state !== "recording" && state !== "stopped") return false;
+    return shell.submitSpoken();
+  };
 }
 
 // What the handler does with a press: hand it on, or close it.
@@ -258,7 +276,7 @@ function passesGuards(
 // never opened). The window snapshot is taken as for the hotkey: the window the person was
 // looking at is the Voice Agent window, and that is what a pointing question would read.
 export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): (options?: { prefill?: string }) => void {
-  const { shell, voice, speech, detach, runInstruction, now, submitted, realtime } = deps;
+  const { shell, voice, speech, detach, runInstruction, now, submitted, realtime, hold } = deps;
 
   return (options?: { prefill?: string }): void => {
     const prefill = options?.prefill;
@@ -274,6 +292,9 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): (options
     //     (M25) And said in the log, so a job found in the pill can be traced to the press that
     //     put it there. Only here — an ignored press already logs why it was ignored.
     console.log(asking ? "[main] ask again accepted" : "[main] instruction hotkey accepted");
+    // M41d. A spoken press is tracked from this moment, the hotkey's own. "Ask again" opens a
+    // typed box and records nothing, so it has no hold.
+    if (!asking && voice !== null) hold?.press(spokenRelease(voice, shell));
     detach?.("hotkey");
 
     // 5. Barge-in. Here as well as in startRecording() on purpose: this fires the instant the

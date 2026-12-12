@@ -130,6 +130,7 @@ describe("the hotkeys while a question is genuinely waiting", () => {
         showInput: () => shell.showInput(),
         clearPointer: () => {},
         beginScreenCapture: () => {},
+        submitSpoken: () => false,
         snapshotPointTarget: () => Promise.resolve(),
       },
       dictation: null,

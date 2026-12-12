@@ -647,6 +647,7 @@ describe("THE REAL WIRING: an accepted hotkey press collapses an open pill", () 
         },
         clearPointer: () => undefined,
         beginScreenCapture: () => {},
+        submitSpoken: () => false,
         snapshotPointTarget: () => Promise.resolve(),
       },
       dictation: null,

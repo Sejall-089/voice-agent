@@ -267,6 +267,12 @@ decision is reversed on purpose, and named here so nobody reads the old text as 
     rounded down), adds no line break, wrapping quotes or markup, and is not much longer.
     Otherwise, and on a timeout, error or cut-short reply, the words as heard are typed. Words
     whisper heard are never cleaned. Dictation now works with no whisper whenever Realtime does.
+  - **Hold-to-talk (M41d, built 2026-12-12).** Hold either hotkey while speaking and let go to
+    send; a tap (any key up before 400 ms) keeps Enter.
+    - While a press is tracked, a key watcher reads whether that hotkey's own keys are down,
+      polling `GetAsyncKeyState` every 20 ms.
+    - It reads no other key, sends no key, and nothing it reads leaves the computer.
+    - The hotkey's auto-repeats during a hold are dropped as the same press.
   - **Your words (M41e, built 2026-12-10).** With **Help it hear my names** on (`voice.hearMyNames`,
     **off by default** until her voice test shows it helps), the transcription carries a
     vocabulary prompt built in code (`core/vocabulary.ts`) at each press. Its sources are:
@@ -10220,6 +10226,18 @@ Post-v0:
             no test;
           - so does the wiring in `main.ts`;
           - the live checklist covers both.
+      - **M41d, hold-to-talk, built 2026-12-12** (her "Yes, build M41d"; not yet live-run). The
+        detail is in `docs/M41-plan.md` under "M41d, hold-to-talk (built)":
+        - **The rule:** `core/holdToTalk.ts`. All keys still down at 400 ms is a hold; letting go
+          means every key up, and runs Enter's path while the voice still records.
+        - **The watcher:** `main/shell/WindowsKeyWatcher.ts`, with watch ids. It is run through
+          the app's own class by `scripts/key-watcher-recon.ts`.
+        - **Found on the first real run:** an EPIPE crash at dispose, now handled.
+          `WindowsPointerWatcher.ts` has the same missing stdin error listener, and is left as it
+          was: a follow-up.
+        - **Tests:** 39 new. Mutation pass 11 of 12; the twelfth was a check that could never
+          fail, now removed.
+        - **Live:** `docs/M41-live-checklist.md` §§2 and 3.
       - **M41e, your words, built 2026-12-10** (her "Yes, build M41e"; not yet live-run):
         - **Off by default.** The plan says it stays only if her voice test shows it helps, and the
           M41f eval showed a feature can be safe and still not worth its cost. So "Help it hear my

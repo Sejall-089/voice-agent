@@ -37,7 +37,7 @@ import {
 import { VoiceSession } from "./shell/VoiceSession.ts";
 import { DictationSession } from "./shell/DictationSession.ts";
 import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
-import { combineInstructionBusy, createOnDictateHotkey, onCopyDictation } from "./dictate.ts";
+import { combineInstructionBusy, createOnDictateHotkey, dictationRelease, onCopyDictation } from "./dictate.ts";
 import { onSettingsGear, onSetupButton } from "./settingsGear.ts";
 import { IslandPlacement } from "./islandPlacement.ts";
 import { islandBounds, islandSize } from "../core/island.ts";
@@ -49,6 +49,8 @@ import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
 import { PillController } from "./pill/PillController.ts";
 import { WindowsPointerWatcher } from "./shell/WindowsPointerWatcher.ts";
+import { WindowsKeyWatcher } from "./shell/WindowsKeyWatcher.ts";
+import { HoldToTalk } from "../core/holdToTalk.ts";
 import { JobManager } from "../core/jobs/JobManager.ts";
 import { SqliteJobStore } from "../core/jobs/JobStore.ts";
 import { isPointInRect, JOBS_NOTCH_START } from "../core/jobs/pill.ts";
@@ -201,6 +203,9 @@ let settingsConfirmRef: ConfirmWindow<BrowserWindow, BrowserWindow | undefined> 
 let historyDeletesRef: HistoryDeletes | null = null;
 // M27. Watches mouse presses while the pill's list is open; a PowerShell host, disposed at quit.
 let pointerWatcher: WindowsPointerWatcher | null = null;
+// M41d. The hold-to-talk key watcher: a persistent host like the pointer watcher, released at quit.
+let keyWatcher: WindowsKeyWatcher | null = null;
+let holdToTalkRef: HoldToTalk | null = null;
 let pillTimer: ReturnType<typeof setInterval> | null = null;
 
 function createCommandBar(): BrowserWindow {
@@ -1145,6 +1150,23 @@ app.whenReady().then(() => {
   // One hotkey: open the bar and start listening at the same moment. The handler lives in
   // instructionHotkey.ts rather than here, so its guards are testable without booting electron
   // — which is exactly what the missing M14 §8 guard needed and did not have.
+  // M41d. HOLD TO TALK (core/holdToTalk.ts): hold either hotkey while you speak, let go to send;
+  // a tap keeps Enter. The watcher warms up now (about 1.5 s), so it is ready by the first press;
+  // until it is, and if it ever fails, the log says Enter sends. Each binding reads the
+  // combination Windows actually granted, set just below at registration.
+  const keys = new WindowsKeyWatcher();
+  keyWatcher = keys;
+  const holdToTalk = new HoldToTalk(keys);
+  holdToTalkRef = holdToTalk;
+  void keys.prepare().then(
+    () => console.log("[hold] key watcher ready: hold a hotkey to talk, let go to send"),
+    (error: unknown) => console.log(`[hold] ${error instanceof Error ? error.message : String(error)}: Enter sends`),
+  );
+  let barAccelerator: string | null = null;
+  let dictateAccelerator: string | null = null;
+  const barHold = holdToTalk.bind("bar", () => barAccelerator);
+  const dictateHold = holdToTalk.bind("dictation", () => dictateAccelerator);
+
   const instructionDeps = {
     shell,
     dictation,
@@ -1161,9 +1183,13 @@ app.whenReady().then(() => {
     submitted,
     // M37b. Each accepted press starts its Realtime session (or nothing, for local voice).
     realtime: realtimeSlot,
+    // M41d.
+    hold: barHold,
   };
   const onHotkey = createOnInstructionHotkey(instructionDeps);
-  const hotkey = registerHotkey(shell, () => onHotkey(), config);
+  // M41d: `gate` drops the hotkey's auto-repeats while the same press is held.
+  const hotkey = registerHotkey(shell, barHold.gate(() => onHotkey()), config);
+  barAccelerator = hotkey;
   // M39g. The History page's "Ask again": the hotkey's own handler and guards, the box filled.
   askAgainRef = (instruction) => onHotkey({ prefill: instruction });
   // M38 F3. A line typed into the open island after its first instruction: the same guards and
@@ -1184,18 +1210,21 @@ app.whenReady().then(() => {
         // Dictation shows its indicator in the bar: the job that had it goes to the background,
         // and the pill's list closes, exactly as for the instruction hotkey.
         startingSomethingElse,
+        // M41d. Letting go of a held Ctrl+M does what Enter does.
+        { start: dictateHold, release: dictationRelease(dictation) },
       )
     : null;
   const dictateHotkey = onDictate
-    ? registerDictateHotkey(shell, () => {
+    ? registerDictateHotkey(shell, dictateHold.gate(() => {
         // Same reason as the instruction hotkey: dictation types into another app, and the
         // app talking over it is noise on top of a microphone the two already share.
         speech?.stop();
         // And a leftover marker is noise on top of the window about to be typed into (M15).
         shell.clearPointer();
         onDictate();
-      }, config)
+      }), config)
     : null;
+  dictateAccelerator = dictateHotkey;
 
   // M39g. What the Status page shows: the hotkeys Windows granted this run.
   grantedHotkeys = hotkeyRows({ instruction: hotkey, dictation: dictateHotkey, dictationAvailable: onDictate !== null });
@@ -1596,6 +1625,8 @@ app.on("will-quit", () => {
   if (pillTimer !== null) clearInterval(pillTimer);
   statusPill?.dispose();
   pointerWatcher?.dispose();
+  holdToTalkRef?.dispose();
+  keyWatcher?.dispose();
   // M39e. A question still up is answered No, and its window goes with the app.
   confirmWindowRef?.dispose();
   settingsConfirmRef?.dispose();

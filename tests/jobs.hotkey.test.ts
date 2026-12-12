@@ -66,6 +66,7 @@ function hotkey(w: World) {
       },
       clearPointer: () => events.push("clearPointer"),
       beginScreenCapture: () => {},
+      submitSpoken: () => false,
       snapshotPointTarget: () => Promise.resolve(),
     },
     dictation: null,

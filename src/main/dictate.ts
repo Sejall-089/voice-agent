@@ -25,6 +25,28 @@ export interface Startable {
   begin(): Promise<void>;
 }
 
+// M41d. What letting go of a held Ctrl+M does: exactly what Enter does (DictationSession.finish),
+// and only while there is a recording to finish. False when typing, Escape or the window check
+// had already ended it, so the log can say "nothing to send".
+export interface Finishable {
+  getState(): string;
+  finish(): Promise<void>;
+}
+
+export function dictationRelease(dictation: Finishable): () => boolean {
+  return () => {
+    const state = dictation.getState();
+    if (state !== "recording" && state !== "stopped") return false;
+    void dictation.finish();
+    return true;
+  };
+}
+
+// M41d. Where an accepted press is handed to hold-to-talk (core/holdToTalk.ts HoldBinding.press).
+export interface HoldStart {
+  press(onRelease: () => boolean): void;
+}
+
 // The dictation hotkey handler. Blocked (and logged, never silently) whenever the instruction
 // bar is busy in the sense `busyState` reports — see combineInstructionBusy below for what
 // "busy" means once Enter is a shared trigger.
@@ -36,6 +58,9 @@ export function createOnDictateHotkey(
   // that same window, and a job still writing its narration there would be writing over it.
   // Told it was THIS hotkey (M25), for the detach log line.
   onAccepted?: (trigger: "dictation") => void,
+  // M41d. Hold-to-talk: an accepted press is tracked, and letting go after a hold runs
+  // `release` (dictationRelease). Absent: Enter only, as before.
+  hold?: { start: HoldStart; release: () => boolean },
 ): () => void {
   return (): void => {
     if (busyState && busyState.getState() !== "idle") {
@@ -45,6 +70,8 @@ export function createOnDictateHotkey(
     // (M25) Logged, like an ignored press already is, so the log shows every press that could
     // have sent a job to the background.
     console.log("[dictate] hotkey accepted");
+    // At the press itself, so the hold line is measured from it; only for an ACCEPTED press.
+    hold?.start.press(hold.release);
     onAccepted?.("dictation");
     void dictation.begin();
   };

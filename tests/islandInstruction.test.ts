@@ -57,6 +57,7 @@ function harness(initial: Partial<State> = {}, options: { clock?: boolean; realt
         return new Promise<void>((resolve) => setTimeout(resolve, 0));
       },
       beginScreenCapture: () => events.push("screen"),
+      submitSpoken: () => false,
     },
     dictation: state.dictating ? { getState: () => "recording" } : null,
     voice: {
