@@ -207,6 +207,11 @@ function spawnPowerShell(scriptPath: string): PointerHost {
   child.stderr.on("data", () => {
     // Diagnostic only; a failure surfaces as a missing READY or an exit.
   });
+  // A write to a host that has exited (dispose writes QUIT, then kills) can fail with EPIPE, and
+  // with no listener that error is thrown and takes the process down. Reproduced 1 run in 5 by
+  // scripts/pointer-watcher-dispose-recon.ts --watch (2026-12-13), after the key watcher's first
+  // real run hit it. The exit itself is reported by onExit.
+  child.stdin.on("error", () => {});
   return {
     write: (line) => void child.stdin.write(`${line}\n`),
     onData: (listener) => void child.stdout.on("data", listener),

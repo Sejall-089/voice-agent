@@ -438,8 +438,9 @@ Built as planned, with these settled in the build:
   - It reads only: a test pins that its script calls nothing that sends keys or messages.
 - **Run through the app's own class** with `scripts/key-watcher-recon.ts`: ready in about 1.5 s,
   the first reading at once. That first run found an EPIPE crash at dispose (QUIT written to a
-  killed host, with no error listener), now handled. `WindowsPointerWatcher` has the same missing
-  listener; it is left as it was, and noted in spec.md §9.
+  killed host, with no error listener), now handled. `WindowsPointerWatcher` had the same gap. It
+  was reproduced 1 in 5 (`scripts/pointer-watcher-dispose-recon.ts --watch`) and fixed
+  2026-12-13: 0 of 12 after. The input injector and the UIA host still have it (spec.md §9).
 - **Falls back to Enter, with a log line,** when the watcher is not ready, has no reading by
   400 ms, or fails mid-hold.
 - **Tests:** 39 new, in `tests/holdToTalk.test.ts`, `tests/windowsKeyWatcher.test.ts`,

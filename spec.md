@@ -10233,8 +10233,11 @@ Post-v0:
         - **The watcher:** `main/shell/WindowsKeyWatcher.ts`, with watch ids. It is run through
           the app's own class by `scripts/key-watcher-recon.ts`.
         - **Found on the first real run:** an EPIPE crash at dispose, now handled.
-          `WindowsPointerWatcher.ts` has the same missing stdin error listener, and is left as it
-          was: a follow-up.
+          `WindowsPointerWatcher.ts` had the same missing stdin error listener. It was reproduced
+          1 run in 5 by `scripts/pointer-watcher-dispose-recon.ts --watch` (watch, stop, dispose:
+          the pill's sequence at quit), fixed on her say 2026-12-13, and then ran clean 0 of 12.
+          `WindowsInputInjector.ts` (QUIT, then kill) and `WindowsElements.ts` (end, then kill)
+          have the same gap. They are not yet reproduced or fixed.
         - **Tests:** 39 new. Mutation pass 11 of 12; the twelfth was a check that could never
           fail, now removed.
         - **Live:** `docs/M41-live-checklist.md` §§2 and 3.
