@@ -273,8 +273,28 @@ cleared. It reads only and sends no keys.
 - **The smoke run** (4 s, no keys pressed): the poller is ready 1.5 s after start, the same
   warm-up as `WindowsPointerWatcher`. With Voice Agent running, the app's combinations are taken,
   so the script falls back to Ctrl+Alt+F11 and says so.
-- **Her run is owed.** It is best done with Voice Agent closed, so the app's own combinations are
-  the ones measured.
+- **Her run (2026-12-12, Voice Agent closed, both real combinations registered, Electron 33.4.11,
+  20 ms poll):**
+  - **Every release was seen:** 6 of 6. `GetAsyncKeyState` sees the keys held while
+    `RegisterHotKey` owns the combination. So hold-to-talk can rest on polling.
+  - **Electron does not set `MOD_NOREPEAT`.** A hold fires the hotkey callback again and again:
+    - the first repeat comes about 500 ms after the press, then one every 30 ms (26 to 34);
+    - a 1.0 s hold gave 17 callbacks, a 2.9 s hold 81, a 3.8 s hold 110.
+    - Today's guards absorb this. Dictation's `begin()` does nothing unless idle, and the bar
+      hotkey ignores a press while voice is recording, but writes one log line per repeat.
+    - **M41d must drop repeats itself.** A callback while the same combination is still held is
+      the same press, decided by the poller, never by the voice state. Repeats come from the
+      keyboard's own settings, so a 500 ms first repeat is not something to rely on as a hold
+      signal.
+  - **A tap is short:** 243 ms (bar) and 239 ms (Ctrl+M) from the callback to the first key up.
+    M41d's 400 ms line leaves room. The holds asked for, 2 s and 5 s, came out as 1.0 to 3.8 s,
+    all well past it.
+  - **The release is seen at once:** the last repeat came 23 to 46 ms before the first key up,
+    and the poller samples every 20 ms. The combination's keys came up within about 90 ms of each
+    other, so "released" means the first of them up.
+  - **Not covered:** the optional elevated window (UIPI). An elevated window is already refused
+    before recording (M39 P9), so this is a known gap rather than a blocker.
+  - **Raw file:** her scratchpad, not committed.
 
 ### M41b step 3, streaming at speaking pace (2026-12-10, on Sejal's "Yes, run it"; about $0.06)
 `REAL_MODEL=1 npx vite-node scripts/transcribe-language-recon.ts --out <dir> --pace stream --trials 3

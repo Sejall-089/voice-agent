@@ -10149,8 +10149,15 @@ Post-v0:
           models;
         - it is refused by `gpt-realtime-whisper` (`invalid_value`, param
           `…transcription.prompt`).
-      - **The key-hold recon** (`scripts/key-hold-recon.cjs`, reads only) is written, and her run
-        is owed.
+      - **The key-hold recon** (`scripts/key-hold-recon.cjs`, reads only), her run 2026-12-12, with
+        Voice Agent closed:
+        - **Every release was seen,** 6 of 6, while `RegisterHotKey` owned the keys. So
+          hold-to-talk can rest on polling.
+        - **Electron sets no `MOD_NOREPEAT`.** A hold repeats the callback, starting about 500 ms
+          after the press and then every 30 ms: up to 110 callbacks for a 3.8 s hold. M41d must
+          drop repeats itself.
+        - **A tap lasts about 240 ms,** under the 400 ms line.
+        - Details in `docs/M41-plan.md`, M41b step 2.
       - **M41b step 3, streaming at speaking pace** (2026-12-10, her "Yes, run it"; about $0.06;
         114 transcriptions):
         - All 114 came back in English, with 0 failures. Every short clip was word for word.
