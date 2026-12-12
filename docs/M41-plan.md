@@ -403,3 +403,17 @@ Built as planned, with these settled in the build:
 - **`gpt-realtime-whisper`** takes no prompt (M41b), so it is dropped for it in
   `transcriptionSettings`.
 - **Tests:** `tests/vocabulary.test.ts` (20). Mutation pass 8 of 8 (spec.md §9 M41e).
+
+### The bar hotkey becomes Alt+Space (2026-12-12, her pick)
+- **Asked for:** a two-key hotkey whose keys sit close together, for holding while she talks.
+- **Weighed:** Ctrl+Space, Ctrl+Q, Alt+C, a single key, Ctrl+Alt, Ctrl+Shift and Ctrl+Fn.
+  - Modifier-only presses (Ctrl+Alt, Ctrl+Shift) need an always-on keyboard watcher and about
+    250 ms of waiting to rule out a longer shortcut. Ctrl+Shift also starts many common
+    shortcuts.
+  - Fn almost never reaches Windows.
+- **Chosen:** Alt+Space. The keys touch, and it fires at once.
+  - A free registration check granted it on her PC.
+  - It is first in `HOTKEYS`, with Ctrl+Shift+Space as the fallback.
+  - It replaces Windows' window menu while the app runs.
+- **For M41d:** the hold watcher must poll the keys of the accelerator actually registered: Alt
+  and Space, a fallback's, or a `HOTKEY` override's. Never a fixed list.

@@ -51,6 +51,7 @@ describe("the Status page's hotkeys", () => {
     expect(hotkeyLabel("CommandOrControl+Shift+Space")).toBe("Ctrl+Shift+Space");
     expect(hotkeyLabel("CommandOrControl+M")).toBe("Ctrl+M");
     expect(hotkeyLabel("Alt+Shift+Space")).toBe("Alt+Shift+Space");
+    expect(hotkeyLabel("Alt+Space")).toBe("Alt+Space");
     expect(hotkeyLabel(null)).toBeNull();
     expect(hotkeyLabel("")).toBeNull();
   });

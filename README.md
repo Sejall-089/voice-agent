@@ -736,11 +736,12 @@ it, except the downloaded voice files.
 ```bash
 npm install
 cp .env.example .env      # then fill in the keys below
-npm run dev               # press Ctrl+Shift+Space anywhere
+npm run dev               # press Alt+Space anywhere
 ```
 
-**One hotkey: `Ctrl+Shift+Space`.** It opens the command bar *and* starts listening, so you
-decide whether to speak or type after the bar is up.
+**One hotkey: `Alt+Space`.** It opens the command bar *and* starts listening, so you
+decide whether to speak or type after the bar is up. It replaces Windows' window menu (Alt+Space
+→ move, minimise, close) while the app runs.
 
 | You do | It does |
 |---|---|
@@ -750,7 +751,7 @@ decide whether to speak or type after the bar is up.
 | **Esc** (works even while unfocused — e.g. mid-dictation), or click away | Discards everything. Nothing runs |
 | Wait **90 s** | Mic released, audio kept — **Enter** still runs it, however long you leave it |
 
-**Workflow:** select text → **Ctrl+C** → **Ctrl+Shift+Space** → speak or type.
+**Workflow:** select text → **Ctrl+C** → **Alt+Space** → speak or type.
 
 **How it looks (M35, B7b).**
 - Every window (the bar, the status pill, Settings and the pointer's label) shares one rounded,
@@ -766,7 +767,8 @@ decide whether to speak or type after the bar is up.
 
 Global shortcuts are first-come-first-served across the whole OS (`Ctrl+Alt+Space` is claimed by
 the Microsoft IME on some installs), so the app takes the first free combo from
-`Ctrl+Shift+Space` → `Ctrl+Alt+Space` → `Ctrl+Alt+M` → `Alt+Shift+Space` and prints which one won.
+`Alt+Space` → `Ctrl+Shift+Space` → `Ctrl+Alt+Space` → `Ctrl+Alt+M` → `Alt+Shift+Space` and prints
+which one won. Alt+Space is first since 2026-12-12: two keys that touch, easy to hold.
 Pin your own with `HOTKEY` in `.env`.
 
 Whichever way you produce it, the instruction goes to the planner on the same path — same registry

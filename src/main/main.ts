@@ -126,7 +126,15 @@ import type {
 // whole OS, and a hotkey that silently never fires is the worst possible failure — this
 // actually happened here with Ctrl+Alt+Space (the Microsoft IME owns it). We take the
 // first combo the OS grants and say which one it was. HOTKEY in .env overrides the list.
+//
+// Alt+Space first (Sejal, 2026-12-12, for M41's hold-to-talk): two keys that touch, held by one
+// thumb, and a registered hotkey, so it fires on the press. Ctrl+Alt and Ctrl+Shift alone were
+// weighed and not taken: a modifier-only press needs an always-on keyboard watcher and a wait to
+// rule out a longer shortcut. Alt+Space replaces Windows' window menu (move, minimise) and
+// PowerToys Run's default; granted on her PC by a free registration check. Ctrl+Shift+Space, the
+// old first choice, is the fallback.
 const HOTKEYS = [
+  "Alt+Space",
   "CommandOrControl+Shift+Space",
   "CommandOrControl+Alt+Space",
   "CommandOrControl+Alt+M",

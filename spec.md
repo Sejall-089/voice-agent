@@ -795,8 +795,11 @@ export interface Transcriber {
 
 **One hotkey, negotiated (M8).** `registerHotkey()` returns a boolean (the OS can refuse a
 combo another app owns), and `main.ts` claims the first free combo from an ordered list —
-`Ctrl+Shift+Space`, then `Ctrl+Alt+Space`, `Ctrl+Alt+M`, `Alt+Shift+Space` — logging which
-one won. `HOTKEY` in `.env` overrides the list. This is not speculative: `Ctrl+Alt+Space`
+`Alt+Space` (first since 2026-12-12, her pick for hold-to-talk: two touching keys, a
+registered hotkey so it fires on the press), then `Ctrl+Shift+Space`, `Ctrl+Alt+Space`,
+`Ctrl+Alt+M`, `Alt+Shift+Space` — logging which one won. Ctrl+Alt and Ctrl+Shift alone were
+weighed and not taken: a press of modifiers alone needs an always-on keyboard watcher and a wait
+of about 250 ms to rule out a longer shortcut. `HOTKEY` in `.env` overrides the list. This is not speculative: `Ctrl+Alt+Space`
 was already taken on the first machine this ran on, and a hotkey that silently never fires
 is indistinguishable from a broken app.
 
