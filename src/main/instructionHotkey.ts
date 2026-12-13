@@ -51,7 +51,8 @@ export interface InstructionHotkeyShell {
   refocusCapture(): boolean;
   narrate(text: string): void;
   // `prefill` (M39g, "Ask again"): the box opens holding that text, caret at its end.
-  showInput(prefill?: string): Promise<string>;
+  // M41 F1: `listening` when the voice starts with it, so the notch opens listening.
+  showInput(prefill?: string, options?: { listening?: boolean }): Promise<string>;
   // M15. Take down the pointing marker, if there is one. A no-op on an install with vision off,
   // and on one where nothing has been pointed at.
   clearPointer(): void;
@@ -332,7 +333,8 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): (options
       //    known small amount rather than hanging it.
       await shell.snapshotPointTarget();
 
-      const typed = shell.showInput(prefill); // resolves on Enter/Escape with whatever was typed
+      const spoken = !asking && voice !== null;
+      const typed = shell.showInput(prefill, { listening: spoken }); // resolves on Enter/Escape with whatever was typed
       if (!asking) {
         void voice?.begin(); // ...and it is already listening
         // M35: no voice at all — say so in the bar, after it opened (showInput resets the line).

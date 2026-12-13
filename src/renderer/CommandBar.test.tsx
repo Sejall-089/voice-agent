@@ -42,6 +42,7 @@ function fakeApi() {
     };
   const api = {
     onShow: on("show"),
+    onOpened: on("opened"),
     onEcho: on("echo"),
     onStatus: on("status"),
     onReset: on("reset"),
@@ -94,6 +95,8 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   act(() => root.render(<CommandBar />));
+  // M41 F1: on screen, as every test here means it. The tests about rest begin with a reset.
+  bridge.fire("opened");
 });
 
 afterEach(() => {
@@ -826,6 +829,73 @@ describe("the size the notch reports (M39b, M39i)", () => {
     expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(268);
     bridge.fire("show");
     expect(Number(host.querySelector(".notch-shape")?.getAttribute("width"))).toBe(388);
+  });
+});
+
+// M41 F1 (Sejal's video). A hidden window keeps its last picture and shows it for a frame when it is
+// shown again, so from a reset until main says the bar is on screen the notch draws nothing. And it
+// opens at the size of what it shows: no typing notch first, no shrink. The order the messages come
+// in is main's: what is shown, then "opened" (WindowsShell showWindow).
+describe("opening from hidden (M41 F1)", () => {
+  const stage = (): HTMLElement => {
+    const element = host.querySelector(".notch-stage");
+    if (!(element instanceof HTMLElement)) throw new Error("no notch");
+    return element;
+  };
+  const width = (): number => Number(host.querySelector(".notch-shape")?.getAttribute("width"));
+
+  it("draws nothing from a reset until it is told it is on screen", () => {
+    expect(stage().style.opacity).toBe("");
+    bridge.fire("reset");
+    expect(stage().style.opacity).toBe("0");
+    bridge.fire("show", undefined, true);
+    expect(stage().style.opacity).toBe("0");
+    bridge.fire("opened");
+    expect(stage().style.opacity).toBe("");
+  });
+
+  it("draws nothing when the page first loads: the window has not been shown yet", () => {
+    const fresh = document.createElement("div");
+    const other = createRoot(fresh);
+    act(() => other.render(<CommandBar />));
+    expect((fresh.querySelector(".notch-stage") as HTMLElement).style.opacity).toBe("0");
+    act(() => other.unmount());
+  });
+
+  it("a SPOKEN press is the listening notch from the first render, at its own width, with no shrink", async () => {
+    bridge.fire("reset");
+    await nextFrame();
+    const before = bridge.sizes.length;
+    bridge.fire("show", undefined, true);
+    expect(kind()).toBe("listening");
+    expect(width()).toBe(188);
+    bridge.fire("voiceState", "recording");
+    bridge.fire("opened");
+    await wait(MORPH_MS + 60);
+    // One size, the final one: never the typing notch's 388.
+    expect(bridge.sizes.slice(before).map((size) => size.width)).toEqual([188]);
+  });
+
+  it("a typed opening (no voice, or Ask again) is still the typing notch", () => {
+    bridge.fire("reset");
+    bridge.fire("show");
+    expect(kind()).toBe("typing");
+    bridge.fire("reset");
+    bridge.fire("show", "summarize my inbox", false);
+    expect(kind()).toBe("typing");
+    expect(box().value).toBe("summarize my inbox");
+  });
+
+  it("whatever else opens it (dictation, a background job's result) takes its size at once", async () => {
+    bridge.fire("reset");
+    await nextFrame();
+    bridge.fire("dictation", { kind: "dictating", app: "Notepad" });
+    expect(width()).toBe(268);
+    bridge.fire("opened");
+    expect(width()).toBe(268);
+    // On screen again, a change animates as before: it has not moved yet.
+    bridge.fire("dictation", null);
+    expect(width()).toBe(268);
   });
 });
 

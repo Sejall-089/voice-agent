@@ -108,11 +108,26 @@
       the channel name came out right. Whether to leave it on is decided by your voice-set run, not
       by this box.
 
+## 7. The notch opens in the centre (F1's re-watch)
+
+Restart `npm run dev` first: the fix is in the main process as well as the page.
+
+- [ ] **7.1** Press Alt+Space ten times with pauses between, some short and some of 10 seconds or
+      more, pressing Escape each time. **Expect:** "Listening…" always opens in the centre, small, with
+      nothing flashing to either side and no wide notch first.
+- [ ] **7.2** With an answer showing, click something in the app right beside the notch (a browser
+      tab, a toolbar button). **Expect:** the app beneath gets the click.
+- [ ] **7.3** Ask it to point at something ("where is the File menu?"). **Expect:** the pointer still
+      flies out of the notch itself, not from below it.
+- [ ] **7.4** Change the display scale in Windows (for example 150 % to 125 %), press Alt+Space, then
+      change it back. **Expect:** the notch is centred and not cut off at either scale.
+- [ ] **7.5** Hold Ctrl+M over Notepad. **Expect:** the dictation notch opens at its own size, centred.
+
 ## Findings
 
 - **F1 (Sejal's video, 2026-12-13): on a press, the notch shows to the left for a moment, then
-  lands in the centre. Cause found, not fixed.** The window moves sideways whenever its width
-  changes (it is kept centred), and for a frame Windows shows the page's OLD picture in the window's
+  lands in the centre. FIXED the same day, her re-watch owed (§7).** The window moved sideways whenever its width
+  changed (it was kept centred), and for a frame Windows showed the page's OLD picture in the window's
   NEW place. It happens twice in one press. `scripts/notch-show-recon.cjs` reads the screen itself
   and saw both:
   - **Opening (the part she reported):** on hide, the page resets to the 388-wide typing notch and
@@ -122,9 +137,15 @@
     after 8 s hidden (6 of 9) than after 0.7 s (1 of 9).
   - **Shrinking to "Listening…":** when the window goes from 388 to 208 wide, one frame shows
     "Listening" 90 px to the right, cut off (10 of 18 shows).
-  - `src/renderer/notch/Notch.tsx` and `src/core/island.ts` say a report made while hidden waits for
+  - `src/renderer/notch/Notch.tsx` and `src/core/island.ts` said a report made while hidden waits for
     the next show. It does not (the bar's window has `backgroundThrottling: false`).
   - **What would hold, measured the same way (the script's `--mode=fixed`):** one window that never
     moves or resizes, its outline set with `setShape`. Off centre in 0 of 12 shows (today 9 of 12)
     and 0 of 9 grows from "Listening" to a wide answer (today 5 of 9, up to 180 px). Windows gave the
     points just beside, far beside and below the notch to the app beneath, 9 of 9.
+  - **The fix:** that fixed window; the page draws nothing while hidden, so an old picture is an empty
+    one; and a spoken press opens already listening, at its own size. Measured on the finished build:
+    24 of 24 presses centred, at the right size, with no old frame, and 24 of 24 grows centred. First
+    visible about 125 ms after the press, where it was mostly about 190.
+  - **Left:** press again within about 0.2 s of it closing and "Listening…" can show for one frame
+    before Windows fades it in (2 of 12 in a trial build). Centred and the right size.

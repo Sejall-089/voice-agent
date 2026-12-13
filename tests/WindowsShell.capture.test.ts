@@ -1691,6 +1691,7 @@ describe("WindowsShell.askUser", () => {
   describe("when the bar is already busy", () => {
     it("answers null and leaves an open instruction capture untouched", async () => {
       const capture = shell.showInput();
+      await Promise.resolve(); // the opening's own last message (M41 F1) has gone
       const sentBefore = window.sent.length;
 
       await expect(shell.askUser("Which channel?")).resolves.toBeNull();
@@ -2945,6 +2946,48 @@ describe("WindowsShell — the island is placed before every show (M38 F6)", () 
     void shell.showInput();
     shell.showResult("Done.");
     expect(placed).toEqual([]);
+  });
+
+  // M41 F1. The page draws nothing until it hears "opened", so it must come after what the notch
+  // shows (or the typing notch is drawn first) and only when the bar was hidden.
+  const channels = (): string[] => window.sent.map((entry) => entry.channel);
+
+  it("showInput tells the page it is on screen LAST, after the show and the listening state", async () => {
+    void shell.showInput(undefined, { listening: true });
+    shell.showVoiceState("recording");
+    await Promise.resolve();
+    expect(channels().filter((c) => c !== "commandbar:echo")).toEqual(["commandbar:show", "voice:state", "commandbar:opened"]);
+    expect(window.sent[0]?.args).toEqual([{ listening: true }]);
+  });
+
+  it("a narration that opens the bar is said before the page is told it is on screen", async () => {
+    shell.narrate("Reading the open email…");
+    await Promise.resolve();
+    expect(channels().indexOf("commandbar:opened")).toBeGreaterThan(channels().indexOf("commandbar:status"));
+  });
+
+  it("a bar already on screen is not told again", async () => {
+    void shell.showInput();
+    await Promise.resolve();
+    void shell.showInput();
+    shell.showResult("Done.");
+    await Promise.resolve();
+    expect(channels().filter((c) => c === "commandbar:opened")).toHaveLength(1);
+  });
+
+  it("hidden again in the same moment, the page is not told it is on screen: its reset stands", async () => {
+    void shell.showInput();
+    ipcMain.emit("commandbar:close", {});
+    await Promise.resolve();
+    expect(channels()).toContain("commandbar:reset");
+    expect(channels()).not.toContain("commandbar:opened");
+  });
+
+  it("without `listening`, the show says nothing of it: the typing notch", () => {
+    void shell.showInput();
+    expect(window.sent.find((entry) => entry.channel === "commandbar:show")?.args).toEqual([]);
+    void shell.showInput("summarize my inbox", { listening: false });
+    expect(window.sent.filter((entry) => entry.channel === "commandbar:show").at(-1)?.args).toEqual([{ prefill: "summarize my inbox" }]);
   });
 
   it("STRUCTURE: the window is shown in exactly one place, the helper that places it first", async () => {

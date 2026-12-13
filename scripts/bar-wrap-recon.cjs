@@ -60,7 +60,7 @@ app.whenReady().then(async () => {
   await win.loadFile(page);
   win.show();
   win.focus();
-  win.webContents.send("commandbar:show");
+  win.webContents.send("commandbar:show"); win.webContents.send("commandbar:opened");
   await sleep(500);
 
   const dom = (js) => win.webContents.executeJavaScript(js);

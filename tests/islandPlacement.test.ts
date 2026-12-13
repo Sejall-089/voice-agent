@@ -2,27 +2,33 @@ import { describe, expect, it } from "vitest";
 import type { Rect } from "../src/core/jobs/pill.ts";
 import { IslandPlacement } from "../src/main/islandPlacement.ts";
 
-// M38a. The bar's window as the island: placed at the top centre, sized by its own page's report.
-// M39b: the report is the whole size (width and height) of what the page draws, and the top place
-// has no margin (the notch joins the screen's edge). Re-justified: each case uses a width other
-// than the old fixed 640, and y 0, so the old rule would fail it.
+// M38a. The bar's window as the island: placed at the top centre, its own page saying what it draws.
+//
+// M41 F1 re-justified every case here. Until then the WINDOW took each reported size (and so moved
+// sideways); now the window is fixed by the display alone and only its OUTLINE takes the size. Each
+// case asserts both: the outline that follows, and the bounds that do not.
 
-// The typing notch's window.
 const W = 568;
 const size = (height: number, width = W) => ({ width, height });
 
 const HERS: Rect = { x: 0, y: 0, width: 1280, height: 672 };
+// On her display, always: 588 (the widest notch and its shoulders) by 70 % of 672.
+const WINDOW: Rect = { x: 346, y: 0, width: 588, height: 470 };
 
 function fakeWindow(visible = true) {
-  const calls: Rect[] = [];
+  const bounds: Rect[] = [];
+  const shapes: Rect[][] = [];
   let destroyed = false;
   let shown = visible;
   return {
-    calls,
+    bounds,
+    shapes,
     destroy: () => (destroyed = true),
     hide: () => (shown = false),
+    show: () => (shown = true),
     window: {
-      setBounds: (bounds: Rect) => calls.push(bounds),
+      setBounds: (next: Rect) => void bounds.push(next),
+      setShape: (rects: Rect[]) => void shapes.push(rects),
       isDestroyed: () => destroyed,
       isVisible: () => shown,
     },
@@ -30,52 +36,74 @@ function fakeWindow(visible = true) {
 }
 
 describe("IslandPlacement", () => {
-  it("is created at the top centre at its starting height", () => {
-    const { window } = fakeWindow();
-    const placement = new IslandPlacement(window, () => HERS);
-    // M39i: the typing notch at its floor, 360 + two 14 shoulders.
-    expect(placement.initialBounds()).toEqual({ x: 446, y: 0, width: 388, height: 44 });
-  });
-
-  it("the bar's own page sizes it: width and height follow the report, centred, top edge fixed", () => {
+  it("a report sets the OUTLINE, centred in the window against the top; the window is not touched", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
     expect(placement.onSize(true, size(236))).toBe(true);
-    expect(placement.onSize(true, size(44, 408))).toBe(true);
-    expect(fake.calls).toEqual([
-      { x: 356, y: 0, width: 568, height: 236 },
-      { x: 436, y: 0, width: 408, height: 44 },
+    expect(placement.onSize(true, size(44, 208))).toBe(true);
+    expect(fake.shapes).toEqual([
+      [{ x: 10, y: 0, width: 568, height: 236 }],
+      [{ x: 190, y: 0, width: 208, height: 44 }],
     ]);
+    expect(fake.bounds).toEqual([]);
   });
 
-  it("a height from ANY OTHER page is ignored, however valid it looks", () => {
+  it("a size from ANY OTHER page is ignored, however valid it looks", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
     expect(placement.onSize(false, size(236))).toBe(false);
-    expect(fake.calls).toEqual([]);
+    expect(fake.shapes).toEqual([]);
+    expect(fake.bounds).toEqual([]);
   });
 
-  it("a size that is not two finite positive numbers is ignored, and the window keeps its size", () => {
+  it("a size that is not two finite positive numbers is ignored, and the outline stays", () => {
     const fake = fakeWindow();
     const placement = new IslandPlacement(fake.window, () => HERS);
     placement.onSize(true, size(236));
     for (const bad of [236, size(Number.NaN), size(Number.POSITIVE_INFINITY), size(-1), size(0), size(44, 0), "400", null, { height: 400 }, { width: "568", height: 44 }]) {
       expect(placement.onSize(true, bad), JSON.stringify(bad)).toBe(false);
     }
-    expect(fake.calls).toHaveLength(1);
-    // ...and the last good height is still the one a display change uses.
+    expect(fake.shapes).toHaveLength(1);
+    // ...and the last good size is still the one a display change uses.
     placement.reposition();
-    expect(fake.calls[1]?.height).toBe(236);
+    expect(fake.shapes[1]?.[0]?.height).toBe(236);
   });
 
-  it("a display change re-places it on the work area as it is NOW, at the height it already had", () => {
+  it("a display change moves the window to the work area as it is NOW, and sets the outline again at the size it had", () => {
     const fake = fakeWindow();
     let area: Rect = HERS;
     const placement = new IslandPlacement(fake.window, () => area);
     placement.onSize(true, size(300));
     area = { x: 0, y: 40, width: 1920, height: 1000 }; // a bigger display, taskbar at the top
-    placement.reposition();
-    expect(fake.calls[1]).toEqual({ x: (1920 - W) / 2, y: 40, width: W, height: 300 });
+    expect(placement.reposition()).toBe(true);
+    expect(fake.bounds).toEqual([{ x: 666, y: 40, width: 588, height: 700 }]);
+    expect(fake.shapes[1]).toEqual([{ x: 10, y: 0, width: W, height: 300 }]);
+  });
+
+  it("WHILE HIDDEN nothing is touched: a report is remembered, and the next show uses it", () => {
+    const fake = fakeWindow(false);
+    const placement = new IslandPlacement(fake.window, () => HERS);
+    expect(placement.onSize(true, size(44, 208))).toBe(false);
+    expect(placement.reposition()).toBe(false);
+    expect(fake.bounds).toEqual([]);
+    expect(fake.shapes).toEqual([]);
+    expect(placement.placeForShow()).toBe(true);
+    expect(fake.bounds).toEqual([WINDOW]);
+    expect(fake.shapes).toEqual([[{ x: 190, y: 0, width: 208, height: 44 }]]);
+  });
+
+  it("before the page has reported, a show outlines the typing notch at its floor", () => {
+    const fake = fakeWindow(false);
+    new IslandPlacement(fake.window, () => HERS).placeForShow();
+    expect(fake.shapes).toEqual([[{ x: 100, y: 0, width: 388, height: 44 }]]);
+  });
+
+  it("drawnBounds is what is drawn, on the screen, not the larger window", () => {
+    const fake = fakeWindow();
+    const area: Rect = { x: -1920, y: -200, width: 1920, height: 1040 };
+    const placement = new IslandPlacement(fake.window, () => area);
+    placement.onSize(true, size(100, 408));
+    expect(placement.drawnBounds()).toEqual({ x: -1920 + (1920 - 408) / 2, y: -200, width: 408, height: 100 });
   });
 
   it("does nothing to a destroyed window (the app is quitting)", () => {
@@ -84,7 +112,9 @@ describe("IslandPlacement", () => {
     fake.destroy();
     expect(placement.onSize(true, size(236))).toBe(false);
     expect(placement.reposition()).toBe(false);
-    expect(fake.calls).toEqual([]);
+    expect(placement.placeForShow()).toBe(false);
+    expect(fake.bounds).toEqual([]);
+    expect(fake.shapes).toEqual([]);
   });
 });
 
@@ -96,7 +126,8 @@ describe("IslandPlacement", () => {
 // live log, on her 1280x672 work area.
 describe("IslandPlacement — the marker, the fold, and always the top (M39i)", () => {
   const VIEW = { x: 405, y: 115, width: 365, height: 176 };
-  const X = (1280 - W) / 2;
+  // The outline's own x, inside the 588 window.
+  const X = 10;
 
   function placed(visible = true) {
     const fake = fakeWindow(visible);
@@ -114,7 +145,8 @@ describe("IslandPlacement — the marker, the fold, and always the top (M39i)", 
     placement.onSize(true, size(300));
     expect(placement.avoid(VIEW)).toEqual({ told: true, covers: true });
     expect(markers).toEqual([{ x: -235, y: 115, width: 365, height: 176 }]);
-    expect(fake.calls.at(-1)).toEqual({ x: X, y: 0, width: W, height: 300 });
+    expect(fake.shapes.at(-1)).toEqual([{ x: X, y: 0, width: W, height: 300 }]);
+    expect(fake.bounds).toEqual([]);
   });
 
   it("a marker clear of it is passed on too, and said not to be covered", () => {
@@ -128,7 +160,7 @@ describe("IslandPlacement — the marker, the fold, and always the top (M39i)", 
     const { fake, markers, placement } = placed(false);
     expect(placement.avoid(VIEW)).toEqual({ told: false, covers: false });
     expect(markers).toEqual([]);
-    expect(fake.calls).toEqual([]);
+    expect(fake.shapes).toEqual([]);
   });
 
   it("the page's folded report is logged once, with whether one row still covers it; the window stays at the top", () => {
@@ -139,7 +171,8 @@ describe("IslandPlacement — the marker, the fold, and always the top (M39i)", 
     placement.onSize(true, { ...size(44), folded: true });
     expect(folds).toEqual([[true, false]]);
     expect(placement.isFolded()).toBe(true);
-    expect(fake.calls.at(-1)).toEqual({ x: X, y: 0, width: W, height: 44 });
+    expect(fake.shapes.at(-1)).toEqual([{ x: X, y: 0, width: W, height: 44 }]);
+    expect(fake.bounds).toEqual([]);
   });
 
   it("an answer that grows into the marker AFTER it was placed is a fold the log sees (F5's silent move)", () => {
@@ -150,7 +183,7 @@ describe("IslandPlacement — the marker, the fold, and always the top (M39i)", 
     // ...then the page, about to grow to 300, folds instead, and says so.
     placement.onSize(true, { ...size(44), folded: true });
     expect(folds).toEqual([[true, false]]);
-    expect(fake.calls.every((bounds) => bounds.y === 0)).toBe(true);
+    expect(fake.bounds).toEqual([]);
   });
 
   it("a target right under the notch: the fold is logged as still covering it (the known limit)", () => {
@@ -196,7 +229,7 @@ describe("IslandPlacement — the marker, the fold, and always the top (M39i)", 
     placement.avoid(VIEW);
     fake.hide();
     expect(placement.placeForShow()).toBe(true);
-    expect(fake.calls.at(-1)?.y).toBe(0);
+    expect(fake.bounds.at(-1)).toEqual(WINDOW);
     // Forgotten: nothing left to take away.
     placement.markerGone();
     expect(markers).toHaveLength(1);
@@ -207,6 +240,6 @@ describe("IslandPlacement — the marker, the fold, and always the top (M39i)", 
     placement.onSize(true, size(300));
     placement.avoid(VIEW);
     placement.reposition();
-    expect(fake.calls.at(-1)?.y).toBe(0);
+    expect(fake.bounds.at(-1)).toEqual(WINDOW);
   });
 });

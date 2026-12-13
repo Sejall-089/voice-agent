@@ -1,6 +1,6 @@
 // M39b: THE NOTCH AS DRAWN — the built command bar page, its real preload, in a real window at the
 // top centre of the primary work area, with a stand-in main that answers the page's size reports
-// the way IslandPlacement does (the window takes the size, centred, against the top).
+// the way IslandPlacement does (M41 F1: a fixed window whose outline takes the size, centred).
 //
 //   npm run build            (or electron-vite build --outDir <dir>)
 //   npx electron scripts/notch-page-recon.cjs [build dir, default "out"] [png dir]
@@ -131,10 +131,10 @@ async function run(theme) {
   nativeTheme.themeSource = theme;
   const { workArea } = screen.getPrimaryDisplay();
   const win = new BrowserWindow({
-    x: Math.round(workArea.x + (workArea.width - 568) / 2),
+    x: Math.round(workArea.x + (workArea.width - 588) / 2),
     y: workArea.y,
-    width: 568,
-    height: 44,
+    width: 588,
+    height: Math.floor(workArea.height * 0.7),
     show: false,
     frame: false,
     transparent: true,
@@ -146,15 +146,21 @@ async function run(theme) {
     webPreferences: { preload: join(buildDir, "preload/preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
   const reports = [];
+  // M41 F1: the window is fixed and its outline takes the size (src/main/islandPlacement.ts).
+  const WINDOW = { width: 588, height: Math.floor(workArea.height * 0.7) };
+  let outline = { x: 100, y: 0, width: 388, height: 44 };
+  const getOutline = () => ({ x: outline.x, y: workArea.y, width: outline.width, height: outline.height });
   ipcMain.removeHandler("commandbar:size");
   ipcMain.handle("commandbar:size", (_event, size) => {
     const width = Math.min(workArea.width, Math.ceil(size.width));
     const height = Math.min(Math.floor(workArea.height * 0.7), Math.ceil(size.height));
-    win.setBounds({ x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y, width, height });
+    outline = { x: Math.floor((WINDOW.width - width) / 2), y: 0, width, height };
+    win.setShape([outline]);
     reports.push({ at: Date.now(), width, height });
   });
   await win.loadFile(join(buildDir, "renderer/index.html"));
   win.showInactive();
+  win.webContents.send("commandbar:opened"); // M41 F1: it draws nothing until it hears this
   await sleep(600);
   const send = (...args) => win.webContents.send(...args);
 
@@ -165,7 +171,7 @@ async function run(theme) {
     act(send);
     await sleep(MORPH_MS + 450);
     const m = await win.webContents.executeJavaScript(MEASURE);
-    const bounds = win.getBounds();
+    const bounds = getOutline();
     const tag = `${theme} ${name}`;
     check(`${tag}: the page is in this state`, m.kind === expectKind, m.kind);
     const [floor, ceiling] = RANGE[expectKind];
@@ -173,11 +179,11 @@ async function run(theme) {
     check(`${tag}: the shape's width is inside the state's range`, m.shapeWidth >= floor + 2 * SHOULDER && m.shapeWidth <= ceiling + 2 * SHOULDER, m.shapeWidth);
     if (expectKind === "dictation") check(`${tag}: DICTATION LINE - not cut off`, m.lineCut === false, m.lineCut);
     check(
-      `${tag}: the window is exactly the size of the drawing`,
+      `${tag}: the outline is exactly the size of the drawing`,
       Math.abs(bounds.width - Math.round(m.drawing.w)) <= 1 && Math.abs(bounds.height - Math.round(m.drawing.h)) <= 1,
       { bounds, drawing: m.drawing },
     );
-    check(`${tag}: the drawing fills the window, centred (no transparent margin)`, Math.abs(m.drawing.x) <= 1 && Math.abs(m.drawing.y) <= 1, m.drawing);
+    check(`${tag}: the drawing fills the outline, centred (no transparent margin)`, Math.abs(m.drawing.x - bounds.x) <= 1 && Math.abs(m.drawing.y) <= 1, { drawing: m.drawing, outline: bounds });
     const scrolls = m.bodyScroll.scroll > m.bodyScroll.client + 1;
     check(`${tag}: the content fits the body`, !scrolls && m.content.h <= m.body.h + 1, { content: m.content, body: m.body });
     check(`${tag}: the notch is #0b0b0b`, m.fill === "rgb(11, 11, 11)", m.fill);
@@ -209,7 +215,7 @@ async function run(theme) {
 
   // A very long answer: three lines until it is clicked; opened, it grows down and stops at 70 % of
   // the work area, where the notch scrolls.
-  send("commandbar:reset"); // the dictation look lasts until a show or a reset
+  send("commandbar:reset"); send("commandbar:opened"); // the dictation look lasts until a show or a reset
   send("commandbar:ask", null);
   send("commandbar:echo", echo(VERY_LONG));
   await sleep(MORPH_MS + 450);
@@ -218,7 +224,7 @@ async function run(theme) {
   await win.webContents.executeJavaScript(`document.querySelector(".rolling")?.click()`);
   await sleep(MORPH_MS + 450);
   const tall = await win.webContents.executeJavaScript(MEASURE);
-  const tallBounds = win.getBounds();
+  const tallBounds = getOutline();
   check(`${theme} very long answer: a click opens it in place`, tall.rollingOpen === true, tall.rollingOpen);
   check(`${theme} very long answer: opened, the notch scrolls at its ceiling`, tall.bodyScroll !== null && tall.bodyScroll.scroll > tall.bodyScroll.client + 10, tall.bodyScroll);
   check(`${theme} very long answer: the window stays within 70% of the work area`, tallBounds.height <= Math.floor(workArea.height * 0.7), { tallBounds, workArea });
@@ -227,20 +233,20 @@ async function run(theme) {
 
   // M39i (F5): no bottom edge. A marker the answer would cover folds it to one row; the marker
   // going unfolds it. The marker is relative to the work area's top centre (core/island.ts).
-  send("commandbar:reset");
+  send("commandbar:reset"); send("commandbar:opened");
   send("commandbar:echo", echo(LONG));
   await sleep(MORPH_MS + 450);
   send("commandbar:marker", { x: -40, y: 30, width: 80, height: 32 });
   await sleep(MORPH_MS + 450);
   const folded = await win.webContents.executeJavaScript(MEASURE);
-  const foldedBounds = win.getBounds();
+  const foldedBounds = getOutline();
   check(`${theme} fold: over a marker the answer folds to one row`, folded.folded === true && foldedBounds.height === 44, { folded: folded.folded, foldedBounds });
   check(`${theme} fold: still a notch at the top`, foldedBounds.y === workArea.y, foldedBounds);
   if (pngDir !== null) writeFileSync(join(pngDir, `${theme}-notch-${STATES.length + 2}-folded.png`), (await win.webContents.capturePage()).toPNG());
   send("commandbar:marker", null);
   await sleep(MORPH_MS + 450);
   const unfolded = await win.webContents.executeJavaScript(MEASURE);
-  check(`${theme} fold: the marker gone, it unfolds`, unfolded.folded === false && win.getBounds().height > 44, { folded: unfolded.folded, bounds: win.getBounds() });
+  check(`${theme} fold: the marker gone, it unfolds`, unfolded.folded === false && getOutline().height > 44, { folded: unfolded.folded, bounds: getOutline() });
 
   win.destroy();
 }

@@ -78,6 +78,8 @@ The numbers are in spec §9 M39a. Each change is folded into its slice below.
    shown able to fail: a page with the shape pinned to the window's left edge was caught at once.
    *(The first run kept the width fixed at 588 DIP, from a guess that a width change would make
    the notch jump. Measured, it does not; Sejal asked for the measurement, 2026-12-08.)*
+   **Reversed 2026-12-13 (M41 F1):** it does jump, for a frame, about every other change. The
+   window is fixed again and its outline (`setShape`) follows the shape. See spec §9 M41 F1.
 2. **A transparent pixel inside the window still takes the click** (Windows reports the app's
    window there). That is why change 1 matters: with the window fitted to the shape, only the
    corners beside the shoulder curves (14 DIP square) are transparent and still the app's; a point

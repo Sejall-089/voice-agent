@@ -105,6 +105,7 @@ app.whenReady().then(async () => {
   });
   await win.loadFile(join(buildDir, "renderer/index.html"));
   win.showInactive();
+  win.webContents.send("commandbar:opened"); // M41 F1: it draws nothing until it hears this
   await sleep(500);
 
   const ended = new Map();

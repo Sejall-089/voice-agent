@@ -2,10 +2,17 @@
 //
 // Until M38 the bar was a fixed 640x640 transparent window centred on the primary display. M38
 // made it an island at the top centre of the WORK AREA, as tall as its card. M39b draws it as a
-// black notch against the top edge, and the window follows the shape in WIDTH as well as height:
-// exactly as big as what is drawn (core/notch/shape.ts), so a click beside the notch lands on
-// whatever is beneath (M39a: notch-recon HIT found a transparent pixel inside the window takes the
-// click; notch-width-recon found a width change while shown moves nothing, 0 of 6 each way).
+// black notch against the top edge, and until M41 F1 the window itself followed the shape's size,
+// so that a click beside the notch lands on whatever is beneath (M39a: notch-recon HIT found a
+// transparent pixel inside the window takes the click).
+//
+// M41 F1 (Sejal's video, 2026-12-13): THE WINDOW NEVER MOVES; ITS OUTLINE DOES. A centred window
+// whose width changes moves its left edge, and for a frame Windows shows the OLD picture in the NEW
+// place: the notch flashed up to 180 px off centre (scripts/notch-show-recon.cjs: 9 of 12 shows,
+// 5 of 9 grows; M39a's notch-width-recon, 0 of 12, had not seen it). So the window is always as
+// big as the notch can be (islandWindow), and its OUTLINE (BrowserWindow.setShape) is what is drawn
+// (islandOutline): Windows neither draws nor takes a click outside it. Measured the same way: 0 of
+// 12 and 0 of 9, and the points beside and below the notch belong to the app beneath, 9 of 9.
 //
 // The island is the same window throughout (it also plays every sound and records the
 // microphone, so it is never recreated).
@@ -14,13 +21,19 @@
 // There is no scale factor, deliberately: see pillBounds (core/jobs/pill.ts), which this follows.
 //
 // What the island recon measured (scripts/island-recon.cjs, 2026-12-07): resizing the window
-// while it is HIDDEN put the previous answer back on screen for one sample after the next show
-// in 3 of 16 rounds; leaving its size alone until the page reports the reset size after the
-// show did so in 0 of 24. So nothing here is called on hide: the window keeps its size, and the
-// page's first report after a show sets it.
+// while it is HIDDEN put the previous answer back on screen for one sample after the next show in 3
+// of 16 rounds. The page does report while hidden (18 of 18 hides, M41 F1; M39b had assumed it
+// could not), so main only remembers such a size (src/main/islandPlacement.ts).
 
 import type { Rect } from "./jobs/pill.ts";
-import { NOTCH_MAX_FRACTION, NOTCH_ROW, notchSize, windowSizeFor, type Size } from "./notch/shape.ts";
+import {
+  NOTCH_MAX_FRACTION,
+  NOTCH_ROW,
+  NOTCH_WIDTH_RANGE,
+  notchSize,
+  windowSizeFor,
+  type Size,
+} from "./notch/shape.ts";
 
 // Before the page has measured itself (the first show): the typing notch, one row.
 export const ISLAND_START: Size = windowSizeFor(notchSize("typing", { width: 0, height: NOTCH_ROW }, 10_000));
@@ -28,8 +41,8 @@ export const ISLAND_START: Size = windowSizeFor(notchSize("typing", { width: 0, 
 // The island's ceiling, as a share of the work area's height (as the notch's own).
 export const ISLAND_MAX_FRACTION = NOTCH_MAX_FRACTION;
 
-// The window's size for what the page reports it draws, within the work area: never wider than
-// it, never taller than the ceiling. Before any report, the start size.
+// The drawn size for what the page reports, within the work area: never wider than it, never
+// taller than the ceiling. Before any report, the start size.
 export function islandSize(reported: Size | null | undefined, workArea: Rect): Size {
   const wanted = reported ?? ISLAND_START;
   const ceiling = Math.max(1, Math.floor(workArea.height * ISLAND_MAX_FRACTION));
@@ -54,6 +67,31 @@ export function islandBounds(workArea: Rect, size: { width: number; height: numb
     width,
     height,
   };
+}
+
+// The widest the notch can be drawn, shoulders included: 588.
+export const ISLAND_WIDEST = windowSizeFor({
+  width: Math.max(...Object.values(NOTCH_WIDTH_RANGE).map((range) => range.max)),
+  height: NOTCH_ROW,
+}).width;
+
+// M41 F1. The island's window: as wide and as tall as the notch can ever be, at the top centre. It
+// depends on the display alone, never on what is drawn.
+export function islandWindow(workArea: Rect): Rect {
+  return islandBounds(workArea, {
+    width: ISLAND_WIDEST,
+    height: Math.max(1, Math.floor(workArea.height * ISLAND_MAX_FRACTION)),
+  });
+}
+
+// M41 F1. What of that window is there: the drawn size, centred against the top, relative to the
+// window's own corner. Rounded OUTWARD: the page centres with CSS, so an odd width starts on half a
+// DIP, and rounding inward would shave a shoulder.
+export function islandOutline(window: { width: number; height: number }, size: Size): Rect {
+  const width = Math.min(size.width, window.width);
+  const left = Math.floor((window.width - width) / 2);
+  const right = Math.ceil((window.width + width) / 2);
+  return { x: left, y: 0, width: right - left, height: Math.min(size.height, window.height) };
 }
 
 // WHERE THE MARKER IS, SEEN FROM THE ISLAND (M39i, F5). Everything the marker draws (box, cursor,

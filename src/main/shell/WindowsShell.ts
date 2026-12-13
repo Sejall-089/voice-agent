@@ -394,13 +394,16 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // Show + focus the command bar and resolve with the text the renderer submits.
   // Resolves with "" if the user dismisses the bar (Escape) without submitting.
   // `prefill` (M39g, "Ask again"): the box opens holding it. Nothing is run until Enter.
-  showInput(prefill?: string): Promise<string> {
+  // `listening` (M41 F1): the microphone opens with it (the caller starts the voice at once), so the
+  // page opens as the listening notch, at that size, and never draws the typing one.
+  showInput(prefill?: string, options: { listening?: boolean } = {}): Promise<string> {
     this.cancelAutoHide();
     // A capture that never resolved must not outlive this one.
     this.resolveInput("");
     this.showWindow(false);
     this.window.focus();
-    if (prefill === undefined) this.window.webContents.send("commandbar:show");
+    if (options.listening === true) this.window.webContents.send("commandbar:show", { listening: true });
+    else if (prefill === undefined) this.window.webContents.send("commandbar:show");
     else this.window.webContents.send("commandbar:show", { prefill });
     this.barStatus = null; // the renderer clears its status on show
 
@@ -785,6 +788,15 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     if (wasHidden) this.placeBeforeShow?.();
     if (inactive) this.window.showInactive();
     else this.window.show();
+    // M41 F1. The page draws nothing from its reset until it hears this. Sent LAST of this moment's
+    // messages (a microtask, after the caller has said what the notch shows), so the first thing
+    // drawn is already the new state, at its size.
+    if (wasHidden) {
+      queueMicrotask(() => {
+        // Not if it was hidden again in the same moment: its reset was the last word.
+        if (!this.window.isDestroyed() && this.window.isVisible()) this.window.webContents.send("commandbar:opened");
+      });
+    }
     // M39d. The island now covers the jobs notch: an open job list, which hangs below it, folds
     // (M39a change 4). Every show goes through here, so this cannot be missed by a new path.
     if (wasHidden) this.onShown?.();

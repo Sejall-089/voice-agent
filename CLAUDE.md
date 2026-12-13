@@ -40,7 +40,7 @@ truth for scope, stack, and decisions.
   guardrails below stand as written. **M40 (moving off
   `gpt-4o-mini-transcribe`) is started, plan approved 2026-12-10** (`docs/M40-plan.md`): recon
   done, `gpt-transcribe` chosen as the default, M40c built (`LLM_TRANSCRIBE_MODEL`), the app-path
-  eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`, F7's re-watch folded in). **M41 (hear faster) is started, plan approved 2026-12-10** (`docs/M41-plan.md`): streaming while you speak, hold-to-talk, your words, cloud dictation. M41c (send while I speak), M41e (your words, off by default) and M41f (cloud dictation, its cleanup opt-in) are built with their mutation passes, not yet live-run; M41d (hold-to-talk) is built (2026-12-12, mutation pass 11 of 12, the twelfth a dead check removed), not yet live-run; the live checklist for all of M41 is `docs/M41-live-checklist.md`. The bar hotkey is Alt+Space since 2026-12-12 (her pick: two touching keys), with Ctrl+Shift+Space as the fallback. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
+  eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`, F7's re-watch folded in). **M41 (hear faster) is started, plan approved 2026-12-10** (`docs/M41-plan.md`): streaming while you speak, hold-to-talk, your words, cloud dictation. M41c (send while I speak), M41e (your words, off by default) and M41f (cloud dictation, its cleanup opt-in) are built with their mutation passes, not yet live-run; M41d (hold-to-talk) is built (2026-12-12, mutation pass 11 of 12, the twelfth a dead check removed), not yet live-run; the live checklist for all of M41 is `docs/M41-live-checklist.md` (its F1, the notch flashing off centre on a press, is fixed 2026-12-13, re-watch owed in its §7). The bar hotkey is Alt+Space since 2026-12-12 (her pick: two touching keys), with Ctrl+Shift+Space as the fallback. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -461,6 +461,15 @@ patterns behind them — each cost a real debugging session.
   now keeps them hidden until the change and prints which windows were on screen at it, with a
   NOTE when the run must be repeated. A recon that can silently test the wrong case is R.3's
   lesson one level down.
+
+### M41
+
+- **A recon that samples points can miss what a person sees (F1).** M39a measured a centred window
+  changing width as clean, 0 of 12, by reading five pixels. It was jumping for one frame about every
+  other time, up to 180 px, and only Sejal's phone video showed it. Capture the whole strip of screen
+  for every frame and look at the frames, and repeat the recon in the state the app is really in
+  (hidden for seconds, then shown): the opening flash came 6 times in 9 after 8 s hidden and once in
+  9 after 0.7 s.
 
 ## Scope added mid-milestone
 

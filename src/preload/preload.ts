@@ -10,9 +10,10 @@ import type { DictationView } from "../core/notch/dictation.ts";
 const api = {
   // main → renderer: the bar was opened; renderer should reset + focus its input.
   // M39g: with `prefill`, the box opens holding that text ("Ask again"), not yet run.
-  onShow(callback: (prefill?: string) => void): () => void {
-    const listener = (_event: unknown, options?: { prefill?: unknown }): void =>
-      callback(typeof options?.prefill === "string" ? options.prefill : undefined);
+  // M41 F1: with `listening`, the press is a spoken one: the notch opens already listening.
+  onShow(callback: (prefill?: string, listening?: boolean) => void): () => void {
+    const listener = (_event: unknown, options?: { prefill?: unknown; listening?: unknown }): void =>
+      callback(typeof options?.prefill === "string" ? options.prefill : undefined, options?.listening === true);
     ipcRenderer.on("commandbar:show", listener);
     return () => ipcRenderer.removeListener("commandbar:show", listener);
   },
@@ -83,10 +84,17 @@ const api = {
     return ipcRenderer.invoke("commandbar:copy-dictation") as Promise<boolean>;
   },
   // renderer → main (M39b): the whole size the island draws, shadow room included. Main checks
-  // it is this page and a finite positive size, sizes the window, and answers once it has.
+  // it is this page and a finite positive size, sets the window's outline, and answers once it has.
   // M39i: `folded` says the notch is folded to one row clear of a pointing marker (main logs it).
   reportSize(size: Size & { folded?: boolean }): Promise<void> {
     return ipcRenderer.invoke("commandbar:size", size) as Promise<void>;
+  },
+  // main → renderer (M41 F1): the hidden bar is on screen, and what it shows has been said. The page
+  // draws nothing between a reset and this.
+  onOpened(callback: () => void): () => void {
+    const listener = (): void => callback();
+    ipcRenderer.on("commandbar:opened", listener);
+    return () => ipcRenderer.removeListener("commandbar:opened", listener);
   },
   // main → renderer (M39i, F5): where the pointing marker is, relative to the island's top-centre
   // origin (core/island.ts markerRelative), or null when it has gone. The page folds to one row

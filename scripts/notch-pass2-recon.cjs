@@ -66,13 +66,14 @@ app.whenReady().then(async () => {
   for (const c of ["commandbar:submit", "commandbar:typing", "commandbar:close", "settings:open"]) ipcMain.on(c, () => undefined);
   await win.loadFile(join(buildDir, "renderer/index.html"));
   win.showInactive();
+  win.webContents.send("commandbar:opened"); // M41 F1: it draws nothing until it hears this
   await sleep(400);
   const send = (...a) => win.webContents.send(...a);
   const js = (code) => win.webContents.executeJavaScript(code);
 
   // GEAR
   for (const state of ["listening", "thinking"]) {
-    send("commandbar:reset");
+    send("commandbar:reset"); send("commandbar:opened");
     if (state === "listening") send("voice:state", "recording");
     else { send("voice:state", "idle", "what time is it"); send("commandbar:thinking", true); }
     await sleep(700);
@@ -101,7 +102,7 @@ app.whenReady().then(async () => {
   }
 
   // ROLL
-  send("commandbar:reset");
+  send("commandbar:reset"); send("commandbar:opened");
   send("voice:state", "idle", "summarize my content");
   send("commandbar:echo", { text: LIVE, look: { kind: "answer" }, willSpeak: true, button: null });
   send("commandbar:speech-queued");
@@ -128,7 +129,7 @@ app.whenReady().then(async () => {
   // WAIT
   let hidden = 0;
   for (const q of QUESTIONS) {
-    send("commandbar:reset");
+    send("commandbar:reset"); send("commandbar:opened");
     send("voice:state", "idle", q);
     send("commandbar:thinking", true);
     await sleep(300);
@@ -148,7 +149,7 @@ app.whenReady().then(async () => {
     ["short", "Sent to #social.\n\nShip the notch on Friday: the roll and the gear are fixed.", false],
     ["long", `Sent to #social.\n\n${LIVE}`, true],
   ]) {
-    send("commandbar:reset");
+    send("commandbar:reset"); send("commandbar:opened");
     send("voice:state", "idle", "Summarize my clipboard and post it on Slack channel social.");
     send("commandbar:echo", { text, look: { kind: "answer", sent: true }, willSpeak: false, button: null });
     await sleep(1200);

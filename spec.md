@@ -10245,6 +10245,27 @@ Post-v0:
         - **Tests:** 39 new. Mutation pass 11 of 12; the twelfth was a check that could never
           fail, now removed.
         - **Live:** `docs/M41-live-checklist.md` §§2 and 3.
+      - **F1, the notch flashed off centre on a press (her video, 2026-12-13), fixed the same day;
+        her re-watch is owed** (`docs/M41-live-checklist.md` §7):
+        - **This reverses M39b's "the window follows the shape".** The window is now fixed (588 DIP
+          by 70 % of the work area) and its OUTLINE follows (`setShape`). Windows neither draws nor
+          takes a click outside the outline, so a click beside the notch still reaches the app beneath.
+        - **Cause:** a centred window whose width changes also moves, and for a frame Windows shows
+          the old picture in the new place. Off centre in 9 of 12 shows and 5 of 9 grows, up to
+          180 px. M39a's `notch-width-recon` had seen 0 of 12: it read five points, not the picture.
+        - **The page draws nothing from a reset until main says the bar is on screen**
+          (`commandbar:opened`, sent last of the moment's messages by `WindowsShell.showWindow`). The
+          approved plan instead held the outline closed until the page reported it had drawn. Measured
+          first, that still showed an old frame in 5 of 12 shows (the screen is later than the page),
+          so it was dropped on her say.
+        - **A spoken press opens listening** (`showInput(…, { listening })`), at that size. Until then
+          it opened at the typing notch's width and shrank, because the new text is measured one
+          render after the shape stopped being taken "at once".
+        - **Measured on the finished build** (`scripts/notch-show-recon.cjs`, which runs the app's own
+          `IslandPlacement`): 24 of 24 shows and 24 of 24 grows centred, no old frame, no wide notch.
+        - **Tests:** 21 more than before, and the placement cases rewritten for the new rule. Eight
+          rules broken on purpose, all caught. Full suite 5331 passed.
+        - **Not measured:** the jobs notch is also centred and changes width, so it may do the same.
       - **M41e, your words, built 2026-12-10** (her "Yes, build M41e"; not yet live-run):
         - **Off by default.** The plan says it stays only if her voice test shows it helps, and the
           M41f eval showed a feature can be safe and still not worth its cost. So "Help it hear my

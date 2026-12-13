@@ -158,6 +158,7 @@ async function commandBar(theme) {
   watchConsole(win, `bar-${theme}`);
   await win.loadFile(join(buildDir, "renderer", "index.html"));
   win.showInactive();
+  win.webContents.send("commandbar:opened"); // M41 F1: it draws nothing until it hears this
   const send = (...args) => win.webContents.send(...args);
   const echo = (text, look = { kind: "answer" }) => ({ text, look, willSpeak: false, button: null });
 
@@ -196,7 +197,7 @@ async function commandBar(theme) {
   check(`${theme}: the sheet's surface is ${theme}`, lightOrDark(theme, sheet), sheet.toFixed(2));
 
   // M39e: its own job at the confirm window. The question line stays; one amber line under it.
-  send("commandbar:reset");
+  send("commandbar:reset"); send("commandbar:opened");
   send("voice:state", "idle", "send the release notes to #social");
   send("commandbar:thinking", true);
   send("commandbar:confirm-waiting", true);
@@ -229,7 +230,7 @@ async function commandBar(theme) {
     check(`${theme}: ${feature}'s "not set up" mark is drawn${feature === "pointing" ? " (the pointer's, not a logo)" : ", 18 px, its file loaded"}`, ok, JSON.stringify(logo));
   }
 
-  send("commandbar:reset");
+  send("commandbar:reset"); send("commandbar:opened");
   send("commandbar:ask", "Which channel is the bugs channel?");
   await sleep(900);
   await shot(win, `${theme}-bar-6-question`);

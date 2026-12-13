@@ -4,7 +4,7 @@
 //
 //   npm run build            (or electron-vite build --outDir <dir>)
 //   npx electron scripts/notch-show-recon.cjs [--build=out] [--rounds=4] [--png=<dir>]
-//                                        [--mode=follows|fixed|fixed-width] [--hidden=700]
+//                                        [--mode=app|follows|fixed|fixed-width] [--hidden=700]
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
@@ -19,7 +19,9 @@
 // and the bars, and reports how far the middle of each is from the middle of the screen.
 //
 // --mode, how main answers the page's size report:
-//   follows      as the app does (M39b): the window takes the size, centred, so its left edge moves;
+//   app          the app's own src/main/islandPlacement.ts, bundled here, in WindowsShell's order
+//                (the default; needs a build made after M41 F1's fix);
+//   follows      as the app did from M39b to M41 F1: the window takes the size, centred, so its left edge moves;
 //   fixed        one window, as wide and tall as the notch can be, never resized or moved; only its
 //                SHAPE follows (BrowserWindow.setShape: Windows neither draws nor hit-tests outside it);
 //   fixed-width  the width fixed and shaped, the height still following.
@@ -38,7 +40,7 @@ const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name
 const buildDir = resolve(arg("build", "out"));
 const ROUNDS = Number(arg("rounds", "4"));
 const pngDir = arg("png", "") ? resolve(arg("png", "")) : "";
-const MODE = arg("mode", "follows");
+const MODE = arg("mode", "app");
 const WIDEST = 560 + 2 * 14; // core/notch/shape.ts: the widest ceiling and two shoulders
 const HIDDEN_MS = Number(arg("hidden", "700"));
 const CAPTURE_MS = 1100;
@@ -126,8 +128,17 @@ app.whenReady().then(async () => {
   let size = { width: 388, height: 44 };
   let zero = Date.now();
   const log = [];
+  let placement = null;
+  if (MODE === "app") {
+    const { buildSync } = require("esbuild");
+    const out = join(mkdtempSync(join(tmpdir(), "notch-placement-")), "placement.cjs");
+    buildSync({ entryPoints: [join(__dirname, "../src/main/islandPlacement.ts")], bundle: true, platform: "node", format: "cjs", outfile: out });
+    const { IslandPlacement } = require(out);
+    placement = new IslandPlacement(win, () => screen.getPrimaryDisplay().workArea);
+  }
   const tallest = Math.floor(workArea.height * 0.7);
   const place = () => {
+    if (placement !== null) return placement.placeForShow();
     if (MODE === "follows") return follow();
     const height = MODE === "fixed" ? tallest : size.height;
     win.setBounds({ x: Math.round(workArea.x + (workArea.width - WIDEST) / 2), y: workArea.y, width: WIDEST, height });
@@ -137,7 +148,8 @@ app.whenReady().then(async () => {
   ipcMain.handle("commandbar:size", (_e, s) => {
     size = { width: Math.ceil(s.width), height: Math.ceil(s.height) };
     log.push(`${Date.now() - zero}ms window ${size.width}${win.isVisible() ? "" : " WHILE HIDDEN"}`);
-    place();
+    if (placement === null) return place();
+    placement.onSize(true, s);
   });
   let micOpen = null;
   ipcMain.on("voice:started", () => micOpen?.());
@@ -170,7 +182,7 @@ app.whenReady().then(async () => {
   let bad = 0; let badGrow = 0; let total = 0;
   for (const [name, previous] of Object.entries(PREVIOUS)) {
     for (let round = 1; round <= ROUNDS; round++) {
-      place(); win.showInactive(); send("commandbar:show"); await sleep(250);
+      place(); win.showInactive(); send("commandbar:show"); send("commandbar:opened"); await sleep(250);
       previous(send); await sleep(900);
       send("voice:cancel"); send("voice:state", "idle"); // hide(): endCapture, reset, hide
       log.length = 0; zero = Date.now();
@@ -181,7 +193,12 @@ app.whenReady().then(async () => {
       ps.stdin.write(`GO ${CAPTURE_MS} ${pngDir ? join(pngDir, `${name.replace(/\W+/g, "-")}-${round}`) : "-"}\n`);
       await going; await sleep(40); zero = Date.now() - 40;
       log.push(`${Date.now() - zero}ms show at ${size.width}`);
-      place(); win.showInactive(); send("commandbar:show");
+      // The app's order since M41 F1: the show says it is a spoken one, and "recording" is sent at
+      // once (VoiceSession.begin), before the microphone is open.
+      place(); win.showInactive();
+      if (placement !== null) { send("commandbar:show", { listening: true }); send("voice:state", "recording"); }
+      else send("commandbar:show");
+      send("commandbar:opened"); // last of the moment's messages, as WindowsShell sends it
       const open = new Promise((r) => { micOpen = r; });
       send("voice:start"); await open;
       log.push(`${Date.now() - zero}ms mic open`);

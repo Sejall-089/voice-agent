@@ -47,6 +47,8 @@ function harness(
   } = {},
 ) {
   const events: string[] = [];
+  // M41 F1. Whether each opening was asked to open listening.
+  const listeningAsked: boolean[] = [];
   // M37a. The test's clock, the Enter marks set, and the timing each run was handed.
   let now = 1000;
   const marks: number[] = [];
@@ -69,7 +71,8 @@ function harness(
     narrate: (text: string) => events.push(`narrate:${text}`),
     // M39g: an "Ask again" opens the box holding the earlier instruction; Enter with it unchanged
     // submits that text (unless the test typed something else).
-    showInput: (prefill?: string) => {
+    showInput: (prefill?: string, how?: { listening?: boolean }) => {
+      listeningAsked.push(how?.listening === true);
       events.push(prefill === undefined ? "showInput" : `showInput:${prefill}`);
       return Promise.resolve(options.typed ?? prefill ?? "");
     },
@@ -157,6 +160,7 @@ function harness(
   });
 
   return {
+    listeningAsked,
     onHotkey,
     events,
     screenBegins,
@@ -1108,6 +1112,20 @@ describe("the press's Realtime session (M37b)", () => {
     await settle();
     expect(presses).toEqual([]);
     expect(events).not.toContain("realtime:begin");
+  });
+});
+
+// M41 F1. The notch opens listening only when the voice opens with it.
+describe("the notch opens listening (M41 F1)", () => {
+  it.each([
+    ["a press with voice", {}, undefined, true],
+    ["a press with no voice set up", { noVoice: true, typed: "what time is it" }, undefined, false],
+    ["Ask again", {}, { prefill: "summarize my inbox" }, false],
+  ] as const)("%s", async (_name, options, press, listening) => {
+    const { onHotkey, listeningAsked } = harness(options);
+    onHotkey(press);
+    await settle();
+    expect(listeningAsked).toEqual([listening]);
   });
 });
 

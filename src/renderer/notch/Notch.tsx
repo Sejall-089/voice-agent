@@ -30,25 +30,28 @@ import {
 // hidden, so the decision is made on the same measurement folded or not and cannot flip-flop.
 //
 // THE MORPH. Each change of state changes the shape's width and height; it eases from the old to
-// the new over MORPH_MS on an easeInOutCubic curve, and the content cross-fades. The WINDOW is
-// kept exactly as big as what is drawn (M39a, notch-width-recon), so during a change:
+// the new over MORPH_MS on an easeInOutCubic curve, and the content cross-fades. The window's
+// OUTLINE is kept exactly as big as what is drawn (M41 F1: the outline, not the window, which never
+// moves; core/island.ts), so during a change:
 //   1. the page reports the union of the old and new sizes, and waits for main to have applied it
-//      (`reportSize` is an invoke, answered after setBounds);
-//   2. the shape animates inside that window;
-//   3. the page reports the new size, and the window shrinks to it.
-// A change that arrives mid-way starts from wherever the shape has got to; the window already
+//      (`reportSize` is an invoke, answered after setShape);
+//   2. the shape animates inside that outline;
+//   3. the page reports the new size, and the outline shrinks to it.
+// A change that arrives mid-way starts from wherever the shape has got to; the outline already
 // holds that, so the union with the new target holds both.
 //
-// NO MORPH ON A RESET OR A SHOW. A hidden window paints nothing and its animation frames do not
-// run, so a shape animated while hidden would play out on the next show, from the old answer's
-// size. A reset (the bar was hidden) or a show (`instantKey` changes) goes straight to the new
-// shape. Under reduced motion every change does.
+// NO MORPH ON A RESET OR A SHOW. A reset (the bar was hidden) or a show (`instantKey` changes) goes
+// straight to the new shape: nothing on screen to ease from. Under reduced motion every change does.
 //
-// EVERY REPORT IS SENT FROM AN ANIMATION FRAME. The island recon (M38, core/island.ts) measured a
-// window resized while hidden showing the previous answer after the next show, and M38's page
-// never did that because it reported from a ResizeObserver, which runs only when the page renders:
-// not while the window is hidden. An animation frame is the same step of rendering, so a report
-// made while hidden (the reset on hide) waits for the next show, as M38's did.
+// EVERY REPORT IS SENT FROM AN ANIMATION FRAME, once the change is laid out. M39b believed that kept
+// a report made while hidden waiting for the next show. It does not: the bar's window is not
+// throttled (backgroundThrottling: false), and the page reported while hidden on 18 of 18 hides
+// (M41 F1). Main only remembers such a size.
+//
+// AT REST IT DRAWS NOTHING (M41 F1). A hidden window keeps its last picture and shows it for a frame
+// when it is shown again, so from a reset until main says it is on screen (`resting`) the notch is
+// fully transparent (not `visibility: hidden`: the box must still take the keyboard). It is laid out
+// and measured all the while, and takes each new size at once, so it opens at its right size.
 export const MORPH_MS = 380;
 
 interface Shape {
@@ -62,6 +65,8 @@ export function Notch(props: {
   kind: NotchKind;
   // Changes when the next shape must be taken at once, without a morph (a show or a reset).
   instantKey: number;
+  // M41 F1. Hidden, or not yet told it is on screen: draw nothing, and take every size at once.
+  resting: boolean;
   availHeight: number;
   report: (size: NotchReport) => Promise<void>;
   // M39i. Where the pointing marker is, relative to the island's origin, or null.
@@ -72,7 +77,7 @@ export function Notch(props: {
   className?: string;
   children: ReactNode;
 }): JSX.Element {
-  const { kind, instantKey, availHeight, report, marker } = props;
+  const { kind, instantKey, resting, availHeight, report, marker } = props;
   const contentRef = useRef<HTMLDivElement>(null);
   const [content, setContent] = useState<Size>({ width: 0, height: 0 });
 
@@ -121,6 +126,9 @@ export function Notch(props: {
     const from = shapeRef.current;
     const instant =
       lastInstant.current !== instantKey ||
+      // The content is measured after the first render of a new state, so the size changes once more
+      // after `instantKey` did (M41 F1: that second change animated, and the notch opened too wide).
+      resting ||
       (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
     lastInstant.current = instantKey;
 
@@ -186,7 +194,7 @@ export function Notch(props: {
   const range = NOTCH_WIDTH_RANGE[kind];
 
   return (
-    <div className={["notch-stage", props.className ?? "", folded ? "folded" : ""].filter(Boolean).join(" ")}>
+    <div className={["notch-stage", props.className ?? "", folded ? "folded" : ""].filter(Boolean).join(" ")} style={resting ? { opacity: 0 } : undefined}>
       <div className="notch-drawing" style={{ width: drawn.width, height: drawn.height }}>
         <svg className="notch-shape" width={box.width} height={box.height} viewBox={`0 0 ${box.width} ${box.height}`} aria-hidden="true">
           <path d={notchPath(shape.w, shape.h, radius)} />

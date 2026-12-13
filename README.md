@@ -1344,7 +1344,7 @@ the island over the jobs notch, Mica and the pointer's flight on a real desktop.
 the ways they changed the plan, are in `spec.md` §9 M39a and `docs/M39-plan.md`.
 
 M39b is built: the command bar is now drawn as the notch. It is one black shape at the top centre
-with curved shoulders, and its window is exactly as big as what it draws. It shows one state at a time:
+with curved shoulders, and a click beside it reaches the app beneath. It shows one state at a time:
 - typing;
 - listening, with five teal bars on the mic level;
 - thinking, with the heard words as a grey line, a violet light sweeping across them and the same

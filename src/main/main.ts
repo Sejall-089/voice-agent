@@ -40,7 +40,7 @@ import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
 import { combineInstructionBusy, createOnDictateHotkey, dictationRelease, onCopyDictation } from "./dictate.ts";
 import { onSettingsGear, onSetupButton } from "./settingsGear.ts";
 import { IslandPlacement } from "./islandPlacement.ts";
-import { islandBounds, islandSize } from "../core/island.ts";
+import { islandWindow } from "../core/island.ts";
 import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
@@ -211,11 +211,12 @@ let pillTimer: ReturnType<typeof setInterval> | null = null;
 function createCommandBar(): BrowserWindow {
   // M38a: the island. The top centre of the primary display's WORK AREA (it carries the
   // display's origin, which matters when the primary display does not start at (0, 0)), at a
-  // starting height; from then on the page reports the height it needs and IslandPlacement
-  // follows it (src/main/islandPlacement.ts). Until M38 this was a fixed 640x640 window centred
-  // on the screen, draggable by its card. The island is anchored: not movable.
+  // fixed size, as big as the notch can be (M41 F1); from then on the page reports what it draws
+  // and IslandPlacement sets the window's outline to it (src/main/islandPlacement.ts). Until M38
+  // this was a fixed 640x640 window centred on the screen, draggable by its card. The island is
+  // anchored: not movable.
   const { workArea } = screen.getPrimaryDisplay();
-  const start = islandBounds(workArea, islandSize(null, workArea));
+  const start = islandWindow(workArea);
 
   const win = new BrowserWindow({
     ...start,
@@ -306,9 +307,10 @@ app.whenReady().then(() => {
   if (!isPrimaryInstance) return;
   commandBar = createCommandBar();
 
-  // M38a. The island's size follows its page; a display change re-places it.
+  // M38a. The island's outline follows its page (M41 F1: the window itself never moves); a display
+  // change re-places it.
   // M39b: the page reports the whole size it draws (width and height), and is answered once the
-  // window has it, so it can grow the window before a shape grows (core/notch/shape.ts). It is
+  // outline has it, so it can grow the outline before a shape grows (core/notch/shape.ts).
   // M39i (F5): it always stays at the top. While a pointing marker is up the page is told where
   // it is, and folds to one row rather than cover it; every fold and unfold is logged.
   const island = new IslandPlacement(commandBar, () => screen.getPrimaryDisplay().workArea, {
@@ -692,7 +694,8 @@ app.whenReady().then(() => {
         // M39f: the cursor flies from the island, wherever it is once it has moved clear; the
         // island's answer gets the pointer's blue dot while it is drawn.
         flightStart: (display) =>
-          flightStartFor(islandWindow.isVisible() ? islandWindow.getBounds() : null, display),
+          // M41 F1: from what is drawn, not from the window, which is larger and mostly not there.
+          flightStartFor(islandWindow.isVisible() ? island.drawnBounds() : null, display),
         onPointing: (on) => shell.showPointing(on),
         // M39i: the marker went, drawn or not: the island may unfold.
         onCleared: () => island.markerGone(),

@@ -133,6 +133,9 @@ export function CommandBar(): JSX.Element {
   const [long, setLong] = useState(false);
   // M39b: changes on every show and reset, so the notch takes its next shape at once.
   const [instantKey, setInstantKey] = useState(0);
+  // M41 F1: at rest, from a reset (the bar was hidden) until main says it is on screen again, the
+  // notch draws nothing: a hidden window keeps its last picture, and it must be an empty one.
+  const [resting, setResting] = useState(true);
   // M39b: the box was changed since the instruction it holds was sent: drawn as ordinary text,
   // not as the grey question line.
   const [editing, setEditing] = useState(false);
@@ -198,8 +201,12 @@ export function CommandBar(): JSX.Element {
       setInstantKey((key) => key + 1);
     };
 
-    const offShow = window.api.onShow((prefill) => {
+    const offOpened = window.api.onOpened(() => setResting(false));
+    const offShow = window.api.onShow((prefill, listening) => {
       clear();
+      // M41 F1. A spoken press opens listening, in the same render as the reset, so the typing notch
+      // is never drawn first. Main says "recording" in the same moment (VoiceSession.begin).
+      if (listening === true) setVoice("recording");
       typedRef.current = false;
       submittedRef.current = null;
       // M39g, "Ask again": the earlier instruction in the box, caret at its end. No microphone
@@ -271,7 +278,10 @@ export function CommandBar(): JSX.Element {
       setReading(false);
       setStatus(value);
     });
-    const offReset = window.api.onReset(() => clear());
+    const offReset = window.api.onReset(() => {
+      clear();
+      setResting(true);
+    });
     const offSteps = window.api.onSteps((view) => setSteps(view));
     const offDictation = window.api.onDictation((view) => setDictation(view));
     const offConfirmWaiting = window.api.onConfirmWaiting((on) => setWaiting(on));
@@ -343,6 +353,7 @@ export function CommandBar(): JSX.Element {
       offChime();
       offChimeStop();
       chime.stop();
+      offOpened();
       offShow();
       offAsk();
       offFocusInput();
@@ -485,6 +496,7 @@ export function CommandBar(): JSX.Element {
       <Notch
         kind={kind}
         instantKey={instantKey}
+        resting={resting}
         availHeight={window.screen.availHeight}
         report={reportSize}
         marker={marker}

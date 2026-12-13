@@ -4,7 +4,9 @@ import {
   ISLAND_START,
   coversMarker,
   islandBounds,
+  islandOutline,
   islandSize,
+  islandWindow,
   markerRelative,
   readMarker,
 } from "../src/core/island.ts";
@@ -71,6 +73,30 @@ describe("islandBounds — top centre of the work area, against its top edge", (
     const odd = { x: 0, y: 0, width: 1281, height: 671 };
     const bounds = islandBounds(odd, { width: 408.4, height: 199.6 });
     for (const value of Object.values(bounds)) expect(Number.isInteger(value)).toBe(true);
+  });
+});
+
+// M41 F1. The window is fixed by the display; the outline is what is drawn inside it.
+describe("islandWindow and islandOutline — a window that never moves, and the part of it that is there", () => {
+  it("is the widest notch and its shoulders (588) by 70 % of the work area, at the top centre", () => {
+    expect(islandWindow(HERS)).toEqual({ x: 346, y: 0, width: 588, height: 470 });
+  });
+
+  it("stays on a small display, whole", () => {
+    expect(islandWindow({ x: 100, y: 50, width: 500, height: 300 })).toEqual({ x: 100, y: 50, width: 500, height: 210 });
+  });
+
+  it("the outline is centred against the top, at the drawn size", () => {
+    expect(islandOutline(islandWindow(HERS), { width: 208, height: 44 })).toEqual({ x: 190, y: 0, width: 208, height: 44 });
+  });
+
+  it("an odd width is rounded OUTWARD, so neither shoulder is shaved", () => {
+    // The page centres 283 in 588 at 152.5 to 435.5.
+    expect(islandOutline({ width: 588, height: 470 }, { width: 283, height: 44 })).toEqual({ x: 152, y: 0, width: 284, height: 44 });
+  });
+
+  it("never reaches past the window", () => {
+    expect(islandOutline({ width: 500, height: 210 }, { width: 588, height: 900 })).toEqual({ x: 0, y: 0, width: 500, height: 210 });
   });
 });
 
