@@ -149,3 +149,16 @@ Restart `npm run dev` first: the fix is in the main process as well as the page.
     visible about 125 ms after the press, where it was mostly about 190.
   - **Left:** press again within about 0.2 s of it closing and "Listening…" can show for one frame
     before Windows fades it in (2 of 12 in a trial build). Centred and the right size.
+- **F2 (measured 2026-12-13, on her say): the jobs notch jumps the same way. Not fixed.** Its window
+  is centred too, and goes between the full label (308 DIP), the icon and dot (124) and the open list
+  (360). `scripts/jobs-notch-show-recon.cjs` runs the app's own `PillWindow` and page: 10 of 42
+  changes showed one frame off centre.
+  - Opening the list from the dot is the worst: 118 px to the left, 3 of 6. From the full label: 26, 2
+    of 6. Closing it: 20 to the right, with its words cut off, 1 of 6.
+  - Coming back after being hidden: 92 to the left, still showing the old dot, 2 of 6; after the open
+    list, 20 to the right, 1 of 6.
+  - Full label to dot: 7, 1 of 6. Dot to full label: 0 of 6.
+  - **F1's fix holds here** (`--fixed`: one 360 by 440 window, its outline set with `setShape`): 0 of
+    42, and the points beside the dot belong to the app beneath. `main.ts` reads this window's
+    `getBounds()` in two places, for hovering and for a press outside the list; both would have to
+    use the outline instead.

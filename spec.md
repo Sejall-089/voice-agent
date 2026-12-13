@@ -10265,7 +10265,8 @@ Post-v0:
           `IslandPlacement`): 24 of 24 shows and 24 of 24 grows centred, no old frame, no wide notch.
         - **Tests:** 21 more than before, and the placement cases rewritten for the new rule. Eight
           rules broken on purpose, all caught. Full suite 5331 passed.
-        - **Not measured:** the jobs notch is also centred and changes width, so it may do the same.
+        - **The jobs notch does the same (F2, measured, not fixed):** 10 of 42 width changes, up to 118
+          px (`scripts/jobs-notch-show-recon.cjs`). The same fix measured 0 of 42.
       - **M41e, your words, built 2026-12-10** (her "Yes, build M41e"; not yet live-run):
         - **Off by default.** The plan says it stays only if her voice test shows it helps, and the
           M41f eval showed a feature can be safe and still not worth its cost. So "Help it hear my
