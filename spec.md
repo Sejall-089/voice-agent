@@ -10107,8 +10107,10 @@ Post-v0:
       after the press (1.1); the words 1.02 s after Enter (0.91); the decision 2.19 s (2.29);
       **first audio ≈ 2.38 s after Enter (≈ 2.4)**. About $0.07 by the script's pessimistic meter.
       Its meter now counts a duration-billed transcription (it had read one as free).
-    - **Owed:** her live pass (`docs/M40-live-checklist.md`, written 2026-12-10, 15 boxes), with
-      F7's re-watch folded in (its 1.2 and 1.3).
+    - **Owed:** her live pass (`docs/M40-live-checklist.md`, written 2026-12-10). It was trimmed
+      from 12 boxes to 8 on 2026-12-13, on her say: M41 changed what 1.2, 2.1, 2.2 and 2.3
+      expected, and `docs/M41-live-checklist.md` covers them. F7's re-watch is M41's 4.1 and
+      M40's 1.3.
   - **Roadmap v2, approved by Sejal 2026-12-10** (`docs/capabilities-roadmap.md`, top half). It
     replaces the order of M41 to M49 above. She asked for two things: the app used by many people,
     and doing tasks by voice, not only answering and pointing, as HeyClicky does. She gave leave

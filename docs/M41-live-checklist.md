@@ -20,8 +20,9 @@
 > - Leave every M41 switch as it comes (Send while I speak on, the other three off) unless a box
 >   says to change it.
 >
-> M40's owed boxes (`docs/M40-live-checklist.md`) and F7's (`docs/F7-live-checklist.md`) can be
-> run in the same sitting.
+> Run M40's eight boxes (`docs/M40-live-checklist.md`, trimmed 2026-12-13 of the four this
+> checklist replaces) in the same sitting. F7's two (`docs/F7-live-checklist.md`) need no run of
+> their own: 4.1 here is F7's 1.1, and M40's 1.3 is F7's 1.2.
 
 ## 1. The bar hotkey is Alt+Space
 
@@ -66,8 +67,13 @@
 
 ## 4. Send while I speak (M41c)
 
-- [ ] **4.1** Speak an instruction, either way. **Expect:** `[voice] heard by gpt-transcribe
-      (streamed N s before Enter): …`. Note whether the answer starts sooner than it used to.
+- [ ] **4.1** Say **"what is this?"**, held or tapped. **Expect:** it runs as usual, and the
+      console shows:
+      - `[voice] heard by gpt-transcribe (streamed N s before Enter): 13 chars, latin` (the count
+        may differ by a character or two);
+      - `[llm] transcribe gpt-transcribe: audio N s, est $0.000…`.
+      Neither line has any of your words in it. Note whether the answer starts sooner than it used
+      to. *(F7's 1.1, and M40's old 1.2.)*
 - [ ] **4.2** Start speaking, then press **Escape**. **Expect:** nothing runs and the bar closes.
 - [ ] **4.3** Start speaking, then **type** a few letters. **Expect:** the recording is dropped, and
       the typed text runs on Enter.

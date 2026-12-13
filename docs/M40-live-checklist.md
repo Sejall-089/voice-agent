@@ -10,7 +10,16 @@
 > words; the app-path eval was 12 of 12 with first audio about 2.4 s after Enter, the same as
 > before. **What only this pass can show:** your own voice and microphone (every clip so far was
 > Piper's), which is also what F7's failure had. So F7's owed re-watch is folded in here
-> (boxes 1.2 and 1.3); ticking them here ticks F7's 1.1 and 1.2.
+> (box 1.3); ticking it here ticks F7's 1.2. F7's 1.1 is ticked by M41's 4.1.
+>
+> **Trimmed 2026-12-13 (Sejal's call), from 12 boxes to 8.** M41 changed what four of them expected,
+> so 1.2, 2.1, 2.2 and 2.3 are removed. `docs/M41-live-checklist.md` covers the same ground:
+> - 1.2 (hold, then Enter) by its 2.2 and 4.1: a hold now sends when you let go;
+> - 2.1 and 2.2 (nothing sent before Enter) by its 4.2 and 4.3: audio now goes as you speak;
+> - 2.3 (dictation by whisper) by its 5.1 and 5.5: dictation now goes to OpenAI unless
+>   *Private dictation* is on.
+>
+> The boxes left keep their numbers. Run them in the same sitting as M41's.
 >
 > A ticked box means **a person at the keyboard watched it happen in the running app**: no test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -24,13 +33,10 @@
 
 - [ ] **1.1** At startup the console shows
       `[main] voice: OpenAI Realtime (gpt-realtime-2.1-mini, hears with gpt-transcribe); whisper if it is unreachable`.
-- [ ] **1.2** Hold the hotkey, say **"what is this?"** and press Enter. **Expect:** it runs as
-      usual, and the console shows `[voice] heard by gpt-transcribe: 13 chars, latin` (the count may
-      differ by a character or two) and `[llm] transcribe gpt-transcribe: audio N s, est $0.000…`.
-      Neither line has any of your words in it. *(F7's 1.1.)*
-- [ ] **1.3** Say a few more short ones over the session, as you normally would. **Expect:** each
-      has one `[voice] heard by gpt-transcribe: …, latin` line and the notch shows your words as
-      said. **If any reads `other`**, that is F7 caught: the next line must be
+- [ ] **1.3** Say a few short ones over the session, as you normally would. **Expect:** each has one
+      `[voice] heard by gpt-transcribe (streamed N s before Enter): …, latin` line (`(sent at
+      Enter)` with *Send while I speak* off), and the notch shows your words as said. **If any
+      reads `other`**, that is F7 caught: the next line must be
       `[voice] not English: whisper hears it again`, the notch must say "OpenAI Realtime heard that
       in another language, so I listened again on this computer.", and the instruction must run in
       English. Note the time and what you said. *(F7's 1.2.)*
@@ -44,20 +50,11 @@
       measured about 2.4 s from Enter to the first word spoken, both before and after). Say so if
       anything feels slower.
 
-## 2. Nothing is sent before Enter
-
-- [ ] **2.1** Hold the hotkey, say something, then press **Escape**. **Expect:** the notch closes,
-      and **no** `[voice] heard by` or `[llm] transcribe` line appears.
-- [ ] **2.2** Hold the hotkey, say something, then **start typing** instead. **Expect:** the typed
-      text is the instruction, and no `[llm] transcribe` line appears for the recording.
-- [ ] **2.3** **Ctrl+M** dictation into Notepad. **Expect:** typed as before, by whisper on this
-      computer: **no** `[llm] transcribe` line.
-
 ## 3. The setting
 
 - [ ] **3.1** Add `LLM_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe` to `.env` and restart. **Expect:**
       the startup line says `hears with gpt-4o-mini-transcribe`; a spoken instruction runs; its
-      lines are `[voice] heard by gpt-4o-mini-transcribe: …` and
+      lines are `[voice] heard by gpt-4o-mini-transcribe (…): …` and
       `[llm] transcribe gpt-4o-mini-transcribe: prompt … output …, est $…` (tokens, the old form).
       This is the rollback, usable until 2027-02-26.
 - [ ] **3.2** Change it to `LLM_TRANSCRIBE_MODEL=whisper-1` and restart. **Expect:** the app does

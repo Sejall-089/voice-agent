@@ -9,16 +9,16 @@
 > A ticked box means **a person at the keyboard watched it happen in the running app**: no test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
 >
-> **Folded into M40's live pass (2026-12-10):** boxes 1.2 and 1.3 of `docs/M40-live-checklist.md`
-> are this checklist's 1.1 and 1.2 on the new transcription model; a tick there ticks them here.
+> **No run of its own (updated 2026-12-13):** 4.1 of `docs/M41-live-checklist.md` is this
+> checklist's 1.1, and 1.3 of `docs/M40-live-checklist.md` is its 1.2. A tick there ticks it here.
 >
 > Before starting: restart `npm run dev` after pulling. *How it hears you* is **OpenAI Realtime**
 > (Settings → Privacy). The console is where `npm run dev` runs.
 
 ## 1. Every spoken line names its path
 
-- [ ] **1.1** Hold the hotkey, say **"what is this?"** and press Enter. **Expect:** it runs as
-      usual, and the console shows `[voice] heard by gpt-transcribe: 13 chars, latin` (the model is
+- [ ] **1.1** Hold the hotkey, say **"what is this?"** and let go. **Expect:** it runs as
+      usual, and the console shows `[voice] heard by gpt-transcribe (…): 13 chars, latin` (the model is
       `gpt-transcribe` since M40, or whatever `LLM_TRANSCRIBE_MODEL` names; the
       count may differ by a character or two). No words of what you said are in that line.
 - [ ] **1.2** Say a few more short ones over the session, as you normally would. **Expect:** each
