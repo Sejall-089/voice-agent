@@ -110,4 +110,17 @@
 
 ## Findings
 
-(none yet)
+- **F1 (Sejal's video, 2026-12-13): on a press, the notch shows to the left for a moment, then
+  lands in the centre. Cause found, not fixed.** The window moves sideways whenever its width
+  changes (it is kept centred), and for a frame Windows shows the page's OLD picture in the window's
+  NEW place. It happens twice in one press. `scripts/notch-show-recon.cjs` reads the screen itself
+  and saw both:
+  - **Opening (the part she reported):** on hide, the page resets to the 388-wide typing notch and
+    the window is resized while hidden (18 of 18 hides). The next show can start with the picture
+    painted for the old width. After a narrower notch it is 80 to 90 px to the LEFT with "Ask"
+    cut off (4 of 12 shows); after a wider answer it is 51 to the right (3 of 6). It was commoner
+    after 8 s hidden (6 of 9) than after 0.7 s (1 of 9).
+  - **Shrinking to "Listening…":** when the window goes from 388 to 208 wide, one frame shows
+    "Listening" 90 px to the right, cut off (10 of 18 shows).
+  - `src/renderer/notch/Notch.tsx` and `src/core/island.ts` say a report made while hidden waits for
+    the next show. It does not (the bar's window has `backgroundThrottling: false`).
