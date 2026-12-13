@@ -12,8 +12,8 @@ import { readSize, type Size } from "../core/notch/shape.ts";
 // shape (core/notch/shape.ts). Only the bar's own page may size the bar, and only with finite
 // positive numbers: anything else is ignored and the island keeps its size.
 //
-// M41 F1: THE WINDOW NEVER MOVES; ITS OUTLINE DOES (core/island.ts). A report sets the outline
-// (setShape); the bounds change only with the display.
+// M41 F1: THE WINDOW NEVER MOVES SIDEWAYS; ITS OUTLINE DOES (core/island.ts). A report sets the
+// window's height and its outline (setShape); its left edge and width change only with the display.
 //
 // M41 F1: WHILE HIDDEN NOTHING IS TOUCHED. The page reports while hidden too (its reset); that size
 // is remembered, and the next show uses it. The page draws nothing at rest, so whatever picture the
@@ -66,13 +66,11 @@ export class IslandPlacement {
   // What is drawn, on the screen (DIP): the outline, not the window, which is larger and mostly not
   // there. Where the pointer's flight leaves from.
   drawnBounds(): Rect {
-    const area = this.workArea();
-    const window = islandWindow(area);
-    const outline = islandOutline(window, islandSize(this.size, area));
+    const { window, outline } = this.where();
     return { ...outline, x: window.x + outline.x, y: window.y + outline.y };
   }
 
-  // The page's report. Returns whether the outline was set. M39i: `folded` rides along with
+  // The page's report. Returns whether the window took it. M39i: `folded` rides along with
   // the size (anything but `true` is not folded).
   onSize(fromBar: boolean, value: unknown): boolean {
     if (!fromBar) return false;
@@ -84,7 +82,7 @@ export class IslandPlacement {
       this.folded = folded;
       this.events.onFold?.(folded, this.marker !== null && coversMarker(this.marker, size));
     }
-    return this.window.isVisible() && this.outline();
+    return this.window.isVisible() && this.place();
   }
 
   // A display changed: the window and its outline, on the work area as it is now. A hidden one is
@@ -125,17 +123,19 @@ export class IslandPlacement {
     if (!this.window.isDestroyed()) this.events.onMarker?.(null);
   }
 
-  // The window, where and as big as the display says. Then its outline.
+  // The window, then the outline around what the page draws in it.
   private place(): boolean {
     if (this.window.isDestroyed()) return false;
-    this.window.setBounds(islandWindow(this.workArea()));
-    return this.outline();
+    const { window, outline } = this.where();
+    this.window.setBounds(window);
+    this.window.setShape([outline]);
+    return true;
   }
 
-  // The outline around what the page draws. The window itself is not touched.
-  private outline(): boolean {
+  private where(): { window: Rect; outline: Rect } {
     const area = this.workArea();
-    this.window.setShape([islandOutline(islandWindow(area), islandSize(this.size, area))]);
-    return true;
+    const size = islandSize(this.size, area);
+    const window = islandWindow(area, size);
+    return { window, outline: islandOutline(window, size) };
   }
 }

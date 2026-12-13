@@ -1,4 +1,5 @@
-import { jobsNotchBounds, jobsNotchSize } from "../../core/jobs/pill.ts";
+import { islandOutline } from "../../core/island.ts";
+import { jobsNotchSize, jobsNotchWindow } from "../../core/jobs/pill.ts";
 import { keepOutOfCaptures } from "../contentProtection.ts";
 import type { PillView, Rect } from "../../core/jobs/pill.ts";
 
@@ -48,6 +49,8 @@ export interface PillBrowserWindow {
   // M36: content protection is re-applied on every show (src/main/contentProtection.ts).
   on(event: "show", listener: () => void): unknown;
   setBounds(bounds: Rect): void;
+  // M41 F2. The part of the window that is drawn and takes clicks, relative to its own corner.
+  setShape(rects: Rect[]): void;
   showInactive(): void;
   hide(): void;
   isVisible(): boolean;
@@ -86,7 +89,7 @@ export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
       return;
     }
     const win = this.ensure();
-    win.setBounds(jobsNotchBounds(this.deps.workArea(), jobsNotchSize(view)));
+    this.place(win, view);
     // Before the page has loaded there is nobody to receive it; `ensure` sends the latest
     // view once it has. Showing an empty frame in the meantime would be a flash of nothing.
     if (!this.loaded) return;
@@ -102,16 +105,40 @@ export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
     return this.win !== null && !this.win.isDestroyed() ? this.win : null;
   }
 
+  // M41 F2. What is drawn, on the screen (DIP), or null while nothing is. The window itself is
+  // wider than this and the rest of it is not there, so "is the pointer on the jobs notch" and
+  // "was that press outside it" are asked of this, never of the window's bounds.
+  drawnBounds(): Rect | null {
+    const win = this.window();
+    if (win === null || !win.isVisible() || this.latest === null || this.latest.mode === "hidden") return null;
+    const { window, outline } = this.where(this.latest);
+    return { ...outline, x: window.x + outline.x, y: window.y + outline.y };
+  }
+
   // The display changed under it: put it back at the top centre.
   reposition(): void {
-    if (this.latest === null || this.latest.mode === "hidden") return;
-    this.window()?.setBounds(jobsNotchBounds(this.deps.workArea(), jobsNotchSize(this.latest)));
+    const win = this.window();
+    if (win === null || this.latest === null || this.latest.mode === "hidden") return;
+    this.place(win, this.latest);
   }
 
   dispose(): void {
     if (this.win !== null && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
     this.loaded = false;
+  }
+
+  // The window, then the outline around what the page draws in it.
+  private place(win: W, view: PillView): void {
+    const { window, outline } = this.where(view);
+    win.setBounds(window);
+    win.setShape([outline]);
+  }
+
+  private where(view: PillView): { window: Rect; outline: Rect } {
+    const size = jobsNotchSize(view);
+    const window = jobsNotchWindow(this.deps.workArea(), size);
+    return { window, outline: islandOutline(window, size) };
   }
 
   private ensure(): W {

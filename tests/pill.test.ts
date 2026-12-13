@@ -11,13 +11,14 @@ import {
   JOBS_NOTCH_HEIGHT,
   jobsNotchBounds,
   jobsNotchSize,
+  jobsNotchWindow,
   LABEL_MS,
   pillView,
   PULSE_MS,
   reducePill,
 } from "../src/core/jobs/pill.ts";
 import { SHOULDER } from "../src/core/notch/shape.ts";
-import type { PillState, PillView } from "../src/core/jobs/pill.ts";
+import type { PillState, PillView, Rect } from "../src/core/jobs/pill.ts";
 import { CHIME_MUTED, InMemorySettings, readFlag } from "../src/core/settings.ts";
 import { PillController } from "../src/main/pill/PillController.ts";
 import { PILL_WINDOW_OPTIONS, PillWindow } from "../src/main/pill/PillWindow.ts";
@@ -347,15 +348,20 @@ function fakeWindow() {
   let destroyed = false;
   // A real BrowserWindow emits "show" when it is shown (showInactive included); so does this.
   const onShow: (() => void)[] = [];
-  const win: PillBrowserWindow & { calls: string[]; sent: typeof sent; bounds: unknown[] } = {
+  const win: PillBrowserWindow & { calls: string[]; sent: typeof sent; bounds: Rect[]; shapes: Rect[][] } = {
     calls,
     sent,
     bounds: [],
+    shapes: [],
     setContentProtection: (enable) => void calls.push(`setContentProtection(${enable})`),
     on: (_event, listener) => void onShow.push(listener),
     setBounds: (bounds) => {
       calls.push("setBounds");
       win.bounds.push(bounds);
+    },
+    setShape: (rects) => {
+      calls.push("setShape");
+      win.shapes.push(rects);
     },
     showInactive: () => {
       calls.push("showInactive");
@@ -487,17 +493,75 @@ describe("the pill's window (a fake BrowserWindow)", () => {
     expect(created[0]?.win.calls).not.toContain("showInactive");
   });
 
-  it("is placed with the pure position function, every time it is drawn", async () => {
+  // RE-JUSTIFIED AT M41 F2. Was "is placed with the pure position function": the window took each
+  // width, so its left edge moved and the old picture flashed up to 118 off centre.
+  const ROW: PillView["items"] = [{ id: "a", title: "t", state: "running", detail: "", actions: ["cancel"], service: "app" }];
+  const DOT: PillView = { ...VIEW, compact: { ...VIEW.compact!, full: false } };
+  const LIST: PillView = { ...VIEW, expanded: true, items: ROW, contentHeight: 200 };
+
+  it("NEVER MOVES SIDEWAYS: label, dot and list are outlines inside one 360-wide place", async () => {
     const { pill, created, loaded } = windowHarness();
     pill.render(VIEW);
     await loaded();
-    const items: PillView["items"] = [{ id: "a", title: "t", state: "running", detail: "", actions: ["cancel"], service: "app" }];
-    pill.render({ ...VIEW, expanded: true, items });
     const win = created[0]?.win;
-    expect(win?.bounds.at(0)).toEqual(jobsNotchBounds(WORK_AREA, jobsNotchSize(VIEW)));
-    expect(win?.bounds.at(-1)).toEqual(jobsNotchBounds(WORK_AREA, jobsNotchSize({ ...VIEW, expanded: true, items })));
-    // At the top centre.
-    expect(win?.bounds.at(0)).toMatchObject({ y: 0 });
+    win?.bounds.splice(0);
+    win?.shapes.splice(0);
+    for (const view of [VIEW, DOT, LIST]) pill.render(view);
+    expect(win?.bounds).toEqual([
+      { x: 460, y: 0, width: 360, height: 34 },
+      { x: 460, y: 0, width: 360, height: 34 },
+      { x: 460, y: 0, width: 360, height: 200 },
+    ]);
+    expect(win?.shapes).toEqual([
+      [{ x: 26, y: 0, width: 308, height: 34 }],
+      [{ x: 118, y: 0, width: 124, height: 34 }],
+      [{ x: 0, y: 0, width: 360, height: 200 }],
+    ]);
+  });
+
+  it("is outlined before it is shown, so it never appears at the last size", async () => {
+    const { pill, created, loaded } = windowHarness();
+    pill.render(VIEW);
+    await loaded();
+    const calls = created[0]?.win.calls ?? [];
+    expect(calls.lastIndexOf("setShape")).toBeGreaterThan(-1);
+    expect(calls.lastIndexOf("setShape")).toBeLessThan(calls.indexOf("showInactive"));
+  });
+
+  it("drawnBounds is what is drawn, not the wider window: what hovering and an outside press are judged by", async () => {
+    const { pill, created, loaded } = windowHarness();
+    expect(pill.drawnBounds()).toBeNull();
+    pill.render(DOT);
+    expect(pill.drawnBounds()).toBeNull(); // the page is still loading: nothing is on screen
+    await loaded();
+    expect(pill.drawnBounds()).toEqual({ x: 578, y: 0, width: 124, height: 34 });
+    expect(created[0]?.win.bounds.at(-1)).toMatchObject({ x: 460, width: 360 }); // the window is wider
+    pill.render(LIST);
+    expect(pill.drawnBounds()).toEqual({ x: 460, y: 0, width: 360, height: 200 });
+    pill.render({ ...VIEW, mode: "hidden" });
+    expect(pill.drawnBounds()).toBeNull();
+  });
+
+  it("a display change sets the window and the outline again; hidden, it touches neither", async () => {
+    const { pill, created, loaded } = windowHarness();
+    pill.render(DOT);
+    await loaded();
+    const win = created[0]?.win;
+    const before = win?.calls.length ?? 0;
+    pill.reposition();
+    expect(win?.calls.slice(before)).toEqual(["setBounds", "setShape"]);
+    expect(win?.shapes.at(-1)).toEqual([{ x: 118, y: 0, width: 124, height: 34 }]);
+    pill.render({ ...VIEW, mode: "hidden" });
+    const hidden = win?.calls.length ?? 0;
+    pill.reposition();
+    expect(win?.calls.length).toBe(hidden);
+  });
+
+  it("the window is as wide as the widest thing drawn in it, on a small display too", () => {
+    for (const view of [VIEW, DOT, LIST]) {
+      expect(jobsNotchSize(view).width).toBeLessThanOrEqual(jobsNotchWindow(WORK_AREA, jobsNotchSize(view)).width);
+    }
+    expect(jobsNotchWindow({ x: 10, y: 5, width: 300, height: 200 }, { width: 360, height: 440 })).toEqual({ x: 10, y: 5, width: 300, height: 200 });
   });
 
   it("hides when there is nothing to show, reuses the same window afterwards, and shows it inactive again", async () => {

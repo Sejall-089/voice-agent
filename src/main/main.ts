@@ -40,7 +40,7 @@ import { WindowsInputInjector } from "./shell/WindowsInputInjector.ts";
 import { combineInstructionBusy, createOnDictateHotkey, dictationRelease, onCopyDictation } from "./dictate.ts";
 import { onSettingsGear, onSetupButton } from "./settingsGear.ts";
 import { IslandPlacement } from "./islandPlacement.ts";
-import { islandWindow } from "../core/island.ts";
+import { ISLAND_START, islandWindow } from "../core/island.ts";
 import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
@@ -216,7 +216,7 @@ function createCommandBar(): BrowserWindow {
   // this was a fixed 640x640 window centred on the screen, draggable by its card. The island is
   // anchored: not movable.
   const { workArea } = screen.getPrimaryDisplay();
-  const start = islandWindow(workArea);
+  const start = islandWindow(workArea, ISLAND_START);
 
   const win = new BrowserWindow({
     ...start,
@@ -1312,9 +1312,8 @@ app.whenReady().then(() => {
     // leave, but the window is resized under the pointer when the list opens and closes, and
     // a `mouseleave` that never came must not keep the list open for ever.
     pointerOver: () => {
-      const win = pill.window();
-      if (win === null || !win.isVisible()) return null;
-      return isPointInRect(screen.getCursorScreenPoint(), win.getBounds());
+      const drawn = pill.drawnBounds();
+      return drawn === null ? null : isPointInRect(screen.getCursorScreenPoint(), drawn);
     },
     // One console line per pill event — a click, a row's button, the pointer entering or
     // leaving, the list opening or closing and why. Timestamps, job ids and fixed words only.
@@ -1322,10 +1321,7 @@ app.whenReady().then(() => {
     // M27: a press outside the pill closes its open list. Prepared when the pill first shows,
     // watched only while the list is open; if it cannot start, the list works as before.
     outsidePresses: watcher,
-    pillBounds: () => {
-      const win = pill.window();
-      return win !== null && win.isVisible() ? win.getBounds() : null;
-    },
+    pillBounds: () => pill.drawnBounds(),
     // M39d. A finished job's Open: its result in the island, as any result is shown.
     openResult: (text, look) => shell.showResult(text, look),
   });

@@ -134,7 +134,7 @@ async function run(theme) {
     x: Math.round(workArea.x + (workArea.width - 588) / 2),
     y: workArea.y,
     width: 588,
-    height: Math.floor(workArea.height * 0.7),
+    height: 44,
     show: false,
     frame: false,
     transparent: true,
@@ -146,8 +146,9 @@ async function run(theme) {
     webPreferences: { preload: join(buildDir, "preload/preload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
   const reports = [];
-  // M41 F1: the window is fixed and its outline takes the size (src/main/islandPlacement.ts).
-  const WINDOW = { width: 588, height: Math.floor(workArea.height * 0.7) };
+  // M41 F1: the window is always 588 wide and as tall as the size; its outline takes both
+  // (src/main/islandPlacement.ts).
+  const WINDOW = { x: Math.round(workArea.x + (workArea.width - 588) / 2), y: workArea.y, width: 588 };
   let outline = { x: 100, y: 0, width: 388, height: 44 };
   const getOutline = () => ({ x: outline.x, y: workArea.y, width: outline.width, height: outline.height });
   ipcMain.removeHandler("commandbar:size");
@@ -155,6 +156,7 @@ async function run(theme) {
     const width = Math.min(workArea.width, Math.ceil(size.width));
     const height = Math.min(Math.floor(workArea.height * 0.7), Math.ceil(size.height));
     outline = { x: Math.floor((WINDOW.width - width) / 2), y: 0, width, height };
+    win.setBounds({ ...WINDOW, height });
     win.setShape([outline]);
     reports.push({ at: Date.now(), width, height });
   });

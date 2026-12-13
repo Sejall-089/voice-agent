@@ -372,12 +372,14 @@ describe("a long message: whole, or cut BETWEEN words with an ellipsis", () => {
 
 function fakeWindow() {
   const bounds: { x: number; y: number; width: number; height: number }[] = [];
+  const shapes: { x: number; y: number; width: number; height: number }[][] = [];
   const sent: PillView[] = [];
   let visible = false;
   const win: PillBrowserWindow = {
     setContentProtection: () => undefined,
     on: () => undefined,
     setBounds: (rect) => void bounds.push(rect),
+    setShape: (rects) => void shapes.push(rects),
     showInactive: () => void (visible = true),
     hide: () => void (visible = false),
     isVisible: () => visible,
@@ -385,7 +387,7 @@ function fakeWindow() {
     destroy: () => undefined,
     webContents: { send: (_channel, view) => void sent.push(view as PillView) },
   };
-  return { win, bounds, sent };
+  return { win, bounds, shapes, sent };
 }
 
 async function world(options: { pointerOver?: () => boolean | null } = {}) {

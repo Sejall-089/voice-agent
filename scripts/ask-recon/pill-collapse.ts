@@ -111,10 +111,9 @@ void app.whenReady().then(async () => {
     log: (line) => console.log(`[main] ${line}`),
     isBusy: () => false,
     pointerOver: () => {
-      const win = pill.window();
-      if (win === null || !win.isVisible()) return null;
+      const b = pill.drawnBounds();
+      if (b === null) return null;
       const point = screen.getCursorScreenPoint();
-      const b = win.getBounds();
       return point.x >= b.x && point.x < b.x + b.width && point.y >= b.y && point.y < b.y + b.height;
     },
   });
@@ -157,7 +156,7 @@ void app.whenReady().then(async () => {
   };
   const dom = <T>(js: string): Promise<T> => win().webContents.executeJavaScript(js) as Promise<T>;
   const state = async (): Promise<string> => {
-    const b = win().getBounds();
+    const b = pill.drawnBounds() ?? win().getBounds();
     const listOpen = await dom<boolean>("document.querySelector('.list') !== null");
     return (
       `expanded=${String(controller.view().expanded)} drawnList=${String(listOpen)} ` +

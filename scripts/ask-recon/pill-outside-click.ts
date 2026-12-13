@@ -95,10 +95,7 @@ void app.whenReady().then(async () => {
       console.log(`[main] ${line}`);
     },
     outsidePresses: watcher,
-    pillBounds: () => {
-      const win = pill.window();
-      return win !== null && win.isVisible() ? win.getBounds() : null;
-    },
+    pillBounds: () => pill.drawnBounds(),
   });
   const fromPill = (event: Electron.IpcMainEvent): boolean => event.sender === pill.window()?.webContents;
   ipcMain.on("pill:action", (event, id: unknown, action: unknown) => { if (fromPill(event)) controller.onAction(id, action); });

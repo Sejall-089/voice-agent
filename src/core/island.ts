@@ -6,13 +6,17 @@
 // so that a click beside the notch lands on whatever is beneath (M39a: notch-recon HIT found a
 // transparent pixel inside the window takes the click).
 //
-// M41 F1 (Sejal's video, 2026-12-13): THE WINDOW NEVER MOVES; ITS OUTLINE DOES. A centred window
+// M41 F1 (Sejal's video, 2026-12-13): THE WINDOW NEVER MOVES SIDEWAYS; ITS OUTLINE DOES. A centred window
 // whose width changes moves its left edge, and for a frame Windows shows the OLD picture in the NEW
 // place: the notch flashed up to 180 px off centre (scripts/notch-show-recon.cjs: 9 of 12 shows,
 // 5 of 9 grows; M39a's notch-width-recon, 0 of 12, had not seen it). So the window is always as
-// big as the notch can be (islandWindow), and its OUTLINE (BrowserWindow.setShape) is what is drawn
+// WIDE as the notch can be (islandWindow), and its OUTLINE (BrowserWindow.setShape) is what is drawn
 // (islandOutline): Windows neither draws nor takes a click outside it. Measured the same way: 0 of
 // 12 and 0 of 9, and the points beside and below the notch belong to the app beneath, 9 of 9.
+//
+// Its HEIGHT is the drawn one. It was first 70 % of the work area, always, and Windows' opening
+// animation scales the whole window about its middle: the notch came in up to 7 DIP below the top
+// edge and slid up. A change of height moves neither the left edge nor the top.
 //
 // The island is the same window throughout (it also plays every sound and records the
 // microphone, so it is never recreated).
@@ -75,13 +79,10 @@ export const ISLAND_WIDEST = windowSizeFor({
   height: NOTCH_ROW,
 }).width;
 
-// M41 F1. The island's window: as wide and as tall as the notch can ever be, at the top centre. It
-// depends on the display alone, never on what is drawn.
-export function islandWindow(workArea: Rect): Rect {
-  return islandBounds(workArea, {
-    width: ISLAND_WIDEST,
-    height: Math.max(1, Math.floor(workArea.height * ISLAND_MAX_FRACTION)),
-  });
+// M41 F1. The island's window: as wide as the notch can ever be, as tall as what is drawn
+// (`islandSize`), at the top centre. Where its left edge is depends on the display alone.
+export function islandWindow(workArea: Rect, size: Size): Rect {
+  return islandBounds(workArea, { width: ISLAND_WIDEST, height: size.height });
 }
 
 // M41 F1. What of that window is there: the drawn size, centred against the top, relative to the

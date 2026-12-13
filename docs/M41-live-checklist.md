@@ -122,6 +122,12 @@ Restart `npm run dev` first: the fix is in the main process as well as the page.
 - [ ] **7.4** Change the display scale in Windows (for example 150 % to 125 %), press Alt+Space, then
       change it back. **Expect:** the notch is centred and not cut off at either scale.
 - [ ] **7.5** Hold Ctrl+M over Notepad. **Expect:** the dictation notch opens at its own size, centred.
+- [ ] **7.6** With a background job showing as the small dot, rest the pointer on it, then move away.
+      Do it five times. **Expect:** the list opens and closes in the centre, with nothing flashing to a side.
+- [ ] **7.7** With the dot showing, rest the pointer just beside it, then click there. **Expect:** the
+      list does not open, and the app beneath gets the click.
+- [ ] **7.8** Open the list, then click anywhere outside it. **Expect:** the list closes, and the app
+      beneath gets the click.
 
 ## Findings
 
@@ -147,10 +153,15 @@ Restart `npm run dev` first: the fix is in the main process as well as the page.
     one; and a spoken press opens already listening, at its own size. Measured on the finished build:
     24 of 24 presses centred, at the right size, with no old frame, and 24 of 24 grows centred. First
     visible about 125 ms after the press, where it was mostly about 190.
+  - **A fault in that first version, found and fixed the same day:** its window was always 70 % of the
+    screen tall. Windows' opening animation scales the whole window, so for about 0.1 s the notch came
+    in up to 10 px (7 DIP) below the top edge and slid up (the script, once it looked, read up to 15
+    rows). The width is still fixed; the height is the drawn one again. Now 0 px in 24 shows, and still
+    0 of 24 shows and 0 of 24 grows off centre.
   - **Left:** press again within about 0.2 s of it closing and "Listening…" can show for one frame
     before Windows fades it in (2 of 12 in a trial build). Centred and the right size.
-- **F2 (measured 2026-12-13, on her say): the jobs notch jumps the same way. Not fixed.** Its window
-  is centred too, and goes between the full label (308 DIP), the icon and dot (124) and the open list
+- **F2 (measured 2026-12-13, on her say): the jobs notch jumped the same way. FIXED the same day,
+  her re-watch owed (7.6 to 7.8).** Its window was centred too, and went between the full label (308 DIP), the icon and dot (124) and the open list
   (360). `scripts/jobs-notch-show-recon.cjs` runs the app's own `PillWindow` and page: 10 of 42
   changes showed one frame off centre.
   - Opening the list from the dot is the worst: 118 px to the left, 3 of 6. From the full label: 26, 2
@@ -158,7 +169,9 @@ Restart `npm run dev` first: the fix is in the main process as well as the page.
   - Coming back after being hidden: 92 to the left, still showing the old dot, 2 of 6; after the open
     list, 20 to the right, 1 of 6.
   - Full label to dot: 7, 1 of 6. Dot to full label: 0 of 6.
-  - **F1's fix holds here** (`--fixed`: one 360 by 440 window, its outline set with `setShape`): 0 of
-    42, and the points beside the dot belong to the app beneath. `main.ts` reads this window's
-    `getBounds()` in two places, for hovering and for a press outside the list; both would have to
-    use the outline instead.
+  - **The fix is F1's:** the window is always 360 wide and its outline follows (`setShape`). Hovering
+    and a press outside the list are judged by the outline (`PillWindow.drawnBounds`), not the window.
+    Measured with the app's own code: 0 of 42 off centre, and the points beside the dot belong to the
+    app beneath.
+  - **Left:** when the list closes to the dot, the label can show for one frame cut square at the
+    dot's width. It is centred.

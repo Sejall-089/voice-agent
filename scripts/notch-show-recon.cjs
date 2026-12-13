@@ -124,7 +124,7 @@ app.whenReady().then(async () => {
   const mid = px(strip.width) / 2;
   const off = (a, b) => (a < 0 ? "none" : String(Math.round(((a + b) / 2 - mid) / scaleFactor)).padStart(4));
 
-  let bad = 0; let badGrow = 0; let total = 0;
+  let bad = 0; let badGrow = 0; let total = 0; let gap = 0;
   for (const [name, previous] of Object.entries(PREVIOUS)) {
     for (let round = 1; round <= ROUNDS; round++) {
       place(); win.showInactive(); send("commandbar:show"); send("commandbar:opened"); await sleep(250);
@@ -163,6 +163,7 @@ app.whenReady().then(async () => {
         }
       }
       let worst = 0;
+      gap = Math.max(gap, ...frames.map((f) => f[7]));
       for (const [t, bl, br, tl, tr, ll, lr] of frames) {
         console.log(`   ${String(t).padStart(5)}ms  notch ${bl < 0 ? "none" : `${Math.round((br - bl) / scaleFactor)} wide`} off ${off(bl, br)}   teal off ${off(tl, tr)}   words off ${off(ll, lr)}`);
         if (bl >= 0) worst = Math.max(worst, Math.abs((bl + br) / 2 - mid) / scaleFactor);
@@ -188,7 +189,7 @@ app.whenReady().then(async () => {
       send("voice:cancel"); send("voice:state", "idle"); send("commandbar:reset"); win.hide(); await sleep(300);
     }
   }
-  console.log(`\n${bad} of ${total} shows put the notch off centre; ${badGrow} of ${total} grows did`);
+  console.log(`\n${bad} of ${total} shows put the notch off centre; ${badGrow} of ${total} grows did; top gap while opening up to ${gap} px`);
   ps.stdin.write("QUIT\n"); await sleep(200); ps.kill();
   rmSync(dir, { recursive: true, force: true });
   app.exit(0);

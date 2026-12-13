@@ -4,7 +4,6 @@
 //
 //   npm run build            (or electron-vite build --outDir <dir>)
 //   npx electron scripts/jobs-notch-show-recon.cjs [--build=out] [--rounds=6] [--hidden=3000] [--png=<dir>]
-//                                             [--fixed]
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
@@ -16,8 +15,9 @@
 // For each change it reports every frame whose notch is off centre, and every frame whose width is
 // neither the old shape's nor the new one's (a picture clipped by a window of the wrong size).
 //
-// --fixed tries M41 F1's fix on it: one 360 by 440 window that never moves, with each size the app
-// asks for set as its outline (setShape). Then it also asks Windows which window is beside the dot.
+// "top gap": rows of the backdrop between the top edge and the notch while Windows fades it in (its
+// opening animation scales the window, so a tall window starts lower). Last, it asks Windows which
+// window is on and beside the dot.
 //
 // IT PRESSES NOTHING, CLICKS NOTHING AND TAKES NO FOCUS. Expect a grey strip and a small notch at
 // the top of the primary display for about a minute and a half. Keep the pointer away from it.
@@ -33,7 +33,6 @@ const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name
 const buildDir = resolve(arg("build", "out"));
 const ROUNDS = Number(arg("rounds", "6"));
 const HIDDEN_MS = Number(arg("hidden", "3000"));
-const FIXED = process.argv.includes("--fixed");
 const pngDir = arg("png", "") ? resolve(arg("png", "")) : "";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -81,12 +80,6 @@ app.whenReady().then(async () => {
       const win = new BrowserWindow({ ...options, ...JOBS_NOTCH_START, webPreferences: { preload: join(buildDir, "preload/pill.js"), contextIsolation: true, nodeIntegration: false } });
       win.setContentProtection = () => undefined;
       made = win;
-      if (FIXED) {
-        const { workArea: area } = screen.getPrimaryDisplay();
-        const window = { x: Math.round(area.x + (area.width - 360) / 2), y: area.y, width: 360, height: 440 };
-        const move = win.setBounds.bind(win);
-        win.setBounds = (b) => { move(window); win.setShape([{ x: b.x - window.x, y: 0, width: b.width, height: b.height }]); };
-      }
       return win;
     },
     load: (win) => win.loadFile(join(buildDir, "renderer/pill.html")).then(() => setTimeout(loaded, 300)),
@@ -120,7 +113,7 @@ app.whenReady().then(async () => {
 
   let total = 0; let offTotal = 0;
   for (const [name, from, to, viaHidden] of CHANGES) {
-    let off = 0; let clipped = 0; let furthest = 0; let first = [];
+    let off = 0; let clipped = 0; let furthest = 0; let gap = 0; let old = 0; let first = [];
     for (let round = 1; round <= ROUNDS; round++) {
       show(from); await sleep(700);
       if (viaHidden) { show(HIDDEN); await sleep(HIDDEN_MS); }
@@ -130,16 +123,19 @@ app.whenReady().then(async () => {
       await going; await sleep(60);
       show(to);
       await done;
-      const frames = lines.filter((l) => l.startsWith("F ")).map((l) => l.split(" ").slice(1).map(Number)).filter(([, bl]) => bl >= 0)
+      const every = lines.filter((l) => l.startsWith("F ")).map((l) => l.split(" ").slice(1).map(Number));
+      gap = Math.max(gap, ...every.map((f) => f[7]));
+      const frames = every.filter(([, bl]) => bl >= 0)
         .map(([t, bl, br]) => ({ t, width: Math.round((br - bl + 1) / scaleFactor), off: Math.round(((bl + br) / 2 - mid) / scaleFactor) }));
       const bad = frames.filter((f) => Math.abs(f.off) > 4);
       const odd = frames.filter((f) => Math.abs(f.off) <= 4 && ![BODY.get(from), BODY.get(to)].some((w) => Math.abs(f.width - w) <= 32));
       if (frames.length === 0) console.log(`   NOTE: no notch seen in "${name}" round ${round}; the run must be repeated`);
       if (bad.length) { off++; furthest = Math.max(furthest, ...bad.map((f) => Math.abs(f.off))); if (first.length < 3) first.push(`round ${round}: ${bad.map((f) => `${f.t}ms ${f.width} wide ${f.off > 0 ? "+" : ""}${f.off}`).join(", ")}`); }
       if (odd.length) clipped++;
+      if (viaHidden && BODY.get(from) !== BODY.get(to) && frames.some((f) => Math.abs(f.width - BODY.get(from)) <= 32)) old++;
     }
     total += ROUNDS; offTotal += off;
-    console.log(`${name}: off centre in ${off} of ${ROUNDS}${off ? `, furthest ${furthest}` : ""}; wrong width but centred in ${clipped}`);
+    console.log(`${name}: off centre in ${off} of ${ROUNDS}${off ? `, furthest ${furthest}` : ""}; wrong width but centred in ${clipped}; top gap up to ${gap} px${viaHidden && BODY.get(from) !== BODY.get(to) ? `; old picture first in ${old}` : ""}`);
     for (const line of first) console.log(`   ${line}`);
   }
   console.log(`\n${offTotal} of ${total} changes put the jobs notch off centre`);

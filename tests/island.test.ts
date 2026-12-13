@@ -77,17 +77,19 @@ describe("islandBounds — top centre of the work area, against its top edge", (
 });
 
 // M41 F1. The window is fixed by the display; the outline is what is drawn inside it.
-describe("islandWindow and islandOutline — a window that never moves, and the part of it that is there", () => {
-  it("is the widest notch and its shoulders (588) by 70 % of the work area, at the top centre", () => {
-    expect(islandWindow(HERS)).toEqual({ x: 346, y: 0, width: 588, height: 470 });
+describe("islandWindow and islandOutline — a window that never moves sideways, and the part of it that is there", () => {
+  it("is always the widest notch and its shoulders (588) at the top centre, and only as tall as what is drawn", () => {
+    // Not taller: Windows' opening animation scales the window, so a tall one came in below the top.
+    expect(islandWindow(HERS, { width: 208, height: 44 })).toEqual({ x: 346, y: 0, width: 588, height: 44 });
+    expect(islandWindow(HERS, { width: 566, height: 236 })).toEqual({ x: 346, y: 0, width: 588, height: 236 });
   });
 
   it("stays on a small display, whole", () => {
-    expect(islandWindow({ x: 100, y: 50, width: 500, height: 300 })).toEqual({ x: 100, y: 50, width: 500, height: 210 });
+    expect(islandWindow({ x: 100, y: 50, width: 500, height: 300 }, { width: 588, height: 210 })).toEqual({ x: 100, y: 50, width: 500, height: 210 });
   });
 
   it("the outline is centred against the top, at the drawn size", () => {
-    expect(islandOutline(islandWindow(HERS), { width: 208, height: 44 })).toEqual({ x: 190, y: 0, width: 208, height: 44 });
+    expect(islandOutline({ width: 588, height: 44 }, { width: 208, height: 44 })).toEqual({ x: 190, y: 0, width: 208, height: 44 });
   });
 
   it("an odd width is rounded OUTWARD, so neither shoulder is shaved", () => {

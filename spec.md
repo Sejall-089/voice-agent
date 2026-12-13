@@ -10247,8 +10247,10 @@ Post-v0:
         - **Live:** `docs/M41-live-checklist.md` §§2 and 3.
       - **F1, the notch flashed off centre on a press (her video, 2026-12-13), fixed the same day;
         her re-watch is owed** (`docs/M41-live-checklist.md` §7):
-        - **This reverses M39b's "the window follows the shape".** The window is now fixed (588 DIP
-          by 70 % of the work area) and its OUTLINE follows (`setShape`). Windows neither draws nor
+        - **This reverses M39b's "the window follows the shape".** The window is now always 588 DIP
+          wide, as tall as what is drawn, and its OUTLINE follows (`setShape`). (It was first 70 % of
+          the work area tall; Windows' opening animation scales the window, so the notch came in up to
+          7 DIP below the top edge. Found and fixed the same day.) Windows neither draws nor
           takes a click outside the outline, so a click beside the notch still reaches the app beneath.
         - **Cause:** a centred window whose width changes also moves, and for a frame Windows shows
           the old picture in the new place. Off centre in 9 of 12 shows and 5 of 9 grows, up to
@@ -10265,8 +10267,11 @@ Post-v0:
           `IslandPlacement`): 24 of 24 shows and 24 of 24 grows centred, no old frame, no wide notch.
         - **Tests:** 21 more than before, and the placement cases rewritten for the new rule. Eight
           rules broken on purpose, all caught. Full suite 5331 passed.
-        - **The jobs notch does the same (F2, measured, not fixed):** 10 of 42 width changes, up to 118
-          px (`scripts/jobs-notch-show-recon.cjs`). The same fix measured 0 of 42.
+        - **The jobs notch did the same (F2), fixed the same way 2026-12-13; her re-watch is owed**
+          (boxes 7.6 to 7.8): 10 of 42 width changes were off centre, up to 118 px; now 0 of 42
+          (`scripts/jobs-notch-show-recon.cjs`). Its window is always 360 wide, and hovering and a
+          press outside the list are judged by what is drawn (`PillWindow.drawnBounds`). Seven rules
+          broken on purpose across both notches, all caught. Full suite 5337 passed.
       - **M41e, your words, built 2026-12-10** (her "Yes, build M41e"; not yet live-run):
         - **Off by default.** The plan says it stays only if her voice test shows it helps, and the
           M41f eval showed a feature can be safe and still not worth its cost. So "Help it hear my

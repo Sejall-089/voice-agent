@@ -606,7 +606,7 @@ export function jobsNotchFitsUnderIsland(): boolean {
   return JOBS_NOTCH_UNDER_ISLAND.width <= island.width && JOBS_NOTCH_UNDER_ISLAND.height <= island.height;
 }
 
-// How big the jobs notch's window is: exactly the shape (M39a change 2). Closed: the compact
+// How big the jobs notch is drawn: exactly the shape (M39a change 2). Closed: the compact
 // notch, wide for the full label or narrow for the dot. Open: the list under it, AS TALL AS ITS
 // CONTENT up to a ceiling — the page measures it and reports the window height it needs
 // (`contentHeight`); before it has, an estimate from the row count stands in.
@@ -623,7 +623,15 @@ export function jobsNotchSize(
   return { width: Math.max(JOBS_LIST_WIDTH, notch.width), height };
 }
 
-// The jobs notch's rectangle: the TOP CENTRE of a display's WORK AREA, against its top edge,
+// M41 F2. The jobs notch's window: as wide as it can ever be (the open list), as tall as what is
+// drawn, so its left edge never moves. What is drawn and takes clicks is an outline inside it, as
+// the island's is (core/island.ts, M41 F1). Centred windows that changed width showed the old
+// picture up to 118 DIP off centre for a frame, 10 of 42 changes (scripts/jobs-notch-show-recon.cjs).
+export function jobsNotchWindow(workArea: Rect, size: Size): Rect {
+  return jobsNotchBounds(workArea, { width: Math.max(JOBS_LIST_WIDTH, JOBS_NOTCH_START.width), height: size.height });
+}
+
+// A rectangle at the jobs notch's place: the TOP CENTRE of a display's WORK AREA, against its top edge,
 // exactly where the island goes (core/island.ts islandBounds, the same centring) so the island
 // covers it.
 //

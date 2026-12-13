@@ -4,8 +4,9 @@
 //
 // "INIT x y w h" (physical pixels) once, then "GO <ms> <png prefix or ->": captures the strip as
 // fast as it can for that long, then prints one line per CHANGED frame:
-//   F <ms> <black left> <black right> <teal left> <teal right> <light left> <light right>
-// (-1 where there is none), and "DONE <frames>".
+//   F <ms> <black left> <black right> <teal left> <teal right> <light left> <light right> <gap>
+// (-1 where there is none), and "DONE <frames>". <gap>: how many rows of the grey behind it show
+// between the top edge and the notch, just left of the middle; -1 when no notch is there.
 const CAPTURER = String.raw`
 Add-Type -ReferencedAssemblies System.Drawing @"
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
@@ -40,7 +41,9 @@ public class Cap {
         if (teal > 0) { if (tl < 0) tl = x; tr = x; }
         if (light > 0) { if (ll < 0) ll = x; lr = x; }
       }
-      string line = bl + " " + br + " " + tl + " " + tr + " " + ll + " " + lr;
+      int gap = 0; while (gap < H - 4) { int o = (gap + 2) * d.Stride + (W / 2 - 60) * 4; if (Math.Abs(p[o + 2] - 128) > 4) break; gap++; }
+      if (gap >= H - 4) gap = -1;
+      string line = bl + " " + br + " " + tl + " " + tr + " " + ll + " " + lr + " " + gap;
       if (line != last) { Console.WriteLine("F " + times[i] + " " + line); last = line;
         if (png != "-") frames[i].Save(png + "-" + times[i].ToString("0000") + ".png", ImageFormat.Png); }
     }
