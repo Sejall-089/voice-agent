@@ -4,6 +4,7 @@
 //
 //   npm run build            (or electron-vite build --outDir <dir>)
 //   npx electron scripts/notch-show-recon.cjs [--build=out] [--rounds=4] [--png=<dir>]
+//                                        [--mode=follows|fixed|fixed-width] [--hidden=700]
 //
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
@@ -17,6 +18,14 @@
 // own windows. For each captured frame it finds the notch's black and the teal of the microphone
 // and the bars, and reports how far the middle of each is from the middle of the screen.
 //
+// --mode, how main answers the page's size report:
+//   follows      as the app does (M39b): the window takes the size, centred, so its left edge moves;
+//   fixed        one window, as wide and tall as the notch can be, never resized or moved; only its
+//                SHAPE follows (BrowserWindow.setShape: Windows neither draws nor hit-tests outside it);
+//   fixed-width  the width fixed and shaped, the height still following.
+// Every mode also asks Windows which window is at four points while "Listening" is up
+// (WindowFromPoint, no click): on the notch, just beside it, far beside it, and below it.
+//
 // IT PRESSES NOTHING, CLICKS NOTHING AND TAKES NO FOCUS. Expect a grey strip and the notch at the
 // top of the primary display for under a minute.
 const { app, BrowserWindow, ipcMain, screen } = require("electron");
@@ -29,6 +38,8 @@ const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name
 const buildDir = resolve(arg("build", "out"));
 const ROUNDS = Number(arg("rounds", "4"));
 const pngDir = arg("png", "") ? resolve(arg("png", "")) : "";
+const MODE = arg("mode", "follows");
+const WIDEST = 560 + 2 * 14; // core/notch/shape.ts: the widest ceiling and two shoulders
 const HIDDEN_MS = Number(arg("hidden", "700"));
 const CAPTURE_MS = 1100;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +56,10 @@ Add-Type -ReferencedAssemblies System.Drawing @"
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
 public class Cap {
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int X; public int Y; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+  public static string Hit(int x, int y) { P p; p.X = x; p.Y = y; return "HIT " + GetAncestor(WindowFromPoint(p), 2).ToInt64(); }
   static int X, Y, W, H;
   public static void Init(int x, int y, int w, int h) { SetProcessDPIAware(); X = x; Y = y; W = w; H = h; }
   public static void Go(int ms, string png) {
@@ -82,6 +97,7 @@ public class Cap {
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $p = $line.Split(" ")
   if ($p[0] -eq "INIT") { [Cap]::Init([int]$p[1], [int]$p[2], [int]$p[3], [int]$p[4]); Write-Output "READY" }
+  elseif ($p[0] -eq "HIT") { Write-Output ([Cap]::Hit([int]$p[1], [int]$p[2])) }
   elseif ($p[0] -eq "GO") { [Cap]::Go([int]$p[1], $line.Substring($p[0].Length + $p[1].Length + 2)) }
   elseif ($p[0] -eq "QUIT") { break }
 }
@@ -110,7 +126,14 @@ app.whenReady().then(async () => {
   let size = { width: 388, height: 44 };
   let zero = Date.now();
   const log = [];
-  const place = () => win.setBounds({ x: Math.round(workArea.x + (workArea.width - size.width) / 2), y: workArea.y, width: size.width, height: size.height });
+  const tallest = Math.floor(workArea.height * 0.7);
+  const place = () => {
+    if (MODE === "follows") return follow();
+    const height = MODE === "fixed" ? tallest : size.height;
+    win.setBounds({ x: Math.round(workArea.x + (workArea.width - WIDEST) / 2), y: workArea.y, width: WIDEST, height });
+    win.setShape([{ x: Math.round((WIDEST - size.width) / 2), y: 0, width: size.width, height: size.height }]);
+  };
+  const follow = () => win.setBounds({ x: Math.round(workArea.x + (workArea.width - size.width) / 2), y: workArea.y, width: size.width, height: size.height });
   ipcMain.handle("commandbar:size", (_e, s) => {
     size = { width: Math.ceil(s.width), height: Math.ceil(s.height) };
     log.push(`${Date.now() - zero}ms window ${size.width}${win.isVisible() ? "" : " WHILE HIDDEN"}`);
@@ -144,7 +167,7 @@ app.whenReady().then(async () => {
   const mid = px(strip.width) / 2;
   const off = (a, b) => (a < 0 ? "none" : String(Math.round(((a + b) / 2 - mid) / scaleFactor)).padStart(4));
 
-  let bad = 0; let total = 0;
+  let bad = 0; let badGrow = 0; let total = 0;
   for (const [name, previous] of Object.entries(PREVIOUS)) {
     for (let round = 1; round <= ROUNDS; round++) {
       place(); win.showInactive(); send("commandbar:show"); await sleep(250);
@@ -166,17 +189,44 @@ app.whenReady().then(async () => {
       await done;
       console.log(`\n== after ${name}, round ${round}: after the hide: ${hidden}; then ${log.join("; ")}`);
       const frames = lines.filter((l) => l.startsWith("F ")).map((l) => l.split(" ").slice(1).map(Number));
+      if (round === 1) {
+        const at = { "on the notch": [0, 20], "just beside it": [size.width / 2 + 6, 20], "far beside it": [WIDEST / 2 - 10, 20], "just below it": [0, 50] };
+        const ours = win.getNativeWindowHandle().readBigInt64LE(0).toString();
+        for (const [what, [dx, dy]] of Object.entries(at)) {
+          const answered = until("HIT");
+          ps.stdin.write(`HIT ${px(workArea.x + workArea.width / 2 + dx)} ${px(workArea.y + dy)}\n`);
+          await answered;
+          const got = lines.filter((l) => l.startsWith("HIT")).at(-1).slice(4);
+          console.log(`   click ${what}: ${got === ours ? "THE NOTCH" : "what is beneath"}`);
+        }
+      }
       let worst = 0;
       for (const [t, bl, br, tl, tr, ll, lr] of frames) {
         console.log(`   ${String(t).padStart(5)}ms  notch ${bl < 0 ? "none" : `${Math.round((br - bl) / scaleFactor)} wide`} off ${off(bl, br)}   teal off ${off(tl, tr)}   words off ${off(ll, lr)}`);
         if (bl >= 0) worst = Math.max(worst, Math.abs((bl + br) / 2 - mid) / scaleFactor);
       }
+      // Then it GROWS: a wide, three-line answer straight after listening.
+      lines.length = 0; log.length = 0;
+      const growing = until("GOING"); const grown = until("DONE");
+      ps.stdin.write(`GO 900 ${pngDir ? join(pngDir, `grow-${name.replace(/\W+/g, "-")}-${round}`) : "-"}\n`);
+      await growing; await sleep(40); zero = Date.now() - 40;
+      send("voice:cancel"); send("voice:state", "idle"); PREVIOUS["a wide answer"](send);
+      await grown;
+      let worstGrow = 0; const widths = [];
+      for (const l of lines.filter((x) => x.startsWith("F "))) {
+        const [, bl, br] = l.split(" ").slice(1).map(Number);
+        if (bl < 0) { widths.push("none"); continue; }
+        widths.push(Math.round((br - bl) / scaleFactor));
+        worstGrow = Math.max(worstGrow, Math.abs((bl + br) / 2 - mid) / scaleFactor);
+      }
+      console.log(`   growing to an answer: ${log.join("; ")}; widths ${widths.join(" ")}; furthest from the centre: ${Math.round(worstGrow)}`);
+      if (worstGrow > 6) badGrow++;
       total++; if (worst > 6) bad++;
       console.log(`   furthest the notch was from the centre: ${Math.round(worst)}`);
       send("voice:cancel"); send("voice:state", "idle"); send("commandbar:reset"); win.hide(); await sleep(300);
     }
   }
-  console.log(`\n${bad} of ${total} shows put the notch off centre`);
+  console.log(`\n${bad} of ${total} shows put the notch off centre; ${badGrow} of ${total} grows did`);
   ps.stdin.write("QUIT\n"); await sleep(200); ps.kill();
   rmSync(dir, { recursive: true, force: true });
   app.exit(0);

@@ -124,3 +124,7 @@
     "Listening" 90 px to the right, cut off (10 of 18 shows).
   - `src/renderer/notch/Notch.tsx` and `src/core/island.ts` say a report made while hidden waits for
     the next show. It does not (the bar's window has `backgroundThrottling: false`).
+  - **What would hold, measured the same way (the script's `--mode=fixed`):** one window that never
+    moves or resizes, its outline set with `setShape`. Off centre in 0 of 12 shows (today 9 of 12)
+    and 0 of 9 grows from "Listening" to a wide answer (today 5 of 9, up to 180 px). Windows gave the
+    points just beside, far beside and below the notch to the app beneath, 9 of 9.
