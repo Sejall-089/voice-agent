@@ -150,11 +150,16 @@ OpenAI shut the old model down on 2026-12-11, so writing and pointing failed. Re
 
 ## 9. The offline voice and app names (F3's re-watch)
 
+**2 of 2 ticked by Sejal, 2026-12-14** ("worked fine"). The app's log agrees: five presses heard by whisper opened Notepad
+(13 characters each, the length of "Open Notepad."; "note bag" had been 14), and a press held about 10 s in silence heard nothing and opened
+nothing. One more press, at 13:16 UTC, was heard as 16 characters and answered with what Notepad is. The log keeps no
+words, so it can't say whether that was asked or misheard.
+
 Restart the app first. Settings → Privacy → *How it hears you* → **On this computer**.
 
-- [ ] **9.1** Say "open Notepad" three times, closing it each time. **Expect:** it opens each time; the
+- [x] **9.1** Say "open Notepad" three times, closing it each time. **Expect:** it opens each time; the
       console has `[voice] heard by whisper: …` and no "I can't open note bag". Note any try it gets wrong, and what it said.
-- [ ] **9.2** Press Alt+Space, say nothing for a few seconds, press Enter. **Expect:** no app opens. Change the setting back after.
+- [x] **9.2** Press Alt+Space, say nothing for a few seconds, press Enter. **Expect:** no app opens. Change the setting back after.
 
 ## What the log showed (2026-12-14)
 
@@ -220,7 +225,7 @@ Ticked, with what the run was:
     app beneath.
   - **Left:** when the list closes to the dot, the label can show for one frame cut square at the
     dot's width. It is centred.
-- **F3 (read in the log of box 8.3, 2026-12-14; FIXED the same day, re-watch owed, §9): whisper hears "open Notepad" as "open note
+- **F3 (read in the log of box 8.3, 2026-12-14; FIXED and re-watched the same day, §9): whisper hears "open Notepad" as "open note
   bag".** With voice on this computer it was said three times, heard wrong three times and refused
   each time ("I can't open note bag"); typed, it opened. The refusal was right: nothing wrong ran. It matters only when
   voice is on this computer or Realtime can't be reached. whisper is now
