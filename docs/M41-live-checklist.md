@@ -152,8 +152,8 @@ OpenAI shut the old model down on 2026-12-11, so writing and pointing failed. Re
 
 **2 of 2 ticked by Sejal, 2026-12-14** ("worked fine"). The app's log agrees: five presses heard by whisper opened Notepad
 (13 characters each, the length of "Open Notepad."; "note bag" had been 14), and a press held about 10 s in silence heard nothing and opened
-nothing. One more press, at 13:16 UTC, was heard as 16 characters and answered with what Notepad is. The log keeps no
-words, so it can't say whether that was asked or misheard.
+nothing. One more press, at 13:16 UTC, was heard as 16 characters and answered with what Notepad is: Sejal
+had asked "what is Notepad", so it was heard right too. Six of six.
 
 Restart the app first. Settings → Privacy → *How it hears you* → **On this computer**.
 
