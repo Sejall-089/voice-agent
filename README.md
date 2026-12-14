@@ -1477,8 +1477,8 @@ settings. A line typed into the open island after an answer runs as the next ins
 time and "what's running" questions appear in the thread too. 4579 tests green across 197 files
 run (139 skipped) at its close.
 
-**F7 (speech heard in another language) is built (7 Dec 2026); its re-watch is owed**
-(`docs/F7-live-checklist.md`). A spoken "what is this?" once came back from OpenAI Realtime as
+**F7 (speech heard in another language) is built (7 Dec 2026); half its re-watch is done**
+(`docs/F7-live-checklist.md`), and the app's log shows it catching three real cases on 9 and 10 Dec. A spoken "what is this?" once came back from OpenAI Realtime as
 Japanese, though English is asked for. A recon could not make it happen again (180 short clips,
 all in English), so the fix holds whatever the model does: a line with any non-Latin letter is
 heard again by whisper on this computer, and the bar says so. The console now names which path

@@ -8739,8 +8739,9 @@ Post-v0:
     - **Queued next:** nothing is started after M38 without Sejal's say. Waiting: F7, M34's seven
       findings, M37's findings 1 and 3, and M35's paused release (B8 to B10, H-B7b).
 - [ ] **F7 — speech heard in another language.** Started 2026-12-07 on Sejal's say ("Yes, start
-      F7"; plan approved, "go ahead", including the paid recon). Built; the re-watch is owed
-      (`docs/F7-live-checklist.md`).
+      F7"; plan approved, "go ahead", including the paid recon). Built; 1 of 2 boxes ticked
+      2026-12-14 (`docs/F7-live-checklist.md`), and the app's log shows the guard firing for real
+      three times on the old model (2026-12-09 and 10), none on `gpt-transcribe`.
   - **Seen:** in M38's live pass, a spoken "what is this?" became "これは何ですか?" in the thread
     and was answered in Japanese. The run's log was gone (Clear history), and a Realtime
     transcript that came back fine was never logged, so which path heard it could not be read.
@@ -10197,6 +10198,10 @@ Post-v0:
     - cloud dictation with a cleanup pass, with local whisper as the fallback and "Private mode";
     - the transcriber test on her voice (a second provider only on her say).
     - **Started 2026-12-10; plan approved** (`docs/M41-plan.md`).
+    - **Live pass, 2026-12-14: 24 of 32 boxes ticked** (Sejal; `docs/M41-live-checklist.md`), each checked against the app's
+      log. Streaming, hold-to-talk, plain cloud dictation and the centred notch are confirmed. Open: Send while I speak
+      off (4.4), the dictation cleanup (5.3, 5.4), Private dictation (5.5), two jobs-notch boxes (7.6, 7.8) and your
+      words (§6). F3 there: whisper hears "open Notepad" as "open note bag"; not fixed.
       - **Her answers:**
         - "Send while I speak" is on by default;
         - dictation is OpenAI plus a cleanup pass, with "Private dictation" for whisper;
@@ -10239,7 +10244,7 @@ Post-v0:
           0.75 s for a short command (`docs/M41-plan.md`).
         - Her voice set (`scripts/voice-set-record.cjs`, kept in the git-ignored `voice-set/`) is
           owed, and so is its scoring run on her say.
-      - **M41c, send while I speak, built 2026-12-10** (her "Yes, build M41c"; not yet live-run):
+      - **M41c, send while I speak, built 2026-12-10** (her "Yes, build M41c"; live 2026-12-14, 4.4 open):
         - **The renderer** downsamples each microphone frame to 16 kHz PCM16 as it arrives
           (`StreamDownsampler`, `wav.ts`) and sends it on `voice:chunk`. The WAV at the stop is
           unchanged, for whisper and the F7 guard.
@@ -10284,7 +10289,7 @@ Post-v0:
             no test;
           - so does the wiring in `main.ts`;
           - the live checklist covers both.
-      - **M41d, hold-to-talk, built 2026-12-12** (her "Yes, build M41d"; not yet live-run). The
+      - **M41d, hold-to-talk, built 2026-12-12** (her "Yes, build M41d"; live 2026-12-14, all ticked). The
         detail is in `docs/M41-plan.md` under "M41d, hold-to-talk (built)":
         - **The rule:** `core/holdToTalk.ts`. All keys still down at 400 ms is a hold; letting go
           means every key up, and runs Enter's path while the voice still records.
@@ -10302,7 +10307,7 @@ Post-v0:
           fail, now removed.
         - **Live:** `docs/M41-live-checklist.md` §§2 and 3.
       - **F1, the notch flashed off centre on a press (her video, 2026-12-13), fixed the same day;
-        her re-watch is owed** (`docs/M41-live-checklist.md` §7):
+        re-watched by Sejal 2026-12-14** (`docs/M41-live-checklist.md` 7.1 to 7.5):
         - **This reverses M39b's "the window follows the shape".** The window is now always 588 DIP
           wide, as tall as what is drawn, and its OUTLINE follows (`setShape`). (It was first 70 % of
           the work area tall; Windows' opening animation scales the window, so the notch came in up to
@@ -10323,8 +10328,8 @@ Post-v0:
           `IslandPlacement`): 24 of 24 shows and 24 of 24 grows centred, no old frame, no wide notch.
         - **Tests:** 21 more than before, and the placement cases rewritten for the new rule. Eight
           rules broken on purpose, all caught. Full suite 5331 passed.
-        - **The jobs notch did the same (F2), fixed the same way 2026-12-13; her re-watch is owed**
-          (boxes 7.6 to 7.8): 10 of 42 width changes were off centre, up to 118 px; now 0 of 42
+        - **The jobs notch did the same (F2), fixed the same way 2026-12-13; 7.7 ticked
+          2026-12-14, 7.6 and 7.8 open**: 10 of 42 width changes were off centre, up to 118 px; now 0 of 42
           (`scripts/jobs-notch-show-recon.cjs`). Its window is always 360 wide, and hovering and a
           press outside the list are judged by what is drawn (`PillWindow.drawnBounds`). Seven rules
           broken on purpose across both notches, all caught. Full suite 5337 passed.
@@ -10360,7 +10365,7 @@ Post-v0:
             looked up an empty name, which never fetches; it was redone with a real name and
             caught, and the test now also waits for a late fetch.
       - **M41f, cloud dictation with a checked cleanup, built 2026-12-10** (her "Yes, build M41f";
-        not yet live-run, not yet evaluated against the real model):
+        live 2026-12-14 with the cleanup off, 5.3 to 5.5 open, not yet evaluated against the real model):
         - **Its own press.** A second `RealtimeSlot` in main, opened by `DictationSession` as the
           recording starts (after the administrator refusal, so a refused dictation never
           connects) and closed at its single idle point, on every ending. Escape clears what

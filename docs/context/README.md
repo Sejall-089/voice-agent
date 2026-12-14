@@ -23,7 +23,7 @@ doing tasks by voice (`docs/capabilities-roadmap.md`, top half). The v2 order:
 - M51 Mac.
 
 M40 is started, plan approved 2026-12-10 (`docs/M40-plan.md`): `gpt-transcribe` chosen, M40c
-built, the app-path eval 12 of 12. Her live pass is owed (`docs/M40-live-checklist.md`). M41 (hear faster) is started, plan approved 2026-12-10 (`docs/M41-plan.md`); M41c (send while I speak), M41d (hold-to-talk), M41e (your words, off by default) and M41f (cloud dictation) are built, not yet live-run (`docs/M41-live-checklist.md`). The chat model is `gpt-6.1-terra`
+built, the app-path eval 12 of 12. Her live pass is owed (`docs/M40-live-checklist.md`). M41 (hear faster) is started, plan approved 2026-12-10 (`docs/M41-plan.md`); M41c (send while I speak), M41d (hold-to-talk), M41e (your words, off by default) and M41f (cloud dictation) are built; live pass 2026-12-14, 24 of 32 ticked (`docs/M41-live-checklist.md`). The chat model is `gpt-6.1-terra`
 since 2026-12-14, through OpenAI's Responses API (spec.md §3f): its paid evals are 83 of 85 and her live look is 3 of 3. M35, the
 public beta release, is paused after B7b (`docs/M35-release-checklist.md`), and its owed items are
 folded into M42. M36, screen talk (screenshots sent with an
@@ -33,8 +33,8 @@ all 11 live checks ticked (see M37 below). Pointing at the taskbar closed 2026-1
 all 14 live checks ticked and named gaps (`docs/taskbar-live-checklist.md`; spec.md §9). M38
 (the top-centre island, the history thread, Clear history) closed 2026-12-07 with 32 of 35 live
 checks ticked and named gaps (`docs/M38-live-checklist.md`; spec.md §9; see M38 below). That ends
-Phase 1. F7 (speech heard in another language) is built and its re-watch is owed
-(`docs/F7-live-checklist.md`, 0 of 2 ticked; spec.md §9 F7). Queued, nothing started without a
+Phase 1. F7 (speech heard in another language) is built
+(`docs/F7-live-checklist.md`, 1 of 2 ticked; spec.md §9 F7). Queued, nothing started without a
 person's say: moving the Realtime transcription off `gpt-4o-mini-transcribe` before its
 2027-02-26 shutdown, M34's seven open findings. M37's finding 3 (the caption
 shows the sentence as written) is built and its re-watch is owed (`docs/caption-live-checklist.md`,
