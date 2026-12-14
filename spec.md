@@ -10638,6 +10638,18 @@ Post-v0:
         the whole suite and a build were running beside it. The next run, alone, passed to the end; the script
         now says when it ends early.
       - **Still owed:** the first real release, then `beta.2` over it from GitHub itself.
+    - **M42g, started (2026-12-15, light process), not finished.**
+      - **Done:** `README.md` is now for people who only use the app; what it held moved to
+        `docs/DEVELOPER.md`. `docs/SIGNING.md` is the signing policy. Commits use GitHub's private address.
+        The recorded Claude window (`tests/fixtures/uia/claude-woke.json`) held real chat titles: 51 rows
+        now have neutral ones of the same length, and nothing else in it changed. Two names came out of
+        the M35 checklist. **The old versions are still in the public git history.**
+      - **Found:** SECURITY.md points at "Report a vulnerability", which is off on the repository.
+        SignPath wants a program that sends data the user didn't ask for to show its privacy policy during
+        installation, with a way to turn it off there: the crash reports need that before applying.
+      - **Left:** SECURITY.md and PRIVACY.md read against the build, CONTRIBUTING's release steps, the demo
+        script, M35's C1 to C7 (C4's up to 20 paid calls were approved by Sejal on 2026-12-15), and
+        `docs/M42-live-checklist.md`.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

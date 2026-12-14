@@ -82,7 +82,8 @@ order to do them in; it does not replace those rules.
    - `spec.md` §9: the milestone's entry (tick it only if the user says it is closed; name the
      gaps it is ticked with), test count, a "proven vs. live-only" account, the mutation
      table, open limits. `spec.md` §2 if scope moved. Any section whose decision changed.
-   - `README.md`: status, test count, `.env` keys, setup, the checklist link.
+   - `docs/DEVELOPER.md`: status, test count, `.env` keys, setup, the checklist link. `README.md` is for
+     people who only use the app: change it when what they can do, pay or must know changes.
    - `ARCHITECTURE.md` if a component, flow or invariant changed.
    - `.env.example` if a variable was added — any value that can start with `#` shown quoted.
 

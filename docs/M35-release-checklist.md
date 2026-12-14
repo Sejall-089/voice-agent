@@ -532,7 +532,7 @@ confused you.
 
 **Pre-B1-commit personal-data grep (2026-11-19, requested by Sejal).** A case-insensitive grep
 over the whole working folder (not `node_modules`, not `.git`) for: password, "secret key",
-Resume, Interview, Vikram, Rajput, `linear.app/sejal`, `throwaway_repo`, `Sejall-089`,
+Resume, Interview, two other people's names, `linear.app/sejal`, `throwaway_repo`, `Sejall-089`,
 `C:\Users\sejal`, Sejal's email, `xoxb-`, `sk-`, `ghp_` and `lin_api_`.
 
 - **Tracked files, no personal data left.**
@@ -543,7 +543,7 @@ Resume, Interview, Vikram, Rajput, `linear.app/sejal`, `throwaway_repo`, `Sejall
   - Every token-shaped string is a fake (`sk-test`, `sk-proj-SECRET123`, `xoxb-test-…`,
     `xoxb-1111-2222-abcdef`, `lin_api_THIS_MUST_NEVER_APPEAR`, `lin_api_test`), a regex, or a
     `…` placeholder in docs.
-  - No hit for Vikram, Rajput, `linear.app/sejal`, `throwaway_repo`, `Sejall-089`, the machine
+  - No hit for the two names, `linear.app/sejal`, `throwaway_repo`, `Sejall-089`, the machine
     path or the email.
 - **Git-ignored, never committed** (`git log --all` on these paths is empty):
   - `.env`: live keys and local paths.
