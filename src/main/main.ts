@@ -84,6 +84,7 @@ import { loadConnectorTools, type LoadedConnectors } from "../core/mcp/load.ts";
 import type { ConnectorDef } from "../core/mcp/types.ts";
 import { bearerHttpTransport } from "../core/mcp/transport.ts";
 import { SdkMcpConnection } from "../core/mcp/SdkConnection.ts";
+import { ownKeys } from "../core/credentials.ts";
 import { createLLMClient, modelSettingsFor } from "../core/llm/factory.ts";
 import { describeModelSettings } from "../core/llm/modelSettings.ts";
 import { createUsageLog } from "../core/llm/usage.ts";
@@ -616,9 +617,11 @@ app.whenReady().then(() => {
   // M37b. Whether OpenAI Realtime can be the voice here (OpenAI and a key). Throws, like the
   // other model settings, on an LLM_REALTIME_MODEL or (M40) LLM_TRANSCRIBE_MODEL it does not know.
   let realtime: RealtimeAvailability;
+  // M42e. Where every OpenAI request gets its key and address.
+  const credentials = ownKeys(config);
   try {
-    llm = createLLMClient(config["LLM_PROVIDER"], usageLog, config);
-    realtime = realtimeAvailability(config);
+    llm = createLLMClient(config["LLM_PROVIDER"], usageLog, config, credentials);
+    realtime = realtimeAvailability(config, credentials);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error(`[main] cannot start: ${reason}`);
@@ -1144,10 +1147,10 @@ app.whenReady().then(() => {
 
   const realtimeSlot = new RealtimeSlot(() => {
     if (!realtime.available || voiceMode(settings) !== "realtime") return null;
-    const { model, transcribeModel, apiKey } = realtime;
+    const { model, transcribeModel } = realtime;
     const vocabulary = vocabularyForPress();
     return new RealtimePress(
-      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel, {}, vocabulary),
+      () => RealtimeSession.start(() => openRealtime(model, credentials.openai()), model, transcribeModel, {}, vocabulary),
       CONNECT_TIMEOUT_MS,
       (code) => console.log(`[realtime] not connected (${code}): this instruction uses whisper and the chat model`),
       // M41c. "Send while I speak", read at every press like the voice setting.
@@ -1218,10 +1221,10 @@ app.whenReady().then(() => {
       console.log("[dictate] the monthly limit is reached: heard on this computer");
       return null;
     }
-    const { model, transcribeModel, apiKey } = realtime;
+    const { model, transcribeModel } = realtime;
     const vocabulary = vocabularyForPress();
     return new RealtimePress(
-      () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel, {}, vocabulary),
+      () => RealtimeSession.start(() => openRealtime(model, credentials.openai()), model, transcribeModel, {}, vocabulary),
       CONNECT_TIMEOUT_MS,
       (code) => console.log(`[realtime] not connected (${code}): this dictation uses whisper`),
       { stream: sendWhileSpeaking(settings) },

@@ -5,6 +5,7 @@ import { buildRegistry, toToolSchemas } from "../../src/core/registry.ts";
 import type { Screenshot } from "../../src/core/screen/screenshot.ts";
 import type { ActionLogEntry, CapturedContext, LLMClient, ToolChoice } from "../../src/core/types.ts";
 import { asTheAppResolves, realModelGate } from "./realModel.ts";
+import { ownKeys } from "../../src/core/credentials.ts";
 import { realtimeAvailability } from "../../src/core/llm/realtime/availability.ts";
 import { RealtimePress } from "../../src/core/llm/realtime/press.ts";
 import { CONNECT_TIMEOUT_MS, RealtimeSession } from "../../src/core/llm/realtime/session.ts";
@@ -196,7 +197,7 @@ class NoChatFallback implements LLMClient {
 function realtimeClient(sink: UsageSink): LLMClient {
   const availability = realtimeAvailability(asTheAppResolves(process.env));
   if (!availability.available) throw new Error(availability.reason);
-  const { model, transcribeModel, apiKey } = availability;
+  const { model, transcribeModel } = availability;
   const rates = RATES[model] ?? RATES["gpt-realtime-2"]!;
   return {
     async chooseTool(...args: Parameters<LLMClient["chooseTool"]>): Promise<ToolChoice> {
@@ -204,7 +205,7 @@ function realtimeClient(sink: UsageSink): LLMClient {
         throw new Error(`the $${CAP_USD} cap is reached ($${stats.spentUsd.toFixed(3)}); no call was made`);
       }
       const press = new RealtimePress(
-        () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
+        () => RealtimeSession.start(() => openRealtime(model, ownKeys(asTheAppResolves(process.env)).openai()), model, transcribeModel),
         CONNECT_TIMEOUT_MS,
       );
       try {

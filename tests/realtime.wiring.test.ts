@@ -99,7 +99,6 @@ describe("whether Realtime can be the voice here", () => {
       available: true,
       model: "gpt-realtime-2.1-mini",
       transcribeModel: "gpt-transcribe",
-      apiKey: "sk-test",
     });
     expect(realtimeAvailability({ LLM_PROVIDER: "openai", OPENAI_API_KEY: "k", LLM_REALTIME_MODEL: "gpt-realtime-2" })).toMatchObject({
       model: "gpt-realtime-2",

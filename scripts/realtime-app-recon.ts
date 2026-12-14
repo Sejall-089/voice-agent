@@ -22,6 +22,7 @@ import "dotenv/config";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildRegistry, toToolSchemas } from "../src/core/registry.ts";
+import { ownKeys } from "../src/core/credentials.ts";
 import { realtimeAvailability } from "../src/core/llm/realtime/availability.ts";
 import { RealtimePress } from "../src/core/llm/realtime/press.ts";
 import { CONNECT_TIMEOUT_MS, RealtimeSession } from "../src/core/llm/realtime/session.ts";
@@ -179,7 +180,7 @@ async function main(): Promise<void> {
   }
   const availability = realtimeAvailability(env);
   if (!availability.available) throw new Error(availability.reason);
-  const { model, transcribeModel, apiKey } = availability;
+  const { model, transcribeModel } = availability;
   console.log(`transcription model (as the app resolves it): ${transcribeModel}`);
   console.log(`model ${model}`);
 
@@ -194,7 +195,7 @@ async function main(): Promise<void> {
       const notices: string[] = [];
       const pressed = performance.now();
       const press = new RealtimePress(
-        () => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel),
+        () => RealtimeSession.start(() => openRealtime(model, ownKeys(env).openai()), model, transcribeModel),
         CONNECT_TIMEOUT_MS,
         (code) => notices.push(`not connected: ${code}`),
       );

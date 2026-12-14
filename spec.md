@@ -10584,6 +10584,24 @@ Post-v0:
       - **Known limits:** it is an estimate for one PC. A request that failed or was cut off before OpenAI
         reported its size isn't in it. It has not been compared with OpenAI's usage page yet: that is a box on
         the live checklist.
+      - **Sejal's look, 2026-12-15: worked right.** The app's log agrees: a limit of $0.01, reached after the
+        next answer, two presses refused, **Change limit**, off, and an instruction answered.
+    - **M42e, what changed (2026-12-15, light process).**
+      - **One source for the OpenAI key and address** (`core/credentials.ts`): `CredentialSource`, and
+        `ownKeys`, the person's own key at OpenAI's address. The chat client asks it at every request and
+        `main.ts` at every Realtime press, so a token that changes (M50) is used at once. Whether Realtime is
+        available is asked of the same source, and its answer no longer carries the key. Anthropic, Slack and
+        the MCP connectors stay as they were (the plan's scope).
+      - **A gap it closed.** OpenAI's library fills in what it isn't given from the environment. With
+        `OPENAI_BASE_URL` set in Windows for another program, chat requests would have gone to that address,
+        with the key, the clipboard and the screenshot, while Realtime went to OpenAI. M35 had closed this for
+        the key alone. The address, organisation, project, admin key and log level (`OPENAI_LOG=debug` prints
+        whole requests) are now all given.
+      - **Tests:** 5574 green across 231 files (143 skipped). The new ones use the real library and the real
+        socket against a server on this PC. 11 rules broken on purpose, all noticed. With a made-up key and a
+        wrong address planted, chat, Realtime and the key check each got OpenAI's own `invalid_api_key`.
+      - **Known limit:** `OPENAI_CUSTOM_HEADERS`, if a PC has it, still adds its headers to chat requests.
+        The library has no switch for it.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

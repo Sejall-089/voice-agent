@@ -1,3 +1,4 @@
+import { OPENAI_BASE_URL } from "./credentials.ts";
 import type { ChannelLookup } from "./types.ts";
 
 // What the settings window's Test buttons say (M35). Classification only, so every branch has a
@@ -23,7 +24,7 @@ export async function checkOpenAiKey(
 ): Promise<OpenAiCheck> {
   let response: Response;
   try {
-    response = await fetchFn("https://api.openai.com/v1/models", {
+    response = await fetchFn(`${OPENAI_BASE_URL}/models`, {
       method: "GET",
       headers: { Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(timeoutMs),

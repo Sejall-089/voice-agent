@@ -25,6 +25,7 @@ import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { judgeCleanup, spokenWords, wordDistance } from "../src/core/dictationCleanup.ts";
+import { ownKeys } from "../src/core/credentials.ts";
 import { realtimeAvailability } from "../src/core/llm/realtime/availability.ts";
 import { choiceFromRealtime, type RealtimeResponse } from "../src/core/llm/realtime/parseResponse.ts";
 import { RealtimePress } from "../src/core/llm/realtime/press.ts";
@@ -134,7 +135,7 @@ if (!realtime.available) {
   console.error(`Realtime is not available with this config: ${realtime.reason}`);
   process.exit(2);
 }
-const { model, transcribeModel, apiKey } = realtime;
+const { model, transcribeModel } = realtime;
 console.log(`model ${model} (cleanup), session hears with ${transcribeModel}; no audio is sent`);
 
 const rows: Row[] = [];
@@ -144,7 +145,7 @@ outer: for (let trial = 1; trial <= TRIALS; trial += 1) {
       console.log(`STOP: the $${CAP_USD} cap is reached (est $${spentUsd.toFixed(4)}).`);
       break outer;
     }
-    const press = new RealtimePress(() => RealtimeSession.start(() => openRealtime(model, apiKey), model, transcribeModel), CONNECT_TIMEOUT_MS);
+    const press = new RealtimePress(() => RealtimeSession.start(() => openRealtime(model, ownKeys(env).openai()), model, transcribeModel), CONNECT_TIMEOUT_MS);
     const log: string[] = [];
     let captured: RealtimeResponse | null = null;
     let replyMs: number | null = null;

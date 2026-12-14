@@ -25,6 +25,7 @@
 import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ownKey } from "../src/core/credentials.ts";
 import { openRealtime } from "../src/main/realtime/RealtimeConnection.ts";
 import { REALTIME_SAMPLE_RATE, transcriptionSettings, type RealtimeEvent, type RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
 import { readRealtimeModel, TRANSCRIBE_MODELS } from "../src/core/llm/modelSettings.ts";
@@ -137,7 +138,7 @@ interface Row {
 async function probe(realtimeModel: string, apiKey: string, model: string, shape: Shape): Promise<Row> {
   let transport: RealtimeTransport;
   try {
-    transport = await openRealtime(realtimeModel, apiKey);
+    transport = await openRealtime(realtimeModel, ownKey(apiKey));
   } catch (error) {
     const code = (error as { code?: unknown }).code;
     return { model, shape, outcome: "failed", failure: `connect ${safe(code) ?? "error"}` };

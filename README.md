@@ -1483,6 +1483,12 @@ app was taken to its limit with a made-up key (`scripts/spend-recon.mjs`): it re
 nothing, and carried on once the limit was turned off. **5565 tests green across 230 files
 (143 skipped).**
 
+**One place for the OpenAI key (M42e, 15 Dec 2026).** The key and OpenAI's address come from one file
+(`src/core/credentials.ts`), asked for at every request. It also closes a gap: OpenAI's library reads
+`OPENAI_BASE_URL` from Windows by itself, so on a PC that had one set for another program, the chat
+requests, with the key, the clipboard and the screenshot, would have gone to that address. Now only this
+app's settings count. **5574 tests green across 231 files (143 skipped).**
+
 **Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
 things: the app used by many people, and doing tasks by voice. In order:
 1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).

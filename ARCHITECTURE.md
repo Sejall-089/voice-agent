@@ -1039,6 +1039,10 @@ itself — and it's the seam where this app plugs into the larger personal-OS en
   one stored value, because saving the key restarts the app. `renderer/settings/pages/Setup.tsx` draws it
   in the Voice Agent window. `main/HotkeyPicker.ts` owns the instruction hotkey: it registers a new choice
   before letting the old one go, so a refusal never leaves the app without one.
+- **The OpenAI key and address have one source (M42e).** `core/credentials.ts` is asked at every chat
+  request and at every Realtime press; nothing keeps a copy. Its address is passed to OpenAI's library
+  on purpose, with no organisation, project or log level left for it to read from the environment. A
+  hosted source (M50) replaces `ownKeys` and nothing else.
 - **Every model call is priced once, and the month is refused at the press (M42d).** The one usage sink
   (`core/llm/usage.ts`) feeds `core/spend.ts`, which keeps this month's total and the optional limit in
   the settings table. `main/overLimit.ts` is the last guard in `instructionHotkey.ts`, shared by the

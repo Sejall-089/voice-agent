@@ -6,6 +6,7 @@ import type {
   ToolChoice,
   ToolSchema,
 } from "../types.ts";
+import { ownKey, type CredentialSource, type OpenAICredentials } from "../credentials.ts";
 import { CHOOSE_SYSTEM, renderRequest } from "./prompt.ts";
 import { openAiUserContent } from "./userContent.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
@@ -103,8 +104,8 @@ export function readReply(
 // `store: false` on every request: this API otherwise keeps each one for at least 30 days, and a
 // request can hold the clipboard, an email and a screenshot.
 export class OpenAILLMClient implements LLMClient {
-  private readonly apiKey: string | undefined;
-  private client: OpenAI | null = null;
+  private readonly credentials: CredentialSource;
+  private client: { sdk: OpenAI; builtWith: OpenAICredentials } | null = null;
 
   // Told what each call used, after its response is read (core/llm/usage.ts). Optional, and
   // absent in every test that does not ask for it.
@@ -115,13 +116,15 @@ export class OpenAILLMClient implements LLMClient {
   private readonly settings: ModelSettings;
 
   constructor(
-    apiKey: string | undefined = process.env["OPENAI_API_KEY"],
+    // M42e. Where the key and address come from (core/credentials.ts). A bare key is a test's or a
+    // script's: that key, at OpenAI's own address.
+    credentials: CredentialSource | string | undefined = process.env["OPENAI_API_KEY"],
     onUsage?: UsageSink,
     settings: ModelSettings = defaultModelSettings("openai"),
   ) {
     // Read (but never log) the key. Missing key is surfaced later as a friendly error
     // inside chooseTool/complete, so the app doesn't crash at startup (spec.md §10).
-    this.apiKey = apiKey;
+    this.credentials = typeof credentials === "object" ? credentials : { openai: () => ownKey(credentials) };
     this.onUsage = onUsage;
     this.settings = settings;
   }
@@ -137,15 +140,30 @@ export class OpenAILLMClient implements LLMClient {
   }
 
   private getClient(): OpenAI {
-    if (!this.apiKey) {
+    const now = this.credentials.openai();
+    if (now.apiKey.length === 0) {
       throw new Error(
         "No OpenAI API key is set — add it in Settings (or OPENAI_API_KEY in .env when running from source).",
       );
     }
-    if (!this.client) {
-      this.client = new OpenAI({ apiKey: this.apiKey });
+    const had = this.client?.builtWith;
+    if (this.client === null || had?.apiKey !== now.apiKey || had.baseURL !== now.baseURL) {
+      this.client = {
+        sdk: new OpenAI({
+          apiKey: now.apiKey,
+          // Everything the library would otherwise read from Windows' environment by itself. Only this
+          // app's settings decide where a request goes and whose account it is on, as for the key (M35).
+          // logLevel: OPENAI_LOG=debug prints whole requests, the clipboard included.
+          baseURL: now.baseURL,
+          organization: null,
+          project: null,
+          adminAPIKey: null,
+          logLevel: "warn",
+        }),
+        builtWith: now,
+      };
     }
-    return this.client;
+    return this.client.sdk;
   }
 
   async chooseTool(

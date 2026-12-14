@@ -1,4 +1,5 @@
 import type { LLMClient } from "../types.ts";
+import { ownKeys, type CredentialSource } from "../credentials.ts";
 import { AnthropicLLMClient } from "./anthropic.ts";
 import { readModelSettings, type ModelSettings } from "./modelSettings.ts";
 import { OpenAILLMClient } from "./openai.ts";
@@ -17,6 +18,8 @@ export function createLLMClient(
   // Told what each call used (core/llm/usage.ts). Absent: nothing is recorded.
   onUsage?: UsageSink,
   env: Readonly<Record<string, string | undefined>> = process.env,
+  // M42e. The OpenAI key and address. Absent: the person's own key, from `env`.
+  credentials: CredentialSource = ownKeys(env),
 ): LLMClient {
   // The key comes from `env` too (M35): in the installed app that is the resolved config
   // (core/config.ts). `?? ""`, NOT the bare value: `undefined` would trigger the clients'
@@ -26,7 +29,7 @@ export function createLLMClient(
     return new AnthropicLLMClient(env["ANTHROPIC_API_KEY"] ?? "", onUsage, readModelSettings("anthropic", env));
   }
   if (provider === "openai") {
-    return new OpenAILLMClient(env["OPENAI_API_KEY"] ?? "", onUsage, readModelSettings("openai", env));
+    return new OpenAILLMClient(credentials, onUsage, readModelSettings("openai", env));
   }
 
   throw new Error(

@@ -49,6 +49,7 @@
 import "dotenv/config";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ownKey } from "../src/core/credentials.ts";
 import { openRealtime } from "../src/main/realtime/RealtimeConnection.ts";
 import { audioEvents, transcriptionSession, transcriptionSettings, type RealtimeEvent, type RealtimeTransport } from "../src/core/llm/realtime/protocol.ts";
 import { readPcm16Wav, wavToRealtimePcm } from "../src/core/llm/realtime/resample.ts";
@@ -225,7 +226,7 @@ interface TrialResult {
 
 async function trial(realtimeModel: string, transcribeModel: string, apiKey: string, condition: Condition, pcm: Int16Array): Promise<TrialResult> {
   const opened = Date.now();
-  const transport: RealtimeTransport = await openRealtime(realtimeModel, apiKey);
+  const transport: RealtimeTransport = await openRealtime(realtimeModel, ownKey(apiKey));
   const events: { at: number; event: RealtimeEvent }[] = [];
   let wake: (() => void) | null = null;
   let closed = false;

@@ -1,4 +1,5 @@
 import WebSocket from "ws";
+import { realtimeUrl, type OpenAICredentials } from "../../core/credentials.ts";
 import { RealtimeError } from "../../core/errors.ts";
 import type { RealtimeEvent, RealtimeTransport } from "../../core/llm/realtime/protocol.ts";
 
@@ -10,14 +11,16 @@ import type { RealtimeEvent, RealtimeTransport } from "../../core/llm/realtime/p
 // log line. A failure becomes a RealtimeError with a code (`http_401`, `ECONNREFUSED`, `timeout`)
 // — never the server's message, which for a wrong key quotes the key (recon, M37a).
 
-const URL_BASE = "wss://api.openai.com/v1/realtime";
-
 const token = (value: unknown): string =>
   typeof value === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(value) ? value : "unreachable";
 
-export function openRealtime(model: string, apiKey: string, timeoutMs = 5_000): Promise<RealtimeTransport> {
+export function openRealtime(
+  model: string,
+  { apiKey, baseURL }: OpenAICredentials,
+  timeoutMs = 5_000,
+): Promise<RealtimeTransport> {
   return new Promise<RealtimeTransport>((resolve, reject) => {
-    const socket = new WebSocket(`${URL_BASE}?model=${encodeURIComponent(model)}`, {
+    const socket = new WebSocket(realtimeUrl(baseURL, model), {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
     let settled = false;
