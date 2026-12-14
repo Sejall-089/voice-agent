@@ -31,3 +31,6 @@ github-recon-out/
 
 # M41b: her voice set from scripts/voice-set-record.cjs. HER VOICE: never committed.
 voice-set/
+
+# A crash dump Git Bash leaves behind.
+*.stackdump
