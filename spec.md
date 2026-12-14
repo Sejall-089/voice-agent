@@ -10631,6 +10631,12 @@ Post-v0:
         GitHub account's two-step sign-in matters (on since 2026-12-15, by Sejal's word). Shutting the PC down
         doesn't install an update. If an antivirus blocks the installer as it starts, the app has already
         closed and must be started by hand. There is no switch to turn updates off.
+      - **The release build was rehearsed on GitHub** (2026-12-15, run 49377695973, four minutes, no tag and
+        nothing published): built, installed and smoke-tested on a clean Windows PC. Its last job, the one that
+        makes the draft, runs only for a tag and so has not run yet.
+      - **Not explained:** one earlier run of `update-recon` ended without a word before its last check, while
+        the whole suite and a build were running beside it. The next run, alone, passed to the end; the script
+        now says when it ends early.
       - **Still owed:** the first real release, then `beta.2` over it from GitHub itself.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.

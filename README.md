@@ -1502,7 +1502,7 @@ A real install was taken from one version to the next on this PC (`scripts/updat
 **5603 tests green across 233 files (143 skipped).**
 
 **To release a version:** change `version` in `package.json`, commit and push, then
-`git tag v<version>` and `git push origin v<version>`. About fifteen minutes later there is a draft under
+`git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
 Releases. Read it, then press **Publish**.
 
 **Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
