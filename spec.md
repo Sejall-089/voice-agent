@@ -687,7 +687,8 @@ about $0.10): 83 of 85.**
   `gpt-5-mini` and the `minimal` effort, which terra refuses (`none` replaces it in the list). The app had offered all
   three, and an unknown value stops it starting, with the Settings window that could fix it never opening.
   One console line names each. Any other unknown value still stops the app.
-- **Checked:** nine of these rules broken on purpose, all caught. **Owed:** a person's look (`docs/M41-live-checklist.md` §8).
+- **Checked:** nine of these rules broken on purpose, all caught. **Live: 3 of 3** (Sejal,
+  2026-12-14, `docs/M41-live-checklist.md` §8): a summary, pointing, and planning with voice on this computer.
 ---
 
 ## 4. The OSShell interface (the portability contract)

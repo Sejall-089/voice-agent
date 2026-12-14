@@ -131,14 +131,16 @@ Restart `npm run dev` first: the fix is in the main process as well as the page.
 
 ## 8. The new model, gpt-6.1-terra (2026-12-14; not part of M41, checked here)
 
+**3 of 3 ticked by Sejal, 2026-12-14** ("all three work").
+
 OpenAI shut the old model down on 2026-12-11, so writing and pointing failed. Restart the app first.
 **The console must say** `[main] models: planning gpt-6.1-terra (reasoning effort: low); tasks gpt-6.1-terra …`.
 
-- [ ] **8.1** Copy a paragraph, press Alt+Space and say "summarize this". **Expect:** a summary of it.
+- [x] **8.1** Copy a paragraph, press Alt+Space and say "summarize this". **Expect:** a summary of it.
       The console has an `[llm] summarize gpt-6.1-terra` line.
-- [ ] **8.2** With a window open, ask "where is the File menu?". **Expect:** the pointer lands on the
+- [x] **8.2** With a window open, ask "where is the File menu?". **Expect:** the pointer lands on the
       right control. The console has an `[llm] point gpt-6.1-terra` line. (7.3 needs this too.)
-- [ ] **8.3** Settings → Privacy → *How it hears you* → **On this computer**, restart, then say "open
+- [x] **8.3** Settings → Privacy → *How it hears you* → **On this computer**, restart, then say "open
       Notepad". **Expect:** Notepad opens, and the console has an `[llm] planning gpt-6.1-terra` line.
       Change it back after.
 
