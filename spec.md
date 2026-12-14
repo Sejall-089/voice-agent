@@ -192,6 +192,15 @@ for the decisions and the build order. In scope, and nothing else:
   results, and an app icon. No window added, and none changes size or behaviour.
 - **Still out** for the beta: code signing, auto-update, a Calendar connect button (Calendar stays
   run-from-source only), Mac/Linux, telemetry, accounts.
+- **Changed by M42 (approved by Sejal 2026-12-14, `docs/M42-plan.md`). Each line holds from the step that
+  builds it; until then the line above stands.**
+  - **Automatic crash reports** (M42b), on by default with a switch: a fixed list of fields (versions, the
+    error's class and code, where in our code, whether the app recovered). Never what was said, answers, the
+    clipboard, the screen, titles, paths, keys or an error's message. A job is never re-run after a crash.
+  - **A quit button and a hotkey choice** in the Voice Agent window (M42c).
+  - **A monthly spending cap**, off by default (M42d).
+  - **Auto-update** from this repository's GitHub Releases (M42f). Signing follows when SignPath accepts.
+  - Still out: accounts, cloud sync, a tray icon, launch at login, any new window.
 
 **Added after v0 (M36) — screen talk, asked for and approved by Sejal 2026-12-04** (M35 paused
 after B7b; see §9's M36). Two earlier decisions are reversed on purpose, and both are named here
@@ -10432,13 +10441,20 @@ Post-v0:
             dictation. Off, the words are typed as Realtime heard them and no cleanup is sent. On,
             the same request and guard as above. Mutations: the switch ignored (2 tests caught it),
             on by default (1).
-  - [ ] **M42 — beta for other people** (takes M35's owed items):
-    - onboarding;
-    - a signed installer and auto-update;
-    - CI;
-    - opt-in crash reports, scrubbed of text;
-    - a spend meter and a monthly cap;
-    - one `CredentialSource` seam for every provider client.
+  - [ ] **M42 — beta for other people** (takes M35's owed items). **Started 2026-12-14; plan approved**
+        (`docs/M42-plan.md`). Each person brings their own OpenAI key. M40's and M41's open boxes wait, on her say.
+    - **Her answers:** unsigned first, then SignPath (free for open source; Microsoft's signing service
+      takes individuals only in the US and Canada); nobody should have to report a crash or turn reporting on, and the
+      app should recover by itself; this repository stays public.
+    - **Build order:**
+      - M42a, Electron 33 (no security fixes since April 2025) to a supported major;
+      - M42b, recovery, and crash reports **on by default** with one plain line and a switch (the roadmap had
+        them opt-in);
+      - M42c, first-run setup, a Quit button, a hotkey choice;
+      - M42d, monthly spend and an optional cap;
+      - M42e, one place for the OpenAI key and address;
+      - M42f, CI, draft releases, auto-update;
+      - M42g, the docs and M35's leftovers.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

@@ -106,6 +106,10 @@ on canvases.
   - paid runs happen only on her say.
 
 ### M42: beta for other people
+
+> **Started 2026-12-14; `docs/M42-plan.md` is the plan.** It differs from this section on two points: crash reports are on
+> by default (Sejal's answer), and signing goes through SignPath, not Azure, after a first unsigned release.
+
 - **Onboarding** replaces "first run opens Settings". It has four steps:
   1. paste the key and check it (`src/core/keyCheck.ts`);
   2. test the microphone;
