@@ -662,7 +662,7 @@ about $0.10): 83 of 85.**
   request for the text, and "file this bug in Linear and tell the social channel" began with
   `summarize`, which stops the chain ("Nothing to summarize"). With Gmail open, 4 of 4 read the
   email first.
-- **Speed:** about 1.7 s a screen-talk planning call and 2.4 s a three-step plan (medians; gpt-5-mini's
+- **Speed:** about 1.7 s a screen-talk planning call and 2.5 s a three-step plan (medians; gpt-5-mini's
   planning median was 4.2 s, M37a). It often spent no reasoning at `low`.
 - **Cost:** about 0.1 cents a call, up to 0.7 for the first (nothing cached). The dry-run estimate said
   $0.48: it assumes 900 output tokens a call, and these used about 30.
