@@ -645,9 +645,29 @@ model. Only a request to it says.)
 
 **The choice: `gpt-6.1-terra` alone** (Sejal, after a comparison with `gpt-6.2-sol`, `gpt-6-luna`, Claude
 Sonnet 5.5 and Haiku 5.5, Gemini 4 Hydrogen and Grok 4.7). A stronger model is added later if it
-is needed. A million tokens cost $1.00 in, $0.05 cached, $5.00 out, against $0.25, $0.025 and $2.00: about
-0.6 cents for a planning-sized call, against 0.2. **Not yet measured on this app's own cases:**
-the evals have not been run on it.
+is needed. A million tokens cost $1.00 in, $0.05 cached, $5.00 out, against $0.25, $0.025 and $2.00.
+
+**Measured on this app's own cases (2026-12-14, her "Yes, run the test"; 85 calls, one trial each,
+about $0.10): 83 of 85.**
+
+| Eval | Right |
+|---|---|
+| Slack formatter (`sendFormatter`) | 14 of 14 |
+| `jobStatus` routing | 23 of 23 |
+| Screen talk: answers, follow-ups, controls (26) and the pointing chooser (13) | 39 of 39 |
+| Plan choice (`M19_PLAN_SET=all`) | 7 of 9 |
+
+- **The two that differed** are both phrases that point at something when no email is open and the clipboard
+  is empty, and neither would file or send anything: "log this as an issue and let #bugs know" was answered with a
+  request for the text, and "file this bug in Linear and tell the social channel" began with
+  `summarize`, which stops the chain ("Nothing to summarize"). With Gmail open, 4 of 4 read the
+  email first.
+- **Speed:** about 1.7 s a screen-talk planning call and 2.4 s a three-step plan (medians; gpt-5-mini's
+  planning median was 4.2 s, M37a). It often spent no reasoning at `low`.
+- **Cost:** about 0.1 cents a call, up to 0.7 for the first (nothing cached). The dry-run estimate said
+  $0.48: it assumes 900 output tokens a call, and these used about 30.
+- **Not measured:** what it writes in a summary, rewrite, email or note, and the other plan sets
+  (long clipboard, `hinted`, `m28`).
 
 - **The Responses API.** Read from OpenAI's own refusal: on `/v1/chat/completions`, "Function tools
   with reasoning_effort are not supported for gpt-6.1-terra". So `OpenAILLMClient` sends both of its calls
@@ -667,8 +687,7 @@ the evals have not been run on it.
   `gpt-5-mini` and the `minimal` effort, which terra refuses (`none` replaces it in the list). The app had offered all
   three, and an unknown value stops it starting, with the Settings window that could fix it never opening.
   One console line names each. Any other unknown value still stops the app.
-- **Checked:** nine of these rules broken on purpose, all caught. **Owed:** the paid evals on terra, and a person's look
-  (`docs/M41-live-checklist.md` §8).
+- **Checked:** nine of these rules broken on purpose, all caught. **Owed:** a person's look (`docs/M41-live-checklist.md` §8).
 ---
 
 ## 4. The OSShell interface (the portability contract)
