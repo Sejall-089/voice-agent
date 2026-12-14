@@ -3,9 +3,11 @@
 **Settings** opens by itself the first time, and afterwards from the gear in the command bar or
 by starting the app again while it is running.
 
-There is no server behind this app. It has no accounts, no telemetry and no analytics, and it
-does not phone home. You bring your own API keys. What leaves your machine goes directly from
-your PC to the services you configured, under your own account with each.
+There is no server behind this app. It has no accounts and no analytics: it doesn't report how
+you use it. You bring your own API keys. What leaves your machine goes directly from your PC to the
+services you configured, under your own account with each. The one thing it sends to its developer
+is a short **crash report** when it breaks, and you can turn that off: see
+[Crash reports](#crash-reports).
 
 ## What stays on your machine
 
@@ -139,6 +141,33 @@ text in a confirm dialog:
 - **Gmail / Notion:** these run inside the separate Chrome the app launched, signed in as you.
 - **Google Calendar** (run-from-source only): event reads, and the creates and moves you approve.
 
+## Crash reports
+
+When the installed app breaks, it recovers by itself and tells its developer what broke, so you
+don't have to. This is **on by default**. To turn it off, go to Settings → *Voice and privacy* →
+**Send crash reports**. Off takes effect at once, and a report still waiting to be sent is deleted.
+
+**Everything a report holds:**
+- the app's, Windows' and Electron's version numbers;
+- what stopped (the notch, the jobs notch, the settings window, a helper process, or the app);
+- the kind of error (such as `TypeError`) and its code (such as `ECONNRESET` or `429`);
+- where in the app's own code it happened: up to five function names and line numbers;
+- whether the app recovered, the time, and a random number that is new for each report.
+
+**What is never in it:** what you said or typed, answers, what you copied, your screen, window titles,
+file names and folders (they can hold your name), your keys, and the error's own message, because
+messages can quote any of these. Nothing in it says who you are or ties two reports to the same PC.
+There are no memory dumps.
+
+**Where it goes:** to [Sentry](https://sentry.io), a company that collects crash reports for
+developers, and is stored in the US. As with any connection, Sentry's servers see your IP address; the
+project is set not to store it.
+
+At most ten are sent a day. With no internet, up to ten wait in `crash-state.json` in the data folder.
+Nothing is sent when the app is run from source. The fields are a fixed list in
+`src/core/crashReport.ts`, and tests plant keys, names, paths and sentences in errors and check that none
+gets out.
+
 ## What the app can do on screen
 
 - **Dictation** types the words you just spoke into the focused window, using keystrokes.
@@ -178,7 +207,7 @@ remove it, use **Delete all my data** in Settings → *Your data*. After a confi
 
 On that start, before anything else opens, it deletes:
 - the memory database: memory, the action log, jobs, your settings and your saved keys;
-- the logs;
+- the logs, and any crash report still waiting to be sent;
 - the agent's Chrome profile, which signs that Chrome out of Gmail and Notion.
 
 Settings then opens as on a first run and says what was deleted. If something couldn't be

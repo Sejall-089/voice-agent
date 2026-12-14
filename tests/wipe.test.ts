@@ -20,6 +20,7 @@ beforeEach(() => {
   for (const name of ["memory.db", "memory.db-wal", "memory.db-shm"]) writeFileSync(join(userData, name), "data");
   mkdirSync(join(userData, "logs"));
   writeFileSync(join(userData, "logs", "voice-agent.log"), "a line");
+  writeFileSync(join(userData, "crash-state.json"), "{}");
   mkdirSync(join(userData, "chrome-profile", "Default"), { recursive: true });
   writeFileSync(join(userData, "chrome-profile", "Default", "Cookies"), "cookies");
   // …and Electron's own housekeeping, which is not the app's to delete.
@@ -63,7 +64,7 @@ describe("with the marker", () => {
     expect(wipePending(userData, fs)).toBe(true);
     const result = runPendingWipe(userData, fs);
     expect(result).toEqual({
-      deleted: ["memory.db", "memory.db-wal", "memory.db-shm", "logs", "chrome-profile"],
+      deleted: ["memory.db", "memory.db-wal", "memory.db-shm", "logs", "crash-state.json", "chrome-profile"],
       failed: [],
       kept: [],
     });
@@ -82,7 +83,7 @@ describe("with the marker", () => {
     rmSync(join(userData, "chrome-profile"), { recursive: true });
     rmSync(join(userData, "memory.db-shm"));
     markWipe(userData, fs);
-    expect(runPendingWipe(userData, fs)).toEqual({ deleted: ["memory.db", "memory.db-wal", "logs"], failed: [], kept: [] });
+    expect(runPendingWipe(userData, fs)).toEqual({ deleted: ["memory.db", "memory.db-wal", "logs", "crash-state.json"], failed: [], kept: [] });
   });
 
   it("Chrome let go late: retried, and deleted on a later try", () => {

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import * as nodeFs from "node:fs";
 import { readFileSync } from "node:fs";
 import { release } from "node:os";
+import { randomUUID } from "node:crypto";
 import {
   app,
   BrowserWindow,
@@ -65,6 +66,13 @@ import { markWipe, runPendingWipe, wipeSentence } from "./data/wipe.ts";
 import { parseSmokeArg } from "./smoke/smokeReport.ts";
 import { VoiceDownloader, readSpeechDefaults } from "./speech/VoiceDownloader.ts";
 import { runSmokeMode } from "./smoke/smokeMode.ts";
+import { AppRecovery } from "./recovery/AppRecovery.ts";
+import { CrashReporter, postCrash } from "./recovery/CrashReporter.ts";
+import { CrashStore } from "./recovery/CrashStore.ts";
+import { PageGuard, PONG, processAlive, type PageGuardHooks } from "./recovery/PageGuard.ts";
+import { RevivingKeyWatch, RevivingPointerWatch } from "./recovery/revive.ts";
+import { describeFailure } from "./runInstruction.ts";
+import type { CrashPart } from "../core/crashReport.ts";
 import { canRelaunch, createSettingsIpc, firstRun } from "./settings/settingsHandlers.ts";
 import { createSettingsChecks } from "./settings/settingsChecks.ts";
 import { ChromeLauncher } from "./chrome/ChromeLauncher.ts";
@@ -202,9 +210,9 @@ let confirmWindowRef: ConfirmWindow<BrowserWindow, BrowserWindow> | null = null;
 let settingsConfirmRef: ConfirmWindow<BrowserWindow, BrowserWindow | undefined> | null = null;
 let historyDeletesRef: HistoryDeletes | null = null;
 // M27. Watches mouse presses while the pill's list is open; a PowerShell host, disposed at quit.
-let pointerWatcher: WindowsPointerWatcher | null = null;
+let pointerWatcher: RevivingPointerWatch | null = null;
 // M41d. The hold-to-talk key watcher: a persistent host like the pointer watcher, released at quit.
-let keyWatcher: WindowsKeyWatcher | null = null;
+let keyWatcher: RevivingKeyWatch | null = null;
 let holdToTalkRef: HoldToTalk | null = null;
 let pillTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -293,9 +301,85 @@ const wipeResult = isPrimaryInstance
 // The file log (src/main/log/fileLog.ts): from here on every console line is also written to
 // <userData>/logs/voice-agent.log, keys masked. Only the primary instance writes it.
 const fileLog = createFileLog({ userData: userDataFolder, fs: nodeFs, warn: console.warn.bind(console) });
+// M42b. RECOVERING BY ITSELF, and crash reports. Everything that decides is in src/main/recovery/ and
+// core/{recovery,crashReport}.ts, and tested there; here is only what it is wired to.
+const crashStore = new CrashStore(userDataFolder, nodeFs);
+const crashReporter = new CrashReporter({
+  store: crashStore,
+  installed: app.isPackaged,
+  environment: () => ({
+    id: randomUUID().replaceAll("-", ""),
+    app: app.getVersion(),
+    electron: process.versions.electron ?? "",
+    windows: release(),
+  }),
+  now: () => new Date(),
+  post: postCrash,
+  log: (line) => console.log(line),
+});
+const appRecovery = new AppRecovery({
+  store: crashStore,
+  now: Date.now,
+  record: (error, recovered) => crashReporter.record({ kind: "app-error", error, recovered }),
+  sendWaiting: () => crashReporter.sendWaiting(),
+  relaunch: () => app.relaunch(),
+  quit: () => app.quit(),
+  exit: (code) => app.exit(code),
+  say: (title, text) => dialog.showErrorBox(title, text),
+  log: (line) => console.error(line),
+});
+// Under the dev server the app can't start itself again, and a developer wants Electron's own box.
+const restartsItself = canRelaunch({ packaged: app.isPackaged, devServerUrl: process.env["ELECTRON_RENDERER_URL"] });
+function onFatal(error: unknown): void {
+  if (restartsItself) appRecovery.fatal(error);
+  else console.error(`[main] error: ${describeFailure(error)}`);
+}
+
+const pageGuards: PageGuard[] = [];
+function guardPage(win: BrowserWindow, part: CrashPart, hooks: Pick<PageGuardHooks, "name" | "onGone" | "onBack" | "onGaveUp">): void {
+  const guard = new PageGuard(win, {
+    ...hooks,
+    report: ({ frozen, reason, recovered }) =>
+      void crashReporter.report({ kind: frozen ? "page-frozen" : "page-gone", part, reason, recovered }),
+    alive: processAlive,
+    release: () => {
+      keyWatcher?.release();
+      pointerWatcher?.release();
+    },
+    log: (line) => console.log(line),
+    now: Date.now,
+  });
+  pageGuards.push(guard);
+  // Windows is signing out or shutting down, and ends the pages first.
+  win.on("session-end", () => stopGuards());
+  win.on("closed", () => pageGuards.splice(pageGuards.indexOf(guard), 1));
+}
+function stopGuards(): void {
+  for (const guard of pageGuards) guard.stop();
+}
+// The notch and the jobs notch can't be done without: when their page won't come back, the app restarts.
+class PageLostError extends Error {}
+
 if (isPrimaryInstance) {
   teeConsole(fileLog);
-  logUnhandledRejections(process, (line) => console.error(line));
+  logUnhandledRejections(
+    process,
+    (line) => console.error(line),
+    (error) => void crashReporter.report({ kind: "unhandled-rejection", error, recovered: true }),
+  );
+  if (restartsItself) process.on("uncaughtException", onFatal);
+  app.on("before-quit", () => {
+    appRecovery.noteQuitting();
+    stopGuards();
+  });
+  ipcMain.on(PONG, (event, number: unknown) => pageGuards.forEach((guard) => guard.answered(event.sender, number)));
+  // Chromium's own helpers (graphics, audio, network): it starts them again itself.
+  app.on("child-process-gone", (_event, details) => {
+    if (details.reason === "clean-exit") return;
+    console.log(`[recovery] Chromium's ${details.type} process went away (${details.reason})`);
+    const part = details.type === "GPU" ? "gpu" : details.type === "Utility" ? "utility" : "other";
+    void crashReporter.report({ kind: "process-gone", part, reason: details.reason, recovered: true });
+  });
   console.log(`[main] Voice Agent ${app.getVersion()} starting${launch.dataDir !== null ? " (--data-dir)" : ""}`);
   if (wipeResult !== null) {
     const failed = wipeResult.failed.map((failure) => `${failure.name} (${failure.code})`).join(", ");
@@ -346,6 +430,12 @@ app.whenReady().then(() => {
 
   const shell = new WindowsShell(commandBar);
   shell.setPackaged(app.isPackaged);
+  guardPage(commandBar, "notch", {
+    name: "the notch",
+    onGone: () => shell.pageGone(),
+    onBack: () => shell.pageBack(),
+    onGaveUp: () => onFatal(new PageLostError("the notch's page would not come back")),
+  });
   // M38 F6. A hidden bar is placed before each show: a scale change while it was hidden left it
   // off-centre (scripts/scale-recon.cjs).
   // Notepad-font F3: placeForShow also forgets a marker the island was keeping clear of, so every
@@ -406,6 +496,8 @@ app.whenReady().then(() => {
   const settingsWindow = createSettingsWindow({
     outDir: join(__dirname, ".."),
     commitDeletes: () => historyDeletesRef?.commitAll(),
+    created: (win) =>
+      guardPage(win, "settings", { name: "the Voice Agent window", onGaveUp: () => win.destroy() }),
   });
   onSecondLaunch = () => void settingsWindow.open();
   // M39g. Clear history and Delete all my data ask in the app's own confirm window (M39e), owned by
@@ -821,6 +913,7 @@ app.whenReady().then(() => {
         canRestart: canRelaunch({ packaged: app.isPackaged, devServerUrl: process.env["ELECTRON_RENDERER_URL"] }),
         connectorStubs: connectorTools.stubs.map((tool) => tool.name),
         checks: createSettingsChecks(),
+        crashReports: crashReporter,
         // M35 (B3): launched only from the Settings button — never as a side effect of an
         // instruction (spec §2).
         chrome: chromeLauncher,
@@ -1165,7 +1258,8 @@ app.whenReady().then(() => {
   // a tap keeps Enter. The watcher warms up now (about 1.5 s), so it is ready by the first press;
   // until it is, and if it ever fails, the log says Enter sends. Each binding reads the
   // combination Windows actually granted, set just below at registration.
-  const keys = new WindowsKeyWatcher();
+  // M42b: a watcher that stops is started again.
+  const keys = new RevivingKeyWatch(() => new WindowsKeyWatcher(), helperOptions("key watcher", "keys"));
   keyWatcher = keys;
   const holdToTalk = new HoldToTalk(keys);
   holdToTalkRef = holdToTalk;
@@ -1288,6 +1382,12 @@ app.whenReady().then(() => {
       win.webContents.on("will-navigate", (event, url) => {
         if (url !== win.webContents.getURL()) event.preventDefault();
       });
+      guardPage(win, "jobs-notch", {
+        name: "the jobs notch",
+        onGone: () => pill.pageGone(),
+        onBack: () => pill.pageBack(),
+        onGaveUp: () => onFatal(new PageLostError("the jobs notch's page would not come back")),
+      });
       return win;
     },
     load: (win) =>
@@ -1304,7 +1404,7 @@ app.whenReady().then(() => {
   statusPill = pill;
   screen.on("display-metrics-changed", () => pill.reposition());
 
-  const watcher = new WindowsPointerWatcher();
+  const watcher = new RevivingPointerWatch(() => new WindowsPointerWatcher(), helperOptions("pointer watcher", "pointer"));
   pointerWatcher = watcher;
   const pillController = new PillController({
     manager: jobs,
@@ -1395,7 +1495,19 @@ app.whenReady().then(() => {
       : "[main] screen off - no picture of the screen is taken (Settings: Let it see my screen when I ask)",
   );
   console.log(`[main] ${describeVoice(realtime, voiceMode(settings))}`);
-});
+  // M42b. Started: now whatever the last run left is sent, so a restart that worked says it did.
+  void crashReporter.sendWaiting();
+}).catch(onFatal); // Broken while starting: no window, no hotkey, nothing to see. Restart, or say so.
+
+// M42b. A helper process that is started again when it stops (recovery/revive.ts).
+function helperOptions(name: string, part: CrashPart): ConstructorParameters<typeof RevivingKeyWatch>[1] {
+  return {
+    name,
+    now: Date.now,
+    log: (line) => console.log(line),
+    report: (recovered) => void crashReporter.report({ kind: "helper-stopped", part, recovered }),
+  };
+}
 
 // Claim the first combo the OS will actually grant. Returns null if every candidate is
 // taken — the app still runs, and the log says exactly why nothing responds.

@@ -58,6 +58,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     privateDictation: false,
     tidyDictation: false,
     hearMyNames: false,
+    crashReports: true,
     chrome: { active: false, fromEnv: false, verified: false },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
@@ -131,6 +132,11 @@ function fakeBridge(
       calls.push(["setTidyDictation", on]);
       current = { ...current, tidyDictation: on };
       return Promise.resolve({ tidyDictation: on });
+    },
+    setCrashReports: (on: boolean) => {
+      calls.push(["setCrashReports", on]);
+      current = { ...current, crashReports: on };
+      return Promise.resolve({ crashReports: on });
     },
     setHearMyNames: (on: boolean) => {
       calls.push(["setHearMyNames", on]);
@@ -478,6 +484,19 @@ describe("Voice and privacy: the switches apply at once", () => {
     expect(calls).toContainEqual(["setTidyDictation", true]);
     expect(calls.some((c) => c[0] === "save" || c[0] === "setPrivateDictation")).toBe(false);
     expect(toggle("Tidy what I dictate")?.checked).toBe(true);
+  });
+
+  it("Send crash reports (M42b): on by default, its own call, no Save; says what is sent and what never is", async () => {
+    const { bridge, calls } = fakeBridge(payload());
+    await mount(bridge);
+    await goTo("Voice and privacy");
+    expect(toggle("Send crash reports")?.checked).toBe(true);
+    expect(host!.textContent).toContain("where in the app's code it happened");
+    expect(host!.textContent).toContain("Never what you said, copied or have on screen");
+    await click(toggle("Send crash reports"));
+    expect(calls).toContainEqual(["setCrashReports", false]);
+    expect(calls.some((c) => c[0] === "save")).toBe(false);
+    expect(toggle("Send crash reports")?.checked).toBe(false);
   });
 
   it("Help it hear my names (M41e): off by default, its own call, no Save; names what is sent and what never is", async () => {

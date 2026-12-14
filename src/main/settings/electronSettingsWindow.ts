@@ -13,10 +13,16 @@ export function createSettingsWindow(options: {
   // HistoryDeletes.commitAll, called when the window closes.
   commitDeletes: () => void;
   hidden?: boolean;
+  // M42b. Each new window, so that its page is guarded (recovery/PageGuard.ts).
+  created?: (win: BrowserWindow) => void;
 }): SettingsWindow<BrowserWindow> {
   const devUrl = process.env["ELECTRON_RENDERER_URL"];
   return new SettingsWindow<BrowserWindow>({
-    create: (windowOptions) => new BrowserWindow(windowOptions),
+    create: (windowOptions) => {
+      const win = new BrowserWindow(windowOptions);
+      options.created?.(win);
+      return win;
+    },
     theme: {
       dark: () => nativeTheme.shouldUseDarkColors,
       onUpdated: (listener) => {

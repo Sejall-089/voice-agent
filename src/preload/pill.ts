@@ -48,3 +48,7 @@ const pill = {
 export type PillApi = typeof pill;
 
 contextBridge.exposeInMainWorld("pill", pill);
+
+// M42b. "Are you there?" (src/main/recovery/PageGuard.ts). Answered here, not by the page: it is the
+// page's own thread either way, so a page stuck in a loop can't answer.
+ipcRenderer.on("page:ping", (_event, number: number) => ipcRenderer.send("page:pong", number));

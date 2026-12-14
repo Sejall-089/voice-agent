@@ -7238,6 +7238,7 @@ Post-v0:
         - A failed write is dropped, with one warning naming the cause.
         - Unhandled promise rejections become `[main] unhandled: <describeFailure>`.
           `uncaughtException` is untouched: a listener would change Electron's crash behaviour.
+          (Changed by M42b: the installed app listens, and restarts itself.)
       - **Delete all my data** (`main/data/wipe.ts` + handlers).
         - The page asks; main shows a NATIVE confirm with fixed text.
         - On confirm: `stopAgentChrome` (only a pid `inspectPort` confirms NOW, never a
@@ -10447,7 +10448,7 @@ Post-v0:
       - M42a, Electron 33 (no security fixes since April 2025) to a supported major: **built 2026-12-14,
         Electron 45.7.0** (below);
       - M42b, recovery, and crash reports **on by default** with one plain line and a switch (the roadmap had
-        them opt-in);
+        them opt-in): **built 2026-12-14** (below);
       - M42c, first-run setup, a Quit button, a hotkey choice;
       - M42d, monthly spend and an optional cap;
       - M42e, one place for the OpenAI key and address;
@@ -10488,6 +10489,44 @@ Post-v0:
       - Three scripts were out of date and are fixed: `csp-recon` (the M39f pointer; it now checks the
         confirm window too), `look-recon` (the sheet M39i removed), `second-launch-recon` (since M35 a
         second launch opens the Voice Agent window).
+    - **M42b, what changed (2026-12-14).**
+      - **Windows** (`main/recovery/PageGuard.ts`): the notch, the jobs notch and the Voice Agent window. A
+        crashed page is reloaded in the same window, about 80 ms. While on screen a page is asked every 10 s
+        whether it is there; two unanswered (about 15 s) is frozen, and it is stopped and reloaded. Three
+        times in ten minutes; then the app restarts (the Voice Agent window just closes). The confirm window
+        isn't guarded: a crash there stays a No.
+      - **What the person had in hand:** an answer that arrives while the page is away is kept and shown.
+        Typing or a recording that was lost is never sent, and the notch says "Something went wrong and I
+        lost that. Please say or type it again."
+      - **The app** (`AppRecovery.ts`): an uncaught error, or a failure while starting, restarts it with
+        relaunch and quit. After 3 restarts in 10 minutes (kept on disk, `crash-state.json`) it stops with a
+        box that says so. If the restart can't be written down it doesn't restart: it could loop for ever.
+        Not from the dev server, where Electron's own box stays.
+      - **A job is never run again.** The new copy marks it "interrupted", as at any start.
+      - **Helpers** (`revive.ts`): the key and pointer watchers start again, three times in ten minutes.
+        Typing, pointing and Piper already did, on their next use.
+      - **Found on the first run of the built app: a page's death can go unreported.** A program started in
+        the same moment as a page inherits its pipe (node's spawn hands on every inheritable handle) and
+        holds it open, so `render-process-gone` doesn't come until that program ends, and no reload works
+        (`scripts/page-lost-recon.cjs`; 2 times in 2 with the key watcher and the Voice Agent window). The
+        guard now also asks Windows every 2 s whether the process is there. If it died in silence, the app
+        restarts its two watchers, which closes the pipe, and the page is back about 4 s after it died. If
+        some other program holds the pipe, the app restarts after 3 s more.
+      - **Crash reports** (`core/crashReport.ts`, `CrashReporter.ts`, `CrashStore.ts`): our own sender to
+        Sentry, for the installed app only. Every field is from a closed list or a strict shape; at most 10 a
+        day; the same fault once a run; kept until the next start when offline. The switch is in Settings →
+        Voice and privacy; a damaged `crash-state.json` counts as off. **Differs from the plan:** it doesn't
+        reuse `describeFailure`, which lets through any error name and any function name in any file.
+      - **Tests:** 5444 green across 225 files (143 skipped). 61 rules broken on purpose; 5 survived the first
+        pass, each for want of a test, now added; all 61 are caught.
+      - **The built app, crashed on purpose** (`scripts/recover-recon.mjs`, all passed): each page killed and
+        frozen, each watcher and the graphics process killed, an error thrown with a job running, and a
+        damaged database (four starts, then the box). A page brought back is still left out of screen
+        captures. One real report was sent and Sentry accepted it; **a person reading it there is owed.**
+      - **Known limits:** a native crash of the main process, or a main process that hangs, isn't recovered
+        from; text typed in Settings and not saved is lost with its page; a confirm window whose page died
+        in silence stays up, empty, until it is closed (a No); typing, pointing and Piper stopping isn't
+        reported.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

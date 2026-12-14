@@ -43,6 +43,10 @@ export function VoicePrivacy(props: {
     const reply = await window.settings.setHearMyNames(on);
     if (reply !== null) setPayload({ ...payload, hearMyNames: reply.hearMyNames });
   };
+  const onCrashReports = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setCrashReports(on);
+    if (reply !== null) setPayload({ ...payload, crashReports: reply.crashReports });
+  };
   const onVoiceMode = async (mode: "realtime" | "local"): Promise<void> => {
     const reply = await window.settings.setVoiceMode(mode);
     if (reply !== null) setPayload({ ...payload, voiceMode: { ...payload.voiceMode, mode: reply.mode } });
@@ -193,6 +197,24 @@ export function VoicePrivacy(props: {
         <p className="intro">
           Applies immediately. When it is off, “summarize this” and “send this” can't see what you
           copied.
+        </p>
+      </Card>
+
+      <h2 className="group">When something breaks</h2>
+      <Card id="crash-reports" spot={spot}>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={payload.crashReports}
+            onChange={(e) => void onCrashReports(e.target.checked)}
+          />
+          Send crash reports
+        </label>
+        <p className="intro">
+          If the app crashes, it tells the developer what broke: the app, Windows and Electron versions,
+          the kind of error, and where in the app's code it happened. Never what you said, copied or have
+          on screen, your files, your keys, or who you are.
         </p>
       </Card>
     </>

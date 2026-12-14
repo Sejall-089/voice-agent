@@ -160,11 +160,16 @@ export function teeConsole(log: FileLog, target: ConsoleLike = console): () => v
 }
 
 // A promise rejected with nobody listening used to leave only Node's warning — the M22 bug was one.
-// Now it is a log line, with the cause and never the message (`describeFailure`). Exceptions are
-// left alone on purpose: a listener for those would change how Electron handles a crash.
+// Now it is a log line, with the cause and never the message (`describeFailure`), and since M42b a
+// crash report (`report`). The app carries on, as it always did. An uncaught EXCEPTION is another
+// matter: recovery/AppRecovery.ts.
 export function logUnhandledRejections(
   proc: { on(event: "unhandledRejection", listener: (reason: unknown) => void): unknown },
   print: (line: string) => void,
+  report?: (reason: unknown) => void,
 ): void {
-  proc.on("unhandledRejection", (reason) => print(`[main] unhandled: ${describeFailure(reason)}`));
+  proc.on("unhandledRejection", (reason) => {
+    print(`[main] unhandled: ${describeFailure(reason)}`);
+    report?.(reason);
+  });
 }

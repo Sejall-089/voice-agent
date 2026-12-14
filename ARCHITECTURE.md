@@ -1030,6 +1030,11 @@ itself — and it's the seam where this app plugs into the larger personal-OS en
 - **Nobody is surprised by a dialog (M23).** A job working in the background never opens a
   confirm on someone who is typing: it waits, and the user opens the dialog from the pill. One
   dialog is on screen at a time, and nothing a job did before the app closed is ever resumed.
+- **It comes back by itself, and nothing is run twice (M42b).** `main/recovery/` reloads a window's page
+  that crashed or froze, starts the key and pointer watchers again, and restarts the app after an error
+  nothing caught, each at most three times in ten minutes. A job that was running becomes "interrupted".
+  What a crash report may hold is a closed list in `core/crashReport.ts`; an error's message is never read
+  into it.
 - **Links are opened by main, on its own check.** The result bar draws only `https` links to an
   exact, short list of hosts, and main validates a URL again before opening it. The bar's own
   window never navigates.

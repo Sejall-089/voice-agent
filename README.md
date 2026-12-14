@@ -1449,12 +1449,23 @@ gaps: 1.6 waits on F8 (queued with M34), 2.4 needs the installed build, 5.7 (a r
 chance, and 8.3 (the scripts that click) runs only on her say. **5132 tests green across 215 files
 run (143 skipped).**
 
+**It recovers by itself (M42b, 14 Dec 2026).** If the notch, the jobs notch or the Voice Agent window
+crashes or freezes, it's brought back. If the whole app hits an error it can't handle, it restarts
+quietly; after three restarts in ten minutes it stops and says so. Whatever was running is marked
+"interrupted" and is never run again, so nothing is sent twice. The helper processes that watch the
+keys and the mouse start again too. The installed app sends a short crash report (versions, the kind of
+error, where in the code; never your words, screen, files or keys). It's on by default, with a switch in
+Settings → Voice and privacy: see [PRIVACY.md](PRIVACY.md#crash-reports). Checked by crashing the built
+app on purpose in every one of these ways (`scripts/recover-recon.mjs`). **5444 tests green across 225
+files (143 skipped).**
+
 **Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
 things: the app used by many people, and doing tasks by voice. In order:
 1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).
 2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
-3. A beta for other people: onboarding, a signed installer, auto-update and opt-in crash
-   reports, with each user bringing their own key (M42).
+3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
+   with each user bringing their own key (M42, under way: the Electron upgrade, recovering by itself
+   and crash reports are built).
 4. Web search and reading files and pages (M43).
 5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
 6. Pointing and clicking where Windows exposes no controls (M46).

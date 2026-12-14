@@ -54,6 +54,13 @@ that Chrome is running:
 
 ## Other things to know
 
+- **Crash reports.** The installed app sends one when it breaks, on by default, with a switch in Settings →
+  Voice and privacy. It holds a fixed list of fields and never an error's message, a path or a key: see
+  [PRIVACY.md](PRIVACY.md#crash-reports). The Sentry address in the code is public by design: it can only
+  send reports, not read them.
+- **After a crash nothing is run again.** A job that was running is marked "interrupted". If one of its
+  steps had started, it says that step may or may not have gone through.
+
 - **Keys** are stored on your machine only, encrypted with Windows' per-user protection
   (Electron `safeStorage`). They are never logged and never put in an error message. As a second
   line of defence, the app's log file masks anything shaped like a key or token, and this run's

@@ -98,6 +98,8 @@ export interface SettingsDeps {
   // Connector tool names that are on the menu as "not set up" in this run.
   connectorStubs: readonly string[];
   checks: SettingsChecks;
+  // M42b. Whether crash reports are sent (src/main/recovery/CrashReporter.ts).
+  crashReports: { isOn(): boolean; setOn(on: boolean): void };
   // M35 (B3). The agent's Chrome: launch it, or check the one that is open. `chromeActive`: Gmail and
   // Notion are on THIS run's menu already (so a passing check needs no restart).
   chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> };
@@ -266,6 +268,7 @@ export function createSettingsIpc(
       privateDictation: privateDictation(deps.store),
       tidyDictation: tidyDictation(deps.store),
       hearMyNames: hearMyNames(deps.store),
+      crashReports: deps.crashReports.isOn(),
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -404,6 +407,14 @@ export function createSettingsIpc(
       setHearMyNames(deps.store, on);
       deps.log(`[settings] help it hear my names: ${on ? "on" : "off"}`);
       return { hearMyNames: hearMyNames(deps.store) };
+    }),
+
+    // M42b. At once. The switch is CrashStore's, not the settings table's: see there.
+    "settings:set-crash-reports": guarded("set-crash-reports", async (on) => {
+      if (typeof on !== "boolean") return null;
+      deps.crashReports.setOn(on);
+      deps.log(`[settings] crash reports: ${on ? "on" : "off"}`);
+      return { crashReports: deps.crashReports.isOn() };
     }),
 
     "settings:test": guarded("test", async (section, typed) => {

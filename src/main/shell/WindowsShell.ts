@@ -50,6 +50,9 @@ export interface Speaker {
 // limit computed from the clip (playbackLimit.ts). Reusing this one there is what cut every
 // utterance longer than 15 s short (M24).
 const RENDERER_REPLY_TIMEOUT_MS = 15_000;
+// M42b. Shown after the notch's page crashed while it was listening or being typed into: what was said
+// or typed went with it, so the one thing to do is ask again. Any other crash says nothing.
+export const PAGE_LOST_INPUT = "Something went wrong and I lost that. Please say or type it again.";
 // M41c. A streamed frame is about 85 ms (4096 samples at 48 kHz, 1366 at 16 kHz); the tail at the
 // stop is shorter. One second of 16 kHz is far past either.
 const MAX_VOICE_CHUNK_SAMPLES = 16_000;
@@ -172,6 +175,15 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // opening of the bar). Read for ONE purpose: to take down CONFIRM_WAITING once nothing is
   // waiting (live finding after M23: it outlived a cancelled detached dialog in an open bar).
   private barStatus: string | null = null;
+  // M42b. What the page is drawing that main would have to draw again on a new page, kept as it is sent.
+  private thinking = false;
+  private confirmWaiting = false;
+  // M42b. While the page is being brought back (pageGone to pageBack): what was sent to it meanwhile,
+  // in order. Null the rest of the time. A page that has not loaded loses whatever it is sent.
+  private heldForPage: [channel: string, args: unknown[]][] | null = null;
+  private lostInput = false;
+  // The waits for the page's own answers (the recorder), so that a page that went ends them at once.
+  private readonly pageWaits = new Set<(error: Error) => void>();
   // The single open question (`askUser`), if any — its resolver, held on the instance for the
   // reason `pendingInput` is: nothing per-call to strand. Non-null IS "a question is waiting",
   // and it is assigned synchronously, so the hotkey guards can never see the bar asking while
@@ -255,6 +267,47 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.window.on("show", () => this.registerEscape());
     this.window.on("hide", () => this.unregisterEscape());
     this.window.on("closed", () => this.unregisterEscape());
+  }
+
+  // Every message to the notch's page goes through here (M42b).
+  private toPage(channel: string, ...args: unknown[]): void {
+    if (this.heldForPage !== null) this.heldForPage.push([channel, args]);
+    else this.window.webContents.send(channel, ...args);
+  }
+
+  // M42b. THE NOTCH'S PAGE CRASHED, or froze and was stopped (recovery/PageGuard.ts, which is already
+  // bringing it back). The work is not in the page, so a run carries on and its answer arrives as it
+  // would have. What was in the page is lost: the microphone, a half-typed line, a question's box.
+  //   * Listening, typing or asking: ended the way Escape ends it, and said once the page is back.
+  //   * Thinking, transcribing, dictating, waiting for an OK: main has what it needs. The notch stays
+  //     up and is drawn again in about a tenth of a second.
+  //   * An answer, or nothing: put away. The answer is in History.
+  pageGone(): void {
+    this.heldForPage = [];
+    const heard = this.voiceState === "transcribing" || this.voiceState === "inserting";
+    this.lostInput =
+      this.pendingInput !== null || this.pendingAsk !== null || (this.voiceState !== "idle" && !heard);
+    if (this.lostInput || !(this.thinking || heard || this.confirmWaiting)) this.hide();
+    // After the hide: a dismissed recording says nothing about the recorder that went with it.
+    for (const fail of [...this.pageWaits]) fail(new Error("The recorder stopped."));
+  }
+
+  pageBack(): void {
+    const held = this.heldForPage;
+    if (held === null) return;
+    this.heldForPage = null;
+    if (this.window.isDestroyed()) return;
+    if (this.window.isVisible()) {
+      if (this.thinking) this.toPage("commandbar:thinking", true);
+      if (this.voiceState !== "idle") this.toPage("voice:state", this.voiceState);
+      if (this.confirmWaiting) this.toPage("commandbar:confirm-waiting", true);
+      this.toPage("commandbar:opened");
+    }
+    for (const [channel, args] of held) this.toPage(channel, ...args);
+    // Not over a new press that has already begun.
+    const busy = this.pendingInput !== null || this.pendingAsk !== null || this.voiceState !== "idle" || this.thinking;
+    if (this.lostInput && !busy) this.showResult(PAGE_LOST_INPUT, { kind: "error" });
+    this.lostInput = false;
   }
 
   private registerEscape(): void {
@@ -402,10 +455,11 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.resolveInput("");
     this.showWindow(false);
     this.window.focus();
-    if (options.listening === true) this.window.webContents.send("commandbar:show", { listening: true });
-    else if (prefill === undefined) this.window.webContents.send("commandbar:show");
-    else this.window.webContents.send("commandbar:show", { prefill });
+    if (options.listening === true) this.toPage("commandbar:show", { listening: true });
+    else if (prefill === undefined) this.toPage("commandbar:show");
+    else this.toPage("commandbar:show", { prefill });
     this.barStatus = null; // the renderer clears its status on show
+    this.thinking = false;
 
     return new Promise<string>((resolve) => {
       this.pendingInput = resolve;
@@ -461,7 +515,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.cancelAutoHide();
     this.showWindow(false);
     this.window.focus();
-    this.window.webContents.send("commandbar:ask", question);
+    this.toPage("commandbar:ask", question);
 
     // "Treated like Escape": the same path, so a question that times out leaves exactly what a
     // dismissed one does — no bar, no question, null to the caller.
@@ -487,7 +541,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     if (this.pendingAsk === null) return;
     if (!this.window.isVisible()) this.showWindow(false);
     this.window.focus();
-    this.window.webContents.send("commandbar:focus");
+    this.toPage("commandbar:focus");
   }
 
   // The instruction hotkey, while the bar's OWN capture is under way and the bar has lost the
@@ -499,7 +553,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     if (this.voiceState === "idle") return false;
     if (!this.window.isVisible() || this.window.isFocused()) return false;
     this.window.focus();
-    this.window.webContents.send("commandbar:focus");
+    this.toPage("commandbar:focus");
     return true;
   }
 
@@ -514,7 +568,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       this.askTimer = null;
     }
     // Take the question down in the renderer, whichever way it ended.
-    if (!this.window.isDestroyed()) this.window.webContents.send("commandbar:ask", null);
+    if (!this.window.isDestroyed()) this.toPage("commandbar:ask", null);
     resolve(answer);
   }
 
@@ -598,7 +652,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // left alone: a hidden bar is not shown over a question someone is answering, and
     // `afterConfirm` puts it back if it was taken away.
     if (this.confirmPending) {
-      this.window.webContents.send("commandbar:echo", this.echoOf(text, look));
+      this.toPage("commandbar:echo", this.echoOf(text, look));
       this.barStatus = null; // a result replaces the status line in the renderer
       if (!this.window.isVisible()) {
         this.noteHiddenDelivery();
@@ -615,7 +669,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       // is actually working in. A typed run already owns focus, so nothing changes there.
       this.showWindow(true);
     }
-    this.window.webContents.send("commandbar:echo", this.echoOf(text, look));
+    this.toPage("commandbar:echo", this.echoOf(text, look));
     this.barStatus = null;
     // A never-focused bar (the voice path) gets no blur, so it would sit there forever.
     if (!this.window.isFocused()) {
@@ -658,8 +712,8 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     if (!this.window.isVisible() && !this.confirmPending) this.showWindow(true);
     this.cancelAutoHide();
     // M39i: with an icon the page draws the pointer icon instead of the words (OSShell `notify`).
-    if (icon === undefined) this.window.webContents.send("commandbar:status", text);
-    else this.window.webContents.send("commandbar:status", text, icon);
+    if (icon === undefined) this.toPage("commandbar:status", text);
+    else this.toPage("commandbar:status", text, icon);
     this.barStatus = text;
   }
 
@@ -670,7 +724,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   showDictation(view: DictationView): void {
     if (this.window.isDestroyed()) return;
     if (!this.window.isVisible() && !this.confirmPending) this.showWindow(true);
-    this.window.webContents.send("commandbar:dictation", view);
+    this.toPage("commandbar:dictation", view);
     const fold = foldAfterMs(view);
     if (fold === null) this.cancelAutoHide();
     else this.scheduleAutoHide(fold);
@@ -690,7 +744,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   private clearConfirmWaiting(): void {
     if (this.barStatus !== CONFIRM_WAITING) return;
     this.barStatus = null;
-    this.window.webContents.send("commandbar:status", null);
+    this.toPage("commandbar:status", null);
   }
 
   // A RESULT reached a bar that is hidden while a dialog is up. For an ATTACHED dialog that is the
@@ -723,7 +777,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // `speech:play`, whose player stops whatever is playing first and whose one `speech:ended`
   // reply would end an utterance early. Fire-and-forget: nothing waits on a chime.
   playChime(): void {
-    if (!this.window.isDestroyed()) this.window.webContents.send("chime:play");
+    if (!this.window.isDestroyed()) this.toPage("chime:play");
   }
 
   // --- SpeechShell (M14) ---
@@ -768,7 +822,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // pointer's blue dot while it is.
   showPointing(on: boolean): void {
     if (this.window.isDestroyed()) return;
-    this.window.webContents.send("commandbar:pointing", on);
+    this.toPage("commandbar:pointing", on);
   }
 
   // M38 F6. main.ts hands in IslandPlacement.reposition.
@@ -795,7 +849,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     if (wasHidden) {
       queueMicrotask(() => {
         // Not if it was hidden again in the same moment: its reset was the last word.
-        if (!this.window.isDestroyed() && this.window.isVisible()) this.window.webContents.send("commandbar:opened");
+        if (!this.window.isDestroyed() && this.window.isVisible()) this.toPage("commandbar:opened");
       });
     }
     // M39d. The island now covers the jobs notch: an open job list, which hangs below it, folds
@@ -936,7 +990,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
 
       this.playbackWait = { id, end };
       ipcMain.on("speech:ended", onEnded);
-      this.window.webContents.send("speech:play", wav, id);
+      this.toPage("speech:play", wav, id);
     });
   }
 
@@ -944,7 +998,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // Fire-and-forget. Stopping the renderer's player resolves the clip's own play(), and that
     // is what reports `speech:ended` for it — so the wait in play() above ends as soon as the
     // sound does, without main having to guess.
-    if (!this.window.isDestroyed()) this.window.webContents.send("speech:stop");
+    if (!this.window.isDestroyed()) this.toPage("speech:stop");
   }
 
   private endPlaybackWait(why: string | null): void {
@@ -961,7 +1015,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // by whisper into the user's own instruction. MockShell mirrors this exactly.
     this.stopSpeaking();
     // And the chime with it (M23), for the same reason: whisper hears what the speaker plays.
-    if (!this.window.isDestroyed()) this.window.webContents.send("chime:stop");
+    if (!this.window.isDestroyed()) this.toPage("chime:stop");
 
     this.cancelAutoHide();
     this.voiceState = "recording";
@@ -973,7 +1027,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       if (error) throw new Error(error);
       return null;
     });
-    this.window.webContents.send("voice:start");
+    this.toPage("voice:start");
     await started;
   }
 
@@ -983,7 +1037,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       if (!isAudioClip(clip)) throw new Error("The recorder returned no audio.");
       return clip;
     });
-    this.window.webContents.send("voice:stop");
+    this.toPage("voice:stop");
     return audio;
   }
 
@@ -997,7 +1051,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // which meant typing a single character during a recording closed the whole bar instead
   // of just cancelling the capture.
   async cancelRecording(): Promise<void> {
-    this.window.webContents.send("voice:cancel");
+    this.toPage("voice:cancel");
     this.voiceState = "idle";
     return Promise.resolve();
   }
@@ -1010,7 +1064,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // the bar on screen with a live capture and no auto-hide, which contradicted the
     // documented rule that clicking away discards everything.
     this.voiceState = state;
-    this.window.webContents.send("voice:state", state, detail);
+    this.toPage("voice:state", state, detail);
     if (state === "idle") {
       // Voice is done, but a planner result is usually seconds away — keep the bar up long
       // enough to show it rather than blinking out between the two.
@@ -1031,19 +1085,20 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // M39f. The sentence being said may be the one naming what a waiting marker points at.
     this.pointerCue?.({ kind: "caption", text, clipMs });
     if (this.window.isDestroyed()) return;
-    this.window.webContents.send("commandbar:caption", text === null ? null : { text, clipMs });
+    this.toPage("commandbar:caption", text === null ? null : { text, clipMs });
   }
 
   // M39b. A chain's steps, as the notch lists them (core/notch/steps.ts). Delivered whether or not
   // the bar is on screen, like a narration; it shows nothing by itself.
   showSteps(view: StepsView | null): void {
     if (this.window.isDestroyed()) return;
-    this.window.webContents.send("commandbar:steps", view);
+    this.toPage("commandbar:steps", view);
   }
 
   showThinking(on: boolean): void {
     if (on) this.cancelAutoHide(); // don't let the bar vanish mid-run
-    this.window.webContents.send("commandbar:thinking", on);
+    this.thinking = on;
+    this.toPage("commandbar:thinking", on);
   }
 
   // The user started typing instead of speaking. main.ts routes this to
@@ -1069,14 +1124,20 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     parse: (payload: unknown, error?: string) => T,
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        ipcMain.removeListener(channel, onReply);
-        reject(new Error("The recorder didn't respond."));
-      }, RENDERER_REPLY_TIMEOUT_MS);
-
-      const onReply = (_event: Electron.IpcMainEvent, payload: unknown, error?: string): void => {
+      const over = (): void => {
         clearTimeout(timer);
         ipcMain.removeListener(channel, onReply);
+        this.pageWaits.delete(fail);
+      };
+      const fail = (error: Error): void => {
+        over();
+        reject(error);
+      };
+      const timer = setTimeout(() => fail(new Error("The recorder didn't respond.")), RENDERER_REPLY_TIMEOUT_MS);
+      this.pageWaits.add(fail);
+
+      const onReply = (_event: Electron.IpcMainEvent, payload: unknown, error?: string): void => {
+        over();
         try {
           resolve(parse(payload, error));
         } catch (failure) {
@@ -1133,8 +1194,9 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     // emits "hide". The window event below is the backstop, not the primary path.
     this.endCapture();
     this.endAsk(null);
-    this.window.webContents.send("commandbar:reset");
+    this.toPage("commandbar:reset");
     this.barStatus = null;
+    this.thinking = false;
     this.window.hide();
   }
 
@@ -1178,7 +1240,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
           this.speech?.speak(action.payload, action.shown);
           // M39b: the notch is drawing the answer grey for the voice to light; this says the voice
           // is coming (useLitWords lights everything when it hears nothing soon after a result).
-          if (this.speech !== null && !this.window.isDestroyed()) this.window.webContents.send("commandbar:speech-queued");
+          if (this.speech !== null && !this.window.isDestroyed()) this.toPage("commandbar:speech-queued");
           return { ok: true };
         }
         case "notify": {
@@ -1301,7 +1363,8 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
       request.barWasVisible = this.window.isVisible();
       if (request.barWasVisible) {
         this.cancelAutoHide();
-        this.window.webContents.send("commandbar:confirm-waiting", true);
+        this.confirmWaiting = true;
+        this.toPage("commandbar:confirm-waiting", true);
       }
     }
 
@@ -1349,7 +1412,8 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
         this.scheduleAutoHide();
       }
       // "Waiting for your OK" comes down, whichever way it ended (M39e).
-      if (request.barWasVisible) this.window.webContents.send("commandbar:confirm-waiting", false);
+      this.confirmWaiting = false;
+      if (request.barWasVisible) this.toPage("commandbar:confirm-waiting", false);
     }
     // Re-arm Escape only if the bar is on screen. The "show" event normally does it; this
     // covers a bar that was visible throughout (a detached dialog) or that something else made
@@ -1373,7 +1437,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
         this.window.focus();
         // The renderer puts the caret back at the END of what was typed, selecting nothing —
         // the same message the instruction hotkey uses to return to a waiting question.
-        this.window.webContents.send("commandbar:focus");
+        this.toPage("commandbar:focus");
       }
     }
   }

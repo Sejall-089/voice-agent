@@ -56,6 +56,10 @@ const settings = {
   setHearMyNames(on: boolean): Promise<{ hearMyNames: boolean } | null> {
     return ipcRenderer.invoke("settings:set-hear-my-names", on);
   },
+  // M42b. Applies at once; off also forgets any report not sent yet.
+  setCrashReports(on: boolean): Promise<{ crashReports: boolean } | null> {
+    return ipcRenderer.invoke("settings:set-crash-reports", on);
+  },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).
   test(section: TestSection, typed: Record<string, string>): Promise<TestReply> {
@@ -142,3 +146,7 @@ const settings = {
 export type SettingsApi = typeof settings;
 
 contextBridge.exposeInMainWorld("settings", settings);
+
+// M42b. "Are you there?" (src/main/recovery/PageGuard.ts). Answered here, not by the page: it is the
+// page's own thread either way, so a page stuck in a loop can't answer.
+ipcRenderer.on("page:ping", (_event, number: number) => ipcRenderer.send("page:pong", number));

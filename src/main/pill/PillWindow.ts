@@ -115,6 +115,17 @@ export class PillWindow<W extends PillBrowserWindow = PillBrowserWindow> {
     return { ...outline, x: window.x + outline.x, y: window.y + outline.y };
   }
 
+  // M42b. Its page crashed and is being brought back (recovery/PageGuard.ts): until it has loaded there
+  // is nobody to draw a view, so none is sent. Then the latest one is, as after the first load.
+  pageGone(): void {
+    this.loaded = false;
+  }
+
+  pageBack(): void {
+    this.loaded = true;
+    if (this.latest !== null) this.render(this.latest);
+  }
+
   // The display changed under it: put it back at the top centre.
   reposition(): void {
     const win = this.window();

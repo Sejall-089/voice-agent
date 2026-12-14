@@ -131,8 +131,10 @@ function world(
         : Promise.resolve();
     },
   };
+  let crashReportsOn = true;
   const ipc = createSettingsIpc(
     {
+      crashReports: { isOn: () => crashReportsOn, setOn: (on) => void (crashReportsOn = on) },
       store,
       box: secretBox,
       resolve: () =>
@@ -359,6 +361,7 @@ describe("every channel answers the settings window only", () => {
       "settings:restart",
       "settings:save",
       "settings:set-clipboard",
+      "settings:set-crash-reports",
       "settings:set-hear-my-names",
       "settings:set-private-dictation",
       "settings:set-screen",
@@ -504,6 +507,17 @@ describe("settings:set-hear-my-names (M41e)", () => {
     expect(await w.call("settings:set-hear-my-names", "off")).toBeNull();
     expect(await w.call("settings:set-hear-my-names", 0)).toBeNull();
     expect(hearMyNames(w.store)).toBe(true);
+  });
+});
+
+describe("settings:set-crash-reports (M42b)", () => {
+  it("is on by default (Sejal, 2026-12-14); switching it goes to the one switch and is reported back", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).crashReports).toBe(true);
+    expect(await w.call("settings:set-crash-reports", false)).toEqual({ crashReports: false });
+    expect(((await w.call("settings:get")) as SettingsPayload).crashReports).toBe(false);
+    expect(await w.call("settings:set-crash-reports", "on")).toBeNull();
+    expect(((await w.call("settings:get")) as SettingsPayload).crashReports).toBe(false);
   });
 });
 

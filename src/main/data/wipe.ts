@@ -25,6 +25,8 @@ export const WIPE_TARGETS: readonly { name: string; what: string }[] = [
   { name: "memory.db-wal", what: "the memory database (with your saved keys)" },
   { name: "memory.db-shm", what: "the memory database (with your saved keys)" },
   { name: "logs", what: "the logs" },
+  // M42b. Crash reports not sent yet, and the switch (src/main/recovery/CrashStore.ts).
+  { name: "crash-state.json", what: "unsent crash reports" },
   { name: "chrome-profile", what: "the agent's Chrome profile" },
 ];
 

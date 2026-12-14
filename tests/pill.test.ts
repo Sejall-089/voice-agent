@@ -461,6 +461,21 @@ describe("the pill's window (a fake BrowserWindow)", () => {
     });
   });
 
+  // M42b. What is sent to a page that has not loaded is lost (scripts/crash-recon.cjs).
+  it("its page crashes: nothing is sent until it is back, then the view as it is NOW, in the same window", async () => {
+    const { pill, created, loaded } = windowHarness();
+    pill.render(VIEW);
+    await loaded();
+    const win = created[0]!.win;
+    const before = win.sent.length;
+    pill.pageGone();
+    pill.render({ ...VIEW, muted: true });
+    expect(win.sent.length).toBe(before);
+    pill.pageBack();
+    expect(win.sent.slice(before)).toEqual([{ channel: "pill:view", args: [{ ...VIEW, muted: true }] }]);
+    expect(created).toHaveLength(1);
+  });
+
   it("is shown with showInactive and by no other means — the fake has no show() or focus() to call", async () => {
     const { pill, created, loaded } = windowHarness();
     pill.render(VIEW);
