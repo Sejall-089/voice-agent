@@ -498,6 +498,10 @@ patterns behind them — each cost a real debugging session.
   blaming an upgrade, run the same script on the old version. And check the control first: a saved-key
   test "failed" on 45 only because the script quit before Windows' key file was written, so 33 could
   not read its own key either.
+- **Install it the way a stranger would before calling an upgrade done (M42a).** The trial copy was
+  installed with `--ignore-scripts`, every test passed, and the first plain `npm install` failed. A
+  shortcut taken to get a trial going is a difference from the real thing: end on a fresh clone with
+  the documented commands.
 - **Same numbers is not same picture (M42a).** Fifteen window scripts gave identical results on both
   versions; only comparing screenshots showed that 45 makes no window shorter than 38 DIP.
 

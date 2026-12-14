@@ -10463,8 +10463,13 @@ Post-v0:
         so `pretest`, `preeval`, `predev`, the stamp, `@electron/rebuild` and the winCodeSign step in
         CONTRIBUTING are gone, and the tests run while the app is open. The installer carries only the
         Windows x64 binary.
-      - **`postinstall: install-electron`**: Electron 42 and later don't download themselves on
-        `npm install`, and electron-vite then fails with "Electron uninstall".
+      - **No package's install script runs (`.npmrc`, `ignore-scripts=true`).** With them on, `npm ci`
+        compiled better-sqlite3 and failed without Visual Studio's C++ tools: the package says not to,
+        and package-lock.json doesn't record that. A separate copy installed with scripts off had hidden
+        it; the real install found it. Checked on a fresh clone: install, tests, `npm run dev`,
+        installer, self-test.
+      - **`npm run dev` downloads Electron if it's missing** (`install-electron`): Electron 42 and later
+        don't on install, and electron-vite then fails with "Electron uninstall".
       - **The clipboard is asynchronous since Electron 44.** Every copy is waited for, and one Windows
         refuses is reported as not copied ("Copied" could otherwise show before, or without, a copy).
         A clipboard that can't be read counts as empty. 4 rules broken on purpose, all caught.
