@@ -666,6 +666,19 @@ describe("the notch's states (M39b)", () => {
     expect(bridge.sent).toEqual(['openSetup:{"page":"accounts","card":"openai"}']);
   });
 
+  it("AT THE MONTHLY LIMIT: the sentence, and a button to the spending card", () => {
+    bridge.fire(
+      "echo",
+      echo("You've reached your $5.00 limit for this month.", { kind: "overLimit" }, {
+        button: { label: "Change limit", target: { page: "status", card: "spending" } },
+      }),
+    );
+    expect(host.querySelector(".command-echo .lead svg")).not.toBeNull();
+    expect(host.querySelector(".command-echo .echo-text")?.textContent).toBe("You've reached your $5.00 limit for this month.");
+    act(() => (host.querySelector(".setup-button") as HTMLButtonElement).click());
+    expect(bridge.sent).toEqual(['openSetup:{"page":"status","card":"spending"}']);
+  });
+
   it("the NARRATION line shows while it works, and a result takes it down", () => {
     enter("reply to this email");
     press("Enter");

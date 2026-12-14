@@ -679,7 +679,7 @@ export function CommandBar(): JSX.Element {
         {(kind === "notSetUp" || kind === "firstRun") && (
           <div className={`command-echo look-${kind}`}>
             <span className="lead">
-              {kind === "firstRun" ? <KeyIcon /> : echo?.look.kind === "notSetUp" && echo.look.features[0] !== undefined ? <ServiceLogo feature={echo.look.features[0]} /> : null}
+              {kind === "firstRun" ? <KeyIcon /> : echo?.look.kind === "overLimit" ? <InfoIcon /> : echo?.look.kind === "notSetUp" && echo.look.features[0] !== undefined ? <ServiceLogo feature={echo.look.features[0]} /> : null}
             </span>
             <div className="echo-text">
               <ResultText text={echoText} lit={lit} />

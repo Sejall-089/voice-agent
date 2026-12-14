@@ -63,6 +63,8 @@ export function notchKind(inputs: NotchInputs): NotchKind {
       case "cantDo":
         return "cantDo";
       case "notSetUp":
+      // M42d. The same row: a mark, the sentence and a button.
+      case "overLimit":
         return "notSetUp";
       case "firstRun":
         return "firstRun";

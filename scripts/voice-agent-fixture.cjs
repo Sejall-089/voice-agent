@@ -49,6 +49,7 @@ const SETTINGS = {
   },
   setup: null,
   crashReports: true,
+  spend: { usd: 1.37, unpriced: 0, since: "15 December", limit: 5, reached: false },
   sendWhileSpeaking: true,
   privateDictation: false,
   tidyDictation: false,

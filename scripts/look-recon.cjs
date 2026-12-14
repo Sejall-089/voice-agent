@@ -489,6 +489,10 @@ async function voiceAgent(theme) {
     check(`${theme}: the ${title} page shows`, shown.h1 === title, JSON.stringify(shown));
     await shot(win, `${theme}-voice-agent-${index}-${title.toLowerCase().replace(/ /g, "-")}`);
   }
+  // M42d: the spending card, further down Status.
+  await win.webContents.executeJavaScript(`document.querySelector('[data-card="spending"]').scrollIntoView({ block: "center" })`);
+  await sleep(300);
+  await shot(win, `${theme}-voice-agent-5b-spending`);
   const card = await surface(win, ".card");
   check(`${theme}: a card is ${theme}`, lightOrDark(theme, card), card.toFixed(2));
   const status = await win.webContents.executeJavaScript(`({

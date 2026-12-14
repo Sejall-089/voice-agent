@@ -899,6 +899,13 @@ from `llm-prices.json` in the repo root — edit it when a provider's price chan
 listed there is logged without a cost. Token counts only: no prompt, reply or key is ever
 printed. See spec.md §3c.
 
+**This month's total, and a limit (M42d).** **Status → Spending** shows what those estimates add up to
+this month, on this PC, with a link to OpenAI's own usage page. A **monthly limit** is optional and off
+until you set one. At the limit, the hotkey opens nothing: the notch says the limit is reached, with a
+button to change it. Anything already running finishes, so the month can end a little over, and
+dictation carries on with the voice on your PC if it's installed. It is this app's estimate. For a limit
+OpenAI itself enforces, use OpenAI's billing settings.
+
 ### Setting up Slack (bot token — optional, M22)
 
 Without this, Slack works as before through `SLACK_WEBHOOK_URL`: one webhook, one channel. With
@@ -1469,13 +1476,20 @@ setup again**, and **Quit**, which asks once more if something is still running.
 through all of it on an empty data folder (`scripts/setup-recon.mjs`). **5498 tests green across 228
 files (143 skipped).**
 
+**Spending (M42d, 15 Dec 2026).** Status shows this month's estimated spend, kept across restarts, and an
+optional monthly limit. The prices were checked again first: tokens written to the chat model's cache
+were counted 20% too low, pictures had no rate of their own, and one cached rate was too high. The built
+app was taken to its limit with a made-up key (`scripts/spend-recon.mjs`): it refused, asked OpenAI
+nothing, and carried on once the limit was turned off. **5565 tests green across 230 files
+(143 skipped).**
+
 **Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
 things: the app used by many people, and doing tasks by voice. In order:
 1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).
 2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
 3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
    with each user bringing their own key (M42, under way: the Electron upgrade, recovering by itself,
-   crash reports and the guided first run are built).
+   crash reports, the guided first run and the spending limit are built).
 4. Web search and reading files and pages (M43).
 5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
 6. Pointing and clicking where Windows exposes no controls (M46).

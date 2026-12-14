@@ -9,6 +9,7 @@ import type {
   HelpId,
   HotkeyReply,
   QuitReply,
+  SpendLimitReply,
   SetupKeyReply,
   RestartReply,
   SaveReply,
@@ -59,6 +60,10 @@ const settings = {
   // M41e. Applies at the next press.
   setHearMyNames(on: boolean): Promise<{ hearMyNames: boolean } | null> {
     return ipcRenderer.invoke("settings:set-hear-my-names", on);
+  },
+  // M42d. What was typed, or null to turn the limit off. Applies at the next press.
+  setSpendLimit(typed: string | null): Promise<SpendLimitReply> {
+    return ipcRenderer.invoke("settings:set-spend-limit", typed);
   },
   // M42b. Applies at once; off also forgets any report not sent yet.
   setCrashReports(on: boolean): Promise<{ crashReports: boolean } | null> {

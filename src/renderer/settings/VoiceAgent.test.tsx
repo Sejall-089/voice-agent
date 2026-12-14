@@ -50,6 +50,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     view: view(),
     status: featureStatus({}, { packaged: true, connectorStubs: [] }),
     firstRun: false,
+    spend: { usd: 0.42, unpriced: 0, since: null, limit: null, reached: false },
     packaged: true,
     canRestart: true,
     includeClipboard: true,

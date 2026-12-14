@@ -1,19 +1,23 @@
 import { useState } from "react";
 import type { SettingsTarget } from "../../../core/notch/look.ts";
 import type { SettingsPayload } from "../../../core/settingsForm.ts";
+import type { Spot } from "../Card.tsx";
 import { HotkeySelect } from "../HotkeySelect.tsx";
+import { SpendingCard } from "../SpendingCard.tsx";
 
 // M39g. Status: today's rows (core/settingsForm.ts featureStatus, decided in main) with a dot, and
 // "Set up →" to the card that sets each one up; then the hotkeys Windows actually granted this run.
 // M42c: the notch's hotkey can be changed, the setup opened again, and the app quit.
+// M42d: this month's estimated spend, and the optional limit.
 
 export function Status(props: {
   payload: SettingsPayload;
+  spot: Spot | null;
   navigate: (target: SettingsTarget) => void;
   reload: () => Promise<void>;
   openSetup: () => void;
 }): JSX.Element {
-  const { payload, navigate, reload, openSetup } = props;
+  const { payload, spot, navigate, reload, openSetup } = props;
   // The first row is the notch's hotkey (core/hotkeyLabel.ts hotkeyRows); the rest are only shown.
   const [notch, ...others] = payload.hotkeys;
   return (
@@ -32,6 +36,8 @@ export function Status(props: {
           </li>
         ))}
       </ul>
+      <h2 className="group">Spending</h2>
+      <SpendingCard payload={payload} spot={spot} reload={reload} />
       <h2 className="group">Hotkeys</h2>
       <ul className="status card hotkeys">
         {notch !== undefined && (

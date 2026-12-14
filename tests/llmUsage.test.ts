@@ -11,7 +11,9 @@ import {
   usageFromRealtime,
   type LLMUsage,
   type PriceTable,
+  type RealtimeUsageBlock,
 } from "../src/core/llm/usage.ts";
+import { PROVIDER_MODELS, REALTIME_MODELS, TRANSCRIBE_MODELS } from "../src/core/llm/modelSettings.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { Planner } from "../src/core/planner.ts";
 import type {
@@ -487,5 +489,71 @@ describe("a transcription billed by duration (M40)", () => {
     sink({ purpose: "planning", model: "gpt-5", promptTokens: 10, cachedTokens: 0, reasoningTokens: 0, outputTokens: 5 });
     expect(lines[0]).toBe("transcribe gpt-transcribe: audio 60 s, est $0.0045 | session: 1 call, output 0, est $0.0045");
     expect(lines[1]).toMatch(/^planning gpt-5: prompt 10 \(cached 0\), output 5 \(reasoning 0\), est \$0\.0001 \| session: 2 calls, output 5, est \$0\.0046$/);
+  });
+});
+
+// M42d. The parts of the input with a price of their own.
+describe("pictures and cache writes", () => {
+  const price = { input: 1, cachedInput: 0.1, output: 10, imageInput: 5, cachedImageInput: 0.5, cacheWrite: 2 };
+  const M = 1_000_000;
+  const base: LLMUsage = { purpose: "planning", model: "m", promptTokens: 0, cachedTokens: 0, reasoningTokens: null, outputTokens: 0 };
+  const cost = (usage: Partial<LLMUsage>, table: PriceTable = { m: price }) => estimateCost({ ...base, ...usage }, table);
+
+  it("every input token is billed once, at its own rate", () => {
+    // 10M in: 4M cached (1M of it picture), 6M new (2M picture, 3M written to the cache, 1M plain).
+    expect(cost({ promptTokens: 10 * M, cachedTokens: 4 * M, imageTokens: 3 * M, cachedImageTokens: M, cacheWriteTokens: 3 * M })).toBeCloseTo(
+      3 * 0.1 + 1 * 0.5 + 2 * 5 + 3 * 2 + 1 * 1, 10);
+  });
+
+  it("a model with no rate of its own for them bills them as any other input", () => {
+    const plain = { m: { input: 1, cachedInput: 0.1, output: 10 } };
+    expect(cost({ promptTokens: 2 * M, imageTokens: M, cacheWriteTokens: M }, plain)).toBeCloseTo(2, 10);
+  });
+
+  it("counts that don't add up never bill a token twice or below nothing", () => {
+    expect(cost({ promptTokens: M, imageTokens: 9 * M, cacheWriteTokens: 9 * M })).toBeCloseTo(5, 10);
+    expect(cost({ promptTokens: M, cachedTokens: M, imageTokens: M, cachedImageTokens: 0 })).toBeCloseTo(0.1, 10);
+  });
+
+  it("a RECORDED Realtime reply with a screenshot: its 323 picture tokens, at the committed prices", () => {
+    const recorded = JSON.parse(readFileSync(new URL("./fixtures/realtime/oob-chart.json", import.meta.url), "utf8")) as {
+      events: { response?: { usage?: RealtimeUsageBlock } }[];
+    };
+    const block = recorded.events.map((event) => event.response?.usage).filter((usage) => usage != null).at(-1)!;
+    const usage = usageFromRealtime("planning", "gpt-realtime-2.1-mini", block)!;
+    expect(usage).toMatchObject({ promptTokens: 6097, cachedTokens: 0, outputTokens: 224, imageTokens: 323 });
+    const { prices } = parsePriceTable(readFileSync(new URL("../llm-prices.json", import.meta.url), "utf8"));
+    expect(estimateCost(usage, prices)).toBeCloseTo((5774 * 0.6 + 323 * 0.8 + 224 * 2.4) / M, 12);
+    expect(formatUsageLine(new UsageTracker(prices).record(usage))).toContain("prompt 6097 (cached 0, pictures 323)");
+  });
+
+  it("the chat model's cache writes reach the price: a first request costs more than a plain one", async () => {
+    const seen: LLMUsage[] = [];
+    openaiCreate.mockResolvedValueOnce(
+      reply([says("hello")], {
+        usage: { ...usage({ input: 8000, output: 20 }), input_tokens_details: { cached_tokens: 0, cache_write_tokens: 7000 } },
+      }),
+    );
+    await new OpenAILLMClient("k", (one) => seen.push(one)).complete("system", "user");
+    expect(seen[0]).toMatchObject({ promptTokens: 8000, cacheWriteTokens: 7000 });
+    const { prices } = parsePriceTable(readFileSync(new URL("../llm-prices.json", import.meta.url), "utf8"));
+    expect(estimateCost({ ...seen[0]!, model: "gpt-6.1-terra" }, prices)).toBeCloseTo((1000 * 1 + 7000 * 1.25 + 20 * 5) / M, 12);
+  });
+
+  it("the table: a picture rate needs its cached one, and a wrong extra is a problem, not a price left out", () => {
+    const table = (extra: object) => parsePriceTable(JSON.stringify({ models: { m: { input: 1, cachedInput: 0.1, output: 10, ...extra } } }));
+    expect(table({ imageInput: 5, cachedImageInput: 0.5, cacheWrite: 2 })).toEqual({ prices: { m: price }, problems: [] });
+    for (const bad of [{ imageInput: 5 }, { cachedImageInput: 1 }, { cacheWrite: "2" }, { cacheWrite: -1 }, { imageInput: "5", cachedImageInput: 1 }]) {
+      expect(table(bad).prices, JSON.stringify(bad)).toEqual({});
+      expect(table(bad).problems).toHaveLength(1);
+    }
+  });
+
+  it("every model the app can use has a price, so a limit can't be passed unseen", () => {
+    const { prices } = parsePriceTable(readFileSync(new URL("../llm-prices.json", import.meta.url), "utf8"));
+    for (const model of [...PROVIDER_MODELS.openai.known, ...PROVIDER_MODELS.anthropic.known, ...REALTIME_MODELS, ...Object.keys(TRANSCRIBE_MODELS)]) {
+      expect(prices[model], model).toBeDefined();
+    }
+    for (const model of REALTIME_MODELS) expect(prices[model], model).toHaveProperty("imageInput");
   });
 });

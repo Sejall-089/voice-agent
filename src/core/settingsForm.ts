@@ -5,6 +5,7 @@ import type { VoiceState } from "./speech/voiceState.ts";
 import { slackConfigured } from "./setup.ts";
 import type { HotkeyChoice, HotkeyRow } from "./hotkeyLabel.ts";
 import type { SetupStep } from "./firstSetup.ts";
+import type { SpendView } from "./spend.ts";
 import type { SettingsTarget } from "./notch/look.ts";
 
 // What crosses the settings window's IPC (src/main/settings/settingsHandlers.ts ↔
@@ -45,6 +46,8 @@ export interface SettingsPayload {
   hotkeys: HotkeyRow[];
   // M42c. The instruction hotkey, and the others it may be.
   hotkey: HotkeyChoice;
+  // M42d. This month's estimated spend and the optional limit (core/spend.ts).
+  spend: SpendView;
   // M42c. The guided setup's step, or null when it is finished, skipped or was never needed.
   setup: SetupStep | null;
 }
@@ -55,6 +58,8 @@ export type SetupKeyReply =
   | { saved: true; restart: "now" | "manual" }
   | { saved: false; sentence: string; canSaveAnyway: boolean };
 export type HotkeyReply = { ok: boolean; sentence: string | null; hotkey: HotkeyChoice } | null;
+// M42d. `sentence`: why a limit couldn't be used.
+export type SpendLimitReply = { ok: boolean; sentence: string | null } | null;
 export type QuitReply = { quitting: true } | { quitting: false; sentence: string } | null;
 
 // M35 (B5). Export log / Delete all my data. A sentence, nothing else: never a path chosen by main
@@ -96,6 +101,7 @@ export interface FieldDef {
 export type HelpId =
   | "openai-keys"
   | "openai-billing"
+  | "openai-usage"
   | "slack-apps"
   | "linear-keys"
   | "github-tokens"

@@ -51,6 +51,9 @@ is a short **crash report** when it breaks, and you can turn that off: see
   instructions returned and what the model wrote** (results, the model's replies, plans it
   proposed, instruction excerpts); a box, off by default, includes them. Read the file before you
   share it.
+- **This month's spend** (M42d). An estimated total for the month, the day counting began, and your
+  limit if you set one. Not what was asked, or when. **Clear history** keeps it; *Delete all my data*
+  doesn't.
 - **Keys.** They are stored in the app's data folder, encrypted with Windows' per-user
   protection. A developer running from source can use a `.env` file instead.
 

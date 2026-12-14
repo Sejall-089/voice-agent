@@ -61,12 +61,16 @@ export function createOnDictateHotkey(
   // M41d. Hold-to-talk: an accepted press is tracked, and letting go after a hold runs
   // `release` (dictationRelease). Absent: Enter only, as before.
   hold?: { start: HoldStart; release: () => boolean },
+  // M42d. The monthly limit is reached and this PC has no voice of its own to fall back on: true, and
+  // it has said so (overLimit.ts). With one, dictation carries on, heard here.
+  overLimit?: (who: string) => boolean,
 ): () => void {
   return (): void => {
     if (busyState && busyState.getState() !== "idle") {
       console.log("[dictate] hotkey ignored - an instruction is already being captured");
       return;
     }
+    if (overLimit?.("dictation hotkey") === true) return;
     // (M25) Logged, like an ignored press already is, so the log shows every press that could
     // have sent a job to the background.
     console.log("[dictate] hotkey accepted");

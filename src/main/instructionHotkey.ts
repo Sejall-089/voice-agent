@@ -144,6 +144,9 @@ export interface InstructionHotkeyDeps {
   // M41d. Hold-to-talk (core/holdToTalk.ts HoldBinding.press): a spoken press is tracked, and
   // letting go after a hold sends (`spokenRelease`). Absent: Enter only, as before.
   hold?: { press(onRelease: () => boolean): void };
+  // M42d. The monthly limit (overLimit.ts): true when it is reached, and then it has said so. Absent:
+  // no limit.
+  overLimit?: (who: string) => boolean;
 }
 
 // M41d. What letting go of the bar's held hotkey does: Enter on an empty box, only while the
@@ -169,7 +172,7 @@ export interface PressLike {
 // True when nothing blocked; when something did, it has already said so (or refocused) and
 // logged why, naming `who`.
 function passesGuards(
-  deps: Pick<InstructionHotkeyDeps, "shell" | "dictation" | "voice" | "speech" | "chain">,
+  deps: Pick<InstructionHotkeyDeps, "shell" | "dictation" | "voice" | "speech" | "chain" | "overLimit">,
   who: "instruction hotkey" | "island instruction" | "ask again",
 ): boolean {
   const { shell, dictation, voice, speech, chain } = deps;
@@ -267,6 +270,11 @@ function passesGuards(
     speech?.speak(toSpokenLine(CHAIN_RUNNING));
     return false;
   }
+
+  // 5. (M42d) The monthly limit is reached. Last: everything above is about something already on
+  //    screen or under way, which the limit never stops. Here, rather than when the plan is made, so
+  //    nobody speaks a whole instruction first and no recording or screenshot is sent.
+  if (deps.overLimit?.(who) === true) return false;
   return true;
 }
 

@@ -10558,6 +10558,32 @@ Post-v0:
       - **Known limits:** dictation's hotkey can't be changed; the list is fixed, with no "press the keys you
         want". What OpenAI sends for an account with no credit was not seen live. A real
         key and a real instruction through the setup are Sejal's to try.
+      - **Sejal's look, 2026-12-15: all worked** (the setup twice with the real key and "what time is it", the
+        hotkey changed and changed back, Quit); the app's log agrees.
+    - **M42d, what changed (2026-12-15, full process).**
+      - **The prices, read again on OpenAI's pages.** The plan said pictures were priced too low. They were,
+        by very little: a screenshot is about 323 tokens, $0.0000646 under. The larger fault was tokens
+        written to gpt-6.1-terra's prompt cache, billed at $1.25 a million and counted at $1, so the first
+        request of a run was up to 20% under. gpt-realtime-2.1-mini's cached text was the other way: $0.06,
+        counted at $0.30 (its cached audio rate). All are data in `llm-prices.json` now (`cacheWrite`,
+        `imageInput`, `cachedImageInput`).
+      - **The month** (`core/spend.ts`): a total, the count of requests with no known price, and the day
+        counting began, in the settings table. Never what was asked. It starts again with the month, in the
+        PC's own time. It is also held in memory, so a save that fails can't lift the limit for that run.
+      - **The limit**, off by default, in dollars. It is asked at the press (`main/overLimit.ts`): last of
+        the guards, so a question or a confirm already on screen can still be answered, and before the
+        microphone, the screenshot and OpenAI. The notch says so, with **Change limit**. A job already
+        running finishes.
+      - **Dictation at the limit** is heard by the voice on this PC. With none installed it is refused the
+        same way, before it starts.
+      - **Tests:** 5565 green across 230 files (143 skipped). 21 rules broken on purpose, all noticed. One
+        test asserts that every model the app can use has a price.
+      - **The built app** (`scripts/spend-recon.mjs`, all passed, a made-up key): the total read back after a
+        restart; at the limit the notch refused and OpenAI was asked nothing; **Change limit** opened the card;
+        with the limit off, OpenAI's real refusal of the key was shown in our words (M42c's fix).
+      - **Known limits:** it is an estimate for one PC. A request that failed or was cut off before OpenAI
+        reported its size isn't in it. It has not been compared with OpenAI's usage page yet: that is a box on
+        the live checklist.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

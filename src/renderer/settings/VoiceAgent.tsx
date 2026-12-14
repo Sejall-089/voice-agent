@@ -199,6 +199,7 @@ export function VoiceAgent(): JSX.Element {
         {page === "status" && (
           <Status
             payload={payload}
+            spot={spot}
             navigate={navigate}
             reload={reload}
             openSetup={() => onSetupStep(payload.firstRun ? "key" : "microphone")}

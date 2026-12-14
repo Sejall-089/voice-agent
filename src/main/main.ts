@@ -45,6 +45,8 @@ import { ISLAND_START, islandWindow } from "../core/island.ts";
 import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
+import { createOverLimit } from "./overLimit.ts";
+import { SpendLedger } from "../core/spend.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
@@ -608,7 +610,9 @@ app.whenReady().then(() => {
   // an app that silently never started.
   let llm: ReturnType<typeof createLLMClient>;
   // One usage log for every model call, chat and Realtime alike, so the session total is one.
-  const usageLog = createUsageLog(priceText, (line) => console.log(`[llm] ${line}`));
+  // M42d. And each call's estimate goes to the month's total (core/spend.ts), kept across restarts.
+  const spend = new SpendLedger(settings, () => new Date(), (line) => console.log(line));
+  const usageLog = createUsageLog(priceText, (line) => console.log(`[llm] ${line}`), (cost) => spend.add(cost));
   // M37b. Whether OpenAI Realtime can be the voice here (OpenAI and a key). Throws, like the
   // other model settings, on an LLM_REALTIME_MODEL or (M40) LLM_TRANSCRIBE_MODEL it does not know.
   let realtime: RealtimeAvailability;
@@ -904,6 +908,7 @@ app.whenReady().then(() => {
         connectorStubs: connectorTools.stubs.map((tool) => tool.name),
         checks: createSettingsChecks(),
         crashReports: crashReporter,
+        spend,
         // M35 (B3): launched only from the Settings button — never as a side effect of an
         // instruction (spec §2).
         chrome: chromeLauncher,
@@ -1204,8 +1209,15 @@ app.whenReady().then(() => {
   // dictation is off; all three read at each dictation. With "Tidy what I dictate" on (off by
   // default) its words are then cleaned, and typed only if core/dictationCleanup.ts accepts them. whisper is behind every failure, as for
   // the bar, so dictation now works with no whisper at all whenever Realtime does.
+  // M42d. And, once the monthly limit is reached, on this computer.
+  const dictationGoesOut = (): boolean =>
+    realtime.available && voiceMode(settings) === "realtime" && !privateDictation(settings);
   const dictationSlot = new RealtimeSlot(() => {
-    if (!realtime.available || voiceMode(settings) !== "realtime" || privateDictation(settings)) return null;
+    if (!realtime.available || !dictationGoesOut()) return null;
+    if (spend.reached()) {
+      console.log("[dictate] the monthly limit is reached: heard on this computer");
+      return null;
+    }
     const { model, transcribeModel, apiKey } = realtime;
     const vocabulary = vocabularyForPress();
     return new RealtimePress(
@@ -1274,7 +1286,10 @@ app.whenReady().then(() => {
   const barHold = holdToTalk.bind("bar", () => hotkeyPickerRef?.current() ?? null);
   const dictateHold = holdToTalk.bind("dictation", () => dictateAccelerator);
 
+  // M42d. The monthly limit, asked at every press (overLimit.ts).
+  const overLimit = createOverLimit({ spend, shell, speech, log: (line) => console.log(line) });
   const instructionDeps = {
+    overLimit,
     shell,
     dictation,
     voice,
@@ -1328,6 +1343,8 @@ app.whenReady().then(() => {
         startingSomethingElse,
         // M41d. Letting go of a held Ctrl+M does what Enter does.
         { start: dictateHold, release: dictationRelease(dictation) },
+        // M42d. Only when there is no voice on this computer to carry on with.
+        (who) => transcriber === null && dictationGoesOut() && overLimit(who),
       )
     : null;
   const dictateHotkey = onDictate

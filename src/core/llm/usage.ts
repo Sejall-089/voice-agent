@@ -46,6 +46,11 @@ export interface LLMUsage {
   // models after gpt-4o-mini-transcribe report `{"type":"duration","seconds":N}`). Absent for a
   // call billed by tokens; when present, the token counts are 0 and mean nothing.
   audioSeconds?: number;
+  // M42d. Parts of `promptTokens` with a price of their own on some models: a picture's tokens (and
+  // the part of them served from the cache), and tokens written to the cache. Absent: none reported.
+  imageTokens?: number;
+  cachedImageTokens?: number;
+  cacheWriteTokens?: number;
 }
 
 export type UsageSink = (usage: LLMUsage) => void;
@@ -55,6 +60,11 @@ export interface TokenPrice {
   input: number;
   cachedInput: number;
   output: number;
+  // M42d. For a model that charges its own rate for pictures, both together; and for one that charges
+  // for writing to the prompt cache. Absent: billed as any other input.
+  imageInput?: number;
+  cachedImageInput?: number;
+  cacheWrite?: number;
 }
 
 // M40. USD per minute of audio, for a model billed by duration (OpenAI's model pages).
@@ -101,11 +111,25 @@ export function parsePriceTable(text: string | null): ParsedPriceTable {
   const problems: string[] = [];
   for (const [model, entry] of Object.entries(models as Record<string, unknown>)) {
     const fields = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : {};
-    const { input, cachedInput, output, perMinute } = fields;
-    const tokenFields = input !== undefined || cachedInput !== undefined || output !== undefined;
+    const { input, cachedInput, output, perMinute, imageInput, cachedImageInput, cacheWrite } = fields;
+    const extras = [imageInput, cachedImageInput, cacheWrite];
+    const tokenFields = [input, cachedInput, output, ...extras].some((value) => value !== undefined);
+    // Optional, but a wrong one is a problem, not a price quietly left out.
+    const extrasOk =
+      extras.every((value) => value === undefined || isPrice(value)) && (imageInput === undefined) === (cachedImageInput === undefined);
+    if (!extrasOk) {
+      problems.push(`the price for "${model}" needs numeric imageInput and cachedImageInput together, and a numeric cacheWrite`);
+      continue;
+    }
     // An entry with both kinds of price is refused: which one applies would be a guess.
     if (perMinute === undefined && isPrice(input) && isPrice(cachedInput) && isPrice(output)) {
-      prices[model] = { input, cachedInput, output };
+      prices[model] = {
+        input,
+        cachedInput,
+        output,
+        ...(isPrice(imageInput) && isPrice(cachedImageInput) ? { imageInput, cachedImageInput } : {}),
+        ...(isPrice(cacheWrite) ? { cacheWrite } : {}),
+      };
     } else if (!tokenFields && isPrice(perMinute)) {
       prices[model] = { perMinute };
     } else {
@@ -127,10 +151,19 @@ export function estimateCost(usage: LLMUsage, prices: PriceTable): number | null
   if (price === undefined) return null;
   if ("perMinute" in price) return usage.audioSeconds === undefined ? null : (usage.audioSeconds / 60) * price.perMinute;
   if (usage.audioSeconds !== undefined) return null;
+  // M42d: every input token is counted once, in exactly one of five places: new or cached, picture or
+  // not, and (of the new ones that aren't a picture) written to the cache or not.
   const cached = Math.min(usage.cachedTokens, usage.promptTokens);
+  const fresh = usage.promptTokens - cached;
+  const cachedImages = Math.min(usage.cachedImageTokens ?? 0, usage.imageTokens ?? 0, cached);
+  const freshImages = Math.min((usage.imageTokens ?? 0) - cachedImages, fresh);
+  const writes = Math.min(usage.cacheWriteTokens ?? 0, fresh - freshImages);
   return (
-    ((usage.promptTokens - cached) * price.input +
-      cached * price.cachedInput +
+    ((fresh - freshImages - writes) * price.input +
+      writes * (price.cacheWrite ?? price.input) +
+      freshImages * (price.imageInput ?? price.input) +
+      (cached - cachedImages) * price.cachedInput +
+      cachedImages * (price.cachedImageInput ?? price.cachedInput) +
       usage.outputTokens * price.output) /
     1_000_000
   );
@@ -192,6 +225,8 @@ export class UsageTracker {
 
 const usd = (amount: number): string => `$${amount.toFixed(4)}`;
 
+const part = (name: string, tokens: number | undefined): string => (tokens === undefined || tokens === 0 ? "" : `, ${name} ${tokens}`);
+
 // One log line for one call. Token counts and a model name only — never a prompt, a reply or a
 // key.
 export function formatUsageLine({ usage, costUsd, session }: RecordedUsage): string {
@@ -200,7 +235,7 @@ export function formatUsageLine({ usage, costUsd, session }: RecordedUsage): str
   const counts =
     usage.audioSeconds !== undefined
       ? `audio ${usage.audioSeconds} s, `
-      : `prompt ${usage.promptTokens} (cached ${usage.cachedTokens}), ` +
+      : `prompt ${usage.promptTokens} (cached ${usage.cachedTokens}${part("pictures", usage.imageTokens)}${part("cache writes", usage.cacheWriteTokens)}), ` +
         `output ${usage.outputTokens} (reasoning ${usage.reasoningTokens ?? "n/a"}), `;
   return (
     `${usage.purpose} ${usage.model}: ${counts}` +
@@ -213,11 +248,20 @@ export function formatUsageLine({ usage, costUsd, session }: RecordedUsage): str
 // The sink the running app uses: one line per call, through whatever `log` is given. Lives here
 // rather than in main.ts so that it has a test (CLAUDE.md: nothing in main.ts can have one).
 // A problem with the price table is said once, at the start, and the calls are still logged.
-export function createUsageLog(priceText: string | null, log: (line: string) => void): UsageSink {
+// M42d: `onCost` is told each call's estimated cost (null: no price) for the month's total.
+export function createUsageLog(
+  priceText: string | null,
+  log: (line: string) => void,
+  onCost?: (costUsd: number | null) => void,
+): UsageSink {
   const { prices, problems } = parsePriceTable(priceText);
   for (const problem of problems) log(`usage: ${problem} (llm-prices.json) — costs may be missing`);
   const tracker = new UsageTracker(prices);
-  return (usage) => log(formatUsageLine(tracker.record(usage)));
+  return (usage) => {
+    const recorded = tracker.record(usage);
+    onCost?.(recorded.costUsd);
+    log(formatUsageLine(recorded));
+  };
 }
 
 // Hand one call's usage to the sink. A throwing sink is swallowed: the model has already
@@ -245,8 +289,13 @@ export interface OpenAIUsageBlock {
 }
 
 // OpenAI's Responses API: `input_tokens` already includes the cached ones, and `output_tokens`
-// already includes the reasoning ones. `cache_write_tokens` is billed at 1.25 times the input rate
-// on gpt-6.1-terra; like Anthropic's below, it is counted as plain input here, a small undercount.
+// already includes the reasoning ones. `cache_write_tokens` (part of `input_tokens`) has its own,
+// higher price on gpt-6.1-terra: llm-prices.json cacheWrite.
+const someTokens = <K extends "imageTokens" | "cachedImageTokens" | "cacheWriteTokens">(
+  key: K,
+  tokens: number | undefined,
+): Partial<Record<K, number>> => (tokens === undefined || tokens === 0 ? {} : ({ [key]: tokens } as Partial<Record<K, number>>));
+
 export function usageFromOpenAI(
   purpose: LLMPurpose,
   model: string,
@@ -261,6 +310,7 @@ export function usageFromOpenAI(
     cachedTokens: usage.input_tokens_details?.cached_tokens ?? 0,
     reasoningTokens: usage.output_tokens_details?.reasoning_tokens ?? null,
     outputTokens: usage.output_tokens,
+    ...someTokens("cacheWriteTokens", usage.input_tokens_details?.cache_write_tokens),
   };
 }
 
@@ -295,9 +345,9 @@ export function usageFromAnthropic(
 
 // OpenAI Realtime (M37b), from `response.done`'s `usage` or a transcription's. `input_tokens`
 // already includes the cached ones (and any image and audio tokens), `output_tokens` the
-// reasoning ones — the same arithmetic as the chat API, under different names. Image and audio
-// input tokens are counted at the model's one input price in llm-prices.json, which is a
-// slight undercount for images on gpt-realtime-2.1-mini ($0.80 against $0.60 a million).
+// reasoning ones — the same arithmetic as the chat API, under different names. M42d: a picture's
+// tokens are read apart, because they have their own price (llm-prices.json imageInput). Audio tokens
+// are not: the app never sends the model audio to answer, only to transcribe, which is billed apart.
 //
 // M40b: the transcription models after gpt-4o-mini-transcribe report no tokens at all, only
 // `{"type":"duration","seconds":N}` (whole seconds, measured 2 to 15). Before M40 that read as
@@ -308,7 +358,13 @@ export interface RealtimeUsageBlock {
   input_tokens?: number;
   output_tokens?: number;
   // A transcription's token usage also splits text and audio (recorded, M37a); not read.
-  input_token_details?: { cached_tokens?: number; text_tokens?: number; audio_tokens?: number } | null;
+  input_token_details?: {
+    cached_tokens?: number;
+    text_tokens?: number;
+    audio_tokens?: number;
+    image_tokens?: number;
+    cached_tokens_details?: { image_tokens?: number } | null;
+  } | null;
   output_token_details?: { reasoning_tokens?: number } | null;
 }
 
@@ -330,5 +386,7 @@ export function usageFromRealtime(
     cachedTokens: usage.input_token_details?.cached_tokens ?? 0,
     reasoningTokens: usage.output_token_details?.reasoning_tokens ?? null,
     outputTokens: usage.output_tokens,
+    ...someTokens("imageTokens", usage.input_token_details?.image_tokens),
+    ...someTokens("cachedImageTokens", usage.input_token_details?.cached_tokens_details?.image_tokens),
   };
 }

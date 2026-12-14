@@ -36,6 +36,7 @@ import { readHistoryQuery, type HistoryQuery } from "../../core/historySearch.ts
 import type { HistoryEntry } from "../../core/jobs/JobStore.ts";
 import type { HotkeyChoice, HotkeyRow } from "../../core/hotkeyLabel.ts";
 import { readSetupStep, saveSetupStep, setupStep } from "../../core/firstSetup.ts";
+import { parseLimit, usdLabel, type SpendView } from "../../core/spend.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
 import {
   featureStatus,
@@ -51,6 +52,7 @@ import {
   type SettingsPayload,
   type HotkeyReply,
   type QuitReply,
+  type SpendLimitReply,
   type SetupKeyReply,
   type TestSection,
 } from "../../core/settingsForm.ts";
@@ -76,6 +78,7 @@ import { describeFailure } from "../runInstruction.ts";
 export const HELP_URLS: Readonly<Record<HelpId, string>> = {
   "openai-keys": "https://platform.openai.com/api-keys",
   "openai-billing": "https://platform.openai.com/settings/organization/billing/overview",
+  "openai-usage": "https://platform.openai.com/usage",
   "slack-apps": "https://api.slack.com/apps",
   "linear-keys": "https://linear.app/settings/account/security",
   "github-tokens": "https://github.com/settings/personal-access-tokens",
@@ -131,6 +134,8 @@ export interface SettingsDeps {
   hotkeys: () => HotkeyRow[];
   // M42c. The instruction hotkey (src/main/HotkeyPicker.ts).
   hotkey: { choice(): HotkeyChoice; choose(combo: string): { ok: boolean; sentence: string | null } };
+  // M42d. This month's spend and the limit (src/core/spend.ts SpendLedger).
+  spend: { view(): SpendView; setLimit(limit: number | null): void };
   // M42c. Quit, from Status. `busy`: a job is running or waiting.
   app: { busy(): boolean; quit(): void };
   // M39g. The page and card a "Set up" button asked for, taken once (settingsWindowOptions.ts).
@@ -223,6 +228,7 @@ export function clearedSentence(compacted: boolean, logGone: boolean): string {
 }
 
 // M42c.
+export const LIMIT_INVALID = "Type an amount in dollars, like 5 or 2.50.";
 export const QUIT_BUSY = "Something is still running, and quitting stops it.";
 
 export const EXPORT_CANCELLED = "Not saved.";
@@ -294,6 +300,7 @@ export function createSettingsIpc(
       voice: { state: deps.voice.status(), sizeLabel: packSizeLabel() },
       hotkeys: deps.hotkeys(),
       hotkey: deps.hotkey.choice(),
+      spend: deps.spend.view(),
       setup: setupStep(deps.store, firstRun(config)),
     };
   };
@@ -425,6 +432,16 @@ export function createSettingsIpc(
       setHearMyNames(deps.store, on);
       deps.log(`[settings] help it hear my names: ${on ? "on" : "off"}`);
       return { hearMyNames: hearMyNames(deps.store) };
+    }),
+
+    // M42d. At once: asked at the next press. Null turns the limit off.
+    "settings:set-spend-limit": guarded("set-spend-limit", async (typed) => {
+      if (typed !== null && typeof typed !== "string") return null;
+      const limit = typed === null ? null : parseLimit(typed);
+      if (typed !== null && limit === null) return { ok: false, sentence: LIMIT_INVALID } satisfies SpendLimitReply;
+      deps.spend.setLimit(limit);
+      deps.log(`[settings] monthly limit: ${limit === null ? "off" : usdLabel(limit)}`);
+      return { ok: true, sentence: null } satisfies SpendLimitReply;
     }),
 
     // M42b. At once. The switch is CrashStore's, not the settings table's: see there.

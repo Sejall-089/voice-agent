@@ -44,6 +44,8 @@ function harness(
     heard?: string;
     // M37b. A Realtime slot that records what the handler does with presses.
     realtime?: boolean;
+    // M42d. The monthly limit is reached (overLimit.ts says so itself).
+    overLimit?: boolean;
   } = {},
 ) {
   const events: string[] = [];
@@ -131,6 +133,11 @@ function harness(
     voice: options.noVoice === true ? null : voice,
     speech,
     chain: { isRunning: () => chaining },
+    overLimit: (who) => {
+      if (options.overLimit !== true) return false;
+      events.push(`overLimit:${who}`);
+      return true;
+    },
     runInstruction: (instruction: string, _input, timing, press) => {
       events.push(`run:${instruction}`);
       timings.push(timing);
@@ -1169,4 +1176,29 @@ describe("ask again (M39g)", () => {
     await settle();
     expect(events.some((event) => event.startsWith("narrate:"))).toBe(false);
   });
+});
+
+// M42d. Refused at the press: nothing is opened, heard, pictured or sent.
+describe("at the monthly limit", () => {
+  it.each([["the hotkey", undefined, "instruction hotkey"], ["Ask again", { prefill: "summarize my inbox" }, "ask again"]] as const)(
+    "%s does nothing but say so",
+    async (_name, press, who) => {
+      const { onHotkey, events, screenBegins, presses } = harness({ overLimit: true, realtime: true });
+      onHotkey(press);
+      await settle();
+      expect(events).toEqual([`overLimit:${who}`]);
+      expect([screenBegins, presses]).toEqual([[], []]);
+    },
+  );
+
+  // A question already on screen can still be answered: the limit is only about something new.
+  it.each([{ confirmPending: true }, { askPending: true }, { chaining: true }, { dictating: true }])(
+    "what is already under way comes first: %o",
+    async (state) => {
+      const { onHotkey, events } = harness({ overLimit: true, ...state });
+      onHotkey();
+      await settle();
+      expect(events.some((event) => event.startsWith("overLimit"))).toBe(false);
+    },
+  );
 });

@@ -1039,6 +1039,11 @@ itself — and it's the seam where this app plugs into the larger personal-OS en
   one stored value, because saving the key restarts the app. `renderer/settings/pages/Setup.tsx` draws it
   in the Voice Agent window. `main/HotkeyPicker.ts` owns the instruction hotkey: it registers a new choice
   before letting the old one go, so a refusal never leaves the app without one.
+- **Every model call is priced once, and the month is refused at the press (M42d).** The one usage sink
+  (`core/llm/usage.ts`) feeds `core/spend.ts`, which keeps this month's total and the optional limit in
+  the settings table. `main/overLimit.ts` is the last guard in `instructionHotkey.ts`, shared by the
+  hotkey, a typed line and "Ask again": before the microphone, the screenshot and OpenAI. It never stops
+  a job that has started.
 - **Links are opened by main, on its own check.** The result bar draws only `https` links to an
   exact, short list of hosts, and main validates a URL again before opening it. The bar's own
   window never navigates.

@@ -17,12 +17,13 @@ import {
   readStoredSettings,
   type SecretBox,
 } from "../src/core/secrets.ts";
+import { SpendLedger } from "../src/core/spend.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
 import type { SettingsPayload } from "../src/core/settingsForm.ts";
 import type { VoiceState } from "../src/core/speech/voicePack.ts";
 import type { ChannelLookup } from "../src/core/types.ts";
 import { CHROME_VERIFIED, chromeCheckSentence, type ChromeCheck } from "../src/core/browser/chromeHelper.ts";
-import { DEV_SERVER_RESTART, HELP_URLS, QUIT_BUSY, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
+import { DEV_SERVER_RESTART, HELP_URLS, LIMIT_INVALID, QUIT_BUSY, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { historyPage } from "../src/core/history.ts";
@@ -135,8 +136,11 @@ function world(
     },
   };
   let crashReportsOn = true;
+  // The real one: what the window is told is what a press will ask.
+  const spend = new SpendLedger(store, () => new Date(2026, 11, 1));
   const ipc = createSettingsIpc(
     {
+      spend,
       crashReports: { isOn: () => crashReportsOn, setOn: (on) => void (crashReportsOn = on) },
       store,
       box: secretBox,
@@ -259,6 +263,7 @@ function world(
   historyLog = (line) => void logged.push(line);
   const call = (channel: string, ...args: unknown[]) => ipc[channel]!(SETTINGS_WINDOW, ...args);
   return {
+    spend,
     store,
     ipc,
     call,
@@ -311,6 +316,7 @@ describe("every channel answers the settings window only", () => {
     ["settings:save", [{ OPENAI_API_KEY: SENTINEL }]],
     ["settings:set-clipboard", [false]],
     ["settings:set-screen", [false]],
+    ["settings:set-spend-limit", ["5"]],
     ["settings:test", ["openai", { OPENAI_API_KEY: SENTINEL }]],
     ["settings:restart", []],
     ["settings:help", ["openai-keys"]],
@@ -359,7 +365,7 @@ describe("every channel answers the settings window only", () => {
     expect(w.store.get("setup.step")).toBeNull();
   });
 
-  it("lists exactly these thirty-three channels", () => {
+  it("lists exactly these channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -385,6 +391,7 @@ describe("every channel answers the settings window only", () => {
       "settings:set-private-dictation",
       "settings:set-screen",
       "settings:set-send-while-speaking",
+      "settings:set-spend-limit",
       "settings:set-tidy-dictation",
       "settings:set-voice-mode",
       "settings:setup-key",
@@ -1029,6 +1036,30 @@ describe("the guided setup's key", () => {
     expect((await read(w)).setup).toBeNull();
     expect(await w.call("settings:setup-step", "everything")).toBeNull();
     expect(w.store.get("setup.step")).toBe("done");
+  });
+});
+
+describe("this month's spend and the limit (M42d)", () => {
+  it("the payload has the month; a limit applies at once, and the log has the amount only", async () => {
+    const w = world();
+    w.spend.add(2);
+    expect(((await w.call("settings:get")) as SettingsPayload).spend).toEqual({ usd: 2, unpriced: 0, since: null, limit: null, reached: false });
+    expect(await w.call("settings:set-spend-limit", "$2")).toEqual({ ok: true, sentence: null });
+    expect(w.spend.reached()).toBe(true);
+    expect(((await w.call("settings:get")) as SettingsPayload).spend).toMatchObject({ limit: 2, reached: true });
+    expect(await w.call("settings:set-spend-limit", null)).toEqual({ ok: true, sentence: null });
+    expect(w.spend.reached()).toBe(false);
+    expect(w.logged).toEqual(["[settings] monthly limit: $2.00", "[settings] monthly limit: off"]);
+  });
+
+  it("something that isn't an amount is refused, and leaves the limit that was there", async () => {
+    const w = world();
+    await w.call("settings:set-spend-limit", "5");
+    for (const bad of ["", "0", "lots", "5,50"]) {
+      expect(await w.call("settings:set-spend-limit", bad), bad).toEqual({ ok: false, sentence: LIMIT_INVALID });
+    }
+    for (const bad of [5, undefined, {}, true]) expect(await w.call("settings:set-spend-limit", bad)).toBeNull();
+    expect(w.spend.limit()).toBe(5);
   });
 });
 

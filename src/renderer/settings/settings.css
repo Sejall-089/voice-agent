@@ -580,6 +580,43 @@ kbd {
   text-align: right;
 }
 
+/* --- Spending (M42d) --- */
+.spend-figure {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.spend-figure span {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.spend-limit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.spend-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.spend-amount input {
+  width: 96px;
+}
+
+.spend-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.spend-note.reached,
+.spend-note[role="status"] {
+  color: var(--question);
+}
+
 /* --- The guided setup (M42c) --- */
 .setup {
   max-width: 580px;

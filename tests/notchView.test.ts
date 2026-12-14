@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { answerIsLong, barsMode, notchKind, type NotchInputs } from "../src/core/notch/view.ts";
 import { BAR_MAX, BAR_MIN, SWEEP_SHARE, THINK_CYCLE_MS, barTargets, sweepPosition } from "../src/core/notch/bars.ts";
-import { buttonFor, type NotchEcho, type ResultLook } from "../src/core/notch/look.ts";
+import { buttonFor, readSettingsTarget, type NotchEcho, type ResultLook } from "../src/core/notch/look.ts";
 import { stepFinished, stepStarted, stepsView } from "../src/core/notch/steps.ts";
 import type { PlannedStep } from "../src/core/types.ts";
 
@@ -168,6 +168,12 @@ describe("the bars", () => {
 describe("buttonFor: the white button beside a reply", () => {
   it("first run: Open settings, at the OpenAI card", () => {
     expect(buttonFor({ kind: "firstRun" }, true)).toEqual({ label: "Open settings", target: { page: "accounts", card: "openai" } });
+  });
+
+  it("at the monthly limit: Change limit, at the spending card, which the settings window accepts", () => {
+    const button = buttonFor({ kind: "overLimit" }, true);
+    expect(button).toEqual({ label: "Change limit", target: { page: "status", card: "spending" } });
+    expect(readSettingsTarget(button!.target)).toEqual(button!.target);
   });
 
   it("not set up: the FIRST named feature's button", () => {
