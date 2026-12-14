@@ -1,7 +1,6 @@
 // Settings-window recon (M35, B2b checks S3–S6 in docs/M35-release-checklist.md).
 //
 //   npm run build
-//   npm run rebuild:electron            (better-sqlite3 for Electron; `npm test` flips it back)
 //   node scripts/ask-recon/run.mjs settings-window
 //
 // What it opens: ONE HIDDEN window — the real settings page with its real preload, wired to the

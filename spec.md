@@ -160,13 +160,10 @@ two-tracker choice and the failure wording are NOT yet run live (§9):**
   involved, and it is never played over a recording, a dictation or the app's own voice.
 - **`jobStatus`**, a `safe` tool: "are my agents done yet?" is answered from the job records by
   a fixed template. No other tool is added.
-- **One running instance.** A second launch focuses the first and exits. Under `npm run dev`
-  that needed one more step (live finding after M23): `predev` force-rebuilt the SQLite binary,
-  which Windows will not delete while the running app has it loaded, so npm stopped before a
-  second Electron reached the lock. `scripts/predev.mjs` now skips the rebuild when the binary
-  is in use **and** recorded as the Electron build (every rebuild clears a stamp first and
-  writes what it built only on success, `node_modules/better-sqlite3/.native-target`); held and
-  anything else, it fails with a sentence saying so. Real launch: `scripts/second-launch-recon.mjs`.
+- **One running instance.** A second launch focuses the first and exits, under `npm run dev` too.
+  (Until M42a `npm run dev` rebuilt SQLite for Electron first, and `npm test` rebuilt it for Node;
+  better-sqlite3 13 ships one binary both load, so that step and `scripts/predev.mjs` are gone.)
+  Real launch: `scripts/second-launch-recon.mjs`.
 - **Still out**: resuming a job after a restart, a job that plans again after seeing a result
   (the open-ended loop below is unchanged), scheduling, answering a confirm by voice, a tray
   icon, and any pill control beyond open-the-dialog / cancel / mute.
@@ -457,7 +454,7 @@ If a task seems to require anything in the OUT list, stop and flag it.
 | Active window      | `active-win` (optional)                  | If it complicates the build, skip; context still works from clipboard. |
 | Speech to text (M7)| **whisper.cpp**, local, via a spawned `whisper-cli.exe` | No cloud STT, no API key, no new npm dependency. Audio is captured in the renderer (Web Audio → 16 kHz mono WAV); `src/core/transcribers/`. |
 | Browser control (M10, extended M11)| **Chrome DevTools Protocol** over `ws`, hand-rolled (`core/browser/`) | One `CdpClient` (app-agnostic) attaches to a Chrome the user starts with `--remote-debugging-port` + a dedicated `--user-data-dir` (Chrome 136+ refuses the port on the default profile); `ChromeGmail` and `ChromeNotion` are the per-app layers on top. `ws` is pure JS — no second native rebuild. Not puppeteer: the element-resolution logic is the safety-critical part and stays in our own tested code. M11 added real CDP-level input (`Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`) alongside the `Input.insertText` M10 already used — Notion's editor ignores JS-dispatched `.click()`/`.focus()`/`execCommand()` (they report success but save nothing); only genuine device-level input registers. |
-| System-wide input (M12) | **`SendInput` + `KEYEVENTF_UNICODE`**, hand-rolled over a persistent PowerShell host process (`src/main/shell/WindowsInputInjector.ts`) | The one Windows primitive with a real success signal: it returns the count of keystrokes the OS actually accepted, so a short write (most often UIPI blocking an unelevated process from typing into an elevated window) is a thrown error, never a silently-swallowed partial type — the same discipline M11 learned the hard way when `execCommand()` reported success and saved nothing. UI Automation's `ValuePattern.SetValue` was considered and rejected: it has no insert-at-caret operation, only whole-value replacement, which is destructive exactly where dictation must not be. Clipboard + `Ctrl+V` was rejected too — `getContext()` already uses the clipboard as this app's own context-capture channel (§4), and routing dictation through it would race that. PowerShell (`Add-Type` compiling one P/Invoke declaration, once, at construction) rather than a native node module — same reasoning as whisper.cpp's spawned binary: this repo already rebuilds `better-sqlite3` twice per install, and a second native addon would double that fragility. |
+| System-wide input (M12) | **`SendInput` + `KEYEVENTF_UNICODE`**, hand-rolled over a persistent PowerShell host process (`src/main/shell/WindowsInputInjector.ts`) | The one Windows primitive with a real success signal: it returns the count of keystrokes the OS actually accepted, so a short write (most often UIPI blocking an unelevated process from typing into an elevated window) is a thrown error, never a silently-swallowed partial type — the same discipline M11 learned the hard way when `execCommand()` reported success and saved nothing. UI Automation's `ValuePattern.SetValue` was considered and rejected: it has no insert-at-caret operation, only whole-value replacement, which is destructive exactly where dictation must not be. Clipboard + `Ctrl+V` was rejected too — `getContext()` already uses the clipboard as this app's own context-capture channel (§4), and routing dictation through it would race that. PowerShell (`Add-Type` compiling one P/Invoke declaration, once, at construction) rather than a native node module — same reasoning as whisper.cpp's spawned binary: a second native addon is a second thing tied to Node's and Electron's versions. |
 | Text to speech (M14)| **Piper**, local, via a spawned `piper.exe` | No cloud TTS, no API key, no new npm dependency — the same shape and the same reasoning as whisper.cpp above, and local for the same reason voice INPUT is. Behind `SpeechSynthesizer` (`core/types.ts`, beside `Transcriber`), so an ElevenLabs implementation is a later swap that touches nothing else. Rejected: SAPI / Chromium's `speechSynthesis` (zero install and trivial to stop mid-word, but the built-in Windows voices are the robotic ones — kept as the named fallback if Piper's setup friction proves worse than it looks), and Kokoro via `onnxruntime-node` (better still, but a second native addon, which this repo has now refused twice for the same reason). The maintained build is `OHF-Voice/piper1-gpl` (`pip install piper-tts`); the archived `rhasspy/piper` v1.2.0 zip is the no-Python option. The wrapper spawns a path from `.env`, so which one is installed is a README decision, not an architecture one. The voice model is downloaded ONCE, ahead of time — a "nothing leaves the machine" feature must not make a network call on its first utterance. **It receives non-ASCII input as mojibake, and this is now measured rather than inferred**: an en dash (U+2013, bytes `E2 80 93`) came back as spoken "â €" — the Windows-1252 reading of those bytes. Recon's Q6 synthesized the same sentence with and without `PYTHONUTF8=1` and only the second was intelligible, so `PiperSynthesizer` sets it (and `PYTHONIOENCODING`) **by default** rather than leaving it to composition: it is a property of the engine, not a choice, and a fact a caller can forget is a bug waiting to happen. `core/speech.ts` still maps typographic characters to ASCII, now as belt-and-braces rather than as the only defence. **The word conversions are a separate matter and remain load-bearing**: with the encoding fixed, `3:00–4:00 PM` is still read as disconnected digits with the dash dropped silently, so "to" has to be supplied by us — the engine applies no time normalisation of its own, and a colon is read digit by digit. Empty and whitespace-only input exit non-zero, so an empty utterance is an error to prevent, not a silence to tolerate. |
 | Screen capture (M15)| **`desktopCapturer`** (electron), with `setContentProtection` on our own windows | Measured, not assumed — `scripts/screen-recon.mjs` runs under electron and answers eight questions before any of it was designed around. What it found: `thumbnailSize` is honoured EXACTLY in both directions (asking for the display's native pixel size returns exactly that; asking in DIP returns exactly that); `source.display_id` carries the same identifier as `Display.id`, so the source↔display join is real; one capture of a 1920x1080 display takes ~310ms and is 170 KB as PNG / 115 KB as JPEG(q80); `nativeImage.resize()` to a 1568 long edge costs 14ms and preserves the aspect ratio exactly. **The load-bearing finding is Q3**: `setContentProtection(true)` (Windows' `WDA_EXCLUDEFROMCAPTURE`) excludes one of our own windows from our OWN `desktopCapturer` call — measured at 98.4% of a probe window captured unprotected against 0.0% protected, taking effect on the very next frame with no lag. That is what makes LAZY capture viable: the screenshot is taken inside the `pointAt` handler, while the command bar is sitting open in front of whatever is being asked about, and the bar is simply not in the picture. Without it the fallback was to capture at hotkey-press time into planner-owned scratch state, which would photograph the screen on every instruction including the ones that never look at it. `Graphics.CopyFromScreen` over the existing PowerShell host was the alternative considered; a native addon was not, for the reason this repo has now refused one three times. **M36 correction (`scripts/screen-talk-recon.cjs`, Electron 33):** the protection is silently LOST when set before a window's first show (96.8% of a probe captured), and M15's recon only ever set it after showing. The bar, pill and overlay all set it at creation, so none was excluded from M16 to M35. `src/main/contentProtection.ts` (`keepOutOfCaptures`) now sets it at creation and again on every `show`; measured 0.0%. M36 captures at hotkey time (the display under the cursor, JPEG q70, long edge 1280, ~300 ms, ~85 KB), started before the bar shows and awaited only when the context is built. |
 | ~~Vision model (M15)~~ — **REMOVED at M16.10** | n/a | Grounding no longer uses a vision model at all. M15 sent a downscaled screenshot to Anthropic (or OpenAI) behind a `VisionLocator` interface and took a bounding box back; live testing found it returning the WRONG CONTROL on dense native chrome, so M16 replaced it with UI Automation, which supplies exact rectangles, and the planner's own `LLMClient`, which picks one BY NUMBER. `VISION_ENABLED` / `VISION_PROVIDER` / `VISION_MODEL`, `ModelVisionLocator`, both provider adapters, the frame-size policy and `ScreenSurface.capture()` are all deleted. See §6d and the M15 write-up for the measurements that decided it. |
@@ -10447,7 +10444,8 @@ Post-v0:
       takes individuals only in the US and Canada); nobody should have to report a crash or turn reporting on, and the
       app should recover by itself; this repository stays public.
     - **Build order:**
-      - M42a, Electron 33 (no security fixes since April 2025) to a supported major;
+      - M42a, Electron 33 (no security fixes since April 2025) to a supported major: **built 2026-12-14,
+        Electron 45.7.0** (below);
       - M42b, recovery, and crash reports **on by default** with one plain line and a switch (the roadmap had
         them opt-in);
       - M42c, first-run setup, a Quit button, a hotkey choice;
@@ -10455,6 +10453,36 @@ Post-v0:
       - M42e, one place for the OpenAI key and address;
       - M42f, CI, draft releases, auto-update;
       - M42g, the docs and M35's leftovers.
+    - **M42a, what changed (2026-12-14).**
+      - **Versions:** Electron 33.4.11 to 45.7.0, better-sqlite3 to 13.2, electron-builder to 26.18 (27
+        refuses unsigned updates). vite, electron-vite and vitest stay: nothing forced them, and they
+        don't ship. `npm audit fix` took the shipped packages from 9 known issues to 0 (the critical one,
+        cross-spawn, is only reached by MCP over stdio, which this app doesn't use; ws is used). 19
+        remain in build and test tools.
+      - **SQLite is no longer rebuilt.** better-sqlite3 13 ships one binary Node and Electron both load,
+        so `pretest`, `preeval`, `predev`, the stamp, `@electron/rebuild` and the winCodeSign step in
+        CONTRIBUTING are gone, and the tests run while the app is open. The installer carries only the
+        Windows x64 binary.
+      - **`postinstall: install-electron`**: Electron 42 and later don't download themselves on
+        `npm install`, and electron-vite then fails with "Electron uninstall".
+      - **The clipboard is asynchronous since Electron 44.** Every copy is waited for, and one Windows
+        refuses is reported as not copied ("Copied" could otherwise show before, or without, a copy).
+        A clipboard that can't be read counts as empty. 4 rules broken on purpose, all caught.
+      - **Window checks, the same code on 33 and 45, on her screen:** notch-show, jobs-notch-show, blur,
+        confirm-zorder, overlay-flash, overlay-tray, screen-talk, own-confirm, hotkey-mechanism,
+        result-links, hotkey-during-question, pill-collapse, pill-outside-click, focus-after-dialog,
+        confirm-waiting-line: the same result on both. 68 pictures (`look-recon`) match. On 45 only:
+        csp (23 of 23), settings-window (32 of 32), second-launch (all), the installer from an empty
+        cache and its self-test. A key saved by 33 reads on 45, and the other way round.
+      - **Two measured differences, neither reaching the app:** no window is shorter than 38 DIP (the
+        notches' windows are taller than that and shaped; a click just below the jobs notch reaches what
+        is beneath); and content protection set before the first show now holds (33 lost it). The
+        set-on-every-show rule stays.
+      - **Not run:** `scale-recon` and `key-hold-recon` need a person. They go on M42's live checklist.
+      - **Due before Electron 46:** `safeStorage`'s synchronous calls are removed there (45 warns).
+      - Three scripts were out of date and are fixed: `csp-recon` (the M39f pointer; it now checks the
+        confirm window too), `look-recon` (the sheet M39i removed), `second-launch-recon` (since M35 a
+        second launch opens the Voice Agent window).
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

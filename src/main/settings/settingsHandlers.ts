@@ -128,7 +128,7 @@ export interface HistoryDeps {
   check(id: string): HistoryDeleteCheck;
   entry(id: string): HistoryEntry | null;
   // Writes the clipboard. Only ever an entry's own answer.
-  copy(text: string): void;
+  copy(text: string): Promise<void>;
   // Opens the island with the instruction in its box, not run (Part A: "Ask again").
   askAgain(instruction: string): void;
 }
@@ -560,7 +560,12 @@ export function createSettingsIpc(
       if (!isEntryId(id) || deps.deletes.hidden().has(id)) return { copied: false } satisfies HistoryCopyReply;
       const entry = deps.history.entry(id);
       if (entry === null || entry.result === null) return { copied: false } satisfies HistoryCopyReply;
-      deps.history.copy(entry.result);
+      try {
+        await deps.history.copy(entry.result);
+      } catch {
+        deps.log("[settings] the clipboard could not be written: nothing was copied");
+        return { copied: false } satisfies HistoryCopyReply;
+      }
       deps.log("[settings] copied a history answer");
       return { copied: true } satisfies HistoryCopyReply;
     }),

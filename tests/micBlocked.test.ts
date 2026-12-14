@@ -40,7 +40,7 @@ vi.mock("electron", () => ({
   contextBridge: { exposeInMainWorld: (_name: string, api: unknown) => (exposed.api = api) },
   BrowserWindow: class {},
   globalShortcut,
-  clipboard: { readText: () => "", writeText: () => undefined },
+  clipboard: { readText: () => Promise.resolve(""), writeText: () => Promise.resolve() },
   shell: { openExternal: () => Promise.resolve() },
 }));
 

@@ -103,7 +103,7 @@ vi.mock("electron", () => ({
   ipcMain,
   BrowserWindow: class {},
   globalShortcut,
-  clipboard: { readText: () => "", writeText: () => undefined },
+  clipboard: { readText: () => Promise.resolve(""), writeText: () => Promise.resolve() },
   shell: { openExternal },
 }));
 
@@ -832,11 +832,43 @@ describe("WindowsShell.showDictation — dictation's notch states (M39c)", () =>
     expect(statuses.slice(-2)).toEqual([["Checking the controls on screen…", "pointing"], ["Opening the reply box…"]]);
   });
 
-  it("copyToClipboard writes exactly the text it is given", () => {
+  it("copyToClipboard writes exactly the text it is given", async () => {
     const write = vi.spyOn(clipboard, "writeText");
-    shell.copyToClipboard("what was said");
+    await shell.copyToClipboard("what was said");
     expect(write).toHaveBeenCalledWith("what was said");
     write.mockRestore();
+  });
+
+  // M42a. Electron 44 made the clipboard asynchronous. Each of these passed by accident before.
+  describe("the clipboard is asynchronous (M42a)", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("a copy is reported done only once Windows has the text", async () => {
+      let landed = false;
+      vi.spyOn(clipboard, "writeText").mockImplementation(async () => {
+        await new Promise((done) => setTimeout(done, 10));
+        landed = true;
+      });
+      expect(await shell.executeAction({ kind: "copyToClipboard", payload: "rewritten" })).toEqual({ ok: true });
+      expect(landed).toBe(true);
+    });
+
+    it("a copy Windows refused is a failure, not a success", async () => {
+      vi.spyOn(clipboard, "writeText").mockRejectedValue(new Error("Failed to write to the clipboard"));
+      const reply = await shell.executeAction({ kind: "copyToClipboard", payload: "rewritten" });
+      expect(reply.ok).toBe(false);
+    });
+
+    it("the context holds the text itself, and an empty clipboard is null", async () => {
+      vi.spyOn(clipboard, "readText").mockResolvedValueOnce("copied notes").mockResolvedValueOnce("");
+      expect((await shell.getContext()).selectedText).toBe("copied notes");
+      expect((await shell.getContext()).selectedText).toBeNull();
+    });
+
+    it("a clipboard that cannot be read is an empty one: the instruction still runs", async () => {
+      vi.spyOn(clipboard, "readText").mockRejectedValue(new Error("Failed to read the clipboard"));
+      expect((await shell.getContext()).selectedText).toBeNull();
+    });
   });
 });
 

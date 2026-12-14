@@ -674,10 +674,8 @@ hotkey again, it carries on in the background while you say the next thing.
 
 The chime never plays while you are dictating, recording an instruction, or the app is
 speaking; it waits, and plays once afterwards only if something is still waiting. One copy of
-the app runs at a time: starting it again just tells you it is already running. That holds for
-a second `npm run dev` too: its pre-step skips the SQLite rebuild when the running app has the
-binary open (it could not be replaced anyway), and if something else has it open — a test run —
-it stops with a sentence saying so instead.
+the app runs at a time: starting it again opens the running copy's
+Voice Agent window. That holds for a second `npm run dev` too.
 
 Design: `spec.md` §5c. What is tested, what three recon scripts measured, and what still needs
 a person: `spec.md` §9, M23.
@@ -724,7 +722,6 @@ it, except the downloaded voice files.
 **Beta limits:**
 - Windows only.
 - Unsigned, so SmartScreen warns.
-- Electron 33, which is past its upstream support.
 - No hotkey setting: if every built-in combination is taken, there is no hotkey.
 - Gmail and Notion need the agent's Chrome.
 - Google Calendar is from source only.

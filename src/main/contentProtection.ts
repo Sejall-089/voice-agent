@@ -9,6 +9,8 @@
 // milestone since, none of the three was actually excluded: not from this app's screenshots,
 // and not from screen sharing either.
 //
+// Re-measured on Electron 45 (M42a): set before the first show, it now holds (0.0%). Kept as it is.
+//
 // So it is set now, and again every time the window is shown. Setting it on a window that
 // already has it is harmless.
 

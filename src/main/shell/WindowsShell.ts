@@ -677,9 +677,10 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   }
 
   // M39c. "Copy what you said": DictationSession calls this only on that click, with the text it
-  // held back from a refusal.
-  copyToClipboard(text: string): void {
-    clipboard.writeText(text);
+  // held back from a refusal. Resolves once Windows has the text (M42a: since Electron 44 the write
+  // is asynchronous, so a caller that did not wait would say "Copied" before anything was).
+  copyToClipboard(text: string): Promise<void> {
+    return clipboard.writeText(text);
   }
 
   // Take the "there's a confirmation waiting" line down — and ONLY that line, and only while it
@@ -1139,9 +1140,12 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
 
   // v0 context capture (spec.md §4): the current clipboard is the "selected text".
   // Workflow is select → copy (Ctrl+C) → hotkey. active-win is deferred (spec §3 optional).
-  getContext(): Promise<CapturedContext> {
-    const selectedText = clipboard.readText() || null;
-    return Promise.resolve({ selectedText, activeApp: null, activeWindowTitle: null });
+  //
+  // M42a: the read is asynchronous since Electron 44 and so can reject. A clipboard that can't be read
+  // is an empty one: it must never stop an instruction that may not need it.
+  async getContext(): Promise<CapturedContext> {
+    const selectedText = (await clipboard.readText().catch(() => "")) || null;
+    return { selectedText, activeApp: null, activeWindowTitle: null };
   }
 
   // The local side effects a tool handler can ask for (spec.md §4). Returns { ok: false }
@@ -1159,7 +1163,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
           return { ok: true };
         }
         case "copyToClipboard": {
-          clipboard.writeText(action.payload);
+          await clipboard.writeText(action.payload);
           return { ok: true };
         }
         case "speak": {

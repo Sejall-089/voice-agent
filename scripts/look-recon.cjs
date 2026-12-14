@@ -96,7 +96,7 @@ const check = (label, ok, detail = "") => checks.push([label, ok, detail]);
 const cspViolations = [];
 
 function watchConsole(win, name) {
-  win.webContents.on("console-message", (_event, _level, message) => {
+  win.webContents.on("console-message", ({ message }) => {
     if (/Content Security Policy/i.test(message)) cspViolations.push(`${name}: ${message}`);
   });
 }
@@ -130,8 +130,8 @@ function lightOrDark(theme, value) {
   return theme === "light" ? value > 0.6 : value < 0.35;
 }
 
-// M39b: the island is the notch. It is black in both themes (only the long-answer sheet follows
-// Windows' theme), and the window is sized to the drawing the page reports, as IslandPlacement does.
+// M39b: the island is the notch. It is black in both themes (the long-answer sheet that
+// followed Windows' theme went in M39i), and the window is sized to the drawing the page reports, as IslandPlacement does.
 async function commandBar(theme) {
   const preload = join(buildDir, "preload", "preload.js");
   const { workArea } = screen.getPrimaryDisplay();
@@ -189,12 +189,10 @@ async function commandBar(theme) {
   await sleep(1200);
   await shot(win, `${theme}-bar-4-result`);
   const drawn = await win.webContents.executeJavaScript(
-    "({ items: document.querySelectorAll('.notch-sheet ul.result-list > li').length, bold: document.querySelectorAll('.notch-sheet strong').length, links: [...document.querySelectorAll('.notch-sheet a')].map((a) => a.getAttribute('href')) })",
+    "({ items: document.querySelectorAll('.look-answer ul.result-list > li').length, bold: document.querySelectorAll('.look-answer strong').length, links: [...document.querySelectorAll('.look-answer a')].map((a) => a.getAttribute('href')) })",
   );
-  check(`${theme}: the long result's bullets are a list of 3 in the sheet, with 1 bold run`, drawn.items === 3 && drawn.bold === 1, JSON.stringify(drawn));
+  check(`${theme}: the long result's bullets are a list of 3, with 1 bold run`, drawn.items === 3 && drawn.bold === 1, JSON.stringify(drawn));
   check(`${theme}: the result's link is drawn as a link`, JSON.stringify(drawn.links) === JSON.stringify([GITHUB]));
-  const sheet = await surface(win, ".notch-sheet");
-  check(`${theme}: the sheet's surface is ${theme}`, lightOrDark(theme, sheet), sheet.toFixed(2));
 
   // M39e: its own job at the confirm window. The question line stays; one amber line under it.
   send("commandbar:reset"); send("commandbar:opened");

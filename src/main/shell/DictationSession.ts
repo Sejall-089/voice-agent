@@ -67,7 +67,7 @@ export interface DictationShell extends VoiceShell {
   showDictation(view: DictationView): void;
   armStopKey(onStop: () => void | Promise<void>): void;
   disarmStopKey(): void;
-  copyToClipboard(text: string): void;
+  copyToClipboard(text: string): Promise<void>;
 }
 
 // Logged so a live run shows how each dictation ended. Never the dictated text itself: a log is
@@ -238,11 +238,18 @@ export class DictationSession {
 
   // "Copy what you said", after a refusal: the text that was heard and not typed goes on the
   // clipboard, on this click and no other way. False when there is nothing held (no refusal, or a
-  // new dictation has started since).
-  copyUntyped(): boolean {
-    if (this.untyped === null) return false;
-    this.shell.copyToClipboard(this.untyped);
-    this.log(`[dictate] copied what was said to the clipboard (${this.untyped.length} characters)`);
+  // new dictation has started since), or when the clipboard could not
+  // be written: the button must never say "Copied" for that.
+  async copyUntyped(): Promise<boolean> {
+    const text = this.untyped;
+    if (text === null) return false;
+    try {
+      await this.shell.copyToClipboard(text);
+    } catch {
+      this.log("[dictate] the clipboard could not be written: nothing was copied");
+      return false;
+    }
+    this.log(`[dictate] copied what was said to the clipboard (${text.length} characters)`);
     return true;
   }
 

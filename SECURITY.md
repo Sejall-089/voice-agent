@@ -70,10 +70,9 @@ that Chrome is running:
   folder (`..`, an absolute path, a drive letter) or is a link is refused. The pack is built in a
   separate folder and moved into place only once complete, so a half-installed pack is never
   used. The downloaded programs (whisper-cli, Piper) are not code-signed either.
-- **Electron version.** The beta runs on Electron 33, which is past its upstream support window.
-  Every window loads only local files, with context isolation and a strict Content-Security-Policy
-  (no remote scripts, no inline scripts, no eval). Upgrading Electron is the first post-release
-  task.
+- **Electron version.** The app runs on Electron 45, which gets upstream security fixes.
+  Every window loads only local files, with context isolation and a strict
+  Content-Security-Policy (no remote scripts, no inline scripts, no eval).
 - **Locked-down PCs.** The app runs small PowerShell helpers for typing and for reading windows.
   On managed machines, execution policy, AppLocker or antivirus may block them. The app reports
   that rather than failing silently.

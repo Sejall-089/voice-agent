@@ -4,7 +4,7 @@ Anything that came up during the M35 public beta work and looked like a feature 
 of in the beta. Nothing in this file is promised, scheduled or scaffolded. The order is rough
 priority.
 
-1. **Upgrade Electron to a supported major.** The beta ships on Electron 33.4.11, whose last
+1. **Upgrade Electron to a supported major.** *(Done in M42a, 2026-12-14: Electron 45.7.0.)* The beta was to ship on Electron 33.4.11, whose last
    patch was 2025-04-26. The windows load local content only, under a strict CSP, but the
    Chromium underneath is unpatched. Upgrading changes window focus, blur and z-order behaviour
    that M16–M25 measured, so it needs the window recon scripts re-run (`scripts/*-recon.cjs`,
@@ -27,7 +27,7 @@ priority.
    - **electron-builder 26**, pinned in B7 at 25.1.8, a long-settled release for Electron 33.
      npm warns that its build-time tree pulls in old `tar@6` / `glob@10`, which never ship in the
      app. On a new build machine it also needs the one-time `winCodeSign` extraction
-     (CONTRIBUTING); 26 may not.
+     (CONTRIBUTING); 26 may not. *(Done in M42a: 26.18, and it does not.)*
 6. **The M34 open findings, as the M36 candidates:**
    - memory housekeeping ("forget", stored junk, bare channel facts);
    - the unknown-channel gap;

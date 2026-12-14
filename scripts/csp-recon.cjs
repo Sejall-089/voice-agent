@@ -4,8 +4,8 @@
 //   npm run build
 //   node scripts/csp-recon.cjs        (launches electron on this file; ELECTRON_RUN_AS_NODE cleared)
 //
-// Opens four HIDDEN windows — no keys, no clicks, no model calls, nothing shown — loads
-// out/renderer/{index,pill,settings,overlay}.html with their real preloads, and reports:
+// Opens five HIDDEN windows — no keys, no clicks, no model calls, nothing shown — loads
+// out/renderer/{index,pill,settings,confirm,overlay}.html with their real preloads, and reports:
 //   1. every CSP violation Chromium logs while each page loads (expected: none);
 //   2. that each page actually ran its script (bar mounted, pill root present, marker placed);
 //   3. on the command bar: the chime file and a Blob-URL clip both load under media-src;
@@ -44,7 +44,7 @@ function open(page, preload, search) {
     },
   });
   const violations = [];
-  win.webContents.on("console-message", (_event, _level, message) => {
+  win.webContents.on("console-message", ({ message }) => {
     if (/Content Security Policy|Refused to/i.test(message)) violations.push(message);
   });
   const loaded = win.loadFile(join(OUT, "renderer", page), search ? { search } : undefined);
@@ -143,18 +143,29 @@ app.whenReady().then(async () => {
   check("settings.html: bridge present and React mounted", settingsRan === true);
   await negativeControl("settings.html", settings);
 
+  // --- Confirm window (M39e; checked here since M42a) ---------------------------------------
+  const confirm = open("confirm.html", "confirm.js");
+  await confirm.loaded;
+  await settle(500);
+  check("confirm.html: no violation while loading", confirm.violations.length === 0, confirm.violations.join(" | "));
+  const confirmReady = await confirm.win.webContents.executeJavaScript(
+    `typeof window.confirmDialog === "object" && document.getElementById("confirm") !== null`,
+  );
+  check("confirm.html: page and bridge present", confirmReady === true);
+  await negativeControl("confirm.html", confirm);
+
   // --- Pointing overlay --------------------------------------------------------------------
-  const overlay = open("overlay.html", null, "x=40&y=60&w=120&h=30&label=Send&n=1");
+  const overlay = open("overlay.html", null, "x=40&y=60&w=120&h=30&sx=400&sy=0&label=Send&mode=window&n=1");
   await overlay.loaded;
   await settle(500);
   check("overlay.html: no violation while loading", overlay.violations.length === 0, overlay.violations.join(" | "));
   const placed = await overlay.win.webContents.executeJavaScript(`(() => {
-    const m = document.getElementById("marker"), l = document.getElementById("label");
-    return { shown: !m.hidden, left: m.style.left, width: m.style.width, label: l.textContent, labelShown: !l.hidden };
+    const box = document.getElementById("box-line"), l = document.getElementById("label");
+    return { traced: (box.getAttribute("d") ?? "").length > 0, label: l.textContent, release: typeof window.release };
   })()`);
   check(
     "overlay.html: marker script ran (moved out of the page)",
-    placed.shown && placed.left === "40px" && placed.width === "120px" && placed.label === "Send" && placed.labelShown,
+    placed.traced && placed.label === "Send" && placed.release === "function",
     JSON.stringify(placed),
   );
   await negativeControl("overlay.html", overlay);

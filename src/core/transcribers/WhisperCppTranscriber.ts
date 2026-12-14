@@ -12,9 +12,8 @@ import type { AudioClip, Transcriber } from "../types.ts";
 // The exe and model paths are CONSTRUCTOR ARGUMENTS: /core never reads process.env
 // (spec §10). main.ts reads .env and injects them, same as the Slack webhook URL.
 //
-// Why a spawned binary rather than a native node binding: this repo already rebuilds
-// better-sqlite3 twice (node + electron) on every install. A second native addon would
-// double that fragility, and whisper.cpp's own Windows releases are prebuilt and stable.
+// Why a spawned binary rather than a native node binding: better-sqlite3 is the
+// one native addon here, and each one ties the app to Node's and Electron's versions. And whisper.cpp's own Windows releases are prebuilt and stable.
 
 export interface WhisperCppOptions {
   exePath: string;

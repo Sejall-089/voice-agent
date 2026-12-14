@@ -180,7 +180,7 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
 
     // "Copy what you said": the text that was heard, on the clipboard, only now.
     expect(shell.copied).toEqual([]);
-    expect(session.copyUntyped()).toBe(true);
+    expect(await session.copyUntyped()).toBe(true);
     expect(shell.copied).toEqual(["this should not land anywhere"]);
   });
 
@@ -217,7 +217,7 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
       detail: "Typing was blocked partway through (4/38 keystrokes delivered)",
     });
     expect(JSON.stringify(shell.dictationViews)).not.toMatch(/nothing was typed/i);
-    expect(session.copyUntyped()).toBe(true);
+    expect(await session.copyUntyped()).toBe(true);
     expect(shell.copied).toEqual(["open the file menu"]);
 
     // Not stuck: the hotkey starts a fresh recording.
@@ -242,12 +242,22 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     expect(shell.dictationViews).toEqual([{ kind: "dictating", app: "Notepad" }]);
   });
 
-  it("copyUntyped() copies nothing when nothing was refused (M39c)", async () => {
-    const { shell, session } = setup({ transcriber: new FakeTranscriber("typed fine") });
-    expect(session.copyUntyped()).toBe(false);
+  it("copyUntyped() says nothing was copied when the clipboard cannot be written (M42a)", async () => {
+    const OTHER: ForegroundWindow = { handle: 99, title: "Some Other App" };
+    const { shell, session } = setup({ transcriber: new FakeTranscriber("keep this"), foreground: [NOTEPAD, OTHER] });
     await session.begin();
     await shell.pressStopKey();
-    expect(session.copyUntyped()).toBe(false);
+    shell.copyFails = true;
+    expect(await session.copyUntyped()).toBe(false);
+    expect(shell.copied).toEqual([]);
+  });
+
+  it("copyUntyped() copies nothing when nothing was refused (M39c)", async () => {
+    const { shell, session } = setup({ transcriber: new FakeTranscriber("typed fine") });
+    expect(await session.copyUntyped()).toBe(false);
+    await session.begin();
+    await shell.pressStopKey();
+    expect(await session.copyUntyped()).toBe(false);
     expect(shell.copied).toEqual([]);
   });
 
@@ -260,9 +270,9 @@ describe("DictationSession (M12.1: hotkey starts, Enter finishes)", () => {
     await session.begin();
     await shell.pressStopKey();
     await session.begin(); // a new dictation: the old words are not the clipboard's any more
-    expect(session.copyUntyped()).toBe(false);
+    expect(await session.copyUntyped()).toBe(false);
     await session.abandon();
-    expect(session.copyUntyped()).toBe(false);
+    expect(await session.copyUntyped()).toBe(false);
     expect(shell.copied).toEqual([]);
     expect(logs).toEqual(["[dictate] refused, focus moved before typing"]);
   });

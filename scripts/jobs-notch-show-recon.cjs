@@ -17,7 +17,7 @@
 //
 // "top gap": rows of the backdrop between the top edge and the notch while Windows fades it in (its
 // opening animation scales the window, so a tall window starts lower). Last, it asks Windows which
-// window is on and beside the dot.
+// window is on, beside and just below the dot.
 //
 // IT PRESSES NOTHING, CLICKS NOTHING AND TAKES NO FOCUS. Expect a grey strip and a small notch at
 // the top of the primary display for about a minute and a half. Keep the pointer away from it.
@@ -140,9 +140,10 @@ app.whenReady().then(async () => {
   }
   console.log(`\n${offTotal} of ${total} changes put the jobs notch off centre`);
   show(DOT); await sleep(700);
-  for (const [what, dx] of [["on the dot", 0], ["just beside it", 124 / 2 + 6], ["far beside it", 170]]) {
+  // "just below it" (M42a): Electron 45 makes no window shorter than 38 DIP, and the notch is 34 tall.
+  for (const [what, dx, dy] of [["on the dot", 0, 16], ["just beside it", 124 / 2 + 6, 16], ["far beside it", 170, 16], ["just below it", 0, 36.5]]) {
     const answered = until("HIT");
-    ps.stdin.write(`HIT ${px(workArea.x + workArea.width / 2 + dx)} ${px(workArea.y + 16)}\n`);
+    ps.stdin.write(`HIT ${px(workArea.x + workArea.width / 2 + dx)} ${px(workArea.y + dy)}\n`);
     await answered;
     const got = lines.filter((l) => l.startsWith("HIT")).at(-1).slice(4);
     console.log(`click ${what}: ${got === made.getNativeWindowHandle().readBigInt64LE(0).toString() ? "THE JOBS NOTCH" : "what is beneath"}`);

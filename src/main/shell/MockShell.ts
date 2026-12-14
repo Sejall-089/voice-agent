@@ -92,6 +92,8 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
   // M39c. Dictation's notch states, in order, and what "Copy what you said" put on the clipboard.
   public readonly dictationViews: DictationView[] = [];
   public readonly copied: string[] = [];
+  // M42a. Makes the next copies fail the way Electron's do: the promise rejects.
+  public copyFails = false;
   // Everything the planner asked to be said out loud, in order (M14) — see executeAction below
   // for why this is a list of its own rather than part of `actions`.
   public readonly spoken: string[] = [];
@@ -445,7 +447,11 @@ export class MockShell implements OSShell, VoiceShell, SpeechShell {
     this.dictationViews.push(view);
   }
 
-  copyToClipboard(text: string): void {
+  // Asynchronous, as the real clipboard is: the text lands a moment AFTER the call, so a caller that
+  // does not wait is caught.
+  async copyToClipboard(text: string): Promise<void> {
+    await new Promise((done) => setTimeout(done, 5));
+    if (this.copyFails) throw new Error("Failed to write to the clipboard");
     this.copied.push(text);
   }
 

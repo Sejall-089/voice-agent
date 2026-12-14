@@ -75,6 +75,7 @@ function world(
     voice?: VoiceState;
     // M39g
     jobs?: JobRecord[];
+    copyFails?: boolean;
     verdict?: (id: string) => HistoryDeleteCheck;
   } = {},
 ) {
@@ -215,7 +216,12 @@ function world(
         page: ({ before, query, hidden }) => historyPage({ jobs: jobStore, log: new InMemoryActionLog(), now: 10_000 }, before, { query, hidden }),
         check: (id) => (options.verdict ?? ((candidate) => (jobStore.historyEntry(candidate) === null ? "missing" : "ok")))(id),
         entry: (id) => jobStore.historyEntry(id),
-        copy: (text) => void copied.push(text),
+        // Lands a moment after the call, as the real clipboard does (M42a).
+        copy: async (text) => {
+          await new Promise((done) => setTimeout(done, 5));
+          if (options.copyFails === true) throw new Error("Failed to write to the clipboard");
+          copied.push(text);
+        },
         askAgain: (instruction) => void asked.push(instruction),
       },
       deletes,
@@ -1043,6 +1049,13 @@ describe("the History page's channels (M39g)", () => {
     expect(w.copied).toEqual(["It's 2:51 PM."]);
     // The log line names the act, never the text.
     expect(w.logged.join("\n")).not.toContain("2:51");
+  });
+
+  it("copy: a clipboard that cannot be written is never reported as copied (M42a)", async () => {
+    const w = world({ jobs: three(), copyFails: true });
+    expect(await w.call("settings:history-copy", "c")).toEqual({ copied: false });
+    expect(w.copied).toEqual([]);
+    expect(w.logged.at(-1)).toBe("[settings] the clipboard could not be written: nothing was copied");
   });
 
   it("ask again: the entry's own instruction goes to the island; nothing for one being deleted or unknown", async () => {

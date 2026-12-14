@@ -10,9 +10,9 @@ import type { ForegroundWindow, InputInjector } from "./InputInjector.ts";
 // and compiled ONCE at construction — `Add-Type` alone measured ~500ms on this machine, which
 // is a real cost paid once at app startup, not per keystroke.
 //
-// Why PowerShell + Add-Type rather than a native node addon (the koffi/ffi route): this repo
-// already rebuilds better-sqlite3 twice on every install (see WhisperCppTranscriber.ts's own
-// note on the same trade). A second native module doubles that fragility for a feature that
+// Why PowerShell + Add-Type rather than a native node addon (the koffi/ffi route): a second
+// native module is a second thing tied to Node's and Electron's versions (see
+// WhisperCppTranscriber.ts's own note on the same trade), for a feature that
 // PowerShell — already on every Windows machine this targets — can do with zero new
 // dependencies and zero rebuilds.
 //

@@ -3,9 +3,6 @@
 //   npx vite-node scripts/job-migration-check.mjs
 //   npx vite-node scripts/job-migration-check.mjs "C:\path\to\memory.db"
 //
-// It needs better-sqlite3 built for NODE, not electron: run `npm run rebuild:node` first (which
-// `npm test` does), with the app closed — a running app holds the electron build open.
-//
 // READ-ONLY ON THE ORIGINAL. The database (and its -wal / -shm files, so rows not yet
 // checkpointed come too) is copied into a temp directory, the copy is opened with the app's
 // own `createDatabase`, and the copy is deleted afterwards. The app can be running.

@@ -4,8 +4,8 @@ import WebSocket from "ws";
 // act inside a real Chrome tab.
 //
 // Why hand-rolled rather than puppeteer: this is ~150 lines against a stable, documented
-// protocol, `ws` is pure JavaScript (no native rebuild to sit alongside better-sqlite3, which
-// this repo already rebuilds twice per install), and nothing about *which element gets clicked*
+// protocol, `ws` is pure JavaScript (no second native module alongside
+// better-sqlite3), and nothing about *which element gets clicked*
 // hides inside a library — that logic is ours, in gmailScript.ts, where it is tested.
 //
 // This file knows nothing about Gmail or Notion. It finds pages, evaluates an expression in

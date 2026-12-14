@@ -19,8 +19,8 @@ import type {
 // Automation client, spawned and compiled ONCE.
 //
 // Modelled directly on WindowsInputInjector (M12), and for the same reasons. PowerShell rather
-// than a native node addon because this repo already rebuilds better-sqlite3 twice per install
-// and a second native module doubles that fragility for something PowerShell — already on every
+// than a native node addon because a second native module is a second thing tied to Node's and
+// Electron's versions, for something PowerShell — already on every
 // Windows machine this targets — does with zero new dependencies. Persistent rather than
 // per-call because `Add-Type` plus loading the UIAutomation assemblies is the expensive part and
 // it is paid once, not on every "where is X".

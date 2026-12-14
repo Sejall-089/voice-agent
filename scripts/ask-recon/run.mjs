@@ -29,8 +29,7 @@
 // `electron` and `better-sqlite3` resolve — and launched with ELECTRON_RUN_AS_NODE cleared,
 // which some shells set and which would otherwise run it as plain node.
 //
-// PREREQUISITES: `npm run build` once (the scripts load out/preload and out/renderer), and
-// better-sqlite3 built for Electron (`npm run rebuild:electron`, which `npm run dev` does).
+// PREREQUISITE: `npm run build` once (the scripts load out/preload and out/renderer).
 import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

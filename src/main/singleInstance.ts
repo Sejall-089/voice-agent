@@ -32,6 +32,3 @@ export function claimSingleInstance(app: SingleInstanceApp, onSecondLaunch: () =
   app.on("second-instance", () => onSecondLaunch());
   return true;
 }
-
-// What the first instance shows when a second one was started.
-export const ALREADY_RUNNING = "I'm already running — press the hotkey to give me an instruction.";

@@ -26,7 +26,7 @@ vi.mock("electron", () => ({
     unregister: (combo: string) => void shortcuts.delete(combo),
     unregisterAll: () => shortcuts.clear(),
   },
-  clipboard: { readText: () => "copied notes", writeText: () => undefined },
+  clipboard: { readText: () => Promise.resolve("copied notes"), writeText: () => Promise.resolve() },
   shell: { openExternal: () => Promise.resolve() },
 }));
 

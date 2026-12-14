@@ -204,25 +204,25 @@ describe("combineInstructionBusy while a chain is running (M17)", () => {
 describe("onCopyDictation: 'Copy what you said' (M39c)", () => {
   const copier = (held: boolean) => {
     const calls: string[] = [];
-    return { calls, copyUntyped: () => (calls.push("copy"), held) };
+    return { calls, copyUntyped: () => (calls.push("copy"), Promise.resolve(held)) };
   };
 
-  it("from the bar: asks the session, which copies what it held back", () => {
+  it("from the bar: asks the session, which copies what it held back", async () => {
     const session = copier(true);
-    expect(onCopyDictation(true, session, () => undefined)).toBe(true);
+    expect(await onCopyDictation(true, session, () => undefined)).toBe(true);
     expect(session.calls).toEqual(["copy"]);
   });
 
-  it("from any other window: ignored, logged, and the session is never asked", () => {
+  it("from any other window: ignored, logged, and the session is never asked", async () => {
     const session = copier(true);
     const logs: string[] = [];
-    expect(onCopyDictation(false, session, (line) => logs.push(line))).toBe(false);
+    expect(await onCopyDictation(false, session, (line) => logs.push(line))).toBe(false);
     expect(session.calls).toEqual([]);
     expect(logs).toEqual(["[dictate] copy ignored: not from the bar"]);
   });
 
-  it("nothing held, or no dictation at all (voice off): false", () => {
-    expect(onCopyDictation(true, copier(false), () => undefined)).toBe(false);
-    expect(onCopyDictation(true, null, () => undefined)).toBe(false);
+  it("nothing held, or no dictation at all (voice off): false", async () => {
+    expect(await onCopyDictation(true, copier(false), () => undefined)).toBe(false);
+    expect(await onCopyDictation(true, null, () => undefined)).toBe(false);
   });
 });

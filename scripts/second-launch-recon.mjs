@@ -10,19 +10,20 @@
 // !! runs, so close the app first if you want yours to keep them. No keys, no mouse.
 //
 // WHY THIS EXISTS (live finding after M23). A second `npm run dev` "exited, so the lock works" —
-// and the running app said nothing. The lock had never been reached: `predev` force-rebuilds the
-// SQLite binary, and while the first instance has it loaded Windows refuses to delete it (EPERM),
-// so npm stopped before a second Electron was started. The single-instance logic is unit-tested
+// and the running app said nothing. The lock had never been reached: a pre-step
+// (removed in M42a) rebuilt the SQLite binary, and while the first instance has it loaded Windows
+// refuses to delete it (EPERM), so npm stopped before a second Electron was started. The single-instance logic is unit-tested
 // (tests/singleInstance.test.ts) and was fine; only a real second launch, through npm, could
 // show the launch never got that far.
 //
-// PASS means all of: the second process exited; the first instance's bar shows the
-// "I'm already running" line (read from its DOM over the DevTools protocol); and the bar window
-// is visible according to Windows. `document.visibilityState` is NOT used for the last one: it
-// reported "visible" while the bar was hidden.
+// PASS means all of: the second process exited, and the first instance's Voice Agent window, not
+// on screen before, is on screen after it, according to Windows. (Until M35 a second launch showed
+// "I'm already running" in the bar instead; this script went on looking for that until M42a.)
 //
-// PREREQUISITE: the SQLite binary built for Electron (`npm run dev` once, or
-// `npm run rebuild:electron`). The first copy is started with `electron-vite dev` directly — it is
+// The first copy is given a made-up OpenAI key, never used: with none, the app opens the Voice Agent
+// window by itself at startup and the check could not fail.
+//
+// The first copy is started with `electron-vite dev` directly: it is
 // the "already running" one, and its own startup is not what is being tested.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -31,12 +32,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ALREADY_RUNNING = "I'm already running — press the hotkey to give me an instruction.";
 const PORT = 9333;
 const scratch = mkdtempSync(join(tmpdir(), "va-second-launch-"));
 const userData = join(scratch, "userData");
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
+env.OPENAI_API_KEY = "recon-not-a-real-key";
 const vite = join(repo, "node_modules", "electron-vite", "bin", "electron-vite.js");
 
 const t0 = Date.now();
@@ -48,7 +49,7 @@ const check = (what, ok, detail = "") => {
   log(`   ${ok ? "PASS" : "FAIL"}  ${what}${detail ? `  (${detail})` : ""}`);
 };
 
-// Is the bar window of the instance using OUR scratch userData visible, per Windows?
+// Is the Voice Agent window of the instance using OUR scratch userData on screen, per Windows?
 writeFileSync(
   join(scratch, "bar.ps1"),
   String.raw`
@@ -61,13 +62,13 @@ public class VaBar { delegate bool P(IntPtr h, IntPtr l);
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
  public static string For(uint want) { string o = "none"; EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p);
-   if (p == want) { var t = new StringBuilder(128); GetWindowText(h, t, 128); if (t.ToString() == "Voice-Action Agent") o = IsWindowVisible(h) ? "visible" : "hidden"; } return true; }, IntPtr.Zero); return o; } }
+   if (p == want) { var t = new StringBuilder(128); GetWindowText(h, t, 128); if (t.ToString() == "Voice Agent") o = IsWindowVisible(h) ? "visible" : "hidden"; } return true; }, IntPtr.Zero); return o; } }
 '@
 $main = Get-CimInstance Win32_Process -Filter "name='electron.exe'" | Where-Object { $_.CommandLine -like "*$Marker*" -and $_.CommandLine -notlike "*--type=*" } | Select-Object -First 1
 if ($null -eq $main) { "no-process" } else { [VaBar]::For([uint32]$main.ProcessId) }
 `,
 );
-const barWindow = () =>
+const agentWindow = () =>
   execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(scratch, "bar.ps1"), userData], { encoding: "utf8" }).trim();
 
 const barPage = async () => {
@@ -77,15 +78,6 @@ const barPage = async () => {
   } catch {
     return null;
   }
-};
-const barText = async (page) => {
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r) => ws.addEventListener("open", r));
-  const reply = new Promise((r) => ws.addEventListener("message", (m) => r(JSON.parse(String(m.data)))));
-  ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: "document.querySelector('.command-status')?.textContent ?? null", returnByValue: true } }));
-  const value = (await reply).result?.result?.value ?? null;
-  ws.close();
-  return value;
 };
 
 // 1. The app, already running.
@@ -118,11 +110,11 @@ if (page === null) {
   process.exit(2);
 }
 await sleep(4000);
-const before = { text: await barText(page), window: barWindow() };
-log(`first instance up; bar before: window=${before.window} status=${JSON.stringify(before.text)}`);
-if (before.window !== "hidden" || before.text !== null) log("   (note: the bar was not hidden and empty before the second launch)");
+const before = agentWindow();
+log(`first instance up; its Voice Agent window: ${before}`);
+check("the Voice Agent window is not on screen before the second launch", before !== "visible", before);
 
-// 2. The second launch, exactly as typed in a terminal — `predev` included.
+// 2. The second launch, exactly as typed in a terminal.
 log("second launch: npm run dev (same scratch userData)");
 const started = Date.now();
 const second = spawn("cmd.exe", ["/d", "/s", "/c", "npm run dev -- -- --user-data-dir=" + userData], {
@@ -137,16 +129,15 @@ const exitCode = await Promise.race([new Promise((r) => second.on("exit", r)), s
 log(`second launch ended: ${String(exitCode)} after ${Date.now() - started} ms`);
 const said = secondOut
   .split(/\r?\n/)
-  .filter((line) => /predev|native|rebuild|EPERM|EBUSY|already running|start electron/i.test(line))
+  .filter((line) => /EPERM|EBUSY|already running|start electron/i.test(line))
   .slice(0, 8);
 for (const line of said) log(`   | ${line.trim()}`);
-await sleep(1500);
+await sleep(2500);
 
-const after = { text: await barText(page), window: barWindow() };
+const after = agentWindow();
 check("the second process exited", exitCode !== "timeout");
 check("the second process got as far as starting Electron", /start electron app/.test(secondOut));
-check("the first instance's bar shows the 'already running' line", after.text === ALREADY_RUNNING, JSON.stringify(after.text));
-check("the bar window is visible (per Windows)", after.window === "visible", after.window);
+check("the first instance's Voice Agent window is on screen (per Windows)", after === "visible", after);
 
 if (exitCode === "timeout") second.kill();
 stopFirst();

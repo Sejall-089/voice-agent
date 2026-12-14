@@ -14,9 +14,8 @@ import type { SpeechSynthesizer } from "../types.ts";
 // The exe and model paths are CONSTRUCTOR ARGUMENTS: /core never reads process.env (spec §10).
 // main.ts reads .env and injects them, same as the whisper paths and the Slack webhook.
 //
-// Why a spawned binary rather than a native binding: the same answer M7 gave. This repo already
-// rebuilds better-sqlite3 twice on every install, and a second native addon would double that
-// fragility. It also means the pip-installed `piper.exe` and the archived standalone build are
+// Why a spawned binary rather than a native binding: the same answer M7 gave. better-sqlite3
+// is the one native addon here, and each one ties the app to Node's and Electron's versions. It also means the pip-installed `piper.exe` and the archived standalone build are
 // interchangeable here — which one is installed is a README decision, not an architecture one.
 //
 // WHAT IS PROVEN AND WHAT IS NOT, stated plainly because M13 got this split wrong once:

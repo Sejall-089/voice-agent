@@ -1,13 +1,12 @@
 // `npm run release` (M35, B7): the ONE way the installer is built.
 //
-//   1. typecheck            4. better-sqlite3 on the Electron build (scripts/predev.mjs, with its
-//   2. npm test                stamp — electron-builder's own rebuild is off)
-//   3. npm run build        5. electron-builder --win nsis  →  dist/Voice-Agent-Setup-<v>.exe
-//                           6. dist/Voice-Agent-Setup-<v>.exe.sha256, and the line for the notes
-// (between 4 and 5: out/THIRD_PARTY_LICENSES.txt from the exact production packages)
+//   1. typecheck            4. out/THIRD_PARTY_LICENSES.txt, from the exact production packages
+//   2. npm test             5. electron-builder --win nsis  →  dist/Voice-Agent-Setup-<v>.exe
+//   3. npm run build        6. dist/Voice-Agent-Setup-<v>.exe.sha256, and the line for the notes
 //
 // `--skip-tests` drops step 2 for a quick rebuild while iterating; a release is never made with it.
-// Leaves node_modules on the Electron build of SQLite; the next `npm test` switches it back.
+// SQLite needs no step of its own (M42a): better-sqlite3 13 ships one binary that both Node and
+// Electron load.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -33,10 +32,6 @@ function step(label, command) {
 step("typecheck", "npm run typecheck");
 if (!skipTests) step("tests", "npm test");
 step("build", "npm run build");
-// predev rebuilds for Electron unless its stamp already says Electron (after `npm test` it always
-// says Node, so a real release always rebuilds); it refuses, with the reason, when the binary is the
-// Node build AND locked by a running copy of the app.
-step("native SQLite for Electron", "node scripts/predev.mjs");
 step("third-party licences", "node scripts/third-party-licenses.mjs");
 step("installer", "npx electron-builder --win nsis --publish never");
 

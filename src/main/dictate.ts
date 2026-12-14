@@ -135,17 +135,17 @@ export function combineInstructionBusy(
 // is never in the request: DictationSession copies what IT held back from the refusal, and says
 // whether there was anything. Here rather than in main.ts, where nothing could test it.
 export interface UntypedCopier {
-  copyUntyped(): boolean;
+  copyUntyped(): Promise<boolean>;
 }
 
-export function onCopyDictation(
+export async function onCopyDictation(
   fromBar: boolean,
   dictation: UntypedCopier | null,
   log: (line: string) => void = (line) => console.log(line),
-): boolean {
+): Promise<boolean> {
   if (!fromBar) {
     log("[dictate] copy ignored: not from the bar");
     return false;
   }
-  return dictation?.copyUntyped() ?? false;
+  return (await dictation?.copyUntyped()) ?? false;
 }
