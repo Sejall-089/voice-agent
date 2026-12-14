@@ -1,0 +1,35 @@
+# Every push to master, and every pull request (M42f): the types, the whole suite, and the build, on a
+# clean Windows PC. It calls no paid model and holds no key: the evals ask for one and are skipped
+# (tests/eval/realModel.ts), and this repository has no OpenAI key stored in it.
+#
+# GitHub's own actions are pinned to a commit, not a tag: a tag can be moved to other code.
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
