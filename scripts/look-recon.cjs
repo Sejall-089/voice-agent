@@ -719,6 +719,7 @@ app.whenReady().then(async () => {
 
   // The settings page asks for its state; everything else it might ask gets "nothing".
   ipcMain.handle("settings:get", () => PAYLOAD);
+  ipcMain.handle("settings:updates", () => PAYLOAD.updates);
   // M39g: the deep link is taken once; History has one page; a save "needs a restart" (nothing saved).
   ipcMain.handle("settings:take-target", () => {
     const target = TARGET;

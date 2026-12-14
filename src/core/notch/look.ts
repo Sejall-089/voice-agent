@@ -25,7 +25,10 @@ export type ResultLook =
   // No OpenAI key: nothing can be planned (settingsHandlers.ts firstRun).
   | { kind: "firstRun" }
   // M42d. The monthly limit is reached: nothing was asked of a model (main/overLimit.ts).
-  | { kind: "overLimit" };
+  | { kind: "overLimit" }
+  // M42f. A downloaded update, and "Restart to update" (main/updates.ts). Its button is not a page of
+  // Settings, so it isn't a SetupButton: the page draws it for this look.
+  | { kind: "update" };
 
 export const ANSWER: ResultLook = { kind: "answer" };
 export const SENT: ResultLook = { kind: "answer", sent: true };

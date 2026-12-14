@@ -75,6 +75,10 @@ const api = {
   },
   // renderer → main (M39b): the button on a not-set-up or first-run reply. Main checks the page
   // and card it names before opening Settings.
+  // M42f. The button on the update's line. Main decides whether anything is in the way.
+  restartToUpdate(): void {
+    ipcRenderer.send("commandbar:restart-to-update");
+  },
   openSetup(target: SettingsTarget): void {
     ipcRenderer.send("commandbar:open-setup", target);
   },

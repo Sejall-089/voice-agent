@@ -1311,6 +1311,22 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     return this.confirmPending;
   }
 
+  // M42f. Something the user is in the middle of here: typing, a question, the microphone, a run, a
+  // confirm. Finished results don't count.
+  isInUse(): boolean {
+    return (
+      this.confirmPending ||
+      this.pendingAsk !== null ||
+      this.pendingInput !== null ||
+      this.voiceState !== "idle" ||
+      this.thinking
+    );
+  }
+
+  isUp(): boolean {
+    return this.window.isVisible();
+  }
+
   // EVERY confirm in the app comes through here and is queued (M23): exactly one dialog is on
   // screen at a time, and the next opens when it is answered.
   confirm(message: string, options?: ConfirmOptions): Promise<boolean> {

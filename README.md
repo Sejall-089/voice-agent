@@ -716,6 +716,11 @@ a person: `spec.md` §9, M23.
      links Microsoft's download. Install it, then press **Check again**.
    - Then restart.
 
+**Updates (M42f).** The installed app looks for a new version on this repository's releases a minute after
+it starts and then once a day, and downloads it quietly. It's installed only when you press **Restart to
+update** (the notch offers it once, when nothing is running; it's on the Status page too) or when you quit
+from the Status page. It's never installed in the middle of something. Closing the PC down doesn't install it.
+
 To check an install, run `"Voice Agent.exe" --smoke-test` (see *Checking an install* below).
 Uninstalling (Settings → Apps) leaves your data folder. Settings → **Delete all my data** removes
 it, except the downloaded voice files.
@@ -1489,13 +1494,24 @@ nothing, and carried on once the limit was turned off. **5565 tests green across
 requests, with the key, the clipboard and the screenshot, would have gone to that address. Now only this
 app's settings count. **5574 tests green across 231 files (143 skipped).**
 
+**Automatic checks, releases and updates (M42f, 15 Dec 2026).** Every push runs the types, the whole suite
+and the build on a clean Windows PC at GitHub, with no paid model calls and no key stored there
+(`.github/workflows/tests.yml`). A version tag builds the installer, installs it there, checks the install,
+and leaves a **draft** release; a person publishes it (`release.yml`). An installed copy then updates itself.
+A real install was taken from one version to the next on this PC (`scripts/update-recon.mjs`).
+**5603 tests green across 233 files (143 skipped).**
+
+**To release a version:** change `version` in `package.json`, commit and push, then
+`git tag v<version>` and `git push origin v<version>`. About fifteen minutes later there is a draft under
+Releases. Read it, then press **Publish**.
+
 **Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
 things: the app used by many people, and doing tasks by voice. In order:
 1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).
 2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
 3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
    with each user bringing their own key (M42, under way: the Electron upgrade, recovering by itself,
-   crash reports, the guided first run and the spending limit are built).
+   crash reports, the guided first run, the spending limit and auto-update are built).
 4. Web search and reading files and pages (M43).
 5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
 6. Pointing and clicking where Windows exposes no controls (M46).

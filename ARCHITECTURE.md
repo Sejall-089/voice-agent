@@ -1039,6 +1039,11 @@ itself — and it's the seam where this app plugs into the larger personal-OS en
   one stored value, because saving the key restarts the app. `renderer/settings/pages/Setup.tsx` draws it
   in the Voice Agent window. `main/HotkeyPicker.ts` owns the instruction hotkey: it registers a new choice
   before letting the old one go, so a refusal never leaves the app without one.
+- **An update is installed only when the person asks (M42f).** `main/updates.ts` decides when to look,
+  when the notch may offer it, and that nothing is installed while a job, a recording, a dictation or a
+  confirm is under way; `main/electronUpdater.ts` is the thin half over electron-updater. The library's own
+  "install at quit" is off: the app restarts itself (a saved key, a crash, deleting the data), and the
+  installer would close the copy that had just started.
 - **The OpenAI key and address have one source (M42e).** `core/credentials.ts` is asked at every chat
   request and at every Realtime press; nothing keeps a copy. Its address is passed to OpenAI's library
   on purpose, with no organisation, project or log level left for it to read from the environment. A

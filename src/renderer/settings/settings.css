@@ -969,3 +969,30 @@ kbd {
     transition: none;
   }
 }
+
+/* M42f. The version and the next one, above the app's own buttons. */
+.update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 14px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.update-row p {
+  margin: 0;
+}
+
+.update-row strong {
+  display: block;
+}
+
+.update-row span {
+  color: var(--muted);
+}
+
+.update-row .btn {
+  flex: none;
+}

@@ -146,6 +146,14 @@ text in a confirm dialog:
 - **Gmail / Notion:** these run inside the separate Chrome the app launched, signed in as you.
 - **Google Calendar** (run-from-source only): event reads, and the creates and moves you approve.
 
+## Updates
+
+The installed app asks GitHub whether there is a new version of it, a minute after it starts and once a
+day, and downloads it from there. As with any download, GitHub's servers see your IP address. Nothing
+else about you or your PC is sent, and no id: the update library would make one up for each PC, so the
+app sends the same made-up one from every PC instead.
+There is no switch for this yet.
+
 ## Crash reports
 
 When the installed app breaks, it recovers by itself and tells its developer what broke, so you

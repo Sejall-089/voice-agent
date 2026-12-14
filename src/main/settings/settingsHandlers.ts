@@ -37,6 +37,7 @@ import type { HistoryEntry } from "../../core/jobs/JobStore.ts";
 import type { HotkeyChoice, HotkeyRow } from "../../core/hotkeyLabel.ts";
 import { readSetupStep, saveSetupStep, setupStep } from "../../core/firstSetup.ts";
 import { parseLimit, usdLabel, type SpendView } from "../../core/spend.ts";
+import type { RestartToUpdateReply, UpdateView } from "../../core/updates.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
 import {
   featureStatus,
@@ -136,6 +137,8 @@ export interface SettingsDeps {
   hotkey: { choice(): HotkeyChoice; choose(combo: string): { ok: boolean; sentence: string | null } };
   // M42d. This month's spend and the limit (src/core/spend.ts SpendLedger).
   spend: { view(): SpendView; setLimit(limit: number | null): void };
+  // M42f. Updates (src/main/updates.ts).
+  updates: { view(): UpdateView; check(): Promise<UpdateView>; restart(): Exclude<RestartToUpdateReply, null> };
   // M42c. Quit, from Status. `busy`: a job is running or waiting.
   app: { busy(): boolean; quit(): void };
   // M39g. The page and card a "Set up" button asked for, taken once (settingsWindowOptions.ts).
@@ -301,6 +304,7 @@ export function createSettingsIpc(
       hotkeys: deps.hotkeys(),
       hotkey: deps.hotkey.choice(),
       spend: deps.spend.view(),
+      updates: deps.updates.view(),
       setup: setupStep(deps.store, firstRun(config)),
     };
   };
@@ -443,6 +447,11 @@ export function createSettingsIpc(
       deps.log(`[settings] monthly limit: ${limit === null ? "off" : usdLabel(limit)}`);
       return { ok: true, sentence: null } satisfies SpendLimitReply;
     }),
+
+    // M42f. The page asks again while something is downloading.
+    "settings:updates": guarded("updates", async () => deps.updates.view()),
+    "settings:check-updates": guarded("check-updates", async () => deps.updates.check()),
+    "settings:restart-to-update": guarded("restart-to-update", async () => deps.updates.restart()),
 
     // M42b. At once. The switch is CrashStore's, not the settings table's: see there.
     "settings:set-crash-reports": guarded("set-crash-reports", async (on) => {

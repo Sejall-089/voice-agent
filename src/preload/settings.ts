@@ -21,6 +21,7 @@ import type {
 import type { HistoryItem } from "../core/history.ts";
 import type { SettingsTarget } from "../core/notch/look.ts";
 import type { SetupStep } from "../core/firstSetup.ts";
+import type { RestartToUpdateReply, UpdateView } from "../core/updates.ts";
 
 // The settings window's bridge (M35; the Voice Agent window's since M39g) — these calls and nothing else. Every one is answered only for
 // this window (src/main/settings/settingsHandlers.ts checks the sender), and nothing that comes
@@ -64,6 +65,16 @@ const settings = {
   // M42d. What was typed, or null to turn the limit off. Applies at the next press.
   setSpendLimit(typed: string | null): Promise<SpendLimitReply> {
     return ipcRenderer.invoke("settings:set-spend-limit", typed);
+  },
+  // M42f.
+  updates(): Promise<UpdateView | null> {
+    return ipcRenderer.invoke("settings:updates");
+  },
+  checkForUpdates(): Promise<UpdateView | null> {
+    return ipcRenderer.invoke("settings:check-updates");
+  },
+  restartToUpdate(): Promise<RestartToUpdateReply> {
+    return ipcRenderer.invoke("settings:restart-to-update");
   },
   // M42b. Applies at once; off also forgets any report not sent yet.
   setCrashReports(on: boolean): Promise<{ crashReports: boolean } | null> {

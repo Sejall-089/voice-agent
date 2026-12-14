@@ -6,6 +6,7 @@ import { slackConfigured } from "./setup.ts";
 import type { HotkeyChoice, HotkeyRow } from "./hotkeyLabel.ts";
 import type { SetupStep } from "./firstSetup.ts";
 import type { SpendView } from "./spend.ts";
+import type { UpdateView } from "./updates.ts";
 import type { SettingsTarget } from "./notch/look.ts";
 
 // What crosses the settings window's IPC (src/main/settings/settingsHandlers.ts ↔
@@ -48,6 +49,8 @@ export interface SettingsPayload {
   hotkey: HotkeyChoice;
   // M42d. This month's estimated spend and the optional limit (core/spend.ts).
   spend: SpendView;
+  // M42f. This version, and what is known of the next (core/updates.ts).
+  updates: UpdateView;
   // M42c. The guided setup's step, or null when it is finished, skipped or was never needed.
   setup: SetupStep | null;
 }

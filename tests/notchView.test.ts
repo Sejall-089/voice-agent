@@ -176,6 +176,10 @@ describe("buttonFor: the white button beside a reply", () => {
     expect(readSettingsTarget(button!.target)).toEqual(button!.target);
   });
 
+  it("an update: no settings button; the page draws Restart to update itself (M42f)", () => {
+    expect(buttonFor({ kind: "update" }, true)).toBeNull();
+  });
+
   it("not set up: the FIRST named feature's button", () => {
     expect(buttonFor({ kind: "notSetUp", features: ["linear", "slack"] }, true)).toEqual({
       label: "Set up",

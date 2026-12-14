@@ -1,4 +1,4 @@
-# The Windows installer (M35, B7). Built by `npm run release` (scripts/release.mjs), never by hand:
+# The Windows installer (M35, B7). Built on GitHub from a version tag (M42f, .github/workflows/release.yml), by `npm run release` (scripts/release.mjs), never by hand:
 # that script also runs the checks first and writes the licences and the SHA-256 file.
 #
 # Unsigned for the beta: Windows SmartScreen warns, and the release notes carry the SHA-256.
@@ -47,6 +47,14 @@ extraFiles:
 # The native SQLite module cannot load from inside an asar.
 asarUnpack:
   - "**/*.node"
+
+# Where an installed copy looks for its updates (M42f): this repository's releases. electron-builder writes it
+# into the app as app-update.yml. `npm run release` itself never publishes anything.
+publish:
+  provider: github
+  owner: Sejall-089
+  repo: voice-agent
+  releaseType: draft
 
 # better-sqlite3 13 ships a binary that Electron loads as it is (M42a). Nothing to build.
 npmRebuild: false

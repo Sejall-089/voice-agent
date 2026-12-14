@@ -67,6 +67,7 @@ function fakeApi() {
     submit: (text: string) => void sent.push(`submit:${JSON.stringify(text)}`),
     close: () => void sent.push("close"),
     openSettings: () => void sent.push("openSettings"),
+    restartToUpdate: () => void sent.push("restartToUpdate"),
     openSetup: (target: unknown) => void sent.push(`openSetup:${JSON.stringify(target)}`),
     copyDictation: (...args: unknown[]) => (sent.push(`copyDictation:${JSON.stringify(args)}`), Promise.resolve(copyReply.ok)),
     reportSize: (size: { width: number; height: number; folded?: boolean }) => (sizes.push(size), Promise.resolve()),
@@ -677,6 +678,16 @@ describe("the notch's states (M39b)", () => {
     expect(host.querySelector(".command-echo .echo-text")?.textContent).toBe("You've reached your $5.00 limit for this month.");
     act(() => (host.querySelector(".setup-button") as HTMLButtonElement).click());
     expect(bridge.sent).toEqual(['openSetup:{"page":"status","card":"spending"}']);
+  });
+
+  it("AN UPDATE IS READY (M42f): the sentence, and a button that restarts and opens no page", () => {
+    bridge.fire("echo", echo("Version 1.0.0-beta.2 is ready.", { kind: "update" }, { button: null }));
+    expect(host.querySelector(".command-echo .lead svg")).not.toBeNull();
+    expect(host.querySelector(".command-echo .echo-text")?.textContent).toBe("Version 1.0.0-beta.2 is ready.");
+    const button = host.querySelector(".setup-button") as HTMLButtonElement;
+    expect(button.textContent).toBe("Restart to update");
+    act(() => button.click());
+    expect(bridge.sent).toEqual(["restartToUpdate"]);
   });
 
   it("the NARRATION line shows while it works, and a result takes it down", () => {

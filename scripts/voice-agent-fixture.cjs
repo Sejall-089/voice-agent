@@ -50,6 +50,7 @@ const SETTINGS = {
   setup: null,
   crashReports: true,
   spend: { usd: 1.37, unpriced: 0, since: "15 December", limit: 5, reached: false },
+  updates: { version: "1.0.0-beta.1", state: { kind: "ready", version: "1.0.0-beta.2" }, sentence: "Version 1.0.0-beta.2 is ready. It installs when you restart or quit Voice Agent." },
   sendWhileSpeaking: true,
   privateDictation: false,
   tidyDictation: false,

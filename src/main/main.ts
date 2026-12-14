@@ -46,6 +46,8 @@ import { createJobRunner } from "./jobs/JobRunner.ts";
 import { createConnectingNotice } from "./jobs/connectingNotice.ts";
 import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
 import { createOverLimit } from "./overLimit.ts";
+import { Updates } from "./updates.ts";
+import { createElectronUpdater, windowsAllowsNotices } from "./electronUpdater.ts";
 import { SpendLedger } from "../core/spend.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
@@ -648,6 +650,8 @@ app.whenReady().then(() => {
       dictationAvailable: dictationHotkey.available,
     });
   let askAgainRef: ((instruction: string) => void) | null = null;
+  // M42f. Dictation, made further down: an update waits for it.
+  let dictationRef: DictationSession | null = null;
   // M39g. The History page's deletes wait out their Undo here, and commit when the Voice Agent
   // window closes or the app quits (src/main/settings/historyDeletes.ts). The rule of what may be
   // deleted is Clear history's, checked again at the commit (core/memory/clearHistory.ts).
@@ -892,6 +896,31 @@ app.whenReady().then(() => {
   // holds a key (src/main/settings/settingsHandlers.ts). What it saves applies on the next start,
   // except the clipboard toggle, which `captureContext` reads per instruction.
   const voiceDownloader = new VoiceDownloader({ userData: userDataFolder, activeAtStartup: Object.keys(speechPack).length > 0 });
+  const jobsUnderWay = (): boolean =>
+    jobs.list().some((job) => job.state === "queued" || job.state === "running" || job.state === "needs-you");
+  // M42f. Looked for, downloaded and offered in updates.ts; installed only by its button or by Quit.
+  const updates = new Updates({
+    updater: app.isPackaged ? createElectronUpdater() : null,
+    version: app.getVersion(),
+    store: settings,
+    now: Date.now,
+    every: (ms, run) => void setInterval(run, ms),
+    busy: () =>
+      jobsUnderWay() ||
+      shell.isInUse() ||
+      (dictationRef?.getState() ?? "idle") !== "idle",
+    mayInterrupt: () => !shell.isUp() && !shell.isSpeaking() && setupStep(settings, firstRun(config)) === null,
+    windowsAllows: windowsAllowsNotices,
+    notify: (sentence, look) => shell.showResult(sentence, look),
+    log: (line) => console.log(line),
+  });
+  updates.start();
+  ipcMain.on("commandbar:restart-to-update", (event) => {
+    if (event.sender !== commandBar?.webContents) return;
+    const reply = updates.restart();
+    if (!reply.restarting) shell.showResult(reply.sentence, { kind: "cantDo" });
+  });
+
   registerSettingsIpc(
     createSettingsIpc(
       {
@@ -985,9 +1014,13 @@ app.whenReady().then(() => {
           choose: (combo) => hotkeyPickerRef?.choose(combo) ?? { ok: false, sentence: null },
         },
         app: {
-          busy: () => jobs.list().some((job) => job.state === "queued" || job.state === "running" || job.state === "needs-you"),
-          quit: () => app.quit(),
+          busy: jobsUnderWay,
+          // M42f. An update that is ready goes in now, and quits the app itself.
+          quit: () => {
+            if (!updates.installAtQuit()) app.quit();
+          },
         },
+        updates,
         navigation: settingsWindow.navigation,
       },
       (event) => settingsWindow.isSender(event),
@@ -1255,6 +1288,7 @@ app.whenReady().then(() => {
         realtime: { begin: () => dictationSlot.begin(), close: () => dictationSlot.take()?.close() },
       })
     : null;
+  dictationRef = dictation;
   // M39c: "Copy what you said" after a refusal (dictate.ts onCopyDictation).
   ipcMain.handle("commandbar:copy-dictation", (event) =>
     onCopyDictation(event.sender === commandBar?.webContents, dictation),

@@ -10602,6 +10602,36 @@ Post-v0:
         wrong address planted, chat, Realtime and the key check each got OpenAI's own `invalid_api_key`.
       - **Known limit:** `OPENAI_CUSTOM_HEADERS`, if a PC has it, still adds its headers to chat requests.
         The library has no switch for it.
+    - **M42f, what changed (2026-12-15, full process).**
+      - **Tests on GitHub** (`.github/workflows/tests.yml`): the types, the whole suite and the build on
+        windows-2025 at every push and pull request. Passed the first time, in two minutes. No key is stored
+        there, and the paid evals are skipped. GitHub's own actions are pinned to a commit.
+      - **Releases** (`release.yml`): a tag `v<version>` that matches package.json and is on master runs
+        `npm run release`, installs the result on that PC, runs the installed `--smoke-test`, and leaves a
+        draft. Only a person publishes. The job that runs the packages' code can't write to the repository.
+        `release.mjs` now also refuses a `latest.yml` that isn't about the installer it made, and writes the
+        release notes.
+      - **Updates** (`main/updates.ts`, electron-updater 6.8.12): looked for a minute after starting and once a
+        day, an hour after a failure. Offered once a run in the notch, with **Restart to update**, only with
+        nothing running, the notch down, the setup done, and Windows saying a notice may come up (not over a
+        full-screen app). Also on Status, with **Check now**. Installed by that button or by Quit, never during a
+        job, a recording, a dictation or a confirm. The first start of a new version says so once, because it
+        comes back with no window.
+      - **What the recon found, each handled:** the library sends GitHub a random id for each PC (every PC now
+        sends the same one); its own install-at-quit would have run at the app's own restarts (off); a tag is
+        in GitHub's feed before its release is published (a quiet failure, tried again in an hour).
+      - **Tests:** 5603 green across 233 files (143 skipped). 30 rules broken on purpose, all noticed.
+      - **A real install, updated** (`scripts/update-recon.mjs`, all passed, under another name on this PC, with
+        a server standing in for GitHub): no release, an unpublished tag and a damaged file were all refused in
+        silence; the app's own restart installed nothing; the button closed it, installed and started it again;
+        Quit installed it and left it closed; the data was kept. It found one bug no test had: an open Status
+        page went on saying "It looks for updates by itself" with the update already downloaded, because it
+        knew only what was true when the window opened. The row now asks for itself.
+      - **Known limits:** unsigned, so an update is checked for damage and not for who made it, which is why the
+        GitHub account's two-step sign-in matters (on since 2026-12-15, by Sejal's word). Shutting the PC down
+        doesn't install an update. If an antivirus blocks the installer as it starts, the app has already
+        closed and must be started by hand. There is no switch to turn updates off.
+      - **Still owed:** the first real release, then `beta.2` over it from GitHub itself.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

@@ -138,9 +138,17 @@ function world(
   let crashReportsOn = true;
   // The real one: what the window is told is what a press will ask.
   const spend = new SpendLedger(store, () => new Date(2026, 11, 1));
+  const UPDATE = { version: "1.0.0-beta.1", state: { kind: "current" as const }, sentence: "It's up to date." };
+  const updateCalls: string[] = [];
+  const updates = {
+    view: () => UPDATE,
+    check: async () => (updateCalls.push("check"), UPDATE),
+    restart: () => (updateCalls.push("restart"), { restarting: true as const }),
+  };
   const ipc = createSettingsIpc(
     {
       spend,
+      updates,
       crashReports: { isOn: () => crashReportsOn, setOn: (on) => void (crashReportsOn = on) },
       store,
       box: secretBox,
@@ -264,6 +272,7 @@ function world(
   const call = (channel: string, ...args: unknown[]) => ipc[channel]!(SETTINGS_WINDOW, ...args);
   return {
     spend,
+    updateCalls,
     store,
     ipc,
     call,
@@ -317,6 +326,9 @@ describe("every channel answers the settings window only", () => {
     ["settings:set-clipboard", [false]],
     ["settings:set-screen", [false]],
     ["settings:set-spend-limit", ["5"]],
+    ["settings:updates", []],
+    ["settings:check-updates", []],
+    ["settings:restart-to-update", []],
     ["settings:test", ["openai", { OPENAI_API_KEY: SENTINEL }]],
     ["settings:restart", []],
     ["settings:help", ["openai-keys"]],
@@ -367,6 +379,7 @@ describe("every channel answers the settings window only", () => {
 
   it("lists exactly these channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
+      "settings:check-updates",
       "settings:chrome-check",
       "settings:chrome-launch",
       "settings:clear-history",
@@ -383,6 +396,7 @@ describe("every channel answers the settings window only", () => {
       "settings:open-link",
       "settings:quit",
       "settings:restart",
+      "settings:restart-to-update",
       "settings:save",
       "settings:set-clipboard",
       "settings:set-crash-reports",
@@ -398,6 +412,7 @@ describe("every channel answers the settings window only", () => {
       "settings:setup-step",
       "settings:take-target",
       "settings:test",
+      "settings:updates",
       "settings:voice-cancel",
       "settings:voice-check",
       "settings:voice-start",
@@ -1036,6 +1051,18 @@ describe("the guided setup's key", () => {
     expect((await read(w)).setup).toBeNull();
     expect(await w.call("settings:setup-step", "everything")).toBeNull();
     expect(w.store.get("setup.step")).toBe("done");
+  });
+});
+
+describe("updates (M42f)", () => {
+  it("the page asks, main answers: what is known, a look now, and the restart", async () => {
+    const w = world({});
+    expect(((await w.call("settings:get")) as SettingsPayload).updates).toMatchObject({ version: "1.0.0-beta.1" });
+    expect(await w.call("settings:updates")).toMatchObject({ state: { kind: "current" } });
+    expect(w.updateCalls).toEqual([]);
+    await w.call("settings:check-updates");
+    expect(await w.call("settings:restart-to-update")).toEqual({ restarting: true });
+    expect(w.updateCalls).toEqual(["check", "restart"]);
   });
 });
 

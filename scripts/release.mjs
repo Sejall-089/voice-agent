@@ -2,7 +2,10 @@
 //
 //   1. typecheck            4. out/THIRD_PARTY_LICENSES.txt, from the exact production packages
 //   2. npm test             5. electron-builder --win nsis  →  dist/Voice-Agent-Setup-<v>.exe
-//   3. npm run build        6. dist/Voice-Agent-Setup-<v>.exe.sha256, and the line for the notes
+//   3. npm run build        6. dist/Voice-Agent-Setup-<v>.exe.sha256, and dist/RELEASE_NOTES.md
+//
+// GitHub runs it for a version tag (M42f, .github/workflows/release.yml) and leaves a draft. It never
+// publishes anything itself.
 //
 // `--skip-tests` drops step 2 for a quick rebuild while iterating; a release is never made with it.
 // SQLite needs no step of its own (M42a): better-sqlite3 13 ships one binary that both Node and
@@ -41,9 +44,28 @@ if (!existsSync(installer)) {
   console.error(`\n${name} was not produced. Nothing was released.`);
   process.exit(1);
 }
-const sha = createHash("sha256").update(readFileSync(installer)).digest("hex");
+const bytes = readFileSync(installer);
+// latest.yml is what an installed copy reads: it must be about THIS file, or every update is refused.
+const feed = existsSync(join(root, "dist", "latest.yml")) ? readFileSync(join(root, "dist", "latest.yml"), "utf8") : "";
+const sha512 = createHash("sha512").update(bytes).digest("base64");
+if (!feed.includes(`version: ${version}\n`) || !feed.includes(`url: ${name}\n`) || !feed.includes(sha512)) {
+  console.error("\ndist/latest.yml isn't about this installer. Nothing was released.");
+  process.exit(1);
+}
+const sha = createHash("sha256").update(bytes).digest("hex");
 // The format sha256sum and `Get-FileHash` users can both compare against: "<hash> *<file>".
 writeFileSync(`${installer}.sha256`, `${sha} *${name}\n`);
+writeFileSync(
+  join(root, "dist", "RELEASE_NOTES.md"),
+  `Voice Agent ${version}, for Windows 10 and 11 (64-bit).
+
+**Already have it?** It updates by itself. Press **Restart to update** when it offers, or quit it from its Status page.
+
+**New here?** Download \`${name}\` below and run it. The app isn't signed yet, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**. On a PC with Smart App Control on, Windows blocks it completely.
+
+SHA-256: \`${sha}\`
+`,
+);
 console.log(`\nReleased ${name}${skipTests ? " (TESTS SKIPPED — not for publishing)" : ""}`);
 console.log(`SHA-256: ${sha}`);
 console.log(`Check it:  (Get-FileHash ".\\${name}" -Algorithm SHA256).Hash -eq "${sha.toUpperCase()}"`);

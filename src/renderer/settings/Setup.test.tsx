@@ -33,6 +33,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     status: featureStatus({}, { packaged: true, connectorStubs: [] }),
     firstRun: false,
     spend: { usd: 0.42, unpriced: 0, since: null, limit: null, reached: false },
+    updates: { version: "1.0.0-beta.1", state: { kind: "current" as const }, sentence: "It's up to date." },
     packaged: true,
     canRestart: true,
     includeClipboard: true,
@@ -70,6 +71,7 @@ function fakeBridge(initial: SettingsPayload) {
   };
   const bridge = {
     get: () => Promise.resolve(current),
+    updates: () => Promise.resolve(current.updates),
     takeTarget: () => {
       const taken = said.target;
       said.target = null;

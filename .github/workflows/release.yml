@@ -1,0 +1,87 @@
+# The installer (M42f). Pushing a tag like v1.0.0-beta.1 builds it on a clean Windows PC, installs it there
+# and checks the install, then leaves a DRAFT release. Nobody gets it until a person presses Publish on
+# GitHub, and then every installed copy finds it within a day.
+#
+# Run by hand from the Actions page it does everything but the draft: a rehearsal.
+#
+# Two jobs on purpose. The first runs every package's code and can only read this repository; the second
+# can write to it and runs none.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The tag is this version, and is on master
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, and package.json says $version." }
+          git merge-base --is-ancestor HEAD origin/master
+          if ($LASTEXITCODE -ne 0) { throw "This tag isn't on master." }
+      # No cache here: what is released is installed from the lock file alone.
+      - run: npm ci
+      # The typecheck, the whole suite, the build, the licences, the installer, its SHA-256 and its notes.
+      - run: npm run release
+      - name: Install it, and check the install
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist/Voice-Agent-Setup-*.exe).FullName
+          $install = Start-Process $setup -ArgumentList "/S" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "The installer failed: $($install.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\Voice Agent\Voice Agent.exe"
+          $report = "$env:RUNNER_TEMP\smoke.txt"
+          $smoke = Start-Process $app -ArgumentList "--smoke-test=$report" -Wait -PassThru
+          if (Test-Path $report) { Get-Content $report }
+          if ($smoke.ExitCode -ne 0) { throw "The smoke test failed: $($smoke.ExitCode)" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            dist/Voice-Agent-Setup-*.exe
+            dist/Voice-Agent-Setup-*.exe.blockmap
+            dist/Voice-Agent-Setup-*.exe.sha256
+            dist/latest.yml
+            dist/RELEASE_NOTES.md
+
+  draft:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: files
+      - name: Leave a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
+          mv files/RELEASE_NOTES.md notes.md
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft $pre \
+            --title "Voice Agent ${TAG#v}" --notes-file notes.md

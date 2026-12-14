@@ -4,11 +4,12 @@ import type { SettingsPayload } from "../../../core/settingsForm.ts";
 import type { Spot } from "../Card.tsx";
 import { HotkeySelect } from "../HotkeySelect.tsx";
 import { SpendingCard } from "../SpendingCard.tsx";
+import { UpdateRow } from "../UpdateRow.tsx";
 
 // M39g. Status: today's rows (core/settingsForm.ts featureStatus, decided in main) with a dot, and
 // "Set up →" to the card that sets each one up; then the hotkeys Windows actually granted this run.
 // M42c: the notch's hotkey can be changed, the setup opened again, and the app quit.
-// M42d: this month's estimated spend, and the optional limit.
+// M42d: this month's estimated spend, and the optional limit. M42f: the version and updates.
 
 export function Status(props: {
   payload: SettingsPayload;
@@ -58,12 +59,12 @@ export function Status(props: {
         ))}
       </ul>
       <h2 className="group">Voice Agent</h2>
-      <AppCard openSetup={openSetup} />
+      <AppCard payload={payload} openSetup={openSetup} />
     </>
   );
 }
 
-function AppCard({ openSetup }: { openSetup: () => void }): JSX.Element {
+function AppCard({ payload, openSetup }: { payload: SettingsPayload; openSetup: () => void }): JSX.Element {
   // Main's sentence when something is still running: quitting then takes a second press.
   const [busy, setBusy] = useState<string | null>(null);
   const quit = async (anyway: boolean): Promise<void> => {
@@ -72,6 +73,7 @@ function AppCard({ openSetup }: { openSetup: () => void }): JSX.Element {
   };
   return (
     <div className="card" data-card="app">
+      <UpdateRow first={payload.updates} />
       <p className="intro">Closing this window leaves Voice Agent running, ready for the hotkey.</p>
       <div className="card-actions">
         <button type="button" className="btn" onClick={openSetup}>
