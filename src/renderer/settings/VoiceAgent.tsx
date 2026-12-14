@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { SetupStep } from "../../core/firstSetup.ts";
 import { SETTINGS_PAGES, type SettingsPage, type SettingsTarget } from "../../core/notch/look.ts";
 import type { SaveReply, SettingsPayload } from "../../core/settingsForm.ts";
 import type { Spot } from "./Card.tsx";
+import { DISCLOSURE } from "./disclosure.ts";
 import { Accounts } from "./pages/Accounts.tsx";
 import { History } from "./pages/History.tsx";
+import { Setup, SetupSteps } from "./pages/Setup.tsx";
 import { Status } from "./pages/Status.tsx";
 import { VoicePrivacy } from "./pages/VoicePrivacy.tsx";
 import { YourData } from "./pages/YourData.tsx";
@@ -17,12 +20,7 @@ import { AccountsIcon, DataIcon, HistoryIcon, PrivacyIcon, StatusIcon } from "./
 // A "Set up" button in the notch, or a Status row's "Set up →", opens a page at a card: the page
 // TAKES the target from main when it loads and whenever main pings it (`settings:navigate`).
 
-// The first-run disclosure (approved by Sejal 2026-11-19; the screen added at M36). M39g: the
-// switches moved to their own page, so "below" became "in Voice and privacy".
-export const DISCLOSURE =
-  "Each request sends your instruction and the window title to OpenAI, and — unless you turn " +
-  "them off in Voice and privacy — your clipboard's text, a picture of the screen you're on, and " +
-  "the recording of what you say.";
+// M42c. While the guided setup is on (pages/Setup.tsx), it has the window to itself.
 
 export const PAGE_TITLES: Readonly<Record<SettingsPage, string>> = {
   history: "History",
@@ -46,6 +44,13 @@ export function VoiceAgent(): JSX.Element {
   const [payload, setPayload] = useState<SettingsPayload | null>(null);
   const [page, setPage] = useState<SettingsPage | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
+  const [setup, setSetup] = useState<SetupStep | null>(null);
+  // What `navigate` reads: it is called from main's ping, long after the render that made it.
+  const setupNow = useRef<SetupStep | null>(null);
+  const showSetup = useCallback((step: SetupStep | null): void => {
+    setupNow.current = step;
+    setSetup(step);
+  }, []);
   const [banner, setBanner] = useState<Banner | null>(null);
   // Main sends the after-a-wipe sentence once; it is kept here.
   const [wipedNote, setWipedNote] = useState<string | null>(null);
@@ -58,10 +63,16 @@ export function VoiceAgent(): JSX.Element {
     return next;
   }, []);
 
-  const navigate = useCallback((target: SettingsTarget): void => {
-    setPage(target.page);
-    setSpot((now) => ({ card: target.card, n: (now?.n ?? 0) + 1 }));
-  }, []);
+  const navigate = useCallback(
+    (target: SettingsTarget): void => {
+      // "Open settings" on the notch's "Add your OpenAI key": the setup is already asking for it.
+      if (setupNow.current === "key" && target.card === "openai") return;
+      showSetup(null);
+      setPage(target.page);
+      setSpot((now) => ({ card: target.card, n: (now?.n ?? 0) + 1 }));
+    },
+    [showSetup],
+  );
 
   const take = useCallback(async (): Promise<boolean> => {
     const target = await window.settings.takeTarget();
@@ -73,12 +84,13 @@ export function VoiceAgent(): JSX.Element {
   useEffect(() => {
     void (async () => {
       const first = await load();
+      showSetup(first?.setup ?? null);
       if (await take()) return;
       // First run opens on Accounts; otherwise on History.
       setPage((now) => now ?? (first?.firstRun === true ? "accounts" : "history"));
     })();
     return window.settings.onNavigate(() => void take());
-  }, [load, take]);
+  }, [load, take, showSetup]);
 
   const onSaved = (reply: SaveReply): void => {
     if (reply.ok) setBanner({ kind: "restart", button: reply.restart === "button" });
@@ -93,6 +105,33 @@ export function VoiceAgent(): JSX.Element {
   if (payload === null || page === null) return <main className="voice-agent loading">Loading…</main>;
 
   const reload = async (): Promise<void> => void (await load());
+
+  const onSetupStep = (step: SetupStep | "done"): void => {
+    void window.settings.setupStep(step);
+    showSetup(step === "done" ? null : step);
+    if (step === "done") setPage(payload.firstRun ? "accounts" : "history");
+  };
+
+  const wiped = wipedNote !== null && (
+    <p className="wiped" role="status">
+      {wipedNote}
+    </p>
+  );
+
+  if (setup !== null) {
+    return (
+      <div className="voice-agent">
+        <div className="titlebar" aria-hidden="true">
+          <span className="titlebar-name">Voice Agent</span>
+        </div>
+        <SetupSteps step={setup} />
+        <main className="pane" data-page="setup" data-step={setup}>
+          {wiped}
+          <Setup step={setup} payload={payload} setPayload={setPayload} reload={reload} onStep={onSetupStep} />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="voice-agent">
@@ -136,11 +175,7 @@ export function VoiceAgent(): JSX.Element {
             )}
           </div>
         )}
-        {wipedNote !== null && (
-          <p className="wiped" role="status">
-            {wipedNote}
-          </p>
-        )}
+        {wiped}
         {page !== "history" && (
           <header className="page-head">
             <h1>{payload.firstRun && page === "accounts" ? "Add your OpenAI key to start." : PAGE_TITLES[page]}</h1>
@@ -161,7 +196,14 @@ export function VoiceAgent(): JSX.Element {
           />
         )}
         {page === "your-data" && <YourData payload={payload} spot={spot} />}
-        {page === "status" && <Status payload={payload} navigate={navigate} />}
+        {page === "status" && (
+          <Status
+            payload={payload}
+            navigate={navigate}
+            reload={reload}
+            openSetup={() => onSetupStep(payload.firstRun ? "key" : "microphone")}
+          />
+        )}
       </main>
     </div>
   );

@@ -7,6 +7,8 @@ import {
   EXPIRY_MS,
   QUEUED_NOTICE,
 } from "../src/core/jobs/messages.ts";
+import { NO_CREDIT } from "../src/core/errors.ts";
+import { FIRST_RUN_TEXT } from "../src/core/notch/look.ts";
 import type { PillView } from "../src/core/jobs/pill.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
 import { PillController } from "../src/main/pill/PillController.ts";
@@ -157,6 +159,18 @@ describe("an attached job is an instruction exactly as it was before M23", () =>
     expect(w.shell.results).toEqual([RUN_FAILED]);
     expect(w.manager.get("job1")).toMatchObject({ state: "failed", result: RUN_FAILED });
     expect(w.shell.thinking).toEqual([true, false]);
+  });
+
+  // M42c. History (and the setup's "Try it") reads the job: it has the words the notch showed.
+  it("the failed job keeps the words that were shown, not always the fixed ones", async () => {
+    const broke = Object.assign(new Error("429 quoting a key"), { name: "RateLimitError", status: 429, code: "insufficient_quota" });
+    const failing = { chooseTool: () => Promise.reject(broke), complete: () => Promise.reject(broke) };
+    for (const [firstRun, shown] of [[false, NO_CREDIT], [true, FIRST_RUN_TEXT]] as const) {
+      const w = jobWorld({ script: {}, tools: [], llmFor: () => failing, firstRun: () => firstRun });
+      await w.run("what time is it");
+      expect(w.shell.results).toEqual([shown]);
+      expect(w.manager.get("job1")).toMatchObject({ state: "failed", result: shown });
+    }
   });
 });
 

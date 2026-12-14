@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OpenAI from "openai";
 import { RUN_FAILED, createRunInstruction, describeFailure } from "../src/main/runInstruction.ts";
+import { KEY_REJECTED, NO_CREDIT, RealtimeError } from "../src/core/errors.ts";
 import { FIRST_RUN_TEXT, type ResultLook } from "../src/core/notch/look.ts";
 import type { PlannerOutcome } from "../src/core/types.ts";
 
@@ -106,6 +107,32 @@ describe("a run that throws is reported, not lost", () => {
     const s = shell();
     await createRunInstruction({ run: () => Promise.reject(new Error("x")) }, s, undefined, undefined, () => false)("hello");
     expect(s.results).toEqual([RUN_FAILED]);
+  });
+
+  // M42c: the likeliest first failure of a new person, and a key that stopped working. With the real SDK's
+  // error, whose message and body must not be shown.
+  it.each([
+    { status: 429, code: "insufficient_quota", shown: NO_CREDIT },
+    { status: 401, code: "invalid_api_key", shown: KEY_REJECTED },
+    { status: 429, code: "rate_limit_exceeded", shown: RUN_FAILED },
+  ])("$code: what to do about it, or the fixed failure", async ({ status, code, shown }) => {
+    const lines = captureConsole();
+    const s = shell();
+    const error = OpenAI.APIError.generate(status, { error: { message: `quoting ${TOKEN}`, code } }, undefined, new Headers());
+    await createRunInstruction({ run: () => Promise.reject(error) }, s)("what time is it");
+    expect(s.results).toEqual([shown]);
+    expect([...s.results, ...lines].join()).not.toContain(TOKEN);
+  });
+
+  it("the same from a Realtime session, whose own message says it too", async () => {
+    captureConsole();
+    const s = shell();
+    const error = new RealtimeError("transcribe", "insufficient_quota");
+    await createRunInstruction({ run: () => Promise.reject(error) }, s)("what time is it");
+    expect(s.results).toEqual([NO_CREDIT]);
+    // What the notch shows when the words themselves couldn't be heard and there is no whisper.
+    expect(error.message).toBe(NO_CREDIT);
+    expect(new RealtimeError("transcribe", "timeout").message).toBe("OpenAI Realtime failed while transcribing (timeout).");
   });
 
   it("shows nothing extra when the run succeeds", async () => {

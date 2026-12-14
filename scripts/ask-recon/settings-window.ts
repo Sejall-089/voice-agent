@@ -200,6 +200,8 @@ function wire(
   restart: { canRestart: boolean; relaunch: () => void } = { canRestart: false, relaunch: () => undefined },
   voice: Parameters<typeof createSettingsIpc>[0]["voice"] = NO_VOICE,
 ) {
+  // M42c: the guided setup has its own checks (Setup.test.tsx, look-recon); here it was skipped.
+  store.set("setup.step", "done");
   const window = createSettingsWindow({ outDir: OUT, hidden: true, commitDeletes: () => undefined });
   const handlers = createSettingsIpc(
     {
@@ -221,6 +223,9 @@ function wire(
       history: NO_HISTORY,
       deletes: NO_DELETES,
       hotkeys: () => [],
+      hotkey: { choice: () => ({ current: null, options: [], fromEnv: false, taken: null }), choose: () => ({ ok: false, sentence: null }) },
+      app: { busy: () => false, quit: () => undefined },
+      crashReports: { isOn: () => true, setOn: () => undefined },
       navigation: { take: () => null },
     },
     (event) => window.isSender(event),

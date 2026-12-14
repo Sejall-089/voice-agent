@@ -8,6 +8,15 @@ export interface HotkeyRow {
   keys: string | null;
 }
 
+// M42c. What the hotkey picker shows (src/main/HotkeyPicker.ts decides all of it). `combo` is
+// Electron's spelling, sent back to choose one; `label` is the person's.
+export interface HotkeyChoice {
+  current: { combo: string; label: string } | null;
+  options: readonly { combo: string; label: string }[];
+  fromEnv: boolean;
+  taken: string | null;
+}
+
 // An Electron accelerator as a person reads it: "CommandOrControl+Shift+Space" is
 // "Ctrl+Shift+Space". Only the parts this app registers are renamed; the rest are left as they are.
 const NAMES: Readonly<Record<string, string>> = {

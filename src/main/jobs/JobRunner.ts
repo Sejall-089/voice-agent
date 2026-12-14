@@ -13,7 +13,7 @@ import type { Captured } from "../../core/planner.ts";
 import type { SpeechStore } from "../../core/speechStore.ts";
 import type { ActionLog, LLMClient, PlannerOutcome } from "../../core/types.ts";
 import type { OSShell } from "../shell/OSShell.ts";
-import { createRunInstruction, RUN_FAILED } from "../runInstruction.ts";
+import { createRunInstruction, failureText } from "../runInstruction.ts";
 
 // One instruction becomes one job (M23). This is the call site that used to be
 // `runInstruction(instruction)` and still has its signature: the hotkey handler hands it a
@@ -174,10 +174,16 @@ export function createJobRunner(
     });
 
     let outcome: PlannerOutcome | undefined;
+    let failure: unknown;
     const run = createRunInstruction(
       {
         run: async (text: string): Promise<PlannerOutcome> => {
-          outcome = await planner.run(text, await capturing);
+          try {
+            outcome = await planner.run(text, await capturing);
+          } catch (error) {
+            failure = error;
+            throw error;
+          }
           return outcome;
         },
       },
@@ -192,7 +198,8 @@ export function createJobRunner(
     await run(instruction);
 
     // `outcome` undefined means the run threw; `createRunInstruction` has already reported it
-    // (to the bar or to the job's record, whichever the job could reach) and logged it.
-    manager.finish(id, endStateOf(outcome), outcome === undefined ? RUN_FAILED : outcome.result);
+    // (to the bar or to the job's record, whichever the job could reach) and logged it. The job keeps
+    // the words that were shown, which is what History has.
+    manager.finish(id, endStateOf(outcome), outcome === undefined ? failureText(failure, deps.firstRun?.() === true) : outcome.result);
   }
 }

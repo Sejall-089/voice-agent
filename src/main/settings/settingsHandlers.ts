@@ -3,6 +3,7 @@ import {
   WEBHOOK_UNTESTED,
   connectorOkSentence,
   openAiCheckSentence,
+  openAiKeyVerdict,
   slackCheckSentence,
   type OpenAiCheck,
 } from "../../core/keyCheck.ts";
@@ -33,7 +34,8 @@ import type { Cleared, HistoryDeleteCheck } from "../../core/memory/clearHistory
 import { readHistoryBefore, type HistoryItem } from "../../core/history.ts";
 import { readHistoryQuery, type HistoryQuery } from "../../core/historySearch.ts";
 import type { HistoryEntry } from "../../core/jobs/JobStore.ts";
-import type { HotkeyRow } from "../../core/hotkeyLabel.ts";
+import type { HotkeyChoice, HotkeyRow } from "../../core/hotkeyLabel.ts";
+import { readSetupStep, saveSetupStep, setupStep } from "../../core/firstSetup.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
 import {
   featureStatus,
@@ -47,6 +49,9 @@ import {
   type HelpId,
   type SaveReply,
   type SettingsPayload,
+  type HotkeyReply,
+  type QuitReply,
+  type SetupKeyReply,
   type TestSection,
 } from "../../core/settingsForm.ts";
 import type { ChannelLookup } from "../../core/types.ts";
@@ -70,12 +75,16 @@ import { describeFailure } from "../runInstruction.ts";
 
 export const HELP_URLS: Readonly<Record<HelpId, string>> = {
   "openai-keys": "https://platform.openai.com/api-keys",
+  "openai-billing": "https://platform.openai.com/settings/organization/billing/overview",
   "slack-apps": "https://api.slack.com/apps",
   "linear-keys": "https://linear.app/settings/account/security",
   "github-tokens": "https://github.com/settings/personal-access-tokens",
   // M35 (B7): Microsoft's own download of the Visual C++ Redistributable (x64), for a PC where the
   // voice programs exit 0xC0000135. We redistribute nothing of Microsoft's.
   "vc-redist": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+  // M42c: Windows' own Settings app, for a microphone that is blocked or silent.
+  "microphone-privacy": "ms-settings:privacy-microphone",
+  "sound-input": "ms-settings:sound",
 };
 
 export interface SettingsChecks {
@@ -120,6 +129,10 @@ export interface SettingsDeps {
   deletes: { schedule(id: string): void; undo(id: string): boolean; hidden(): ReadonlySet<string> };
   // M39g. The hotkeys this run was granted. Late-bound: main registers them after this IPC.
   hotkeys: () => HotkeyRow[];
+  // M42c. The instruction hotkey (src/main/HotkeyPicker.ts).
+  hotkey: { choice(): HotkeyChoice; choose(combo: string): { ok: boolean; sentence: string | null } };
+  // M42c. Quit, from Status. `busy`: a job is running or waiting.
+  app: { busy(): boolean; quit(): void };
   // M39g. The page and card a "Set up" button asked for, taken once (settingsWindowOptions.ts).
   navigation: { take(): SettingsTarget | null };
 }
@@ -209,6 +222,9 @@ export function clearedSentence(compacted: boolean, logGone: boolean): string {
   return `History cleared, but ${left.join(", and ")}: another program had it open.`;
 }
 
+// M42c.
+export const QUIT_BUSY = "Something is still running, and quitting stops it.";
+
 export const EXPORT_CANCELLED = "Not saved.";
 export const EXPORT_FAILED = "The log couldn't be saved there. Choose another folder and try again.";
 export const DELETE_CANCELLED = "Nothing was deleted.";
@@ -277,6 +293,8 @@ export function createSettingsIpc(
       data: { folder: deps.data.folder, wiped: takeWiped() },
       voice: { state: deps.voice.status(), sizeLabel: packSizeLabel() },
       hotkeys: deps.hotkeys(),
+      hotkey: deps.hotkey.choice(),
+      setup: setupStep(deps.store, firstRun(config)),
     };
   };
 
@@ -415,6 +433,50 @@ export function createSettingsIpc(
       deps.crashReports.setOn(on);
       deps.log(`[settings] crash reports: ${on ? "on" : "off"}`);
       return { crashReports: deps.crashReports.isOn() };
+    }),
+
+    // M42c. The setup's first step. Checked before it is saved, so that nobody restarts into a key that
+    // can't work; the next step is written down first, because this restarts the app.
+    "settings:setup-key": guarded("setup-key", async (typed, anyway) => {
+      const refuse = (sentence: string, canSaveAnyway = false): SetupKeyReply => ({ saved: false, sentence, canSaveAnyway });
+      if (typeof typed !== "string" || typed.trim() === "") return refuse("Paste an API key first.");
+      const key = typed.trim();
+      const problems = validateChanges({ OPENAI_API_KEY: key });
+      if (problems.length > 0) return refuse(problems.join(" "));
+      if (anyway !== true) {
+        const check = await deps.checks.openai(key);
+        const verdict = openAiKeyVerdict(check);
+        deps.log(`[settings] setup: the key ${verdict === "works" ? "works" : verdict === "rejected" ? "was rejected" : "could not be checked"}`);
+        if (verdict !== "works") return refuse(openAiCheckSentence(check), verdict === "unsure");
+      }
+      const result = saveSettings(deps.store, deps.box, { OPENAI_API_KEY: key });
+      if (!result.ok) return refuse(result.error);
+      saveSetupStep(deps.store, "microphone");
+      deps.log("[settings] setup: key saved");
+      if (deps.canRestart) deps.relaunch();
+      return { saved: true, restart: deps.canRestart ? "now" : "manual" } satisfies SetupKeyReply;
+    }),
+
+    "settings:setup-step": guarded("setup-step", async (step) => {
+      const next = readSetupStep(step);
+      if (next === null) return null;
+      saveSetupStep(deps.store, next);
+      deps.log(`[settings] setup: ${next}`);
+      return { step: next };
+    }),
+
+    "settings:set-hotkey": guarded("set-hotkey", async (combo) => {
+      if (typeof combo !== "string") return null;
+      const { ok, sentence } = deps.hotkey.choose(combo);
+      return { ok, sentence, hotkey: deps.hotkey.choice() } satisfies HotkeyReply;
+    }),
+
+    // M42c. The only way to close the app besides Task Manager. Asks once more when work would be lost.
+    "settings:quit": guarded("quit", async (anyway) => {
+      if (anyway !== true && deps.app.busy()) return { quitting: false, sentence: QUIT_BUSY } satisfies QuitReply;
+      deps.log("[settings] quit");
+      deps.app.quit();
+      return { quitting: true } satisfies QuitReply;
     }),
 
     "settings:test": guarded("test", async (section, typed) => {

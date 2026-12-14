@@ -23,10 +23,6 @@ export function VoicePrivacy(props: {
     const reply = await window.settings.setClipboard(on);
     if (reply !== null) setPayload({ ...payload, includeClipboard: reply.includeClipboard });
   };
-  const onScreen = async (on: boolean): Promise<void> => {
-    const reply = await window.settings.setScreen(on);
-    if (reply !== null) setPayload({ ...payload, seeScreen: reply.seeScreen });
-  };
   const onSendWhileSpeaking = async (on: boolean): Promise<void> => {
     const reply = await window.settings.setSendWhileSpeaking(on);
     if (reply !== null) setPayload({ ...payload, sendWhileSpeaking: reply.sendWhileSpeaking });
@@ -42,10 +38,6 @@ export function VoicePrivacy(props: {
   const onHearMyNames = async (on: boolean): Promise<void> => {
     const reply = await window.settings.setHearMyNames(on);
     if (reply !== null) setPayload({ ...payload, hearMyNames: reply.hearMyNames });
-  };
-  const onCrashReports = async (on: boolean): Promise<void> => {
-    const reply = await window.settings.setCrashReports(on);
-    if (reply !== null) setPayload({ ...payload, crashReports: reply.crashReports });
   };
   const onVoiceMode = async (mode: "realtime" | "local"): Promise<void> => {
     const reply = await window.settings.setVoiceMode(mode);
@@ -174,15 +166,7 @@ export function VoicePrivacy(props: {
       <h2 className="group">What it can see</h2>
       <PointingCard {...props} />
       <Card id="screen" spot={spot}>
-        <label className="toggle">
-          <input type="checkbox" role="switch" checked={payload.seeScreen} onChange={(e) => void onScreen(e.target.checked)} />
-          Let it see my screen when I ask
-        </label>
-        <p className="intro">
-          When you press the hotkey, a picture of the screen your pointer is on goes to the model
-          with your question, so it can answer “what's this error?”. It is never saved. When it is
-          off, no picture is taken.
-        </p>
+        <ScreenSwitch payload={payload} setPayload={setPayload} />
       </Card>
       <Card id="clipboard" spot={spot}>
         <label className="toggle">
@@ -202,21 +186,59 @@ export function VoicePrivacy(props: {
 
       <h2 className="group">When something breaks</h2>
       <Card id="crash-reports" spot={spot}>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={payload.crashReports}
-            onChange={(e) => void onCrashReports(e.target.checked)}
-          />
-          Send crash reports
-        </label>
-        <p className="intro">
-          If the app crashes, it tells the developer what broke: the app, Windows and Electron versions,
-          the kind of error, and where in the app's code it happened. Never what you said, copied or have
-          on screen, your files, your keys, or who you are.
-        </p>
+        <CrashReportsSwitch payload={payload} setPayload={setPayload} />
       </Card>
+    </>
+  );
+}
+
+// These two are in the guided setup as well (Setup.tsx), in the same words.
+interface SwitchProps {
+  payload: SettingsPayload;
+  setPayload: (next: SettingsPayload) => void;
+}
+
+export function ScreenSwitch({ payload, setPayload }: SwitchProps): JSX.Element {
+  const onScreen = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setScreen(on);
+    if (reply !== null) setPayload({ ...payload, seeScreen: reply.seeScreen });
+  };
+  return (
+    <>
+      <label className="toggle">
+        <input type="checkbox" role="switch" checked={payload.seeScreen} onChange={(e) => void onScreen(e.target.checked)} />
+        Let it see my screen when I ask
+      </label>
+      <p className="intro">
+        When you press the hotkey, a picture of the screen your pointer is on goes to the model
+        with your question, so it can answer “what's this error?”. It is never saved. When it is
+        off, no picture is taken.
+      </p>
+    </>
+  );
+}
+
+export function CrashReportsSwitch({ payload, setPayload }: SwitchProps): JSX.Element {
+  const onCrashReports = async (on: boolean): Promise<void> => {
+    const reply = await window.settings.setCrashReports(on);
+    if (reply !== null) setPayload({ ...payload, crashReports: reply.crashReports });
+  };
+  return (
+    <>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={payload.crashReports}
+          onChange={(e) => void onCrashReports(e.target.checked)}
+        />
+        Send crash reports
+      </label>
+      <p className="intro">
+        If the app crashes, it tells the developer what broke: the app, Windows and Electron versions,
+        the kind of error, and where in the app's code it happened. Never what you said, copied or have
+        on screen, your files, your keys, or who you are.
+      </p>
     </>
   );
 }

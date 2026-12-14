@@ -7,6 +7,9 @@ import type {
   HistoryCopyReply,
   HistoryDeleteReply,
   HelpId,
+  HotkeyReply,
+  QuitReply,
+  SetupKeyReply,
   RestartReply,
   SaveReply,
   SettingsPayload,
@@ -16,6 +19,7 @@ import type {
 } from "../core/settingsForm.ts";
 import type { HistoryItem } from "../core/history.ts";
 import type { SettingsTarget } from "../core/notch/look.ts";
+import type { SetupStep } from "../core/firstSetup.ts";
 
 // The settings window's bridge (M35; the Voice Agent window's since M39g) — these calls and nothing else. Every one is answered only for
 // this window (src/main/settings/settingsHandlers.ts checks the sender), and nothing that comes
@@ -59,6 +63,21 @@ const settings = {
   // M42b. Applies at once; off also forgets any report not sent yet.
   setCrashReports(on: boolean): Promise<{ crashReports: boolean } | null> {
     return ipcRenderer.invoke("settings:set-crash-reports", on);
+  },
+  // M42c. The guided setup. The key is checked, saved and the app restarted in one call; `anyway` saves
+  // one that couldn't be checked.
+  setupKey(key: string, anyway: boolean): Promise<SetupKeyReply | null> {
+    return ipcRenderer.invoke("settings:setup-key", key, anyway);
+  },
+  setupStep(step: SetupStep | "done"): Promise<{ step: SetupStep | "done" } | null> {
+    return ipcRenderer.invoke("settings:setup-step", step);
+  },
+  // Applies at once.
+  setHotkey(combo: string): Promise<HotkeyReply> {
+    return ipcRenderer.invoke("settings:set-hotkey", combo);
+  },
+  quit(anyway: boolean): Promise<QuitReply> {
+    return ipcRenderer.invoke("settings:quit", anyway);
   },
   // `typed`: what is in that section's fields now; blank means "use the saved one" (main resolves
   // it and never sends it back).

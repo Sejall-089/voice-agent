@@ -22,7 +22,7 @@ import type { SettingsPayload } from "../src/core/settingsForm.ts";
 import type { VoiceState } from "../src/core/speech/voicePack.ts";
 import type { ChannelLookup } from "../src/core/types.ts";
 import { CHROME_VERIFIED, chromeCheckSentence, type ChromeCheck } from "../src/core/browser/chromeHelper.ts";
-import { DEV_SERVER_RESTART, HELP_URLS, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
+import { DEV_SERVER_RESTART, HELP_URLS, QUIT_BUSY, canRelaunch, createSettingsIpc, firstRun } from "../src/main/settings/settingsHandlers.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { historyPage } from "../src/core/history.ts";
@@ -73,6 +73,9 @@ function world(
     logCleared?: boolean;
     // M35 (B7)
     voice?: VoiceState;
+    // M42c
+    openai?: OpenAiCheck;
+    busy?: boolean;
     // M39g
     jobs?: JobRecord[];
     copyFails?: boolean;
@@ -117,7 +120,7 @@ function world(
   const checks = {
     openai: (key: string): Promise<OpenAiCheck> => {
       calls.push(`openai:${key}`);
-      return Promise.resolve({ kind: "status", status: 200, code: null });
+      return Promise.resolve(options.openai ?? { kind: "status", status: 200, code: null });
     },
     slack: (token: string): Promise<ChannelLookup> => {
       calls.push(`slack:${token}`);
@@ -228,6 +231,14 @@ function world(
       },
       deletes,
       hotkeys: () => [{ label: "Open the notch and listen", keys: "Ctrl+Shift+Space" }],
+      hotkey: {
+        choice: () => ({ current: null, options: [], fromEnv: false, taken: null }),
+        choose: (combo) => {
+          calls.push(`hotkey:${combo}`);
+          return { ok: false, sentence: "Another program is using it." };
+        },
+      },
+      app: { busy: () => options.busy ?? false, quit: () => void calls.push("app:quit") },
       navigation,
       voice: {
         status: () => voiceState,
@@ -321,6 +332,11 @@ describe("every channel answers the settings window only", () => {
     ["settings:history-copy", ["j1"]],
     ["settings:history-ask-again", ["j1"]],
     ["settings:open-link", ["https://github.com/x/y/issues/1"]],
+    // M42c
+    ["settings:setup-key", [SENTINEL, true]],
+    ["settings:setup-step", ["done"]],
+    ["settings:set-hotkey", ["Alt+Space"]],
+    ["settings:quit", [true]],
   ])("%s from another window does nothing", async (channel, args) => {
     const w = world({ confirm: true, logs: [`2026 INFO [main] ok: ⁣${SENTINEL}`], jobs: [historyJob("j1", 1000)] });
     w.navigation.request({ page: "accounts", card: "openai" });
@@ -340,9 +356,10 @@ describe("every channel answers the settings window only", () => {
     expect(w.copied).toEqual([]);
     expect(w.asked).toEqual([]);
     expect(w.navigation.take()).toEqual({ page: "accounts", card: "openai" });
+    expect(w.store.get("setup.step")).toBeNull();
   });
 
-  it("lists exactly these twenty-nine channels", () => {
+  it("lists exactly these thirty-three channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
       "settings:chrome-check",
       "settings:chrome-launch",
@@ -358,16 +375,20 @@ describe("every channel answers the settings window only", () => {
       "settings:history-undo",
       "settings:open-data-folder",
       "settings:open-link",
+      "settings:quit",
       "settings:restart",
       "settings:save",
       "settings:set-clipboard",
       "settings:set-crash-reports",
       "settings:set-hear-my-names",
+      "settings:set-hotkey",
       "settings:set-private-dictation",
       "settings:set-screen",
       "settings:set-send-while-speaking",
       "settings:set-tidy-dictation",
       "settings:set-voice-mode",
+      "settings:setup-key",
+      "settings:setup-step",
       "settings:take-target",
       "settings:test",
       "settings:voice-cancel",
@@ -673,7 +694,9 @@ describe("settings:help and settings:restart", () => {
     await w.call("settings:help", "https://evil.example/");
     await w.call("settings:help", "constructor");
     expect(w.opened).toEqual([HELP_URLS["openai-keys"]]);
-    expect(Object.values(HELP_URLS).every((url) => url.startsWith("https://"))).toBe(true);
+    // M42c: web pages, and these two pages of Windows' own Settings. Nothing else.
+    const others = Object.values(HELP_URLS).filter((url) => !url.startsWith("https://"));
+    expect(others).toEqual(["ms-settings:privacy-microphone", "ms-settings:sound"]);
   });
 
   it("restarts when this run can; under the dev server it says what to do and does not", async () => {
@@ -955,6 +978,79 @@ describe("after a wipe, the sentence is shown once", () => {
 
 // M35 (B7). The optional voice download. The page starts it and polls; main holds every URL and
 // path. The real downloader is tests/VoiceDownloader.test.ts.
+// M42c.
+describe("the guided setup's key", () => {
+  const read = async (w: ReturnType<typeof world>) => (await w.call("settings:get")) as { setup: string | null; firstRun: boolean };
+
+  it("checked, saved encrypted, the next step written down, then restarted", async () => {
+    const w = world();
+    expect(await read(w)).toMatchObject({ setup: "key", firstRun: true });
+    expect(await w.call("settings:setup-key", `  ${SENTINEL}\n`, false)).toEqual({ saved: true, restart: "now" });
+    expect(w.calls).toEqual([`openai:${SENTINEL}`, "relaunch"]);
+    expect(w.store.get("secret.OPENAI_API_KEY")).not.toBeNull();
+    expect(w.store.get("secret.OPENAI_API_KEY")).not.toContain(SENTINEL);
+    expect(await read(w)).toMatchObject({ setup: "microphone", firstRun: false });
+    expect(w.logged.join()).not.toContain(SENTINEL);
+  });
+
+  it("rejected by OpenAI: nothing saved, no restart, and no offer to save it anyway", async () => {
+    const w = world({ openai: { kind: "status", status: 401, code: "invalid_api_key" } });
+    expect(await w.call("settings:setup-key", SENTINEL, false)).toMatchObject({ saved: false, canSaveAnyway: false });
+    expect(secretRows(w.store)).toEqual([null, null, null, null]);
+    expect(w.relaunched()).toBe(0);
+    expect((await read(w)).setup).toBe("key");
+  });
+
+  it("couldn't be checked: nothing is saved until it is asked for, and then without asking OpenAI again", async () => {
+    const w = world({ openai: { kind: "network" } });
+    expect(await w.call("settings:setup-key", SENTINEL, false)).toMatchObject({ saved: false, canSaveAnyway: true });
+    expect(secretRows(w.store)).toEqual([null, null, null, null]);
+    expect(await w.call("settings:setup-key", SENTINEL, true)).toEqual({ saved: true, restart: "now" });
+    expect(w.calls).toEqual([`openai:${SENTINEL}`, "relaunch"]);
+  });
+
+  it("under the dev server it is saved and says to start again by hand; blank or not text is refused", async () => {
+    const w = world({ packaged: false, canRestart: false });
+    expect(await w.call("settings:setup-key", SENTINEL, false)).toEqual({ saved: true, restart: "manual" });
+    expect(w.relaunched()).toBe(0);
+    for (const bad of ["  ", null, 4]) expect(await world().call("settings:setup-key", bad, true)).toMatchObject({ saved: false });
+  });
+
+  it("no encryption on this PC: the refusal is shown, and the setup stays at the key", async () => {
+    const w = world({ mode: "unavailable" });
+    expect(await w.call("settings:setup-key", SENTINEL, true)).toMatchObject({ saved: false });
+    expect(w.relaunched()).toBe(0);
+    expect(w.store.get("setup.step")).toBeNull();
+  });
+
+  it("a step is written down; anything else is not", async () => {
+    const w = world();
+    expect(await w.call("settings:setup-step", "done")).toEqual({ step: "done" });
+    expect((await read(w)).setup).toBeNull();
+    expect(await w.call("settings:setup-step", "everything")).toBeNull();
+    expect(w.store.get("setup.step")).toBe("done");
+  });
+});
+
+describe("quitting and the hotkey", () => {
+  it("quits; with work running, only when asked twice", async () => {
+    const idle = world();
+    expect(await idle.call("settings:quit", false)).toEqual({ quitting: true });
+    expect(idle.calls).toEqual(["app:quit"]);
+    const busy = world({ busy: true });
+    expect(await busy.call("settings:quit", false)).toEqual({ quitting: false, sentence: QUIT_BUSY });
+    expect(busy.calls).toEqual([]);
+    expect(await busy.call("settings:quit", true)).toEqual({ quitting: true });
+  });
+
+  it("passes the choice on, and the answer back", async () => {
+    const w = world();
+    expect(await w.call("settings:set-hotkey", "Alt+Space")).toMatchObject({ ok: false, sentence: "Another program is using it." });
+    expect(await w.call("settings:set-hotkey", 7)).toBeNull();
+    expect(w.calls).toEqual(["hotkey:Alt+Space"]);
+  });
+});
+
 describe("the voice channels", () => {
   it("the payload says where the voice stands and the size the button says", async () => {
     const payload = (await world().call("settings:get")) as SettingsPayload;

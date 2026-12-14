@@ -2,6 +2,7 @@ import { content } from "../core/logRedact.ts";
 import { formatTiming } from "../core/timing.ts";
 import type { Clock } from "../core/timing.ts";
 import type { ActionLog, PlannerOutcome } from "../core/types.ts";
+import { accountProblem } from "../core/errors.ts";
 import { FIRST_RUN_TEXT, type ResultLook } from "../core/notch/look.ts";
 
 // THE planner call site, extracted so it is one named thing rather than a closure inside
@@ -21,6 +22,12 @@ export interface ThinkingShell {
 // because an HTTP client may quote the request it failed to send.
 export const RUN_FAILED =
   "I couldn't finish that: something went wrong before anything was done. Check your connection and try again.";
+
+// What a person is told when a run threw: fixed words, chosen by the error's short code at most.
+export function failureText(error: unknown, noKey: boolean): string {
+  if (noKey) return FIRST_RUN_TEXT;
+  return accountProblem((error as { code?: unknown } | null | undefined)?.code) ?? RUN_FAILED;
+}
 
 // The error's class, for the console: "APIConnectionError", "TypeError". Never its message.
 function errorClass(error: unknown): string {
@@ -186,7 +193,7 @@ export function createRunInstruction(
       // M35), never the error's message.
       console.error(`[main] error: ${describeFailure(error)}`);
       const noKey = firstRun?.() === true;
-      const shown = noKey ? FIRST_RUN_TEXT : RUN_FAILED;
+      const shown = failureText(error, noKey);
       const look: ResultLook = noKey ? { kind: "firstRun" } : { kind: "error" };
       shell.showResult(shown, look);
       // And a row in the action log (M23-pre), shaped like `refuseIncomplete`'s: no tool, no

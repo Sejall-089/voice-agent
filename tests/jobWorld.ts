@@ -117,6 +117,8 @@ export interface WorldOptions {
   // M37b. The planning model for the n-th job (0-based) in place of the script — how a job is
   // planned through the Realtime client over a recorded fake. Absent: the script, as before.
   llmFor?: (scripted: ScriptedLLM, job: number) => LLMClient;
+  // M39b. No OpenAI key yet.
+  firstRun?: () => boolean;
   // M37b. The runner's own hook: the planning model for a press handed to `run`.
   planningFor?: (press: { close(): void }) => LLMClient;
 }
@@ -153,6 +155,7 @@ export function jobWorld(options: WorldOptions) {
     speech,
     ...(timed === undefined ? {} : { now: () => clock.now }),
     ...(options.planningFor === undefined ? {} : { planningFor: options.planningFor }),
+    ...(options.firstRun === undefined ? {} : { firstRun: options.firstRun }),
     capture: () =>
       captureContext(
         shell,

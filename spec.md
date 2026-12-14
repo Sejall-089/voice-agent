@@ -10522,7 +10522,7 @@ Post-v0:
       - **The built app, crashed on purpose** (`scripts/recover-recon.mjs`, all passed): each page killed and
         frozen, each watcher and the graphics process killed, an error thrown with a job running, and a
         damaged database (four starts, then the box). A page brought back is still left out of screen
-        captures. One real report was sent and Sentry accepted it; **a person reading it there is owed.**
+        captures. One real report was sent and Sentry accepted it; Sejal checked it in Sentry the same day.
       - **Known limits:** a native crash of the main process, or a main process that hangs, isn't recovered
         from; text typed in Settings and not saved is lost with its page; a confirm window whose page died
         in silence stays up, empty, until it is closed (a No); typing, pointing and Piper stopping isn't

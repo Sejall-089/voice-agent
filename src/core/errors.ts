@@ -405,6 +405,19 @@ export function connectorError(
   }
 }
 
+// M42c. The two failures that are about the person's OpenAI account and not about this request: no credit,
+// the likeliest first failure for a new person (the setup's key check can't see it: listing models is
+// free), and a key that has stopped working. Read from the error's short code only, as OpenAI's SDK, a
+// failed reply and Realtime all carry it. Null for everything else.
+export const NO_CREDIT = "Your OpenAI account has no credit left. Add some on OpenAI's billing page, then try again.";
+export const KEY_REJECTED = "OpenAI rejected your key. Check it in Settings, under Accounts.";
+
+export function accountProblem(code: unknown): string | null {
+  if (code === "insufficient_quota") return NO_CREDIT;
+  if (code === "invalid_api_key") return KEY_REJECTED;
+  return null;
+}
+
 // OpenAI Realtime failed (M37b). Its own class, not a `UserFixableError`: nothing the user typed
 // is wrong. A planning failure reaches `createRunInstruction`'s catch and the fixed RUN_FAILED;
 // a connect or transcription failure is caught by the voice path, which falls back to the
@@ -430,7 +443,7 @@ export class RealtimeError extends Error {
     code: string,
   ) {
     const safe = /^[a-z0-9_.-]{1,64}$/i.test(code) ? code : "error";
-    super(`OpenAI Realtime failed while ${phase === "connect" ? "connecting" : phase === "transcribe" ? "transcribing" : "planning"} (${safe}).`);
+    super(accountProblem(safe) ?? `OpenAI Realtime failed while ${phase === "connect" ? "connecting" : phase === "transcribe" ? "transcribing" : "planning"} (${safe}).`);
     this.name = "RealtimeError";
     this.type = phase;
     this.code = safe;

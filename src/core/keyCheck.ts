@@ -44,6 +44,16 @@ export async function checkOpenAiKey(
   return { kind: "status", status: response.status, code };
 }
 
+// M42c. Whether the guided setup may save this key without asking. "rejected": it can't work. "unsure":
+// OpenAI wasn't reached, or a key limited to some of its API was refused its list of models, which says
+// nothing about the ones this app uses; the person may save it anyway.
+export function openAiKeyVerdict(check: OpenAiCheck): "works" | "rejected" | "unsure" {
+  if (check.kind !== "status") return "unsure";
+  if (check.status >= 200 && check.status < 300) return "works";
+  if (check.status === 429 && check.code !== "insufficient_quota") return "works";
+  return check.status === 401 ? "rejected" : "unsure";
+}
+
 export function openAiCheckSentence(check: OpenAiCheck): string {
   if (check.kind === "network") return "I couldn't reach OpenAI. Check your internet connection.";
   if (check.kind === "timeout") return "OpenAI didn't answer in time. Try again.";

@@ -38,6 +38,21 @@ const SETTINGS = {
     { label: "Open the notch and listen", keys: "Ctrl+Shift+Space" },
     { label: "Dictate into any app", keys: "Ctrl+M" },
   ],
+  // M42c.
+  hotkey: {
+    current: { combo: "CommandOrControl+Shift+Space", label: "Ctrl+Shift+Space" },
+    options: ["Alt+Space", "CommandOrControl+Shift+Space", "CommandOrControl+Alt+Space", "CommandOrControl+Alt+M", "Alt+Shift+Space"].map(
+      (combo) => ({ combo, label: combo.replace("CommandOrControl", "Ctrl") }),
+    ),
+    fromEnv: false,
+    taken: "Alt+Space",
+  },
+  setup: null,
+  crashReports: true,
+  sendWhileSpeaking: true,
+  privateDictation: false,
+  tidyDictation: false,
+  hearMyNames: false,
   firstRun: true,
   packaged: true,
   canRestart: true,

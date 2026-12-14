@@ -444,6 +444,11 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     return ok;
   }
 
+  // M42c: the hotkey was changed in the Voice Agent window.
+  unregisterHotkey(combo: string): void {
+    globalShortcut.unregister(combo);
+  }
+
   // Show + focus the command bar and resolve with the text the renderer submits.
   // Resolves with "" if the user dismisses the bar (Escape) without submitting.
   // `prefill` (M39g, "Ask again"): the box opens holding it. Nothing is run until Enter.

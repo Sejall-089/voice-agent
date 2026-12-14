@@ -1,10 +1,21 @@
+import { useState } from "react";
 import type { SettingsTarget } from "../../../core/notch/look.ts";
 import type { SettingsPayload } from "../../../core/settingsForm.ts";
+import { HotkeySelect } from "../HotkeySelect.tsx";
 
 // M39g. Status: today's rows (core/settingsForm.ts featureStatus, decided in main) with a dot, and
 // "Set up →" to the card that sets each one up; then the hotkeys Windows actually granted this run.
+// M42c: the notch's hotkey can be changed, the setup opened again, and the app quit.
 
-export function Status({ payload, navigate }: { payload: SettingsPayload; navigate: (target: SettingsTarget) => void }): JSX.Element {
+export function Status(props: {
+  payload: SettingsPayload;
+  navigate: (target: SettingsTarget) => void;
+  reload: () => Promise<void>;
+  openSetup: () => void;
+}): JSX.Element {
+  const { payload, navigate, reload, openSetup } = props;
+  // The first row is the notch's hotkey (core/hotkeyLabel.ts hotkeyRows); the rest are only shown.
+  const [notch, ...others] = payload.hotkeys;
   return (
     <>
       <ul className="status card">
@@ -23,7 +34,13 @@ export function Status({ payload, navigate }: { payload: SettingsPayload; naviga
       </ul>
       <h2 className="group">Hotkeys</h2>
       <ul className="status card hotkeys">
-        {payload.hotkeys.map((row) => (
+        {notch !== undefined && (
+          <li>
+            <span className="status-label">{notch.label}</span>
+            <HotkeySelect hotkey={payload.hotkey} reload={reload} />
+          </li>
+        )}
+        {others.map((row) => (
           <li key={row.label}>
             <span className="status-label">{row.label}</span>
             {row.keys === null ? (
@@ -34,6 +51,42 @@ export function Status({ payload, navigate }: { payload: SettingsPayload; naviga
           </li>
         ))}
       </ul>
+      <h2 className="group">Voice Agent</h2>
+      <AppCard openSetup={openSetup} />
     </>
+  );
+}
+
+function AppCard({ openSetup }: { openSetup: () => void }): JSX.Element {
+  // Main's sentence when something is still running: quitting then takes a second press.
+  const [busy, setBusy] = useState<string | null>(null);
+  const quit = async (anyway: boolean): Promise<void> => {
+    const reply = await window.settings.quit(anyway);
+    if (reply !== null && !reply.quitting) setBusy(reply.sentence);
+  };
+  return (
+    <div className="card" data-card="app">
+      <p className="intro">Closing this window leaves Voice Agent running, ready for the hotkey.</p>
+      <div className="card-actions">
+        <button type="button" className="btn" onClick={openSetup}>
+          Open setup again
+        </button>
+        {busy === null ? (
+          <button type="button" className="btn" onClick={() => void quit(false)}>
+            Quit Voice Agent
+          </button>
+        ) : (
+          <>
+            <span role="status">{busy}</span>
+            <button type="button" className="btn danger" onClick={() => void quit(true)}>
+              Quit anyway
+            </button>
+            <button type="button" className="btn" onClick={() => setBusy(null)}>
+              Keep it running
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

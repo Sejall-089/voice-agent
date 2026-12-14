@@ -89,6 +89,8 @@ import { createDatabase } from "../core/memory/db.ts";
 import { clearHistory, deleteHistoryEntry, historyDeleteCheck } from "../core/memory/clearHistory.ts";
 import { historyPage } from "../core/history.ts";
 import { hotkeyRows, type HotkeyRow } from "../core/hotkeyLabel.ts";
+import { setupStep } from "../core/firstSetup.ts";
+import { HotkeyPicker } from "./HotkeyPicker.ts";
 import { FIRST_RUN_TARGET } from "../core/notch/look.ts";
 import { HistoryDeletes } from "./settings/historyDeletes.ts";
 import { SqliteMemory } from "../core/memory/SqliteMemory.ts";
@@ -129,29 +131,10 @@ import type {
   Transcriber,
 } from "../core/types.ts";
 
-// ONE hotkey (M8). It opens the command bar AND starts listening, so you decide whether
-// to speak or type *after* the bar is up rather than before. Enter submits either way.
-//
-// A list, not a constant, because global shortcuts are first-come-first-served across the
-// whole OS, and a hotkey that silently never fires is the worst possible failure — this
-// actually happened here with Ctrl+Alt+Space (the Microsoft IME owns it). We take the
-// first combo the OS grants and say which one it was. HOTKEY in .env overrides the list.
-//
-// Alt+Space first (Sejal, 2026-12-12, for M41's hold-to-talk): two keys that touch, held by one
-// thumb, and a registered hotkey, so it fires on the press. Ctrl+Alt and Ctrl+Shift alone were
-// weighed and not taken: a modifier-only press needs an always-on keyboard watcher and a wait to
-// rule out a longer shortcut. Alt+Space replaces Windows' window menu (move, minimise) and
-// PowerToys Run's default; granted on her PC by a free registration check. Ctrl+Shift+Space, the
-// old first choice, is the fallback.
-const HOTKEYS = [
-  "Alt+Space",
-  "CommandOrControl+Shift+Space",
-  "CommandOrControl+Alt+Space",
-  "CommandOrControl+Alt+M",
-  "Alt+Shift+Space",
-];
+// ONE hotkey (M8). It opens the command bar AND starts listening, so you decide whether to speak or type
+// *after* the bar is up rather than before. Enter submits either way. Which one: HotkeyPicker.ts.
 
-// The SEPARATE dictation hotkey (M12) — deliberately not part of the HOTKEYS list above and
+// The SEPARATE dictation hotkey (M12) — deliberately not part of HotkeyPicker.ts's list and
 // deliberately not Space-based, so the two negotiations can never collide with each other.
 // Tap to start listening, press Enter to stop and type the transcript into whatever window
 // currently has focus, in ANY app — see DictationSession.ts for why this is a two-phase
@@ -649,7 +632,14 @@ app.whenReady().then(() => {
   const jobStore = new SqliteJobStore(db);
   // M39g. Two things the Voice Agent window reads that are made further down: the hotkeys Windows
   // granted (registered after this IPC), and "Ask again", which is the hotkey's own handler.
-  let grantedHotkeys: HotkeyRow[] = [];
+  let hotkeyPickerRef: HotkeyPicker | null = null;
+  let dictationHotkey: { granted: string | null; available: boolean } = { granted: null, available: false };
+  const grantedHotkeys = (): HotkeyRow[] =>
+    hotkeyRows({
+      instruction: hotkeyPickerRef?.current() ?? null,
+      dictation: dictationHotkey.granted,
+      dictationAvailable: dictationHotkey.available,
+    });
   let askAgainRef: ((instruction: string) => void) | null = null;
   // M39g. The History page's deletes wait out their Undo here, and commit when the Voice Agent
   // window closes or the app quits (src/main/settings/historyDeletes.ts). The rule of what may be
@@ -981,7 +971,15 @@ app.whenReady().then(() => {
           askAgain: (instruction) => askAgainRef?.(instruction),
         },
         deletes: historyDeletes,
-        hotkeys: () => grantedHotkeys,
+        hotkeys: grantedHotkeys,
+        hotkey: {
+          choice: () => hotkeyPickerRef?.choice() ?? { current: null, options: [], fromEnv: false, taken: null },
+          choose: (combo) => hotkeyPickerRef?.choose(combo) ?? { ok: false, sentence: null },
+        },
+        app: {
+          busy: () => jobs.list().some((job) => job.state === "queued" || job.state === "running" || job.state === "needs-you"),
+          quit: () => app.quit(),
+        },
         navigation: settingsWindow.navigation,
       },
       (event) => settingsWindow.isSender(event),
@@ -1005,9 +1003,14 @@ app.whenReady().then(() => {
       openSettings: (target) => void settingsWindow.open(target),
     });
   });
-  // First run: nothing can be planned without an OpenAI key, so Settings opens by itself, on the
-  // OpenAI card.
-  if (firstRun(config)) {
+  // First run (M42c): the guided setup opens by itself, and again at the next step after the restart that
+  // saving the key needs. Skipped with no key, it is the OpenAI card that opens, as before: nothing can be
+  // planned without one.
+  const setupAt = setupStep(settings, firstRun(config));
+  if (setupAt !== null) {
+    console.log(`[main] setup - opening at "${setupAt}"`);
+    settingsWindow.open();
+  } else if (firstRun(config)) {
     console.log("[main] no OpenAI key - opening Settings");
     settingsWindow.open(FIRST_RUN_TARGET);
   }
@@ -1267,9 +1270,8 @@ app.whenReady().then(() => {
     () => console.log("[hold] key watcher ready: hold a hotkey to talk, let go to send"),
     (error: unknown) => console.log(`[hold] ${error instanceof Error ? error.message : String(error)}: Enter sends`),
   );
-  let barAccelerator: string | null = null;
   let dictateAccelerator: string | null = null;
-  const barHold = holdToTalk.bind("bar", () => barAccelerator);
+  const barHold = holdToTalk.bind("bar", () => hotkeyPickerRef?.current() ?? null);
   const dictateHold = holdToTalk.bind("dictation", () => dictateAccelerator);
 
   const instructionDeps = {
@@ -1293,8 +1295,17 @@ app.whenReady().then(() => {
   };
   const onHotkey = createOnInstructionHotkey(instructionDeps);
   // M41d: `gate` drops the hotkey's auto-repeats while the same press is held.
-  const hotkey = registerHotkey(shell, barHold.gate(() => onHotkey()), config);
-  barAccelerator = hotkey;
+  // M42c: and it can be changed in the Voice Agent window, so it is always asked for, never kept.
+  const hotkeyPicker = new HotkeyPicker({
+    register: (combo, onTrigger) => shell.registerHotkey(combo, onTrigger),
+    unregister: (combo) => shell.unregisterHotkey(combo),
+    store: settings,
+    fromEnv: config["HOTKEY"],
+    onTrigger: barHold.gate(() => onHotkey()),
+    log: (line) => console.log(line),
+  });
+  const hotkey = hotkeyPicker.start();
+  hotkeyPickerRef = hotkeyPicker;
   // M39g. The History page's "Ask again": the hotkey's own handler and guards, the box filled.
   askAgainRef = (instruction) => onHotkey({ prefill: instruction });
   // M38 F3. A line typed into the open island after its first instruction: the same guards and
@@ -1332,7 +1343,7 @@ app.whenReady().then(() => {
   dictateAccelerator = dictateHotkey;
 
   // M39g. What the Status page shows: the hotkeys Windows granted this run.
-  grantedHotkeys = hotkeyRows({ instruction: hotkey, dictation: dictateHotkey, dictationAvailable: onDictate !== null });
+  dictationHotkey = { granted: dictateHotkey, available: onDictate !== null };
 
   // Typing, or dismissing the bar, silently discards the recording. Both are "I did not
   // mean to dictate", and neither should ever produce a stray transcript. Both sessions'
@@ -1509,35 +1520,7 @@ function helperOptions(name: string, part: CrashPart): ConstructorParameters<typ
   };
 }
 
-// Claim the first combo the OS will actually grant. Returns null if every candidate is
-// taken — the app still runs, and the log says exactly why nothing responds.
-function registerHotkey(
-  shell: WindowsShell,
-  onTrigger: () => void,
-  config: Config,
-): string | null {
-  const configured = config["HOTKEY"];
-  const candidates = configured ? [configured] : HOTKEYS;
-
-  for (const combo of candidates) {
-    if (shell.registerHotkey(combo, onTrigger)) {
-      if (combo !== candidates[0]) {
-        console.log(
-          `[main] hotkey fell back to ${combo} - earlier choices were taken`,
-        );
-      }
-      return combo;
-    }
-  }
-
-  console.error(
-    `[main] no hotkey available - all of ${candidates.join(", ")} are already in use. ` +
-      `Set HOTKEY in .env to a free combo.`,
-  );
-  return null;
-}
-
-// Same shape as registerHotkey, for the SEPARATE dictation combo (M12) — a distinct
+// As HotkeyPicker.ts does, for the SEPARATE dictation combo (M12) — a distinct
 // candidate list and env override (DICTATE_HOTKEY) so the two negotiations can never
 // collide with each other on the OS.
 function registerDictateHotkey(

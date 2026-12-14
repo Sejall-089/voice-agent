@@ -562,6 +562,174 @@ kbd {
   font: 600 12px var(--font);
 }
 
+.hotkey-select {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.hotkey-select select {
+  width: auto;
+}
+
+.hotkey-note {
+  max-width: 320px;
+  color: var(--question);
+  font-size: 12px;
+  text-align: right;
+}
+
+/* --- The guided setup (M42c) --- */
+.setup {
+  max-width: 580px;
+}
+
+.setup .card > p:first-child {
+  margin-top: 0;
+}
+
+.setup-steps {
+  margin: 0;
+  list-style: none;
+}
+
+.setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.setup-steps li.on {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.setup-number {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--nav-on);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.setup-steps li.on .setup-number {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.setup-steps li.past .setup-number {
+  color: var(--ok);
+}
+
+.setup-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.setup-links .link,
+.setup-label {
+  font-weight: 700;
+}
+
+.setup-label {
+  display: block;
+  margin: 0 0 6px;
+}
+
+.setup .hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.setup form .disclosure {
+  margin: 16px 0 4px;
+}
+
+.setup-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.setup-foot-gap {
+  flex: 1;
+}
+
+.setup-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.setup-say {
+  margin: 4px 0 6px;
+  font-size: 16px;
+}
+
+.setup .hotkey-select {
+  align-items: flex-start;
+}
+
+.setup .hotkey-note {
+  max-width: none;
+  text-align: left;
+}
+
+.setup-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.mic-bars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 72px;
+  margin: 8px 0;
+}
+
+.mic-bars span {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.55;
+  transition: height 60ms linear;
+}
+
+.mic-bars.heard span {
+  opacity: 1;
+}
+
+.mic-name {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-bars span {
+    transition: none;
+  }
+}
+
 /* --- History --- */
 .history-search {
   display: flex;

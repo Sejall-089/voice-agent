@@ -395,14 +395,56 @@ async function voiceAgent(theme) {
   });
   watchConsole(win, `voice-agent-${theme}`);
 
-  // The first run: Accounts, with its own heading and the disclosure.
-  PAYLOAD = { ...SETTINGS, firstRun: true };
+  // The guided setup (M42c), step by step. The microphone here is a tone made in the page, so the real one
+  // is never opened; the wave it draws is the real meter's.
+  PAYLOAD = { ...SETTINGS, firstRun: true, setup: "key" };
   await win.loadFile(join(buildDir, "renderer", "settings.html"));
   win.showInactive();
   await sleep(800);
+  const inSetup = () =>
+    win.webContents.executeJavaScript(`({ step: document.querySelector(".pane")?.dataset.step ?? null, h1: document.querySelector("h1")?.textContent,
+      fits: document.querySelector(".pane").scrollHeight <= document.querySelector(".pane").clientHeight, text: document.querySelector(".pane").textContent })`);
+  const pressIn = (label) =>
+    win.webContents.executeJavaScript(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)}).click()`);
+  const keyStep = await inSetup();
+  check(`${theme}: the first run opens on the setup's key step, all of it in view`, keyStep.step === "key" && keyStep.fits, JSON.stringify(keyStep.h1));
+  await shot(win, `${theme}-setup-1-key`);
+  await win.webContents.executeJavaScript(`(() => { const box = document.querySelector("#setup-key");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, "sk-not-a-real-key"); box.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  await pressIn("Check and continue");
+  await sleep(300);
+  await shot(win, `${theme}-setup-1-key-refused`);
+  PAYLOAD = { ...SETTINGS, firstRun: false, setup: "try" };
+  await win.webContents.reload();
+  await sleep(700);
+  await shot(win, `${theme}-setup-3-try`);
+  check(`${theme}: the setup names the hotkey this PC granted`, (await inSetup()).text.includes("Hold Ctrl+Shift+Space"));
+  await win.webContents.executeJavaScript(`navigator.mediaDevices.getUserMedia = async () => {
+    const context = new AudioContext(); const tone = context.createOscillator(); const gain = context.createGain(); const swell = context.createOscillator();
+    const depth = context.createGain(); swell.frequency.value = 3; depth.gain.value = 0.08; gain.gain.value = 0.09; swell.connect(depth); depth.connect(gain.gain);
+    const out = context.createMediaStreamDestination(); tone.connect(gain); gain.connect(out); tone.start(); swell.start(); return out.stream; }; undefined`);
+  await pressIn("Back");
+  await sleep(2500);
+  check(`${theme}: the microphone step hears a sound`, (await inSetup()).text.includes("It hears you."));
+  await shot(win, `${theme}-setup-2-microphone`);
+  await win.webContents.executeJavaScript(`navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("no", "NotAllowedError"); }; undefined`);
+  await pressIn("Continue");
+  await pressIn("Back");
+  await sleep(300);
+  await shot(win, `${theme}-setup-2-microphone-blocked`);
+  await pressIn("Continue");
+  await sleep(100);
+  await pressIn("Continue");
+  await sleep(300);
+  await shot(win, `${theme}-setup-4-privacy`);
+
+  // Setup skipped with no key: Accounts, with its own heading and the disclosure.
+  PAYLOAD = { ...SETTINGS, firstRun: true };
+  await win.webContents.reload();
+  await sleep(800);
   await shot(win, `${theme}-voice-agent-0-first-run`);
   const first = await pageShown(win);
-  check(`${theme}: the first run opens on Accounts, headed "Add your OpenAI key to start."`,
+  check(`${theme}: with the setup skipped and no key it opens on Accounts, headed "Add your OpenAI key to start."`,
     first.page === "accounts" && first.h1 === "Add your OpenAI key to start.", JSON.stringify(first));
 
   // Every later open: History first.
@@ -451,7 +493,7 @@ async function voiceAgent(theme) {
   check(`${theme}: a card is ${theme}`, lightOrDark(theme, card), card.toFixed(2));
   const status = await win.webContents.executeJavaScript(`({
     setUp: [...document.querySelectorAll(".pane a, .pane button")].filter((b) => b.textContent.startsWith("Set up")).length,
-    keys: [...document.querySelectorAll("kbd")].map((k) => k.textContent),
+    keys: [...document.querySelectorAll(".hotkeys select")].map((s) => s.selectedOptions[0].textContent),
   })`);
   check(`${theme}: Status offers "Set up" for the two rows not set, and shows the granted hotkeys`,
     status.setUp === 2 && status.keys.join("|").includes("Ctrl+Shift+Space"), JSON.stringify(status));
@@ -681,6 +723,8 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle("settings:history-page", (_event, query, before) => (before === undefined || before === null) && !query ? HISTORY : []);
   ipcMain.handle("settings:save", () => ({ ok: true, restart: "button" }));
+  ipcMain.handle("settings:setup-key", () => ({ saved: false, sentence: "I couldn't reach OpenAI. Check your internet connection.", canSaveAnyway: true }));
+  ipcMain.handle("settings:setup-step", () => null);
   for (const channel of ["settings:voice-status", "settings:voice-check", "settings:chrome-check"]) {
     ipcMain.handle(channel, () => null);
   }

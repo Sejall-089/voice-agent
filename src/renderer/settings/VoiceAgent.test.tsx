@@ -10,7 +10,8 @@ import type { FieldView } from "../../core/secrets.ts";
 import { featureStatus, type SaveReply, type SettingsPayload } from "../../core/settingsForm.ts";
 import { LIT_MS } from "./Card.tsx";
 import { COPIED_MS, SEARCH_DEBOUNCE_MS } from "./pages/History.tsx";
-import { DISCLOSURE, VoiceAgent } from "./VoiceAgent.tsx";
+import { DISCLOSURE } from "./disclosure.ts";
+import { VoiceAgent } from "./VoiceAgent.tsx";
 
 // M39g. The Voice Agent window's pages, against a fake bridge. The cases from M35-M38's one-page
 // Settings window are here, each on the page it moved to and re-read for what changed: the Save
@@ -66,6 +67,14 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
       { label: "Open the notch and listen", keys: "Ctrl+Shift+Space" },
       { label: "Dictate into any app", keys: null },
     ],
+    hotkey: {
+      current: { combo: "CommandOrControl+Shift+Space", label: "Ctrl+Shift+Space" },
+      options: [{ combo: "CommandOrControl+Shift+Space", label: "Ctrl+Shift+Space" }],
+      fromEnv: false,
+      taken: null,
+    },
+    // The guided setup has its own file (Setup.test.tsx): here it is finished or skipped.
+    setup: null,
     ...overrides,
   };
 }
@@ -417,7 +426,9 @@ describe("deep links", () => {
     const { bridge } = fakeBridge(payload());
     await mount(bridge);
     await goTo("Status");
-    expect(page().querySelector(".hotkeys kbd")?.textContent).toBe("Ctrl+Shift+Space");
+    // M42c: the notch's own is a choice now (Setup.test.tsx); dictation's is shown.
+    const picker = page().querySelector<HTMLSelectElement>(".hotkeys select");
+    expect(picker?.selectedOptions[0]?.textContent).toBe("Ctrl+Shift+Space");
     expect(page().querySelector(".hotkeys")?.textContent).toContain("None free");
   });
 });

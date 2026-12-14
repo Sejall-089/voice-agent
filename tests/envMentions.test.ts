@@ -38,7 +38,10 @@ const DECISIONS: [string, string, Decision][] = [
   // B3: CHROME_DEBUG_URL is set only in .env, so these show only when running from source with it.
   ["src/main/main.ts", "Gmail and Notion use CHROME_DEBUG_URL (.env)", "dev-only"],
   ["src/core/settingsForm.ts", "Using the Chrome at CHROME_DEBUG_URL (.env)", "dev-only"],
-  ["src/main/main.ts", "Set HOTKEY in .env", "B9 + post-release"],
+  // M42c: the hotkey is chosen in the window. These two show only when HOTKEY is set in .env, which the
+  // installed app does not read.
+  ["src/main/HotkeyPicker.ts", "HOTKEY in .env sets this.", "dev-only"],
+  ["src/renderer/settings/HotkeySelect.tsx", "Set by HOTKEY in .env", "dev-only"],
   ["src/main/main.ts", "Set DICTATE_HOTKEY in .env", "B9 + post-release"],
   // M39 live 2.3: a box .env holds is disabled and names its line. Only ever shown from source:
   // installed, no value comes from .env.

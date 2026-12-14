@@ -3,7 +3,8 @@ import { EFFORTS, PROVIDER_MODELS } from "./llm/modelSettings.ts";
 import type { FieldView } from "./secrets.ts";
 import type { VoiceState } from "./speech/voiceState.ts";
 import { slackConfigured } from "./setup.ts";
-import type { HotkeyRow } from "./hotkeyLabel.ts";
+import type { HotkeyChoice, HotkeyRow } from "./hotkeyLabel.ts";
+import type { SetupStep } from "./firstSetup.ts";
 import type { SettingsTarget } from "./notch/look.ts";
 
 // What crosses the settings window's IPC (src/main/settings/settingsHandlers.ts ↔
@@ -42,7 +43,19 @@ export interface SettingsPayload {
   voice: { state: VoiceState; sizeLabel: string };
   // M39g. The hotkeys Windows actually granted this run, for the Status page (null: none free).
   hotkeys: HotkeyRow[];
+  // M42c. The instruction hotkey, and the others it may be.
+  hotkey: HotkeyChoice;
+  // M42c. The guided setup's step, or null when it is finished, skipped or was never needed.
+  setup: SetupStep | null;
 }
+
+// M42c. The setup's key step: checked, then saved and the app restarted, in one go. `canSaveAnyway`: the
+// check couldn't tell (core/keyCheck.ts openAiKeyVerdict).
+export type SetupKeyReply =
+  | { saved: true; restart: "now" | "manual" }
+  | { saved: false; sentence: string; canSaveAnyway: boolean };
+export type HotkeyReply = { ok: boolean; sentence: string | null; hotkey: HotkeyChoice } | null;
+export type QuitReply = { quitting: true } | { quitting: false; sentence: string } | null;
 
 // M35 (B5). Export log / Delete all my data. A sentence, nothing else: never a path chosen by main
 // beyond the file's own name.
@@ -80,7 +93,16 @@ export interface FieldDef {
 
 // A link the window may ask main to open. ONLY these ids exist; main holds the URLs
 // (src/main/settings/settingsHandlers.ts), so the renderer can never name an address.
-export type HelpId = "openai-keys" | "slack-apps" | "linear-keys" | "github-tokens" | "vc-redist";
+export type HelpId =
+  | "openai-keys"
+  | "openai-billing"
+  | "slack-apps"
+  | "linear-keys"
+  | "github-tokens"
+  | "vc-redist"
+  // M42c: pages of Windows' own Settings app.
+  | "microphone-privacy"
+  | "sound-input";
 
 export type TestSection = "openai" | "slack" | "linear" | "github";
 
