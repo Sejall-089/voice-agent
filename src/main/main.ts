@@ -16,7 +16,7 @@ import {
   session,
   shell as electronShell,
 } from "electron";
-import { SECRET_KEYS, resolveConfig, type Config } from "../core/config.ts";
+import { SECRET_KEYS, resolveConfig, retiredNotes, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
 import { hearMyNames, includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, type SecretBox } from "../core/secrets.ts";
@@ -470,7 +470,9 @@ app.whenReady().then(() => {
   }
   // M35 (B7): the downloaded voice pack's paths, the LOWEST layer — settings and .env still win.
   const speechPack = readSpeechDefaults(userDataFolder);
-  const { config } = resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: stored.values, defaults: speechPack });
+  const resolved = resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: stored.values, defaults: speechPack });
+  const { config } = resolved;
+  for (const note of retiredNotes(resolved)) console.warn(`[main] ${note}`);
   // M35 (B5): the keys this run holds are masked in the log by value, not only by shape.
   fileLog.setKnownSecrets(SECRET_KEYS.map((key) => config[key] ?? "").filter((value) => value.trim() !== ""));
 

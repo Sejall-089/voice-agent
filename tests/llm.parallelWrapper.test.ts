@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { call, reply } from "./fakes/openaiReply.ts";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { withPlanRetry } from "../src/core/llm/toolChoice.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
@@ -16,7 +17,7 @@ import { MockShell } from "../src/main/shell/MockShell.ts";
 const { openaiCreate } = vi.hoisted(() => ({ openaiCreate: vi.fn() }));
 vi.mock("openai", () => ({
   default: class {
-    chat = { completions: { create: openaiCreate } };
+    responses = { create: openaiCreate };
   },
 }));
 const { OpenAILLMClient } = await import("../src/core/llm/openai.ts");
@@ -24,15 +25,7 @@ const { OpenAILLMClient } = await import("../src/core/llm/openai.ts");
 const INSTRUCTION = "summarize this and send to fun then create a issue of body in linear and write in notion";
 const NO_CONTEXT: CapturedContext = { selectedText: null, activeApp: null, activeWindowTitle: null };
 
-const response = (name: string, args: unknown) => ({
-  choices: [
-    {
-      finish_reason: "tool_calls",
-      message: { content: null, tool_calls: [{ type: "function", function: { name, arguments: JSON.stringify(args) } }] },
-    },
-  ],
-  usage: {},
-});
+const response = (name: string, args: unknown) => reply([call(name, JSON.stringify(args))]);
 const WRAPPER_CALL = response("multi_tool_use.parallel", {
   tool_uses: [
     { recipient_name: "functions.summarize", parameters: {} },
@@ -83,7 +76,7 @@ function world() {
 
 const askedWith = (): string[] =>
   openaiCreate.mock.calls.map((call) => {
-    const messages = (call[0] as { messages: { role: string; content: string }[] }).messages;
+    const messages = (call[0] as { input: { role: string; content: string }[] }).input;
     return messages.filter((m) => m.role === "user").map((m) => m.content).join("\n");
   });
 

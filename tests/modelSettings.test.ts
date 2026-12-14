@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { call, reply, says, usage } from "./fakes/openaiReply.ts";
 import {
   defaultModelSettings,
   describeModelSettings,
@@ -28,7 +29,7 @@ const { openaiCreate, anthropicCreate } = vi.hoisted(() => ({
 
 vi.mock("openai", () => ({
   default: class {
-    chat = { completions: { create: openaiCreate } };
+    responses = { create: openaiCreate };
   },
 }));
 
@@ -47,15 +48,7 @@ const TOOLS: ToolSchema[] = [
   { name: "summarize", description: "Summarize the selected text", inputSchema: { type: "object", properties: {} } },
 ];
 
-const OPENAI_ANSWER = {
-  choices: [
-    {
-      finish_reason: "tool_calls",
-      message: { content: "ok", tool_calls: [{ type: "function", function: { name: "summarize", arguments: "{}" } }] },
-    },
-  ],
-  usage: { prompt_tokens: 100, completion_tokens: 20 },
-};
+const OPENAI_ANSWER = reply([call("summarize"), says("ok")], { usage: usage({ input: 100, output: 20 }) });
 const ANTHROPIC_ANSWER = {
   stop_reason: "tool_use",
   content: [{ type: "tool_use", name: "summarize", input: {} }, { type: "text", text: "ok" }],
@@ -86,13 +79,13 @@ const openaiFields = (): Record<string, unknown>[] =>
     const request = call[0] as Record<string, unknown>;
     return {
       model: request["model"],
-      max_completion_tokens: request["max_completion_tokens"],
-      ...("reasoning_effort" in request ? { reasoning_effort: request["reasoning_effort"] } : {}),
+      max_output_tokens: request["max_output_tokens"],
+      ...("reasoning" in request ? { reasoning: request["reasoning"] } : {}),
     };
   });
 
 describe("with nothing set, every request is what it was", () => {
-  it("OpenAI: gpt-5, no effort field at all, caps 8192 and 4096", async () => {
+  it("OpenAI: gpt-6.1-terra, no effort field at all, caps 8192 and 4096", async () => {
     const client = createLLMClient("openai", undefined, { ...KEYS });
     await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.chooseTool("x", CONTEXT, TOOLS, null, "retry");
@@ -101,13 +94,13 @@ describe("with nothing set, every request is what it was", () => {
 
     // Written out by hand: the request before this change.
     expect(openaiFields()).toEqual([
-      { model: "gpt-5", max_completion_tokens: 8192 },
-      { model: "gpt-5", max_completion_tokens: 8192 },
-      ...TASK_PURPOSES.map(() => ({ model: "gpt-5", max_completion_tokens: 4096 })),
-      { model: "gpt-5", max_completion_tokens: 4096 },
+      { model: "gpt-6.1-terra", max_output_tokens: 8192 },
+      { model: "gpt-6.1-terra", max_output_tokens: 8192 },
+      ...TASK_PURPOSES.map(() => ({ model: "gpt-6.1-terra", max_output_tokens: 4096 })),
+      { model: "gpt-6.1-terra", max_output_tokens: 4096 },
     ]);
     for (const call of openaiCreate.mock.calls) {
-      expect(call[0]).not.toHaveProperty("reasoning_effort");
+      expect(call[0]).not.toHaveProperty("reasoning");
     }
   });
 
@@ -122,8 +115,8 @@ describe("with nothing set, every request is what it was", () => {
     await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.complete("s", "u", "format");
     expect(openaiFields()).toEqual([
-      { model: "gpt-5", max_completion_tokens: 8192 },
-      { model: "gpt-5", max_completion_tokens: 4096 },
+      { model: "gpt-6.1-terra", max_output_tokens: 8192 },
+      { model: "gpt-6.1-terra", max_output_tokens: 4096 },
     ]);
   });
 
@@ -156,70 +149,61 @@ describe("with nothing set, every request is what it was", () => {
     await new OpenAILLMClient("sk-test").chooseTool("x", CONTEXT, TOOLS, null);
     await new OpenAILLMClient("sk-test").complete("s", "u");
     expect(openaiFields()).toEqual([
-      { model: "gpt-5", max_completion_tokens: 8192 },
-      { model: "gpt-5", max_completion_tokens: 4096 },
+      { model: "gpt-6.1-terra", max_output_tokens: 8192 },
+      { model: "gpt-6.1-terra", max_output_tokens: 4096 },
     ]);
   });
 });
 
+// One OpenAI model may be selected today (gpt-6.1-terra), so a model override is checked with two
+// made-up names handed to the client itself; the efforts go through the factory, from .env.
+const TWO_MODELS: ModelSettings = {
+  planning: { model: "planner-model", reasoningEffort: "high" },
+  task: { model: "task-model", reasoningEffort: null },
+};
+
 describe("an override reaches its own calls and no others", () => {
-  it("planning settings change planning and the retry — and no complete() call", async () => {
-    const client = createLLMClient("openai", undefined, {
-      ...KEYS,
-      LLM_PLANNING_MODEL: "gpt-5-mini",
-      LLM_PLANNING_REASONING_EFFORT: "minimal",
-    });
+  it("each group's model and effort reach every call of that group, and no other", async () => {
+    const client = new OpenAILLMClient("sk-test", undefined, TWO_MODELS);
     await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.chooseTool("x", CONTEXT, TOOLS, null, "retry");
     for (const purpose of TASK_PURPOSES) await client.complete("s", "u", purpose);
 
     expect(openaiFields()).toEqual([
-      { model: "gpt-5-mini", max_completion_tokens: 8192, reasoning_effort: "minimal" },
-      { model: "gpt-5-mini", max_completion_tokens: 8192, reasoning_effort: "minimal" },
-      ...TASK_PURPOSES.map(() => ({ model: "gpt-5", max_completion_tokens: 4096 })),
+      { model: "planner-model", max_output_tokens: 8192, reasoning: { effort: "high" } },
+      { model: "planner-model", max_output_tokens: 8192, reasoning: { effort: "high" } },
+      ...TASK_PURPOSES.map(() => ({ model: "task-model", max_output_tokens: 4096 })),
     ]);
   });
 
-  it("task settings change every complete() purpose — and no chooseTool call", async () => {
-    const client = createLLMClient("openai", undefined, {
-      ...KEYS,
-      LLM_TASK_MODEL: "gpt-5-mini",
-      LLM_TASK_REASONING_EFFORT: "low",
-    });
+  it("from .env: a planning effort changes planning and the retry only", async () => {
+    const client = createLLMClient("openai", undefined, { ...KEYS, LLM_PLANNING_REASONING_EFFORT: "none" });
     await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.chooseTool("x", CONTEXT, TOOLS, null, "retry");
-    for (const purpose of TASK_PURPOSES) await client.complete("s", "u", purpose);
-
-    expect(openaiFields()).toEqual([
-      { model: "gpt-5", max_completion_tokens: 8192 },
-      { model: "gpt-5", max_completion_tokens: 8192 },
-      ...TASK_PURPOSES.map(() => ({ model: "gpt-5-mini", max_completion_tokens: 4096, reasoning_effort: "low" })),
-    ]);
-  });
-
-  it("an effort alone keeps the model, and a model alone sends no effort", async () => {
-    const client = createLLMClient("openai", undefined, {
-      ...KEYS,
-      LLM_PLANNING_REASONING_EFFORT: "low",
-      LLM_TASK_MODEL: "gpt-5-mini",
-    });
-    await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.complete("s", "u", "summarize");
     expect(openaiFields()).toEqual([
-      { model: "gpt-5", max_completion_tokens: 8192, reasoning_effort: "low" },
-      { model: "gpt-5-mini", max_completion_tokens: 4096 },
+      { model: "gpt-6.1-terra", max_output_tokens: 8192, reasoning: { effort: "none" } },
+      { model: "gpt-6.1-terra", max_output_tokens: 8192, reasoning: { effort: "none" } },
+      { model: "gpt-6.1-terra", max_output_tokens: 4096 },
+    ]);
+  });
+
+  it("from .env: a task effort changes every complete() purpose and no chooseTool call", async () => {
+    const client = createLLMClient("openai", undefined, { ...KEYS, LLM_TASK_MODEL: "gpt-6.1-terra", LLM_TASK_REASONING_EFFORT: "low" });
+    await client.chooseTool("x", CONTEXT, TOOLS, null);
+    for (const purpose of TASK_PURPOSES) await client.complete("s", "u", purpose);
+    expect(openaiFields()).toEqual([
+      { model: "gpt-6.1-terra", max_output_tokens: 8192 },
+      ...TASK_PURPOSES.map(() => ({ model: "gpt-6.1-terra", max_output_tokens: 4096, reasoning: { effort: "low" } })),
     ]);
   });
 
   it("the usage log names the model that actually answered", async () => {
     const seen: string[] = [];
-    const client = createLLMClient("openai", (usage) => seen.push(`${usage.purpose} ${usage.model}`), {
-      ...KEYS,
-      LLM_PLANNING_MODEL: "gpt-5-mini",
-    });
+    const client = new OpenAILLMClient("sk-test", (used) => seen.push(`${used.purpose} ${used.model}`), TWO_MODELS);
     await client.chooseTool("x", CONTEXT, TOOLS, null);
     await client.complete("s", "u", "format");
-    expect(seen).toEqual(["planning gpt-5-mini", "format gpt-5"]);
+    expect(seen).toEqual(["planning planner-model", "format task-model"]);
   });
 
   it("Anthropic: a model setting is honoured per group the same way", () => {
@@ -236,18 +220,18 @@ describe("an override reaches its own calls and no others", () => {
 
 describe("unknown values fail loudly", () => {
   it("an unknown model names the variable and what it may be", () => {
-    expect(() => readModelSettings("openai", { LLM_PLANNING_MODEL: "gpt-5-mnii" })).toThrow(
-      "LLM_PLANNING_MODEL=gpt-5-mnii is not a model this app knows for LLM_PROVIDER=openai. Use one of: gpt-5, gpt-5-mini — or leave it unset for gpt-5.",
+    expect(() => readModelSettings("openai", { LLM_PLANNING_MODEL: "gpt-6.1-tera" })).toThrow(
+      "LLM_PLANNING_MODEL=gpt-6.1-tera is not a model this app knows for LLM_PROVIDER=openai. Use one of: gpt-6.1-terra — or leave it unset for gpt-6.1-terra.",
     );
     expect(() => readModelSettings("openai", { LLM_TASK_MODEL: "claude-sonnet-4-6" })).toThrow(/LLM_TASK_MODEL=claude-sonnet-4-6/);
   });
 
   it("an unknown effort names the variable and the allowed values", () => {
     expect(() => readModelSettings("openai", { LLM_TASK_REASONING_EFFORT: "minimum" })).toThrow(
-      "LLM_TASK_REASONING_EFFORT=minimum is not a reasoning effort. Use one of: minimal, low, medium, high — or leave it unset for the API's default.",
+      "LLM_TASK_REASONING_EFFORT=minimum is not a reasoning effort. Use one of: none, low, medium, high — or leave it unset for the API's default.",
     );
     // Case matters: the API takes these lower-case.
-    expect(() => readModelSettings("openai", { LLM_PLANNING_REASONING_EFFORT: "Minimal" })).toThrow(/is not a reasoning effort/);
+    expect(() => readModelSettings("openai", { LLM_PLANNING_REASONING_EFFORT: "Low" })).toThrow(/is not a reasoning effort/);
   });
 
   it("an effort on a provider that takes none is refused, not ignored", () => {
@@ -266,10 +250,10 @@ describe("unknown values fail loudly", () => {
 describe("the startup line", () => {
   it("says what is in effect, defaults included", () => {
     expect(describeModelSettings(defaultModelSettings("openai"))).toBe(
-      "models: planning gpt-5 (reasoning effort: API default); tasks gpt-5 (reasoning effort: API default)",
+      "models: planning gpt-6.1-terra (reasoning effort: API default); tasks gpt-6.1-terra (reasoning effort: API default)",
     );
     expect(
-      describeModelSettings(readModelSettings("openai", { LLM_PLANNING_MODEL: "gpt-5-mini", LLM_PLANNING_REASONING_EFFORT: "minimal" })),
-    ).toBe("models: planning gpt-5-mini (reasoning effort: minimal); tasks gpt-5 (reasoning effort: API default)");
+      describeModelSettings(readModelSettings("openai", { LLM_PLANNING_MODEL: "gpt-6.1-terra", LLM_PLANNING_REASONING_EFFORT: "none" })),
+    ).toBe("models: planning gpt-6.1-terra (reasoning effort: none); tasks gpt-6.1-terra (reasoning effort: API default)");
   });
 });

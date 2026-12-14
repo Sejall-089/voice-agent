@@ -25,7 +25,7 @@ export const PLANNER_MODEL = PROVIDER_MODELS.openai.defaultModel;
 
 // Reasoning tokens come out of the same allowance as the tool call itself (§3a).
 //
-// Raised 4096 → 8192 at M17 live testing. gpt-5's reasoning tokens are the primary pressure on
+// Raised 4096 → 8192 at M17 live testing. A reasoning model's reasoning tokens are the primary pressure on
 // this budget, and a `plan` response asks for materially more of them than a single tool call:
 // the model has to decide WHETHER to chain at all against a prompt deliberately weighted toward
 // not doing so, then work out step order, then keep to the plan tool's own stated 3-step cap —
@@ -40,8 +40,68 @@ export const PLANNER_MODEL = PROVIDER_MODELS.openai.defaultModel;
 // proven-sufficient one; re-test live before trusting it.
 const CHOOSE_MAX_TOKENS = 8192;
 
+// A reply that came back (HTTP 200) saying the request FAILED. The Responses API reports some
+// failures this way and the SDK throws nothing, so without this a server error would read as "the
+// model decided nothing". The provider's own message is never carried: only its short code, which
+// is all the log prints (runInstruction.ts `describeFailure`).
+export class OpenAIResponseFailed extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(`OpenAI could not finish the request (${code})`);
+    this.name = "OpenAIResponseFailed";
+    this.code = code;
+  }
+}
+
+// What a finished reply says, read from its `output` items. `cutOff` is why it stopped early, or
+// null when it finished.
+interface ReadReply {
+  text: string | null;
+  calls: { name: string; arguments: string }[];
+  cutOff: string | null;
+}
+
+// Pure, and the only reader of the Responses API's shape. Throws on a reply that failed.
+export function readReply(
+  response: Pick<OpenAI.Responses.Response, "status" | "error" | "incomplete_details" | "output">,
+): ReadReply {
+  const { status } = response;
+  // Only a reply that finished, or ran out of room, says anything. Failed, cancelled or a status
+  // nobody expected throws, as Realtime's reader does (realtime/parseResponse.ts).
+  if (status !== "completed" && status !== "incomplete") {
+    throw new OpenAIResponseFailed(response.error?.code ?? status ?? "unknown");
+  }
+  const calls: ReadReply["calls"] = [];
+  const spoken: { text: string; commentary: boolean }[] = [];
+  for (const item of response.output) {
+    if (item.type === "function_call") {
+      calls.push({ name: item.name, arguments: item.arguments });
+    } else if (item.type === "message") {
+      const text = item.content.map((part) => (part.type === "output_text" ? part.text : "")).join("");
+      spoken.push({ text, commentary: item.phase === "commentary" });
+    }
+  }
+  // A message marked `commentary` is the model talking to itself on the way to its answer. It is
+  // left out when there is an answer beside it, and is the answer only when it is all there is.
+  const answer = spoken.some((m) => !m.commentary) ? spoken.filter((m) => !m.commentary) : spoken;
+  const text = answer.map((m) => m.text).join("");
+  return {
+    text: text === "" ? null : text,
+    calls,
+    cutOff: status === "incomplete" ? (response.incomplete_details?.reason ?? "unknown") : null,
+  };
+}
+
 // Real LLM client. The planner and handlers only see the LLMClient interface, so tests
 // swap in a fake with no network/API key.
+//
+// THE RESPONSES API, NOT CHAT COMPLETIONS (2026-12-14). OpenAI shut gpt-5 and gpt-5-mini down on
+// 2026-12-11. Their replacement, gpt-6.1-terra, refuses tools on /v1/chat/completions unless its
+// reasoning is switched off: "Function tools with reasoning_effort are not supported ... To use
+// function tools, use /v1/responses". Both calls below go there, so there is one transport.
+//
+// `store: false` on every request: this API otherwise keeps each one for at least 30 days, and a
+// request can hold the clipboard, an email and a screenshot.
 export class OpenAILLMClient implements LLMClient {
   private readonly apiKey: string | undefined;
   private client: OpenAI | null = null;
@@ -70,10 +130,10 @@ export class OpenAILLMClient implements LLMClient {
   // entirely rather than sent as null, so the default request is byte-for-byte what it was.
   private modelFields(purpose: LLMPurpose): {
     model: string;
-    reasoning_effort?: NonNullable<OpenAI.ChatCompletionCreateParams["reasoning_effort"]>;
+    reasoning?: { effort: NonNullable<OpenAI.ReasoningEffort> };
   } {
     const { model, reasoningEffort } = settingsFor(this.settings, purpose);
-    return reasoningEffort === null ? { model } : { model, reasoning_effort: reasoningEffort };
+    return reasoningEffort === null ? { model } : { model, reasoning: { effort: reasoningEffort } };
   }
 
   private getClient(): OpenAI {
@@ -97,15 +157,16 @@ export class OpenAILLMClient implements LLMClient {
     earlierTurns: readonly ActionLogEntry[] = [],
   ): Promise<ToolChoice> {
     const fields = this.modelFields(purpose);
-    const response = await this.getClient().chat.completions.create({
+    const response = await this.getClient().responses.create({
       ...fields,
-      // Headroom, not a target: gpt-5 is a reasoning model and its reasoning tokens are
+      store: false,
+      // Headroom, not a target: this is a reasoning model and its reasoning tokens are
       // spent from THIS budget before any tool call is emitted. At 1024 a long reasoning
       // pass could consume the lot and return no tool call at all, which used to be
       // indistinguishable from the model declining. The model does not spend to fill a
       // cap, so raising it costs nothing on a normal run.
-      max_completion_tokens: CHOOSE_MAX_TOKENS,
-      messages: [
+      max_output_tokens: CHOOSE_MAX_TOKENS,
+      input: [
         { role: "system", content: CHOOSE_SYSTEM },
         // M36: with the screenshot attached when the context has one.
         { role: "user", content: openAiUserContent(renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns), context.screen) },
@@ -113,62 +174,47 @@ export class OpenAILLMClient implements LLMClient {
       // The registry's tools, plus the `plan` meta-tool (M17) — see the note in anthropic.ts
       // for why it is appended here and never added to the registry.
       tools: [...tools, planToolFor(tools)].map((t) => ({
-        type: "function",
+        type: "function" as const,
+        name: t.name,
+        description: t.description,
         // Adapt the vendor-neutral JSONSchema to the SDK's function schema at this boundary.
-        function: {
-          name: t.name,
-          description: t.description,
-          parameters: t.inputSchema as unknown as OpenAI.FunctionParameters,
-        },
+        parameters: t.inputSchema as unknown as Record<string, unknown>,
+        // Said out loud: left out, this API tries to make each schema strict, which would turn
+        // every optional argument into a required one. The app's own validation is the check.
+        strict: false,
       })),
-      // NOT set to `parallel_tool_calls: false`, unlike the `disable_parallel_tool_use` flag
-      // added to the Anthropic client for the same bug. That flag is a plain, stable, documented
-      // field there; this SDK's own type docs carry no equivalent reassurance for gpt-5's
-      // reasoning-model family, and OpenAI has previously rejected this parameter outright for
-      // some reasoning models rather than silently ignoring it. Guessing wrong here would turn
-      // a rare silent-drop into every OpenAI-configured install failing every call — strictly
-      // worse than the bug being fixed. Left as a live-testable question rather than a guess;
-      // the classification fix below closes the actual hole regardless of whether this is ever
-      // set.
+      // `parallel_tool_calls` is NOT set to false. It never was here, and with several calls the
+      // classification below refuses them by name and the planner asks once more (M17, M23), so
+      // nothing is dropped. Turning it off is a change to measure, not one to slip in.
       tool_choice: "auto",
     });
     reportUsage(this.onUsage, usageFromOpenAI(purpose, fields.model, response.usage));
 
-    const choice = response.choices[0];
-    const message = choice?.message;
+    const reply = readReply(response);
 
-    // Every function-type call the model returned, in order. `type === "function"` narrows the
-    // SDK's tool-call union the same way the removed single-call check used to.
-    const rawCalls: { name: string; arguments: string }[] = [];
-    for (const call of message?.tool_calls ?? []) {
-      if (call.type === "function") {
-        rawCalls.push({ name: call.function.name, arguments: call.function.arguments });
-      }
-    }
-
-    // M17 LIVE-TESTING BUG, FIXED: this used to read `tool_calls?.[0]` only, silently dropping
-    // any further calls in the same response. See core/llm/toolChoice.ts for the full account.
-    // Decoding (and how a decoding FAILURE is handled, which differs by call name) lives in
-    // `decodeArgumentStrings` since M37b, shared with the Realtime client; unchanged in behaviour.
-    const calls: RawToolCall[] = decodeArgumentStrings(rawCalls);
-
-    const classified = classifyToolCalls(calls);
-    if (classified !== null) return classified;
-
-    // No tool call AND the response was cut off: the model ran out of budget rather than
-    // deciding anything. Report it as its own outcome so the planner can say so honestly
-    // instead of claiming there is no tool for the job.
-    if (choice?.finish_reason === "length") {
-      const reasoning = response.usage?.completion_tokens_details?.reasoning_tokens;
+    // Cut off before it finished: the model ran out of budget rather than deciding anything.
+    // Reported as its own outcome so the planner can say so honestly instead of claiming there is
+    // no tool for the job. Checked BEFORE the calls: a reply that was cut short may hold half a
+    // call, or one whole call of the several it was about to make, and running what happened to
+    // arrive would drop the rest without a word. (Realtime's reader has the same order.)
+    if (reply.cutOff !== null) {
+      const reasoning = response.usage?.output_tokens_details?.reasoning_tokens;
       return {
         kind: "incomplete",
         reason:
-          `the model hit its ${CHOOSE_MAX_TOKENS}-token limit before choosing a tool` +
-          (reasoning ? ` (${reasoning} spent on reasoning)` : ""),
+          reply.cutOff === "max_output_tokens"
+            ? `the model hit its ${CHOOSE_MAX_TOKENS}-token limit before choosing a tool` +
+              (reasoning ? ` (${reasoning} spent on reasoning)` : "")
+            : `the model was stopped before choosing a tool (${reply.cutOff})`,
       };
     }
 
-    return { kind: "none", text: message?.content ?? null };
+    // M17 LIVE-TESTING BUG, FIXED: this used to read the first call only, silently dropping any
+    // further ones in the same response. See core/llm/toolChoice.ts for the full account.
+    // Decoding (and how a decoding FAILURE is handled, which differs by call name) lives in
+    // `decodeArgumentStrings` since M37b, shared with the Realtime client.
+    const calls: RawToolCall[] = decodeArgumentStrings(reply.calls);
+    return classifyToolCalls(calls) ?? { kind: "none", text: reply.text };
   }
 
   async complete(
@@ -178,15 +224,16 @@ export class OpenAILLMClient implements LLMClient {
     image?: Screenshot | null,
   ): Promise<string> {
     const fields = this.modelFields(purpose);
-    const response = await this.getClient().chat.completions.create({
+    const response = await this.getClient().responses.create({
       ...fields,
-      max_completion_tokens: 4096,
-      messages: [
+      store: false,
+      max_output_tokens: 4096,
+      input: [
         { role: "system", content: system },
         { role: "user", content: openAiUserContent(user, image) },
       ],
     });
     reportUsage(this.onUsage, usageFromOpenAI(purpose, fields.model, response.usage));
-    return (response.choices[0]?.message.content ?? "").trim();
+    return (readReply(response).text ?? "").trim();
   }
 }

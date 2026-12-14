@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reply, says } from "./fakes/openaiReply.ts";
 import type { Screenshot } from "../src/core/screen/screenshot.ts";
 import { SCREENSHOT_LINE, renderRequest } from "../src/core/llm/prompt.ts";
 import { anthropicUserContent, openAiUserContent } from "../src/core/llm/userContent.ts";
@@ -15,7 +16,7 @@ const { openaiCreate, anthropicCreate } = vi.hoisted(() => ({
 }));
 vi.mock("openai", () => ({
   default: class {
-    chat = { completions: { create: openaiCreate } };
+    responses = { create: openaiCreate };
   },
 }));
 vi.mock("@anthropic-ai/sdk", () => ({
@@ -29,16 +30,15 @@ const { AnthropicLLMClient } = await import("../src/core/llm/anthropic.ts");
 const SHOT: Screenshot = { mime: "image/jpeg", base64: "SCREEN-PIXELS-SENTINEL", width: 1280, height: 720 };
 const BASE: CapturedContext = { selectedText: null, activeApp: null, activeWindowTitle: "Notepad" };
 
-type Part = { type: string; text?: string; image_url?: { url: string }; source?: { data: string; media_type: string } };
+type Part = { type: string; text?: string; image_url?: string; source?: { data: string; media_type: string } };
 const userMessage = (call: unknown[]): { content: string | Part[] } => {
-  const request = call[0] as { messages: { role: string; content: string | Part[] }[] };
-  return request.messages.find((m) => m.role === "user")!;
+  // OpenAI's Responses API calls the conversation `input`; Anthropic calls it `messages`.
+  const request = call[0] as Partial<Record<"input" | "messages", { role: string; content: string | Part[] }[]>>;
+  return (request.input ?? request.messages)!.find((m) => m.role === "user")!;
 };
 
 beforeEach(() => {
-  openaiCreate.mockReset().mockResolvedValue({
-    choices: [{ finish_reason: "stop", message: { content: "It says the file is read-only." } }],
-  });
+  openaiCreate.mockReset().mockResolvedValue(reply([says("It says the file is read-only.")]));
   anthropicCreate.mockReset().mockResolvedValue({
     stop_reason: "end_turn",
     content: [{ type: "text", text: "It says the file is read-only." }],
@@ -54,8 +54,8 @@ describe("the request shape helpers", () => {
 
   it("OpenAI: the text, then one image as a data URL", () => {
     expect(openAiUserContent("hello", SHOT)).toEqual([
-      { type: "text", text: "hello" },
-      { type: "image_url", image_url: { url: "data:image/jpeg;base64,SCREEN-PIXELS-SENTINEL", detail: "auto" } },
+      { type: "input_text", text: "hello" },
+      { type: "input_image", image_url: "data:image/jpeg;base64,SCREEN-PIXELS-SENTINEL", detail: "auto" },
     ]);
   });
 
@@ -82,16 +82,16 @@ describe("OpenAI client", () => {
   it("chooseTool with a screenshot sends exactly one image, of that screenshot", async () => {
     await new OpenAILLMClient("sk-test").chooseTool("what's this?", { ...BASE, screen: SHOT }, [], null);
     const content = userMessage(openaiCreate.mock.calls[0]!).content as Part[];
-    const images = content.filter((p) => p.type === "image_url");
+    const images = content.filter((p) => p.type === "input_image");
     expect(images).toHaveLength(1);
-    expect(images[0]!.image_url!.url).toBe(`data:image/jpeg;base64,${SHOT.base64}`);
-    expect(content.find((p) => p.type === "text")!.text).toContain(SCREENSHOT_LINE);
+    expect(images[0]!.image_url).toBe(`data:image/jpeg;base64,${SHOT.base64}`);
+    expect(content.find((p) => p.type === "input_text")!.text).toContain(SCREENSHOT_LINE);
   });
 
   it("chooseTool without one sends a plain string, and no image anywhere", async () => {
     await new OpenAILLMClient("sk-test").chooseTool("what's this?", BASE, [], null);
     expect(typeof userMessage(openaiCreate.mock.calls[0]!).content).toBe("string");
-    expect(JSON.stringify(openaiCreate.mock.calls)).not.toContain("image_url");
+    expect(JSON.stringify(openaiCreate.mock.calls)).not.toMatch(/image_url|input_image/);
   });
 
   it("complete sends the image only when it is given one", async () => {

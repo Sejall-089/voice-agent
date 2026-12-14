@@ -40,7 +40,7 @@ truth for scope, stack, and decisions.
   guardrails below stand as written. **M40 (moving off
   `gpt-4o-mini-transcribe`) is started, plan approved 2026-12-10** (`docs/M40-plan.md`): recon
   done, `gpt-transcribe` chosen as the default, M40c built (`LLM_TRANSCRIBE_MODEL`), the app-path
-  eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`, F7's re-watch folded in). **M41 (hear faster) is started, plan approved 2026-12-10** (`docs/M41-plan.md`): streaming while you speak, hold-to-talk, your words, cloud dictation. M41c (send while I speak), M41e (your words, off by default) and M41f (cloud dictation, its cleanup opt-in) are built with their mutation passes, not yet live-run; M41d (hold-to-talk) is built (2026-12-12, mutation pass 11 of 12, the twelfth a dead check removed), not yet live-run; the live checklist for all of M41 is `docs/M41-live-checklist.md` (its F1 and F2, the notch and the jobs notch flashing off centre, are fixed 2026-12-13, re-watch owed in its §7). The bar hotkey is Alt+Space since 2026-12-12 (her pick: two touching keys), with Ctrl+Shift+Space as the fallback. Nothing else is started without a person's say. **F7 (speech heard in another language) is built
+  eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`, F7's re-watch folded in). **M41 (hear faster) is started, plan approved 2026-12-10** (`docs/M41-plan.md`): streaming while you speak, hold-to-talk, your words, cloud dictation. M41c (send while I speak), M41e (your words, off by default) and M41f (cloud dictation, its cleanup opt-in) are built with their mutation passes, not yet live-run; M41d (hold-to-talk) is built (2026-12-12, mutation pass 11 of 12, the twelfth a dead check removed), not yet live-run; the live checklist for all of M41 is `docs/M41-live-checklist.md` (its F1 and F2, the notch and the jobs notch flashing off centre, are fixed 2026-12-13, re-watch owed in its §7). The bar hotkey is Alt+Space since 2026-12-12 (her pick: two touching keys), with Ctrl+Shift+Space as the fallback. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals and her look (`docs/M41-live-checklist.md` §8) owed. **F7 (speech heard in another language) is built
   and its re-watch is owed** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -475,6 +475,20 @@ patterns behind them — each cost a real debugging session.
   was now tall and Windows scales a window as it opens. The frames showed it; the script only read
   sideways. After a fix, look at the before and after frames side by side for ANYTHING that
   differs, then add what you find to the script's own numbers.
+
+### The model OpenAI shut down (2026-12-14)
+
+- **A provider can retire the model you run on; look up the date, and ask the model itself.** gpt-5-mini
+  was shut down on 2026-12-11 and the app failed with a message about Realtime. `GET /v1/models/gpt-5-mini`
+  still said 200; a chat request said 404. When a model is adopted, note its shutdown date if there is one.
+- **Read the new model's page before changing its name.** gpt-6.1-terra refuses tools on the API the
+  app used, so the one-line swap would have broken every plan while each test, whose fake took any
+  model name, stayed green. A request that is valid in form but over the model's limit is refused
+  after the model's own rules are checked; it costs nothing on Chat Completions. On the Responses API the
+  same request RAN (2 calls, a fraction of a cent): test that it refuses before relying on it.
+- **A value the app itself offered must keep the app starting.** A closed list that stops the app on an
+  unknown value also stops it on last month's good value. Retire a value (`RETIRED_VALUES`), don't
+  just delete it.
 
 ## Scope added mid-milestone
 

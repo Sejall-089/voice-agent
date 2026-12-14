@@ -9,18 +9,20 @@ import type { Screenshot } from "../screen/screenshot.ts";
 //
 // The picture is never logged from here or anywhere else; logs get `screenshotBytes()` at most.
 
+// OpenAI's is the Responses API's shape (2026-12-14): `input_text` / `input_image`, the picture's
+// URL a plain string.
 export type OpenAiUserContent =
   | string
   | (
-      | { type: "text"; text: string }
-      | { type: "image_url"; image_url: { url: string; detail: "auto" } }
+      | { type: "input_text"; text: string }
+      | { type: "input_image"; image_url: string; detail: "auto" }
     )[];
 
 export function openAiUserContent(text: string, screen?: Screenshot | null): OpenAiUserContent {
   if (!screen) return text;
   return [
-    { type: "text", text },
-    { type: "image_url", image_url: { url: `data:${screen.mime};base64,${screen.base64}`, detail: "auto" } },
+    { type: "input_text", text },
+    { type: "input_image", image_url: `data:${screen.mime};base64,${screen.base64}`, detail: "auto" },
   ];
 }
 

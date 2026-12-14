@@ -170,9 +170,9 @@ app.whenReady().then(async () => {
   console.log(`INFO  protected only BEFORE first show (magenta, the pre-M36 way): ${m.pct.toFixed(1)}% magenta captured`);
 
   const content = openAiUserContent("what's this?", shot);
-  const images = Array.isArray(content) ? content.filter((part) => part.type === "image_url") : [];
+  const images = Array.isArray(content) ? content.filter((part) => part.type === "input_image") : [];
   check("the request carries exactly one image", images.length === 1);
-  check("and it is this frame", images[0]?.image_url.url === `data:image/jpeg;base64,${shot.base64}`);
+  check("and it is this frame", images[0]?.image_url === `data:image/jpeg;base64,${shot.base64}`);
 
   finish();
 });

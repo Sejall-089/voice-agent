@@ -108,7 +108,7 @@ describe("settingsView — what the settings window may be shown", () => {
     expect(view["OPENAI_API_KEY"]).toEqual({ secret: true, set: true, source: "settings" });
     expect(view["GITHUB_TOKEN"]).toEqual({ secret: true, set: false, source: null });
     expect(view["LINEAR_TEAM"]).toEqual({ secret: false, value: "Engineering", source: "settings" });
-    expect(view["LLM_TASK_MODEL"]).toEqual({ secret: false, value: "gpt-5-mini", source: "default" });
+    expect(view["LLM_TASK_MODEL"]).toEqual({ secret: false, value: "gpt-6.1-terra", source: "default" });
   });
 });
 

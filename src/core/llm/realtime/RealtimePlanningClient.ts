@@ -14,7 +14,7 @@ import { planningResponse } from "./protocol.ts";
 //
 //   chooseTool  asks Realtime (text out, out-of-band). With no session to ask — the connection
 //               failed or timed out, or the transcription failed and the press was given up —
-//               it asks the ordinary chat client instead (gpt-5-mini), exactly as before M37.
+//               it asks the ordinary chat client instead (core/llm/openai.ts), exactly as before M37.
 //               A session that fails DURING the request throws (RealtimeError, phase `plan`),
 //               and the run ends with RUN_FAILED: nothing ran.
 //   complete    summarize, rewrite, the pointing chooser: always the ordinary chat client.

@@ -33,9 +33,9 @@ function view(overrides: Record<string, FieldView> = {}): Record<string, FieldVi
     GITHUB_TOKEN: secret(),
     SLACK_WEBHOOK_CHANNEL: plain(),
     POINTING_ENABLED: plain(),
-    LLM_PLANNING_MODEL: plain("gpt-5-mini", "default"),
+    LLM_PLANNING_MODEL: plain("gpt-6.1-terra", "default"),
     LLM_PLANNING_REASONING_EFFORT: plain("low", "default"),
-    LLM_TASK_MODEL: plain("gpt-5-mini", "default"),
+    LLM_TASK_MODEL: plain("gpt-6.1-terra", "default"),
     LLM_TASK_REASONING_EFFORT: plain("low", "default"),
     LINEAR_TEAM: plain(),
     GITHUB_OWNER: plain(),
@@ -761,11 +761,11 @@ describe("Advanced", () => {
     await click(host!.querySelector("details.advanced summary"));
     const select = host!.querySelector("#f-LLM_TASK_MODEL") as HTMLSelectElement;
     await act(async () => {
-      select.value = "gpt-5";
+      select.value = "gpt-6.1-terra";
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await click(buttonIn(card("openai"), "Save"));
-    expect(calls.find((c) => c[0] === "save")).toEqual(["save", { LLM_TASK_MODEL: "gpt-5" }]);
+    expect(calls.find((c) => c[0] === "save")).toEqual(["save", { LLM_TASK_MODEL: "gpt-6.1-terra" }]);
   });
 });
 

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describeFailure } from "../src/main/runInstruction.ts";
+import { call, reply, says, usage, type Reply } from "./fakes/openaiReply.ts";
 import type { CapturedContext, ToolSchema } from "../src/core/types.ts";
 
 // Reproduces the SILENT FAILURE these clients used to have.
@@ -20,7 +22,7 @@ const { openaiCreate, anthropicCreate } = vi.hoisted(() => ({
 
 vi.mock("openai", () => ({
   default: class {
-    chat = { completions: { create: openaiCreate } };
+    responses = { create: openaiCreate };
   },
 }));
 
@@ -30,7 +32,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 
-const { OpenAILLMClient } = await import("../src/core/llm/openai.ts");
+const { OpenAILLMClient, OpenAIResponseFailed } = await import("../src/core/llm/openai.ts");
 const { AnthropicLLMClient } = await import("../src/core/llm/anthropic.ts");
 
 const CONTEXT: CapturedContext = {
@@ -54,64 +56,53 @@ beforeEach(() => {
   anthropicCreate.mockReset();
 });
 
+const CUT_OFF = { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } } as const;
+
 describe("OpenAI chooseTool — reasoning starving the tool call", () => {
   it("reports `incomplete` when reasoning consumed the whole budget", async () => {
-    // The starvation case: finish_reason "length", no tool_calls, all tokens on reasoning.
-    openaiCreate.mockResolvedValue({
-      choices: [{ finish_reason: "length", message: { content: null, tool_calls: undefined } }],
-      usage: { completion_tokens_details: { reasoning_tokens: 4096 } },
-    });
+    // The starvation case: cut off at the limit, no call, every token spent on reasoning.
+    openaiCreate.mockResolvedValue(reply([], { ...CUT_OFF, usage: usage({ input: 10, output: 8192, reasoning: 8192 }) }));
 
     const choice = await choose(new OpenAILLMClient("sk-test"));
 
-    expect(choice.kind).toBe("incomplete");
     // The reason has to be specific enough to act on, not just "something went wrong".
-    if (choice.kind === "incomplete") {
-      expect(choice.reason).toMatch(/token limit/i);
-      expect(choice.reason).toMatch(/4096 spent on reasoning/);
-    }
+    expect(choice).toEqual({
+      kind: "incomplete",
+      reason: "the model hit its 8192-token limit before choosing a tool (8192 spent on reasoning)",
+    });
+  });
+
+  // A reply that was cut short may hold one whole call of the several it was about to make. Running
+  // it would drop the rest without a word, so a cut-off reply is never acted on.
+  it.each([
+    ["half a call", [call("summarize", '{"style":"sh', "incomplete")]],
+    ["one whole call", [call("summarize", '{"style":"short"}')]],
+    ["a whole call and half of the next", [call("summarize"), call("summarize", "{", "incomplete")]],
+  ])("a reply cut off with %s runs nothing", async (_name, items) => {
+    openaiCreate.mockResolvedValue(reply(items, CUT_OFF));
+    expect((await choose(new OpenAILLMClient("sk-test"))).kind).toBe("incomplete");
+  });
+
+  it("says which when something other than the limit stopped it", async () => {
+    openaiCreate.mockResolvedValue(reply([], { status: "incomplete", incomplete_details: { reason: "content_filter" } }));
+    expect(await choose(new OpenAILLMClient("sk-test"))).toEqual({
+      kind: "incomplete",
+      reason: "the model was stopped before choosing a tool (content_filter)",
+    });
   });
 
   it("still reports a genuine decline as `none`, not as a budget failure", async () => {
-    openaiCreate.mockResolvedValue({
-      choices: [
-        { finish_reason: "stop", message: { content: "I can't help with that.", tool_calls: [] } },
-      ],
-      usage: {},
-    });
-
-    const choice = await choose(new OpenAILLMClient("sk-test"));
-
-    expect(choice.kind).toBe("none");
-    if (choice.kind === "none") expect(choice.text).toBe("I can't help with that.");
+    openaiCreate.mockResolvedValue(reply([says("I can't help with that.")]));
+    expect(await choose(new OpenAILLMClient("sk-test"))).toEqual({ kind: "none", text: "I can't help with that." });
   });
 
   it("still returns the tool on a normal response", async () => {
-    openaiCreate.mockResolvedValue({
-      choices: [
-        {
-          finish_reason: "tool_calls",
-          message: {
-            content: null,
-            tool_calls: [
-              { type: "function", function: { name: "summarize", arguments: '{"style":"short"}' } },
-            ],
-          },
-        },
-      ],
-      usage: {},
-    });
-
-    const choice = await choose(new OpenAILLMClient("sk-test"));
-
-    expect(choice).toEqual({ kind: "tool", name: "summarize", input: { style: "short" } });
+    openaiCreate.mockResolvedValue(reply([call("summarize", '{"style":"short"}')]));
+    expect(await choose(new OpenAILLMClient("sk-test"))).toEqual({ kind: "tool", name: "summarize", input: { style: "short" } });
   });
 
   it("asks for enough headroom that reasoning cannot trivially starve the call", async () => {
-    openaiCreate.mockResolvedValue({
-      choices: [{ finish_reason: "stop", message: { content: "", tool_calls: [] } }],
-      usage: {},
-    });
+    openaiCreate.mockResolvedValue(reply([]));
 
     await choose(new OpenAILLMClient("sk-test"));
 
@@ -120,8 +111,58 @@ describe("OpenAI chooseTool — reasoning starving the tool call", () => {
     // (every attempt at a chain over the step cap was truncated before a complete `plan`
     // tool_use ever formed). Floor, not an exact match, on purpose — the point is "enough
     // headroom that reasoning cannot trivially starve the call," not a specific number.
-    const [request] = openaiCreate.mock.calls[0] as [{ max_completion_tokens: number }];
-    expect(request.max_completion_tokens).toBeGreaterThanOrEqual(8192);
+    const [request] = openaiCreate.mock.calls[0] as [{ max_output_tokens: number }];
+    expect(request.max_output_tokens).toBeGreaterThanOrEqual(8192);
+  });
+});
+
+// The Responses API's own shape (2026-12-14): failures that arrive as an ordinary HTTP 200, and
+// words the model writes on the way to its answer.
+describe("OpenAI — reading a Responses API reply", () => {
+  const client = () => new OpenAILLMClient("sk-test");
+
+  it.each([
+    ["a server error", { status: "failed", error: { code: "server_error", message: "SECRET sk-proj-****abcd" } }, "server_error"],
+    ["a cancelled reply", { status: "cancelled" }, "cancelled"],
+    ["a status nobody expected", { status: "queued" }, "queued"],
+    ["no status at all", { status: undefined }, "unknown"],
+  ] as const)("%s throws, with its code and never its message", async (_name, rest, code) => {
+    // A call is present, so reading it anyway would run something.
+    openaiCreate.mockResolvedValue(reply([call("summarize"), says("All done.")], rest as Partial<Reply>));
+    for (const run of [choose(client()), client().complete("s", "u")]) {
+      const error = await run.then(() => null, (e: unknown) => e);
+      expect(error).toBeInstanceOf(OpenAIResponseFailed);
+      expect((error as InstanceType<typeof OpenAIResponseFailed>).code).toBe(code);
+      expect(String(error)).not.toContain("SECRET");
+      expect(describeFailure(error)).toMatch(new RegExp(`^OpenAIResponseFailed \\(code ${code}\\)`));
+    }
+  });
+
+  it("words beside a call are dropped: the call is the answer", async () => {
+    openaiCreate.mockResolvedValue(reply([says("Let me send that for you.", "commentary"), call("summarize")]));
+    expect(await choose(client())).toEqual({ kind: "tool", name: "summarize", input: {} });
+  });
+
+  it("two calls are refused by name, as before", async () => {
+    openaiCreate.mockResolvedValue(reply([call("summarize"), call("rewrite")]));
+    expect(await choose(client())).toEqual({ kind: "multiple", tools: ["summarize", "rewrite"] });
+  });
+
+  it("commentary is left out when there is an answer, and is the answer when it is all there is", async () => {
+    openaiCreate.mockResolvedValue(reply([says("Looking at the screen.", "commentary"), says("It is read-only.", "final_answer")]));
+    expect(await client().complete("s", "u")).toBe("It is read-only.");
+    expect(await choose(client())).toEqual({ kind: "none", text: "It is read-only." });
+    openaiCreate.mockResolvedValue(reply([says("It is read-only.", "commentary")]));
+    expect(await client().complete("s", "u")).toBe("It is read-only.");
+  });
+
+  it("every request asks OpenAI not to keep it, and says each tool is not strict", async () => {
+    openaiCreate.mockResolvedValue(reply([says("ok")]));
+    await choose(client());
+    await client().complete("s", "u");
+    const sent = openaiCreate.mock.calls.map((c) => c[0] as { store?: unknown; tools?: { name: string; strict?: unknown }[] });
+    expect(sent.map((request) => request.store)).toEqual([false, false]);
+    expect(sent[0]!.tools!.map((tool) => [tool.name, tool.strict])).toEqual([["summarize", false], ["plan", false]]);
   });
 });
 

@@ -239,9 +239,9 @@ describe("the gate each eval and script asks", () => {
     const dry = gate({});
     expect(dry.real).toBe(false);
     // No model in the env, so the app's release default (M36: the gate resolves as the app does).
-    // 10 calls x (850 x 0.25 + 5950 x 0.025 + 900 x 2) per million = $0.0216.
+    // 10 calls x (850 x 1 + 5950 x 0.05 + 900 x 5) per million = $0.0565.
     expect(dry.line).toBe(
-      "[real-model] some eval: dry — 10 planned gpt-5-mini calls, est ~$0.0216. Nothing was called. Add REAL_MODEL=1 to run it (cap 60 calls per run).",
+      "[real-model] some eval: dry — 10 planned gpt-6.1-terra calls, est ~$0.0565. Nothing was called. Add REAL_MODEL=1 to run it (cap 60 calls per run).",
     );
     expect(() => dry.client()).toThrow(/dry run; it has no model client/);
   });
@@ -255,7 +255,7 @@ describe("the gate each eval and script asks", () => {
   it("is real only when selected AND REAL_MODEL=1", () => {
     const real = gate({ REAL_MODEL: "1" });
     expect(real.real).toBe(true);
-    expect(real.line).toMatch(/REAL — up to 10 gpt-5-mini calls, est ~\$0\.0216, cap 60 per run/);
+    expect(real.line).toMatch(/REAL — up to 10 gpt-6\.1-terra calls, est ~\$0\.0565, cap 60 per run/);
   });
 
   // M36. Until then the gate used the raw env, so an eval whose .env named no model ran on the
@@ -263,20 +263,20 @@ describe("the gate each eval and script asks", () => {
   describe("resolves the models as the app does", () => {
     it("an unset model gets the app's release default, for planning and tasks", () => {
       const env = asTheAppResolves({ LLM_PROVIDER: "openai", OPENAI_API_KEY: "sk-test" });
-      expect(env["LLM_PLANNING_MODEL"]).toBe("gpt-5-mini");
-      expect(env["LLM_TASK_MODEL"]).toBe("gpt-5-mini");
+      expect(env["LLM_PLANNING_MODEL"]).toBe("gpt-6.1-terra");
+      expect(env["LLM_TASK_MODEL"]).toBe("gpt-6.1-terra");
       expect(env["LLM_TASK_REASONING_EFFORT"]).toBe("low");
       // Everything else in the env is carried through.
       expect(env["OPENAI_API_KEY"]).toBe("sk-test");
     });
 
     it("a blank value is unset, as in the app", () => {
-      expect(asTheAppResolves({ LLM_PROVIDER: "openai", LLM_TASK_MODEL: "  " })["LLM_TASK_MODEL"]).toBe("gpt-5-mini");
+      expect(asTheAppResolves({ LLM_PROVIDER: "openai", LLM_TASK_MODEL: "  " })["LLM_TASK_MODEL"]).toBe("gpt-6.1-terra");
     });
 
-    it("a model the .env names wins, and the gate prices that one", () => {
-      expect(asTheAppResolves({ LLM_PROVIDER: "openai", LLM_TASK_MODEL: "gpt-5" })["LLM_TASK_MODEL"]).toBe("gpt-5");
-      expect(gate({ LLM_PLANNING_MODEL: "gpt-5" }).line).toMatch(/10 planned gpt-5 calls, est ~\$0\.1081/);
+    it("an effort the .env names wins, and a shut-down model there is priced as what will run", () => {
+      expect(asTheAppResolves({ LLM_PROVIDER: "openai", LLM_TASK_REASONING_EFFORT: "high" })["LLM_TASK_REASONING_EFFORT"]).toBe("high");
+      expect(gate({ LLM_PLANNING_MODEL: "gpt-5" }).line).toMatch(/10 planned gpt-6\.1-terra calls, est ~\$0\.0565/);
     });
 
     it("anthropic gets none of the OpenAI defaults", () => {

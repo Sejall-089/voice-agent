@@ -862,7 +862,7 @@ failed only after you pressed Send.
 | `LLM_PROVIDER` | Which client `createLLMClient()` builds — `anthropic` or `openai`. Unset means `openai` (M35); an unrecognized value stops the app at startup with a dialog naming it. Anthropic is from-source only. |
 | `ANTHROPIC_API_KEY` | Only if `LLM_PROVIDER=anthropic` |
 | `OPENAI_API_KEY` | Only if `LLM_PROVIDER=openai` |
-| `LLM_PLANNING_MODEL` · `LLM_PLANNING_REASONING_EFFORT` | Optional. The model and reasoning effort for **planning** — choosing the tool or plan, and the one retry. Blank, with openai: **`gpt-5-mini` at `low`** (the M35 release default, for planning and tasks alike; the task default is provisional until M35's C4 comparison). Set `LLM_TASK_MODEL=gpt-5` to keep tasks on gpt-5. Models: `gpt-5`, `gpt-5-mini` (openai), `claude-sonnet-4-6` (anthropic); efforts `minimal`, `low`, `medium`, `high` (openai only). An unknown value stops the app at startup, naming the variable. See spec.md §3e. |
+| `LLM_PLANNING_MODEL` · `LLM_PLANNING_REASONING_EFFORT` | Optional. The model and reasoning effort for **planning** — choosing the tool or plan, and the one retry. Blank, with openai: **`gpt-6.1-terra` at `low`**, for planning and tasks alike. Models: `gpt-6.1-terra` (openai), `claude-sonnet-4-6` (anthropic); efforts `none`, `low`, `medium`, `high` (openai only). An unknown value stops the app at startup, naming the variable. A saved `gpt-5`, `gpt-5-mini` (shut down by OpenAI on 2026-12-11) or `minimal` is passed over for the default, with a console line. See spec.md §§3e and 3f. |
 | `LLM_TASK_MODEL` · `LLM_TASK_REASONING_EFFORT` | Optional. The same, for every call **inside** a tool — summarize, rewrite, the Slack formatter, email and Notion composing, `pointAt`'s chooser. The output caps do not change with either. The console prints `[main] models: …` at startup with what is in effect. |
 | `SLACK_BOT_TOKEN` | Optional (M22). A Slack **bot token**, written with quotes: `SLACK_BOT_TOKEN="xoxb-…"`. When set, messages go to **the channel you name** (bot mode) and the webhook below is ignored. See "Setting up Slack" below. A **secret**: never logged, never in an error. |
 | `SLACK_WEBHOOK_URL` | Task 5 (`sendMessage`) in **webhook mode** — when `SLACK_BOT_TOKEN` is not set |
@@ -1293,8 +1293,8 @@ own flag **and** `REAL_MODEL=1` on the command line, e.g.
 - **`REAL_MODEL` is refused if it is written in `.env`.** It belongs on the command line of the
   run that means it.
 - **An eval runs on the models the app would use.** The `.env`'s model settings win, and the
-  ones it leaves unset get the app's defaults (gpt-5-mini at low effort), as the app resolves
-  them. Before M36 an unset model meant the provider's default (gpt-5), so an eval could measure
+  ones it leaves unset get the app's defaults (gpt-6.1-terra at low effort), as the app resolves
+  them. Before M36 an unset model meant the provider's default (gpt-5 then), so an eval could measure
   a model the app never runs. A model chosen only in the app's Settings is not seen by an eval.
 - The dry estimate assumes a planning-sized call (`dryRunEstimate` in `llm-prices.json`). Plain
   `npm test` makes no real-model calls; see spec.md §3d.

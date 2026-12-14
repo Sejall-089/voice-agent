@@ -443,7 +443,7 @@ If a task seems to require anything in the OUT list, stop and flag it.
 | UI (renderer)      | **React + Vite + TypeScript**            | Command bar + result popup only. |
 | Language           | **TypeScript** everywhere                | Strict mode on. |
 | Memory store       | **better-sqlite3** (local file)          | Synchronous, embedded, zero-config. |
-| Planner LLM        | **Selectable via `LLM_PROVIDER`**        | `anthropic` → `@anthropic-ai/sdk`, `claude-sonnet-4-6`. `openai` → `openai`, `gpt-5`. Tool-calling either way; see `src/core/llm/factory.ts`. |
+| Planner LLM        | **Selectable via `LLM_PROVIDER`**        | `anthropic` → `@anthropic-ai/sdk`, `claude-sonnet-4-6`. `openai` → `openai`, `gpt-6.1-terra` through the Responses API (§3f). Tool-calling either way; see `src/core/llm/factory.ts`. |
 | External action    | **Slack Incoming Webhook** (via `fetch`) | The only connector in v0. |
 | Active window      | `active-win` (optional)                  | If it complicates the build, skip; context still works from clipboard. |
 | Speech to text (M7)| **whisper.cpp**, local, via a spawned `whisper-cli.exe` | No cloud STT, no API key, no new npm dependency. Audio is captured in the renderer (Web Audio → 16 kHz mono WAV); `src/core/transcribers/`. |
@@ -599,21 +599,21 @@ gate, `tests/eval/realModel.ts` (test infrastructure; nothing under `src/` impor
 Selectable in `.env`, **with today's values as the defaults** — nothing changes unless a
 variable is set (`core/llm/modelSettings.ts`). **M35 adds release defaults one layer up**
 (`core/config.ts`, `OPENAI_DEFAULTS`): with the openai provider and a variable unset, the app
-resolves it to `gpt-5-mini` / `low` before `modelSettings.ts` ever sees it. The table below is
+resolves it to `gpt-6.1-terra` / `low` before `modelSettings.ts` ever sees it. The table below is
 `modelSettings.ts`'s own default, still what a client built directly (a test, a script) gets:
 
 | Variable | Applies to | Default |
 |---|---|---|
-| `LLM_PLANNING_MODEL` | `planning`, `retry` (every `chooseTool`) | the provider's model: `gpt-5` / `claude-sonnet-4-6` |
+| `LLM_PLANNING_MODEL` | `planning`, `retry` (every `chooseTool`) | the provider's model: `gpt-6.1-terra` / `claude-sonnet-4-6` |
 | `LLM_PLANNING_REASONING_EFFORT` | the same | not sent (the API's default) |
 | `LLM_TASK_MODEL` | `summarize`, `rewrite`, `format`, `compose`, `compose-note`, `point`, unlabelled `complete` | the provider's model |
 | `LLM_TASK_REASONING_EFFORT` | the same | not sent |
 
 - **Two groups, not one per purpose:** planning decides what runs; task calls work inside a tool
   that is already chosen. A cheaper setting is a sensible experiment for one and not the other.
-- **Closed lists, checked at startup.** Models: `gpt-5`, `gpt-5-mini` for openai,
+- **Closed lists, checked at startup.** Models: `gpt-6.1-terra` for openai,
   `claude-sonnet-4-6` for anthropic — a model is added when it has been measured. Efforts:
-  `minimal`, `low`, `medium`, `high`, openai only (the Anthropic client requests no thinking, so
+  `none`, `low`, `medium`, `high`, openai only (the Anthropic client requests no thinking, so
   an effort there is refused rather than ignored). Anything else throws from `createLLMClient`,
   which `main.ts` calls at startup, naming the variable and the allowed values. A blank value
   means unset.
@@ -627,12 +627,48 @@ resolves it to `gpt-5-mini` / `low` before `modelSettings.ts` ever sees it. The 
   answered in prose where a tool was expected on 8 of 39 broad-set cases (6 of 12 jobStatus
   positives, "pause", and one plan written out as text). Every miss was loud — nothing ran —
   and none dropped a step or changed an argument silently. Choosing a setting is the user's call.
-- **Decision (cost), as of 2026-10-15: planning on `gpt-5-mini` at `low`, tasks on `gpt-5` at `low`, in the user's `.env`; rollback by deleting those `.env` lines.**
-- **Release defaults (M35, approved 2026-11-19): `gpt-5-mini` at `low` for planning AND tasks**,
+- **Decision (cost), as of 2026-10-15: planning on `gpt-5-mini` at `low`, tasks on `gpt-5` at `low`, in the user's `.env`; rollback by deleting those `.env` lines.** Ended by §3f.
+- **Release defaults: `gpt-6.1-terra` at `low` for planning AND tasks** (Sejal, 2026-12-14, §3f).
+  Before that (M35, approved 2026-11-19): `gpt-5-mini` at `low` for both,
   in `core/config.ts`, for everyone with the openai provider and nothing set. The task default is
   provisional until M35's C4 side-by-side (mini vs gpt-5 on compose cases), which the author reads
   to decide it. A `.env` (from source) or a saved setting overrides either. Visible to the author:
   with no `LLM_TASK_MODEL` in `.env`, her task calls moved from gpt-5 to gpt-5-mini.
+
+## 3f. gpt-6.1-terra, through the Responses API (2026-12-14)
+
+**What happened.** OpenAI shut `gpt-5` and `gpt-5-mini` down on 2026-12-11. Every call to them is a
+404 `model_not_found`. With Realtime connected the app could still plan, but every summary, rewrite,
+Slack format, email, note and pointing chooser failed, and with Realtime unreachable nothing could
+be planned either. (`GET /v1/models/gpt-5-mini` still answered 200: a model page is not a working
+model. Only a request to it says.)
+
+**The choice: `gpt-6.1-terra` alone** (Sejal, after a comparison with `gpt-6.2-sol`, `gpt-6-luna`, Claude
+Sonnet 5.5 and Haiku 5.5, Gemini 4 Hydrogen and Grok 4.7). A stronger model is added later if it
+is needed. A million tokens cost $1.00 in, $0.05 cached, $5.00 out, against $0.25, $0.025 and $2.00: about
+0.6 cents for a planning-sized call, against 0.2. **Not yet measured on this app's own cases:**
+the evals have not been run on it.
+
+- **The Responses API.** Read from OpenAI's own refusal: on `/v1/chat/completions`, "Function tools
+  with reasoning_effort are not supported for gpt-6.1-terra". So `OpenAILLMClient` sends both of its calls
+  to `/v1/responses`. `LLMClient` is unchanged, and so are the prompts, the tools, the two output caps
+  and the retry.
+- **`store: false` on every request.** That API otherwise keeps each request for at least 30 days, and
+  one can hold the clipboard, an email and a screenshot.
+- **`strict: false` on every tool.** Left out, the API tries to make each schema strict, which would
+  make optional arguments required.
+- **Reading a reply** (`readReply`, `core/llm/openai.ts`), the same rules as Realtime's reader:
+  - a reply that failed arrives as an ordinary HTTP 200, so any status but `completed` or `incomplete`
+    throws `OpenAIResponseFailed`, carrying the short code and never the provider's message;
+  - **a reply that was cut off is never acted on**, even with a whole call in it. Before, a whole
+    call in a cut-off reply ran, and a second one that never arrived was lost without a word;
+  - a message marked `commentary` is left out when there is an answer beside it.
+- **Saved settings that no longer work read as not set** (`RETIRED_VALUES`, `core/config.ts`): `gpt-5`,
+  `gpt-5-mini` and the `minimal` effort, which terra refuses (`none` replaces it in the list). The app had offered all
+  three, and an unknown value stops it starting, with the Settings window that could fix it never opening.
+  One console line names each. Any other unknown value still stops the app.
+- **Checked:** nine of these rules broken on purpose, all caught. **Owed:** the paid evals on terra, and a person's look
+  (`docs/M41-live-checklist.md` §8).
 ---
 
 ## 4. The OSShell interface (the portability contract)

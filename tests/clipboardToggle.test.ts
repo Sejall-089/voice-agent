@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { call, reply } from "./fakes/openaiReply.ts";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { UnavailableGmail } from "../src/core/gmail/UnavailableGmail.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
@@ -15,7 +16,7 @@ import { MockShell } from "../src/main/shell/MockShell.ts";
 const { openaiCreate } = vi.hoisted(() => ({ openaiCreate: vi.fn() }));
 vi.mock("openai", () => ({
   default: class {
-    chat = { completions: { create: openaiCreate } };
+    responses = { create: openaiCreate };
   },
 }));
 const { OpenAILLMClient } = await import("../src/core/llm/openai.ts");
@@ -23,17 +24,7 @@ const { OpenAILLMClient } = await import("../src/core/llm/openai.ts");
 const SENTINEL = "CLIPBOARD-SENTINEL-the bank PIN is 4096";
 
 // The model picks the one tool on the menu, which records what context it was handed.
-const TOOL_CALL = {
-  choices: [
-    {
-      finish_reason: "tool_calls",
-      message: {
-        content: null,
-        tool_calls: [{ type: "function", function: { name: "probeRead", arguments: "{}" } }],
-      },
-    },
-  ],
-};
+const TOOL_CALL = reply([call("probeRead")]);
 
 function probe(): Tool & { seen: CapturedContext[] } {
   const tool = {

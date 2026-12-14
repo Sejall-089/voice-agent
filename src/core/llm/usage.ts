@@ -238,28 +238,29 @@ export function reportUsage(sink: UsageSink | undefined, usage: LLMUsage | null)
 // (null) rather than a row of zeros that would read as "this call was free".
 
 export interface OpenAIUsageBlock {
-  prompt_tokens?: number;
-  completion_tokens?: number;
-  prompt_tokens_details?: { cached_tokens?: number } | null;
-  completion_tokens_details?: { reasoning_tokens?: number } | null;
+  input_tokens?: number;
+  output_tokens?: number;
+  input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } | null;
+  output_tokens_details?: { reasoning_tokens?: number } | null;
 }
 
-// OpenAI: `prompt_tokens` already includes the cached ones, and `completion_tokens` already
-// includes the reasoning ones.
+// OpenAI's Responses API: `input_tokens` already includes the cached ones, and `output_tokens`
+// already includes the reasoning ones. `cache_write_tokens` is billed at 1.25 times the input rate
+// on gpt-6.1-terra; like Anthropic's below, it is counted as plain input here, a small undercount.
 export function usageFromOpenAI(
   purpose: LLMPurpose,
   model: string,
   usage: OpenAIUsageBlock | null | undefined,
 ): LLMUsage | null {
   if (usage === null || usage === undefined) return null;
-  if (usage.prompt_tokens === undefined || usage.completion_tokens === undefined) return null;
+  if (usage.input_tokens === undefined || usage.output_tokens === undefined) return null;
   return {
     purpose,
     model,
-    promptTokens: usage.prompt_tokens,
-    cachedTokens: usage.prompt_tokens_details?.cached_tokens ?? 0,
-    reasoningTokens: usage.completion_tokens_details?.reasoning_tokens ?? null,
-    outputTokens: usage.completion_tokens,
+    promptTokens: usage.input_tokens,
+    cachedTokens: usage.input_tokens_details?.cached_tokens ?? 0,
+    reasoningTokens: usage.output_tokens_details?.reasoning_tokens ?? null,
+    outputTokens: usage.output_tokens,
   };
 }
 

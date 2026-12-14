@@ -54,6 +54,9 @@ your PC to the services you configured, under your own account with each.
 
 ## What is sent to the model API (OpenAI, or Anthropic if you chose it)
 
+Every request to OpenAI's text model asks it not to store the request (`store: false`). OpenAI's own
+rules on keeping data for abuse checks still apply.
+
 Each instruction makes a planning call. It contains:
 
 - **the instruction** you typed or said, as text (with **OpenAI Realtime** chosen, the recording

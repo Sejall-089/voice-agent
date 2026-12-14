@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { call, reply, says, usage } from "./fakes/openaiReply.ts";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import {
   UsageTracker,
@@ -27,8 +28,8 @@ import { MockShell } from "../src/main/shell/MockShell.ts";
 //
 // No network and no key: each vendor SDK is mocked (as in tests/llm-truncation.test.ts), and the
 // mocked responses carry a `usage` block in the SHAPE THE SDK'S OWN TYPES DECLARE —
-// `prompt_tokens_details.cached_tokens` and `completion_tokens_details.reasoning_tokens` for
-// OpenAI (node_modules/openai/resources/completions.d.ts), `cache_read_input_tokens` for
+// `input_tokens_details.cached_tokens` and `output_tokens_details.reasoning_tokens` for
+// OpenAI (node_modules/openai/resources/responses/responses.d.ts), `cache_read_input_tokens` for
 // Anthropic. What a live response's numbers look like is a live fact; what the code does with a
 // block of that shape is not, and is what is pinned here.
 //
@@ -42,7 +43,7 @@ const { openaiCreate, anthropicCreate } = vi.hoisted(() => ({
 
 vi.mock("openai", () => ({
   default: class {
-    chat = { completions: { create: openaiCreate } };
+    responses = { create: openaiCreate };
   },
 }));
 
@@ -62,24 +63,7 @@ const TOOLS: ToolSchema[] = [
 
 // A planning call the way the bill describes one: a prompt that is mostly cached, and an output
 // that is mostly reasoning around a tool call a few dozen tokens long.
-const OPENAI_TOOL_CALL = {
-  choices: [
-    {
-      finish_reason: "tool_calls",
-      message: {
-        content: null,
-        tool_calls: [{ type: "function", function: { name: "summarize", arguments: "{}" } }],
-      },
-    },
-  ],
-  usage: {
-    prompt_tokens: 6800,
-    completion_tokens: 912,
-    total_tokens: 7712,
-    prompt_tokens_details: { cached_tokens: 6500 },
-    completion_tokens_details: { reasoning_tokens: 832 },
-  },
-};
+const OPENAI_TOOL_CALL = reply([call("summarize")], { usage: usage({ input: 6800, cached: 6500, output: 912, reasoning: 832 }) });
 
 const PRICES: PriceTable = {
   "gpt-5": { input: 1.25, cachedInput: 0.125, output: 10 },
@@ -106,7 +90,7 @@ describe("OpenAI client — what a call reports", () => {
     expect(seen).toEqual([
       {
         purpose: "planning",
-        model: "gpt-5",
+        model: "gpt-6.1-terra",
         promptTokens: 6800,
         cachedTokens: 6500,
         reasoningTokens: 832,
@@ -126,10 +110,7 @@ describe("OpenAI client — what a call reports", () => {
   });
 
   it("reports a complete() call under its own label, and unlabelled as 'complete'", async () => {
-    openaiCreate.mockResolvedValue({
-      choices: [{ finish_reason: "stop", message: { content: " a summary " } }],
-      usage: { prompt_tokens: 420, completion_tokens: 310, completion_tokens_details: { reasoning_tokens: 192 } },
-    });
+    openaiCreate.mockResolvedValue(reply([says(" a summary ")], { usage: usage({ input: 420, output: 310, reasoning: 192 }) }));
     const seen: LLMUsage[] = [];
     const client = new OpenAILLMClient("sk-test", (usage) => seen.push(usage));
 
@@ -137,8 +118,8 @@ describe("OpenAI client — what a call reports", () => {
     await client.complete("system", "user");
 
     expect(seen).toEqual([
-      { purpose: "summarize", model: "gpt-5", promptTokens: 420, cachedTokens: 0, reasoningTokens: 192, outputTokens: 310 },
-      { purpose: "complete", model: "gpt-5", promptTokens: 420, cachedTokens: 0, reasoningTokens: 192, outputTokens: 310 },
+      { purpose: "summarize", model: "gpt-6.1-terra", promptTokens: 420, cachedTokens: 0, reasoningTokens: 192, outputTokens: 310 },
+      { purpose: "complete", model: "gpt-6.1-terra", promptTokens: 420, cachedTokens: 0, reasoningTokens: 192, outputTokens: 310 },
     ]);
   });
 
@@ -161,11 +142,11 @@ describe("OpenAI client — what a call reports", () => {
       for (const request of sent) {
         expect(JSON.stringify(request)).not.toMatch(/purpose|"retry"|"format"/);
         // No setting is changed by this work: the model, and no reasoning effort.
-        expect(request["model"]).toBe("gpt-5");
-        expect(request).not.toHaveProperty("reasoning_effort");
+        expect(request["model"]).toBe("gpt-6.1-terra");
+        expect(request).not.toHaveProperty("reasoning");
       }
-      expect(sent[0]?.["max_completion_tokens"]).toBe(8192);
-      expect(sent[2]?.["max_completion_tokens"]).toBe(4096);
+      expect(sent[0]?.["max_output_tokens"]).toBe(8192);
+      expect(sent[2]?.["max_output_tokens"]).toBe(4096);
     } finally {
       vi.useRealTimers();
     }
@@ -389,7 +370,7 @@ describe("the price table is data", () => {
     const text = readFileSync(new URL("../llm-prices.json", import.meta.url), "utf8");
     const { prices, problems } = parsePriceTable(text);
     expect(problems).toEqual([]);
-    expect(Object.keys(prices)).toEqual(expect.arrayContaining(["gpt-5", "claude-sonnet-4-6"]));
+    expect(Object.keys(prices)).toEqual(expect.arrayContaining(["gpt-6.1-terra", "claude-sonnet-4-6"]));
   });
 
   it("a changed price changes the estimate with no code change", () => {

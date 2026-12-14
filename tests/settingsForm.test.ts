@@ -24,8 +24,8 @@ describe("the fields", () => {
 
   it("offer exactly the models and efforts the app accepts", () => {
     const openai = SECTIONS.find((s) => s.id === "openai")!;
-    expect(openai.fields.find((f) => f.key === "LLM_TASK_MODEL")?.options).toEqual(["gpt-5", "gpt-5-mini"]);
-    expect(openai.fields.find((f) => f.key === "LLM_TASK_REASONING_EFFORT")?.options).toEqual(["minimal", "low", "medium", "high"]);
+    expect(openai.fields.find((f) => f.key === "LLM_TASK_MODEL")?.options).toEqual(["gpt-6.1-terra"]);
+    expect(openai.fields.find((f) => f.key === "LLM_TASK_REASONING_EFFORT")?.options).toEqual(["none", "low", "medium", "high"]);
   });
 });
 
@@ -36,7 +36,7 @@ describe("validateChanges", () => {
         OPENAI_API_KEY: "sk-proj-abc",
         SLACK_BOT_TOKEN: "xoxb-1-2",
         SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/T/B/x",
-        LLM_TASK_MODEL: "gpt-5",
+        LLM_TASK_MODEL: "gpt-6.1-terra",
         LLM_TASK_REASONING_EFFORT: "medium",
         GITHUB_OWNER: "octo-org",
         GITHUB_REPO: "tracker.js",
@@ -57,7 +57,7 @@ describe("validateChanges", () => {
     expect(problems).toEqual([
       "That doesn't look like an OpenAI key — they start with sk-.",
       "A Slack webhook URL starts with https://hooks.slack.com/.",
-      "Pick a model from the list (gpt-5, gpt-5-mini).",
+      "Pick a model from the list (gpt-6.1-terra).",
       "The GitHub repository is just the name, with no slashes or spaces.",
       "Pointing is on or off.",
     ]);

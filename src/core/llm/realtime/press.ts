@@ -8,7 +8,7 @@ import { RealtimeStream } from "./stream.ts";
 // Shaped like M36's `ScreenshotSlot` (core/screen/screenshot.ts): started at the press, in
 // parallel with the microphone warming up and the screenshot, awaited only when needed, and it
 // NEVER REJECTS — a press whose connection failed, timed out, or was given up on answers null,
-// and the caller uses the computer's own voice and gpt-5-mini instead.
+// and the caller uses the computer's own voice and the chat client instead.
 
 export interface RealtimePressOptions {
   // M41c, "Send while I speak": the recording is streamed to the session as it is spoken.

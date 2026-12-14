@@ -113,8 +113,8 @@ describe("the manifest and the paths it turns on", () => {
     const fromEnv = resolveConfig({ packaged: false, env: { WHISPER_EXE_PATH: "D:\\dev\\whisper-cli.exe", PIPER_EXE_PATH: "" }, stored: {}, defaults }).config;
     expect(fromEnv["WHISPER_EXE_PATH"]).toBe("D:\\dev\\whisper-cli.exe");
     expect(fromEnv["PIPER_EXE_PATH"]).toBe(defaults["PIPER_EXE_PATH"]);
-    const fromSettings = resolveConfig({ packaged: true, env: {}, stored: { LLM_TASK_MODEL: "gpt-5" }, defaults: { LLM_TASK_MODEL: "x" } }).config;
-    expect(fromSettings["LLM_TASK_MODEL"]).toBe("gpt-5");
+    const fromSettings = resolveConfig({ packaged: true, env: {}, stored: { LLM_TASK_MODEL: "saved-model" }, defaults: { LLM_TASK_MODEL: "x" } }).config;
+    expect(fromSettings["LLM_TASK_MODEL"]).toBe("saved-model");
     expect(resolveConfig({ packaged: true, env: {}, stored: {} }).config["WHISPER_EXE_PATH"]).toBeUndefined();
   });
 });

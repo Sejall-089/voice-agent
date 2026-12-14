@@ -52,17 +52,37 @@ export function isSecretKey(key: string): boolean {
   return SECRET_KEYS.includes(key);
 }
 
-// The release defaults (M35, approved 2026-11-19): the OpenAI provider, and gpt-5-mini at low
-// effort for planning AND tasks. The task default is provisional until C4's side-by-side.
+// The release defaults: the OpenAI provider, and gpt-6.1-terra at low effort for planning AND tasks
+// (Sejal, 2026-12-14; gpt-5-mini from M35 until OpenAI shut it down on 2026-12-11).
 // Efforts are OpenAI-only — the Anthropic client refuses one (core/llm/modelSettings.ts) — so
 // nothing below the provider is defaulted unless the provider resolves to openai.
 export const PROVIDER_DEFAULT = "openai";
 export const OPENAI_DEFAULTS: Readonly<Record<string, string>> = {
-  LLM_PLANNING_MODEL: "gpt-5-mini",
+  LLM_PLANNING_MODEL: "gpt-6.1-terra",
   LLM_PLANNING_REASONING_EFFORT: "low",
-  LLM_TASK_MODEL: "gpt-5-mini",
+  LLM_TASK_MODEL: "gpt-6.1-terra",
   LLM_TASK_REASONING_EFFORT: "low",
 };
+
+// Values that were good when they were saved and cannot work now: models OpenAI shut down on
+// 2026-12-11, and the effort that went with them. Each reads as NOT SET, so the layer below (a
+// saved value, then the default) applies. Without this a setting the app itself had offered would
+// stop it starting, and the window that could change it would never open. Only exact old values: a
+// misspelt model still fails loudly (core/llm/modelSettings.ts).
+const RETIRED_MODELS: readonly string[] = ["gpt-5", "gpt-5-mini"];
+const RETIRED_EFFORTS: readonly string[] = ["minimal"];
+export const RETIRED_VALUES: Readonly<Record<string, readonly string[]>> = {
+  LLM_PLANNING_MODEL: RETIRED_MODELS,
+  LLM_PLANNING_REASONING_EFFORT: RETIRED_EFFORTS,
+  LLM_TASK_MODEL: RETIRED_MODELS,
+  LLM_TASK_REASONING_EFFORT: RETIRED_EFFORTS,
+};
+const isRetired = (key: string, value: string): boolean => (RETIRED_VALUES[key] ?? []).includes(value.trim());
+
+// One console line per retired value that was passed over, naming what is used instead.
+export function retiredNotes({ config, retired }: Pick<Resolved, "config" | "retired">): string[] {
+  return retired.map(({ key, value }) => `${key}=${value} is no longer offered by OpenAI; using ${config[key] ?? "the default"}`);
+}
 
 export interface ResolveInput {
   packaged: boolean;
@@ -79,6 +99,8 @@ export interface ResolveInput {
 export interface Resolved {
   config: Config;
   source: Readonly<Record<string, ConfigSource>>;
+  // Saved values passed over because they no longer work (RETIRED_VALUES), for one log line each.
+  retired: readonly { key: string; value: string }[];
 }
 
 const present = (value: string | undefined): value is string =>
@@ -87,13 +109,19 @@ const present = (value: string | undefined): value is string =>
 export function resolveConfig({ packaged, env, stored, defaults = {} }: ResolveInput): Resolved {
   const config: Record<string, string | undefined> = {};
   const source: Record<string, ConfigSource> = {};
+  const retired: { key: string; value: string }[] = [];
+  const passOver = (key: string, value: string | undefined): boolean => {
+    if (value === undefined || !isRetired(key, value)) return false;
+    retired.push({ key, value: value.trim() });
+    return true;
+  };
 
   // From source, everything in the environment is carried through as it was — HOTKEY,
   // APPS_EXTRA, WHISPER_*, INPUT_HOST_DEBUG… — so a developer's .env works unchanged. Packaged,
   // none of it is: process.env holds no key there, and nothing reads one from it.
   if (!packaged) {
     for (const [key, value] of Object.entries(env)) {
-      if (value === undefined) continue;
+      if (value === undefined || passOver(key, value)) continue;
       config[key] = value;
       source[key] = "env";
     }
@@ -101,7 +129,8 @@ export function resolveConfig({ packaged, env, stored, defaults = {} }: ResolveI
 
   for (const [key, value] of Object.entries(stored)) {
     if (!present(value)) continue;
-    if (!packaged && present(env[key])) continue; // the .env override wins from source
+    if (!packaged && present(config[key])) continue; // the .env override wins from source
+    if (passOver(key, value)) continue;
     config[key] = value;
     source[key] = "settings";
   }
@@ -124,7 +153,7 @@ export function resolveConfig({ packaged, env, stored, defaults = {} }: ResolveI
     source[key] = "default";
   }
 
-  return { config, source };
+  return { config, source, retired };
 }
 
 // connectors.json's per-user settings, filled from the config (M35). The committed file names no

@@ -22,9 +22,14 @@ import type { LLMPurpose } from "./usage.ts";
 // are closed on purpose — a model is added here when it has been measured, not when it exists.
 // A blank value (`LLM_TASK_MODEL=`) means "not set", the way every other optional .env key does.
 
-export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
+//
+// 2026-12-14: gpt-5 and gpt-5-mini left the list (OpenAI shut them down on 2026-12-11) and
+// gpt-6.1-terra, Sejal's choice, replaced both. `minimal` left with them: gpt-6.1-terra refuses it
+// and offers `none`. A setting saved before then is turned into the default by core/config.ts.
+
+export type ReasoningEffort = "none" | "low" | "medium" | "high";
 // Exported for the settings window (M35), which offers exactly this list and nothing else.
-export const EFFORTS: readonly ReasoningEffort[] = ["minimal", "low", "medium", "high"];
+export const EFFORTS: readonly ReasoningEffort[] = ["none", "low", "medium", "high"];
 
 export interface CallSettings {
   model: string;
@@ -47,7 +52,7 @@ export interface ProviderModels {
 }
 
 export const PROVIDER_MODELS: Readonly<Record<"openai" | "anthropic", ProviderModels>> = {
-  openai: { defaultModel: "gpt-5", known: ["gpt-5", "gpt-5-mini"], effort: true },
+  openai: { defaultModel: "gpt-6.1-terra", known: ["gpt-6.1-terra"], effort: true },
   // The Anthropic client requests no extended thinking, so there is no effort to set.
   anthropic: { defaultModel: "claude-sonnet-4-6", known: ["claude-sonnet-4-6"], effort: false },
 };

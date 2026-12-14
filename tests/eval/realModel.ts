@@ -280,9 +280,9 @@ const readOrNull = (path: string): string | null => {
 
 // The environment as the app resolves it, run from source with no saved settings
 // (core/config.ts `resolveConfig`): the .env's values win, and what it leaves unset gets the
-// app's release defaults (OpenAI, gpt-5-mini at low effort for planning and tasks). Until M36 the
+// app's release defaults (OpenAI, gpt-6.1-terra at low effort for planning and tasks). Until M36 the
 // gate used the raw environment, so every eval whose .env named no model ran on the provider's
-// own default (gpt-5) while the app ran gpt-5-mini: the M36 chooser eval passed on gpt-5 and the
+// own default (gpt-5) while the app ran gpt-5-mini (both since shut down): the M36 chooser eval passed on gpt-5 and the
 // app then pointed at the wrong control. Saved Settings are not read (they live in electron's
 // userData), so a model chosen only in Settings is not what an eval measures.
 export function asTheAppResolves(env: Env): Env {
