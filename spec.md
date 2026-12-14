@@ -10201,7 +10201,12 @@ Post-v0:
     - **Live pass, 2026-12-14: 24 of 32 boxes ticked** (Sejal; `docs/M41-live-checklist.md`), each checked against the app's
       log. Streaming, hold-to-talk, plain cloud dictation and the centred notch are confirmed. Open: Send while I speak
       off (4.4), the dictation cleanup (5.3, 5.4), Private dictation (5.5), two jobs-notch boxes (7.6, 7.8) and your
-      words (§6). F3 there: whisper hears "open Notepad" as "open note bag"; not fixed.
+      words (§6). F3 there (whisper heard "open Notepad" as
+      "open note bag") is fixed the same day, re-watch owed (§9 there): the bar's own whisper gets the names of the
+      apps it can open as its initial prompt (`offlineHint`; names only, local, so no switch). Measured on synthetic voices
+      (`scripts/whisper-hint-recon.ts`): app commands wrong 34 to 16 of 108, other phrases 69 to 62 of 252,
+      nothing new heard in silence. A command-worded hint scored 6 of 108 but heard "Open the door." in
+      hiss, so it was rejected. Dictation's whisper gets no hint. Four rules broken on purpose, all caught.
       - **Her answers:**
         - "Send while I speak" is on by default;
         - dictation is OpenAI plus a cleanup pass, with "Private dictation" for whisper;

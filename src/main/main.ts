@@ -20,7 +20,7 @@ import { SECRET_KEYS, resolveConfig, retiredNotes, type Config } from "../core/c
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
 import { hearMyNames, includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, type SecretBox } from "../core/secrets.ts";
-import { CONNECTOR_NAMES, pressVocabulary } from "../core/vocabulary.ts";
+import { CONNECTOR_NAMES, offlineHint, pressVocabulary } from "../core/vocabulary.ts";
 import { BUILT_IN_APPS } from "../core/apps.ts";
 import { RealtimeDictationTranscriber } from "../core/llm/realtime/RealtimeDictationTranscriber.ts";
 import { dismissedWhileRecording, forwardVoiceChunk, typedOverRecording } from "../core/llm/realtime/streamRouting.ts";
@@ -1064,18 +1064,24 @@ app.whenReady().then(() => {
   // never opens the microphone and Enter on an empty bar does nothing — exactly as before
   // voice existed.
   const transcriber = createTranscriber(config);
+  // F3. The bar's own whisper is told the names of the apps it can open. Dictation's is not: it
+  // types what was said, and an app name is no likelier there than any other word.
+  const instructionTranscriber =
+    transcriber === null
+      ? null
+      : createTranscriber(config, offlineHint([...BUILT_IN_APPS, ...extraApps.entries].map((app) => app.label)));
   // M37b. With Realtime available, the bar hears through it (whisper behind it when installed),
   // so voice works with no whisper at all. Dictation keeps whisper only, in every mode.
   const barTranscriber = realtime.available
     ? new RealtimeTranscriber({
         press: () => realtimeSlot.current(),
         transcribeModel: realtime.transcribeModel,
-        local: transcriber,
+        local: instructionTranscriber,
         notify: (line) => shell.narrate(line),
         onUsage: usageLog,
         log: (line) => console.log(line),
       })
-    : transcriber;
+    : instructionTranscriber;
   const voice = barTranscriber ? new VoiceSession(shell, barTranscriber) : null;
 
   // M12: dictation needs the same transcriber voice does — no whisper, no dictation either,
@@ -1451,7 +1457,7 @@ function registerDictateHotkey(
 // Secrets and paths are read HERE, in composition — /core never touches process.env.
 // Missing config is not fatal: the app still runs typed commands, and the first voice
 // attempt explains exactly what to set.
-function createTranscriber(config: Config): Transcriber | null {
+function createTranscriber(config: Config, prompt?: string): Transcriber | null {
   const exePath = config["WHISPER_EXE_PATH"];
   const modelPath = config["WHISPER_MODEL_PATH"];
   if (!exePath || !modelPath) {
@@ -1464,6 +1470,7 @@ function createTranscriber(config: Config): Transcriber | null {
     exePath,
     modelPath,
     language: config["WHISPER_LANGUAGE"] ?? "en",
+    prompt,
   });
 }
 

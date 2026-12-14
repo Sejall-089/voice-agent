@@ -148,6 +148,14 @@ OpenAI shut the old model down on 2026-12-11, so writing and pointing failed. Re
       Notepad". **Expect:** Notepad opens, and the console has an `[llm] planning gpt-6.1-terra` line.
       Change it back after.
 
+## 9. The offline voice and app names (F3's re-watch)
+
+Restart the app first. Settings → Privacy → *How it hears you* → **On this computer**.
+
+- [ ] **9.1** Say "open Notepad" three times, closing it each time. **Expect:** it opens each time; the
+      console has `[voice] heard by whisper: …` and no "I can't open note bag". Note any try it gets wrong, and what it said.
+- [ ] **9.2** Press Alt+Space, say nothing for a few seconds, press Enter. **Expect:** no app opens. Change the setting back after.
+
 ## What the log showed (2026-12-14)
 
 Every settings switch writes a `[settings]` line. In this pass there were two, both the voice choice, so:
@@ -212,8 +220,11 @@ Ticked, with what the run was:
     app beneath.
   - **Left:** when the list closes to the dot, the label can show for one frame cut square at the
     dot's width. It is centred.
-- **F3 (read in the log of box 8.3, 2026-12-14; not fixed): whisper hears "open Notepad" as "open note
+- **F3 (read in the log of box 8.3, 2026-12-14; FIXED the same day, re-watch owed, §9): whisper hears "open Notepad" as "open note
   bag".** With voice on this computer it was said three times, heard wrong three times and refused
   each time ("I can't open note bag"); typed, it opened. The refusal was right: nothing wrong ran. It matters only when
-  voice is on this computer or Realtime can't be reached. A possible fix is giving whisper the app names it
-  can open; not started.
+  voice is on this computer or Realtime can't be reached. whisper is now
+  given the names of the apps the bar can open (`offlineHint`). On 108 synthetic clips of app commands, wrong ones went from 34 to 16,
+  with no command that worked before now failing; ordinary phrases 69 to 62 wrong of 252; with nobody
+  speaking, nothing new was heard. A hint worded as commands ("Open Notepad, open Spotify") did better (6) and heard "Open
+  the door." in plain hiss, so it was rejected. The clips were not Sejal's voice (`scripts/whisper-hint-recon.ts`).

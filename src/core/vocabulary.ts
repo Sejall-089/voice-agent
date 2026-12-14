@@ -79,6 +79,19 @@ export function pressVocabulary(on: boolean, read: () => VocabularySources, log:
   return vocabulary?.prompt ?? null;
 }
 
+// F3 (M41 live pass). What the OFFLINE voice is told it may hear: the apps it can open, and nothing
+// else. whisper heard "open Notepad" as "open note bag" three times in three; with the names it got
+// about half as many app commands wrong (scripts/whisper-hint-recon.ts: 34 of 108 down to 16).
+//
+// IT MUST STAY A LIST OF NAMES, NEVER A COMMAND. Worded "Open Notepad, open Spotify." it scored
+// better still (6 of 108) and then heard "Open the door." in 8 seconds of hiss with nobody speaking.
+//
+// It stays on this computer, so the "Help it hear my names" switch, which is about what goes to
+// OpenAI, does not govern it.
+export function offlineHint(apps: readonly string[]): string | undefined {
+  return buildVocabulary({ channels: [], facts: [], apps, connectors: [] })?.prompt;
+}
+
 // In order of what is most worth hearing right: your channels and your remembered names first,
 // then apps, then services. Duplicates (ignoring case) keep their first place. Stops at the caps.
 export function buildVocabulary(sources: VocabularySources): Vocabulary | null {

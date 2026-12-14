@@ -20,4 +20,11 @@ if (wav === undefined || !existsSync(wav)) {
   process.stderr.write(`fakeWhisper: no input file (${String(wav)})\n`);
   process.exit(2);
 }
+// F3. With FAKE_WHISPER_ECHO_ARGS set it prints its arguments instead, one JSON line, so a test can
+// read what the app really passed. (Braces, because the cleaner drops [bracketed] text.)
+if (process.env.FAKE_WHISPER_ECHO_ARGS) {
+  const hint = argv.indexOf("--prompt");
+  process.stdout.write(JSON.stringify({ flags: argv.filter((arg) => arg.startsWith("-")).join(" "), prompt: hint === -1 ? null : argv[hint + 1] }));
+  process.exit(0);
+}
 process.stdout.write(process.env.FAKE_WHISPER_STDOUT ?? " Remember the team is #social.\n");

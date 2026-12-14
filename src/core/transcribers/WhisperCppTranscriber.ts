@@ -21,6 +21,8 @@ export interface WhisperCppOptions {
   modelPath: string;
   language?: string; // whisper's -l flag; "auto" lets whisper detect
   timeoutMs?: number;
+  // A hint of what may be said (whisper's initial prompt). Absent or blank sends none.
+  prompt?: string;
   // Arguments that come BEFORE whisper's own flags (M34), the same seam PiperSynthesizer has.
   // main.ts never sets it: it is how a test runs a stand-in script through node, because Node
   // refuses to spawn a .cmd shim without `shell: true`.
@@ -67,6 +69,7 @@ export class WhisperCppTranscriber implements Transcriber {
       this.language,
       "-nt",
       "-np",
+      ...(this.options.prompt?.trim() ? ["--prompt", this.options.prompt.trim()] : []),
     ];
 
     return new Promise<string>((resolve, reject) => {

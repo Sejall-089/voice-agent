@@ -1094,7 +1094,8 @@ this PC** (whisper.cpp): audio never leaves the machine and there's no STT API k
 when Settings → Privacy → *How it hears you* is **On this computer**, as the fallback when
 Realtime can't be reached, and for dictation with Private dictation on (M41f). Since F7 it also hears a recording again
 when Realtime returns it in another script (Japanese, say) although English was asked for; with
-no whisper set up, the bar asks you to say it again.
+no whisper set up, the bar asks you to say it again. For instructions it is told the names of the apps it can open
+(`APPS_EXTRA` included), so "open Notepad" is less often misheard; that stays on this PC.
 
 **The installed app downloads everything itself** (Settings → Voice, above). The paths below
 are for running from source. A `.env` value still wins over the downloaded pack, which fills
