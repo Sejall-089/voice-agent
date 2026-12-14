@@ -10527,6 +10527,37 @@ Post-v0:
         from; text typed in Settings and not saved is lost with its page; a confirm window whose page died
         in silence stays up, empty, until it is closed (a No); typing, pointing and Piper stopping isn't
         reported.
+    - **M42c, what changed (2026-12-14, light process).**
+      - **The guided setup** (`core/firstSetup.ts`, `renderer/settings/pages/Setup.tsx`), in the Voice Agent
+        window, with its steps where the sidebar's pages are: key, microphone, try it, privacy. The step is
+        stored (`setup.step`), so it carries on after the restart the key needs. It can be skipped at any
+        step, and opened again from Status. Someone who already had a key is never shown it.
+      - **The key is checked before it's saved.** One OpenAI rejects can't be saved. One that couldn't be
+        checked (offline, or a key not allowed to list models) can be, with "Save it anyway". The
+        disclosure Sejal approved is on this step, before any request can be made.
+      - **No credit** can't be seen by that check, because listing models is free. It shows at the first
+        instruction, which used to say "Check your connection". Now an account with no credit, and a key that
+        stopped working, each say what to do (`core/errors.ts` accountProblem, read from the error's short
+        code only). A failed instruction's History entry now has the words that were shown.
+      - **The microphone check** reads a level and nothing else, in the page, with the recording's own
+        settings. It closes on the next step and while the window is minimised. A blocked, missing or silent
+        microphone gets its own sentence and a button to the right page of Windows' Settings.
+      - **Try it** names the hotkey this PC granted, and shows the first instruction that finishes after
+        the step opened.
+      - **The hotkey choice** (`main/HotkeyPicker.ts`): the same five as before, on Status and in "Try it". It
+        applies at once. The new one is registered before the old one is let go, so a refusal keeps the old
+        one and says so. `HOTKEY` in `.env` still wins from source, and is shown as such.
+      - **Quit**, on Status. With something queued, running or waiting for an answer it asks once more.
+      - **The built app, as a new person** (`scripts/setup-recon.mjs`, all passed, her own app running beside
+        it): OpenAI's real refusal of a made-up key; a key saved seconds after the very first start, still
+        readable after the restart (M42a had seen Windows' key file written late); the real microphone; Windows
+        granting the new hotkey and releasing the old; Quit leaving no window, process or helper; the choice
+        kept at the next start.
+      - **Tests:** 5498 green across 228 files (143 skipped). `look-recon` pictures every step, light and dark
+        (141 of 141); its microphone is a tone made in the page.
+      - **Known limits:** dictation's hotkey can't be changed; the list is fixed, with no "press the keys you
+        want". What OpenAI sends for an account with no credit was not seen live. A real
+        key and a real instruction through the setup are Sejal's to try.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

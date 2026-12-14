@@ -696,8 +696,9 @@ a person: `spec.md` §9, M23.
 3. **SmartScreen.** The beta is not code-signed, so Windows shows "Windows protected your PC".
    Press **More info**, then **Run anyway**.
 4. It installs for you only, with no administrator rights, into
-   `%LOCALAPPDATA%\Programs\Voice Agent`. The app opens Settings on first start and asks for
-   your OpenAI key.
+   `%LOCALAPPDATA%\Programs\Voice Agent`. On first start it opens a **guided setup**: your
+   OpenAI key (where to get one, then it's checked), a microphone check, one instruction to try, and
+   what it can see. You can skip it, and open it again from Status.
 5. **Voice is optional.** With your OpenAI key alone, the bar already hears you: by default a
    spoken instruction goes to **OpenAI Realtime** (Settings → Privacy → *How it hears you*; see
    [PRIVACY.md](PRIVACY.md)). Since M41, **Send while I speak** (on by default) sends your voice
@@ -722,7 +723,7 @@ it, except the downloaded voice files.
 **Beta limits:**
 - Windows only.
 - Unsigned, so SmartScreen warns.
-- No hotkey setting: if every built-in combination is taken, there is no hotkey.
+- The dictation hotkey can't be changed (the main one can, in Status).
 - Gmail and Notion need the agent's Chrome.
 - Google Calendar is from source only.
 - It may not work on locked-down corporate PCs, because of execution policy, AppLocker or
@@ -772,13 +773,14 @@ Global shortcuts are first-come-first-served across the whole OS (`Ctrl+Alt+Spac
 the Microsoft IME on some installs), so the app takes the first free combo from
 `Alt+Space` → `Ctrl+Shift+Space` → `Ctrl+Alt+Space` → `Ctrl+Alt+M` → `Alt+Shift+Space` and prints
 which one won. Alt+Space is first since 2026-12-12: two keys that touch, easy to hold.
-Pin your own with `HOTKEY` in `.env`.
+**Pick another of these in Status** (M42c): it applies at once, and if another program has it, the app
+says so and keeps the one you had. From source, `HOTKEY` in `.env` pins any combination instead.
 
 Whichever way you produce it, the instruction goes to the planner on the same path — same registry
 check, same memory resolution, same confirm gate. Nothing ever runs without your **Enter**.
 
-**Settings (M35).** The app's own settings window opens by itself on first run (when there is no
-OpenAI key). Afterwards it opens from the **gear** in the command bar, or by starting the app again
+**Settings (M35).** The app's own settings window opens by itself on first run, on the guided setup
+(M42c). Closing it leaves the app running; **Quit Voice Agent** is on its Status page. Afterwards it opens from the **gear** in the command bar, or by starting the app again
 while it is running. Clicking the gear while the bar is listening stops the listening first, as
 Escape does: the bar closes, nothing is sent, and Settings comes up in front. It holds:
 - the OpenAI key, with the models and efforts under **Advanced** (closed by default);
@@ -1459,13 +1461,21 @@ Settings → Voice and privacy: see [PRIVACY.md](PRIVACY.md#crash-reports). Chec
 app on purpose in every one of these ways (`scripts/recover-recon.mjs`). **5444 tests green across 225
 files (143 skipped).**
 
+**A guided first run (M42c, 14 Dec 2026).** A new person is taken through four steps in the Voice Agent
+window: their OpenAI key, checked with OpenAI before it's saved; a microphone check, where only the
+level is read; "what time is it", with the hotkey their PC granted; and what the app can see. Saving
+the key restarts the app, and it carries on at the next step. Status gained a choice of hotkey, **Open
+setup again**, and **Quit**, which asks once more if something is still running. The built app was taken
+through all of it on an empty data folder (`scripts/setup-recon.mjs`). **5498 tests green across 228
+files (143 skipped).**
+
 **Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
 things: the app used by many people, and doing tasks by voice. In order:
 1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).
 2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
 3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
-   with each user bringing their own key (M42, under way: the Electron upgrade, recovering by itself
-   and crash reports are built).
+   with each user bringing their own key (M42, under way: the Electron upgrade, recovering by itself,
+   crash reports and the guided first run are built).
 4. Web search and reading files and pages (M43).
 5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
 6. Pointing and clicking where Windows exposes no controls (M46).

@@ -76,7 +76,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
         | `core/settingsForm.ts`, `core/setup.ts` | Calendar not set up: "set the GOOGLE values in .env" | from source only (the installed app shows "from source only" instead) |
         | `core/errors.ts` | "check PIPER_EXE_PATH in .env" | **B7** (the installer manages the Piper path) |
         | ~~`core/gmail/UnavailableGmail.ts`, `core/notion/UnavailableNotion.ts`~~ | ~~"Set CHROME_DEBUG_URL in .env"~~ | **Done in B3:** both now say "Open Settings … Launch Chrome for the agent". Two new dev-only mentions came with B3: the `[main]` line and the status row for `CHROME_DEBUG_URL (.env)`. Still 17. |
-        | `main/main.ts` (×2) | No free hotkey: "Set HOTKEY / DICTATE_HOTKEY in .env" | **B9** Limits line now; a hotkey setting in post-release ideas. The installed app has no way to choose a hotkey. |
+        | `main/main.ts` (×2) | No free hotkey: "Set HOTKEY / DICTATE_HOTKEY in .env" | **M42c:** `HOTKEY` is done, the hotkey is chosen on Status (`main/HotkeyPicker.ts`). `DICTATE_HOTKEY` is a Limits line (**B9**). |
         | `core/errors.ts`, `core/screen/UnavailableElements.ts` (pointing) | "turn on Pointing in Settings (POINTING_ENABLED=1 in .env from source)" | names Settings first |
         | `core/errors.ts` (connector denied) | "check the X key in Settings (… in .env from source)" | names Settings first |
         | `core/llm/openai.ts` | "add it in Settings (or OPENAI_API_KEY in .env when running from source)" | names Settings first |
@@ -437,17 +437,17 @@ confused you.
    - Expect `0`.
    - The file on the desktop should say PASSED with 2 warnings (voice not installed yet).
    - Keep the file.
-6. **First run (H1).** Open **Voice Agent** from the Start menu. Settings opens by itself.
+6. **First run (H1).** Open **Voice Agent** from the Start menu. The guided setup opens by itself (M42c).
    **Without reading the README**:
    - is it clear what to do?
-   - is it clear where to get a key, and what the clipboard line means?
+   - is it clear where to get a key, and what the blue box means?
 
-   Then paste your OpenAI key and press **Save and restart**.
+   Then paste your OpenAI key and press **Check and continue**. The app restarts and carries on at the
+   microphone. Go through to **Finish**.
 7. **Typed instruction and hotkey (H2).**
-   - Press **Ctrl+Shift+Space**. The bar should open.
+   - Press the hotkey the setup named. The bar should open.
    - Type `what time is it?` and press Enter. Expect an answer.
-   - If the bar doesn't open, try `Ctrl+Alt+Space`, then `Ctrl+Alt+M`, then
-     `Alt+Shift+Space`, and note which one worked.
+   - If it doesn't, pick another on the Status page, and note which one worked.
 8. **Voice download (H-B7-1).**
    - Open Settings with the gear in the bar → **Voice** → **Download voice files (about 240 MB)**.
    - Watch the bar move, and note roughly how long it took.

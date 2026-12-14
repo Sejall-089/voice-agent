@@ -109,7 +109,9 @@ With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and
   asks for the words of what was sent. Then the planning call above goes over the same
   connection, as text and the picture of the screen, exactly the content listed above. Typed
   instructions use it too.
-- **Holding the hotkey** (M41d): while you hold Alt+Space or Ctrl+M, the app checks every 20 ms
+- **The setup's microphone check** (M42c) opens the microphone while that step is on screen, to draw
+  how loud it is. Nothing is recorded, kept or sent.
+- **Holding the hotkey** (M41d): while you hold the hotkey (Alt+Space unless you chose another) or Ctrl+M, the app checks every 20 ms
   whether those keys are still down, so it knows when you let go. It reads only those keys, only
   during that press, and nothing leaves this computer. It never reads what else you type.
 - **Help it hear my names** (off by default, Settings → Voice and privacy): when it is on, each

@@ -1035,6 +1035,10 @@ itself — and it's the seam where this app plugs into the larger personal-OS en
   nothing caught, each at most three times in ten minutes. A job that was running becomes "interrupted".
   What a crash report may hold is a closed list in `core/crashReport.ts`; an error's message is never read
   into it.
+- **The first run is guided, and main keeps the place (M42c).** `core/firstSetup.ts` decides the step from
+  one stored value, because saving the key restarts the app. `renderer/settings/pages/Setup.tsx` draws it
+  in the Voice Agent window. `main/HotkeyPicker.ts` owns the instruction hotkey: it registers a new choice
+  before letting the old one go, so a refusal never leaves the app without one.
 - **Links are opened by main, on its own check.** The result bar draws only `https` links to an
   exact, short list of hosts, and main validates a URL again before opening it. The bar's own
   window never navigates.
