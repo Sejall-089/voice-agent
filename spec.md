@@ -10710,6 +10710,10 @@ Post-v0:
           8 in a row on 2026-12-14, the tester's first 3) came when something made OpenAI's side, or that
           PC's network, much slower. Not reproduced. Left at 5 s: the new log lines name the slow step the next
           time it happens (re-watch R4).
+      - **beta.3 (2026-12-16, on her say).** Tag `v1.0.0-beta.3` on `08eba6c`, with these fixes: draft built,
+        smoke test passed on GitHub, the installer's SHA-256 and SHA-512 checked against the draft's files. On the
+        way, `realtime-connect-recon.ts` failed `tests/realModelGuard.test.ts` on GitHub: it reached OpenAI without
+        the real-model gate, and the suite wasn't run after it was added. Gated (REAL_MODEL=1), children included.
       - **F5, Electron 45 deprecates safeStorage's synchronous calls.** Not done: moving to the async ones
         changes how saved keys are read, so it needs a plan and a check that old keys still open.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the

@@ -75,6 +75,8 @@ These are M35's boxes, done in one sitting from the real download (§3). The ste
 ## Re-watches for the findings (2026-12-16)
 
 Fixed after the pass; each needs one look, on a build that has the fix (`npm run dev` is enough except R3).
+*(2026-12-16: `v1.0.0-beta.3` carries all four, its draft built and its hashes checked. Publish it, and an
+installed beta.2 updating to it is R1.)*
 
 - [ ] **R1 (F1)** With an update ready, the notch's "Version … is ready" stays about a minute, long enough to
       press **Restart to update**. **Pass:** pressed from the notch, the app restarts and says "Updated to …".
