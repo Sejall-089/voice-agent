@@ -93,11 +93,12 @@ installed beta.2 updating to it is R1.)*
       connected (…) after … ms:" naming the step, so the next step can be chosen.
   *(Sejal, 2026-12-16, installed beta.3 after a fresh start at 19:55:13 UTC: five presses, each logged "connected in" 1240 to 2155 ms, the socket open at 1007 to 1920 ms of it; none timed out, so F4 did not recur. Three were heard and answered. No answer was spoken: Piper isn't installed for the installed copy on her account, as R3's smoke test said.)*
 
-- [ ] **R5 (F8)** In a copy with voice off (no OpenAI key and no voice files, or Voice and privacy set to this
+- [x] **R5 (F8)** In a copy with voice off (no OpenAI key and no voice files, or Voice and privacy set to this
       computer with no voice files), hold Alt+Space about 3 seconds. **Pass:** the log shows one
       `instruction hotkey accepted` and one `[hold] Alt+Space repeats ignored while it is held`, and the bar
       opens once. Needs a build with the fix: the next release, or a run from source with
       `--data-dir=<folder> --ignore-env` (the full command is in `docs/M35-release-checklist.md`).
+  *(Sejal, 2026-12-16, from source with `--data-dir` and `--ignore-env`, no key and no voice; the bar said "Type your instruction — voice isn't set up yet." Five presses: each of the four holds logged one `instruction hotkey accepted` and one `repeats ignored` half a second later, and one short tap (20:10:02) logged only its accept. Before the fix one 3 s hold was accepted 70 times. `scripts/predev.mjs`, named in M35's B2b command, no longer exists; that line was skipped.)*
 
 ## 5. Before strangers
 

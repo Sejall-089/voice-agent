@@ -10720,6 +10720,10 @@ Post-v0:
         Accounts because her installed copy had no saved key, the same cause as F2. R3: the smoke test beside the
         open app, PASSED with no cache lines and the saved key usable. R4: five presses after a fresh start,
         connected in 1240 to 2155 ms, none timed out.
+      - **R5 (F8) passed (2026-12-16, Sejal):** from source with `--data-dir` and `--ignore-env`, no key and no
+        voice; four holds each logged one accept and one "repeats ignored", and a tap one accept. She also
+        found `docs/M35-release-checklist.md`'s B2b command still running `scripts/predev.mjs`, removed in
+        M42a: the line is gone.
       - **F5, Electron 45 deprecates safeStorage's synchronous calls.** Not done: moving to the async ones
         changes how saved keys are read, so it needs a plan and a check that old keys still open.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the

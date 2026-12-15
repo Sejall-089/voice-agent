@@ -612,6 +612,9 @@ Resume, Interview, two other people's names, `linear.app/sejal`, `throwaway_repo
   the old repo, slug and a machine path. Deleted; `scripts/ask-recon/run.mjs` regenerates them
   from the cleaned sources.
 
+*(2026-12-16: B2b's command below no longer runs `node scripts/predev.mjs`. That script was removed in M42a,
+when better-sqlite3 began shipping one binary that node and Electron both load; Sejal found the line.)*
+
 ## Human checks (Sejal)
 
 ### B2b (settings window): human-only
@@ -622,7 +625,6 @@ in PowerShell:
 ```powershell
 Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 npm run build
-node scripts/predev.mjs
 Remove-Item -Recurse -Force "$env:TEMP\va-first-run" -ErrorAction SilentlyContinue
 npx electron . --data-dir="$env:TEMP\va-first-run" --ignore-env
 ```
@@ -631,10 +633,8 @@ What each line does:
 
 1. Clears a variable some shells set, which would start Electron as plain Node.
 2. Builds the app.
-3. Rebuilds SQLite for Electron. `npm test` switches it to the Node build, and the app won't
-   start on that. This step skips itself when the binary is already the Electron build and in use.
-4. Empties the throwaway folder, so each run is a true first run.
-5. Starts the app:
+3. Empties the throwaway folder, so each run is a true first run.
+4. Starts the app:
    - **`--data-dir`** keeps everything it saves (memory, settings, keys) in that folder, not in
      `%APPDATA%\voice-agent`.
    - **`--ignore-env`** makes it read no `.env` and resolve settings as the installed app does.
