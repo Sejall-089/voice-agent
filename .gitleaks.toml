@@ -1,6 +1,11 @@
-# gitleaks configuration (M35). The default rules, plus ONE allowlisted shape: the fake Slack bot
-# tokens the tests use, which are all `xoxb-test-...-SECRET-<digits>`. A real Slack token never
-# contains "-test-" or "SECRET", so this cannot hide one. Nothing else is allowlisted.
+# gitleaks configuration (M35). The default rules, plus these allowlisted values, each matched EXACTLY:
+#   - the fake Slack bot tokens the tests use, which are all `xoxb-test-...-SECRET-<digits>`. A real
+#     Slack token never contains "-test-" or "SECRET", so this cannot hide one;
+#   - (M42g) the fake OpenAI key planted in tests/crashReport.test.ts, and the part of it that test also
+#     looks for;
+#   - (M42g) the public key in the crash-report address (src/core/crashReport.ts). Sentry calls it public: it
+#     only lets a program SEND a report, ships inside every copy of the app, and reads nothing.
+# Nothing else is allowlisted. A new value goes here only with a line saying why it is not a secret.
 #
 #   gitleaks git .    (history)        gitleaks dir .    (working tree)
 title = "voice-agent"
@@ -9,5 +14,5 @@ title = "voice-agent"
 useDefault = true
 
 [allowlist]
-description = "Fake Slack tokens in tests/*.test.ts"
-regexes = ['''^xoxb-test-[A-Z-]*SECRET-\d+$''']
+description = "Fake test values, and the crash reports' public Sentry key"
+regexes = ['''^xoxb-test-[A-Z-]*SECRET-\d+$''', '''^sk-proj-Abc123Def456Ghi789Jkl012Mno345$''', '''^Abc123Def456$''', '''^53f422d3f6110ebbf0733bd8be460ef0$''']

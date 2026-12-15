@@ -10652,9 +10652,10 @@ Post-v0:
         titles: 51 rows now have neutral ones of the same length, nothing else changed. Two names came out of
         the M35 checklist. Commits use GitHub's private address. **The old versions are still in the public git
         history**: removing them is Sejal's call.
-      - **M35's checks** (`docs/M35-release-checklist.md`): C1, C3, C5, C6 and C7 passed. **C2**: a stand-in
-        scan found none of the 7 real secrets anywhere (tree, all 400 commits, the built package); gitleaks
-        itself wasn't run (not on this PC), so the box stays open. **C4**, run on
+      - **M35's checks** (`docs/M35-release-checklist.md`): C1, C3, C5, C6 and C7 passed. **C2**, gitleaks
+        8.30.1 on Sejal's say: no leaks in 402 commits or the committed tree, once three exact test and public
+        values were allowlisted with their reasons; a planted control was caught; the package's 7 findings are
+        all library text. **C4**, run on
         Sejal's say (`tests/eval/firstRun.eval.test.ts`): a fresh memory and only the OpenAI key, 13 of 13 on 15
         real calls, about $0.017: time, date, remember and recall, a rewrite, each of the seven features not set
         up answering with its own sentence and nothing else, and a chain whose send was declined and sent nothing.
@@ -10669,7 +10670,7 @@ Post-v0:
       - **Found for SignPath:** a program that sends data the user didn't ask for must show its privacy policy
         during installation, with a way to turn it off there. The crash reports need that before applying.
       - **Tests:** 5605 passed, 156 skipped, 234 files (the C4 file adds one dry check and 13 skipped trials). Light process: no mutation pass.
-      - **Owed:** gitleaks (a download, on her say), and `docs/M42-live-checklist.md`,
+      - **Owed:** `docs/M42-live-checklist.md`,
         0 of 19, written before her pass.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.

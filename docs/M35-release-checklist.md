@@ -31,18 +31,26 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 
 - [x] **C1** Full test suite and both typechecks, run with the dev app closed. *(2026-12-15, M42g: both
       typechecks clean; 5603 passed, 143 skipped, 233 files and 1 skipped; `tests/envMentions.test.ts` 5 of 5.)*
-- [ ] **C2** Secrets scan (gitleaks) and licence audit, re-run clean on the final tree and
+- [x] **C2** Secrets scan (gitleaks) and licence audit, re-run clean on the final tree and
       history, **plus a secrets scan of the built `app.asar` and the installer** (Phase A found
       that electron-builder does not exclude `.env` by default).
-  - *(2026-12-15, M42g: **gitleaks itself not re-run**: it isn't on this PC, and downloading it waits on
-    Sejal. A stand-in scan ran instead, printing places only, never a value. It looked for the 7 real
-    secret values in `.env` and 11 token shapes, across the 761 files of the tree, every file ever
-    committed (400 commits, 3,841 distinct files), the commit messages, and the built `app.asar` (27 MB)
-    and installer (126 MB), as bytes and as UTF-16. **Real values found: 0.** Shapes: two planted test
-    keys (`tests/crashReport.test.ts`, `tests/secrets.test.ts`), and "BEGIN PRIVATE KEY" in two library
-    files in the asar (dotenv's Spanish README example, jose's key parser). Licences: 119 packages, all
-    MIT, ISC, BSD, Apache-2.0, BlueOak, Unlicense, Python-2.0 or OFL-1.1; none copyleft. The box stays
-    open until gitleaks runs.)*
+  - *(2026-12-15, M42g, on Sejal's say: **gitleaks 8.30.1**, its SHA-256 checked against the release's own
+    checksums, with `.gitleaks.toml`, values redacted.)*
+    - *History, `gitleaks git .`: 402 commits. First run, 3 findings, all in `tests/crashReport.test.ts`: its
+      planted fake OpenAI key (twice) and the crash-report address's public Sentry key, which ships in every
+      copy of the app and only lets a program send a report. Those three exact values were allowlisted, each
+      with its reason in the file. **Then: no leaks found.***
+    - *The committed tree (`git archive HEAD`, 9.3 MB): **no leaks found.** The repo folder itself also holds
+      `.env` (6: the real keys, git-ignored and in no commit) and an old local `dist/` (11, git-ignored).*
+    - *Control: a fresh token planted alone, and inside the committed tree, was caught both times (github-pat,
+      generic-api-key), so the allowlist hides only the values it names.*
+    - *The package: `app.asar` (27 MB) scanned as text, so nothing is skipped: 7 findings, all library text.
+      dotenv's Spanish README (a sample key), jose's key-header check, two class names in OpenAI's library,
+      and zod's own tests (an example address with `key=`, two sample JWTs). No `.env` in the package. The
+      installer is compressed, so no text scan sees into it; what it installs is that `app.asar`. The earlier
+      stand-in scan agreed: none of the 7 real values in `.env` anywhere, history and package included.*
+    - *Licences: 119 packages, all MIT, ISC, BSD, Apache-2.0, BlueOak, Unlicense, Python-2.0 or OFL-1.1; none
+      copyleft.*
 - [x] **C3** Build the installer. Silent-install it to a temp directory, run `--smoke-test`
       from the installed copy, uninstall silently, and report leftover files and registry
       entries.
