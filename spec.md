@@ -10654,9 +10654,10 @@ Post-v0:
         history**: removing them is Sejal's call.
       - **M35's checks** (`docs/M35-release-checklist.md`): C1, C3, C5, C6 and C7 passed. **C2**: a stand-in
         scan found none of the 7 real secrets anywhere (tree, all 400 commits, the built package); gitleaks
-        itself wasn't run (not on this PC), so the box stays open. **C4** is built
-        (`tests/eval/firstRun.eval.test.ts`, 13 trials, at most 20 calls) and not run: its estimate, up to
-        $0.11, is more than the 3 cents Sejal approved.
+        itself wasn't run (not on this PC), so the box stays open. **C4**, run on
+        Sejal's say (`tests/eval/firstRun.eval.test.ts`): a fresh memory and only the OpenAI key, 13 of 13 on 15
+        real calls, about $0.017: time, date, remember and recall, a rewrite, each of the seven features not set
+        up answering with its own sentence and nothing else, and a chain whose send was declined and sent nothing.
       - **Found by C3, and fixed: 126 MB left behind on every uninstall.** Every install stores a copy of its
         installer in `%LOCALAPPDATA%\voice-agent-updater` for smaller updates; electron-builder's uninstaller
         never removes it. `build/installer.nsh` removes it on a real uninstall and leaves it during an update.
@@ -10668,7 +10669,7 @@ Post-v0:
       - **Found for SignPath:** a program that sends data the user didn't ask for must show its privacy policy
         during installation, with a way to turn it off there. The crash reports need that before applying.
       - **Tests:** 5605 passed, 156 skipped, 234 files (the C4 file adds one dry check and 13 skipped trials). Light process: no mutation pass.
-      - **Owed:** C4 (on Sejal's say), gitleaks (a download, on her say), and `docs/M42-live-checklist.md`,
+      - **Owed:** gitleaks (a download, on her say), and `docs/M42-live-checklist.md`,
         0 of 19, written before her pass.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.

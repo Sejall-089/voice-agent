@@ -57,7 +57,7 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
     leaves it. Re-run: passed, nothing left. `scripts/update-recon.mjs`, with two checks added for it
     ("the stored installer survives the update", "the uninstaller removed the stored installer"): ALL
     PASSED.
-- [ ] **C4** First-run simulation: a fresh user-data folder, only an OpenAI key, faked
+- [x] **C4** First-run simulation: a fresh user-data folder, only an OpenAI key, faked
       connectors. **Budget: at most 20 real model calls**, with the estimated cost stated
       before running. Trials, each recorded pass/fail:
   - time;
@@ -69,8 +69,17 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
   - one chain with faked connectors, including a declined confirm;
   - ~~**side-by-side, `gpt-5-mini` vs `gpt-5`, on 3–4 compose cases**~~ *(obsolete: both were shut
     down by OpenAI in December 2026; the app runs `gpt-6.1-terra`, Sejal's choice, spec.md §3f.)*
-  - *(M42g: built as `tests/eval/firstRun.eval.test.ts`, 13 trials, at most 20 calls. Its dry run
-    estimates up to $0.11. Not run yet.)*
+  - *(2026-12-15, M42g, on Sejal's say: `tests/eval/firstRun.eval.test.ts` on `gpt-6.1-terra`, a fresh
+    memory, only the OpenAI key, every other feature on the menu as a not-set-up stub (as `main.ts` builds
+    it). **13 of 13 passed, 15 real calls, an estimated $0.017** (the dry estimate said up to $0.11).*
+    - *time: "It's 10:46 AM."; date and time: "It's Tuesday, 15 December, 10:46 AM.";*
+    - *remember, with no dialog (a first write), then recall gave the address back;*
+    - *"make this friendlier" rewrote the clipboard and copied it back;*
+    - *Gmail, Notion, Slack, Linear, GitHub, Calendar and pointing each answered with its own sentence,
+      called no tool and sent nothing (Calendar: "isn't available in this version of the app");*
+    - *"summarize this and send it to #design", Slack faked: the summary showed, the confirm showed the exact
+      text, No stopped it ("I'd already done step 1 of 2, but step 2 didn't run."), and nothing was sent.*
+    - *Its first run made no call: the file didn't load `.env` as the other evals do. Fixed.)*
 - [x] **C5** Export-log redaction: plant fake keys and an email-like string, export, and confirm
       they are masked.
   - Built into `settings-window` phase 4 (B5, 2026-11-20). It plants a key, by shape and by

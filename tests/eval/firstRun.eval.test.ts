@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { Planner } from "../../src/core/planner.ts";
