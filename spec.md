@@ -10700,7 +10700,16 @@ Post-v0:
         logged the same "timeout". Now each press logs how far it got and when (`ConnectTiming`):
         "not connected (timeout) after 5003 ms: the socket opened at 4120 ms, the session wasn't set up", or
         "connected in 812 ms (socket open at 640 ms)", also for a session that arrives after the press gave
-        up. Next: measure first connections after a start, on her say (her key, no audio).
+        up.
+        - **Measured (2026-12-16, on her say; `scripts/realtime-connect-recon.ts`, no audio, so no tokens).**
+          22 connections with `gpt-realtime-2.1-mini`, each step timed with no 5 s cut: 9 cold (a fresh process
+          each) and 6 warm under node 24, 5 cold and 3 warm under Electron 45's own node. Ready in 1.25 to 2.37 s,
+          **none over 5 s**. Lookup, TCP and TLS take under 0.11 s; nearly all of it is OpenAI accepting the
+          socket (1.0 to 2.1 s), then about 0.3 s to set the session up. So a cold start, the runtime and this
+          network are not the cause: the 5 s wait has two to four times the usual need, and the failures (her
+          8 in a row on 2026-12-14, the tester's first 3) came when something made OpenAI's side, or that
+          PC's network, much slower. Not reproduced. Left at 5 s: the new log lines name the slow step the next
+          time it happens (re-watch R4).
       - **F5, Electron 45 deprecates safeStorage's synchronous calls.** Not done: moving to the async ones
         changes how saved keys are read, so it needs a plan and a check that old keys still open.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
