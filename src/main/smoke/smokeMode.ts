@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
-import { app, safeStorage } from "electron";
+import { app } from "electron";
 import { resolveConfig } from "../../core/config.ts";
 import { createDatabase } from "../../core/memory/db.ts";
-import { readStoredSettings, type SecretBox } from "../../core/secrets.ts";
+import { readStoredSettings, SavedSecrets } from "../../core/secrets.ts";
+import { electronSecretBox } from "../secretBox.ts";
 import { SqliteSettings } from "../../core/settings.ts";
 import { WindowsElements } from "../uia/WindowsElements.ts";
 import { WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
@@ -26,11 +27,8 @@ const WATCHDOG_MS = 120_000;
 
 export function realSmokeDeps(options: { resolveAsInstalled: boolean }): SmokeDeps {
   const userData = app.getPath("userData");
-  const box: SecretBox = {
-    available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
-    decrypt: (cipher) => safeStorage.decryptString(Buffer.from(cipher, "base64")),
-  };
+  // M42 F5: the app's own box, async.
+  const box = electronSecretBox((line) => console.log(line));
   return {
     appPath: app.getAppPath(),
     exists: (path) => existsSync(path),
@@ -61,13 +59,13 @@ export function realSmokeDeps(options: { resolveAsInstalled: boolean }): SmokeDe
         rmSync(folder, { recursive: true, force: true });
       }
     },
-    keyStorage: () => {
-      const available = safeStorage.isEncryptionAvailable();
+    keyStorage: async () => {
+      const available = await box.available();
       if (!available) return { available, roundTrip: false };
       const probe = `smoke-${Date.now()}`;
-      return { available, roundTrip: safeStorage.decryptString(safeStorage.encryptString(probe)) === probe };
+      return { available, roundTrip: (await box.decrypt(await box.encrypt(probe))) === probe };
     },
-    readSettings: () => {
+    readSettings: async () => {
       const path = join(userData, "memory.db");
       // The downloaded voice pack's paths too (B7), exactly as the app resolves them.
       const defaults = readSpeechDefaults(userData);
@@ -79,7 +77,8 @@ export function realSmokeDeps(options: { resolveAsInstalled: boolean }): SmokeDe
       // READ-ONLY: the running app (if any) owns this database; the smoke test only looks.
       const db = new Database(path, { readonly: true, fileMustExist: true });
       try {
-        const stored = readStoredSettings(new SqliteSettings(db), box);
+        const store = new SqliteSettings(db);
+        const stored = readStoredSettings(store, await SavedSecrets.load(store, box));
         return { config: resolve(stored.values), unreadable: stored.unreadable, saved: true };
       } finally {
         db.close();

@@ -19,10 +19,10 @@ export interface SmokeDeps {
   readText(path: string): string | null;
   // A NEW database in a temporary folder: created, written, read back, closed, deleted.
   tryDatabase(): void;
-  keyStorage(): { available: boolean; roundTrip: boolean };
+  keyStorage(): Promise<{ available: boolean; roundTrip: boolean }>;
   // The configuration the app would run with: saved settings (database opened READ-ONLY) resolved
   // with .env from source. `saved` false: no database yet (a first run).
-  readSettings(): SettingsRead;
+  readSettings(): Promise<SettingsRead>;
   runBinary(exe: string, args: string[], timeoutMs: number): BinaryRun;
   // Start the PowerShell helper, wait for it to answer, stop it. Resolves when it answered.
   startTypingHelper(): Promise<void>;
@@ -77,8 +77,8 @@ function database(deps: SmokeDeps): SmokeCheck {
   return { name: "Database", status: "pass", detail: "a new database was created, written, read back and removed." };
 }
 
-function keys(deps: SmokeDeps): SmokeCheck {
-  const { available, roundTrip } = deps.keyStorage();
+async function keys(deps: SmokeDeps): Promise<SmokeCheck> {
+  const { available, roundTrip } = await deps.keyStorage();
   if (!available) {
     return { name: "Key storage", status: "fail", detail: "Windows' protected storage isn't available to this app, so it will not save any key." };
   }
@@ -146,8 +146,8 @@ export async function runSmoke(deps: SmokeDeps): Promise<SmokeCheck[]> {
   checks.push(await step("Key storage", () => keys(deps)));
   let read: SettingsRead | null = null;
   checks.push(
-    await step("Settings", () => {
-      read = deps.readSettings();
+    await step("Settings", async () => {
+      read = await deps.readSettings();
       return settings(read);
     }),
   );

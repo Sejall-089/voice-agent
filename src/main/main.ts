@@ -12,7 +12,6 @@ import {
   globalShortcut,
   ipcMain,
   nativeTheme,
-  safeStorage,
   screen,
   session,
   shell as electronShell,
@@ -20,7 +19,8 @@ import {
 import { SECRET_KEYS, resolveConfig, retiredNotes, type Config } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
-import { hearMyNames, includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, type SecretBox } from "../core/secrets.ts";
+import { hearMyNames, includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, SavedSecrets } from "../core/secrets.ts";
+import { electronSecretBox } from "./secretBox.ts";
 import { CONNECTOR_NAMES, offlineHint, pressVocabulary } from "../core/vocabulary.ts";
 import { BUILT_IN_APPS } from "../core/apps.ts";
 import { RealtimeDictationTranscriber } from "../core/llm/realtime/RealtimeDictationTranscriber.ts";
@@ -387,7 +387,8 @@ if (isPrimaryInstance) {
   }
 }
 
-app.whenReady().then(() => {
+// Async since M42 F5: the saved keys are decrypted (awaited) before the configuration is resolved.
+app.whenReady().then(async () => {
   if (!isPrimaryInstance) return;
   commandBar = createCommandBar();
 
@@ -551,12 +552,10 @@ app.whenReady().then(() => {
   // `action_log` to a database from before it — guarded, additive, tested in tests/jobStore.test.ts.
   const db = createDatabase(join(app.getPath("userData"), "memory.db"));
   const settings = new SqliteSettings(db);
-  const secretBox: SecretBox = {
-    available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
-    decrypt: (cipher) => safeStorage.decryptString(Buffer.from(cipher, "base64")),
-  };
-  const stored = readStoredSettings(settings, secretBox);
+  // M42 F5: Electron 45's async calls (the synchronous ones are deprecated). Measured: the same format
+  // both ways, so keys saved before read as they are.
+  const savedSecrets = await SavedSecrets.load(settings, electronSecretBox(console.warn));
+  const stored = readStoredSettings(settings, savedSecrets);
   for (const name of stored.unreadable) {
     console.warn(`[main] a saved ${name} could not be decrypted on this PC - enter it again in Settings`);
   }
@@ -937,12 +936,12 @@ app.whenReady().then(() => {
     createSettingsIpc(
       {
         store: settings,
-        box: secretBox,
+        secrets: savedSecrets,
         resolve: () =>
           resolveConfig({
             packaged: resolveAsInstalled,
             env: process.env,
-            stored: readStoredSettings(settings, secretBox).values,
+            stored: readStoredSettings(settings, savedSecrets).values,
             defaults: speechPack,
           }),
         // As for `notSetUp` above: the status list tells a run that ignores .env what an installed

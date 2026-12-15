@@ -60,7 +60,7 @@ import { SECRET_KEYS, resolveConfig } from "../../src/core/config.ts";
 import { UnavailableGmail } from "../../src/core/gmail/UnavailableGmail.ts";
 import { createDatabase } from "../../src/core/memory/db.ts";
 import { captureContext } from "../../src/core/planner.ts";
-import { NO_ENCRYPTION, includeClipboard, readStoredSettings, type SecretBox } from "../../src/core/secrets.ts";
+import { NO_ENCRYPTION, SavedSecrets, includeClipboard, readStoredSettings, type SecretBox } from "../../src/core/secrets.ts";
 import { SqliteSettings } from "../../src/core/settings.ts";
 import type { SettingsWindow } from "../../src/main/settings/SettingsWindow.ts";
 import { createSettingsWindow, registerSettingsIpc } from "../../src/main/settings/electronSettingsWindow.ts";
@@ -191,7 +191,7 @@ const NO_VOICE = {
   checkAgain: () => Promise.reject(new Error("recon: a voice button was pressed")),
 };
 
-function wire(
+async function wire(
   store: SqliteSettings,
   box: SecretBox,
   traffic: Traffic[],
@@ -203,12 +203,14 @@ function wire(
   // M42c: the guided setup has its own checks (Setup.test.tsx, look-recon); here it was skipped.
   store.set("setup.step", "done");
   const window = createSettingsWindow({ outDir: OUT, hidden: true, commitDeletes: () => undefined });
+  // M42 F5: the saved keys are decrypted once, as the app does at start.
+  const secrets = await SavedSecrets.load(store, box);
   const handlers = createSettingsIpc(
     {
       store,
-      box,
+      secrets,
       resolve: () =>
-        resolveConfig({ packaged: false, env: {}, stored: readStoredSettings(store, box).values }),
+        resolveConfig({ packaged: false, env: {}, stored: readStoredSettings(store, secrets).values }),
       packaged: false,
       canRestart: restart.canRestart,
       connectorStubs: [],
@@ -327,19 +329,16 @@ function filesContaining(dir: string, needle: string): string[] {
 }
 
 app.whenReady().then(async () => {
-  const { safeStorage } = await import("electron");
-  const realBox: SecretBox = {
-    available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
-    decrypt: (cipher) => safeStorage.decryptString(Buffer.from(cipher, "base64")),
-  };
-  check("precondition: Windows encryption is available to Electron", realBox.available());
+  // M42 F5: the app's own box (async safeStorage).
+  const { electronSecretBox } = await import("../../src/main/secretBox.ts");
+  const realBox: SecretBox = electronSecretBox((line) => console.log(line));
+  check("precondition: Windows encryption is available to Electron", await realBox.available());
 
   // ---- Phase 1: the real box ------------------------------------------------------------------
   const db = createDatabase(join(USER_DATA, "memory.db"));
   const store = new SqliteSettings(db);
   const traffic: Traffic[] = [];
-  const one = wire(store, realBox, traffic);
+  const one = await wire(store, realBox, traffic);
   let win = await opened(one.window);
 
   check("the OpenAI card opens on Accounts", await showCard(win, "Accounts", "openai"));
@@ -352,7 +351,13 @@ app.whenReady().then(async () => {
   await js(win, typeInto("LINEAR_TEAM", "Recon Team"));
   await js(win, clickIn("linear", "Save"));
   check("the Linear card's own Save reached main", await untilHere(() => traffic.filter((t) => t.channel === "settings:save").length === 2));
-  check("the key was stored, encrypted (it reads back through safeStorage)", readStoredSettings(store, realBox).values["OPENAI_API_KEY"] === SENTINEL);
+  check("the key was stored, encrypted (it reads back through safeStorage)", readStoredSettings(store, await SavedSecrets.load(store, realBox)).values["OPENAI_API_KEY"] === SENTINEL);
+  // M42 F5: an older copy sharing the data folder (from source, or beta.3 and before) reads keys with the
+  // SYNCHRONOUS call. The key this version saved must read there too. (The other direction is
+  // scripts/safestorage-recon.mjs.)
+  const { safeStorage } = await import("electron");
+  const savedCipher = store.get("secret.OPENAI_API_KEY") ?? "";
+  check("an older version (the synchronous call) reads the key this one saved", savedCipher !== "" && safeStorage.decryptString(Buffer.from(savedCipher, "base64")) === SENTINEL);
 
   // S3 — reopen the page (as a person would) and look at everything it can see.
   win.webContents.reload();
@@ -436,9 +441,9 @@ app.whenReady().then(async () => {
   // ---- Phase 2: Windows refuses (S6) ----------------------------------------------------------
   const db2 = createDatabase(join(USER_DATA, "refused.db"));
   const store2 = new SqliteSettings(db2);
-  const refusing: SecretBox = { ...realBox, available: () => false };
+  const refusing: SecretBox = { ...realBox, available: () => Promise.resolve(false) };
   const traffic2: Traffic[] = [];
-  const two = wire(store2, refusing, traffic2);
+  const two = await wire(store2, refusing, traffic2);
   win = await opened(two.window);
   await showCard(win, "Accounts", "openai");
   await js(win, typeInto("OPENAI_API_KEY", REFUSED_SENTINEL));
@@ -464,7 +469,7 @@ app.whenReady().then(async () => {
     const db3 = createDatabase(join(USER_DATA, "chrome.db"));
     const store3 = new SqliteSettings(db3);
     const profile = chromeProfileDir(USER_DATA);
-    const three = wire(store3, realBox, [], new ChromeLauncher(profile, store3));
+    const three = await wire(store3, realBox, [], new ChromeLauncher(profile, store3));
     win = await opened(three.window);
     check("B3 precondition: nothing verified yet, so Gmail and Notion would be 'not set up'", chromeSource({}, chromeVerified(store3)) === null);
     await showCard(win, "Accounts", "chrome");
@@ -557,7 +562,7 @@ app.whenReady().then(async () => {
     now: () => new Date(2026, 10, 20, 14, 5),
   };
   const traffic4: Traffic[] = [];
-  const four = wire(store4, realBox, traffic4, NO_CHROME, data, {
+  const four = await wire(store4, realBox, traffic4, NO_CHROME, data, {
     canRestart: true,
     relaunch: () => void effects.push("relaunch"),
   });
@@ -615,7 +620,7 @@ app.whenReady().then(async () => {
   const left = readdirSync(data4).sort();
   check("B5 the next start deleted the app's data and kept Electron's file", wiped !== null && wiped.failed.length === 0 && JSON.stringify(left) === JSON.stringify(["Local State"]), `${JSON.stringify(wiped)} left ${left.join(", ")}`);
   const db5 = createDatabase(join(USER_DATA, "phase4-after.db"));
-  const five = wire(new SqliteSettings(db5), realBox, [], NO_CHROME, { ...data, wiped: wiped === null ? null : wipeSentence(wiped) });
+  const five = await wire(new SqliteSettings(db5), realBox, [], NO_CHROME, { ...data, wiped: wiped === null ? null : wipeSentence(wiped) });
   win = await opened(five.window);
   const wipedSaid = await js<string>(win, `document.querySelector(".wiped")?.textContent ?? ""`);
   check("B5 the next window says so", wipedSaid === "Your data was deleted.", wipedSaid);
@@ -666,7 +671,7 @@ app.whenReady().then(async () => {
     mkdirSync(voiceData, { recursive: true });
     const downloader = new VoiceDownloader({ userData: voiceData, pack: localPack });
     const db6 = createDatabase(join(voiceData, "memory.db"));
-    const six = wire(new SqliteSettings(db6), realBox, [], NO_CHROME, NO_DATA, { canRestart: false, relaunch: () => undefined }, downloader);
+    const six = await wire(new SqliteSettings(db6), realBox, [], NO_CHROME, NO_DATA, { canRestart: false, relaunch: () => undefined }, downloader);
     win = await opened(six.window);
     await showCard(win, "Voice and privacy");
     await until(win, card("voice"));

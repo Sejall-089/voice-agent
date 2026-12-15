@@ -15,6 +15,7 @@ import {
   tidyDictation,
   hearMyNames,
   readStoredSettings,
+  SavedSecrets,
   type SecretBox,
 } from "../src/core/secrets.ts";
 import { SpendLedger } from "../src/core/spend.ts";
@@ -41,14 +42,26 @@ const SENTINEL = "sk-proj-SETTINGS-SENTINEL-must-never-come-back";
 const SETTINGS_WINDOW = { sender: "settings-webcontents" };
 const OTHER_WINDOW = { sender: "bar-webcontents" };
 
+// M42 F5: async with a delay of its own, as Electron 45's safeStorage is, failing as it does.
+const later = <T>(value: () => T): Promise<T> =>
+  new Promise((resolve, reject) =>
+    setTimeout(() => {
+      try {
+        resolve(value());
+      } catch (error) {
+        reject(error);
+      }
+    }, 1),
+  );
 function box(mode: "ok" | "unavailable" | "throws" = "ok"): SecretBox {
   return {
-    available: () => mode !== "unavailable",
-    encrypt: (plain) => {
-      if (mode === "throws") throw new Error("Error while encrypting the text provided to encryptString.");
-      return `enc:${[...plain].reverse().join("")}`;
-    },
-    decrypt: (cipher) => [...cipher.slice(4)].reverse().join(""),
+    available: () => later(() => mode !== "unavailable"),
+    encrypt: (plain) =>
+      later(() => {
+        if (mode === "throws") throw new Error("Error while encrypting the text provided to safeStorage.encryptStringAsync.");
+        return `enc:${[...plain].reverse().join("")}`;
+      }),
+    decrypt: (cipher) => later(() => [...cipher.slice(4)].reverse().join("")),
   };
 }
 
@@ -112,7 +125,7 @@ function world(
     for (const timer of timers.splice(0)) if (!timer.cleared) timer.callback();
   };
   const store = new InMemorySettings();
-  const secretBox = box(options.mode);
+  const secrets = SavedSecrets.empty(store, box(options.mode));
   const calls: string[] = [];
   const opened: string[] = [];
   const logged: string[] = [];
@@ -152,12 +165,12 @@ function world(
       updates,
       crashReports: { isOn: () => crashReportsOn, setOn: (on) => void (crashReportsOn = on) },
       store,
-      box: secretBox,
+      secrets,
       resolve: () =>
         resolveConfig({
           packaged: options.packaged ?? true,
           env: options.env ?? {},
-          stored: readStoredSettings(store, secretBox).values,
+          stored: readStoredSettings(store, secrets).values,
         }),
       packaged: options.packaged ?? true,
       canRestart: options.canRestart ?? true,

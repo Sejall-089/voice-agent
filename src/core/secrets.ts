@@ -12,10 +12,13 @@ import type { SettingsStore } from "./settings.ts";
 // out — `settingsView` is everything the settings window may be shown, and for a secret that is
 // whether one is set and where it came from, never a character of it.
 
+// M42 F5: async, as Electron 45's safeStorage now is (`encryptStringAsync`, `decryptStringAsync`,
+// `isAsyncEncryptionAvailable`; the synchronous calls are deprecated). Measured: both write the same
+// format and each reads the other's, so nothing saved before needs converting.
 export interface SecretBox {
-  available(): boolean;
-  encrypt(plain: string): string;
-  decrypt(cipher: string): string;
+  available(): Promise<boolean>;
+  encrypt(plain: string): Promise<string>;
+  decrypt(cipher: string): Promise<string>;
 }
 
 const plainKey = (name: string): string => `config.${name}`;
@@ -38,64 +41,102 @@ export interface StoredSettings {
   unreadable: string[];
 }
 
-export function readStoredSettings(store: SettingsStore, box: SecretBox): StoredSettings {
+export type SaveResult = { ok: true; saved: string[] } | { ok: false; error: string };
+
+// The saved secrets, decrypted ONCE at start (M42 F5) and kept in step with every save, so the many
+// places that resolve the configuration stay synchronous. Nothing new is held in memory by this: the
+// resolved configuration has always held every key from the start.
+export class SavedSecrets {
+  private constructor(
+    private readonly store: SettingsStore,
+    private readonly box: SecretBox,
+    private readonly plain: Map<string, string>,
+    private readonly cannotRead: Set<string>,
+  ) {}
+
+  static async load(store: SettingsStore, box: SecretBox): Promise<SavedSecrets> {
+    const plain = new Map<string, string>();
+    const cannotRead = new Set<string>();
+    for (const name of SECRET_KEYS) {
+      const cipher = store.get(secretKey(name));
+      if (cipher === null || cipher.length === 0) continue;
+      try {
+        const value = await box.decrypt(cipher);
+        if (value.trim().length > 0) plain.set(name, value);
+      } catch {
+        cannotRead.add(name);
+      }
+    }
+    return new SavedSecrets(store, box, plain, cannotRead);
+  }
+
+  // A store with no saved secret yet (a first run), held without waiting on the box. A store that has
+  // one is refused: that one must be decrypted, by `load`.
+  static empty(store: SettingsStore, box: SecretBox): SavedSecrets {
+    const saved = SECRET_KEYS.filter((name) => (store.get(secretKey(name)) ?? "").length > 0);
+    if (saved.length > 0) throw new Error(`SavedSecrets.empty: the store has saved secrets (${saved.join(", ")}); use load`);
+    return new SavedSecrets(store, box, new Map(), new Set());
+  }
+
+  values(): Record<string, string> {
+    return Object.fromEntries(this.plain);
+  }
+
+  get unreadable(): string[] {
+    return SECRET_KEYS.filter((name) => this.cannotRead.has(name));
+  }
+
+  // `changes`: only the fields the user changed. An empty string clears a value. Unknown keys are
+  // refused outright — the settings window cannot write anything this module does not name.
+  async save(changes: Readonly<Record<string, string>>): Promise<SaveResult> {
+    const names = Object.keys(changes);
+    const unknown = names.filter((name) => !isSecretKey(name) && !PLAIN_KEYS.includes(name));
+    if (unknown.length > 0) return { ok: false, error: `Not a setting: ${unknown.join(", ")}` };
+
+    const secretsToWrite = names.filter((name) => isSecretKey(name) && changes[name]!.trim() !== "");
+    if (secretsToWrite.length > 0 && !(await this.box.available().catch(() => false))) return { ok: false, error: NO_ENCRYPTION };
+
+    // Encrypt everything first, so a failure part-way writes nothing and changes nothing held. Windows
+    // can refuse at this point even when it said encryption was available — that is a refusal too,
+    // said in a sentence, never an exception the window would show as "error".
+    const writes: [string, string][] = [];
+    for (const name of names) {
+      const value = changes[name]!.trim();
+      if (isSecretKey(name)) {
+        let cipher = "";
+        if (value !== "") {
+          try {
+            cipher = await this.box.encrypt(value);
+          } catch {
+            return { ok: false, error: KEY_NOT_SAVED };
+          }
+        }
+        writes.push([secretKey(name), cipher]);
+      } else {
+        writes.push([plainKey(name), value]);
+      }
+    }
+    for (const [key, value] of writes) this.store.set(key, value);
+    // Only once it is written, so what is held never differs from what is stored.
+    for (const name of names) {
+      if (!isSecretKey(name)) continue;
+      const value = changes[name]!.trim();
+      if (value === "") this.plain.delete(name);
+      else this.plain.set(name, value);
+      this.cannotRead.delete(name);
+    }
+    return { ok: true, saved: names };
+  }
+}
+
+// Plain settings as they are in the store now, and the secrets as `SavedSecrets` holds them.
+export function readStoredSettings(store: SettingsStore, secrets: SavedSecrets): StoredSettings {
   const values: Record<string, string> = {};
-  const unreadable: string[] = [];
   for (const name of PLAIN_KEYS) {
     const value = store.get(plainKey(name));
     if (value !== null && value.trim().length > 0) values[name] = value;
   }
-  for (const name of SECRET_KEYS) {
-    const cipher = store.get(secretKey(name));
-    if (cipher === null || cipher.length === 0) continue;
-    try {
-      const plain = box.decrypt(cipher);
-      if (plain.trim().length > 0) values[name] = plain;
-    } catch {
-      unreadable.push(name);
-    }
-  }
-  return { values, unreadable };
-}
-
-export type SaveResult = { ok: true; saved: string[] } | { ok: false; error: string };
-
-// `changes`: only the fields the user changed. An empty string clears a value. Unknown keys are
-// refused outright — the settings window cannot write anything this module does not name.
-export function saveSettings(
-  store: SettingsStore,
-  box: SecretBox,
-  changes: Readonly<Record<string, string>>,
-): SaveResult {
-  const names = Object.keys(changes);
-  const unknown = names.filter((name) => !isSecretKey(name) && !PLAIN_KEYS.includes(name));
-  if (unknown.length > 0) return { ok: false, error: `Not a setting: ${unknown.join(", ")}` };
-
-  const secretsToWrite = names.filter((name) => isSecretKey(name) && changes[name]!.trim() !== "");
-  if (secretsToWrite.length > 0 && !box.available()) return { ok: false, error: NO_ENCRYPTION };
-
-  // Encrypt everything first, so a failure part-way writes nothing. Windows can refuse at this
-  // point even when it said encryption was available (`safeStorage.encryptString` throws) — that
-  // is a refusal too, said in a sentence, never an exception the window would show as "error".
-  const writes: [string, string][] = [];
-  for (const name of names) {
-    const value = changes[name]!.trim();
-    if (isSecretKey(name)) {
-      let cipher = "";
-      if (value !== "") {
-        try {
-          cipher = box.encrypt(value);
-        } catch {
-          return { ok: false, error: KEY_NOT_SAVED };
-        }
-      }
-      writes.push([secretKey(name), cipher]);
-    } else {
-      writes.push([plainKey(name), value]);
-    }
-  }
-  for (const [key, value] of writes) store.set(key, value);
-  return { ok: true, saved: names };
+  return { values: { ...values, ...secrets.values() }, unreadable: secrets.unreadable };
 }
 
 // The privacy toggle (M35): include the clipboard's text in requests. DEFAULT ON — absent means

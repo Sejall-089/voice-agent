@@ -188,8 +188,9 @@ function deps(overrides: Partial<SmokeDeps> = {}, settings: Partial<SettingsRead
     size: (path) => (files.has(path) ? 1000 : null),
     readText: (path) => (path.endsWith("connectors.json") ? '{"connectors":{}}' : path.endsWith("llm-prices.json") ? '{"models":{}}' : null),
     tryDatabase: () => void ran.push("database"),
-    keyStorage: () => ({ available: true, roundTrip: true }),
-    readSettings: () => ({ config, unreadable: [], saved: true, ...settings }),
+    // M42 F5: async, as the real ones are (Electron 45's safeStorage).
+    keyStorage: () => new Promise((resolve) => setTimeout(() => resolve({ available: true, roundTrip: true }), 1)),
+    readSettings: () => new Promise((resolve) => setTimeout(() => resolve({ config, unreadable: [], saved: true, ...settings }), 1)),
     runBinary: (exe) => {
       ran.push(`run ${exe.split("\\").pop()}`);
       return { status: 0, errorCode: null, timedOut: false };
@@ -242,7 +243,7 @@ describe("runSmoke", () => {
   });
 
   it("a first run (no database): settings pass; voice not configured is a WARNING, not a failure", async () => {
-    const { deps: d, ran } = deps({ readSettings: () => ({ config: {}, unreadable: [], saved: false }) });
+    const { deps: d, ran } = deps({ readSettings: () => Promise.resolve({ config: {}, unreadable: [], saved: false }) });
     const checks = byName(await runSmoke(d));
     expect(checks["Settings"]).toMatchObject({ status: "pass", detail: "no settings saved yet (a first run)." });
     expect(checks["Speech recognition (whisper)"]).toMatchObject({ status: "warn", detail: "not installed: voice input and dictation are off; typing works." });
@@ -291,7 +292,7 @@ describe("runSmoke", () => {
   });
 
   it("key storage unavailable fails (the installed app saves keys nowhere else)", async () => {
-    const { deps: d } = deps({ keyStorage: () => ({ available: false, roundTrip: false }) });
+    const { deps: d } = deps({ keyStorage: () => Promise.resolve({ available: false, roundTrip: false }) });
     expect(byName(await runSmoke(d))["Key storage"]?.status).toBe("fail");
   });
 
@@ -311,6 +312,9 @@ describe("runSmoke", () => {
       startWindowReader: () => new Promise(() => undefined),
     });
     const running = runSmoke(d);
+    // M42 F5: key storage and settings are async now (1 ms each in the fake), so let them finish
+    // before the helpers start; then the 15 s is measured from the helpers' own start.
+    await vi.advanceTimersByTimeAsync(10);
     await vi.advanceTimersByTimeAsync(15_001);
     const checks = byName(await running);
     expect(checks["PowerShell typing helper"]?.detail).toMatch(/^PowerShell could not start it \(Error \(code EACCES\).*See Policies below/);

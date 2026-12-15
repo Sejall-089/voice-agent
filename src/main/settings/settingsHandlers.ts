@@ -11,7 +11,6 @@ import { classifyMcpFailure } from "../../core/mcp/failure.ts";
 import { CONNECTORS } from "../../core/mcp/load.ts";
 import {
   includeClipboard,
-  saveSettings,
   seeScreen,
   setIncludeClipboard,
   setSeeScreen,
@@ -26,7 +25,7 @@ import {
   setVoiceMode,
   settingsView,
   voiceMode,
-  type SecretBox,
+  type SavedSecrets,
 } from "../../core/secrets.ts";
 import type { SettingsStore } from "../../core/settings.ts";
 import { realtimeAvailability } from "../../core/llm/realtime/availability.ts";
@@ -101,7 +100,8 @@ export interface SettingsChecks {
 
 export interface SettingsDeps {
   store: SettingsStore;
-  box: SecretBox;
+  // M42 F5: the saved keys, decrypted once at start and kept in step with every save.
+  secrets: SavedSecrets;
   // The configuration as it would resolve NOW, from the store (+ .env from source). Read on every
   // `get`, so the window shows what was just saved.
   resolve: () => Resolved;
@@ -378,7 +378,7 @@ export function createSettingsIpc(
       if (!isStringRecord(changes)) return { ok: false, error: "Nothing was saved." } satisfies SaveReply;
       const problems = validateChanges(changes);
       if (problems.length > 0) return { ok: false, error: `Nothing was saved. ${problems.join(" ")}` } satisfies SaveReply;
-      const result = saveSettings(deps.store, deps.box, changes);
+      const result = await deps.secrets.save(changes);
       if (!result.ok) return { ok: false, error: result.error } satisfies SaveReply;
       deps.log(`[settings] saved: ${result.saved.join(", ")}`);
       return { ok: true, restart: deps.canRestart ? "button" : "manual" } satisfies SaveReply;
@@ -476,7 +476,7 @@ export function createSettingsIpc(
         deps.log(`[settings] setup: the key ${verdict === "works" ? "works" : verdict === "rejected" ? "was rejected" : "could not be checked"}`);
         if (verdict !== "works") return refuse(openAiCheckSentence(check), verdict === "unsure");
       }
-      const result = saveSettings(deps.store, deps.box, { OPENAI_API_KEY: key });
+      const result = await deps.secrets.save({ OPENAI_API_KEY: key });
       if (!result.ok) return refuse(result.error);
       saveSetupStep(deps.store, "microphone");
       deps.log("[settings] setup: key saved");

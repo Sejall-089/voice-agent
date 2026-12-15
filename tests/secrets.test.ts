@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { resolveConfig } from "../src/core/config.ts";
 import {
   INCLUDE_CLIPBOARD,
+  KEY_NOT_SAVED,
   NO_ENCRYPTION,
+  SavedSecrets,
   includeClipboard,
   readStoredSettings,
-  saveSettings,
   setIncludeClipboard,
   settingsView,
   type SecretBox,
@@ -15,21 +16,34 @@ import { InMemorySettings } from "../src/core/settings.ts";
 // M35. Keys at rest (core/secrets.ts). The fake box is reversible but OBVIOUSLY not the plaintext
 // (reversed + a prefix), so "is the plaintext in the store?" is a question it can answer. The real
 // safeStorage round trip, and a grep of a real user-data folder, are scripts/settings-recon.cjs.
+//
+// M42 F5: the box is ASYNC, as Electron 45's is, with a delay of its own (a fake that answers at once
+// cannot test ordering), and it fails with the real error's text and type (a plain Error).
 
 const SENTINEL = "sk-proj-THIS-MUST-NEVER-BE-STORED-OR-SHOWN";
+const later = <T>(value: () => T): Promise<T> => new Promise((resolve, reject) => setTimeout(() => {
+  try {
+    resolve(value());
+  } catch (error) {
+    reject(error);
+  }
+}, 2));
 
-function box(available = true): SecretBox & { encrypted: number } {
+function box(options: { available?: boolean; refuseAt?: number } = {}): SecretBox & { encrypted: number } {
   const b = {
     encrypted: 0,
-    available: () => available,
-    encrypt: (plain: string) => {
-      b.encrypted += 1;
-      return `enc:${[...plain].reverse().join("")}`;
-    },
-    decrypt: (cipher: string) => {
-      if (!cipher.startsWith("enc:")) throw new Error("not ours");
-      return [...cipher.slice(4)].reverse().join("");
-    },
+    available: () => later(() => options.available ?? true),
+    encrypt: (plain: string) =>
+      later(() => {
+        b.encrypted += 1;
+        if (options.refuseAt === b.encrypted) throw new Error("Error while encrypting the text provided to safeStorage.encryptStringAsync.");
+        return `enc:${[...plain].reverse().join("")}`;
+      }),
+    decrypt: (cipher: string) =>
+      later(() => {
+        if (!cipher.startsWith("enc:")) throw new Error("Error while decrypting the ciphertext provided to safeStorage.decryptStringAsync.");
+        return [...cipher.slice(4)].reverse().join("");
+      }),
   };
   return b;
 }
@@ -40,11 +54,13 @@ function rows(store: InMemorySettings): string[] {
   return keys.map((key) => store.get(key) ?? "");
 }
 
-describe("saveSettings", () => {
-  it("stores a secret encrypted — the plaintext is in no row", () => {
+const loaded = (store: InMemorySettings, b: SecretBox = box()) => SavedSecrets.load(store, b);
+
+describe("SavedSecrets.save", () => {
+  it("stores a secret encrypted — the plaintext is in no row", async () => {
     const store = new InMemorySettings();
     const b = box();
-    expect(saveSettings(store, b, { OPENAI_API_KEY: SENTINEL, LINEAR_TEAM: "Engineering" })).toEqual({
+    expect(await (await loaded(store, b)).save({ OPENAI_API_KEY: SENTINEL, LINEAR_TEAM: "Engineering" })).toEqual({
       ok: true,
       saved: ["OPENAI_API_KEY", "LINEAR_TEAM"],
     });
@@ -54,45 +70,85 @@ describe("saveSettings", () => {
     expect(store.get("config.LINEAR_TEAM")).toBe("Engineering"); // a plain value is plain
   });
 
-  it("refuses to store a secret when encryption is unavailable — no plaintext fallback, nothing written", () => {
+  it("refuses to store a secret when encryption is unavailable — no plaintext fallback, nothing written", async () => {
     const store = new InMemorySettings();
-    const result = saveSettings(store, box(false), { OPENAI_API_KEY: SENTINEL, LINEAR_TEAM: "Engineering" });
-    expect(result).toEqual({ ok: false, error: NO_ENCRYPTION });
+    const secrets = await loaded(store, box({ available: false }));
+    expect(await secrets.save({ OPENAI_API_KEY: SENTINEL, LINEAR_TEAM: "Engineering" })).toEqual({ ok: false, error: NO_ENCRYPTION });
     for (const value of rows(store)) expect(value).toBe("");
+    expect(secrets.values()).toEqual({});
   });
 
-  it("still saves plain values with no encryption, and clears a secret with an empty string", () => {
+  it("still saves plain values with no encryption, and clears a secret with an empty string", async () => {
     const store = new InMemorySettings();
-    saveSettings(store, box(), { OPENAI_API_KEY: SENTINEL });
-    expect(saveSettings(store, box(false), { OPENAI_API_KEY: "", LINEAR_TEAM: "Eng" }).ok).toBe(true);
+    await (await loaded(store)).save({ OPENAI_API_KEY: SENTINEL });
+    const unavailable = await loaded(store, box({ available: false }));
+    expect((await unavailable.save({ OPENAI_API_KEY: "", LINEAR_TEAM: "Eng" })).ok).toBe(true);
     expect(store.get("secret.OPENAI_API_KEY")).toBe("");
-    expect(readStoredSettings(store, box()).values).toEqual({ LINEAR_TEAM: "Eng" });
+    expect(readStoredSettings(store, unavailable).values).toEqual({ LINEAR_TEAM: "Eng" });
+    expect(readStoredSettings(store, await loaded(store)).values).toEqual({ LINEAR_TEAM: "Eng" });
   });
 
-  it("refuses a key it does not name, and writes nothing", () => {
+  it("refuses a key it does not name, and writes nothing", async () => {
     const store = new InMemorySettings();
-    expect(saveSettings(store, box(), { LINEAR_TEAM: "x", ELECTRON_RUN_AS_NODE: "1" })).toEqual({
+    expect(await (await loaded(store)).save({ LINEAR_TEAM: "x", ELECTRON_RUN_AS_NODE: "1" })).toEqual({
       ok: false,
       error: "Not a setting: ELECTRON_RUN_AS_NODE",
     });
     expect(store.get("config.LINEAR_TEAM")).toBeNull();
   });
+
+  // M42 F5: everything is encrypted before anything is written, and what is held follows the write.
+  it("Windows refusing the second key: nothing written, nothing held changes, and it says so", async () => {
+    const store = new InMemorySettings();
+    const first = await loaded(store);
+    await first.save({ OPENAI_API_KEY: "sk-old" });
+    const secrets = await loaded(store, box({ refuseAt: 2 }));
+    const before = rows(store);
+    expect(await secrets.save({ OPENAI_API_KEY: SENTINEL, LINEAR_API_KEY: "lin_new", LINEAR_TEAM: "Eng" })).toEqual({ ok: false, error: KEY_NOT_SAVED });
+    expect(rows(store)).toEqual(before);
+    expect(secrets.values()).toEqual({ OPENAI_API_KEY: "sk-old" });
+  });
+
+  it("a key saved is what the next read sees, with no reload; a cleared one is gone", async () => {
+    const store = new InMemorySettings();
+    const secrets = await loaded(store);
+    await secrets.save({ OPENAI_API_KEY: SENTINEL, POINTING_ENABLED: "1" });
+    expect(readStoredSettings(store, secrets).values).toEqual({ OPENAI_API_KEY: SENTINEL, POINTING_ENABLED: "1" });
+    await secrets.save({ OPENAI_API_KEY: "" });
+    expect(readStoredSettings(store, secrets).values).toEqual({ POINTING_ENABLED: "1" });
+  });
+
+  it("a plain setting changed in the store is read from the store, not from anything held", async () => {
+    const store = new InMemorySettings();
+    const secrets = await loaded(store);
+    await secrets.save({ LINEAR_TEAM: "Eng" });
+    store.set("config.LINEAR_TEAM", "Design");
+    expect(readStoredSettings(store, secrets).values).toEqual({ LINEAR_TEAM: "Design" });
+  });
 });
 
-describe("readStoredSettings", () => {
-  it("round-trips through the box", () => {
+describe("SavedSecrets.load and readStoredSettings", () => {
+  it("round-trips through the box", async () => {
     const store = new InMemorySettings();
-    saveSettings(store, box(), { OPENAI_API_KEY: SENTINEL, POINTING_ENABLED: "1" });
-    expect(readStoredSettings(store, box())).toEqual({
+    await (await loaded(store)).save({ OPENAI_API_KEY: SENTINEL, POINTING_ENABLED: "1" });
+    expect(readStoredSettings(store, await loaded(store))).toEqual({
       values: { OPENAI_API_KEY: SENTINEL, POINTING_ENABLED: "1" },
       unreadable: [],
     });
   });
 
-  it("reads a secret that will not decrypt as unset, and names it", () => {
+  it("reads a secret that will not decrypt as unset, and names it", async () => {
     const store = new InMemorySettings();
     store.set("secret.LINEAR_API_KEY", "written-by-another-windows-user");
-    expect(readStoredSettings(store, box())).toEqual({ values: {}, unreadable: ["LINEAR_API_KEY"] });
+    expect(readStoredSettings(store, await loaded(store))).toEqual({ values: {}, unreadable: ["LINEAR_API_KEY"] });
+  });
+
+  it("an unreadable key saved again is readable, and no longer named", async () => {
+    const store = new InMemorySettings();
+    store.set("secret.LINEAR_API_KEY", "written-by-another-windows-user");
+    const secrets = await loaded(store);
+    await secrets.save({ LINEAR_API_KEY: "lin_new" });
+    expect(readStoredSettings(store, secrets)).toEqual({ values: { LINEAR_API_KEY: "lin_new" }, unreadable: [] });
   });
 });
 

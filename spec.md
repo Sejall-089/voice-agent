@@ -10724,8 +10724,35 @@ Post-v0:
         voice; four holds each logged one accept and one "repeats ignored", and a tap one accept. She also
         found `docs/M35-release-checklist.md`'s B2b command still running `scripts/predev.mjs`, removed in
         M42a: the line is gone.
-      - **F5, Electron 45 deprecates safeStorage's synchronous calls.** Not done: moving to the async ones
-        changes how saved keys are read, so it needs a plan and a check that old keys still open.
+      - **F5, Electron 45 deprecates safeStorage's synchronous calls** (they print "is deprecated and will be
+        removed", and a later Electron would lose every saved key). **Built (2026-12-16, plan approved the same
+        day; full process, it touches saved keys):**
+        - **Measured first:** the async calls (`encryptStringAsync`, `decryptStringAsync`,
+          `isAsyncEncryptionAvailable`) write the same format as the old ones (`v10`, the same length), and each
+          reads the other's; `shouldReEncrypt` was never true; each call takes under 1 ms. So nothing saved is
+          converted, and a copy still on the old calls (from source, sharing the data folder) reads what the
+          new one saves.
+        - **How:** `SecretBox` is async. `SavedSecrets` (core/secrets.ts) decrypts the saved keys ONCE at start
+          (`load`, awaited in main before the configuration is resolved and before Settings is wired) and is
+          kept in step with each save, so every place that resolves the configuration stays synchronous;
+          nothing new is held in memory (the resolved configuration always held every key). `save` keeps the
+          old rules in the old order: unknown names refused, no encryption refused, everything encrypted
+          before anything is written, and what is held changes only after the write. Plain settings are
+          still read from the store each time. One box for the app and the smoke test
+          (`src/main/secretBox.ts`); a re-encrypt request, never seen, would be said once in the log.
+        - **Tests:** the fakes are async with a delay of their own and fail with the real error's text; 4
+          new cases (a refusal at the second key writes and changes nothing, a saved key is read with no
+          reload, a plain setting is read from the store, an unreadable key saved again is readable). The
+          smoke test's fake clock now lets the two async checks finish before timing the helpers' 15 s.
+        - **Mutations, 7 of 7 caught:** writing while encrypting (1 test), holding the key before a refusal
+          (1), not holding a saved key (5), a re-saved key left unreadable (1), the unreadable list dropped
+          (1), `available()` not awaited (3), plain settings held in memory (3).
+        - **Against the real thing:** `scripts/safestorage-recon.mjs`, 8 of 8: a key saved the old way (by a
+          small Electron writer) reads as set in this build's smoke test, a row that is not a ciphertext is
+          still named, and no deprecation line prints; its control finds the line where the old calls run.
+          `scripts/ask-recon/settings-window.ts` 38 of 38, with a new check: the key the real Settings page
+          saved reads with the old synchronous call.
+        - **Owed:** her re-watch R6 with the next release, installed as an update over beta.3.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
         open app.** Its web cache now goes to `%TEMP%\voice-agent-smoke-test` and it keeps no GPU shader
         cache on disk (two Chromium switches, main.ts). Measured beside a hidden window holding a test data
@@ -10743,7 +10770,7 @@ Post-v0:
         logs nothing about holding or sending. The test that said "not with no voice" pinned the old rule and
         was changed with it. Mutations: tracking only with voice again failed 2 bar tests; logging the tap
         in the silent mode failed 1. Light process otherwise: it adds no action.
-      - **Tests:** 5617 passed, 156 skipped, 236 files; typecheck clean.
+      - **Tests:** 5628 passed, 156 skipped, 236 files; typecheck clean (after F5).
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
