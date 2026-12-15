@@ -79,7 +79,8 @@ cancels.
 | "Remember my dashboard is …" then "Open my dashboard" | It remembers, and you can correct it later |
 | "Where do I change the font?" | It points at the button. It never clicks |
 
-**Dictation:** hold **Ctrl+M** in any app, speak, and let go. Your words are typed where the cursor is.
+**Dictation:** hold **Ctrl+M** in any app, speak, and let go. Your words are typed where the cursor is. If another
+program already uses Ctrl+M, the app takes other keys, and for now only its log says which.
 
 These need an account connected first, in the app's window (the gear in the notch):
 
@@ -118,7 +119,8 @@ to update**, or quit from the Status page. It never updates in the middle of som
 - It can be wrong, like any AI. Read what it shows you before you approve it.
 - Windows only. No Mac or Linux yet.
 - It does up to three steps for one request, then stops. It never clicks around your screen by itself.
-- The dictation hotkey can't be changed. The main one can, on the Status page.
+- The dictation hotkey can't be changed, and the app doesn't show it if it had to take other keys. The main
+  one can be changed, on the Status page.
 - Alt+Space normally opens a window's own menu (move, minimise, close). While the app runs, it doesn't.
 - Google Calendar works only when running from source.
 - Some work PCs block it.

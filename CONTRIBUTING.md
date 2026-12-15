@@ -40,14 +40,29 @@ npm run release
 3. build;
 4. the licence file;
 5. electron-builder (NSIS, per-user, unsigned);
-6. `dist\Voice-Agent-Setup-<version>.exe.sha256`, printed with the `Get-FileHash` line for the
-   release notes.
+6. `dist\Voice-Agent-Setup-<version>.exe.sha256`, and `dist\RELEASE_NOTES.md` with the hash and the
+   `Get-FileHash` line.
 
 `--skip-tests` is for local
 iteration only; it says so in its output, and a release is never made with it.
 
 Check the result without installing it:
 `dist\win-unpacked\Voice Agent.exe --smoke-test="$env:TEMP\smoke.txt"` should exit 0.
+
+## Making a release
+
+Only the maintainer does this ([docs/SIGNING.md](docs/SIGNING.md)).
+
+1. Set `version` in `package.json` (for example `1.0.0-beta.2`), commit it on `master` and push.
+2. Tag that commit `v<version>` and push the tag.
+3. `.github/workflows/release.yml` checks that the tag matches `package.json` and is on `master`, runs
+   `npm run release` on GitHub's Windows, installs the result silently, runs `--smoke-test` on the installed
+   copy, and leaves a **draft** release: the installer, its `.blockmap`, `.sha256` and `latest.yml`, with the notes as its text. A
+   version with a `-` in it is marked as a pre-release.
+4. Read the draft and press **Publish**. Installed copies find it within a day.
+
+Running the workflow by hand (**Run workflow** on the Actions tab) builds and checks everything and publishes
+nothing: a rehearsal.
 
 ## Before you open a pull request
 

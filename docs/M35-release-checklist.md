@@ -23,19 +23,40 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
 | B6 smoke test | committed | S15–S17 ticked; the packaged run passed in B7 (S20) |
 | B7 installer and first-run download | committed | S18–S22 ticked; H1, H2, H-B7-1, H-B7-3 are one sitting as a second Windows user; H-B7-2 covered by tests |
 | B7b look and feel | committed (not pushed) | S23–S28 ticked; H-B7b waits for Sejal |
-| B8 CI | not started | must run `npm test` (through `scripts/vitest.mjs`), never a bare `npx vitest` |
-| B9 docs | not started | |
-| B10 demo script | not started | |
+| B8 CI | done in M42f | `.github/workflows/tests.yml` runs the typecheck and `npm test` on Windows at every push; `release.yml` builds a tag |
+| B9 docs | done in M42g | README for people who use the app; the rest in `docs/DEVELOPER.md`; PRIVACY, SECURITY, CONTRIBUTING, `docs/SIGNING.md` |
+| B10 demo script | done in M42g | `docs/demo-script.md` (for H7) |
 
 ## Scripted verification (Claude Code)
 
-- [ ] **C1** Full test suite and both typechecks, run with the dev app closed.
+- [x] **C1** Full test suite and both typechecks, run with the dev app closed. *(2026-12-15, M42g: both
+      typechecks clean; 5603 passed, 143 skipped, 233 files and 1 skipped; `tests/envMentions.test.ts` 5 of 5.)*
 - [ ] **C2** Secrets scan (gitleaks) and licence audit, re-run clean on the final tree and
       history, **plus a secrets scan of the built `app.asar` and the installer** (Phase A found
       that electron-builder does not exclude `.env` by default).
-- [ ] **C3** Build the installer. Silent-install it to a temp directory, run `--smoke-test`
+  - *(2026-12-15, M42g: **gitleaks itself not re-run**: it isn't on this PC, and downloading it waits on
+    Sejal. A stand-in scan ran instead, printing places only, never a value. It looked for the 7 real
+    secret values in `.env` and 11 token shapes, across the 761 files of the tree, every file ever
+    committed (400 commits, 3,841 distinct files), the commit messages, and the built `app.asar` (27 MB)
+    and installer (126 MB), as bytes and as UTF-16. **Real values found: 0.** Shapes: two planted test
+    keys (`tests/crashReport.test.ts`, `tests/secrets.test.ts`), and "BEGIN PRIVATE KEY" in two library
+    files in the asar (dotenv's Spanish README example, jose's key parser). Licences: 119 packages, all
+    MIT, ISC, BSD, Apache-2.0, BlueOak, Unlicense, Python-2.0 or OFL-1.1; none copyleft. The box stays
+    open until gitleaks runs.)*
+- [x] **C3** Build the installer. Silent-install it to a temp directory, run `--smoke-test`
       from the installed copy, uninstall silently, and report leftover files and registry
       entries.
+  - *(2026-12-15, M42g, run from Sejal's terminal so the real AppData is measured.)* Installed to a temp
+    folder (exit 0, 104 files, one uninstall entry, Start menu and desktop shortcuts; it does not start by
+    itself). `--smoke-test` from the installed copy: PASSED, 2 warnings (the voice files aren't
+    installed). Uninstalled (exit 0): the folder, the entry and both shortcuts gone, no new
+    `HKCU\Software` key, the data folder untouched (1,139 files before and after, as the README says).
+    **Found: `%LOCALAPPDATA%\voice-agent-updater\installer.exe` (126 MB) was left behind.** Every install
+    stores a copy of itself there for smaller updates, and electron-builder's uninstaller never removes it.
+    **Fixed** in `build/installer.nsh`: a real uninstall removes that folder, an update (`--updated`)
+    leaves it. Re-run: passed, nothing left. `scripts/update-recon.mjs`, with two checks added for it
+    ("the stored installer survives the update", "the uninstaller removed the stored installer"): ALL
+    PASSED.
 - [ ] **C4** First-run simulation: a fresh user-data folder, only an OpenAI key, faked
       connectors. **Budget: at most 20 real model calls**, with the estimated cost stated
       before running. Trials, each recorded pass/fail:
@@ -46,9 +67,11 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
   - one instruction per unconfigured feature (each must give the "not set up" sentence, not
     an error);
   - one chain with faked connectors, including a declined confirm;
-  - **side-by-side, `gpt-5-mini` vs `gpt-5`, on 3–4 compose cases** (email reply, Notion note,
-    summary). Both outputs go in this file for Sejal to read; she decides the task default.
-- [ ] **C5** Export-log redaction: plant fake keys and an email-like string, export, and confirm
+  - ~~**side-by-side, `gpt-5-mini` vs `gpt-5`, on 3–4 compose cases**~~ *(obsolete: both were shut
+    down by OpenAI in December 2026; the app runs `gpt-6.1-terra`, Sejal's choice, spec.md §3f.)*
+  - *(M42g: built as `tests/eval/firstRun.eval.test.ts`, 13 trials, at most 20 calls. Its dry run
+    estimates up to $0.11. Not run yet.)*
+- [x] **C5** Export-log redaction: plant fake keys and an email-like string, export, and confirm
       they are masked.
   - Built into `settings-window` phase 4 (B5, 2026-11-20). It plants a key, by shape and by
     value, an email, the real user folder and SENTINEL content, then presses the real Export
@@ -57,12 +80,29 @@ A box is ticked only when its check actually ran and passed. "Expected to pass" 
     - content left out, then present with the box ticked.
 
     Re-run it here in Phase C against the release build.
-- [ ] **C6** Settings storage: confirm no key appears in plaintext anywhere in the user-data
-      folder.
-- [ ] **C7** Links and commands: every command in the README and quickstart is run or
+  - *(2026-12-15, M42g: run with `SKIP_CHROME=1` on the M42g build. It had rotted: the Settings handlers
+    gained the spend (M42d) and update (M42f) views, which the script never supplied, and it stopped at
+    its first page. Both stand-ins added. Then every check passed: the log on disk masked the planted key;
+    Export with the box off held no key by shape or value, no email, no user folder and no content; with it
+    ticked, the content was there and the masks held. B3 (Chrome) and B7 (voice files) were skipped.)*
+- [x] **C6** Settings storage: confirm no key appears in plaintext anywhere in the user-data
+      folder. *(2026-12-15, M42g: Sejal's real data folder, read from her terminal: 1,139 files, 68.7 MB,
+      checked as bytes and as UTF-16 for the 7 real values in `.env` and 6 key shapes. Found: 0. And
+      `settings-window`'s S4 on a fresh folder with a key saved through the page: 0, its control found a
+      planted copy.)*
+- [x] **C7** Links and commands: every command in the README and quickstart is run or
       statically checked, and every doc link resolves. That includes the claims in PRIVACY.md
       and SECURITY.md (written in B1 for the release state), each checked against the build.
-  - [ ] **C7a** Every user-facing string mentioning `.env` is listed by a script and has a
+  - *(2026-12-15, M42g: 42 local links and anchors in README, PRIVACY, SECURITY, CONTRIBUTING,
+    ARCHITECTURE, `docs/DEVELOPER.md`, `docs/SIGNING.md` and `docs/demo-script.md` resolve, 0 broken;
+    12 external links listed. Commands: `Get-FileHash` and the clone steps checked by hand; Node 24 as
+    the workflows use; the installer's name as `electron-builder.yml` gives it. Claims read against the
+    code, and corrected: the screen picture and the Realtime voice were missing from SECURITY's table,
+    which said pointing "never takes a screenshot"; "Report a vulnerability" is off on the repository
+    (Sejal's setting); PRIVACY described a history thread in the notch that is now the History page, and
+    "Settings → Privacy"; the README first said the Status page shows the dictation keys, and it doesn't:
+    now a stated limit.)*
+  - [x] **C7a** Every user-facing string mentioning `.env` is listed by a script and has a
         decision (added 2026-11-20). `node scripts/env-mentions.mjs` prints them, and
         `tests/envMentions.test.ts` fails on any mention without a decision, or any decision
         that no longer matches. Re-run at C7 time; the box is ticked only when every row below

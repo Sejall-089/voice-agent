@@ -225,6 +225,15 @@ function wire(
       hotkeys: () => [],
       hotkey: { choice: () => ({ current: null, options: [], fromEnv: false, taken: null }), choose: () => ({ ok: false, sentence: null }) },
       app: { busy: () => false, quit: () => undefined },
+      // M42d and M42f, added in M42g when this script was next run: neither page is under test here.
+      spend: { view: () => ({ usd: 0, unpriced: 0, since: null, limit: null, reached: false }), setLimit: () => undefined },
+      updates: {
+        view: () => ({ version: "0.0.0", state: { kind: "off" }, sentence: "Updates are off when it runs from source." }),
+        check: async () => ({ version: "0.0.0", state: { kind: "off" }, sentence: "Updates are off when it runs from source." }),
+        restart: () => {
+          throw new Error("this recon never presses Restart to update");
+        },
+      },
       crashReports: { isOn: () => true, setOn: () => undefined },
       navigation: { take: () => null },
     },

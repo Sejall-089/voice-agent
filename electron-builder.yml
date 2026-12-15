@@ -73,4 +73,6 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Voice Agent
   deleteAppDataOnUninstall: false
+  # build/installer.nsh (picked up by itself) removes the stored installer, %LOCALAPPDATA%\voice-agent-updater,
+  # on a real uninstall and keeps it during an update (M42g, C3).
   artifactName: Voice-Agent-Setup-${version}.${ext}

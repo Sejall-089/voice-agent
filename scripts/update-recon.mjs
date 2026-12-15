@@ -210,6 +210,8 @@ try {
   await inNotch(`(window.api.restartToUpdate(), true)`).catch(() => null);
   check((await until(() => starts() > n && mainPid() !== null, 120_000)) === true, "it closes, installs and starts again by itself", `${Math.round((Date.now() - at) / 1000)} s`);
   check(onDisk().startsWith(V2), "version 2 is on the disk", onDisk());
+  // M42g (C3): an update runs the old uninstaller, which must leave the stored installer alone (build/installer.nsh).
+  check(fs.existsSync(path.join(CACHE, "installer.exe")), "the stored installer survives the update");
   check(new RegExp(`updated from ${V1} to ${V2}`).test(log()), "and it is version 2 that runs");
   check(running().filter((p) => p.main).length === 1, "once");
   await sleep(3000);
@@ -256,6 +258,9 @@ try {
   if (fs.existsSync(uninstaller)) execFileSync(uninstaller, ["/S"], { env });
   await until(() => !fs.existsSync(exe), 60_000);
   await sleep(3000);
+  // M42g (C3): a real uninstall removes the 126 MB stored installer too, and keeps the person's data.
+  check(!fs.existsSync(CACHE), "the uninstaller removed the stored installer");
+  check(fs.existsSync(path.join(DATA, "memory.db")), "and left the person's data");
   for (const folder of [APP, DATA, CACHE]) fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   check(![APP, DATA, CACHE].some((folder) => fs.existsSync(folder)), "the test app and its data are gone");
 }

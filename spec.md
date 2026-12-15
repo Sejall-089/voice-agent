@@ -10638,18 +10638,38 @@ Post-v0:
         the whole suite and a build were running beside it. The next run, alone, passed to the end; the script
         now says when it ends early.
       - **Still owed:** the first real release, then `beta.2` over it from GitHub itself.
-    - **M42g, started (2026-12-15, light process), not finished.**
-      - **Done:** `README.md` is now for people who only use the app; what it held moved to
-        `docs/DEVELOPER.md`. `docs/SIGNING.md` is the signing policy. Commits use GitHub's private address.
-        The recorded Claude window (`tests/fixtures/uia/claude-woke.json`) held real chat titles: 51 rows
-        now have neutral ones of the same length, and nothing else in it changed. Two names came out of
-        the M35 checklist. **The old versions are still in the public git history.**
-      - **Found:** SECURITY.md points at "Report a vulnerability", which is off on the repository.
-        SignPath wants a program that sends data the user didn't ask for to show its privacy policy during
-        installation, with a way to turn it off there: the crash reports need that before applying.
-      - **Left:** SECURITY.md and PRIVACY.md read against the build, CONTRIBUTING's release steps, the demo
-        script, M35's C1 to C7 (C4's up to 20 paid calls were approved by Sejal on 2026-12-15), and
-        `docs/M42-live-checklist.md`.
+    - **M42g, what changed (2026-12-15, light process).**
+      - **The docs.** `README.md` is now for people who only use the app: install, the Windows warning and
+        Smart App Control, a key, what it costs (about half a cent a spoken question, from the app's own log),
+        things to say, what leaves the PC, updates, limits, what to do when something goes wrong, removing it.
+        What it held moved unchanged to `docs/DEVELOPER.md`, its links fixed. `docs/SIGNING.md` is the policy
+        page SignPath asks for (unsigned for now). `docs/demo-script.md` is the demo video's script (M35's
+        B10). CONTRIBUTING has the release steps. PRIVACY and SECURITY were read against the code and
+        corrected: SECURITY's table now has the microphone, the screen picture and updates (it said pointing
+        "never takes a screenshot"), and what an unsigned update does and doesn't prove; PRIVACY's history
+        thread is now the History page, with an "In short" for the three things each request sends.
+      - **Private text.** The recorded Claude window (`tests/fixtures/uia/claude-woke.json`) held real chat
+        titles: 51 rows now have neutral ones of the same length, nothing else changed. Two names came out of
+        the M35 checklist. Commits use GitHub's private address. **The old versions are still in the public git
+        history**: removing them is Sejal's call.
+      - **M35's checks** (`docs/M35-release-checklist.md`): C1, C3, C5, C6 and C7 passed. **C2**: a stand-in
+        scan found none of the 7 real secrets anywhere (tree, all 400 commits, the built package); gitleaks
+        itself wasn't run (not on this PC), so the box stays open. **C4** is built
+        (`tests/eval/firstRun.eval.test.ts`, 13 trials, at most 20 calls) and not run: its estimate, up to
+        $0.11, is more than the 3 cents Sejal approved.
+      - **Found by C3, and fixed: 126 MB left behind on every uninstall.** Every install stores a copy of its
+        installer in `%LOCALAPPDATA%\voice-agent-updater` for smaller updates; electron-builder's uninstaller
+        never removes it. `build/installer.nsh` removes it on a real uninstall and leaves it during an update.
+        C3 again: nothing left. `update-recon`, with two checks added for it: ALL PASSED.
+      - **Found by C7: the dictation hotkey isn't shown anywhere** when Ctrl+M was taken and it got other keys;
+        only the log says. The README states it as a limit.
+      - **The `settings-window` recon had rotted:** it never supplied M42d's and M42f's views, and stopped at its
+        first page. Both added; it passes.
+      - **Found for SignPath:** a program that sends data the user didn't ask for must show its privacy policy
+        during installation, with a way to turn it off there. The crash reports need that before applying.
+      - **Tests:** 5605 passed, 156 skipped, 234 files (the C4 file adds one dry check and 13 skipped trials). Light process: no mutation pass.
+      - **Owed:** C4 (on Sejal's say), gitleaks (a download, on her say), and `docs/M42-live-checklist.md`,
+        0 of 19, written before her pass.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

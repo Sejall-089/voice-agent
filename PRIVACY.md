@@ -1,26 +1,29 @@
 # Privacy
 
-**Settings** opens by itself the first time, and afterwards from the gear in the command bar or
-by starting the app again while it is running.
+The settings named here are in the **Voice Agent** window. It opens by itself the first time, and afterwards
+from the gear in the notch or by starting the app again while it is running.
 
 There is no server behind this app. It has no accounts and no analytics: it doesn't report how
 you use it. You bring your own API keys. What leaves your machine goes directly from your PC to the
-services you configured, under your own account with each. The one thing it sends to its developer
-is a short **crash report** when it breaks, and you can turn that off: see
-[Crash reports](#crash-reports).
+services you configured, under your own account with each. Besides those, it asks GitHub for
+[updates](#updates), and the one thing it sends to its developer is a short **crash report** when it
+breaks, which you can turn off: see [Crash reports](#crash-reports).
+
+**In short:** by default each request sends OpenAI what you said, the text on your clipboard and one
+picture of your screen. Each has a switch on the **Voice and privacy** page.
 
 ## What stays on your machine
 
 - **Speech to text, if you choose it.** With **How it hears you** set to **On this computer**
-  (Settings → Privacy), your voice is transcribed locally by whisper.cpp. Audio is written to a
+  (**Voice and privacy**), your voice is transcribed locally by whisper.cpp. Audio is written to a
   temporary file for one transcription and deleted right after, including when it fails. The
   default is **OpenAI Realtime**, which sends the recording to OpenAI: see below.
 - **Dictation** (Ctrl+M, typing what you say into any window) goes the way **How it hears you**
   says. With OpenAI Realtime (the default), what you dictate goes to OpenAI, streamed as you
   speak when **Send while I speak** is on. With **Tidy what I dictate** on (off by default), the
   words it heard go back once more to be tidied (filler sounds out, punctuation and capitals
-  fixed); the tidied text is typed only if it has your words, otherwise what was heard is typed. Turn on **Private dictation** (Settings → Voice
-  and privacy) to keep dictation on this PC, heard by whisper. If you press Escape while
+  fixed); the tidied text is typed only if it has your words, otherwise what was heard is typed. Turn on **Private dictation** (**Voice and
+  privacy**) to keep dictation on this PC, heard by whisper. If you press Escape while
   dictating with Send while I speak on, what you said has already reached OpenAI, though nothing
   is done with it. What you dictate is never written to the log.
 - **Text to speech.** Spoken replies are made locally by Piper, always. No reply audio comes from
@@ -35,10 +38,9 @@ is a short **crash report** when it breaks, and you can turn that off: see
   the same database, so you can see what the app did. Results can include text it read, such as
   an email summary.
 - **Your history.** Each instruction you give, how you gave it (typed or spoken) and the text the
-  app showed as its answer are kept in the same database, one row per instruction. The command
-  bar shows them as a thread above where you type (the last 10 minutes when it opens; older ones
-  behind *Earlier*), and a follow-up question ("and the second one?") is sent to the model with
-  the few most recent of them, as it was before the thread existed. The clipboard and screenshots
+  app showed as its answer are kept in the same database, one row per instruction. The **History**
+  page lists them, where you can search, copy, ask again or delete one. A follow-up question ("and
+  the second one?") is sent to the model with the few most recent of them. The clipboard and screenshots
   are never stored, so they are never in it. Nothing is deleted on its own: use **Clear history**
   (below).
 - **Logs.** The app writes a diagnostic log to `logs\voice-agent.log` in its data folder (at most
@@ -101,7 +103,7 @@ Model providers have their own data policies for API traffic. Check your provide
 
 ## What is sent when OpenAI Realtime hears you (the default)
 
-With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and an OpenAI key:
+With **How it hears you** set to **OpenAI Realtime** (**Voice and privacy**), and an OpenAI key:
 
 - **When you press the hotkey**, the app opens a connection to OpenAI's Realtime API carrying
   only its settings (the transcription model, `gpt-transcribe` unless `LLM_TRANSCRIBE_MODEL` says
@@ -117,7 +119,7 @@ With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and
 - **Holding the hotkey** (M41d): while you hold the hotkey (Alt+Space unless you chose another) or Ctrl+M, the app checks every 20 ms
   whether those keys are still down, so it knows when you let go. It reads only those keys, only
   during that press, and nothing leaves this computer. It never reads what else you type.
-- **Help it hear my names** (off by default, Settings → Voice and privacy): when it is on, each
+- **Help it hear my names** (off by default, **Voice and privacy**): when it is on, each
   press also sends a short list of names so they are spelled your way. The list holds your
   Slack channel names, the apps the app opens, the services it connects to, and short things you
   asked it to remember (three words or fewer). It never holds what you copied, your screen or
@@ -125,7 +127,7 @@ With **How it hears you** set to **OpenAI Realtime** (Settings → Privacy), and
 - **If you press Escape or start typing**, what was sent is cleared, and on Escape the
   connection is closed at once. **What you said before that has already reached OpenAI**,
   though nothing is done with it.
-- **With Send while I speak off** (Settings → Voice and privacy), the recording goes only when
+- **With Send while I speak off** (**Voice and privacy**), the recording goes only when
   you press Enter. Escape, typing, or nothing heard then sends nothing.
 - **If OpenAI Realtime can't be reached**, the app listens on this computer instead and says
   nothing was sent. If it was reached but didn't send back what you said, the app listens on
@@ -202,7 +204,7 @@ question can't refer to anything from before. It asks first, in a Windows dialog
 
 It keeps:
 - remembered facts, your settings and your saved keys;
-- anything still running, or still shown in the status pill: those are cleared by the next
+- anything still running, or still shown in the jobs notch: those are cleared by the next
   Clear history once they have left the pill (dismissed, or faded after you have seen them).
 
 Deleting a row in a database leaves its text in the file until something overwrites it, so the

@@ -37,6 +37,10 @@ import type {
 //      longest real row was 10,973 characters) and the raw dump was 259KB of mostly that. The
 //      rule that exists because of this — MAX_NAME_CHARS — is tested against an explicitly
 //      synthetic long name below, never against a pre-truncated fixture.
+//   3. `claude-woke.json` is a real Claude window, and 51 of its names were the author's own chat
+//      titles and chat text. Before the beta (M42g) each was replaced by neutral text of the SAME
+//      length; types, rects, ids and every other field are as captured, and no row moved. Nothing
+//      that reads it depends on the words (the tests ask about length, type and position).
 
 const here = (name: string): string =>
   fileURLToPath(new URL(`./fixtures/uia/${name}`, import.meta.url));

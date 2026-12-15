@@ -2,10 +2,10 @@
 
 ## Reporting a problem
 
-Please report a security problem privately, not in a public issue: use GitHub's **"Report a
-vulnerability"** button on this repository's Security tab. Include what you did, what happened,
-and the app version. Expect a reply within a week. This is a one-person open-source project, so
-there is no bounty.
+Please report a security problem privately, not in a public issue: use **Report a vulnerability** on
+this repository's [Security tab](https://github.com/Sejall-089/voice-agent/security). Include what you did,
+what happened, and the app version. Expect a reply within a week. This is a one-person open-source project,
+so there is no bounty.
 
 ## What this app can do on your computer
 
@@ -14,12 +14,15 @@ the security surface.
 
 | It can | How | What limits it |
 |---|---|---|
-| Type into any window | Dictation sends keystrokes through Windows `SendInput` | Only on its own hotkey, and only the words you just spoke. It never goes through the model. |
-| Read the controls of one window | Windows UI Automation, for "where's the X button?" (pointing) | Off unless you turn it on. It reads the names of controls in the window you were looking at, never takes a screenshot, and **never clicks**: it draws a marker and you click. |
+| Hear you | The microphone | Only while you hold or have pressed its hotkey. With OpenAI Realtime (the default), what you say goes to OpenAI as you speak. |
+| See your screen | One picture of the screen under the pointer, at each press | Only while **Let it see my screen when I ask** is on (it is, by default). It is sent with that request and never saved. |
+| Type into any window | Dictation sends keystrokes through Windows `SendInput` | Only on its own hotkey, and only the words you just spoke. |
+| Read the controls of one window, and the taskbar | Windows UI Automation, for "where's the X button?" (pointing) | Off unless you turn it on. It reads the names of the controls, and **never clicks**: it draws a marker and you click. Where the marker goes comes from Windows, never from the picture. |
 | Read and act in Gmail and Notion | Chrome DevTools Protocol, in a separate Chrome it launches for you | Only that Chrome profile. See the next section. |
 | Post to Slack, create Linear and GitHub issues, reply to email | Your own tokens | Every such action is `dangerous`-tier: it always shows a confirm dialog with the exact text first, and nothing is sent until you press the button. |
 | Open apps and websites | A closed list of apps, plus links | It never runs a command or a path a model wrote. |
 | Copy text to the clipboard | `rewrite`, `summarize` | `reversible`-tier: it may run without asking. |
+| Update itself | A new version from this repository's releases | Downloaded quietly, installed only when you press **Restart to update** or quit. See *Updates*, below. |
 
 The model **proposes**; deterministic code **disposes**. Every tool call is checked against a
 fixed registry and validated before it runs. Unknown tools are refused, never invented. Risk
@@ -71,6 +74,11 @@ that Chrome is running:
   exact action. Read the dialog before you press it.
 - **Unsigned installer.** Beta builds are not code-signed, so Windows SmartScreen will warn
   you. Check the SHA-256 in the release notes before running it.
+- **Updates.** An update is checked against the SHA-512 in its release, so a damaged or swapped download is
+  refused. Because the app isn't signed, nothing checks **who** made a release: anyone able to publish on this
+  repository could ship code to every installed copy. So releases are built from a tag by GitHub itself, wait as
+  drafts until the maintainer publishes them by hand, and the maintainer's GitHub account uses two-step sign-in.
+  How releases are made, and who may make one: [docs/SIGNING.md](docs/SIGNING.md).
 - **The voice download.** Each file is pinned in the app's code by URL (a fixed release tag or
   commit) and SHA-256. The hash is checked BEFORE anything is unpacked or run; a mismatch deletes
   the file. Every zip entry is checked before extraction, and an entry that would land outside its
