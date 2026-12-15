@@ -100,7 +100,7 @@ installed beta.2 updating to it is R1.)*
       `--data-dir=<folder> --ignore-env` (the full command is in `docs/M35-release-checklist.md`).
   *(Sejal, 2026-12-16, from source with `--data-dir` and `--ignore-env`, no key and no voice; the bar said "Type your instruction — voice isn't set up yet." Five presses: each of the four holds logged one `instruction hotkey accepted` and one `repeats ignored` half a second later, and one short tap (20:10:02) logged only its accept. Before the fix one 3 s hold was accepted 70 times. `scripts/predev.mjs`, named in M35's B2b command, no longer exists; that line was skipped.)*
 
-- [ ] **R6 (F5)** Saved keys through Electron's async encryption. Needs a build with the fix: the next release,
+- [x] **R6 (F5)** Saved keys through Electron's async encryption. Needs a build with the fix: the next release,
       installed over beta.3 as an update (so the key beta.3 saved is the one read). **Pass:**
       - the first start after the update logs neither "could not be decrypted" nor "no OpenAI key - opening
         Settings", and a spoken or typed instruction is answered;
@@ -111,6 +111,7 @@ installed beta.2 updating to it is R1.)*
       Already checked by script (2026-12-16): a key saved with the old calls reads in this build, a key this
       build saves reads with the old calls, and nothing prints a deprecation line
       (`scripts/safestorage-recon.mjs`, `scripts/ask-recon/settings-window.ts`).
+  *(Sejal, 2026-12-16, installed beta.3 updated to beta.4 at 20:39:54 UTC. beta.3's last start still logged the decryptString deprecation; beta.4's starts logged none, and no "could not be decrypted" or "no OpenAI key". The key beta.3 saved answered at 20:41:25; saved again at 20:41:56, Restart now reopened Accounts at 20:41:58 and the next instruction answered at 20:42:12. Smoke test beside the open app: PASSED, exit 0, "the OpenAI key is set", no "is deprecated" line.)*
 
 ## 5. Before strangers
 

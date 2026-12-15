@@ -10752,7 +10752,15 @@ Post-v0:
           still named, and no deprecation line prints; its control finds the line where the old calls run.
           `scripts/ask-recon/settings-window.ts` 38 of 38, with a new check: the key the real Settings page
           saved reads with the old synchronous call.
-        - **Owed:** her re-watch R6 with the next release, installed as an update over beta.3.
+        - **v1.0.0-beta.4** (tagged on her say, 2026-12-16): release run 49639845524 passed, the installer's
+          SHA-256 matched its `.sha256` file and the notes, SHA-512 and size matched `latest.yml`; unpacked and
+          smoke-tested with a throwaway data folder, PASSED (2 warnings: no whisper or Piper there), Key storage
+          through the async calls, no deprecation line. She published it.
+        - **R6 passed (2026-12-16, Sejal):** her installed beta.3 updated to beta.4. beta.3's last start still
+          logged the deprecation; beta.4's logged none, nor "could not be decrypted" nor "no OpenAI key". The key
+          beta.3 saved answered after the update; saved again and restarted, it reopened Accounts and answered;
+          the OpenAI card shows Saved. The smoke test beside the open app: PASSED, the key set, no "is
+          deprecated".
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
         open app.** Its web cache now goes to `%TEMP%\voice-agent-smoke-test` and it keeps no GPU shader
         cache on disk (two Chromium switches, main.ts). Measured beside a hidden window holding a test data
