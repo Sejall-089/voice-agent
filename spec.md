@@ -10638,6 +10638,12 @@ Post-v0:
         the whole suite and a build were running beside it. The next run, alone, passed to the end; the script
         now says when it ends early.
       - **Still owed:** the first real release, then `beta.2` over it from GitHub itself.
+      - **The first release's draft (2026-12-15, on Sejal's say).** Tag `v1.0.0-beta.1` on `3f895b2`; run
+        49475753640 passed both jobs, the draft job for the first time. The draft is marked pre-release and holds
+        the installer (126,029,630 bytes), its `.blockmap`, `.sha256` and `latest.yml`. Downloaded back: the
+        installer's SHA-256 (`10a6f4e6…934c3`) matches the `.sha256` file and the notes, and its SHA-512 and size
+        match `latest.yml`. The smoke test on GitHub's Windows passed with the two voice warnings. **Not
+        published**: that is Sejal's press, box 3.1 of `docs/M42-live-checklist.md`.
     - **M42g, what changed (2026-12-15, light process).**
       - **The docs.** `README.md` is now for people who only use the app: install, the Windows warning and
         Smart App Control, a key, what it costs (about half a cent a spoken question, from the app's own log),

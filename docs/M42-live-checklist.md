@@ -36,7 +36,8 @@ terminal in the project folder.
 
 ## 3. The first release (M42f)
 
-Needs: I tag `v1.0.0-beta.1` on your say, and GitHub builds a draft.
+Needs: I tag `v1.0.0-beta.1` on your say, and GitHub builds a draft. *(Done 2026-12-15: the draft is on
+Releases; its hashes were checked against the installer. Nothing is published.)*
 
 - [ ] **3.1** The draft on Releases has the installer, its `.blockmap`, `.sha256` and `latest.yml`, is marked
       pre-release, and its notes give the SHA-256. Read it, then press **Publish**.
