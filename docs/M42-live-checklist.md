@@ -78,16 +78,20 @@ Fixed after the pass; each needs one look, on a build that has the fix (`npm run
 *(2026-12-16: `v1.0.0-beta.3` carries all four, its draft built and its hashes checked. Publish it, and an
 installed beta.2 updating to it is R1.)*
 
-- [ ] **R1 (F1)** With an update ready, the notch's "Version … is ready" stays about a minute, long enough to
+- [x] **R1 (F1)** With an update ready, the notch's "Version … is ready" stays about a minute, long enough to
       press **Restart to update**. **Pass:** pressed from the notch, the app restarts and says "Updated to …".
       Needs a release after this fix, so it waits for the next version.
-- [ ] **R2 (F3)** Voice and privacy → **Restart now** (the voice card, after a download) or Accounts → the
+  *(Sejal, 2026-12-16: beta.2 to beta.3. The offer came 2 to 3 minutes after the start and stayed up; pressed from the notch, the log shows the install at 19:45:40 UTC and 1.0.0-beta.3 starting at 19:45:58. The "Updated to" line came 1 to 2 minutes after the press, as she saw it.)*
+- [x] **R2 (F3)** Voice and privacy → **Restart now** (the voice card, after a download) or Accounts → the
       Chrome card's. **Pass:** "Restarting…" at once, and after the restart the window opens again on that
       page. Needs the installed app, or `npx electron .` after a build: under `npm run dev` it can't restart.
-- [ ] **R3 (F6)** The smoke test run while the app is open. **Pass:** no "Unable to move the cache" or "Gpu
+  *(Sejal, 2026-12-16, installed beta.3, from the Pointing card's Saved banner: the window reopened on Voice and privacy. The first try opened on Accounts because the installed app on her account had no saved OpenAI key (`no OpenAI key - opening Settings`; the copy from source reads .env), which also explains F2. With the key saved it passed.)*
+- [x] **R3 (F6)** The smoke test run while the app is open. **Pass:** no "Unable to move the cache" or "Gpu
       Cache Creation failed" lines, and on a PC with saved keys the Settings line says they're usable.
-- [ ] **R4 (F4)** After a start, the first spoken tries. **Pass:** each logs "connected in … ms" or "not
+  *(Sejal, 2026-12-16, installed beta.3 with the app open: PASSED, exit 0, no cache or GPU cache lines; Settings "loaded; 1 key saved; the OpenAI key is set". The 2 warnings are whisper and Piper not installed for the installed copy on her account. The safeStorage deprecation lines (F5) are still printed.)*
+- [x] **R4 (F4)** After a start, the first spoken tries. **Pass:** each logs "connected in … ms" or "not
       connected (…) after … ms:" naming the step, so the next step can be chosen.
+  *(Sejal, 2026-12-16, installed beta.3 after a fresh start at 19:55:13 UTC: five presses, each logged "connected in" 1240 to 2155 ms, the socket open at 1007 to 1920 ms of it; none timed out, so F4 did not recur. Three were heard and answered. No answer was spoken: Piper isn't installed for the installed copy on her account, as R3's smoke test said.)*
 
 ## 5. Before strangers
 

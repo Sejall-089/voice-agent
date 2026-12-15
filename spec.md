@@ -10714,6 +10714,12 @@ Post-v0:
         smoke test passed on GitHub, the installer's SHA-256 and SHA-512 checked against the draft's files. On the
         way, `realtime-connect-recon.ts` failed `tests/realModelGuard.test.ts` on GitHub: it reached OpenAI without
         the real-model gate, and the suite wasn't run after it was added. Gated (REAL_MODEL=1), children included.
+      - **Re-watches R1 to R4 passed (2026-12-16, Sejal, installed beta.3).** R1: beta.2 updated to beta.3 from the
+        notch's button, which stayed up; "Updated to" came at the first tick after the start, 1 to 2 minutes in.
+        R2: the window reopened on Voice and privacy (the log's `restarted from Settings` line); a first try opened
+        Accounts because her installed copy had no saved key, the same cause as F2. R3: the smoke test beside the
+        open app, PASSED with no cache lines and the saved key usable. R4: five presses after a fresh start,
+        connected in 1240 to 2155 ms, none timed out.
       - **F5, Electron 45 deprecates safeStorage's synchronous calls.** Not done: moving to the async ones
         changes how saved keys are read, so it needs a plan and a check that old keys still open.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
