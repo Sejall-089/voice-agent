@@ -17,8 +17,12 @@
 // nothing else. No audio, no request, so no tokens: it costs nothing. The key comes from .env and
 // is never printed; an error is reported by its code only (a wrong key's message quotes the key).
 //
-//   npx vite-node scripts/realtime-connect-recon.ts                 # 5 cold, 5 warm
-//   npx vite-node scripts/realtime-connect-recon.ts --cold 8 --warm 3
+// Behind the real-model gate like every script that reaches OpenAI: without REAL_MODEL=1 it says what it
+// would do and connects to nothing. The gate's estimate prices each connection as a planning call, which
+// is far over: a connection with no audio uses no tokens.
+//
+//   REAL_MODEL=1 npx vite-node scripts/realtime-connect-recon.ts                 # 5 cold, 5 warm
+//   REAL_MODEL=1 npx vite-node scripts/realtime-connect-recon.ts --cold 8 --warm 3
 //   (internal) --child   one cold trial, one JSON line
 
 import "dotenv/config";
@@ -31,6 +35,7 @@ import { ConnectTiming } from "../src/core/llm/realtime/connectTiming.ts";
 import { transcriptionSession } from "../src/core/llm/realtime/protocol.ts";
 import { RealtimeSession } from "../src/core/llm/realtime/session.ts";
 import { openRealtime } from "../src/main/realtime/RealtimeConnection.ts";
+import { realModelGate } from "../tests/eval/realModel.ts";
 
 const LIMIT_MS = 30_000;
 const args = process.argv.slice(2);
@@ -38,6 +43,17 @@ const option = (name: string, fallback: number): number => {
   const at = args.indexOf(name);
   return at >= 0 ? Number(args[at + 1]) : fallback;
 };
+
+const isChild = args.includes("--child");
+const gate = realModelGate({
+  name: "realtime-connect-recon",
+  plannedCalls: isChild ? 1 : option("--cold", 5) + option("--warm", 5),
+  selected: true,
+  howToRun: "REAL_MODEL=1 npx vite-node scripts/realtime-connect-recon.ts",
+  env: process.env as Record<string, string | undefined>,
+});
+if (!isChild) console.log(gate.line);
+if (!gate.real) process.exit(0);
 
 const availability = realtimeAvailability(process.env);
 if (!availability.available) {
@@ -100,7 +116,7 @@ function coldTrial(): Promise<Trial> {
 
 const show = (n: number | null): string => (n === null ? "    -" : String(n).padStart(5));
 
-if (args.includes("--child")) {
+if (isChild) {
   console.log(JSON.stringify(await coldTrial()));
   process.exit(0);
 }
