@@ -1,6 +1,6 @@
 {
   "name": "voice-agent",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Voice Agent — a Windows voice assistant that turns an instruction into one checked action",
   "author": "Sejal Gupta",
   "private": true,
