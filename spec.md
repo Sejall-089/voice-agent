@@ -10792,7 +10792,18 @@ Post-v0:
           log. It is now said after. Checked: `/S /CRASHREPORTS=0` writes the note where the app really reads
           it, the first start turns reports off and removes the note, a plain reinstall leaves them off, an
           update writes nothing, a fresh plain install leaves them on, and the uninstall leaves nothing.
-        - **Owed:** her look, R7, on the next release (the pages need a person's eyes).
+        - **v1.0.0-beta.5** (tagged on her say, 2026-12-16): release run 49648023521 passed, its log shows
+          build/privacy.txt made from PRIVACY.md before the installer. SHA-256 matched the `.sha256` file and
+          the notes; SHA-512 and size matched `latest.yml`. Unpacked and smoke-tested with a throwaway data
+          folder: PASSED (2 warnings: no whisper or Piper there). She published it.
+        - **R7 passed (2026-12-16, Sejal):**
+          - A fresh install as a second Windows user: the Privacy page showed the policy to its end, the button
+            said Next, and nothing was garbled.
+          - The Crash reports page came next, ticked. Unticked, the first start logged "crash reports: turned
+            off at install", and Voice and privacy showed reports off.
+          - Her own install, beta.4 with reports on, updated to beta.5 with neither page, and reports stayed on.
+          - Seen and left as harmless: the policy box shows a blinking text cursor before its first line,
+            because the box has the focus.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
         open app.** Its web cache now goes to `%TEMP%\voice-agent-smoke-test` and it keeps no GPU shader
         cache on disk (two Chromium switches, main.ts). Measured beside a hidden window holding a test data

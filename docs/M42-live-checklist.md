@@ -113,7 +113,7 @@ installed beta.2 updating to it is R1.)*
       (`scripts/safestorage-recon.mjs`, `scripts/ask-recon/settings-window.ts`).
   *(Sejal, 2026-12-16, installed beta.3 updated to beta.4 at 20:39:54 UTC. beta.3's last start still logged the decryptString deprecation; beta.4's starts logged none, and no "could not be decrypted" or "no OpenAI key". The key beta.3 saved answered at 20:41:25; saved again at 20:41:56, Restart now reopened Accounts at 20:41:58 and the next instruction answered at 20:42:12. Smoke test beside the open app: PASSED, exit 0, "the OpenAI key is set", no "is deprecated" line.)*
 
-- [ ] **R7 (for SignPath)** The installer's Privacy page and crash-report switch. Needs the next release. Use a
+- [x] **R7 (for SignPath)** The installer's Privacy page and crash-report switch. Needs the next release. Use a
       second Windows user, or a PC without Voice Agent, for the first two parts, because the pages show only on
       an install that isn't an update.
       - Run the installer by double-clicking it. After the welcome page there is a **Privacy** page showing the
@@ -123,6 +123,7 @@ installed beta.2 updating to it is R1.)*
         the log says `[main] crash reports: turned off at install`.
       - On your own install, the update from beta.4 shows neither page, and your crash-report setting is as it was.
       Already checked by script (2026-12-16, `scripts/installer-privacy-recon.mjs`, a test build): see spec.md.
+  *(Sejal, 2026-12-16, beta.5 from the release page. As VA Test, a fresh install: the Privacy page showed the policy, scrolled to its end, Next not I Agree, nothing garbled (the policy box shows a text cursor before its first line, its focus: harmless); Crash reports came next, ticked; unticked, the first start logged `[main] crash reports: turned off at install` at 21:27:32 UTC and Voice and privacy showed it off. Her own install, beta.4 with crash reports on, updated to beta.5 at 21:34:28: neither page appeared and crash reports stayed on.)*
 
 ## 5. Before strangers
 
