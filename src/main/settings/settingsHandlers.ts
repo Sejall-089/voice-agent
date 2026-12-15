@@ -39,6 +39,7 @@ import { readSetupStep, saveSetupStep, setupStep } from "../../core/firstSetup.t
 import { parseLimit, usdLabel, type SpendView } from "../../core/spend.ts";
 import type { RestartToUpdateReply, UpdateView } from "../../core/updates.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
+import { rememberReopen } from "../../core/reopenAfterRestart.ts";
 import {
   featureStatus,
   validateChanges,
@@ -514,10 +515,12 @@ export function createSettingsIpc(
 
     "settings:chrome-check": guarded("chrome-check", async () => chromeAnswer(await deps.chrome.check())),
 
-    "settings:restart": guarded("restart", async () => {
+    // M42 F3: `from` is where the page was, so the next start opens the window there.
+    "settings:restart": guarded("restart", async (from) => {
       if (!deps.canRestart) {
         return { restarted: false, sentence: DEV_SERVER_RESTART };
       }
+      rememberReopen(deps.store, from);
       deps.relaunch();
       return { restarted: true };
     }),

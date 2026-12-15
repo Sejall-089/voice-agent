@@ -19,6 +19,7 @@ import {
 } from "../src/core/secrets.ts";
 import { SpendLedger } from "../src/core/spend.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
+import { takeReopen } from "../src/core/reopenAfterRestart.ts";
 import type { SettingsPayload } from "../src/core/settingsForm.ts";
 import type { VoiceState } from "../src/core/speech/voicePack.ts";
 import type { ChannelLookup } from "../src/core/types.ts";
@@ -729,6 +730,22 @@ describe("settings:help and settings:restart", () => {
     expect(await devServer.call("settings:restart")).toEqual({ restarted: false, sentence: DEV_SERVER_RESTART });
     expect(devServer.relaunched()).toBe(0);
     expect(((await devServer.call("settings:get")) as SettingsPayload).canRestart).toBe(false);
+  });
+
+  // M42 F3. Where Restart now was pressed is remembered for the next start, checked like any input.
+  it("remembers where it was pressed, only a known page and card, and not under the dev server", async () => {
+    const w = world();
+    await w.call("settings:restart", { page: "voice-privacy", card: "voice" });
+    expect(takeReopen(w.store)).toEqual({ page: "voice-privacy", card: "voice" });
+    expect(takeReopen(w.store)).toBeNull();
+    await w.call("settings:restart", { page: "file:///C:/", card: "voice" });
+    expect(takeReopen(w.store)).toBeNull();
+    await w.call("settings:restart");
+    expect(takeReopen(w.store)).toBeNull();
+    expect(w.relaunched()).toBe(3);
+    const devServer = world({ packaged: false, canRestart: false });
+    await devServer.call("settings:restart", { page: "status" });
+    expect(takeReopen(devServer.store)).toBeNull();
   });
 
   it("canRelaunch: the installed app and a plain `electron .` can; the dev server cannot", () => {

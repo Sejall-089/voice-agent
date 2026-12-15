@@ -163,8 +163,8 @@ function fakeBridge(
       calls.push(["test", section, typed]);
       return Promise.resolve({ sentence: "OpenAI accepted the key." });
     },
-    restart: () => {
-      calls.push(["restart"]);
+    restart: (from?: { page: string; card?: string }) => {
+      calls.push(["restart", from]);
       return Promise.resolve(
         current.canRestart
           ? { restarted: true as const }
@@ -724,7 +724,11 @@ describe("each card saves itself", () => {
     // One line; the button never wraps or shrinks (CSS: .banner nowrap, .nowrap no-shrink).
     expect(buttonIn(banner, "Restart now")?.classList.contains("nowrap")).toBe(true);
     await click(buttonIn(banner, "Restart now"));
-    expect(installed.calls).toContainEqual(["restart"]);
+    // M42 F3: the page it was on goes with it, and it says so at once.
+    expect(installed.calls).toContainEqual(["restart", { page: "accounts" }]);
+    expect(host!.querySelector(".banner")?.textContent).toBe("Restarting…");
+    // A second press asks nothing more.
+    expect(installed.calls.filter((c) => c[0] === "restart")).toHaveLength(1);
     unmount();
 
     const source = fakeBridge(payload({ packaged: false, canRestart: false }), { saveReply: { ok: true, restart: "manual" } });
@@ -839,7 +843,7 @@ describe("the agent's Chrome", () => {
     expect(calls).toContainEqual(["chromeLaunch"]);
     expect(card("chrome").querySelector(".test-result")?.textContent).toMatch(/^Connected to the agent's Chrome\./);
     await click(buttonIn(card("chrome"), "Restart now"));
-    expect(calls).toContainEqual(["restart"]);
+    expect(calls).toContainEqual(["restart", { page: "accounts", card: "chrome" }]);
   });
 
   it("a failed check shows its sentence and offers no restart", async () => {
@@ -986,7 +990,10 @@ describe("Voice files (optional)", () => {
     await mount(bridge);
     await goTo("Voice and privacy");
     await click(buttonIn(voiceCard(), "Restart now"));
-    expect(calls.some((c) => c[0] === "restart")).toBe(true);
+    expect(calls).toContainEqual(["restart", { page: "voice-privacy", card: "voice" }]);
+    expect(host!.querySelector(".banner")?.textContent).toBe("Restarting…");
+    await click(buttonIn(voiceCard(), "Restart now"));
+    expect(calls.filter((c) => c[0] === "restart")).toHaveLength(1);
     unmount();
     const on = fakeBridge(payload({ voice: { state: { state: "installed", restartToApply: false }, sizeLabel: "about 240 MB" } }));
     await mount(on.bridge);

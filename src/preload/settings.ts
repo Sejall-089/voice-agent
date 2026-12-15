@@ -108,8 +108,9 @@ const settings = {
   chromeCheck(): Promise<ChromeReply> {
     return ipcRenderer.invoke("settings:chrome-check");
   },
-  restart(): Promise<RestartReply> {
-    return ipcRenderer.invoke("settings:restart");
+  // M42 F3. `from`: the page (and card) Restart now was pressed on, opened again after the restart.
+  restart(from?: { page: string; card?: string }): Promise<RestartReply> {
+    return ipcRenderer.invoke("settings:restart", from);
   },
   // An id from a fixed list; main holds the URLs.
   help(id: HelpId): Promise<null> {

@@ -12,6 +12,9 @@ import { VoicePrivacy } from "./pages/VoicePrivacy.tsx";
 import { YourData } from "./pages/YourData.tsx";
 import { AccountsIcon, DataIcon, HistoryIcon, PrivacyIcon, StatusIcon } from "./settingsIcons.tsx";
 
+// M42 F3. Shown the moment Restart now is pressed.
+export const RESTARTING = "Restarting…";
+
 // The Voice Agent window (M39g; M35's settings window, redrawn). A sidebar with History, Accounts,
 // Voice and privacy, Your data and Status. Everything it shows comes from main as a
 // `SettingsPayload`, which never holds a key. Each card saves itself; a save that needs a restart
@@ -97,9 +100,18 @@ export function VoiceAgent(): JSX.Element {
     void load();
   };
 
-  const onRestart = async (): Promise<void> => {
-    const reply = await window.settings.restart();
-    if (reply !== null && !reply.restarted) setBanner({ kind: "note", sentence: reply.sentence });
+  // M42 F3. Said at once: the old copy takes a few seconds to let go of its helpers, and the page
+  // changed nothing meanwhile. `card`: the card it was pressed on, lit again after the restart.
+  const restarting = useRef(false);
+  const onRestart = async (card?: string): Promise<void> => {
+    if (restarting.current || page === null) return;
+    restarting.current = true;
+    setBanner({ kind: "note", sentence: RESTARTING });
+    const reply = await window.settings.restart(card === undefined ? { page } : { page, card });
+    if (reply === null || !reply.restarted) {
+      restarting.current = false;
+      setBanner(reply === null ? null : { kind: "note", sentence: reply.sentence });
+    }
   };
 
   if (payload === null || page === null) return <main className="voice-agent loading">Loading…</main>;
@@ -184,7 +196,7 @@ export function VoiceAgent(): JSX.Element {
         {payload.firstRun && page === "accounts" && <p className="disclosure">{DISCLOSURE}</p>}
         {page === "history" && <History />}
         {page === "accounts" && (
-          <Accounts payload={payload} spot={spot} onSaved={onSaved} reload={reload} onRestart={() => void onRestart()} />
+          <Accounts payload={payload} spot={spot} onSaved={onSaved} reload={reload} onRestart={() => void onRestart("chrome")} />
         )}
         {page === "voice-privacy" && (
           <VoicePrivacy
@@ -192,7 +204,7 @@ export function VoiceAgent(): JSX.Element {
             spot={spot}
             onSaved={onSaved}
             setPayload={setPayload}
-            onRestart={() => void onRestart()}
+            onRestart={() => void onRestart("voice")}
           />
         )}
         {page === "your-data" && <YourData payload={payload} spot={spot} />}

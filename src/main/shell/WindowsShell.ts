@@ -26,7 +26,7 @@ import { CONFIRM_WAITING } from "../instructionHotkey.ts";
 import type { CapturedContext, ConfirmOptions, LocalAction, OSShell } from "./OSShell.ts";
 import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
-import { ANSWER, buttonFor, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
+import { ANSWER, buttonFor, RESULT_HOLD_MS, resultHoldMs, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
 import type { StepsView } from "../../core/notch/steps.ts";
 import type { CueEvent } from "../../core/screen/pointingCue.ts";
 import { foldAfterMs, type DictationView } from "../../core/notch/dictation.ts";
@@ -58,8 +58,9 @@ export const PAGE_LOST_INPUT = "Something went wrong and I lost that. Please say
 const MAX_VOICE_CHUNK_SAMPLES = 16_000;
 
 // How long a result stays on screen when the bar was never focused (the voice path shows
-// it with showInactive, so the usual blur-to-hide never fires).
-const AUTO_HIDE_MS = 12_000;
+// it with showInactive, so the usual blur-to-hide never fires). A result's own hold is
+// resultHoldMs (core/notch/look.ts): longer for an update offer (M42 F1).
+const AUTO_HIDE_MS = RESULT_HOLD_MS;
 // M37b. While the voice is still speaking when that time is up, how often to look again.
 const AUTO_HIDE_SPEECH_POLL_MS = 500;
 
@@ -665,7 +666,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
         // SOMEONE ELSE'S dialog (M23): a detached job's, which never hid this bar. The result
         // is already on screen in an unfocused bar, and nothing about that dialog closing will
         // ever hide it — so it gets the auto-hide any unfocused result gets.
-        this.scheduleAutoHide();
+        this.scheduleAutoHide(resultHoldMs(look));
       }
       return;
     }
@@ -678,7 +679,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.barStatus = null;
     // A never-focused bar (the voice path) gets no blur, so it would sit there forever.
     if (!this.window.isFocused()) {
-      this.scheduleAutoHide();
+      this.scheduleAutoHide(resultHoldMs(look));
     }
   }
 

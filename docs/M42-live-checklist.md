@@ -65,9 +65,27 @@ These are M35's boxes, done in one sitting from the real download (§3). The ste
 - [x] **4.3** M35 **H-B7-1**: the voice files downloaded on a real network, with the progress bar. *(about 3 minutes, 18:31:45 to 18:34:47 UTC. F3: Restart now restarted the app 4 s later with no visible sign. Smoke test 2 PASSED, whisper and Piper included; F6: its cache errors came from running it beside the open app.)*
 - [x] **4.4** M35 **H-B7-3**: the voice heard once, clear. *(spoken, clear.)*
 - [x] **4.5** M35 **H5**, the uninstall half: **Delete all my data**, then uninstall from Windows Settings →
-      Apps. **Pass:** no "Voice Agent" folder under that user's `AppData\Roaming` or `AppData\Local\Programs`,
-      no `voice-agent-updater` under `AppData\Local` (fixed in M42g, C3), and no shortcuts.
+      Apps. **Pass:** no `Voice Agent` folder under that user's `AppData\Local\Programs`, no `voice-agent-updater`
+      under `AppData\Local` (fixed in M42g, C3), and no shortcuts. `AppData\Roaming\voice-agent` stays, by design
+      (PRIVACY.md, "Deleting your data"): after Delete all my data it holds only the voice files, Electron's own
+      housekeeping and the empty database the restart made. *(Pass line reworded 2026-12-16, M42 finding F7: it
+      first named the Roaming folder, which is never removed.)*
   *(Sejal, 2026-12-16 00:18 IST, as VA Test: Delete all my data logged "deleted memory.db, logs" and setup opened at the key; uninstalled from Settings; `Programs\Voice Agent` and `voice-agent-updater` gone; no shortcuts. `%APPDATA%\voice-agent` stays with the voice files and an empty database made at the restart, by design (`deleteAppDataOnUninstall: false`, PRIVACY.md); the Pass line naming the Roaming folder is wrong and needs rewording.)*
+
+## Re-watches for the findings (2026-12-16)
+
+Fixed after the pass; each needs one look, on a build that has the fix (`npm run dev` is enough except R3).
+
+- [ ] **R1 (F1)** With an update ready, the notch's "Version … is ready" stays about a minute, long enough to
+      press **Restart to update**. **Pass:** pressed from the notch, the app restarts and says "Updated to …".
+      Needs a release after this fix, so it waits for the next version.
+- [ ] **R2 (F3)** Voice and privacy → **Restart now** (the voice card, after a download) or Accounts → the
+      Chrome card's. **Pass:** "Restarting…" at once, and after the restart the window opens again on that
+      page. Needs the installed app, or `npx electron .` after a build: under `npm run dev` it can't restart.
+- [ ] **R3 (F6)** The smoke test run while the app is open. **Pass:** no "Unable to move the cache" or "Gpu
+      Cache Creation failed" lines, and on a PC with saved keys the Settings line says they're usable.
+- [ ] **R4 (F4)** After a start, the first spoken tries. **Pass:** each logs "connected in … ms" or "not
+      connected (…) after … ms:" naming the step, so the next step can be chosen.
 
 ## 5. Before strangers
 

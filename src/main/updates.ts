@@ -63,12 +63,16 @@ export const DAY_MS = 24 * 60 * 60_000;
 export const RETRY_MS = 60 * 60_000;
 // After Windows said no, it isn't asked again every minute.
 export const ASK_WINDOWS_AGAIN_MS = 10 * 60_000;
+// M42 live finding F1. An offer nobody took is made again this much later in the same run. The notch
+// holds it for a minute (UPDATE_OFFER_MS, WindowsShell), and the Status page's button is always there.
+export const OFFER_AGAIN_MS = 4 * 60 * 60_000;
 
 export class Updates {
   private state: UpdateState;
   private nextCheckAt: number;
   private nextNoticeAt = 0;
-  private noticed = false;
+  // When "Version X is ready" may be offered (again). 0: not offered yet this run.
+  private nextOfferAt = 0;
   // This is the first start of a new version, and nobody has been told.
   private justUpdated = false;
   private asking = false;
@@ -167,7 +171,7 @@ export class Updates {
 
   private news(): { sentence: string; look: ResultLook } | null {
     if (this.justUpdated) return { sentence: updatedNotice(this.deps.version), look: { kind: "answer" } };
-    if (this.state.kind !== "ready" || this.noticed) return null;
+    if (this.state.kind !== "ready" || this.deps.now() < this.nextOfferAt) return null;
     return { sentence: updateNotice(this.state.version), look: { kind: "update" } };
   }
 
@@ -187,7 +191,7 @@ export class Updates {
     const news = this.news();
     if (news === null || deps.busy() || !deps.mayInterrupt()) return;
     if (this.justUpdated) this.justUpdated = false;
-    else this.noticed = true;
+    else this.nextOfferAt = deps.now() + OFFER_AGAIN_MS;
     deps.notify(news.sentence, news.look);
   }
 }

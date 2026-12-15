@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ResultLook } from "../src/core/notch/look.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
 import { LAST_VERSION, UPDATE_BUSY, UPDATE_NOT_READY } from "../src/core/updates.ts";
-import { ASK_WINDOWS_AGAIN_MS, DAY_MS, RETRY_MS, TICK_MS, Updates, type FoundUpdate, type Updater } from "../src/main/updates.ts";
+import { ASK_WINDOWS_AGAIN_MS, DAY_MS, OFFER_AGAIN_MS, RETRY_MS, TICK_MS, Updates, type FoundUpdate, type Updater } from "../src/main/updates.ts";
 
 // M42f. When an update is looked for, when it is offered, and above all when it is NOT installed. The
 // library itself is seen working by scripts/update-recon.mjs, on two real installs.
@@ -160,13 +160,19 @@ describe("looking for an update", () => {
 });
 
 describe("offering it in the notch", () => {
-  it("once a run, with the button's look", async () => {
+  it("with the button's look; not taken, again OFFER_AGAIN_MS later and not before (F1)", async () => {
     const w = world();
     await w.ready();
     await w.pass(TICK_MS);
     expect(w.said).toEqual([{ sentence: "Version 1.0.0-beta.2 is ready.", look: { kind: "update" } }]);
-    await w.pass(DAY_MS);
+    await w.pass(TICK_MS);
+    await w.pass(OFFER_AGAIN_MS - 2 * TICK_MS);
     expect(w.said).toHaveLength(1);
+    await w.pass(2 * TICK_MS);
+    expect(w.said).toHaveLength(2);
+    expect(w.said[1]).toEqual(w.said[0]);
+    await w.pass(TICK_MS);
+    expect(w.said).toHaveLength(2);
   });
 
   it("not while something is under way, or the notch is up; then as soon as it isn't", async () => {
@@ -217,7 +223,9 @@ describe("installing it", () => {
     await w.ready();
     await w.pass(TICK_MS);
     await w.pass(5 * DAY_MS);
-    expect(w.said).toHaveLength(1);
+    // Offered again since F1 (OFFER_AGAIN_MS), and still only offered.
+    expect(w.said.length).toBeGreaterThanOrEqual(2);
+    expect(w.said.every((line) => line.look.kind === "update")).toBe(true);
     expect(w.installs).toEqual([]);
   });
 

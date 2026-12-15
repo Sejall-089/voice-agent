@@ -2,7 +2,7 @@ import "./loadEnv.ts"; // FIRST: `.env`, from source only (M35)
 import { join } from "node:path";
 import * as nodeFs from "node:fs";
 import { readFileSync } from "node:fs";
-import { release } from "node:os";
+import { release, tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import {
   app,
@@ -97,6 +97,7 @@ import { hotkeyRows, type HotkeyRow } from "../core/hotkeyLabel.ts";
 import { setupStep } from "../core/firstSetup.ts";
 import { HotkeyPicker } from "./HotkeyPicker.ts";
 import { FIRST_RUN_TARGET } from "../core/notch/look.ts";
+import { takeReopen } from "../core/reopenAfterRestart.ts";
 import { HistoryDeletes } from "./settings/historyDeletes.ts";
 import { SqliteMemory } from "../core/memory/SqliteMemory.ts";
 import { SlackSender, webhookChannelWarning } from "../core/senders/SlackSender.ts";
@@ -110,6 +111,8 @@ import { SubmitMark } from "../core/timing.ts";
 import { realtimeAvailability, describeVoice, type RealtimeAvailability } from "../core/llm/realtime/availability.ts";
 import { RealtimePress, RealtimeSlot } from "../core/llm/realtime/press.ts";
 import { RealtimeSession, CONNECT_TIMEOUT_MS } from "../core/llm/realtime/session.ts";
+import { ConnectTiming } from "../core/llm/realtime/connectTiming.ts";
+import type { RealtimeTransport } from "../core/llm/realtime/protocol.ts";
 import { RealtimePlanningClient } from "../core/llm/realtime/RealtimePlanningClient.ts";
 import { DICTATION_LOCAL_MISSING, RealtimeTranscriber } from "../core/llm/realtime/RealtimeTranscriber.ts";
 import { openRealtime } from "./realtime/RealtimeConnection.ts";
@@ -275,6 +278,15 @@ const smoke = parseSmokeArg(process.argv);
 let onSecondLaunch: (() => void) | null = null;
 const isPrimaryInstance = smoke !== null ? false : claimSingleInstance(app, () => onSecondLaunch?.());
 if (smoke !== null) {
+  // M42 live finding F6. Run beside the open app, the smoke test found Chromium's caches in the data
+  // folder taken and printed "Unable to move the cache" and "Gpu Cache Creation failed": harmless, and
+  // alarming. So its web cache goes to a folder of its own (one, reused), and it keeps no GPU shader
+  // cache on disk: it has no window. Both are needed (measured beside a page holding the caches: 6
+  // errors with the cache folder alone, 0 with both). NOT by moving `sessionData`: that also moves
+  // `Local State`, which holds the key the saved keys are encrypted with, and every saved key then
+  // read as unreadable (measured, M42 F6).
+  app.commandLine.appendSwitch("disk-cache-dir", join(tmpdir(), "voice-agent-smoke-test"));
+  app.commandLine.appendSwitch("disable-gpu-shader-disk-cache");
   void app.whenReady().then(() => runSmokeMode({ resultPath: smoke.resultPath, resolveAsInstalled }));
 }
 
@@ -1055,6 +1067,13 @@ app.whenReady().then(() => {
     console.log("[main] no OpenAI key - opening Settings");
     settingsWindow.open(FIRST_RUN_TARGET);
   }
+  // M42 F3. After "Restart now", the window opens again where it was, once. Taken whatever the branch
+  // above did, so it can't wait for a later start.
+  const reopen = takeReopen(settings);
+  if (reopen !== null && setupAt === null && !firstRun(config)) {
+    console.log(`[main] restarted from Settings - opening "${reopen.page}" again`);
+    settingsWindow.open({ page: reopen.page, card: reopen.card ?? "" });
+  }
   for (const tool of tools) if (tool.name.includes("__")) connectorToolNames.add(tool.name);
   // The draft being iterated on. One per app run, in memory only — a draft is scratch state,
   // not a fact about the user, so it deliberately never reaches SQLite.
@@ -1178,14 +1197,32 @@ app.whenReady().then(() => {
       (line) => console.log(line),
     );
 
+  // M42 F4. One press's connection, timed step by step (core/llm/realtime/connectTiming.ts), so the log
+  // says which step stalled. A session that arrives after the press gave up is logged too, with its time.
+  const timedSession = (
+    timing: ConnectTiming,
+    { model, transcribeModel }: { model: string; transcribeModel: string },
+    vocabulary: ReturnType<typeof vocabularyForPress>,
+  ) => (): Promise<RealtimeSession> => {
+    const opened = (): Promise<RealtimeTransport> =>
+      openRealtime(model, credentials.openai()).then((transport) => {
+        timing.socketOpened();
+        return transport;
+      });
+    return RealtimeSession.start(opened, model, transcribeModel, {}, vocabulary).then((session) => {
+      timing.sessionReady();
+      console.log(`[realtime] ${timing.connected()}`);
+      return session;
+    });
+  };
+
   const realtimeSlot = new RealtimeSlot(() => {
     if (!realtime.available || voiceMode(settings) !== "realtime") return null;
-    const { model, transcribeModel } = realtime;
-    const vocabulary = vocabularyForPress();
+    const timing = new ConnectTiming(Date.now);
     return new RealtimePress(
-      () => RealtimeSession.start(() => openRealtime(model, credentials.openai()), model, transcribeModel, {}, vocabulary),
+      timedSession(timing, realtime, vocabularyForPress()),
       CONNECT_TIMEOUT_MS,
-      (code) => console.log(`[realtime] not connected (${code}): this instruction uses whisper and the chat model`),
+      (code) => console.log(`[realtime] not connected ${timing.failed(code)}: this instruction uses whisper and the chat model`),
       // M41c. "Send while I speak", read at every press like the voice setting.
       { stream: sendWhileSpeaking(settings) },
     );
@@ -1254,12 +1291,11 @@ app.whenReady().then(() => {
       console.log("[dictate] the monthly limit is reached: heard on this computer");
       return null;
     }
-    const { model, transcribeModel } = realtime;
-    const vocabulary = vocabularyForPress();
+    const timing = new ConnectTiming(Date.now);
     return new RealtimePress(
-      () => RealtimeSession.start(() => openRealtime(model, credentials.openai()), model, transcribeModel, {}, vocabulary),
+      timedSession(timing, realtime, vocabularyForPress()),
       CONNECT_TIMEOUT_MS,
-      (code) => console.log(`[realtime] not connected (${code}): this dictation uses whisper`),
+      (code) => console.log(`[realtime] not connected ${timing.failed(code)}: this dictation uses whisper`),
       { stream: sendWhileSpeaking(settings) },
     );
   });

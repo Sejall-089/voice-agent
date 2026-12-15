@@ -10678,6 +10678,43 @@ Post-v0:
       - **Tests:** 5605 passed, 156 skipped, 234 files (the C4 file adds one dry check and 13 skipped trials). Light process: no mutation pass.
       - **Owed:** `docs/M42-live-checklist.md`,
         0 of 19, written before her pass.
+    - **The live pass (2026-12-15 and 16): 16 of 19** (`docs/M42-live-checklist.md`), and M35's H1, H2, H-B7-1,
+      H-B7-3, H5, H-B7b and H6. beta.1 published, beta.2 installed over it from GitHub with History kept, a clean
+      install as a second Windows user passed. Open: 5.3 (the demo video), 5.5 (testers); 1.4 only if it recurs.
+    - **Its findings, and what was done (2026-12-16, light process: nothing here can act).**
+      - **F1, the notch's "Restart to update" closed before it was pressed.** Cause: the offer was an ordinary
+        unfocused result, hidden after 12 s, and offered once a run. Now held 60 s (`resultHoldMs`,
+        core/notch/look.ts), not for ever, because while the notch is up it holds Escape for the whole system;
+        an offer not taken is made again 4 h later (`OFFER_AGAIN_MS`, main/updates.ts).
+      - **F2, Settings opened after the update, and "Updated to…" seemed to be on the Status page.** Not the
+        update: her installed copy has no key saved (hers is in `.env`, read only from source), so it opens
+        Settings at every start (the log: 12:35, 12:36, 12:39). The sentence exists only in the notch
+        (updates.ts), so it was the notch over the window. No change.
+      - **F3, "Restart now" after the voice download showed nothing for 4 s, then nothing came back.** Cause:
+        the page didn't change while the old copy released its helpers, and the new one opens Settings only
+        while setup or the key is missing. Now the page says "Restarting…" at once and ignores a second
+        press, and the next start opens the window where it was, once (core/reopenAfterRestart.ts, the page
+        and card checked like any input from a page).
+      - **F4, the first 3 spoken tries after setup timed out on Realtime.** Cause not known. Found: one 5 s wait
+        (`CONNECT_TIMEOUT_MS`) covers both steps, the socket opening and the session being set up, and both
+        logged the same "timeout". Now each press logs how far it got and when (`ConnectTiming`):
+        "not connected (timeout) after 5003 ms: the socket opened at 4120 ms, the session wasn't set up", or
+        "connected in 812 ms (socket open at 640 ms)", also for a session that arrives after the press gave
+        up. Next: measure first connections after a start, on her say (her key, no audio).
+      - **F5, Electron 45 deprecates safeStorage's synchronous calls.** Not done: moving to the async ones
+        changes how saved keys are read, so it needs a plan and a check that old keys still open.
+      - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
+        open app.** Its web cache now goes to `%TEMP%\voice-agent-smoke-test` and it keeps no GPU shader
+        cache on disk (two Chromium switches, main.ts). Measured beside a hidden window holding a test data
+        folder's caches: 6 errors before, 0 after, twice. **The first fix was wrong**: moving `sessionData`
+        also moves `Local State`, which holds the key saved keys are encrypted with; a key encrypted the
+        normal way then failed to decrypt, so every saved key would have read as unreadable. Measured, and
+        replaced. With the switches, it decrypts.
+      - **F7, box 4.5's Pass line named the Roaming data folder, which stays by design.** Reworded.
+      - **F8 (found in her log), Alt+Space accepted 70 times in 3 s at 12:36:30**, in the installed copy with
+        voice off. Guess: a held key's repeats each count as a press when there is no hold handling (voice
+        off). Not looked into yet.
+      - **Tests:** 5617 passed, 156 skipped, 236 files; typecheck clean.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

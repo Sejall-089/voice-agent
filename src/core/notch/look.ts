@@ -31,6 +31,16 @@ export type ResultLook =
   | { kind: "update" };
 
 export const ANSWER: ResultLook = { kind: "answer" };
+
+// How long a result shown without focus stays up before it hides itself (WindowsShell's auto-hide).
+// Twelve seconds, except an update offer: its button needs a person to reach for the mouse, and
+// twelve seconds closed it first (M42 live finding F1). Not for ever: while the notch is up it holds
+// Escape for the whole system, so a minute, and updates.ts offers it again later.
+export const RESULT_HOLD_MS = 12_000;
+export const UPDATE_OFFER_MS = 60_000;
+export function resultHoldMs(look: ResultLook | undefined): number {
+  return look?.kind === "update" ? UPDATE_OFFER_MS : RESULT_HOLD_MS;
+}
 export const SENT: ResultLook = { kind: "answer", sent: true };
 
 // A sent result, split where its tool put the break: the outcome (the first paragraph) and the text
