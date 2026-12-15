@@ -39,12 +39,12 @@ terminal in the project folder.
 Needs: I tag `v1.0.0-beta.1` on your say, and GitHub builds a draft. *(Done 2026-12-15: the draft is on
 Releases; its hashes were checked against the installer. Nothing is published.)*
 
-- [ ] **3.1** The draft on Releases has the installer, its `.blockmap`, `.sha256` and `latest.yml`, is marked
-      pre-release, and its notes give the SHA-256. Read it, then press **Publish**.
-- [ ] **3.2** Download the installer from the release page in a browser. Its SHA-256 matches the notes
-      (the README's `Get-FileHash` line). **Pass:** the two match.
-- [ ] **3.3** SmartScreen shows "Windows protected your PC", and **More info → Run anyway** installs it.
-      **Pass:** as the README describes it.
+- [x] **3.1** The draft on Releases has the installer, its `.blockmap`, `.sha256` and `latest.yml`, is marked
+      pre-release, and its notes give the SHA-256. Read it, then press **Publish**. *(Sejal, 2026-12-15: published 12:14 UTC.)*
+- [x] **3.2** Download the installer from the release page in a browser. Its SHA-256 matches the notes
+      (the README's `Get-FileHash` line). **Pass:** the two match. *(Sejal, 2026-12-15: they match.)*
+- [x] **3.3** SmartScreen shows "Windows protected your PC", and **More info → Run anyway** installs it.
+      **Pass:** as the README describes it. *(Sejal, 2026-12-15: installed. GitHub counts one download of `latest.yml` since, likely the installed copy's first look for updates.)*
 - [ ] **3.4** Then I tag `v1.0.0-beta.2` (a change to nothing but the version), you publish it, and you leave
       the installed beta.1 running. Within a day, or a minute after its next start, the notch offers
       **Restart to update**. Press it. **Pass:** the app comes back, the notch says "Updated to version
@@ -65,13 +65,13 @@ These are M35's boxes, done in one sitting from the real download (§3). The ste
 
 ## 5. Before strangers
 
-- [ ] **5.1** M35 **H-B7b**: the look, live (its steps are in the M35 checklist).
-- [ ] **5.2** M35 **H6**: read `README.md` as a stranger would. **Pass:** nothing you can't stand behind, and
+- [x] **5.1** M35 **H-B7b**: the look, live (its steps are in the M35 checklist). *(Sejal, 2026-12-15: done.)*
+- [x] **5.2** M35 **H6**: read `README.md` as a stranger would. *(Sejal, 2026-12-15: read, it's fine.)* **Pass:** nothing you can't stand behind, and
       nothing a newcomer would need that isn't there. Say which lines to change.
 - [ ] **5.3** M35 **H7**: the demo video and GIFs, following `docs/demo-script.md`. Watch it once for anything
       private before it's shared.
-- [ ] **5.4** Turn on **Private vulnerability reporting** (repository Settings → Advanced Security). **Pass:**
-      the Security tab shows **Report a vulnerability**, as SECURITY.md says.
+- [x] **5.4** Turn on **Private vulnerability reporting** (repository Settings → Advanced Security). **Pass:**
+      the Security tab shows **Report a vulnerability**, as SECURITY.md says. *(Sejal, 2026-12-15. GitHub's API says it is enabled.)*
 - [ ] **5.5** Two or three first testers have it, each with their own key.
 
 ## Findings

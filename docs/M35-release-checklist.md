@@ -688,7 +688,7 @@ What to expect:
 
 ### B7b (look and feel): human-only
 
-- [ ] **H-B7b** The new look, live. Run the dev app (`npm run dev`) and use it once in Windows
+- [x] **H-B7b** The new look, live. Run the dev app (`npm run dev`) and use it once in Windows
       **light** mode and once in **dark** mode (Settings → Personalisation → Colours). Check:
   - the bar pops in when the hotkey opens it, and reads well in both modes;
   - speak one instruction: the waveform **moves with your voice** and goes flat when you stop;
@@ -770,7 +770,7 @@ What to expect:
       - *"someone else on the saved port: nothing is stopped";*
       - *"a REMEMBERED pid is not enough: the port must hold it now".*
   - ***Still open:** the uninstall half of H5 needs B7's installer.*
-- [ ] **H6** README read-through for tone, accuracy and claims Sejal can stand behind.
+- [x] **H6** README read-through for tone, accuracy and claims Sejal can stand behind.
 - [ ] **H7** Record the demo video and GIFs.
 - [ ] **H8** Final diff review, then **push to a new public repository from one squashed
       commit** and publish the release. Sejal does this herself; this repository stays private
