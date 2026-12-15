@@ -10,9 +10,8 @@ You submit it yourself, because it creates a SignPath account in your name. Fiel
   ours. An application sent before the demo video (5.3) and the first testers (5.5) has little to point at. The
   stronger order is: video and testers first, then apply, quoting what they produced.
 - **The download page must "mention that the project uses the SignPath Foundation for code signing"** (the
-  form's own words). Today only `docs/SIGNING.md` says we plan to apply. Before you submit, add a line under
-  README's Install section, for example "Windows builds are to be signed through SignPath Foundation; see the
-  [Code signing policy](docs/SIGNING.md)." Its full credit line goes in once SignPath signs.
+  form's own words). Done 2026-12-16: README's Install section has a **Code signing** paragraph naming
+  SignPath Foundation and linking the policy. The full credit line goes in once SignPath signs.
 - **Read the SignPath Foundation Code of Conduct** (linked from the form's first checkbox) before you tick it.
   Ticking it also says you understand certificates "may be revoked if terms are violated".
 - The form has a reCAPTCHA, which is yours to complete.
@@ -31,8 +30,7 @@ https://github.com/Sejall-089/voice-agent
 
 **Download URL**
 https://github.com/Sejall-089/voice-agent#install
-(Use README's Install section rather than the Releases page, once it carries the SignPath line above. Releases
-pages can't hold that line until a release's notes are written with it.)
+(README's Install section, because it names SignPath Foundation. The Releases pages don't name it yet.)
 
 **Privacy Policy URL**
 https://github.com/Sejall-089/voice-agent/blob/master/PRIVACY.md

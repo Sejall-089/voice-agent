@@ -43,6 +43,10 @@ of ours, because there isn't one.
 
 It should match the one in the release notes. Capitals don't matter.
 
+**Code signing:** Windows builds are to be signed through [SignPath Foundation](https://signpath.org), which
+signs open-source projects for free. Until it does, the warning above stays. The
+[Code signing policy](docs/SIGNING.md) says who can release and how each build is made.
+
 **If Windows blocks it with no "Run anyway",** Smart App Control is probably on (Windows Security → App &
 browser control). It stops every unsigned app, and Windows may not let you turn it back on once it's off. I'd
 leave it on and wait for a signed version. Work PCs may block the app too.
