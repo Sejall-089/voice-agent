@@ -16,20 +16,24 @@ The two window scripts that need someone at the keyboard, re-run on Electron 45.
 measured; send me the output, or say it's done and I'll read it. Run them with the app closed, from your
 terminal in the project folder.
 
-- [ ] **1.1** `npx electron scripts/scale-recon.cjs`. It shows a few labelled cards. Change the display scale
+- [x] **1.1** `npx electron scripts/scale-recon.cjs`. It shows a few labelled cards. Change the display scale
       (Settings → System → Display → Scale, 125% to 150%), wait for the cards to settle, then put it back.
       **Pass:** FIXED-HIDDEN opens centred at the new scale, as on Electron 33, and there's no NOTE asking for
       a repeat. It changes no setting itself and sends no keys.
-- [ ] **1.2** `npx electron scripts/key-hold-recon.cjs`. Tap Ctrl+M once, hold it about 2 seconds, then
+  *(Sejal, 2026-12-15, scale 150% to 125%: only the VISIBLE windows were on screen at the change, so the run is valid. FIXED-HIDDEN opened at x 448, centred in the 1536-wide work area for a 640-wide card; APP-HIDDEN opened off centre at 384, the old fault the fix exists for. The NOTE came at the change back to 150%, after Done, when every window was already shown, and does not apply to the first change.)*
+- [x] **1.2** `npx electron scripts/key-hold-recon.cjs`. Tap Ctrl+M once, hold it about 2 seconds, then
       about 5. **Pass:** each hold is seen as held until you let go, and the release is seen within about
       50 ms, as on Electron 33. It reads the keyboard only.
-- [ ] **1.3** History's **Copy** button on an entry. **Pass:** the entry's text pastes into Notepad.
+  *(Sejal, 2026-12-15: two holds, about 1.2 s (20.31 to 21.50 s) and about 4.9 s (23.80 to 28.69 s). Each was seen as held all the way, the key repeating every 30 ms, and each release was seen 32 ms and 21 ms after the last repeat. No separate tap: the 40 s ran out at a third press, Ctrl alone at 37.27 s.)*
+- [x] **1.3** History's **Copy** button on an entry. **Pass:** the entry's text pastes into Notepad.
+  *(Sejal, 2026-12-15: done.)*
 - [ ] **1.4** If it happens again: a press of about 9 seconds where you spoke and nothing came back. Say
       roughly when, and I'll read the log for it. *(Seen once in M41's live pass; not explained.)*
 
 ## 2. Spending (M42d)
 
-- [ ] **2.1** On a day you've used the app, compare **Status → Spending** with OpenAI's usage page
+- [x] **2.1** On a day you've used the app, compare **Status → Spending** with OpenAI's usage page
+  *(Sejal, 2026-12-15: the app said about $0.08 for today, counted since 15 December; OpenAI's usage page said $0.07 for 15 December, within 20%. Seen mid-afternoon IST, so both still counting.)*
       (platform.openai.com → Usage) for the same project. **Pass:** the app's figure is within about 20% of
       OpenAI's. OpenAI's days are in UTC and the app's month is in your time, so compare a whole month, or
       allow for the 5½ hours at its edges. Other programs using the same key count only on OpenAI's side.
@@ -45,7 +49,8 @@ Releases; its hashes were checked against the installer. Nothing is published.)*
       (the README's `Get-FileHash` line). **Pass:** the two match. *(Sejal, 2026-12-15: they match.)*
 - [x] **3.3** SmartScreen shows "Windows protected your PC", and **More info → Run anyway** installs it.
       **Pass:** as the README describes it. *(Sejal, 2026-12-15: installed. GitHub counts one download of `latest.yml` since, likely the installed copy's first look for updates.)*
-- [ ] **3.4** Then I tag `v1.0.0-beta.2` (a change to nothing but the version), you publish it, and you leave
+- [x] **3.4** Then I tag `v1.0.0-beta.2` (a change to nothing but the version), you publish it, and you leave
+  *(Sejal, 2026-12-15: updated beta.1 to beta.2; the log shows "installing 1.0.0-beta.2, then starting again" at 12:39:05 and "updated from 1.0.0-beta.1 to 1.0.0-beta.2" at 12:39:36 UTC. Two findings: **F1** the notch's "Restart to update" line closed by itself before she could press it, so she used the Status page's button; **F2** after the restart the Settings window opened on its Accounts page, and the "Updated to version" line showed on the Status page rather than the notch. History survived the update. It is the same history as the copy run from source, because both use the one data folder, `%APPDATA%\voice-agent`.)*
       the installed beta.1 running. Within a day, or a minute after its next start, the notch offers
       **Restart to update**. Press it. **Pass:** the app comes back, the notch says "Updated to version
       1.0.0-beta.2.", and History and memory are as they were.
@@ -55,13 +60,14 @@ Releases; its hashes were checked against the installer. Nothing is published.)*
 These are M35's boxes, done in one sitting from the real download (§3). The steps are in
 `docs/M35-release-checklist.md` ("Clean install as a second Windows user").
 
-- [ ] **4.1** M35 **H1**: SmartScreen, the smoke test, the first-run setup.
-- [ ] **4.2** M35 **H2**: the real hotkeys, the microphone permission, a first spoken instruction.
-- [ ] **4.3** M35 **H-B7-1**: the voice files downloaded on a real network, with the progress bar.
-- [ ] **4.4** M35 **H-B7-3**: the voice heard once, clear.
-- [ ] **4.5** M35 **H5**, the uninstall half: **Delete all my data**, then uninstall from Windows Settings →
+- [x] **4.1** M35 **H1**: SmartScreen, the smoke test, the first-run setup. *(Sejal, 2026-12-15, as VA Test, beta.2 from the release page: hash checked, SmartScreen's "Windows protected your PC" shown and passed with More info → Run anyway, installed, smoke test 1 PASSED with the 2 expected warnings, setup done with a key made for the test.)*
+- [x] **4.2** M35 **H2**: the real hotkeys, the microphone permission, a first spoken instruction. *(Alt+Space typed and spoken both answered; Ctrl+M typed a sentence into Notepad once the voice files were in. F4: the first 3 spoken tries after setup timed out on Realtime and fell back, then it worked from the 4th.)*
+- [x] **4.3** M35 **H-B7-1**: the voice files downloaded on a real network, with the progress bar. *(about 3 minutes, 18:31:45 to 18:34:47 UTC. F3: Restart now restarted the app 4 s later with no visible sign. Smoke test 2 PASSED, whisper and Piper included; F6: its cache errors came from running it beside the open app.)*
+- [x] **4.4** M35 **H-B7-3**: the voice heard once, clear. *(spoken, clear.)*
+- [x] **4.5** M35 **H5**, the uninstall half: **Delete all my data**, then uninstall from Windows Settings →
       Apps. **Pass:** no "Voice Agent" folder under that user's `AppData\Roaming` or `AppData\Local\Programs`,
       no `voice-agent-updater` under `AppData\Local` (fixed in M42g, C3), and no shortcuts.
+  *(Sejal, 2026-12-16 00:18 IST, as VA Test: Delete all my data logged "deleted memory.db, logs" and setup opened at the key; uninstalled from Settings; `Programs\Voice Agent` and `voice-agent-updater` gone; no shortcuts. `%APPDATA%\voice-agent` stays with the voice files and an empty database made at the restart, by design (`deleteAppDataOnUninstall: false`, PRIVACY.md); the Pass line naming the Roaming folder is wrong and needs rewording.)*
 
 ## 5. Before strangers
 

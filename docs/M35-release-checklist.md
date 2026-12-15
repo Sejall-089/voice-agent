@@ -559,11 +559,11 @@ confused you.
 - whether the voice was clear;
 - `smoke-1.txt` and `smoke-2.txt`, if anything in them was not PASS.
 
-- [ ] **H1** Clean install: SmartScreen click-through (step 4), smoke test (5), first-run screen
+- [x] **H1** Clean install: SmartScreen click-through (step 4), smoke test (5), first-run screen
       understandable without the README (6).
-- [ ] **H2** Real hotkeys (7, 12), microphone permission (10), first voice instruction end to
+- [x] **H2** Real hotkeys (7, 12), microphone permission (10), first voice instruction end to
       end (11).
-- [ ] **H-B7-1** The real download on a real network, with the progress bar (8).
+- [x] **H-B7-1** The real download on a real network, with the progress bar (8).
 - [x] **H-B7-2** *Covered by tests, not run on a clean machine (Sejal's decision, 2026-11-20).*
   - *This PC has the VC++ runtime installed machine-wide, so a second Windows user can't show the
     message.*
@@ -583,7 +583,7 @@ confused you.
     - *the B6 real run: `--smoke-test` with a DLL-less whisper-cli copy FAILED, exit 1, naming the
       Visual C++ Redistributable (S16).*
   - *Running it on a clean Windows in a VirtualBox VM is in `docs/post-release-ideas.md`.*
-- [ ] **H-B7-3** The ljspeech voice heard once, clear (11).
+- [x] **H-B7-3** The ljspeech voice heard once, clear (11).
 
 ### Results
 
@@ -740,7 +740,7 @@ What to expect:
   unexplained one-off; the console line now names the cause if it recurs.*
 - [ ] **H4** ~~Calendar setup path as a stranger would do it.~~ **Not applicable for beta.1**:
       Calendar is run-from-source only (B4 skipped). Instead: confirm the README says so plainly.
-- [ ] **H5** Uninstall leaves nothing surprising, and "delete all my data" really clears it.
+- [x] **H5** Uninstall leaves nothing surprising, and "delete all my data" really clears it.
   - B7: uninstall from Settings → Apps. Expect `%LOCALAPPDATA%\Programs\Voice Agent` gone, and
     `%APPDATA%\voice-agent` kept (including `speech\` if voice was downloaded).
   - In Settings → *Your data*, press **Delete all my data…** with the agent's Chrome open.
