@@ -3,6 +3,7 @@
 //   1. typecheck            4. out/THIRD_PARTY_LICENSES.txt, from the exact production packages
 //   2. npm test             5. electron-builder --win nsis  →  dist/Voice-Agent-Setup-<v>.exe
 //   3. npm run build        6. dist/Voice-Agent-Setup-<v>.exe.sha256, and dist/RELEASE_NOTES.md
+//   (and before 5, build/privacy.txt from PRIVACY.md: the installer's Privacy page)
 //
 // GitHub runs it for a version tag (M42f, .github/workflows/release.yml) and leaves a draft. It never
 // publishes anything itself.
@@ -36,6 +37,8 @@ step("typecheck", "npm run typecheck");
 if (!skipTests) step("tests", "npm test");
 step("build", "npm run build");
 step("third-party licences", "node scripts/third-party-licenses.mjs");
+// M42 (for SignPath): the installer's Privacy page shows the policy being shipped.
+step("installer privacy page", "node scripts/installer-privacy.mjs");
 step("installer", "npx electron-builder --win nsis --publish never");
 
 const name = `Voice-Agent-Setup-${version}.exe`;
@@ -64,6 +67,8 @@ writeFileSync(
 **New here?** Download \`${name}\` below and run it. The app isn't signed yet, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**. On a PC with Smart App Control on, Windows blocks it completely.
 
 SHA-256: \`${sha}\`
+
+[Code signing policy](https://github.com/Sejall-089/voice-agent/blob/master/docs/SIGNING.md) · [Privacy](https://github.com/Sejall-089/voice-agent/blob/master/PRIVACY.md): the installer shows the privacy policy, and lets you turn crash reports off.
 `,
 );
 console.log(`\nReleased ${name}${skipTests ? " (TESTS SKIPPED — not for publishing)" : ""}`);

@@ -1,0 +1,132 @@
+VOICE AGENT - PRIVACY POLICY
+
+This is PRIVACY.md as it was when this installer was made. The current one is at https://github.com/Sejall-089/voice-agent/blob/master/PRIVACY.md
+
+The settings named here are in the Voice Agent window. It opens by itself the first time, and afterwards from the gear in the notch or by starting the app again while it is running.
+
+There is no server behind this app. It has no accounts and no analytics: it doesn't report how you use it. You bring your own API keys. What leaves your machine goes directly from your PC to the services you configured, under your own account with each. Besides those, it asks GitHub for updates, and the one thing it sends to its developer is a short crash report when it breaks, which you can turn off: see Crash reports.
+
+In short: by default each request sends OpenAI what you said, the text on your clipboard and one picture of your screen. Each has a switch on the Voice and privacy page.
+
+WHAT STAYS ON YOUR MACHINE
+
+- Speech to text, if you choose it. With How it hears you set to On this computer (Voice and privacy), your voice is transcribed locally by whisper.cpp. Audio is written to a temporary file for one transcription and deleted right after, including when it fails. The default is OpenAI Realtime, which sends the recording to OpenAI: see below.
+- Dictation (Ctrl+M, typing what you say into any window) goes the way How it hears you says. With OpenAI Realtime (the default), what you dictate goes to OpenAI, streamed as you speak when Send while I speak is on. With Tidy what I dictate on (off by default), the words it heard go back once more to be tidied (filler sounds out, punctuation and capitals fixed); the tidied text is typed only if it has your words, otherwise what was heard is typed. Turn on Private dictation (Voice and privacy) to keep dictation on this PC, heard by whisper. If you press Escape while dictating with Send while I speak on, what you said has already reached OpenAI, though nothing is done with it. What you dictate is never written to the log.
+- Text to speech. Spoken replies are made locally by Piper, always. No reply audio comes from or goes to anyone.
+- The voice files (only if you press Download voice files in Settings): about 240 MB, fetched once from GitHub (whisper.cpp, Piper) and Hugging Face (the models). Those two sites see your IP address and what is downloaded, as for any download; nothing about you or your data is sent. The files live in the speech folder inside the app's data folder.
+- Memory. Facts you teach it ("remember the team is #social") are stored in a local SQLite database, memory.db, in the app's data folder (%APPDATA%\voice-agent).
+- The action log. Each instruction, the tool it ran, its arguments and the result are kept in the same database, so you can see what the app did. Results can include text it read, such as an email summary.
+- Your history. Each instruction you give, how you gave it (typed or spoken) and the text the app showed as its answer are kept in the same database, one row per instruction. The History page lists them, where you can search, copy, ask again or delete one. A follow-up question ("and the second one?") is sent to the model with the few most recent of them. The clipboard and screenshots are never stored, so they are never in it. Nothing is deleted on its own: use Clear history (below).
+- Logs. The app writes a diagnostic log to logs\voice-agent.log in its data folder (at most two files of 1 MB each; the older one is replaced). It holds what the app decided and did, and the results it showed you, much like the action log. Keys and tokens are masked before anything is written. Nothing leaves your machine unless you export it (below).
+- Exporting the log (Settings -> Your data -> Export log) saves a copy you choose where to put, for example to attach to a bug report. In the copy, keys and tokens, email addresses and your Windows user folder are always masked. By default it also leaves out what your instructions returned and what the model wrote (results, the model's replies, plans it proposed, instruction excerpts); a box, off by default, includes them. Read the file before you share it.
+- This month's spend (M42d). An estimated total for the month, the day counting began, and your limit if you set one. Not what was asked, or when. Clear history keeps it; Delete all my data doesn't.
+- Keys. They are stored in the app's data folder, encrypted with Windows' per-user protection. A developer running from source can use a .env file instead.
+
+WHAT IS SENT TO THE MODEL API (OPENAI, OR ANTHROPIC IF YOU CHOSE IT)
+
+Every request to OpenAI's text model asks it not to store the request (store: false). OpenAI's own rules on keeping data for abuse checks still apply.
+
+Each instruction makes a planning call. It contains:
+
+- the instruction you typed or said, as text (with OpenAI Realtime chosen, the recording was sent first to be transcribed: see the next section);
+- the clipboard's text, if it holds any. The clipboard is captured when you press the hotkey and is included in every planning call, whether or not the instruction is about it, so the model can resolve "this". Don't press the hotkey with a password or anything secret on the clipboard. You can stop this entirely: turn off Include clipboard text in requests in Settings. It applies to the very next instruction, with no restart. With it off, "summarize this" and "send this" can't see what you copied.
+- a picture of the screen you're on, unless you turn it off. When you press the hotkey, the app takes one picture of the display under your mouse pointer (at most 1280 pixels wide, as a JPEG of about 80 KB) so the model can answer "what's this error?" or "where do I change the font?". It goes with that one instruction and is then discarded: it is never saved to disk, the action log or the log file (the log notes only its size). The app's own bar, status pill and pointer are kept out of the picture. Anything else on that screen is in it, so don't press the hotkey with something private showing. Turn off Let it see my screen when I ask in Settings and no picture is taken at all; it applies to the very next instruction;
+- the title of the window you were in;
+- the last few turns (up to three recent instructions, the tool each ran and its result, from the last 10 minutes), so follow-up questions work;
+- the current date and time.
+
+Some tools then make a second call with more:
+
+- email and page text the tools read: the open Gmail message for a reply, the open Notion page for an addition;
+- the text being summarized, rewritten or formatted for Slack;
+- facts from memory the task needs, such as your preferred tone and your name for a reply;
+- pointing (off unless you turn it on): the names of the controls in one window ("File", "Send", a tab title), the names on your taskbar (pinned and running apps, Network, Volume, Battery, the clock and date, the weather), your question as you asked it, and the same picture of the screen when that setting is on. Where the pointer goes still comes from Windows, never from the picture.
+
+Model providers have their own data policies for API traffic. Check your provider's.
+
+WHAT IS SENT WHEN OPENAI REALTIME HEARS YOU (THE DEFAULT)
+
+With How it hears you set to OpenAI Realtime (Voice and privacy), and an OpenAI key:
+
+- When you press the hotkey, the app opens a connection to OpenAI's Realtime API carrying only its settings (the transcription model, gpt-transcribe unless LLM_TRANSCRIBE_MODEL says otherwise, and the audio format). Nothing you said or have on screen is in it.
+- While you speak (with Send while I speak on, the default), your voice goes over that connection as you talk, so the words are ready when you stop. When you press Enter, the app asks for the words of what was sent. Then the planning call above goes over the same connection, as text and the picture of the screen, exactly the content listed above. Typed instructions use it too.
+- The setup's microphone check (M42c) opens the microphone while that step is on screen, to draw how loud it is. Nothing is recorded, kept or sent.
+- Holding the hotkey (M41d): while you hold the hotkey (Alt+Space unless you chose another) or Ctrl+M, the app checks every 20 ms whether those keys are still down, so it knows when you let go. It reads only those keys, only during that press, and nothing leaves this computer. It never reads what else you type.
+- Help it hear my names (off by default, Voice and privacy): when it is on, each press also sends a short list of names so they are spelled your way. The list holds your Slack channel names, the apps the app opens, the services it connects to, and short things you asked it to remember (three words or fewer). It never holds what you copied, your screen or your history.
+- If you press Escape or start typing, what was sent is cleared, and on Escape the connection is closed at once. What you said before that has already reached OpenAI, though nothing is done with it.
+- With Send while I speak off (Voice and privacy), the recording goes only when you press Enter. Escape, typing, or nothing heard then sends nothing.
+- If OpenAI Realtime can't be reached, the app listens on this computer instead and says nothing was sent. If it was reached but didn't send back what you said, the app listens on this computer and says your recording did reach OpenAI.
+- The recording is never written to disk by this app, and the log notes only that it was sent.
+
+Choose On this computer and no recording leaves your PC; your instruction still goes to the model as text.
+
+WHAT GOES TO THE OTHER SERVICES YOU CONNECT
+
+Only when an instruction uses them, and for sends and creates only after you approve the exact text in a confirm dialog:
+
+- Slack: the message you approved, to the channel shown.
+- Linear / GitHub: the issue title and body you approved, to the team or repository you set. Searches send your search words.
+- Gmail / Notion: these run inside the separate Chrome the app launched, signed in as you.
+- Google Calendar (run-from-source only): event reads, and the creates and moves you approve.
+
+UPDATES
+
+The installed app asks GitHub whether there is a new version of it, a minute after it starts and once a day, and downloads it from there. As with any download, GitHub's servers see your IP address. Nothing else about you or your PC is sent, and no id: the update library would make one up for each PC, so the app sends the same made-up one from every PC instead. There is no switch for this yet.
+
+CRASH REPORTS
+
+When the installed app breaks, it recovers by itself and tells its developer what broke, so you don't have to. This is on by default. To turn it off, go to Settings -> Voice and privacy -> Send crash reports. Off takes effect at once, and a report still waiting to be sent is deleted. You can also turn it off while installing: the installer shows this policy, then a Send crash reports box to untick. An installer run silently with /CRASHREPORTS=0 turns it off the same way. The installer can only turn reports off, never back on: installing again leaves your choice as it was.
+
+Everything a report holds:
+
+- the app's, Windows' and Electron's version numbers;
+- what stopped (the notch, the jobs notch, the settings window, a helper process, or the app);
+- the kind of error (such as TypeError) and its code (such as ECONNRESET or 429);
+- where in the app's own code it happened: up to five function names and line numbers;
+- whether the app recovered, the time, and a random number that is new for each report.
+
+What is never in it: what you said or typed, answers, what you copied, your screen, window titles, file names and folders (they can hold your name), your keys, and the error's own message, because messages can quote any of these. Nothing in it says who you are or ties two reports to the same PC. There are no memory dumps.
+
+Where it goes: to Sentry (https://sentry.io), a company that collects crash reports for developers, and is stored in the US. As with any connection, Sentry's servers see your IP address; the project is set not to store it.
+
+At most ten are sent a day. With no internet, up to ten wait in crash-state.json in the data folder. Nothing is sent when the app is run from source. The fields are a fixed list in src/core/crashReport.ts, and tests plant keys, names, paths and sentences in errors and check that none gets out.
+
+WHAT THE APP CAN DO ON SCREEN
+
+- Dictation types the words you just spoke into the focused window, using keystrokes.
+- Pointing reads one window's controls and the taskbar's through Windows UI Automation and draws a marker and an arrow. It never clicks.
+- Screen pictures are taken only when you press the hotkey, one per instruction, and only while Let it see my screen when I ask is on.
+- Gmail / Notion automation happens only inside the agent's own Chrome profile. See SECURITY.md for the risk that comes with it.
+
+The risk tiers and confirm gates that bound all of this are described in SECURITY.md.
+
+CLEARING YOUR HISTORY
+
+Clear history (Settings -> Your data) deletes your past instructions and their answers from the database, and empties the log files. After it, the bar's thread is empty and a follow-up question can't refer to anything from before. It asks first, in a Windows dialog.
+
+It keeps:
+
+- remembered facts, your settings and your saved keys;
+- anything still running, or still shown in the jobs notch: those are cleared by the next Clear history once they have left the pill (dismissed, or faded after you have seen them).
+
+Deleting a row in a database leaves its text in the file until something overwrites it, so the app also rebuilds the file. If another program has the database open, that step can't finish and the app says so: some text may stay in the file until you clear history again.
+
+DELETING YOUR DATA
+
+Uninstalling removes the app. Your data folder stays, so a reinstall keeps your memory. To remove it, use Delete all my data in Settings -> Your data. After a confirm, the app:
+
+- closes the agent's Chrome, if it can confirm that Chrome is its own;
+- clears its web storage;
+- restarts.
+
+On that start, before anything else opens, it deletes:
+
+- the memory database: memory, the action log, jobs, your settings and your saved keys;
+- the logs, and any crash report still waiting to be sent;
+- the agent's Chrome profile, which signs that Chrome out of Gmail and Notion.
+
+Settings then opens as on a first run and says what was deleted. If something couldn't be deleted, it says that instead: for example, when the agent's Chrome was still open because it was started by hand.
+
+The downloaded voice files are kept (the speech folder in the data folder): they hold nothing personal, and deleting them would mean downloading 240 MB again. The confirm and the sentence afterwards both say so. Delete the folder by hand if you want it gone.
+
+What else remains is Electron's own housekeeping (caches, Local State, Preferences), which holds none of your data. To remove every trace, delete %APPDATA%\voice-agent yourself after uninstalling.

@@ -113,6 +113,17 @@ installed beta.2 updating to it is R1.)*
       (`scripts/safestorage-recon.mjs`, `scripts/ask-recon/settings-window.ts`).
   *(Sejal, 2026-12-16, installed beta.3 updated to beta.4 at 20:39:54 UTC. beta.3's last start still logged the decryptString deprecation; beta.4's starts logged none, and no "could not be decrypted" or "no OpenAI key". The key beta.3 saved answered at 20:41:25; saved again at 20:41:56, Restart now reopened Accounts at 20:41:58 and the next instruction answered at 20:42:12. Smoke test beside the open app: PASSED, exit 0, "the OpenAI key is set", no "is deprecated" line.)*
 
+- [ ] **R7 (for SignPath)** The installer's Privacy page and crash-report switch. Needs the next release. Use a
+      second Windows user, or a PC without Voice Agent, for the first two parts, because the pages show only on
+      an install that isn't an update.
+      - Run the installer by double-clicking it. After the welcome page there is a **Privacy** page showing the
+        privacy policy. It scrolls to the end, the button says Next (not "I Agree"), and nothing is garbled.
+      - Next comes a **Crash reports** page with **Send crash reports when Voice Agent breaks** ticked. Untick
+        it and finish. On the app's first start, Settings → Voice and privacy shows crash reports **off**, and
+        the log says `[main] crash reports: turned off at install`.
+      - On your own install, the update from beta.4 shows neither page, and your crash-report setting is as it was.
+      Already checked by script (2026-12-16, `scripts/installer-privacy-recon.mjs`, a test build): see spec.md.
+
 ## 5. Before strangers
 
 - [x] **5.1** M35 **H-B7b**: the look, live (its steps are in the M35 checklist). *(Sejal, 2026-12-15: done.)*

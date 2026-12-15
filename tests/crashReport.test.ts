@@ -13,7 +13,7 @@ import {
   type CrashRequest,
 } from "../src/core/crashReport.ts";
 import { CrashReporter } from "../src/main/recovery/CrashReporter.ts";
-import { CRASH_STATE_FILE, CrashStore, MAX_REPORTS_A_DAY } from "../src/main/recovery/CrashStore.ts";
+import { CRASH_STATE_FILE, CrashStore, INSTALL_OFF_FILE, MAX_REPORTS_A_DAY } from "../src/main/recovery/CrashStore.ts";
 
 // M42b. What may be in a crash report, when one may be sent, and how many. The report is on by default,
 // so the first half of this file is a promise to people who were never asked: it plants private things
@@ -384,5 +384,103 @@ describe("sending", () => {
     w.answer = "offline";
     await w.start().report(notch("crashed"));
     expect(w.log).toEqual(["[crash] report not sent (page-gone notch): no connection; it waits"]);
+  });
+});
+
+// M42 (for SignPath): "Send crash reports" unticked in the installer leaves INSTALL_OFF_FILE in the data
+// folder (build/installer.nsh). The real store, in a real folder; the reporter is the app's.
+describe("off at install", () => {
+  let folder: string;
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), "va-install-choice-"));
+  });
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+  const marker = (): string => join(folder, INSTALL_OFF_FILE);
+  const plant = (): void => writeFileSync(marker(), "");
+  const statePath = (): string => join(folder, CRASH_STATE_FILE);
+  const reporter = (store: CrashStore, posted: unknown[]) =>
+    new CrashReporter({
+      store,
+      installed: true,
+      environment: () => ({ ...ENV, id: "0".repeat(32) }),
+      now: () => new Date(2026, 11, 16, 12, 0, 0),
+      post: async (request) => {
+        posted.push(request);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        return 200;
+      },
+      log: () => undefined,
+    });
+  const crashed = (): CrashFacts => ({ kind: "page-gone", part: "notch", reason: "crashed", recovered: true });
+
+  it("the installer's note alone keeps reports off, before the app has applied it, with a report waiting", async () => {
+    const store = new CrashStore(folder, nodeFs);
+    reporter(store, []).record(crashed());
+    expect(store.pending()).toHaveLength(1);
+    plant();
+    const posted: unknown[] = [];
+    expect(store.reportsOn()).toBe(false);
+    await reporter(store, posted).sendWaiting();
+    await reporter(store, posted).report(crashed());
+    expect(posted).toEqual([]);
+  });
+
+  it("applied: off is saved, what was waiting is dropped, the note is gone, and it stays off", async () => {
+    const store = new CrashStore(folder, nodeFs);
+    reporter(store, []).record(crashed());
+    plant();
+    expect(store.applyInstallChoice()).toBe("turned-off");
+    expect(existsSync(marker())).toBe(false);
+    expect(JSON.parse(readFileSync(statePath(), "utf8"))).toMatchObject({ reports: false, pending: [] });
+    const posted: unknown[] = [];
+    await reporter(new CrashStore(folder, nodeFs), posted).report(crashed());
+    expect(posted).toEqual([]);
+    // The next start has nothing to apply.
+    expect(new CrashStore(folder, nodeFs).applyInstallChoice()).toBe("none");
+  });
+
+  it("no note: nothing changes, whether reports are on or off", () => {
+    const on = new CrashStore(folder, nodeFs);
+    expect(on.applyInstallChoice()).toBe("none");
+    expect(on.reportsOn()).toBe(true);
+    expect(existsSync(statePath())).toBe(false); // nothing written either
+    on.setReportsOn(false);
+    expect(on.applyInstallChoice()).toBe("none");
+    expect(on.reportsOn()).toBe(false);
+  });
+
+  it("off saved but the note can't be removed: kept, still off, and the next start is the same", () => {
+    plant();
+    const stuck = { ...nodeFs, unlinkSync: () => { throw Object.assign(new Error("EBUSY: resource busy or locked, unlink"), { code: "EBUSY" }); } } as unknown as typeof nodeFs;
+    const store = new CrashStore(folder, stuck);
+    expect(store.applyInstallChoice()).toBe("kept-off");
+    expect(store.reportsOn()).toBe(false);
+    expect(new CrashStore(folder, stuck).applyInstallChoice()).toBe("kept-off");
+    expect(new CrashStore(folder, nodeFs).applyInstallChoice()).toBe("turned-off");
+  });
+
+  it("off can't be saved (a full disk): the note stays and keeps reports off", async () => {
+    plant();
+    const full = { ...nodeFs, writeFileSync: () => { throw Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }); } } as unknown as typeof nodeFs;
+    const store = new CrashStore(folder, full);
+    expect(store.applyInstallChoice()).toBe("kept-off");
+    expect(existsSync(marker())).toBe(true);
+    const posted: unknown[] = [];
+    await reporter(store, posted).report(crashed());
+    expect(posted).toEqual([]);
+  });
+
+  it("a note that can't be checked counts as there: off", () => {
+    const blind = { ...nodeFs, existsSync: (path: string) => { if (String(path).endsWith(INSTALL_OFF_FILE)) throw new Error("EPERM: operation not permitted"); return nodeFs.existsSync(path); } } as unknown as typeof nodeFs;
+    expect(new CrashStore(folder, blind).reportsOn()).toBe(false);
+  });
+
+  it("a damaged crash-state.json with the note: off, and the note is applied over it", () => {
+    writeFileSync(statePath(), "{not json");
+    plant();
+    const store = new CrashStore(folder, nodeFs);
+    expect(store.applyInstallChoice()).toBe("turned-off");
+    expect(store.reportsOn()).toBe(false);
   });
 });

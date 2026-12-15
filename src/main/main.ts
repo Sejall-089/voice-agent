@@ -304,6 +304,11 @@ const fileLog = createFileLog({ userData: userDataFolder, fs: nodeFs, warn: cons
 // M42b. RECOVERING BY ITSELF, and crash reports. Everything that decides is in src/main/recovery/ and
 // core/{recovery,crashReport}.ts, and tested there; here is only what it is wired to.
 const crashStore = new CrashStore(userDataFolder, nodeFs);
+// M42 (for SignPath): "Send crash reports" unticked in the installer. Applied before the reporter exists,
+// so nothing can be sent first; until it is, the installer's file itself keeps reports off. The primary
+// instance only: the smoke test and a second launch write nothing. Said once the log file is connected
+// (teeConsole, below): a line printed before then never reaches it (installer-privacy-recon found that).
+const installChoice = isPrimaryInstance ? crashStore.applyInstallChoice() : "none";
 const crashReporter = new CrashReporter({
   store: crashStore,
   installed: app.isPackaged,
@@ -362,6 +367,8 @@ class PageLostError extends Error {}
 
 if (isPrimaryInstance) {
   teeConsole(fileLog);
+  if (installChoice === "turned-off") console.log("[main] crash reports: turned off at install");
+  if (installChoice === "kept-off") console.warn("[main] crash reports: off at install; the choice could not be saved yet, so the installer's note stays and keeps them off");
   logUnhandledRejections(
     process,
     (line) => console.error(line),

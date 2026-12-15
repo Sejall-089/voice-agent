@@ -161,6 +161,9 @@ There is no switch for this yet.
 When the installed app breaks, it recovers by itself and tells its developer what broke, so you
 don't have to. This is **on by default**. To turn it off, go to Settings → *Voice and privacy* →
 **Send crash reports**. Off takes effect at once, and a report still waiting to be sent is deleted.
+You can also turn it off while installing: the installer shows this policy, then a **Send crash reports**
+box to untick. An installer run silently with `/CRASHREPORTS=0` turns it off the same way. The installer can
+only turn reports off, never back on: installing again leaves your choice as it was.
 
 **Everything a report holds:**
 - the app's, Windows' and Electron's version numbers;

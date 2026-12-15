@@ -11,6 +11,12 @@ import { recentRestarts } from "../../core/recovery.ts";
 // then nothing is sent: turning it off must hold even when the file is damaged.
 
 export const CRASH_STATE_FILE = "crash-state.json";
+// M42 (for SignPath). Written by the installer (build/installer.nsh) when "Send crash reports" was unticked,
+// or run with /CRASHREPORTS=0. While it is there reports are OFF, whatever crash-state.json says; the app's
+// first start moves the choice into crash-state.json and removes it only once that is read back as off.
+export const INSTALL_OFF_FILE = "crash-reports-off-at-install";
+
+export type InstallChoice = "none" | "turned-off" | "kept-off";
 export const MAX_REPORTS_A_DAY = 10;
 export const MAX_PENDING = 10;
 
@@ -19,6 +25,7 @@ export interface CrashStoreFs {
   readFileSync(path: string, encoding: "utf8"): string;
   writeFileSync(path: string, data: string, encoding: "utf8"): void;
   renameSync(from: string, to: string): void;
+  unlinkSync(path: string): void;
 }
 
 interface State {
@@ -35,16 +42,42 @@ const UNREADABLE: State = { ...FRESH, reports: false };
 
 export class CrashStore {
   private readonly path: string;
+  private readonly installOff: string;
 
   constructor(
     folder: string,
     private readonly fs: CrashStoreFs,
   ) {
     this.path = win32.join(folder, CRASH_STATE_FILE);
+    this.installOff = win32.join(folder, INSTALL_OFF_FILE);
   }
 
   reportsOn(): boolean {
-    return this.read().reports;
+    return !this.offAtInstall() && this.read().reports;
+  }
+
+  // Once, at start, before anything can send. "turned-off": the installer's choice is now in
+  // crash-state.json and its file is gone. "kept-off": it could not be written, or the file could not be
+  // removed, so the file stays and keeps reports off; the next start tries again.
+  applyInstallChoice(): InstallChoice {
+    if (!this.offAtInstall()) return "none";
+    this.setReportsOn(false);
+    if (this.read().reports) return "kept-off";
+    try {
+      this.fs.unlinkSync(this.installOff);
+    } catch {
+      return "kept-off";
+    }
+    return "turned-off";
+  }
+
+  // A file that can't be checked counts as there: off must hold when the answer is unknown.
+  private offAtInstall(): boolean {
+    try {
+      return this.fs.existsSync(this.installOff);
+    } catch {
+      return true;
+    }
   }
 
   // Off also forgets whatever had not been sent yet.

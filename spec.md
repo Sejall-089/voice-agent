@@ -10761,6 +10761,38 @@ Post-v0:
           beta.3 saved answered after the update; saved again and restarted, it reopened Accounts and answered;
           the OpenAI card shows Saved. The smoke test beside the open app: PASSED, the key set, no "is
           deprecated".
+      - **For SignPath: the installer's privacy page and crash-report switch** (plan approved 2026-12-16; full
+        process, it decides whether data leaves the PC). SignPath's terms (signpath.org/terms, read 2026-12-16)
+        ask software that sends user data to systems the user didn't specify to describe it in a privacy policy,
+        "display this policy during installation", and offer "installation options to disable these functions".
+        The one such thing is crash reports, to Sentry. OpenAI and the connectors use the person's own keys, and
+        the update check sends nothing about them. **Built:**
+        - **Two pages after the welcome**, on a first install only. **Privacy** shows PRIVACY.md as plain text,
+          on electron-builder's own license page with Next in place of "I Agree" (a file-fed box: NSIS strings
+          are too short to hold the policy). `build/privacy.txt` is made by `scripts/installer-privacy.mjs`,
+          run by `npm run release`. **Crash reports** has a ticked **Send crash reports** box. The plan said one
+          page; two were needed because the license box can't hold a checkbox.
+        - **Unticked**, or a silent install with `/CRASHREPORTS=0`, the installer writes
+          `crash-reports-off-at-install` into the data folder. A ticked box writes nothing, so the installer
+          can only turn reports off. An update writes nothing.
+        - **The app:** while that note is there, reports are off, whatever crash-state.json says
+          (`CrashStore.reportsOn`, the switch's one home). Its first start saves off, reads it back, and only
+          then removes the note (`applyInstallChoice`), before the reporter exists. A note that can't be checked
+          counts as there.
+        - **Docs:** README names the "Code signing policy" (docs/SIGNING.md), and the release notes link it. SIGNING.md
+          describes the switch and links OpenAI's, Sentry's and GitHub's privacy policies. PRIVACY.md describes
+          the installer's box. SignPath's credit line goes in once it signs.
+        - **Tests:** 7 for the switch over the real store, and 10 for the text and the installer script.
+        - **Mutations, 8 of 8 caught:** off not saved, the note ignored, the note never removed, removed without
+          the read-back, an unreadable note counted as absent, waiting reports kept, sections dropped from the
+          text, the note written on an update.
+        - **`scripts/installer-privacy-recon.mjs`**, run from an ordinary terminal on a test build ("Voice Agent
+          Install Test"): **13 of 13** on the second run. **Its first run found a real fault:** the "turned off
+          at install" line was printed before the console is connected to the log file, so it never reached the
+          log. It is now said after. Checked: `/S /CRASHREPORTS=0` writes the note where the app really reads
+          it, the first start turns reports off and removes the note, a plain reinstall leaves them off, an
+          update writes nothing, a fresh plain install leaves them on, and the uninstall leaves nothing.
+        - **Owed:** her look, R7, on the next release (the pages need a person's eyes).
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
         open app.** Its web cache now goes to `%TEMP%\voice-agent-smoke-test` and it keeps no GPU shader
         cache on disk (two Chromium switches, main.ts). Measured beside a hidden window holding a test data
@@ -10778,7 +10810,7 @@ Post-v0:
         logs nothing about holding or sending. The test that said "not with no voice" pinned the old rule and
         was changed with it. Mutations: tracking only with voice again failed 2 bar tests; logging the tap
         in the silent mode failed 1. Light process otherwise: it adds no action.
-      - **Tests:** 5628 passed, 156 skipped, 236 files; typecheck clean (after F5).
+      - **Tests:** 5647 passed, 156 skipped, 237 files; typecheck clean (after the SignPath switch).
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in

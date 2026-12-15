@@ -29,8 +29,9 @@ of ours, because there isn't one.
 
 1. Open [Releases](https://github.com/Sejall-089/voice-agent/releases) and download
    `Voice-Agent-Setup-<version>.exe` from the newest one.
-2. Run it. **Windows will warn you**, because the app isn't signed yet: "Windows protected your PC". Choose
-   **More info**, then **Run anyway**.
+2. Run it. **Windows will warn you**, because the app isn't signed yet (see the
+   [Code signing policy](docs/SIGNING.md)): "Windows protected your PC". Choose **More info**, then **Run anyway**.
+   The installer shows the privacy policy, then a **Send crash reports** box you can untick.
 3. It installs for you only, with no administrator password, and a short setup opens: your key, your
    microphone, one thing to try, and what the app can see.
 
@@ -102,7 +103,8 @@ By default, each request sends OpenAI what you said, **the text on your clipboar
 screen you're on**. So don't press the hotkey with a password copied, or with something private showing. Both
 have a switch, under **Voice and privacy**. Your recordings and the pictures are never saved by the app.
 
-If the app crashes, it sends a short crash report with no content in it. That has a switch too.
+If the app crashes, it sends a short crash report with no content in it. That has a switch too, and you can
+untick it in the installer, before the app ever runs.
 
 The whole list is in [PRIVACY.md](PRIVACY.md). What the app is able to do on your PC, and what limits it, is in
 [SECURITY.md](SECURITY.md).
@@ -156,6 +158,6 @@ You need Node 24. The app opens its setup, and you can paste a key there.
   source, connecting each service, and what has and hasn't been proved.
 - [ARCHITECTURE.md](ARCHITECTURE.md): diagrams. [spec.md](spec.md): scope and decisions.
 - [CONTRIBUTING.md](CONTRIBUTING.md): the tests, building the installer, and making a release.
-- [docs/SIGNING.md](docs/SIGNING.md): who can release, and how builds are made.
+- [Code signing policy](docs/SIGNING.md): who can release, how builds are made, and signing.
 
 MIT licence. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

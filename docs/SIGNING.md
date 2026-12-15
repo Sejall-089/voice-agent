@@ -20,7 +20,19 @@ open-source projects for free, once there is a public release. This page will sa
 
 ## Privacy
 
-What the app sends, and to whom, is in [PRIVACY.md](../PRIVACY.md).
+What the app sends, and to whom, is in [PRIVACY.md](../PRIVACY.md). The installer shows that policy, and then
+a **Send crash reports** box. Crash reports are the one thing the app sends to a service you didn't choose.
+Untick the box and none is sent, or run a silent install with `/CRASHREPORTS=0`. They stay off until you
+turn them on in Settings.
+
+Everything else goes to services you set up with your own key or account, under their own privacy policies:
+
+- [OpenAI](https://openai.com/policies/privacy-policy/): what you say, and the context you allow, when you
+  give an instruction;
+- [Sentry](https://sentry.io/privacy/): crash reports, if you leave them on;
+- [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement): update
+  checks and downloads, which send nothing about you;
+- Slack, Linear, Google and Notion, only if you connect them.
 
 ## Removing it
 
