@@ -288,3 +288,52 @@ describe("one press at a time (M41d)", () => {
     expect(w.releases).toHaveLength(1);
   });
 });
+
+// M42 live finding F8: with voice off a press is tracked with nothing to send (`null`), only so its
+// auto-repeats are dropped. It says nothing about holding or sending.
+describe("watch only: a press with nothing to send (M42 F8)", () => {
+  it("held: its repeats are dropped; letting go runs nothing and says nothing; then a press goes through", async () => {
+    const w = world();
+    let handled = 0;
+    const press = w.bar.gate(() => {
+      handled += 1;
+      w.bar.press(null);
+    });
+    press();
+    w.watch.emit(0b11, true);
+    await vi.advanceTimersByTimeAsync(HOLD_MS + 100);
+    for (let i = 0; i < 10; i += 1) press();
+    expect(handled).toBe(1);
+    w.watch.emit(0b00);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(w.releases).toEqual([]);
+    expect(w.log).toEqual(["[hold] Alt+Space repeats ignored while it is held"]);
+    expect(w.watch.stops).toBeGreaterThan(0);
+    press();
+    expect(handled).toBe(2);
+  });
+
+  it("tapped: silent, and the next press goes through", async () => {
+    const w = world();
+    w.bar.press(null);
+    w.watch.emit(0b01, true);
+    await vi.advanceTimersByTimeAsync(HOLD_MS + 50);
+    expect(w.log).toEqual([]);
+    let handled = 0;
+    w.bar.gate(() => (handled += 1))();
+    expect(handled).toBe(1);
+  });
+
+  it("when it cannot watch (watcher not ready, no reading, keys it can't read): silent, nothing tracked", async () => {
+    const notReady = world();
+    notReady.watch.ready = false;
+    notReady.bar.press(null);
+    const noReading = world();
+    noReading.bar.press(null);
+    await vi.advanceTimersByTimeAsync(HOLD_MS + 50);
+    const unreadable = world("Alt+Nonsense");
+    unreadable.bar.press(null);
+    for (const w of [notReady, noReading, unreadable]) expect(w.log).toEqual([]);
+    expect(notReady.watch.watches).toHaveLength(0);
+  });
+});

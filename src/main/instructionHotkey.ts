@@ -143,7 +143,7 @@ export interface InstructionHotkeyDeps {
   realtime?: { begin(): void; take(): PressLike | null };
   // M41d. Hold-to-talk (core/holdToTalk.ts HoldBinding.press): a spoken press is tracked, and
   // letting go after a hold sends (`spokenRelease`). Absent: Enter only, as before.
-  hold?: { press(onRelease: () => boolean): void };
+  hold?: { press(onRelease: (() => boolean) | null): void };
   // M42d. The monthly limit (overLimit.ts): true when it is reached, and then it has said so. Absent:
   // no limit.
   overLimit?: (who: string) => boolean;
@@ -303,7 +303,8 @@ export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): (options
     console.log(asking ? "[main] ask again accepted" : "[main] instruction hotkey accepted");
     // M41d. A spoken press is tracked from this moment, the hotkey's own. "Ask again" opens a
     // typed box and records nothing, so it has no hold.
-    if (!asking && voice !== null) hold?.press(spokenRelease(voice, shell));
+    // M42 F8: with voice off too, with nothing to send on letting go, so the press's repeats are dropped.
+    if (!asking) hold?.press(voice !== null ? spokenRelease(voice, shell) : null);
     detach?.("hotkey");
 
     // 5. Barge-in. Here as well as in startRecording() on purpose: this fires the instant the

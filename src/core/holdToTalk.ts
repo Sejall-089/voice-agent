@@ -19,6 +19,11 @@
 //     of them are up: dictation types into another window next, and a Ctrl still down would turn
 //     the typing into shortcuts.
 //
+// M42 live finding F8: with voice off, nothing was tracked, so nothing dropped the repeats: a held
+// Alt+Space was accepted 70 times in 3 s, each one starting the bar over. A press can now be tracked
+// with no release (`onRelease` null): its keys are watched only so its repeats are dropped, and it
+// says nothing in the log about holding or sending, since there is nothing to send.
+//
 // THE RULE, per accepted press:
 //   * Any of the keys up before HOLD_MS: a tap. Nothing more is watched; Enter sends, as before.
 //   * All of them still down at HOLD_MS: a hold. When all are up, `onRelease` runs: the same
@@ -110,7 +115,8 @@ export function acceleratorKeys(accelerator: string): number[] | null {
 // accepted press.
 export interface HoldBinding {
   gate(handler: () => void): () => void;
-  press(onRelease: () => boolean): void;
+  // `null`: watch only to drop the repeats (a typed bar, voice off); letting go does nothing.
+  press(onRelease: (() => boolean) | null): void;
 }
 
 interface Active {
@@ -121,7 +127,7 @@ interface Active {
   latest: number | null;
   pressedAt: number;
   timer: ReturnType<typeof setTimeout>;
-  onRelease: () => boolean;
+  onRelease: (() => boolean) | null;
   repeatsLogged: boolean;
 }
 
@@ -171,17 +177,18 @@ export class HoldToTalk {
     };
   }
 
-  private press(id: string, accelerator: string | null, onRelease: () => boolean): void {
+  private press(id: string, accelerator: string | null, onRelease: (() => boolean) | null): void {
     // Only one press is tracked: a new one replaces whatever an earlier one left.
     this.clear();
     const label = accelerator ?? "the hotkey";
     const keys = accelerator === null ? null : acceleratorKeys(accelerator);
+    // Untracked, its repeats get through, as before F8. Said only where a hold could have sent.
     if (keys === null) {
-      this.log(`[hold] ${label} cannot be watched: Enter sends`);
+      if (onRelease !== null) this.log(`[hold] ${label} cannot be watched: Enter sends`);
       return;
     }
     if (!this.watcher.isReady()) {
-      this.log("[hold] the key watcher is not ready: Enter sends");
+      if (onRelease !== null) this.log("[hold] the key watcher is not ready: Enter sends");
       return;
     }
     const active: Active = {
@@ -207,13 +214,14 @@ export class HoldToTalk {
       // Any key up before the hold line: a tap.
       if ((sample.down & active.full) !== active.full) {
         this.clear();
-        this.log(`[hold] ${active.label} tapped: Enter sends`);
+        if (active.onRelease !== null) this.log(`[hold] ${active.label} tapped: Enter sends`);
       }
       return;
     }
     // Holding: let go when every key is up.
     if ((sample.down & active.full) === 0) {
       this.clear();
+      if (active.onRelease === null) return;
       const seconds = ((this.now() - active.pressedAt) / 1000).toFixed(1);
       const sent = active.onRelease();
       this.log(`[hold] ${active.label} let go after ${seconds} s: ${sent ? "sending" : "nothing to send"}`);
@@ -224,14 +232,14 @@ export class HoldToTalk {
     if (this.active !== active) return;
     if (active.latest === null) {
       this.clear();
-      this.log(`[hold] no key reading in ${this.holdMs} ms: Enter sends`);
+      if (active.onRelease !== null) this.log(`[hold] no key reading in ${this.holdMs} ms: Enter sends`);
       return;
     }
     // Every reading is judged as it arrives, and one with any key up has already ended the press
     // as a tap. So a press still here, with a reading, has every key down: a hold. (The mutation
     // pass found the check this replaced could never fail.)
     active.phase = "holding";
-    this.log(`[hold] ${active.label} held: let go to send`);
+    if (active.onRelease !== null) this.log(`[hold] ${active.label} held: let go to send`);
   }
 
   private clear(): void {

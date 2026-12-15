@@ -34,7 +34,8 @@ afterEach(() => vi.useRealTimers());
 
 // The bar, as WindowsShell behaves: showInput stays pending until Enter (submit) or a release
 // (submitSpoken, only while the voice records); typing abandons the voice.
-function barWorld() {
+// `withVoice` false: the bar is typed only (no OpenAI key and no whisper), as in M42 live finding F8.
+function barWorld(withVoice = true) {
   const watch = new FakeKeyWatch();
   const log: string[] = [];
   const hold = new HoldToTalk(watch, { log: (line) => log.push(line) });
@@ -81,7 +82,7 @@ function barWorld() {
   const onHotkey = createOnInstructionHotkey({
     shell,
     dictation: null,
-    voice,
+    voice: withVoice ? voice : null,
     speech: null,
     chain: { isRunning: () => false },
     runInstruction: (text) => {
@@ -137,6 +138,27 @@ describe("the bar's hotkey, held (M41d)", () => {
     w.watch.emit(0b00);
     await vi.advanceTimersByTimeAsync(DELAY + 50);
     expect(w.runs).toEqual(["what's the time"]);
+  });
+
+  // M42 live finding F8: her installed copy, voice off, accepted a held Alt+Space 70 times in 3 s.
+  it("voice off: a held Alt+Space is one press, its repeats dropped; letting go sends nothing; the next press goes through", async () => {
+    const w = barWorld(false);
+    w.press();
+    w.watch.emit(0b11, true);
+    await vi.advanceTimersByTimeAsync(500);
+    for (let i = 0; i < 70; i += 1) {
+      w.press();
+      await vi.advanceTimersByTimeAsync(30);
+    }
+    expect(w.presses()).toBe(1);
+    expect(w.log.filter((line) => line.includes("repeats ignored"))).toHaveLength(1);
+    w.watch.emit(0b00);
+    await vi.advanceTimersByTimeAsync(DELAY + 50);
+    expect(w.runs).toEqual([]);
+    // Nothing about holding or sending: there is nothing to send.
+    expect(w.log.some((line) => /held: let go|let go after|Enter sends/.test(line))).toBe(false);
+    w.press();
+    expect(w.presses()).toBe(2);
   });
 
   it("a tap, then Enter: as before, and letting go sends nothing", async () => {
@@ -213,9 +235,11 @@ describe("what letting go does (M41d)", () => {
 });
 
 describe("only an accepted press is tracked (M41d)", () => {
-  it("the bar: not for a blocked press, not for Ask again, not with no voice", async () => {
+  // M42 F8 changed this rule: with no voice a press IS tracked, with nothing to send on letting go
+  // (`null`), so its repeats are dropped. Before, it was not tracked at all.
+  it("the bar: not for a blocked press or Ask again; with no voice, tracked with nothing to send", async () => {
     const presses: string[] = [];
-    const hold = { press: () => void presses.push("press") };
+    const hold = { press: (onRelease: (() => boolean) | null) => void presses.push(onRelease === null ? "watch only" : "press") };
     const shell: InstructionHotkeyShell = {
       isConfirmPending: () => true,
       isAskPending: () => false,
@@ -235,11 +259,12 @@ describe("only an accepted press is tracked (M41d)", () => {
 
     const open = { ...shell, isConfirmPending: () => false };
     createOnInstructionHotkey({ ...base, shell: open, voice })({ prefill: "what's the time" });
-    createOnInstructionHotkey({ ...base, shell: open, voice: null })();
     expect(presses).toEqual([]);
+    createOnInstructionHotkey({ ...base, shell: open, voice: null })();
+    expect(presses).toEqual(["watch only"]);
 
     createOnInstructionHotkey({ ...base, shell: open, voice })();
-    expect(presses).toEqual(["press"]);
+    expect(presses).toEqual(["watch only", "press"]);
   });
 
   it("dictation: tracked when accepted, not when the bar is busy", () => {

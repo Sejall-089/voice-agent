@@ -10731,8 +10731,14 @@ Post-v0:
         replaced. With the switches, it decrypts.
       - **F7, box 4.5's Pass line named the Roaming data folder, which stays by design.** Reworded.
       - **F8 (found in her log), Alt+Space accepted 70 times in 3 s at 12:36:30**, in the installed copy with
-        voice off. Guess: a held key's repeats each count as a press when there is no hold handling (voice
-        off). Not looked into yet.
+        voice off. **Cause (read in the code, reproduced in a test):** Electron sets no MOD_NOREPEAT, so a held
+        hotkey repeats (M41d measured it), and `HoldToTalk.gate` drops the repeats only while a press is
+        tracked; `instructionHotkey.ts` tracked a press only when voice was on. With voice off every repeat
+        passed every guard and started the bar over. **Fixed (2026-12-16):** with voice off the press is
+        tracked too, with nothing to send (`press(null)`): its keys are watched only to drop the repeats, and it
+        logs nothing about holding or sending. The test that said "not with no voice" pinned the old rule and
+        was changed with it. Mutations: tracking only with voice again failed 2 bar tests; logging the tap
+        in the silent mode failed 1. Light process otherwise: it adds no action.
       - **Tests:** 5617 passed, 156 skipped, 236 files; typecheck clean.
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
         with P12.
