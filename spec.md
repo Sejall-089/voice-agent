@@ -10804,6 +10804,10 @@ Post-v0:
           - Her own install, beta.4 with reports on, updated to beta.5 with neither page, and reports stayed on.
           - Seen and left as harmless: the policy box shows a blinking text cursor before its first line,
             because the box has the focus.
+        - **The SignPath application, drafted** (2026-12-16, `docs/signpath-application.md`): every field of the
+          real form (signpath.org/apply, read in a browser, nothing typed into it). Before it is sent: the download
+          page must mention SignPath Foundation, and reputation is thin (0 stars, 16 installer downloads), so the
+          draft suggests applying after the demo video (5.3) and the first testers (5.5). Hers to submit.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
         open app.** Its web cache now goes to `%TEMP%\voice-agent-smoke-test` and it keeps no GPU shader
         cache on disk (two Chromium switches, main.ts). Measured beside a hidden window holding a test data
