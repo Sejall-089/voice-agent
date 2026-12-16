@@ -186,6 +186,12 @@ What it settles:
       she is not looking at. The script now also prints the tab windows' stacking order (top first, through
       FindWindowEx); her re-run of the two-tab case decides. The title match is the fallback only if that fails,
       and is ambiguous for two folders with the same name.
+    - **Settled by her re-run, 2026-12-16:** two tabs, both on Downloads, a different .pdf selected in each. Run 1
+      (first tab in front): the first tab's window was top of the stacking order. Run 2 (second tab clicked to the
+      front): the second tab's was. Both tabs were visible and both matched the title both times, so neither of those
+      could tell. **The build takes the tab whose own window (IShellBrowser.GetWindow) is the first
+      ShellTabWindowClass child (FindWindowEx), the recon's own method.** Its log line names the method, so a
+      re-watch can see it ran.
   - **Not run:** a cloud-only OneDrive file, a file inside a zip.
 - **Her reading run, 2026-12-16** (`document-read-recon.mjs` on her files):
 
