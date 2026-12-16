@@ -103,8 +103,8 @@ Some tools then make a second call with more:
 
 When an answer needs fresh facts (the news, today's weather, a score, opening hours), the app asks
 OpenAI to search the web for it. That is one more call to OpenAI, with `store: false` like the rest.
-A quick question (the weather, the news, a score) goes to OpenAI's smaller, faster model, `gpt-6-luna`;
-a careful one (a place's hours, health, law, a fare) to the app's usual model. Either way it contains:
+A quick question (the weather, the news, a release date) goes to OpenAI's smaller, faster model, `gpt-6-luna`;
+a careful one (a place's hours, health, law, a fare, a score or result) to the app's usual model. Either way it contains:
 
 - **the search**, as the planning call worded it from what you asked;
 - **your country and time zone**, as Windows is set (for example "IN" and "Asia/Kolkata"), so "the
