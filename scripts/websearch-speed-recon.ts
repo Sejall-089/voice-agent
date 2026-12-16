@@ -35,7 +35,8 @@
 //
 //   npx vite-node scripts/websearch-speed-recon.ts                 # DRY: prints the plan
 //   REAL_MODEL=1 npx vite-node scripts/websearch-speed-recon.ts    # paid
-//   options: --cap 1.5 (USD, hard stop), --trials 2, --care (below),
+//   options: --cap 1.5 (USD, hard stop), --trials 2, --care (below), --question <words> (only the questions
+//            containing them, e.g. --question "Formula 1"),
 //            --skip 1:0,1:1 (trial:question-index pairs already measured, for every variant; the first run
 //            stopped at 11 of 40 when the account ran out of credit, 2026-12-16)
 //   --care: THE APP'S QUICK AND CAREFUL SEARCHES, as built (2026-12-16): each question carries the label the
@@ -114,7 +115,9 @@ const CARE_OF: Record<string, SearchCare> = {
   "when does the Shatabdi from Delhi to Chandigarh leave tomorrow": "careful",
 };
 const VARIANTS = CARE ? CARE_VARIANTS : SPEED_VARIANTS;
-const QUESTIONS = CARE ? Object.keys(CARE_OF) : SPEED_QUESTIONS;
+const ONLY = arg("question");
+const QUESTIONS = (CARE ? Object.keys(CARE_OF) : SPEED_QUESTIONS).filter((q) => ONLY === undefined || q.includes(ONLY));
+if (QUESTIONS.length === 0) throw new Error(`no question contains "${ONLY}"`);
 const applies = (v: Variant, question: string): boolean => v.only === undefined || CARE_OF[question] === v.only;
 const LOCATION = { country: "IN", timezone: "Asia/Kolkata" };
 

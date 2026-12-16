@@ -11142,7 +11142,16 @@ Post-v0:
           - A misrouted careful question no longer gets the line, but careful labelling is now 18/18 on
             Realtime and on chat.
           - 2 mutations, both caught: quick given the line, and the line given to the wrong side.
-          - Not re-measured by a paid search.
+          - **Re-measured on her say: the F1 question on luna, 3 trials, $0.032**
+            (`websearch-speed-recon.ts --care --question "Formula 1" --trials 3`; the script gained `--question`).
+            - Answers: "Max Verstappen won … Abu Dhabi Grand Prix, December 6, 2026" (right); "George Russell won
+              … the 2026 Abu Dhabi Grand Prix" (**wrong, said with no hedge**); "I can't verify the latest race
+              result right now" (no sources).
+            - The winner was checked by a separate web search: Verstappen, passing Piastri on the penultimate lap.
+            - So without the line luna answers more, and once in 3 it answers wrongly. Its speed this time:
+              median 6.3 s, because 2 of 3 also opened a page; one search took 2.5 s.
+            - Across both runs, luna's F1 answers were: right 3, "can't confirm" 3, wrong 1. A sports result is
+              still labelled quick.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
