@@ -11009,6 +11009,30 @@ Post-v0:
           count as one call.
         - All five weather answers were right and alike, luna's included.
         - Its F1 answer and the pharmacy case were not seen on the other variants. The rest waits for credit.
+        **Finished 2026-12-16 on her say** (`--skip 1:0,1:1`: the 30 not yet run, about $0.53; both runs
+        together about $0.71). All 40 combined, 8 or 9 per variant:
+
+        | Variant | Median | First word | Slowest | Over 8 s | No sources |
+        |---|---|---|---|---|---|
+        | as built | 7.8 s | 5.5 s | 9.1 s | 2 | 3 |
+        | effort none | 7.9 s | 6.9 s | 14.8 s | 3 | 2 |
+        | context low | 7.0 s | 5.5 s | 12.4 s | 2 | 2 |
+        | fast (terra) | 6.3 s | 4.8 s | 13.3 s | 1 | 4 |
+        | luna fast | **3.3 s** | **2.9 s** | **5.5 s** | 0 | 3 |
+
+        - **On terra no setting is reliably faster.** Each still searched twice now and then, taking 12 to 15
+          s. "fast" lost a source most often (4 of 8).
+        - **`gpt-6-luna` (effort none, context low, max_tool_calls 1) halved the wait, never took over 5.5 s,
+          and costs about 1.1 cents a search against 1.8.**
+        - **Luna's quality:**
+          - Weather and news were as good as terra's.
+          - F1: 2 of 3 right; once it said it couldn't verify.
+          - The pharmacy, asked twice: it said "Yes... open now" from an area listing. Every terra variant said
+            it couldn't confirm that branch, or asked which one.
+          - So luna states local facts more boldly than the sources allow.
+        - **Streaming saves less than hoped:** the first word comes 0.4 to 3 s before the end.
+        - Planning adds 1.3 to 2.1 s before any search.
+        - Which way to go is her call: luna (faster, cheaper, bolder) or terra as built.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

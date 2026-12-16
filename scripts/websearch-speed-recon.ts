@@ -35,7 +35,10 @@
 //
 //   npx vite-node scripts/websearch-speed-recon.ts                 # DRY: prints the plan
 //   REAL_MODEL=1 npx vite-node scripts/websearch-speed-recon.ts    # paid
-//   options: --cap 1.5 (USD, hard stop), --trials 2
+//   options: --cap 1.5 (USD, hard stop), --trials 2,
+//            --skip 1:0,1:1 (trial:question-index pairs already measured, for every variant; the first run
+//            stopped at 11 of 40 when the account ran out of credit, 2026-12-16)
+//   The run stops at the first refusal that says the account has no credit (core/errors.ts isNoCredit).
 
 import "dotenv/config";
 import OpenAI from "openai";
@@ -43,6 +46,7 @@ import { ownKey } from "../src/core/credentials.ts";
 import { searchRequest } from "../src/core/llm/openaiSearch.ts";
 import { readSearchReply, type SearchReply } from "../src/core/llm/searchResponse.ts";
 import { asTheAppResolves, realModelGate } from "../tests/eval/realModel.ts";
+import { isNoCredit } from "../src/core/errors.ts";
 
 function arg(name: string): string | undefined {
   const at = process.argv.indexOf(`--${name}`);
@@ -50,6 +54,7 @@ function arg(name: string): string | undefined {
 }
 const CAP_USD = Number(arg("cap") ?? "1.5");
 const TRIALS = Number(arg("trials") ?? "2");
+const SKIP = new Set((arg("skip") ?? "").split(",").filter((s) => s.length > 0));
 
 // USD per million tokens, from llm-prices.json and the models page (read 2026-12-16), and a search.
 const RATES: Record<string, { input: number; cachedInput: number; output: number }> = {
@@ -83,8 +88,8 @@ const QUESTIONS = [
 ];
 const LOCATION = { country: "IN", timezone: "Asia/Kolkata" };
 
-const calls = VARIANTS.length * QUESTIONS.length * TRIALS;
-const estimate = TRIALS * QUESTIONS.length * VARIANTS.reduce((sum, v) => sum + v.estimateUsd, 0);
+const calls = VARIANTS.length * (QUESTIONS.length * TRIALS - SKIP.size);
+const estimate = (QUESTIONS.length * TRIALS - SKIP.size) * VARIANTS.reduce((sum, v) => sum + v.estimateUsd, 0);
 const env = asTheAppResolves(process.env as Record<string, string | undefined>);
 const gate = realModelGate({
   name: "websearch-speed-recon",
@@ -133,7 +138,8 @@ const rows: Row[] = [];
 let spent = 0;
 
 run: for (let trial = 1; trial <= TRIALS; trial++) {
-  for (const question of QUESTIONS) {
+  for (const [index, question] of QUESTIONS.entries()) {
+    if (SKIP.has(`${trial}:${index}`)) continue;
     for (const v of VARIANTS) {
       if (spent > CAP_USD) {
         console.log(`STOP  the estimate reached $${spent.toFixed(3)}, past --cap`);
@@ -159,6 +165,10 @@ run: for (let trial = 1; trial <= TRIALS; trial++) {
           error: `${e.constructor?.name ?? "Error"} status=${e.status ?? "-"} code=${e.code ?? "-"}`,
         });
         console.log(`  [${v.name}] "${question}": REFUSED ${rows.at(-1)!.error}`);
+        if (isNoCredit(e.code, (error as { type?: unknown }).type)) {
+          console.log("STOP  the OpenAI account has no credit left; nothing more was sent");
+          break run;
+        }
         continue;
       }
       const totalMs = Date.now() - started;
