@@ -380,13 +380,14 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
-2. `PROJECT_CONTEXT_UPDATE_12.md` — status through M39, and what comes next
-3. `PROJECT_CONTEXT_UPDATE_11.md` — M37 and taskbar pointing
-4. `PROJECT_CONTEXT_UPDATE_10.md` — M20 to M36
-5. `spec.md` §9 (M20 to M43) and the checklists above — the detail behind them. M40 to M43 have no narrative
-   update yet: read their §9 entries, `docs/capabilities-roadmap.md` (roadmap v2, M40 to M51) and `docs/M43-plan.md`
-6. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
-7. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
+2. `PROJECT_CONTEXT_UPDATE_13.md` — status through M43 (roadmap v2, hearing, the beta, web search and reading), and what comes next (M44)
+3. `docs/capabilities-roadmap.md` — roadmap v2, M40 to M51
+4. `PROJECT_CONTEXT_UPDATE_12.md` — M38 and M39
+5. `PROJECT_CONTEXT_UPDATE_11.md` — M37 and taskbar pointing
+6. `PROJECT_CONTEXT_UPDATE_10.md` — M20 to M36
+7. `spec.md` §9 (M20 to M43) and the checklists above — the detail behind them
+8. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
+9. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
    through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus
    `future_scope_post_m14.md`
 
