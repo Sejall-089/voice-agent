@@ -192,7 +192,13 @@ What it settles:
       could tell. **The build takes the tab whose own window (IShellBrowser.GetWindow) is the first
       ShellTabWindowClass child (FindWindowEx), the recon's own method.** Its log line names the method, so a
       re-watch can see it ran.
-  - **Not run:** a cloud-only OneDrive file, a file inside a zip.
+  - **Run after, 2026-12-16:**
+    - **A cloud-only OneDrive file** (a .xlsx after "Free up space"): still a regular file on disk, attributes 0x501620,
+      which hold RecallOnDataAccess (0x400000) and Offline (0x1000). Reading its attributes did not fetch it. **The
+      build refuses a file with either flag**, before anything reads it, so asking about a file never downloads it.
+    - **A file inside a zip** (a .md): filesystem=False and not a regular file on disk, so "exactly one regular file"
+      already refuses it. The path runs through the .zip.
+  - **Still not run:** a real scanned PDF (the reading run); the made-up PDF with no text layer covers it.
 - **Her reading run, 2026-12-16** (`document-read-recon.mjs` on her files):
 
   | File | Result |
