@@ -1,0 +1,60 @@
+{
+  "_captured": "2026-12-16, scripts/websearch-recon.ts, gpt-6.1-terra at low effort, store:false. Trimmed: ids and encrypted reasoning removed, action.sources cut to 5 (sourcesTotal is the real count).",
+  "status": "completed",
+  "model": "gpt-6.1-terra",
+  "output": [
+    {
+      "type": "web_search_call",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "queries": [
+          "weather: Delhi, India"
+        ],
+        "query": "weather: Delhi, India",
+        "sources": [
+          {
+            "type": "api",
+            "name": "oai-weather"
+          }
+        ],
+        "sourcesTotal": 1
+      }
+    },
+    {
+      "type": "message",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [],
+          "logprobs": [],
+          "text": "In Delhi today, December 16, it’s **17°C (63°F) with hazy sunshine**. The forecast high is 21°C (70°F), with a low of 8°C (46°F).\n\nAir quality is expected to be **very unhealthy**."
+        }
+      ],
+      "phase": "final_answer",
+      "role": "assistant"
+    }
+  ],
+  "usage": {
+    "input_tokens": 4826,
+    "input_tokens_details": {
+      "cache_write_tokens": 4446,
+      "cache_write_tokens_details": {
+        "ttl_12h_tokens": 0,
+        "ttl_30m_tokens": 4446
+      },
+      "cached_tokens": 0
+    },
+    "output_tokens": 96,
+    "output_tokens_details": {
+      "reasoning_tokens": 36
+    },
+    "total_tokens": 4922
+  },
+  "tool_usage": {
+    "web_search": {
+      "num_requests": 1
+    }
+  }
+}

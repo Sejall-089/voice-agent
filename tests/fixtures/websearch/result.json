@@ -1,0 +1,85 @@
+{
+  "_captured": "2026-12-16, scripts/websearch-recon.ts, gpt-6.1-terra at low effort, store:false. Trimmed: ids and encrypted reasoning removed, action.sources cut to 5 (sourcesTotal is the real count).",
+  "status": "completed",
+  "model": "gpt-6.1-terra",
+  "output": [
+    {
+      "type": "web_search_call",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "queries": [
+          "most recent formula 1 race winner December 2026 abu dhabi grand prix results",
+          "2026 F1 final race results winner December 2026"
+        ],
+        "query": "most recent formula 1 race winner December 2026 abu dhabi grand prix results",
+        "sources": [
+          {
+            "type": "url",
+            "url": "https://www.cyclingnews.com/pro-cycling/teams-riders/tadej-pogacar-voted-bbc-world-sport-star-ahead-of-formula-1-winter-olympics-and-athletics-stars-cyclings-first-winner-since-1963/"
+          },
+          {
+            "type": "url",
+            "url": "https://www.techradar.com/entertainment/live/tyson-fury-vs-anthony-joshua-live"
+          },
+          {
+            "type": "url",
+            "url": "https://www.formula1.com/en/results/2026/races"
+          },
+          {
+            "type": "url",
+            "url": "https://www.formula1.com/en/results/2026/races/1302/abudhabil/race-result"
+          },
+          {
+            "type": "url",
+            "url": "https://api.fia.com/news/f1-verstappen-takes-dramatic-abu-dhabi-victory-after-late-pass-piastri"
+          }
+        ],
+        "sourcesTotal": 52
+      }
+    },
+    {
+      "type": "message",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [
+            {
+              "type": "url_citation",
+              "end_index": 184,
+              "start_index": 102,
+              "title": "2026 RACE RESULTS",
+              "url": "https://www.formula1.com/en/results/2026/races?utm_source=openai"
+            }
+          ],
+          "logprobs": [],
+          "text": "**Max Verstappen** won the most recent Formula 1 race, the Abu Dhabi Grand Prix, on December 6, 2026. ([formula1.com](https://www.formula1.com/en/results/2026/races?utm_source=openai))"
+        }
+      ],
+      "phase": "final_answer",
+      "role": "assistant"
+    }
+  ],
+  "usage": {
+    "input_tokens": 12967,
+    "input_tokens_details": {
+      "cache_write_tokens": 14,
+      "cache_write_tokens_details": {
+        "ttl_12h_tokens": 0,
+        "ttl_30m_tokens": 14
+      },
+      "cached_tokens": 4435
+    },
+    "output_tokens": 103,
+    "output_tokens_details": {
+      "reasoning_tokens": 55
+    },
+    "total_tokens": 13070
+  },
+  "tool_usage": {
+    "web_search": {
+      "num_requests": 1
+    }
+  }
+}

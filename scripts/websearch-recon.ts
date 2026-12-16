@@ -157,9 +157,13 @@ for (const c of CASES) {
   const cached = u?.input_tokens_details?.cached_tokens ?? 0;
   const output = u?.output_tokens ?? 0;
   const reasoning = u?.output_tokens_details?.reasoning_tokens ?? 0;
-  const cost = ((input - cached) * PER_M.input + cached * PER_M.cachedInput + output * PER_M.output) / 1e6 + calls.length * PER_SEARCH;
+  // Billed searches come from `tool_usage.web_search.num_requests`, not from counting web_search_call
+  // items: the first real run saw 3 items (a search and two open_page) billed as 1 request.
+  const toolUsage = (response as unknown as { tool_usage?: { web_search?: { num_requests?: number } } }).tool_usage;
+  const billed = toolUsage?.web_search?.num_requests ?? calls.length;
+  const cost = ((input - cached) * PER_M.input + cached * PER_M.cachedInput + output * PER_M.output) / 1e6 + billed * PER_SEARCH;
   spent += cost;
-  console.log(`  usage: input ${input} (cached ${cached}), output ${output} (reasoning ${reasoning}); ~$${cost.toFixed(4)} (total ~$${spent.toFixed(3)})`);
+  console.log(`  usage: input ${input} (cached ${cached}), output ${output} (reasoning ${reasoning}); billed searches ${billed}; ~$${cost.toFixed(4)} (total ~$${spent.toFixed(3)})`);
   note(c.expect === "search" ? calls.length > 0 : calls.length === 0, `${c.name}: ${calls.length} search call(s), as expected: ${c.expect}`);
 }
 

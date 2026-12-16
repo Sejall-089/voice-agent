@@ -1,0 +1,83 @@
+{
+  "_captured": "2026-12-16, scripts/websearch-recon.ts, gpt-6.1-terra at low effort, store:false. Trimmed: ids and encrypted reasoning removed, action.sources cut to 5 (sourcesTotal is the real count).",
+  "status": "completed",
+  "model": "gpt-6.1-terra",
+  "output": [
+    {
+      "type": "reasoning",
+      "content": [],
+      "encrypted_content": "(removed)",
+      "summary": []
+    },
+    {
+      "type": "web_search_call",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "queries": [
+          "\"zqxvmplorth\"",
+          "zqxvmplorth meaning word"
+        ],
+        "query": "\"zqxvmplorth\"",
+        "sources": [
+          {
+            "type": "url",
+            "url": "https://streetslang.com/glossary/zxasqwcvdferbnghtymjkuilop/"
+          },
+          {
+            "type": "url",
+            "url": "https://www.wordaha.com/reverse-dictionary"
+          },
+          {
+            "type": "url",
+            "url": "https://factually.co/fact-checks/media/qazxswedcvfrtgbnhyujmkiolp-542178"
+          },
+          {
+            "type": "url",
+            "url": "https://www.urbandictionary.com/define.php?term=zqxwcevrbtnymukilop"
+          },
+          {
+            "type": "url",
+            "url": "https://clarifywords.com/word-checker/"
+          }
+        ],
+        "sourcesTotal": 18
+      }
+    },
+    {
+      "type": "message",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [],
+          "logprobs": [],
+          "text": "I couldn’t find a recognized meaning for **“zqxvmplorth.”** It may be a made-up word or a random string of letters.\n\nWhere did you see it? The context might offer a clue."
+        }
+      ],
+      "phase": "final_answer",
+      "role": "assistant"
+    }
+  ],
+  "usage": {
+    "input_tokens": 8523,
+    "input_tokens_details": {
+      "cache_write_tokens": 17,
+      "cache_write_tokens_details": {
+        "ttl_12h_tokens": 0,
+        "ttl_30m_tokens": 17
+      },
+      "cached_tokens": 4435
+    },
+    "output_tokens": 99,
+    "output_tokens_details": {
+      "reasoning_tokens": 51
+    },
+    "total_tokens": 8622
+  },
+  "tool_usage": {
+    "web_search": {
+      "num_requests": 1
+    }
+  }
+}

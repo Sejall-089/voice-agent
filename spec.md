@@ -10861,6 +10861,27 @@ Post-v0:
         whether `gpt-6.1-terra` takes the tool (the guide names only gpt-6.3-astra), and whether `store: false`
         works with it. `scripts/websearch-recon.ts` (written, dry run only) answers both: 5 searches, about
         $0.13, capped at $0.25, plus a refused key (free).
+      - **Recon 2, the paid run (2026-12-16, on her say): 6 of 6 as expected, about $0.085.** Captures,
+        trimmed, in `tests/fixtures/websearch/`. What it showed:
+        - **`gpt-6.1-terra` takes `web_search`, with `store: false`.** Weather, news, a race result and the
+          made-up word each searched; "capital of Australia" didn't, and answered "Canberra." for about $0.0003.
+        - **Cost and time:** 1.5 to 3.5 cents and 6 to 15 s a search. One search reads 5,000 to 27,000 input
+          tokens. The news case had 3 `web_search_call` items (a search, then two `open_page`) and
+          **`tool_usage.web_search.num_requests` said 1**: spend counts that field, not the items (the recon's
+          own first estimate counted items, and was corrected).
+        - **The answer's text carries its own citations**, as Markdown links like `([apple.com](https://…))`,
+          and each `url_citation`'s start and end cover exactly that span. The handler cuts those spans out of
+          the text, shown and spoken, and the Sources line is built from the annotations alone. Then no URL in
+          the text is ever linked, as planned. The text also has `**bold**`.
+        - **Not every source is a page:** the weather came from `{ type: "api", name: "oai-weather" }` with no
+          URL and no citation, so that answer has no Sources line and no "I found this on". `action.sources`
+          lists every page consulted (up to 52); only the cited ones become links.
+        - **URLs can carry `?utm_source=openai`**, added by OpenAI. They are kept as given.
+        - **The request's `user_location` defaults to `country: "US"`** when none is sent. Delhi's weather came
+          back right because the question named the city; a question that names no place would be answered for
+          the US.
+        - **A refused key:** `AuthenticationError`, status 401, code `invalid_api_key`: the same shape the app's
+          other calls already classify.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.

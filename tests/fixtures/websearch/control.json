@@ -1,0 +1,42 @@
+{
+  "_captured": "2026-12-16, scripts/websearch-recon.ts, gpt-6.1-terra at low effort, store:false. Trimmed: ids and encrypted reasoning removed, action.sources cut to 5 (sourcesTotal is the real count).",
+  "status": "completed",
+  "model": "gpt-6.1-terra",
+  "output": [
+    {
+      "type": "message",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [],
+          "logprobs": [],
+          "text": "Canberra."
+        }
+      ],
+      "phase": "final_answer",
+      "role": "assistant"
+    }
+  ],
+  "usage": {
+    "input_tokens": 4449,
+    "input_tokens_details": {
+      "cache_write_tokens": 11,
+      "cache_write_tokens_details": {
+        "ttl_12h_tokens": 0,
+        "ttl_30m_tokens": 11
+      },
+      "cached_tokens": 4435
+    },
+    "output_tokens": 7,
+    "output_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "total_tokens": 4456
+  },
+  "tool_usage": {
+    "web_search": {
+      "num_requests": 0
+    }
+  }
+}

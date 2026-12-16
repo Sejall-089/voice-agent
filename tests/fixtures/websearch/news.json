@@ -1,0 +1,122 @@
+{
+  "_captured": "2026-12-16, scripts/websearch-recon.ts, gpt-6.1-terra at low effort, store:false. Trimmed: ids and encrypted reasoning removed, action.sources cut to 5 (sourcesTotal is the real count).",
+  "status": "completed",
+  "model": "gpt-6.1-terra",
+  "output": [
+    {
+      "type": "web_search_call",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "queries": [
+          "latest iPhone news Apple December 2026",
+          "Apple iPhone latest news December 2026 launch"
+        ],
+        "query": "latest iPhone news Apple December 2026",
+        "sources": [
+          {
+            "type": "url",
+            "url": "https://apnews.com/article/d65efabbc76f71cb4bac8486137c0aaf"
+          },
+          {
+            "type": "url",
+            "url": "https://www.axios.com/newsletters/axios-am-9d5b63e3-ef22-4a15-ae2c-0cc046d597d4"
+          },
+          {
+            "type": "url",
+            "url": "https://www.axios.com/2026/12/15/openai-skydive-review-future-computing"
+          },
+          {
+            "type": "url",
+            "url": "https://www.tomsguide.com/phones/iphones/apples-new-managed-financing-locks-down-your-phone-if-you-miss-monthly-payments-what-you-need-to-know"
+          },
+          {
+            "type": "url",
+            "url": "https://www.axios.com/2026/12/14/apple-watch-siri-ai-features"
+          }
+        ],
+        "sourcesTotal": 49
+      }
+    },
+    {
+      "type": "web_search_call",
+      "status": "completed",
+      "action": {
+        "type": "open_page",
+        "url": "https://www.apple.com/newsroom/archive/iphone/"
+      }
+    },
+    {
+      "type": "web_search_call",
+      "status": "completed",
+      "action": {
+        "type": "open_page",
+        "url": "https://www.apple.com/newsroom/archive/iphone/"
+      }
+    },
+    {
+      "type": "message",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [
+            {
+              "type": "url_citation",
+              "end_index": 453,
+              "start_index": 326,
+              "title": "Apple expands Siri AI to be even more helpful with 27.3 software updates - Apple",
+              "url": "https://www.apple.com/newsroom/2026/12/apple-expands-siri-ai-to-be-even-more-helpful-with-27-3-software-updates/"
+            },
+            {
+              "type": "url_citation",
+              "end_index": 740,
+              "start_index": 613,
+              "title": "Apple expands Siri AI to be even more helpful with 27.3 software updates - Apple",
+              "url": "https://www.apple.com/newsroom/2026/12/apple-expands-siri-ai-to-be-even-more-helpful-with-27-3-software-updates/"
+            },
+            {
+              "type": "url_citation",
+              "end_index": 1105,
+              "start_index": 948,
+              "title": "iPhone 18 rumors — possible release date, battery, camera upgrades, and everything else we know so far | Tom's Guide",
+              "url": "https://www.tomsguide.com/phones/iphones/iphone-18-rumors-possible-release-date-battery-camera-upgrades-and-everything-else-we-know-so-far"
+            },
+            {
+              "type": "url_citation",
+              "end_index": 1433,
+              "start_index": 1272,
+              "title": "Apple’s new ‘Managed Financing’ locks down your phone if you miss monthly payments — what you need to know | Tom's Guide",
+              "url": "https://www.tomsguide.com/phones/iphones/apples-new-managed-financing-locks-down-your-phone-if-you-miss-monthly-payments-what-you-need-to-know"
+            }
+          ],
+          "logprobs": [],
+          "text": "As of **December 16, 2026**, the biggest iPhone news is Apple’s new software update:\n\n- **iOS 27.3 arrived December 14.** It expands what Siri AI can do across Apple apps, redesigns the Health app, and adds Safari features. Siri AI remains in beta and requires a compatible device; availability varies by language and region. ([apple.com](https://www.apple.com/newsroom/2026/12/apple-expands-siri-ai-to-be-even-more-helpful-with-27-3-software-updates/))\n- **The foldable iPhone Duo gets new options** in the update, including face unlock using its outer camera and a setting to lock it automatically when closed. ([apple.com](https://www.apple.com/newsroom/2026/12/apple-expands-siri-ai-to-be-even-more-helpful-with-27-3-software-updates/))\n- **The standard iPhone 18 is still unannounced.** The iPhone 18 Pro and Pro Max are already out, but reports suggest the regular iPhone 18 could arrive in early 2027. Apple hasn’t confirmed a release date. ([tomsguide.com](https://www.tomsguide.com/phones/iphones/iphone-18-rumors-possible-release-date-battery-camera-upgrades-and-everything-else-we-know-so-far))\n- **A new financing program can restrict apps after missed payments.** For now, Managed Financing is available through select resellers in South Africa, not the U.S. ([tomsguide.com](https://www.tomsguide.com/phones/iphones/apples-new-managed-financing-locks-down-your-phone-if-you-miss-monthly-payments-what-you-need-to-know))"
+        }
+      ],
+      "phase": "final_answer",
+      "role": "assistant"
+    }
+  ],
+  "usage": {
+    "input_tokens": 27193,
+    "input_tokens_details": {
+      "cache_write_tokens": 13,
+      "cache_write_tokens_details": {
+        "ttl_12h_tokens": 0,
+        "ttl_30m_tokens": 13
+      },
+      "cached_tokens": 4435
+    },
+    "output_tokens": 396,
+    "output_tokens_details": {
+      "reasoning_tokens": 132
+    },
+    "total_tokens": 27589
+  },
+  "tool_usage": {
+    "web_search": {
+      "num_requests": 1
+    }
+  }
+}
