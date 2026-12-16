@@ -876,6 +876,52 @@ body {
   box-shadow: 0 0 0 3px rgba(47, 123, 255, 0.45);
 }
 
+/* M43a. A search answer's sources: small chips after the answer, a link symbol and the site name, as
+   chat apps draw theirs. On the answer's last line when they fit, else on the next. */
+.source-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: 1px;
+  white-space: normal;
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 150px;
+  padding: 1px 7px 1px 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--notch-muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.source-chip .notch-icon {
+  flex: none;
+}
+
+.source-chip-site {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--notch-ink);
+}
+
+.source-chip:focus-visible {
+  box-shadow: 0 0 0 3px rgba(47, 123, 255, 0.45);
+}
+
 @keyframes notch-in {
   from {
     opacity: 0;

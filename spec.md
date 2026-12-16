@@ -10920,8 +10920,9 @@ Post-v0:
           `webSearches` in usage; the log line says "searches N". A call that searched, on a model with no
           search price, is unpriced, never free.
         - Vouched links: a handler may return `{ text, sources }` (`ToolResult`); the look is
-          `{ kind: "answer", sources }`. The notch links each site name in the final "I found this on …"
-          line. `WindowsShell` keeps only the shown result's sources and opens a URL only if it is on the
+          `{ kind: "answer", sources }`. The notch draws the final "I found this on …" line as small link
+          chips after the answer, a link symbol and the site name each (Sejal, 2026-12-16: "those small link
+          symbols", as chat apps show sources); the voice still says the line. `WindowsShell` keeps only the shown result's sources and opens a URL only if it is on the
           fixed host list or exactly one of them (`mayOpenResultLink`). History shows the text without links
           (a known limit).
         - Speech: the answer, then "I found this on apple.com." (`speakSearchResult`). A long answer keeps
@@ -10983,8 +10984,15 @@ Post-v0:
         - Realtime sometimes adds the time zone or the time to its query ("MG Road pharmacy open now
           Asia/Calcutta"). That is the same fact `user_location` already sends.
       - **Open, for her live pass:** links open in her browser; Spending goes up by about a search's cost; how
-        Piper says "apple.com"; whether the 6 to 15 s wait reads as working, with only "Searching the web…"
-        on screen.
+        Piper says "apple.com"; how the chips look.
+      - **Speed (Sejal, 2026-12-16: "6 to 15 secs is too much time taken").** Recon 2's own timings: 5.1 s for
+        "capital of Australia" with no search at all, 6.1 to 8.9 s for one search, and 14.7 s for the news,
+        which also opened two pages. Planning before it takes 1.3 to 2.1 s (her app's log). So most of the wait
+        is the call itself, and the rest is pages opened after the search. The guide (read 2026-12-16) offers
+        `search_context_size`, `max_tool_calls`, effort `none` and the smaller `gpt-6-luna`, with no
+        latency figure for any. `scripts/websearch-speed-recon.ts` measures each: 5 variants, 4 questions, 2
+        trials, streamed so the time to the first word is measured too, about $0.94 and capped at $1.50.
+        Dry run only, waiting on her say.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.

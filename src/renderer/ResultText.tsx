@@ -2,6 +2,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { splitFoundOn, splitResultLinks, type ResultSource } from "../core/resultLinks.ts";
 import { formatInline, formatResult } from "../core/resultFormat.ts";
 import { wordPieces } from "../core/notch/wordTiming.ts";
+import { LinkIcon } from "./notch/icons.tsx";
 
 // A result, with the links this app is willing to open drawn as links.
 //
@@ -31,8 +32,10 @@ import { wordPieces } from "../core/notch/wordTiming.ts";
 //
 // M43a: `sources`, the pages a search answer cited (the look's, never read from the text). When the
 // text ends with the found-on line for exactly these sources (core/resultLinks.ts `splitFoundOn`),
-// each site name in that line is drawn as a link to its page. Main opens it only because the result
-// it is showing vouched for that exact URL. A site name anywhere else in the text stays text.
+// that line is drawn as small link chips after the answer, one per site (Sejal, 2026-12-16: "those
+// small link symbols", as chat apps draw their sources), instead of as the sentence. The voice still
+// says the sentence; History, which has no sources, still shows it. Main opens a chip's page only
+// because the result it is showing vouched for that exact URL. A site name in the text stays text.
 export function ResultText({
   text,
   lit,
@@ -50,39 +53,43 @@ export function ResultText({
   return (
     <>
       {blocks(found.body, words)}
-      <span>{"\n\n"}</span>
-      <span className="found-on">{foundOn(found.line, sources ?? [], words)}</span>
+      {sourceChips(sources ?? [], words)}
     </>
   );
 }
 
-// The found-on line, word by word as `linked` would count them (wordPieces), with a word that is a
-// source's site name (its trailing "," or "." left outside) drawn as a link to that source.
-function foundOn(line: string, sources: readonly ResultSource[], words: Words): (JSX.Element | string)[] {
-  return wordPieces(line).map((piece, at) => {
-    if (piece.kind === "space") return piece.text;
-    const lit = wordClass(words);
-    const name = piece.text.replace(/[.,]$/, "");
-    const source = sources.find((candidate) => candidate.site === name);
-    if (source === undefined) return <span key={at} className={lit ?? undefined}>{piece.text}</span>;
-    const open = (event: MouseEvent<HTMLAnchorElement>) => {
-      event.preventDefault();
-      words.openLink(source.url);
-    };
-    const openOnEnter = (event: KeyboardEvent<HTMLAnchorElement>) => {
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      words.openLink(source.url);
-    };
-    return (
-      <span key={at} className={lit ?? undefined}>
-        <a className="result-link source-link" href={source.url} title={source.url} onClick={open} onKeyDown={openOnEnter}>
-          {name}
-        </a>
-        {piece.text.slice(name.length)}
-      </span>
-    );
-  });
+// One small chip per source: a link symbol and the site name, the page's address in its tooltip.
+// Not words: nothing in a chip is lit or counted, so the lighting of the answer is unchanged.
+function sourceChips(sources: readonly ResultSource[], words: Words): JSX.Element {
+  return (
+    <span className="source-chips" aria-label="Sources">
+      {sources.map((source) => {
+        const open = (event: MouseEvent<HTMLAnchorElement>) => {
+          event.preventDefault();
+          words.openLink(source.url);
+        };
+        const openOnEnter = (event: KeyboardEvent<HTMLAnchorElement>) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          words.openLink(source.url);
+        };
+        return (
+          <a
+            key={source.url}
+            className="source-chip"
+            href={source.url}
+            title={source.url}
+            aria-label={`Open ${source.site}`}
+            onClick={open}
+            onKeyDown={openOnEnter}
+          >
+            <LinkIcon />
+            <span className="source-chip-site">{source.site}</span>
+          </a>
+        );
+      })}
+    </span>
+  );
 }
 
 function blocks(text: string, words: Words): JSX.Element[] {

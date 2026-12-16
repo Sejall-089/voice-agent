@@ -93,6 +93,16 @@ export function CheckCircleIcon(): JSX.Element {
   );
 }
 
+// M43a. A search answer's source chip: two chain links.
+export function LinkIcon(): JSX.Element {
+  return (
+    <Outline size={11}>
+      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
+      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5" />
+    </Outline>
+  );
+}
+
 export function CircleIcon(): JSX.Element {
   return (
     <Outline size={15}>

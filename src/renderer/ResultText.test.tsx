@@ -186,7 +186,8 @@ describe("lists and bold", () => {
   });
 });
 
-// M43a. A search answer's found-on line: each site name a link to the page the result vouched for.
+// M43a. A search answer's sources: small link chips after the answer (Sejal, 2026-12-16), one per
+// site, each opening the page the result vouched for. The found-on sentence is not drawn here.
 describe("a search answer's sources", () => {
   const APPLE = "https://www.apple.com/newsroom/2026/12/ios-27-3/";
   const TOMS = "https://www.tomsguide.com/phones/iphone/ios-27-3?utm_source=openai";
@@ -202,46 +203,54 @@ describe("a search answer's sources", () => {
     return [...host.querySelectorAll("a")];
   };
 
-  it("links each site name in the found-on line to its page, and keeps the text exactly", () => {
+  it("draws the answer, then one chip per site, each linked to its page, with no found-on sentence", () => {
     const links = draw(TEXT);
-    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["apple.com", APPLE],
-      ["tomsguide.com", TOMS],
+    expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.className])).toEqual([
+      ["apple.com", APPLE, "source-chip"],
+      ["tomsguide.com", TOMS, "source-chip"],
     ]);
-    expect(host.textContent).toBe(TEXT);
+    expect(links.every((a) => a.querySelector("svg") !== null)).toBe(true);
+    expect(links.map((a) => a.getAttribute("aria-label"))).toEqual(["Open apple.com", "Open tomsguide.com"]);
+    expect(links[1]?.getAttribute("title")).toBe(TOMS);
+    expect(host.textContent).toBe(`${ANSWER}apple.comtomsguide.com`);
+    expect(host.textContent).not.toContain("I found this on");
   });
 
-  it("a click asks main to open the vouched page", () => {
+  it("a click or Enter on a chip asks main to open that vouched page", () => {
     const links = draw(TEXT);
     act(() => {
       links[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
-    expect(openResultLink.mock.calls).toEqual([[TOMS]]);
+    act(() => {
+      links[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(openResultLink.mock.calls).toEqual([[TOMS], [APPLE]]);
   });
 
   it("a site name in the answer itself stays text", () => {
     const links = draw(`See apple.com for more.\n\nI found this on apple.com and tomsguide.com.`);
     expect(links).toHaveLength(2);
-    expect(links[0]?.closest(".found-on")).not.toBeNull();
+    expect(links.every((a) => a.closest(".source-chips") !== null)).toBe(true);
   });
 
-  it("no link when the line doesn't match these sources (another line, other sources, none)", () => {
+  it("no chips when the line doesn't match these sources (another line, other sources, none): the text as it is", () => {
     expect(draw(`${ANSWER}\n\nI found this on evil.com.`)).toHaveLength(0);
     expect(draw(TEXT, [{ url: APPLE, site: "apple.com" }])).toHaveLength(0);
+    expect(host.textContent).toBe(TEXT);
     expect(draw(TEXT, [])).toHaveLength(0);
     // Not at the end: the line has to be the result's last paragraph.
     expect(draw(`${TEXT}\n\nMore.`)).toHaveLength(0);
   });
 
-  it("lights the same number of words as the voice counts (displayedWords)", async () => {
+  it("lights only the answer's words: a chip is never a word", async () => {
     const { displayedWords } = await import("../core/notch/wordTiming.ts");
-    const total = displayedWords(TEXT).length;
-    draw(TEXT, sources, total - 1);
-    expect(host.querySelectorAll(".w").length).toBe(total);
-    expect(host.querySelectorAll(".w.lit").length).toBe(total - 1);
-    // The last word, "tomsguide.com.", is the one not yet lit, and it holds the link.
-    const last = [...host.querySelectorAll(".w")].at(-1);
-    expect(last?.classList.contains("lit")).toBe(false);
-    expect(last?.querySelector("a")?.getAttribute("href")).toBe(TOMS);
+    const body = displayedWords(ANSWER).length;
+    draw(TEXT, sources, body - 1);
+    expect(host.querySelectorAll(".w").length).toBe(body);
+    expect(host.querySelectorAll(".w.lit").length).toBe(body - 1);
+    expect(host.querySelector(".source-chips .w")).toBeNull();
+    // The voice goes on to say the found-on sentence: a count past the answer lights it all.
+    draw(TEXT, sources, displayedWords(TEXT).length);
+    expect(host.querySelectorAll(".w.lit").length).toBe(body);
   });
 });

@@ -992,8 +992,8 @@ its handler, so planning (Realtime included) is unchanged.
 4. The handler returns a `ToolResult`: the text plus "I found this on apple.com and tomsguide.com."
    (`foundOnLine`, one source per site), and the sources. The planner logs, speaks and chains the
    text alone; the sources go only into the notch's look (`{ kind: "answer", sources }`).
-5. The renderer draws each site name in that last line as a link (`splitFoundOn`: exactly that line,
-   at the end, for exactly those sources). A click asks main; `WindowsShell` keeps the sources of the
+5. The renderer draws that last line as small link chips after the answer, one per site (`splitFoundOn`:
+   exactly that line, at the end, for exactly those sources; Sejal's call 2026-12-16). A click asks main; `WindowsShell` keeps the sources of the
    result on screen (replaced by every result) and opens a URL only if it is on the fixed host list or
    one of those sources exactly (`mayOpenResultLink`). A URL inside the text is never a link.
 6. The voice says the answer, then the found-on line (`speakSearchResult`), never a URL. History keeps
