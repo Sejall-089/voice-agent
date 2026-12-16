@@ -1,5 +1,7 @@
 # M43 live checklist: web search and reading
 
+> **M43 CLOSED 2026-12-17, on Sejal's call, with six named gaps: 1.1, 4.1, 7.1, 7.2, 9.6, 9.9** (spec.md §9 M43).
+
 > **PARTLY RUN, 2026-12-16, by Sejal.** 18 of 22 ticked. Open: 1.1 (the quick path never ran, F1), 4.1
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16; F6 (found at 8.5) fixed and re-watched the

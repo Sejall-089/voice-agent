@@ -1474,7 +1474,7 @@ things: the app used by many people, and doing tasks by voice. In order:
 2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
 3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
    with each user bringing their own key (M42, closed 2026-12-16; signing waits on SignPath Foundation).
-4. Web search and reading files and pages (M43).
+4. Web search and reading files and pages (M43, closed 2026-12-17).
 5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
 6. Pointing and clicking where Windows exposes no controls (M46).
 7. Routines (M47), more apps (M48) and learned preferences (M49).

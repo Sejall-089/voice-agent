@@ -10876,8 +10876,8 @@ Post-v0:
         was changed with it. Mutations: tracking only with voice again failed 2 bar tests; logging the tap
         in the silent mode failed 1. Light process otherwise: it adds no action.
       - **Tests:** 5647 passed, 156 skipped, 237 files; typecheck clean (after the SignPath switch).
-  - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
-        with P12. **Started 2026-12-16; plan approved** (`docs/M43-plan.md`). Built in order: M43a `webSearch`,
+  - [x] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
+        with P12. **Closed 2026-12-17, with named gaps. Started 2026-12-16; plan approved** (`docs/M43-plan.md`). Built in order: M43a `webSearch`,
         links a tool vouches for, and P12; M43b `readPage`; M43c `readFile`. Full process for all three.
       - **Her decisions (2026-12-16):** `readPage` reads the page's text through UI Automation and never
         fetches it, so signed-in pages work and no site sees the app; search runs when the answer needs it
@@ -11466,6 +11466,29 @@ Post-v0:
 
         - **Live pass 2026-12-17, by Sejal: §11 15 of 15 ticked** (`docs/M43-live-checklist.md`), parts 1 and 2,
           every box as written, no findings. The checklist is 50 of 56.
+    - **Closed 2026-12-17, on Sejal's call, with named gaps.**
+      - **Live: 50 of 56 ticked** (`docs/M43-live-checklist.md`). **Open, named:**
+        - 1.1, a typed quick search: the quick path (`gpt-6-luna`) has not been seen live, because typed text is
+          planned by Realtime when "How it hears you" is Realtime (F1, her call, not fixed). Proven by tests and
+          the speed recon only.
+        - 4.1 and 9.6 failed as written (F5, F7); their fixes passed live in §8 and §10.1.
+        - 7.1 (web search with Anthropic as the provider), 7.2 (an account out of credit, tested on OpenAI's real
+          captured error) and 9.9 (readPage with Pointing off): optional, covered by tests only.
+      - **Findings:** F2 to F8 fixed and re-watched (F3 and F5 as `giveLink`, §8; F6, §8; F7 and F8, §10). F1 open,
+        her call. F0 was not a bug (an app started before `webSearch` existed).
+      - **Mutation passes, all caught or fixed:** M43a 20, quick and careful 6, `giveLink` 10, F6 5; M43b 11, F7 and
+        F8 5; M43c part 1 14, part 2 12 (one survivor, given a test).
+      - **Paid checks, all on her say:** M43a's paid recon (about $0.085), its eval (chat 30 of 33, Realtime 32
+        of 33, P12 9 of 9), the quick and careful checks (about $0.63; after the reword chat 32 of 32, Realtime 18 of 18); links 14 of 14 terra, 13 of 14 Realtime). No paid eval for
+        M43b or M43c (none asked for).
+      - **Proven by tests and scripts only:** the packaged pdfjs check (`readfile-packaged-recon`), the host's
+        `FILEFACTS` on system paths, the out-of-credit message.
+      - **Known limits:** spoken searches are mostly careful (slower); "who won the match last night" is asked
+        back; a URL in answer text is never linked; a PDF open in the browser is refused; .xlsx, .pptx, .doc and
+        images are not read; one file at a time.
+      - **Tests at M43 close:** 6069 passed, 167 skipped, 251 files; typecheck clean.
+      - **Next:** M44 (task engine, desktop) gets its own Plan Mode plan and §2 change first. Nothing is started
+        without her say.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.
