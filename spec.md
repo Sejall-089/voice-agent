@@ -11329,7 +11329,13 @@ Post-v0:
 
         - **Not built or not known:** which tool the models pick for "this page" with "Let it see my screen" on
           (readPage, or an answer from the picture) is not in an eval yet; a PDF from the web was not tried.
-        - Her live pass is owed: `docs/M43-live-checklist.md` §9.
+        - **Her live pass, 2026-12-16 (`docs/M43-live-checklist.md` §9): 7 of 9.** Brave (an article, Gmail signed
+          in), a cold Edge or Chrome read (waited 748 ms), Wikipedia cut at the cap, a question, Notepad refused
+          with the fixed sentence, nothing in the log. 9.9 (Pointing off) not run.
+          - **F7, open:** a PDF in Brave was answered from the screenshot (`answered`, no tool): with "Let it see
+            my screen" on, the Realtime planner may answer "this page" from the picture, and `readPage`'s PDF check
+            never ran.
+          - **F8, open:** the planner fills `ask` with guesses from the screenshot, not the user's words.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

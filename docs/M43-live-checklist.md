@@ -3,7 +3,7 @@
 > **PARTLY RUN, 2026-12-16, by Sejal.** 18 of 22 ticked. Open: 1.1 (the quick path never ran, F1), 4.1
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16; F6 (found at 8.5) fixed and re-watched the
-> same day: §8 6 of 6.** In all 24 of 28 ticked. **§9 (M43b, `readPage`) added 2026-12-16: not yet run, 0 of 9.**
+> same day: §8 6 of 6.** In all 24 of 28 ticked. **§9 (M43b, `readPage`) run 2026-12-16: 7 of 9 ticked; 9.6 failed (F7), 9.9 optional and not run.** In all 31 of 37.
 > Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
@@ -201,31 +201,53 @@ proves the new path ran.
 only exists with it on. Each box names the log line that proves the path ran: `[pointing] page read … ms (…
 characters, waited … ms)`, then the `[main]` line with `readPage`.
 
-- [ ] **9.1** **Brave, an ordinary article in front. Say** "summarize this page".
+- [x] **9.1** **Brave, an ordinary article in front. Say** "summarize this page".
       **Expect:** a short summary of that article, shown and spoken. The log shows the page read and `readPage`.
-- [ ] **9.2** **Brave, Gmail's inbox in front (signed in). Type** "what's on this page?"
+  *(Sejal, 2026-12-16: passed. Log: `page read 352 ms (23224 characters, waited 295 ms)`, `readPage` ok.)*
+- [x] **9.2** **Brave, Gmail's inbox in front (signed in). Type** "what's on this page?"
       **Expect:** an answer about your inbox, so a signed-in page works. Nothing was fetched.
-- [ ] **9.3** **Chrome or Edge, a page the app has not read before** (restart the browser first, then open an
+  *(Sejal, 2026-12-16: passed. Log: `page read 254 ms (16128 characters)`, `readPage` ok.)*
+- [x] **9.3** **Chrome or Edge, a page the app has not read before** (restart the browser first, then open an
       article). **Ask** "what is this article about?"
       **Expect:** an answer about it, not "That page wasn't ready". The log's `waited` is above 0 ms: this is the
       cold first read the recon found (empty at once, full by 1 s).
-- [ ] **9.4** **A long Wikipedia article. Say** "summarize this page".
+  *(Sejal, 2026-12-16: passed. Log: `page read 783 ms (3763 characters, waited 748 ms)`: the cold path ran.)*
+- [x] **9.4** **A long Wikipedia article. Say** "summarize this page".
       **Expect:** a summary, ending "I read only the first part of this page: it's longer than I can read at
       once." The log says `cut at the cap`.
-- [ ] **9.5** **A question, not a summary:** a product or news page in front. **Ask** something only that page
+  *(Sejal, 2026-12-16: passed. Log: `page read 375 ms (60000 characters, cut at the cap)`.)*
+- [x] **9.5** **A question, not a summary:** a product or news page in front. **Ask** something only that page
       answers ("what's the price on this page?").
       **Expect:** the answer from the page.
+  *(Sejal, 2026-12-16: passed. "Is this page talk about how we can prepare for interviews by preparing for DSA?", answered from a
+  23,224-character page read.)*
 - [ ] **9.6** **A PDF open in Brave. Say** "summarize this page".
       **Expect:** "I can't read a PDF open in the browser yet." Nothing else.
-- [ ] **9.7** **Notepad (or another non-browser window) in front. Type** "summarize this page".
+  *(Sejal, 2026-12-16: **failed, F7.** It summarized the PDF instead. The log shows `answered` with no tool and
+  no page read: the Realtime planner answered from the screenshot ("Let it see my screen" is on), so
+  `readPage` and its PDF check never ran.)*
+- [x] **9.7** **Notepad (or another non-browser window) in front. Type** "summarize this page".
       **Expect:** "I can only read a web page in Chrome, Edge or Brave, with the page in front when you ask." If
       the model picks another tool, note which (from the log): that is a finding, not a failure of this box's
       sentence.
-- [ ] **9.8** **Privacy:** after 9.1, open the log (`%APPDATA%\voice-agent\logs\voice-agent.log`) and search
+  *(Sejal, 2026-12-16: passed. Notepad in front: `readPage`, `page read 92 ms (no page: no-page)`, the fixed sentence.)*
+- [x] **9.8** **Privacy:** after 9.1, open the log (`%APPDATA%\voice-agent\logs\voice-agent.log`) and search
       for an unusual word from the article.
       **Expect:** not found. Only the character count is there.
+  *(Sejal, 2026-12-16: passed, her report.)*
 - [ ] **9.9** *(optional: needs Pointing turned off and a restart)* **Say** "summarize this page".
       **Expect:** "Pointing is off. Turn it on, then restart the app."
+  *(Not run: the log shows no restart with Pointing off. Covered by test only.)*
+
+- **F7 (2026-12-16, box 9.6): "summarize this page" on a PDF in Brave was answered from the screenshot.** The
+  Realtime planner wrote a plain answer from the picture ("This page shows a speech analysis report…"), with no
+  tool, so `readPage` and its PDF check never ran. With "Let it see my screen" on, the same words can take
+  either path, at the model's choice: the six other page questions went to `readPage`. A picture shows only
+  the visible part of a page. This is the gap the M43b build named (no eval of the choice). Not fixed; her call.
+- **F8 (2026-12-16, every `readPage` call in §9): the planner fills `ask` with guesses from the screenshot**, not
+  the user's words: "Summarize this page" became "…It's the Wikipedia article about Earth; focus on the planet
+  being third from the Sun…". The answers were right, but a guess in `ask` steers what the answer covers.
+  Not fixed; her call (the tool could be given the user's own words, as pointAt's chooser is, M36).
 
 ---
 
