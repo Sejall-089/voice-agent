@@ -29,7 +29,7 @@ import {
   SCREEN_QUESTION_NOT_REWRITE,
   withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
-import { chainOpensAskedLink, linkInsteadOfOpen, LINK_NOT_OPENED } from "./linkRequest.ts";
+import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
   MAX_QUESTIONS_PER_CHAIN,
@@ -531,6 +531,8 @@ export class Planner {
     const instead = linkInsteadOfOpen(instruction, found, this.registry);
     const tool = instead ?? found;
     const name = tool.name;
+    // F6 (core/linkRequest.ts): a link to the user's own page is never given, whatever the model guessed.
+    if (givesOwnLink(instruction, name)) return await this.refuseLone(instruction, choice.name, OWN_LINK_NOT_GIVEN);
 
     // A feature that is not set up (M35, core/chain.ts `checkNotSetUp`). First, before every other
     // check below and before anything is asked, prepared or run.
@@ -1008,6 +1010,10 @@ export class Planner {
     if (steps.length > 1 && chainOpensAskedLink(instruction, steps)) {
       return await this.refusePlan(instruction, proposed, LINK_NOT_OPENED);
     }
+    // F6: and one that gives a link to the user's own page.
+    if (steps.length > 1 && steps.some((step) => givesOwnLink(instruction, step.tool))) {
+      return await this.refusePlan(instruction, proposed, OWN_LINK_NOT_GIVEN);
+    }
 
     // A one-step "plan". The prompt tells the model not to do this twice over, but if it does,
     // running it as an ordinary single call is better than narrating "One step:" at someone —
@@ -1020,6 +1026,7 @@ export class Planner {
       // The same link rule as a lone call (core/linkRequest.ts).
       const instead = linkInsteadOfOpen(instruction, found, this.registry);
       const tool = instead ?? found;
+      if (givesOwnLink(instruction, tool.name)) return await this.refusePlan(instruction, proposed, OWN_LINK_NOT_GIVEN);
       const asked = await this.askBeforeLoneCall(instruction, tool, only.arguments);
       if (asked !== null) return asked;
       const stopped = await this.admit(instruction, [tool]);

@@ -11265,6 +11265,25 @@ Post-v0:
             - **F6, open:** "give me link of my dashboard" was refused with the site-addresses sentence, not
               "teach me". The model guessed `https://github.com/dashboard`. It was safe (nothing opened, no
               chip), but a guessed site *root* would have been shown as a chip.
+          - **F6 fixed (2026-12-16, her say).** A `giveLink` under the words "my", "our", "mine" or "ours" is
+            refused in code, whatever address the model wrote. It covers a lone call, a one-step plan and a chain
+            (`core/linkRequest.ts` `givesOwnLink`).
+            - The sentence: "I can only give links to public sites, not your own pages. If you've taught me one, say
+              "open" and its name."
+            - "Teach me" is not offered there: a taught address is a page, which `giveLink` refuses. `openTarget`
+              is what uses one, and "open my dashboard" is unchanged.
+            - The check runs after the link rule, so an `openTarget` turned into `giveLink` is judged too.
+            - 5813 passed, 167 skipped. **Mutations, 5 caught:**
+
+              | Rule broken | Tests that failed |
+              |---|---|
+              | the lone-call check removed | 3 |
+              | the rule also refuses `openTarget` ("open my dashboard") | 2 |
+              | the chain check disabled | 1 |
+              | the one-step-plan check removed | 1 |
+              | "our" dropped from the words | 1 |
+
+            - Re-watch owed: box 8.5.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

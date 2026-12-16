@@ -3,7 +3,7 @@
 > **PARTLY RUN, 2026-12-16, by Sejal.** 18 of 22 ticked. Open: 1.1 (the quick path never ran, F1), 4.1
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16: 5 of 6 ticked**; 8.5 open (F6: safe,
-> wrong sentence). In all 23 of 28 ticked. Below, the original note:
+> wrong sentence; fixed the same day, its re-watch owed). In all 23 of 28 ticked. Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
 > test, eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -180,12 +180,13 @@ proves the new path ran.
       **Expect:** YouTube opens, as before, and the log shows `openTarget` with no `[link asked for]`.
   *(Sejal, 2026-12-16: passed. Log: `openTarget`, "Opened https://youtube.com/".)*
 - [ ] **8.5** **Type** "give me the link for my dashboard".
-      **Expect:** "I don't know the link for my dashboard. Teach me with: remember my dashboard is <the
-      URL>." Nothing opens and there's no chip.
+      **Expect (changed by the F6 fix):** "I can only give links to public sites, not your own pages. If
+      you've taught me one, say "open" and its name." Nothing opens and there's no chip, whatever address
+      the model guessed.
   *(Sejal, 2026-12-16, typed "give me link of my dashboard": nothing opened and no chip, but the sentence
   was "I can only give a site's own address. Ask me to search for that page." The model guessed
   `https://github.com/dashboard` (in `target`, `url` empty), a page inside a site, so it was refused as one.
-  Safe, but not the expected sentence: left open, F6.)*
+  Safe, but not the expected sentence: left open, F6.)* **F6 fixed 2026-12-16: re-watch this box.**
 - [x] **8.6** **Type** "give me the link to the iPhone 18 page on Apple's site".
       **Expect:** a web search ("Searching the web…") with an apple.com chip from the page it found, or "I
       can only give a site's own address. Ask me to search for that page." Never a made-up deep link.
@@ -235,7 +236,11 @@ it is fixed, and whether the fix was re-watched live. -->
   page inside a site it was refused with "I can only give a site's own address. Ask me to search for that
   page." Nothing opened and no chip was shown, but the sentence points the wrong way for "my" things. Had it
   guessed a site's own address (`https://github.com`), a chip would have been shown for a guessed site, still
-  never opened by itself. Not fixed; her call.
+  never opened by itself. **Fixed 2026-12-16 (her say):** a `giveLink` under "my", "our", "mine" or "ours" is
+  refused in code, whatever the model wrote, with "I can only give links to public sites, not your own pages. If
+  you've taught me one, say "open" and its name." (`core/linkRequest.ts` `givesOwnLink`). "Teach me" isn't
+  offered there, because a taught address is a page, which `giveLink` refuses; `openTarget` uses it. "open my
+  dashboard" is unchanged. 5 mutations caught. Re-watch: 8.5.
 - **F4 (2026-12-16): the voice said "21 degree C" for 21°C.** Fixed: speech now says "21 degrees Celsius" and
   "70 degrees Fahrenheit" (1 is singular, a bare ° is "degrees"). A speech test, and a mutation that disables the
   rule fails it. Re-watch: a weather question after a restart. **Re-watched 2026-12-16: passed.**

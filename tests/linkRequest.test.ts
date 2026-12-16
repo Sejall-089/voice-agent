@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
-import { asksForALink, chainOpensAskedLink, LINK_NOT_OPENED, linkInsteadOfOpen } from "../src/core/linkRequest.ts";
+import {
+  asksForALink,
+  asksForOwnLink,
+  chainOpensAskedLink,
+  givesOwnLink,
+  LINK_NOT_OPENED,
+  linkInsteadOfOpen,
+  OWN_LINK_NOT_GIVEN,
+} from "../src/core/linkRequest.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { Planner } from "../src/core/planner.ts";
 import { registry } from "../src/core/registry.ts";
@@ -139,5 +147,73 @@ describe("the planner: a link asked for is given, not opened", () => {
     expect(outcome.result).toBe(LINK_NOT_OPENED);
     expect(LINK_NOT_OPENED).toBe('I didn\'t open it: that sounded like a request for the link. Ask again, or say "open" if you meant to open it.');
     expect(opens(w.shell)).toEqual([]);
+  });
+});
+
+// F6 (Sejal's re-watch, 2026-12-16, box 8.5): "give me link of my dashboard" was planned as giveLink with a
+// guessed https://github.com/dashboard, and refused with the site-addresses sentence. A link to the user's own
+// page is never given, whatever the model wrote: a guessed site ROOT would otherwise be shown as a chip.
+describe("a link to the user's own page is never given (F6)", () => {
+  it.each(["give me link of my dashboard", "what's the URL of our team wiki", "give me the link to my Upwork profile", "is that link mine"])(
+    "own: %s",
+    (instruction) => {
+      expect(asksForOwnLink(instruction)).toBe(true);
+    },
+  );
+
+  it.each(["give me the link for YouTube", "give me link for YouTube", "what's the URL for Gmail", "give me the link to mysql.com"])(
+    "not own: %s",
+    (instruction) => {
+      expect(asksForOwnLink(instruction)).toBe(false);
+    },
+  );
+
+  it("judges only giveLink: openTarget for 'open my dashboard' is not this rule's", () => {
+    expect(givesOwnLink("give me link of my dashboard", "giveLink")).toBe(true);
+    expect(givesOwnLink("open my dashboard", "openTarget")).toBe(false);
+  });
+
+  it("the live case: refused with the fixed sentence, no chip, nothing opened", async () => {
+    const w = world({ kind: "tool", name: "giveLink", input: { target: "https://github.com/dashboard", url: "" } });
+    const outcome = await w.run("give me link of my dashboard");
+    expect(outcome.status).toBe("refused");
+    expect(outcome.result).toBe(OWN_LINK_NOT_GIVEN);
+    expect(OWN_LINK_NOT_GIVEN).toBe('I can only give links to public sites, not your own pages. If you\'ve taught me one, say "open" and its name.');
+    expect(w.shell.looks.at(-1)).not.toMatchObject({ kind: "answer" });
+    expect(opens(w.shell)).toEqual([]);
+  });
+
+  it("a guessed site ROOT for 'my' is refused too, not shown as a chip", async () => {
+    const w = world({ kind: "tool", name: "giveLink", input: { target: "my dashboard", url: "https://github.com" } });
+    const outcome = await w.run("give me the link for my dashboard");
+    expect(outcome).toMatchObject({ status: "refused", result: OWN_LINK_NOT_GIVEN });
+    expect(w.shell.looks.at(-1)).not.toMatchObject({ kind: "answer" });
+  });
+
+  it("an openTarget the link rule turns into giveLink is judged as giveLink", async () => {
+    const w = world({ kind: "tool", name: "openTarget", input: { target: "my dashboard", url: "https://github.com" } });
+    const outcome = await w.run("give me link of my dashboard");
+    expect(outcome).toMatchObject({ status: "refused", result: OWN_LINK_NOT_GIVEN });
+    expect(opens(w.shell)).toEqual([]);
+  });
+
+  it("a one-step plan and a chain are refused the same way", async () => {
+    const one = world({ kind: "plan", steps: [{ tool: "giveLink", arguments: { target: "my dashboard", url: "https://github.com" }, describe: "Give the link" }] });
+    expect(await one.run("my dashboard link")).toMatchObject({ status: "refused", result: OWN_LINK_NOT_GIVEN });
+    const chain = world({
+      kind: "plan",
+      steps: [
+        { tool: "giveLink", arguments: { target: "my dashboard", url: "https://github.com" }, describe: "Give the link" },
+        { tool: "tellTime", arguments: {}, describe: "Tell the time" },
+      ],
+    });
+    expect(await chain.run("give me my dashboard link and tell me the time")).toMatchObject({ status: "refused", result: OWN_LINK_NOT_GIVEN });
+  });
+
+  it("'open my dashboard' is untouched by it: openTarget still refuses an unknown reference in its own words", async () => {
+    const w = world({ kind: "tool", name: "openTarget", input: { target: "my dashboard" } });
+    const outcome = await w.run("open my dashboard");
+    expect(outcome.result).not.toBe(OWN_LINK_NOT_GIVEN);
+    expect(outcome.result).toContain("teach me with: remember my dashboard is <the URL>");
   });
 });

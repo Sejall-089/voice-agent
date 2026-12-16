@@ -1013,6 +1013,8 @@ its handler, so planning (Realtime included) is unchanged.
      a lone or one-step `openTarget` becomes `giveLink`, with the same arguments, when the words ask for a
      link ("link", "url", "address") and say no open word. The `[main]` line then says "[link asked for]".
      A chain that opens a site under such words is refused (`LINK_NOT_OPENED`).
+   - **F6:** a `giveLink` under "my", "our", "mine" or "ours" is refused (`givesOwnLink`, `OWN_LINK_NOT_GIVEN`),
+     whatever address the model wrote: it vouches only for public sites. This runs after the link rule.
 
 ## 5. Memory data model
 
