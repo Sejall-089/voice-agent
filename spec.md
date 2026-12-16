@@ -11486,6 +11486,10 @@ Post-v0:
       - **Known limits:** spoken searches are mostly careful (slower); "who won the match last night" is asked
         back; a URL in answer text is never linked; a PDF open in the browser is refused; .xlsx, .pptx, .doc and
         images are not read; one file at a time.
+      - **Unexplained, watch for it:** once during M43c part 2 a full `npm test` reported 247 test files instead of
+        250, with no failure printed; three later full runs were complete. Not reproduced or explained. If it recurs,
+        compare the file list against a complete run before trusting the count (M35: a one-off that "didn't
+        reproduce" was 1 in 35).
       - **Tests at M43 close:** 6069 passed, 167 skipped, 251 files; typecheck clean.
       - **Next:** M44 (task engine, desktop) gets its own Plan Mode plan and §2 change first. Nothing is started
         without her say.
