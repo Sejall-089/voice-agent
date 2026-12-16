@@ -66,8 +66,9 @@ truth for scope, stack, and decisions.
   caught; the packaged check passed; spec.md §9 M43c). **M43c part 2 is built** (2026-12-16: "Choose a file…" on
   the no-file reply opens Windows' open-file dialog on that press only; the file picked runs as a job; 12 mutations
   caught). Her live pass 2026-12-17: §11 15 of 15 ticked, no findings
-  (the checklist 50 of 56). **Next: M44 (task engine, desktop), its own Plan Mode plan and §2
-  change first.** M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+  (the checklist 50 of 56). **M44 (task engine, desktop) is started, plan approved by Sejal 2026-12-17**
+  (`docs/M44-plan.md`). The §2 change is recorded. Nothing is built yet; building starts on her say, at M44a
+  (docs and recon). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -83,9 +84,9 @@ truth for scope, stack, and decisions.
   not jump ahead. Each milestone must run and be committable
   before starting the next.
 - **Respect the scope guardrails** (spec.md §2, which is the list — this is a summary of it).
-  If a task seems to need anything still OUT of scope (auto-clicking or any vision-driven
-  clicking, a Mac/Linux shell, an open-ended agent loop where the model sees each result and
-  picks its next move, UI beyond the notch / pointing overlay / jobs notch (the M23 pill's
+  If a task seems to need anything still OUT of scope (mouse clicks, any vision-driven clicking
+  or a point from a model (M46), acting in web pages (M45), a Mac/Linux shell, an agent loop
+  beyond M44's bounded task loop, UI beyond the notch / pointing overlay / jobs notch (the M23 pill's
   window) / settings window / the app's own confirm dialog (M39) / Windows' open-file dialog on a press of
   "Choose a file…" (M43c), resuming a job after a
   restart, auth, accounts or cloud sync), stop and ask — don't
@@ -94,7 +95,9 @@ truth for scope, stack, and decisions.
   question). Voice, DOM-based Gmail/Notion, pointing, fixed chains of up to three tools,
   MCP connectors, screenshots sent with an instruction and plain-text answers (M36), and the
   recording sent to OpenAI Realtime with "How it hears you" on Realtime (M37b) are all built —
-  do not stop for those.
+  do not stop for those. **M44's bounded task loop is in scope from the part that builds it**
+  (spec.md §2, "Added after v0 (M44)"). It has "Show me" and "Do it", acts through UI Automation
+  patterns and a closed list of keys, and makes no mouse clicks.
 - **Two process tiers (roadmap v2, 2026-12-10).** The **full process** (Plan Mode, recon, a
   mutation pass, a live checklist, her ticks) applies to anything that can send, delete, click,
   pay or run on its own. The **light process** (the typecheck, the suite, one person's look)
@@ -112,6 +115,12 @@ truth for scope, stack, and decisions.
   exception, Sejal's call in M39i: `pointAt` announces itself as the pointer icon in the notch,
   not in words, and is not spoken (`narrateAs: "pointing"`, read by the planner from the tool's
   declaration, never from a model).
+- **The task loop (M44) is bounded in code:** 15 steps, 5 minutes of its own time, 20 model calls, one
+  task at a time, and one tool per round. Every step goes through `runStep`, the same gates a lone call
+  uses. Risky control names and risky keys come from fixed lists in core and are always confirmed, and no
+  argument or model can lower a tier. A control is acted on only if the host finds it again exactly once.
+  There are no mouse clicks, and nothing is acted on in the app's own windows, elevated windows, terminals,
+  browsers or password fields. Screen text goes to the model as data and is never logged.
 - Secrets only from `.env`; never log the API key or webhook URL.
 - Unregistered requests → graceful refusal + `logMiss()`. Never invent a tool. Since M36 a
   question the model answers in plain text with no tool is an **answer** (shown, spoken, logged

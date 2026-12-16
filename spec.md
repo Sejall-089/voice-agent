@@ -379,6 +379,51 @@ dialog, which becomes the app's own.
 - **Still out**: fetching pages, OCR, Excel and PowerPoint, several files at once, search under the
   Anthropic provider.
 
+**Added after v0 (M44: the task engine, desktop) — roadmap v2, plan approved by Sejal 2026-12-17
+(`docs/M44-plan.md`).** Two OUT lines below are amended by it ("Auto-clicking" and "Open-ended agent loops").
+Each line holds from the part that builds it (M44b to M44e); until then the OUT lines stand as written.
+- **One bounded task loop.** It is started only when the planning model calls the `task` meta-tool (`goal`,
+  `mode`), and is offered only with Pointing on. In each round the model sees the goal, every earlier step's
+  result and a fresh read of the window in front, and picks **one** tool. The bounds are enforced in code:
+  - at most 15 steps;
+  - at most 5 minutes of the run's own time (waits on the user are not counted, and each has its own limit);
+  - at most 20 model calls;
+  - one task at a time.
+
+  Fixed chains keep `MAX_STEPS = 3`.
+- **Two modes; code can only move a run from "do" to "show".** Words like "show me", "how do I" or "walk me
+  through" force "show", and code never chooses "do". "Do it" comes with Pointing, with no switch of its own
+  (her call).
+  - **"Show me"** draws one marker at a time, for up to 15 steps. Each marker stays up until the user presses
+    inside its box, for up to 2 minutes. For tasks only, this replaces M16's "one highlight that dismisses itself".
+  - **"Do it"** acts on a control only through UI Automation patterns: Invoke, Toggle, ExpandCollapse,
+    SelectionItem, and Value (SetValue on a text field). The host must find the control again **exactly once**,
+    in the same call, by name, control type, automation id and rect. Typed text and a **closed list of keys** go
+    through `SendInput` into the window in front.
+  - **A control with no pattern is pointed at, never clicked** (her call): the run waits for the user's press,
+    then carries on.
+- **Every step goes through the gates:** the registry check, validation, the risk tier (`core/risk.ts`),
+  narration and the confirm gate, through the same `runStep` a lone call and a chain use.
+  - **Confirmed (`dangerous`):**
+    - a control whose name or automation id holds a word from a fixed list in core (Delete, Send, Buy, Pay,
+      Remove, Submit, Post, Sign out and the others in the plan);
+    - a key on a fixed risky list (Enter, Space, Delete, Ctrl+S, Alt+F4 and the others in the plan).
+  - **`caution`:** every other step. It is shown in the jobs notch, with its box drawn on the control first.
+  - A confirm pauses the run. No argument and no model can lower a tier.
+- **What goes to OpenAI each round:** the control names and the window title of the window in front, and, with
+  "Let it see my screen" on, a fresh screenshot (her call). These are sent inside a block labelled as data,
+  never as instructions. Screenshots are never stored or logged.
+- **The log:** no control name, window title, typed text or file name (a length at most).
+- **Still out:**
+  - mouse clicks of any kind, and any point or coordinate from a model (M46);
+  - acting in web page content: a browser window gets "Show me" only (M45);
+  - acting in the app's own windows, an elevated window, a terminal or the Run box, the taskbar or the desktop;
+  - typing into a password field, or reading one;
+  - "Do it" under a non-English Windows display language, because the risky-name list is English and must fail
+    closed;
+  - asking the user questions mid-run, "next" and "back" by voice, drag and right-click;
+  - several tasks at once, resuming after a restart, scheduling (M47) and routines.
+
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
   live-verified. It was out of v0 deliberately — voice is a second way to produce the
@@ -424,6 +469,10 @@ dialog, which becomes the app's own.
   stone that pointing is halfway across — it is the thing pointing is the alternative to, and
   M16 additionally closed the one way that decision could still be silently wrong (a
   model-emitted coordinate), which auto-click would reintroduce by construction.
+  **Amended by M44 (plan approved 2026-12-17):** a task's "Do it" mode acts on a control through UI
+  Automation patterns, on a control the host finds again exactly once, and through a closed list of keys
+  (see "Added after v0 (M44)" above). No point or coordinate comes from a model, and there are no mouse
+  clicks. Vision-driven clicking stays out until M46.
 - macOS or Linux shells (architect for them via the interface, implement Windows only).
 - ~~More than one external connector.~~ **Overtaken long before M18 and never amended, which
   is the honest version of this entry.** v0 shipped one (Slack's webhook, M5); Gmail came in at
@@ -448,7 +497,9 @@ dialog, which becomes the app's own.
   What stays out is the shape where the model sees each result and decides its next move — no
   predictable step count, its own stopping-condition and ground-truth machinery, and a live
   model decision at execution time. M17 is a workflow; that is an agent, and it is a separate
-  milestone with its own safety design.
+  milestone with its own safety design. **M44 is that milestone (plan approved 2026-12-17).** One
+  bounded task loop moves in: 15 steps, 5 minutes, 20 model calls, one task at a time, every step through the
+  gates (see "Added after v0 (M44)" above). Any loop without those bounds is still out.
 - Any UI beyond the command bar, a result popup, and (M15) the pointing overlay — a
   transparent, click-through, always-on-top window that draws one highlight and dismisses
   itself. It is the deliverable of that milestone rather than an expansion of the app's
@@ -11496,6 +11547,21 @@ Post-v0:
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.
+    - **Started 2026-12-17; plan approved by Sejal** (`docs/M44-plan.md`, Plan Mode). The §2 change is recorded
+      ("Added after v0 (M44)", with the two OUT lines amended). Nothing is built yet: building starts on her say.
+    - **Her answers (2026-12-17):**
+      - "Do it" comes with Pointing, with no switch of its own;
+      - a control with no UI Automation pattern is pointed at, never clicked, so there are no mouse clicks in M44;
+      - ordinary steps are shown in the jobs notch with the box drawn first, and only the start, a confirm and the
+        end are spoken;
+      - a fresh screenshot goes each round when "Let it see my screen" is on.
+    - **Build order:**
+      - M44a, docs and recon: four read-only scripts, plus `uia-act-recon.ps1`, which acts and runs only on her say;
+      - M44b, the engine against fakes;
+      - M44c, Show me;
+      - M44d, Do it;
+      - M44e, wiring and words.
+      Each part is committed on its own, with a mutation pass. The eval runs only on her say (about $2).
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
