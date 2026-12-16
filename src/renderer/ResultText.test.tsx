@@ -185,3 +185,63 @@ describe("lists and bold", () => {
     expect(host.querySelector("strong")?.textContent).toBe("<b>bold</b>");
   });
 });
+
+// M43a. A search answer's found-on line: each site name a link to the page the result vouched for.
+describe("a search answer's sources", () => {
+  const APPLE = "https://www.apple.com/newsroom/2026/12/ios-27-3/";
+  const TOMS = "https://www.tomsguide.com/phones/iphone/ios-27-3?utm_source=openai";
+  const sources = [
+    { url: APPLE, site: "apple.com" },
+    { url: TOMS, site: "tomsguide.com" },
+  ];
+  const ANSWER = "iOS 27.3 arrived December 14.";
+  const TEXT = `${ANSWER}\n\nI found this on apple.com and tomsguide.com.`;
+
+  const draw = (text: string, given = sources, lit?: number): HTMLAnchorElement[] => {
+    act(() => root.render(<ResultText text={text} sources={given} {...(lit === undefined ? {} : { lit })} />));
+    return [...host.querySelectorAll("a")];
+  };
+
+  it("links each site name in the found-on line to its page, and keeps the text exactly", () => {
+    const links = draw(TEXT);
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["apple.com", APPLE],
+      ["tomsguide.com", TOMS],
+    ]);
+    expect(host.textContent).toBe(TEXT);
+  });
+
+  it("a click asks main to open the vouched page", () => {
+    const links = draw(TEXT);
+    act(() => {
+      links[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    expect(openResultLink.mock.calls).toEqual([[TOMS]]);
+  });
+
+  it("a site name in the answer itself stays text", () => {
+    const links = draw(`See apple.com for more.\n\nI found this on apple.com and tomsguide.com.`);
+    expect(links).toHaveLength(2);
+    expect(links[0]?.closest(".found-on")).not.toBeNull();
+  });
+
+  it("no link when the line doesn't match these sources (another line, other sources, none)", () => {
+    expect(draw(`${ANSWER}\n\nI found this on evil.com.`)).toHaveLength(0);
+    expect(draw(TEXT, [{ url: APPLE, site: "apple.com" }])).toHaveLength(0);
+    expect(draw(TEXT, [])).toHaveLength(0);
+    // Not at the end: the line has to be the result's last paragraph.
+    expect(draw(`${TEXT}\n\nMore.`)).toHaveLength(0);
+  });
+
+  it("lights the same number of words as the voice counts (displayedWords)", async () => {
+    const { displayedWords } = await import("../core/notch/wordTiming.ts");
+    const total = displayedWords(TEXT).length;
+    draw(TEXT, sources, total - 1);
+    expect(host.querySelectorAll(".w").length).toBe(total);
+    expect(host.querySelectorAll(".w.lit").length).toBe(total - 1);
+    // The last word, "tomsguide.com.", is the one not yet lit, and it holds the link.
+    const last = [...host.querySelectorAll(".w")].at(-1);
+    expect(last?.classList.contains("lit")).toBe(false);
+    expect(last?.querySelector("a")?.getAttribute("href")).toBe(TOMS);
+  });
+});

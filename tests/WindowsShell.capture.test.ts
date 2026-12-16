@@ -2056,6 +2056,26 @@ describe("WindowsShell — opening a result link", () => {
     expect(openExternal.mock.calls).toEqual([[GITHUB]]);
   });
 
+  // M43a. A search answer's pages: opened only while that answer is the result on screen.
+  it("opens a page the shown result vouched for, and no other; the next result takes the vouching away", async () => {
+    const PAGE = "https://www.apple.com/newsroom/2026/12/ios-27-3/";
+    shell.showResult("iOS 27.3 is out.\n\nI found this on apple.com.", { kind: "answer", sources: [{ url: PAGE, site: "apple.com" }] });
+    await expect(shell.openResultLink("https://www.apple.com/")).resolves.toBe(false);
+    await expect(shell.openResultLink(PAGE)).resolves.toBe(true);
+    expect(openExternal.mock.calls).toEqual([[PAGE]]);
+
+    // A later result with no sources: the earlier page is no longer one this app will open.
+    shell.showResult("It's 2:51 PM.");
+    await expect(shell.openResultLink(PAGE)).resolves.toBe(false);
+    // An error after an answer vouches for nothing either.
+    shell.showResult("iOS 27.3 is out.", { kind: "answer", sources: [{ url: PAGE, site: "apple.com" }] });
+    shell.showResult("That didn't work.", { kind: "error" });
+    await expect(shell.openResultLink(PAGE)).resolves.toBe(false);
+    expect(openExternal.mock.calls).toEqual([[PAGE]]);
+    // The fixed host list is unchanged by any of it.
+    await expect(shell.openResultLink(GITHUB)).resolves.toBe(true);
+  });
+
   it("goes through the existing openUrl action — one path to the OS, not a second one", async () => {
     const seen: unknown[] = [];
     const real = shell.executeAction.bind(shell);

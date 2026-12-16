@@ -3,6 +3,8 @@
 //
 // /core is OS-agnostic: it imports the OSShell contract TYPE-ONLY (OSShell.ts has no
 // electron import), which keeps /core free of electron per spec.md §10.
+import type { ResultSource } from "./resultLinks.ts";
+import type { SearchAnswer } from "./llm/searchResponse.ts";
 import type {
   CapturedContext,
   LocalAction,
@@ -780,11 +782,30 @@ export interface ToolDeps {
   // M23. The app's own job records, read-only — present only when the planner was built with
   // them. One tool reads it (`jobStatus`); it can list and nothing else.
   jobs?: JobsReader;
+  // M43a. Web search. Same "unavailable default" rule as every surface above.
+  webSearch: WebSearchSurface;
 }
 
 // A handler returns the text to display; it throws on failure (planner catches).
 // Side effects (clipboard, open URL, Slack) are performed via deps.shell.executeAction.
-export type ToolHandler = (input: ToolInput, deps: ToolDeps) => Promise<string>;
+//
+// M43a. Or the text with the links its tool vouches for: pages a search cited, taken from structured
+// data and never from the text (core/llm/searchResponse.ts). The planner shows them as the result's
+// Sources line, and main opens only those (core/resultLinks.ts `isVouchedLink`). Every tool before
+// M43 returns a bare string, which means no sources.
+export interface ToolResult {
+  text: string;
+  sources: readonly ResultSource[];
+}
+export type ToolHandler = (input: ToolInput, deps: ToolDeps) => Promise<string | ToolResult>;
+
+// M43a. OpenAI's own web search (core/llm/openaiSearch.ts), behind an interface like every surface:
+// the default (`UnavailableWebSearch`) refuses, so no tool can reach a search this install was not
+// configured for.
+export interface WebSearchSurface {
+  // Search for this query and answer it. Throws with a reason a person can read.
+  search(query: string): Promise<SearchAnswer>;
+}
 
 // Everything a `Tool.prepare` is allowed to touch — and the planner builds exactly this object,
 // so the list is enforced at run time as well as by the type.

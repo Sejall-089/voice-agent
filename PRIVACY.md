@@ -99,6 +99,24 @@ Some tools then make a second call with more:
   of the screen when that setting is on. Where the
   pointer goes still comes from Windows, never from the picture.
 
+## What is sent when it searches the web
+
+When an answer needs fresh facts (the news, today's weather, a score, opening hours), the app asks
+OpenAI to search the web for it. That is one more call to OpenAI, with `store: false` like the rest,
+and it contains:
+
+- **the search**, as the planning call worded it from what you asked;
+- **your country and time zone**, as Windows is set (for example "IN" and "Asia/Kolkata"), so "the
+  weather" and "open now" mean where you are. Never a city, an address or your position.
+
+It does not contain your clipboard, the picture of your screen, your window title or your earlier
+turns. OpenAI runs the search; the app itself never opens a web page. The pages OpenAI found are shown
+under the answer as site names you can click, and only those open. A link written inside an answer's
+text is never made clickable.
+
+Each search costs about a cent on your OpenAI account, on top of the tokens, and counts toward
+**Spending**. Searching needs OpenAI: with Anthropic chosen, the app says so and doesn't search.
+
 Model providers have their own data policies for API traffic. Check your provider's.
 
 ## What is sent when OpenAI Realtime hears you (the default)

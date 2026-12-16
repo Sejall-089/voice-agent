@@ -32,20 +32,68 @@ export const RESULT_LINK_HOSTS: readonly string[] = ["github.com", "linear.app"]
 const STRICT_HTTPS = /^https:\/\/[^\s\\\u0000-\u001f\u007f]+$/;
 
 export function isAllowedResultLink(value: unknown): value is string {
-  if (typeof value !== "string" || !STRICT_HTTPS.test(value)) return false;
+  const url = strictHttpsUrl(value);
+  return url !== null && RESULT_LINK_HOSTS.includes(url.hostname);
+}
+
+// M43a. The same shape, on ANY host: the check for a link a tool vouches for (a search's citation,
+// core/llm/searchResponse.ts), which comes from structured data rather than from text. Every rule
+// above except the host list: https, the whole string, no user or password, no port. Returns the
+// parsed URL, or null.
+export function strictHttpsUrl(value: unknown): URL | null {
+  if (typeof value !== "string" || !STRICT_HTTPS.test(value)) return null;
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return false;
+    return null;
   }
-  return (
-    url.protocol === "https:" &&
-    url.username === "" &&
-    url.password === "" &&
-    url.port === "" &&
-    RESULT_LINK_HOSTS.includes(url.hostname)
-  );
+  return url.protocol === "https:" && url.username === "" && url.password === "" && url.port === "" ? url : null;
+}
+
+// M43a. A link a tool vouches for: where it goes, and the site name shown for it. `url` has passed
+// `strictHttpsUrl`; `site` is its host without a leading "www.".
+export interface ResultSource {
+  url: string;
+  site: string;
+}
+
+// M43a. May this vouched link be opened? Checked by main against the sources of the result it is
+// showing, never against what the renderer says: the URL must be one of them exactly, and still pass
+// the strict shape.
+export function isVouchedLink(value: unknown, sources: readonly ResultSource[]): value is string {
+  return strictHttpsUrl(value) !== null && sources.some((source) => source.url === value);
+}
+
+// M43a. What main opens from the notch: a link on the fixed host list, or one of the pages the result
+// on screen vouched for. Nothing else, whatever the renderer sends.
+export function mayOpenResultLink(value: unknown, vouched: readonly ResultSource[]): value is string {
+  return isAllowedResultLink(value) || isVouchedLink(value, vouched);
+}
+
+// M43a. The line that ends a search answer with sources: "I found this on apple.com and
+// tomsguide.com." Written by the webSearch tool, and found again by the notch (exactly this line, at
+// the end, for exactly these sources), which draws each site name in it as a link to its page.
+export const FOUND_ON = "I found this on ";
+
+// "a", "a and b", "a, b and c".
+export function listSites(sites: readonly string[]): string {
+  if (sites.length <= 1) return sites[0] ?? "";
+  return `${sites.slice(0, -1).join(", ")} and ${sites[sites.length - 1]}`;
+}
+
+export function foundOnLine(sources: readonly ResultSource[]): string {
+  return `${FOUND_ON}${listSites(sources.map((source) => source.site))}.`;
+}
+
+// Splits a result into its body and the found-on line, when the result ends with the line for these
+// sources after a blank line. Otherwise null: the result is drawn as it is, with no site linked.
+export function splitFoundOn(text: string, sources: readonly ResultSource[]): { body: string; line: string } | null {
+  if (sources.length === 0) return null;
+  const line = foundOnLine(sources);
+  const tail = `\n\n${line}`;
+  if (!text.endsWith(tail)) return null;
+  return { body: text.slice(0, -tail.length), line };
 }
 
 export type ResultPart = { kind: "text"; text: string } | { kind: "link"; url: string };

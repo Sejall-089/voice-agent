@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from "react";
-import { splitResultLinks } from "../core/resultLinks.ts";
+import { splitFoundOn, splitResultLinks, type ResultSource } from "../core/resultLinks.ts";
 import { formatInline, formatResult } from "../core/resultFormat.ts";
 import { wordPieces } from "../core/notch/wordTiming.ts";
 
@@ -28,19 +28,65 @@ import { wordPieces } from "../core/notch/wordTiming.ts";
 // `openLink` (M39g): the Voice Agent window's History page has its own bridge, so it says how a
 // link is opened there (`settings:open-link`, checked by the same rule in main). The island's
 // default is unchanged.
+//
+// M43a: `sources`, the pages a search answer cited (the look's, never read from the text). When the
+// text ends with the found-on line for exactly these sources (core/resultLinks.ts `splitFoundOn`),
+// each site name in that line is drawn as a link to its page. Main opens it only because the result
+// it is showing vouched for that exact URL. A site name anywhere else in the text stays text.
 export function ResultText({
   text,
   lit,
   openLink,
+  sources,
 }: {
   text: string;
   lit?: number;
   openLink?: (url: string) => void;
+  sources?: readonly ResultSource[];
 }): JSX.Element {
   const words: Words = { lit, next: 0, openLink: openLink ?? ((url) => window.api.openResultLink(url)) };
+  const found = splitFoundOn(text, sources ?? []);
+  if (found === null) return <>{blocks(text, words)}</>;
   return (
     <>
-      {formatResult(text).map((block, index) =>
+      {blocks(found.body, words)}
+      <span>{"\n\n"}</span>
+      <span className="found-on">{foundOn(found.line, sources ?? [], words)}</span>
+    </>
+  );
+}
+
+// The found-on line, word by word as `linked` would count them (wordPieces), with a word that is a
+// source's site name (its trailing "," or "." left outside) drawn as a link to that source.
+function foundOn(line: string, sources: readonly ResultSource[], words: Words): (JSX.Element | string)[] {
+  return wordPieces(line).map((piece, at) => {
+    if (piece.kind === "space") return piece.text;
+    const lit = wordClass(words);
+    const name = piece.text.replace(/[.,]$/, "");
+    const source = sources.find((candidate) => candidate.site === name);
+    if (source === undefined) return <span key={at} className={lit ?? undefined}>{piece.text}</span>;
+    const open = (event: MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      words.openLink(source.url);
+    };
+    const openOnEnter = (event: KeyboardEvent<HTMLAnchorElement>) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      words.openLink(source.url);
+    };
+    return (
+      <span key={at} className={lit ?? undefined}>
+        <a className="result-link source-link" href={source.url} title={source.url} onClick={open} onKeyDown={openOnEnter}>
+          {name}
+        </a>
+        {piece.text.slice(name.length)}
+      </span>
+    );
+  });
+}
+
+function blocks(text: string, words: Words): JSX.Element[] {
+  return formatResult(text).map((block, index) =>
         block.kind === "text" ? (
           <span key={index}>{inline(block.text, words)}</span>
         ) : block.ordered ? (
@@ -58,8 +104,6 @@ export function ResultText({
             ))}
           </ul>
         ),
-      )}
-    </>
   );
 }
 

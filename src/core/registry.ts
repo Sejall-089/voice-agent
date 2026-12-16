@@ -1,3 +1,5 @@
+import { webSearchTool } from "./tools/webSearch.ts";
+import { SEARCH_NOT_SET_UP } from "./search/UnavailableWebSearch.ts";
 import type { Tool, ToolSchema } from "./types.ts";
 import { notSetUpTool, type Feature } from "./setup.ts";
 import { summarizeTool } from "./tools/summarize.ts";
@@ -131,6 +133,10 @@ export interface RegistryOptions {
   notSetUp?: Partial<Record<"gmail" | "notion" | "calendar" | "pointing" | "slack", string>>;
   // M35. Connector tools whose connector is NOT configured, already stubbed (core/mcp/load.ts).
   connectorStubs?: readonly Tool[];
+  // M43a. Web search: true when this run has a search (OpenAI as the provider), false when it hasn't
+  // (the tool goes on the menu as a stub saying so), absent (every test and eval before M43) when it
+  // isn't offered at all.
+  webSearch?: boolean;
 }
 
 // The menu for one app run.
@@ -161,6 +167,8 @@ export function buildRegistry(options: RegistryOptions): Tool[] {
   if (options.pointing === true) tools.push(...pointingTools);
   else tools.push(...stubs(pointingTools, missing.pointing, "pointing"));
   if (options.jobs === true) tools.push(...jobTools);
+  if (options.webSearch === true) tools.push(webSearchTool);
+  else if (options.webSearch === false) tools.push(notSetUpTool(webSearchTool, SEARCH_NOT_SET_UP));
   // A connector tool is namespaced (`linear__create_issue`), so it cannot share a name with a
   // hand-built one by accident. If one ever did, the HAND-BUILT TOOL WINS and the other is left
   // off: the planner resolves a name with `find`, and which of two same-named tools ran must
@@ -182,6 +190,7 @@ export function findTool(name: string): Tool | undefined {
     ...speechTools,
     ...pointingTools,
     ...jobTools,
+    webSearchTool,
   ].find((tool) => tool.name === name);
 }
 

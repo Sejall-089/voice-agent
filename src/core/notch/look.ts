@@ -10,6 +10,7 @@
 // model's prose must not be able to dress itself as an app prompt (CLAUDE.md, M21).
 
 import type { ActionStatus } from "../types.ts";
+import type { ResultSource } from "../resultLinks.ts";
 import type { Feature } from "../setup.ts";
 
 export type ResultLook =
@@ -17,7 +18,10 @@ export type ResultLook =
   // the outcome ("Sent to #social."), and everything after the first blank line is the exact text
   // that was sent. The notch draws the outcome as a status line and the text as a quote under it
   // (M39i pass 2, P2: drawn alike, the two read as one muddle).
-  | { kind: "answer"; sent?: true }
+  //
+  // M43a: `sources`, the pages a search cited (core/llm/searchResponse.ts), drawn as the answer's
+  // Sources line. Main keeps the same list and opens only those (WindowsShell.openResultLink).
+  | { kind: "answer"; sent?: true; sources?: readonly ResultSource[] }
   | { kind: "error" }
   | { kind: "cantDo" }
   // One or more features a plan named that are not configured, in plan order.
@@ -57,6 +61,12 @@ export function splitSent(text: string): { outcome: string; sent: string } | nul
 
 // What main sends the notch for a result (commandbar:echo), and for each sentence the voice
 // starts (commandbar:caption).
+// M43a. The pages the result on screen vouches for: main keeps them, and opens no other page a click
+// asks for beyond the fixed host list (core/resultLinks.ts `mayOpenResultLink`). Any other look has none.
+export function vouchedSources(look: ResultLook | undefined): readonly ResultSource[] {
+  return look?.kind === "answer" ? (look.sources ?? []) : [];
+}
+
 export interface NotchEcho {
   text: string;
   look: ResultLook;

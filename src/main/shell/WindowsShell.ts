@@ -14,7 +14,7 @@ import {
 } from "./appLaunch.ts";
 import { pressesFor } from "../../core/media.ts";
 import { ScreenshotSlot, startScreenshot, type Screenshot } from "../../core/screen/screenshot.ts";
-import { isAllowedResultLink } from "../../core/resultLinks.ts";
+import { mayOpenResultLink, type ResultSource } from "../../core/resultLinks.ts";
 import type { InputInjector } from "./InputInjector.ts";
 import { virtualKeyFor } from "./mediaKeys.ts";
 import { approveLabel } from "./confirmLabel.ts";
@@ -26,7 +26,7 @@ import { CONFIRM_WAITING } from "../instructionHotkey.ts";
 import type { CapturedContext, ConfirmOptions, LocalAction, OSShell } from "./OSShell.ts";
 import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
-import { ANSWER, buttonFor, RESULT_HOLD_MS, resultHoldMs, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
+import { ANSWER, buttonFor, RESULT_HOLD_MS, resultHoldMs, vouchedSources, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
 import type { StepsView } from "../../core/notch/steps.ts";
 import type { CueEvent } from "../../core/screen/pointingCue.ts";
 import { foldAfterMs, type DictationView } from "../../core/notch/dictation.ts";
@@ -648,7 +648,12 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     this.packaged = packaged;
   }
 
+  // M43a. The pages the result on screen vouched for. Replaced by every result, so a page a past answer
+  // cited can't be opened once another result has taken its place.
+  private vouched: readonly ResultSource[] = [];
+
   showResult(text: string, look?: ResultLook): void {
+    this.vouched = vouchedSources(look);
     // M39f. A marker waiting for its answer may fly now, or waits for the voice to name it.
     this.pointerCue?.({ kind: "result", willSpeak: this.speech !== null });
     // A modal confirm dialog blurs the bar, and the blur handler hides it. Re-show it, or the
@@ -694,8 +699,10 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   //
   // What passes goes through the SAME `openUrl` action a tool uses, so there is one path from
   // this app to the OS's URL handler and its own http(s) check still applies.
+  //
+  // M43a: or one of the pages the result on screen vouched for (`vouched`, kept here in main).
   async openResultLink(url: unknown): Promise<boolean> {
-    if (!isAllowedResultLink(url)) return false;
+    if (!mayOpenResultLink(url, this.vouched)) return false;
     const result = await this.executeAction({ kind: "openUrl", payload: url });
     return result.ok;
   }

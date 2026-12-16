@@ -27,7 +27,7 @@ import { RollingAnswer } from "./notch/RollingAnswer.tsx";
 import { dictationDetail, dictationLine, type DictationView } from "../core/notch/dictation.ts";
 import { readMarker } from "../core/island.ts";
 import type { Rect } from "../core/jobs/pill.ts";
-import { splitSent, type NotchEcho } from "../core/notch/look.ts";
+import { splitSent, vouchedSources, type NotchEcho } from "../core/notch/look.ts";
 import type { StepsView } from "../core/notch/steps.ts";
 import { ANSWER_TEXT_WIDTH, type NotchKind } from "../core/notch/shape.ts";
 import { answerIsLong, barsMode, notchKind, type BarVoice } from "../core/notch/view.ts";
@@ -476,6 +476,8 @@ export function CommandBar(): JSX.Element {
             : "Ask me anything, or just talk";
   const showBars = kind !== "typing" && kind !== "ask" && kind !== "stopped" && kind !== "dictation";
   const echoText = echo?.text ?? "";
+  // M43a. The pages a search answer cited, for its found-on line's links (core/notch/look.ts).
+  const sources = vouchedSources(echo?.look);
   // M39i pass 2 (P2). A send's result, split where its tool put the break (core/notch/look.ts).
   const sent = echo !== null && echo.look.kind === "answer" && echo.look.sent === true ? splitSent(echo.text) : null;
   const gear = GEAR_KINDS.has(kind);
@@ -487,7 +489,7 @@ export function CommandBar(): JSX.Element {
       <div className="notch-row fold-row">
         <span className="pointing-dot" aria-hidden="true" />
         <div className="echo-text">
-          <RollingAnswer key={echo.text} text={echo.text} lit={lit} lines={1} />
+          <RollingAnswer key={echo.text} text={echo.text} lit={lit} lines={1} sources={sources} />
         </div>
       </div>
     ) : null;
@@ -662,9 +664,10 @@ export function CommandBar(): JSX.Element {
                   long={long}
                   expanded={expanded}
                   onExpand={() => setExpanded(true)}
+                  sources={sources}
                 />
               ) : (
-                <ResultText text={echoText} lit={lit} />
+                <ResultText text={echoText} lit={lit} sources={sources} />
               )}
             </div>
           </div>
@@ -700,7 +703,7 @@ export function CommandBar(): JSX.Element {
       </Notch>
       {/* The answer, drawn hidden at the notch's widest text, to tell whether it fits (long). */}
       <div className="notch-measure" ref={measureRef} style={{ width: ANSWER_TEXT_WIDTH }} aria-hidden="true">
-        {echo !== null && echo.look.kind === "answer" && <ResultText text={echo.text} />}
+        {echo !== null && echo.look.kind === "answer" && <ResultText text={echo.text} sources={sources} />}
       </div>
     </>
   );

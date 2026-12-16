@@ -382,7 +382,8 @@ describe("github__list_issues", () => {
       number: index + 1, title: `Issue ${index + 1}`, body: "", state: "open",
     }));
     const { tool } = build({ repos: { [PINNED]: many } });
-    const result = await tool("github__list_issues").handler({}, deps);
+    // A connector tool returns bare text (no sources): M43a widened the type, not the value.
+    const result = (await tool("github__list_issues").handler({}, deps)) as string;
     expect(result.split("\n\n")).toHaveLength(6);
     expect(result.startsWith("#12: Issue 12 (open)")).toBe(true);
     expect(result.endsWith("Showing 5 of 12.")).toBe(true);

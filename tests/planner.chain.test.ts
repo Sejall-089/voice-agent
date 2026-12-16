@@ -15,6 +15,7 @@ import type {
   PlannedStep,
   Tool,
   ToolDeps,
+  ToolResult,
   ToolInput,
 } from "../src/core/types.ts";
 
@@ -118,7 +119,7 @@ const emptyThing: Tool = {
 function spyOn(tool: Tool, seen: ToolInput[]): Tool {
   return {
     ...tool,
-    handler: (input: ToolInput, deps: ToolDeps): Promise<string> => {
+    handler: (input: ToolInput, deps: ToolDeps): Promise<string | ToolResult> => {
       seen.push({ ...input });
       return tool.handler(input, deps);
     },

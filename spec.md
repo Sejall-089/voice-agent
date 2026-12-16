@@ -351,6 +351,25 @@ dialog, which becomes the app's own.
 - **Still out**: an always-visible idle notch, a second monitor, answering a confirm by voice,
   and everything listed below.
 
+**Added after v0 (M43: web search and reading) — roadmap v2, plan approved by Sejal 2026-12-16
+(`docs/M43-plan.md`).** Each line holds from the step that builds it:
+- **`webSearch`** (M43a), `safe`: OpenAI's own web search, on the task model, with `store: false`. It runs
+  when the answer needs fresh facts (news, prices, weather, scores, hours), not for what the model knows. Each
+  search sends OpenAI the query, plus **the country and time zone from Windows' own settings** (Sejal,
+  2026-12-16), never a city or an address. It counts in the month's spend and its limit.
+- **Links a tool vouches for** (M43a): a result may carry links its tool took from structured data (a
+  search's citations), shown as a Sources line and opened only after main checks them again against that
+  result's own list. A URL inside a result's text is still never a link unless it is on the fixed host list
+  (`core/resultLinks.ts`).
+- **`readPage`** (M43b) reads the text of the browser page in front through UI Automation. **The app never
+  fetches a page.**
+- **`readFile`** (M43c) reads the one file selected in File Explorer (text, PDF, Word), with an open-file
+  dialog that only a press of its button opens.
+- **Content is data:** a page's, a file's or a search's text is shown, spoken and answered from, never put
+  in a planning prompt, and never logged (a character count at most).
+- **Still out**: fetching pages, OCR, Excel and PowerPoint, several files at once, search under the
+  Anthropic provider.
+
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
   live-verified. It was out of v0 deliberately — voice is a second way to produce the
@@ -10882,6 +10901,73 @@ Post-v0:
           the US.
         - **A refused key:** `AuthenticationError`, status 401, code `invalid_api_key`: the same shape the app's
           other calls already classify.
+      - **Her decision (2026-12-16): each search sends the country and time zone** from Windows' own settings
+        (`user_location`, `type: "approximate"`), so "what's the weather?" isn't answered for the US. No city,
+        no address. PRIVACY.md says so.
+      - **M43a built (2026-12-16), against fakes and the real captures; her live pass and the eval are owed.**
+        ARCHITECTURE.md §4k has the flow. What was built:
+        - `webSearch` (`core/tools/webSearch.ts`): `safe`, `background: "ok"`, `readsContext: false`,
+          input `query`. With another provider it is a not-set-up stub ("Web search needs OpenAI as the model
+          provider."). It shows "Searching the web…" while it runs, never spoken.
+        - The surface: `WebSearchSurface` in ToolDeps, `UnavailableWebSearch` by default, and
+          `OpenAILLMClient.webSearch(location)` (`core/llm/openaiSearch.ts`) on the task model's settings, with
+          `store: false`. `user_location` carries a two-letter country and an IANA time zone only, from
+          `app.getLocaleCountryCode()` and Intl; a value of any other shape is left out.
+        - The reader (`core/llm/searchResponse.ts`): it cuts the citation spans from the text. Sources come
+          from the annotations alone, strictly https, distinct, at most 3, one per site in the line. Billed
+          searches come from `tool_usage`.
+        - Spend: `webSearch: 0.01` per search on `gpt-6.1-terra` in `llm-prices.json`; the `search` purpose;
+          `webSearches` in usage; the log line says "searches N". A call that searched, on a model with no
+          search price, is unpriced, never free.
+        - Vouched links: a handler may return `{ text, sources }` (`ToolResult`); the look is
+          `{ kind: "answer", sources }`. The notch links each site name in the final "I found this on …"
+          line. `WindowsShell` keeps only the shown result's sources and opens a URL only if it is on the
+          fixed host list or exactly one of them (`mayOpenResultLink`). History shows the text without links
+          (a known limit).
+        - Speech: the answer, then "I found this on apple.com." (`speakSearchResult`). A long answer keeps
+          its "want me to read the rest?" offer, with the line held back. Never a URL.
+        - **P12:** two lines in `openTarget`'s description, put there rather than in `prompt.ts` because that
+          description is where the model reads how to use the tool. A well-known public site always gets its
+          `url`. A request FOR a link is answered in words, or searched, never opened. P12 is prompt wording
+          and needs the eval to show it works.
+      - **Tests:** 5706 passed, 156 skipped, 239 files; typecheck clean.
+        - `tests/searchResponse.test.ts`: 15, on the five real captures plus hostile replies.
+        - `tests/webSearch.test.ts`: 37, covering the tool, the line, the open rule, the request, usage and
+          cost, the registry, and the planner with an async fake.
+        - `src/renderer/ResultText.test.tsx`: 5 new, in a real DOM, including that the lit-word count matches
+          the voice's.
+        - `WindowsShell.capture.test.ts`: 1 new, on the real shell with mocked Electron.
+      - **Mutation pass (Edit tool, one at a time): 20 mutations, 18 caught at once, 2 survived and now
+        caught.**
+
+        | Rule broken | Caught by |
+        |---|---|
+        | Vouched means any source, not this exact URL | `mayOpenResultLink` (2 tests) |
+        | Main ignores vouched links | "a vouched page, exactly as vouched" |
+        | The strict shape allows a port | `resultLinks` (2), `searchResponse`, `mayOpenResultLink` |
+        | The found-on line is linked anywhere, not only at the end | `splitFoundOn`, renderer |
+        | A cited URL taken without `strictHttpsUrl` | `searchResponse` strict-shape test |
+        | Citation spans left in the text | 5 tests (news, result, MAX_SOURCES, the whole path) |
+        | Searches counted from items, not `tool_usage` | 3 tests |
+        | The search price dropped from cost | "adds each billed search" |
+        | An unpriced search treated as free | "never a free search" |
+        | `webSearches` not reported | `OpenAIWebSearch` usage test |
+        | `store: true` | request test |
+        | A country of any shape sent | location test |
+        | Every page kept, not one per site | 3 tests |
+        | "Searching…" shown after the search | order test |
+        | The stub replaced by the real tool | registry test |
+        | The planner drops the sources from the look | planner test |
+        | The shell opens any string | 10 existing shell tests |
+        | The renderer links every site to the first source | 3 renderer tests |
+        | **Survived:** the tool speaks with `toSpokenResult` | **new** planner test of `shell.spoken` |
+        | **Survived:** the shell keeps old sources when a result has none | **new** WindowsShell test |
+      - **Eval: skipped (not run against the real model).** `tests/eval/webSearch.eval.ts` is next, run only on
+        her say (about $2): must search, must not search, and P12, 3 trials each, with each reply's text
+        recorded.
+      - **Open, for her live pass:** links open in her browser; Spending goes up by about a search's cost; how
+        Piper says "apple.com"; whether the 6 to 15 s wait reads as working, with only "Searching the web…"
+        on screen.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.

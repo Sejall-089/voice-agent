@@ -8,6 +8,7 @@ import { UnavailableSender } from "./senders/SlackSender.ts";
 import { UnavailableGmail } from "./gmail/UnavailableGmail.ts";
 import { UnavailableNotion } from "./notion/UnavailableNotion.ts";
 import { UnavailableCalendar } from "./calendar/UnavailableCalendar.ts";
+import { UnavailableWebSearch } from "./search/UnavailableWebSearch.ts";
 import { UnavailableScreen } from "./screen/UnavailableScreen.ts";
 import { UnavailableElements } from "./screen/UnavailableElements.ts";
 import { UnavailableChooser } from "./screen/UnavailableChooser.ts";
@@ -88,6 +89,8 @@ import type {
   Tool,
   ToolChoice,
   ToolDeps,
+  ToolResult,
+  WebSearchSurface,
   ToolInput,
 } from "./types.ts";
 
@@ -283,6 +286,9 @@ export class Planner {
     // app-wide. A planner per job (M23) must be handed the app's one (main/jobs/JobRunner.ts); the
     // default is this planner's own, which is right only for a planner that runs every request.
     private readonly clipboardMemory: ClipboardMemory = new ClipboardMemory(),
+    // M43a. Web search. Same rule as every surface above: the default refuses, so a planner built
+    // without one cannot search.
+    private readonly webSearch: WebSearchSurface = new UnavailableWebSearch(),
   ) {}
 
   // `captured` is what was on the clipboard, and whether an email was open, WHEN THE
@@ -677,6 +683,7 @@ export class Planner {
       screen: this.screen,
       elements: this.elements,
       chooser: this.chooser,
+      webSearch: this.webSearch,
       sleep: this.sleep,
       tier: null,
       chained: step.chained,
@@ -869,13 +876,18 @@ export class Planner {
       // M23. Marked around the call and nowhere else, so a job cut off by the app closing can
       // say truthfully whether this step may have gone through (the marker was set) or never
       // ran (it was not). Set immediately before, cleared in a finally.
-      let result: string;
+      let output: string | ToolResult;
       this.gate.handlerStarting();
       try {
-        result = await tool.handler(args, deps);
+        output = await tool.handler(args, deps);
       } finally {
         this.gate.handlerFinished();
       }
+      // M43a. A tool may return the links it vouches for beside its text (core/types.ts ToolResult).
+      // The text is what is logged, spoken, and handed to a later step; the sources only go to the
+      // notch, as the answer's Sources line.
+      const result = typeof output === "string" ? output : output.text;
+      const sources = typeof output === "string" ? [] : output.sources;
       // Worked out BEFORE the result is shown, so a tool whose speakResult throws fails the
       // run rather than leaving the screen and the voice disagreeing about what happened.
       const spoken = tool.speakResult
@@ -892,7 +904,10 @@ export class Planner {
         status: "ok",
       });
       // M39i pass 2 (P2): a send's result is drawn as the outcome over the quoted text it sent.
-      this.shell.showResult(result, tool.resultShape === "sent" ? SENT : lookForStatus("ok"));
+      this.shell.showResult(
+        result,
+        tool.resultShape === "sent" ? SENT : sources.length > 0 ? { kind: "answer", sources } : lookForStatus("ok"),
+      );
       // SPOKEN ONLY WHEN IT IS THE ANSWER. Inside a chain the intermediate steps are shown but
       // not said: mid-chain the app is working rather than answering, and `toSpokenResult`'s
       // "want me to read the rest?" offer would be a lie when the hotkey that would answer it

@@ -87,7 +87,7 @@ import type { ConnectorDef } from "../core/mcp/types.ts";
 import { bearerHttpTransport } from "../core/mcp/transport.ts";
 import { SdkMcpConnection } from "../core/mcp/SdkConnection.ts";
 import { ownKeys } from "../core/credentials.ts";
-import { createLLMClient, modelSettingsFor } from "../core/llm/factory.ts";
+import { createLLMClient, modelSettingsFor, webSearchFor } from "../core/llm/factory.ts";
 import { describeModelSettings } from "../core/llm/modelSettings.ts";
 import { createUsageLog } from "../core/llm/usage.ts";
 import { createDatabase } from "../core/memory/db.ts";
@@ -123,6 +123,7 @@ import { UnavailableNotion } from "../core/notion/UnavailableNotion.ts";
 import { GoogleCalendar } from "../core/calendar/GoogleCalendar.ts";
 import { GoogleCalendarAuth } from "../core/calendar/GoogleCalendarAuth.ts";
 import { UnavailableCalendar } from "../core/calendar/UnavailableCalendar.ts";
+import { UnavailableWebSearch } from "../core/search/UnavailableWebSearch.ts";
 import { WindowsScreen } from "./screen/WindowsScreen.ts";
 import { UnavailableScreen } from "../core/screen/UnavailableScreen.ts";
 import { WindowsElements } from "./uia/WindowsElements.ts";
@@ -649,6 +650,12 @@ app.whenReady().then(async () => {
     app.exit(1);
     return;
   }
+  // M43a. Web search, on the chat client (never the per-press Realtime one). Each search sends OpenAI the
+  // country and time zone Windows is set to (Sejal, 2026-12-16), and nothing more precise.
+  const webSearch = webSearchFor(llm, () => ({
+    country: app.getLocaleCountryCode() || null,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+  }));
   const modelSettings = modelSettingsFor(config["LLM_PROVIDER"], config);
   if (modelSettings !== null) console.log(`[main] ${describeModelSettings(modelSettings)}`);
   const memory = new SqliteMemory(db);
@@ -899,6 +906,8 @@ app.whenReady().then(async () => {
     connectorStubs: connectorTools.stubs,
     // M23. There are job records to report on, so `jobStatus` is on the menu.
     jobs: true,
+    // M43a. On the menu as itself with OpenAI, as a stub saying so with another provider.
+    webSearch: webSearch !== null,
     notSetUp: {
       ...(gmail === null ? { gmail: notSetUp("gmail") } : {}),
       ...(notion === null ? { notion: notSetUp("notion") } : {}),
@@ -1124,6 +1133,7 @@ app.whenReady().then(async () => {
       undefined, // now — the real clock
       // M37b fix: the runner's one clipboard memory, not a fresh one per job (core/clipboardMemory.ts).
       parts.clipboard,
+      webSearch ?? new UnavailableWebSearch(),
     );
 
   // The speech queue, wired both ways: the session plays THROUGH the shell, and the shell

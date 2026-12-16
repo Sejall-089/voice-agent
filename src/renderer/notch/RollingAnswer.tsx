@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ResultText } from "../ResultText.tsx";
+import type { ResultSource } from "../../core/resultLinks.ts";
 import { ANSWER_LINE_HEIGHT, ANSWER_MAX_LINES } from "../../core/notch/view.ts";
 import { rollAnswer } from "../../core/notch/roll.ts";
 
@@ -20,6 +21,8 @@ export function RollingAnswer(props: {
   long?: boolean;
   expanded?: boolean;
   onExpand?: () => void;
+  // M43a. The pages a search answer cited (ResultText).
+  sources?: readonly ResultSource[];
 }): JSX.Element {
   const lines = props.lines ?? ANSWER_MAX_LINES;
   const viewHeight = lines * ANSWER_LINE_HEIGHT;
@@ -65,7 +68,7 @@ export function RollingAnswer(props: {
         ref={innerRef}
         style={expanded ? undefined : { transform: `translateY(${-roll.offset}px)` }}
       >
-        <ResultText text={props.text} lit={props.lit} />
+        <ResultText text={props.text} lit={props.lit} {...(props.sources === undefined ? {} : { sources: props.sources })} />
       </div>
     </div>
   );

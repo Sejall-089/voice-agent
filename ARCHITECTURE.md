@@ -972,6 +972,33 @@ copy / ask again / delete / undo / a link ─► each sends an ENTRY ID; main re
 If the database refuses, it has rolled back: nothing is deleted, and the log is left too. What
 could not be finished after the delete is said, never hidden.
 
+## 4k. Web search — links a tool vouches for (M43a)
+
+`webSearch` is a `safe` tool the planner chooses with a `query`; the search and the answer happen in
+its handler, so planning (Realtime included) is unchanged.
+
+1. `core/tools/webSearch.ts` shows "Searching the web…" (a `notify`; a detached job records it) and
+   calls `deps.webSearch`, a `WebSearchSurface` like every surface: `UnavailableWebSearch` by default,
+   `OpenAILLMClient.webSearch(location)` with OpenAI (`core/llm/factory.ts webSearchFor`). Another
+   provider gets the tool as a not-set-up stub.
+2. `core/llm/openaiSearch.ts` sends one Responses request: the query, `store: false`, the task
+   model, `tools: [{ type: "web_search", user_location: { type: "approximate", country, timezone } }]`
+   from Windows' settings (main.ts). Only values of the right shape are sent.
+3. `core/llm/searchResponse.ts` reads the reply (shaped from `scripts/websearch-recon.ts`'s real
+   captures): each `url_citation` span is **cut from the text**, the sources come **only from those
+   annotations**, each passing `strictHttpsUrl`, distinct, at most 3; billed searches come from
+   `tool_usage.web_search.num_requests`. Usage reports them as `webSearches`, priced per search
+   (`llm-prices.json webSearch`); a call that searched with no search price has no price at all.
+4. The handler returns a `ToolResult`: the text plus "I found this on apple.com and tomsguide.com."
+   (`foundOnLine`, one source per site), and the sources. The planner logs, speaks and chains the
+   text alone; the sources go only into the notch's look (`{ kind: "answer", sources }`).
+5. The renderer draws each site name in that last line as a link (`splitFoundOn`: exactly that line,
+   at the end, for exactly those sources). A click asks main; `WindowsShell` keeps the sources of the
+   result on screen (replaced by every result) and opens a URL only if it is on the fixed host list or
+   one of those sources exactly (`mayOpenResultLink`). A URL inside the text is never a link.
+6. The voice says the answer, then the found-on line (`speakSearchResult`), never a URL. History keeps
+   the text, without links.
+
 ## 5. Memory data model
 
 Two tables. `facts` carries the epistemic metadata (confidence, version, active) so
@@ -1017,6 +1044,9 @@ itself — and it's the seam where this app plugs into the larger personal-OS en
   open it**: only a tool pinned in a definition in this repo can be on the menu, `connectors.json`
   can switch one off but cannot add one, and a plan naming a real remote tool that is not pinned
   (`linear__save_issue`) is refused like any other hallucinated name.
+- **A link opens only if the app vouches for it (M43a).** Clickable means the fixed host list, or a
+  page a search cited, taken from the reply's structured annotations and held by main for the
+  result on screen. Text, whoever wrote it, never makes a link.
 - **Results are data.** Text that comes back from an app — an email, a ticket body — is never
   shown to the model that planned the run, is substituted into a later step in a single pass, and
   appears in full in the confirm dialog before anything is created or sent from it.

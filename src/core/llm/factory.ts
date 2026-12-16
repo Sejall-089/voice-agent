@@ -1,4 +1,5 @@
-import type { LLMClient } from "../types.ts";
+import type { LLMClient, WebSearchSurface } from "../types.ts";
+import type { SearchLocation } from "./openaiSearch.ts";
 import { ownKeys, type CredentialSource } from "../credentials.ts";
 import { AnthropicLLMClient } from "./anthropic.ts";
 import { readModelSettings, type ModelSettings } from "./modelSettings.ts";
@@ -13,6 +14,12 @@ import type { UsageSink } from "./usage.ts";
 // The model and reasoning effort per kind of call come from .env too (core/llm/modelSettings.ts),
 // read HERE so that an unknown value fails at startup with the provider, not on the first call.
 // With none of those variables set, the settings are exactly what every call has always sent.
+// M43a. The web search this run has: OpenAI's, through the same client as every other call, or none
+// (another provider). Here rather than in main.ts, so it has a test.
+export function webSearchFor(llm: LLMClient, location: () => SearchLocation): WebSearchSurface | null {
+  return llm instanceof OpenAILLMClient ? llm.webSearch(location) : null;
+}
+
 export function createLLMClient(
   provider: string | undefined = process.env["LLM_PROVIDER"],
   // Told what each call used (core/llm/usage.ts). Absent: nothing is recorded.

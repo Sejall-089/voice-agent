@@ -28,7 +28,9 @@ export type LLMPurpose =
   // M37b. OpenAI Realtime turning the recording into the instruction's words.
   | "transcribe"
   // M41f. Realtime tidying a dictation's words (the cleanup pass).
-  | "dictate";
+  | "dictate"
+  // M43a. A web search and its answer (core/llm/openaiSearch.ts), on the task model.
+  | "search";
 
 // One call's token counts, as the provider reported them.
 export interface LLMUsage {
@@ -51,6 +53,9 @@ export interface LLMUsage {
   imageTokens?: number;
   cachedImageTokens?: number;
   cacheWriteTokens?: number;
+  // M43a. Web searches this call was billed for (OpenAI's `tool_usage.web_search.num_requests`), each
+  // priced on its own on top of the tokens (llm-prices.json `webSearch`). Absent: none.
+  webSearches?: number;
 }
 
 export type UsageSink = (usage: LLMUsage) => void;
@@ -65,6 +70,9 @@ export interface TokenPrice {
   imageInput?: number;
   cachedImageInput?: number;
   cacheWrite?: number;
+  // M43a. USD per web search (OpenAI's pricing page: "$10.00 / 1k calls", read 2026-12-16). Absent:
+  // a call that searched has no price, rather than being priced as if the search were free.
+  webSearch?: number;
 }
 
 // M40. USD per minute of audio, for a model billed by duration (OpenAI's model pages).
@@ -111,14 +119,14 @@ export function parsePriceTable(text: string | null): ParsedPriceTable {
   const problems: string[] = [];
   for (const [model, entry] of Object.entries(models as Record<string, unknown>)) {
     const fields = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : {};
-    const { input, cachedInput, output, perMinute, imageInput, cachedImageInput, cacheWrite } = fields;
-    const extras = [imageInput, cachedImageInput, cacheWrite];
+    const { input, cachedInput, output, perMinute, imageInput, cachedImageInput, cacheWrite, webSearch } = fields;
+    const extras = [imageInput, cachedImageInput, cacheWrite, webSearch];
     const tokenFields = [input, cachedInput, output, ...extras].some((value) => value !== undefined);
     // Optional, but a wrong one is a problem, not a price quietly left out.
     const extrasOk =
       extras.every((value) => value === undefined || isPrice(value)) && (imageInput === undefined) === (cachedImageInput === undefined);
     if (!extrasOk) {
-      problems.push(`the price for "${model}" needs numeric imageInput and cachedImageInput together, and a numeric cacheWrite`);
+      problems.push(`the price for "${model}" needs numeric imageInput and cachedImageInput together, and a numeric cacheWrite and webSearch`);
       continue;
     }
     // An entry with both kinds of price is refused: which one applies would be a guess.
@@ -129,6 +137,7 @@ export function parsePriceTable(text: string | null): ParsedPriceTable {
         output,
         ...(isPrice(imageInput) && isPrice(cachedImageInput) ? { imageInput, cachedImageInput } : {}),
         ...(isPrice(cacheWrite) ? { cacheWrite } : {}),
+        ...(isPrice(webSearch) ? { webSearch } : {}),
       };
     } else if (!tokenFields && isPrice(perMinute)) {
       prices[model] = { perMinute };
@@ -151,6 +160,9 @@ export function estimateCost(usage: LLMUsage, prices: PriceTable): number | null
   if (price === undefined) return null;
   if ("perMinute" in price) return usage.audioSeconds === undefined ? null : (usage.audioSeconds / 60) * price.perMinute;
   if (usage.audioSeconds !== undefined) return null;
+  // M43a: a call that searched is priced only with a search price; without one, no price at all.
+  const searches = usage.webSearches ?? 0;
+  if (searches > 0 && price.webSearch === undefined) return null;
   // M42d: every input token is counted once, in exactly one of five places: new or cached, picture or
   // not, and (of the new ones that aren't a picture) written to the cache or not.
   const cached = Math.min(usage.cachedTokens, usage.promptTokens);
@@ -165,7 +177,8 @@ export function estimateCost(usage: LLMUsage, prices: PriceTable): number | null
       (cached - cachedImages) * price.cachedInput +
       cachedImages * (price.cachedImageInput ?? price.cachedInput) +
       usage.outputTokens * price.output) /
-    1_000_000
+      1_000_000 +
+    searches * (price.webSearch ?? 0)
   );
 }
 
@@ -236,6 +249,7 @@ export function formatUsageLine({ usage, costUsd, session }: RecordedUsage): str
     usage.audioSeconds !== undefined
       ? `audio ${usage.audioSeconds} s, `
       : `prompt ${usage.promptTokens} (cached ${usage.cachedTokens}${part("pictures", usage.imageTokens)}${part("cache writes", usage.cacheWriteTokens)}), ` +
+        (usage.webSearches ? `searches ${usage.webSearches}, ` : "") +
         `output ${usage.outputTokens} (reasoning ${usage.reasoningTokens ?? "n/a"}), `;
   return (
     `${usage.purpose} ${usage.model}: ${counts}` +

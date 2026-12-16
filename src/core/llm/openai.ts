@@ -5,12 +5,14 @@ import type {
   LLMClient,
   ToolChoice,
   ToolSchema,
+  WebSearchSurface,
 } from "../types.ts";
 import { ownKey, type CredentialSource, type OpenAICredentials } from "../credentials.ts";
 import { CHOOSE_SYSTEM, renderRequest } from "./prompt.ts";
 import { openAiUserContent } from "./userContent.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
 import { planToolFor } from "./plan.ts";
+import { OpenAIWebSearch, type SearchCall, type SearchLocation } from "./openaiSearch.ts";
 import { classifyToolCalls, decodeArgumentStrings, type RawToolCall } from "./toolChoice.ts";
 import { reportUsage, usageFromOpenAI, type LLMPurpose, type UsageSink } from "./usage.ts";
 import {
@@ -253,5 +255,19 @@ export class OpenAILLMClient implements LLMClient {
     });
     reportUsage(this.onUsage, usageFromOpenAI(purpose, fields.model, response.usage));
     return (readReply(response).text ?? "").trim();
+  }
+
+  // M43a. Web search through this client: the same key, address, model settings (the task model) and
+  // usage sink as every other call (core/llm/openaiSearch.ts).
+  webSearch(location: () => SearchLocation): WebSearchSurface {
+    return new OpenAIWebSearch({
+      // Cast both ways: the body is built by `searchRequest` (tested field by field), and the reply is
+      // read structurally by `readSearchReply`, so neither leans on the SDK's own types.
+      call: async (body) =>
+        (await this.getClient().responses.create(body as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming)) as unknown as Awaited<ReturnType<SearchCall>>,
+      fields: () => this.modelFields("search"),
+      location,
+      ...(this.onUsage === undefined ? {} : { onUsage: this.onUsage }),
+    });
   }
 }

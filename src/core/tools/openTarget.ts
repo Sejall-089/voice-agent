@@ -39,10 +39,13 @@ export const openTargetTool: Tool = {
   name: "openTarget",
   description:
     "Open a named target IN THE BROWSER. Use this when the user asks to open, launch, go to, or " +
-    "pull up a site or link. Always pass `target` as the name the user used, verbatim. Set `url` " +
-    "ONLY when you are certain of the public canonical URL (e.g. 'youtube' -> " +
+    "pull up a site or link. Always pass `target` as the name the user used, verbatim. For a " +
+    "well-known public site, always set `url` to its canonical URL (e.g. 'youtube' -> " +
     "'https://youtube.com'). For personal or private references (e.g. 'my dashboard', " +
     "'my upwork'), leave `url` empty — do not guess. " +
+    // M43a, P12 (M39): "give me the link for YouTube" was routed here with no url, and refused.
+    "A request FOR a link or address ('give me the link for YouTube', 'what's the URL of…') is " +
+    "not a request to open it: answer it in words, or use webSearch when you don't know it. " +
     // M18. The one line that separates this tool from `openApp`, stated as examples rather than
     // a rule because the ambiguous cases are the ones that need deciding: "Spotify" is an
     // installed app on this machine AND a website, and which one the user meant is carried
@@ -60,7 +63,7 @@ export const openTargetTool: Tool = {
       url: {
         type: "string",
         description:
-          "The canonical URL, only if you are certain of it. Leave empty for personal references.",
+          "The canonical URL of a well-known public site. Leave empty for personal references.",
       },
     },
     required: ["target"],
