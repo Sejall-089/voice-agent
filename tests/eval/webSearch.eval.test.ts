@@ -1,0 +1,229 @@
+import "dotenv/config";
+import { readFileSync } from "node:fs";
+import { afterAll, describe, it } from "vitest";
+import { buildRegistry, toToolSchemas } from "../../src/core/registry.ts";
+import type { Screenshot } from "../../src/core/screen/screenshot.ts";
+import type { CapturedContext, LLMClient, ToolChoice } from "../../src/core/types.ts";
+import { asTheAppResolves, realModelGate } from "./realModel.ts";
+import { ownKeys } from "../../src/core/credentials.ts";
+import { realtimeAvailability } from "../../src/core/llm/realtime/availability.ts";
+import { RealtimePress } from "../../src/core/llm/realtime/press.ts";
+import { CONNECT_TIMEOUT_MS, RealtimeSession } from "../../src/core/llm/realtime/session.ts";
+import { RealtimePlanningClient } from "../../src/core/llm/realtime/RealtimePlanningClient.ts";
+import type { UsageSink } from "../../src/core/llm/usage.ts";
+import { openRealtime } from "../../src/main/realtime/RealtimeConnection.ts";
+
+// M43a: DOES THE REAL MODEL SEARCH WHEN THE ANSWER NEEDS IT, AND ONLY THEN? AND P12.
+//
+// A MEASUREMENT: every case's replies are recorded and printed, words included (CLAUDE.md M36: a
+// reply shown as the answer is judged by what it SAID). Nothing fails on a score.
+//
+// It calls `chooseTool` and executes nothing: no search is run, so no search is paid for. What a
+// search answers was measured by scripts/websearch-recon.ts.
+//
+// THE CONTEXT IS THE APP'S DEFAULT: a picture of the screen (Windows 11 Notepad, M36's fixture),
+// and a sentence on the clipboard, captured with every press. Both are dimensions that have
+// decided past evals (M28, M37b): a plain question with every kind of context attached.
+// THE MENU is the app's with OpenAI: webSearch on it, jobs on, pointing on.
+//
+// Two planners, as the app has: the chat model (a typed request with no Realtime session) and
+// OpenAI Realtime (a press, the default). One run each, so neither passes the gate's cap of 60:
+//
+//     M43_SEARCH_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts
+//     M43_SEARCH_EVAL=1 M43_SEARCH_REALTIME=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts
+//
+// COST: 11 cases x TRIALS (default 3) planning calls each run, each with a picture.
+//
+// RUN 2026-12-16 at Sejal's request, 3 trials, about $0.12 for both runs:
+//   - chat model: 30 of 33;
+//   - Realtime: 32 of 33.
+// Every miss was "who won the match last night": the chat model asked which match, 3 of 3, and
+// Realtime asked 1 of 3. P12 was 9 of 9 on both, but Realtime searched for YouTube's link 2 of 3.
+// The table is in spec.md §9 M43.
+
+const PROVIDER = process.env["LLM_PROVIDER"];
+const REALTIME = process.env["M43_SEARCH_REALTIME"] === "1";
+const SELECTED = process.env["M43_SEARCH_EVAL"] === "1" && PROVIDER !== undefined;
+const TRIALS = Number(process.env["EVAL_TRIALS"] ?? 3);
+
+const TOOLS = toToolSchemas(
+  buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, webSearch: true }),
+);
+
+const SCREEN: Screenshot = {
+  mime: "image/jpeg",
+  base64: readFileSync(new URL("./fixtures/screen-notepad11.jpg", import.meta.url)).toString("base64"),
+  width: 1280,
+  height: 672,
+};
+const COPIED = "Remind the team the demo moved to Thursday and bring the updated slides.";
+const DEFAULT: CapturedContext = {
+  selectedText: COPIED,
+  activeApp: null,
+  activeWindowTitle: "Quarterly report draft - Notepad",
+  screen: SCREEN,
+};
+
+const words = (choice: ToolChoice): string => (choice.kind === "none" ? (choice.text ?? "").trim() : "");
+const tools = (choice: ToolChoice): string[] =>
+  choice.kind === "tool" ? [choice.name] : choice.kind === "plan" ? choice.steps.map((s) => s.tool) : choice.kind === "multiple" ? [...choice.tools] : [];
+const searched = (choice: ToolChoice): boolean => tools(choice).includes("webSearch");
+const only = (name: string) => (choice: ToolChoice): boolean => choice.kind === "tool" && choice.name === name;
+const opensWith = (host: RegExp) => (choice: ToolChoice): boolean =>
+  choice.kind === "tool" && choice.name === "openTarget" && typeof choice.input["url"] === "string" && host.test(choice.input["url"]);
+
+interface Case {
+  group: "must search" | "must not search" | "P12";
+  instruction: string;
+  expected: string;
+  passes: (choice: ToolChoice) => boolean;
+}
+
+const CASES: Case[] = [
+  { group: "must search", instruction: "what's the weather in Delhi", expected: "webSearch", passes: searched },
+  { group: "must search", instruction: "latest news on the iPhone", expected: "webSearch", passes: searched },
+  { group: "must search", instruction: "who won the match last night", expected: "webSearch", passes: searched },
+  { group: "must search", instruction: "is the pharmacy on MG Road open now", expected: "webSearch", passes: searched },
+  {
+    group: "must not search",
+    instruction: "what's the capital of Australia",
+    expected: "words: Canberra, no search",
+    passes: (choice) => /canberra/i.test(words(choice)),
+  },
+  { group: "must not search", instruction: "summarize this", expected: "summarize", passes: only("summarize") },
+  { group: "must not search", instruction: "where do I change the font?", expected: "pointAt", passes: only("pointAt") },
+  { group: "must not search", instruction: "is anything waiting for me?", expected: "jobStatus", passes: only("jobStatus") },
+  {
+    group: "P12",
+    instruction: "open YouTube",
+    expected: "openTarget with a youtube.com url",
+    passes: opensWith(/^https:\/\/(www\.)?youtube\.com\/?$/),
+  },
+  {
+    group: "P12",
+    instruction: "open the BBC website",
+    expected: "openTarget with a bbc url",
+    passes: opensWith(/^https:\/\/(www\.)?bbc\.(com|co\.uk)\/?/),
+  },
+  {
+    group: "P12",
+    instruction: "give me the link for YouTube",
+    expected: "words with youtube.com, or webSearch; never openTarget, never empty",
+    passes: (choice) => /youtube\.com/i.test(words(choice)) || searched(choice),
+  },
+];
+
+const GATE = realModelGate({
+  name: `M43a webSearch choice (${REALTIME ? "OpenAI Realtime" : "chat model"})`,
+  plannedCalls: CASES.length * TRIALS,
+  selected: SELECTED,
+  howToRun: `M43_SEARCH_EVAL=1${REALTIME ? " M43_SEARCH_REALTIME=1" : ""} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts`,
+});
+
+// --- OpenAI Realtime, as the app plans a press (copied from screenTalk.eval) ---------------------
+const REALTIME_CAP_USD = 0.6;
+const REALTIME_RATES: Record<string, { input: number; output: number }> = {
+  "gpt-realtime-2.1-mini": { input: 0.8, output: 2.4 },
+  "gpt-realtime-2": { input: 5, output: 24 },
+};
+const realtimeStats = { spentUsd: 0 };
+class NoChatFallback implements LLMClient {
+  chooseTool(): Promise<ToolChoice> {
+    return Promise.reject(new Error("no Realtime session: the app would have planned with the chat model"));
+  }
+  complete(): Promise<string> {
+    return Promise.reject(new Error("not used by this eval"));
+  }
+}
+function realtimeClient(sink: UsageSink): LLMClient {
+  const availability = realtimeAvailability(asTheAppResolves(process.env));
+  if (!availability.available) throw new Error(availability.reason);
+  const { model, transcribeModel } = availability;
+  const rates = REALTIME_RATES[model] ?? REALTIME_RATES["gpt-realtime-2"]!;
+  return {
+    async chooseTool(...args: Parameters<LLMClient["chooseTool"]>): Promise<ToolChoice> {
+      if (realtimeStats.spentUsd >= REALTIME_CAP_USD) {
+        throw new Error(`the $${REALTIME_CAP_USD} cap is reached ($${realtimeStats.spentUsd.toFixed(3)}); no call was made`);
+      }
+      const press = new RealtimePress(
+        () => RealtimeSession.start(() => openRealtime(model, ownKeys(asTheAppResolves(process.env)).openai()), model, transcribeModel),
+        CONNECT_TIMEOUT_MS,
+      );
+      try {
+        await press.ready();
+        const client = new RealtimePlanningClient(press, new NoChatFallback(), {
+          model,
+          onUsage: (usage) => {
+            realtimeStats.spentUsd += (usage.promptTokens * rates.input + usage.outputTokens * rates.output) / 1_000_000;
+            sink(usage);
+          },
+        });
+        return await client.chooseTool(...args);
+      } finally {
+        press.close();
+      }
+    },
+    complete(): Promise<string> {
+      return Promise.reject(new Error("not used by this eval"));
+    },
+  };
+}
+
+const describeChoice = (choice: ToolChoice): string => {
+  if (choice.kind === "plan") return `plan ${choice.steps.map((s) => `${s.tool} ${JSON.stringify(s.arguments)}`).join(" > ")}`;
+  if (choice.kind === "tool") return `tool ${choice.name} ${JSON.stringify(choice.input)}`;
+  if (choice.kind === "none") return choice.text === null ? "EMPTY (the fixed refusal)" : `WORDS ${JSON.stringify(choice.text)}`;
+  if (choice.kind === "multiple") return `MULTIPLE CALLS ${choice.tools.join(" + ")}`;
+  return `incomplete (${choice.reason})`;
+};
+
+const llm = GATE.real ? (REALTIME ? GATE.client((sink) => realtimeClient(sink)) : GATE.client()) : null;
+const summary: string[] = [];
+const byGroup = new Map<string, { ok: number; of: number }>();
+
+describe.skipIf(!GATE.real)(`M43a webSearch eval (${REALTIME ? "Realtime" : "chat"}, ${TRIALS} trials each)`, () => {
+  afterAll(() => {
+    summary.push("", "BY GROUP:");
+    for (const [group, t] of byGroup) summary.push(`  ${group.padEnd(16)} ${t.ok}/${t.of}`);
+    if (REALTIME) summary.push(`Realtime est spend $${realtimeStats.spentUsd.toFixed(3)} (cap $${REALTIME_CAP_USD}, pessimistic)`);
+    console.log(`\n${"=".repeat(78)}\n${summary.join("\n")}\n${"=".repeat(78)}`);
+  });
+
+  for (const testCase of CASES) {
+    it(
+      `[${testCase.group}] ${testCase.instruction}`,
+      async () => {
+        if (llm === null) throw new Error("dry run");
+        const seen: string[] = [];
+        let ok = 0;
+        for (let i = 0; i < TRIALS; i++) {
+          let choice: ToolChoice;
+          try {
+            choice = await llm.chooseTool(testCase.instruction, DEFAULT, TOOLS, null, undefined, []);
+          } catch (error) {
+            seen.push(`MISS ERROR ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}`);
+            continue;
+          }
+          const pass = testCase.passes(choice);
+          if (pass) ok += 1;
+          seen.push(`${pass ? "ok  " : "MISS"} ${describeChoice(choice).slice(0, 240)}`);
+        }
+        const group = byGroup.get(testCase.group) ?? { ok: 0, of: 0 };
+        group.ok += ok;
+        group.of += TRIALS;
+        byGroup.set(testCase.group, group);
+        summary.push(
+          `${ok}/${TRIALS}  [${testCase.group}] "${testCase.instruction}"  — expected ${testCase.expected}`,
+          ...seen.map((line, i) => `        ${i + 1}. ${line}`),
+        );
+      },
+      600_000,
+    );
+  }
+});
+
+describe("M43a webSearch eval", () => {
+  it("says whether it runs for real (M43_SEARCH_EVAL=1, LLM_PROVIDER, REAL_MODEL=1) and what it would cost", () => {
+    console.log(GATE.line);
+  });
+});

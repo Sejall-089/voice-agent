@@ -42,6 +42,17 @@ Some tools then make a second call with more:
 - facts from memory the task needs, such as your preferred tone and your name for a reply;
 - pointing (off unless you turn it on): the names of the controls in one window ("File", "Send", a tab title), the names on your taskbar (pinned and running apps, Network, Volume, Battery, the clock and date, the weather), your question as you asked it, and the same picture of the screen when that setting is on. Where the pointer goes still comes from Windows, never from the picture.
 
+WHAT IS SENT WHEN IT SEARCHES THE WEB
+
+When an answer needs fresh facts (the news, today's weather, a score, opening hours), the app asks OpenAI to search the web for it. That is one more call to OpenAI, with store: false like the rest, and it contains:
+
+- the search, as the planning call worded it from what you asked;
+- your country and time zone, as Windows is set (for example "IN" and "Asia/Kolkata"), so "the weather" and "open now" mean where you are. Never a city, an address or your position.
+
+It does not contain your clipboard, the picture of your screen, your window title or your earlier turns. OpenAI runs the search; the app itself never opens a web page. The pages OpenAI found are shown under the answer as site names you can click, and only those open. A link written inside an answer's text is never made clickable.
+
+Each search costs about a cent on your OpenAI account, on top of the tokens, and counts toward Spending. Searching needs OpenAI: with Anthropic chosen, the app says so and doesn't search.
+
 Model providers have their own data policies for API traffic. Check your provider's.
 
 WHAT IS SENT WHEN OPENAI REALTIME HEARS YOU (THE DEFAULT)

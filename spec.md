@@ -10930,7 +10930,7 @@ Post-v0:
           description is where the model reads how to use the tool. A well-known public site always gets its
           `url`. A request FOR a link is answered in words, or searched, never opened. P12 is prompt wording
           and needs the eval to show it works.
-      - **Tests:** 5706 passed, 156 skipped, 239 files; typecheck clean.
+      - **Tests:** 5708 passed, 167 skipped, 240 files; typecheck clean (with the eval file, which skips itself).
         - `tests/searchResponse.test.ts`: 15, on the five real captures plus hostile replies.
         - `tests/webSearch.test.ts`: 37, covering the tool, the line, the open rule, the request, usage and
           cost, the registry, and the planner with an async fake.
@@ -10962,9 +10962,26 @@ Post-v0:
         | The renderer links every site to the first source | 3 renderer tests |
         | **Survived:** the tool speaks with `toSpokenResult` | **new** planner test of `shell.spoken` |
         | **Survived:** the shell keeps old sources when a result has none | **new** WindowsShell test |
-      - **Eval: skipped (not run against the real model).** `tests/eval/webSearch.eval.ts` is next, run only on
-        her say (about $2): must search, must not search, and P12, 3 trials each, with each reply's text
-        recorded.
+      - **Eval, run 2026-12-16 on her say** (`tests/eval/webSearch.eval.test.ts`, 11 cases, 3 trials, the
+        app's default context: Notepad on screen and a sentence on the clipboard; planning only, no search run;
+        about $0.12 for both runs by the gate's estimate):
+
+        | Group | Chat model (`gpt-6.1-terra`) | OpenAI Realtime (`gpt-realtime-2.1-mini`) |
+        |---|---|---|
+        | Must search (weather, news, "who won", the pharmacy) | 9 of 12 | 11 of 12 |
+        | Must not search (Canberra, summarize, pointAt, jobStatus) | 12 of 12 | 12 of 12 |
+        | P12 ("open YouTube", "open the BBC website", "give me the link for YouTube") | 9 of 9 | 9 of 9 |
+
+        - **Every miss was "who won the match last night".** The chat model asked "Which match do you mean?" 3
+          times in 3; Realtime asked once in 3 and searched twice. The question names no sport or team, so
+          asking is defensible. But it is the model's prose, with no state behind it: the follow-up only
+          works through the previous turn. Left as is, for her call.
+        - **P12 is fixed on both planners.** Every open carried its url (`https://youtube.com`,
+          `https://www.bbc.com`). "Give me the link" was never refused and never opened. The chat model
+          answered `https://youtube.com` 3 times in 3. Realtime searched for it twice in 3 (about 3 cents
+          each, not needed), and once answered in words, with a needless second line.
+        - Realtime sometimes adds the time zone or the time to its query ("MG Road pharmacy open now
+          Asia/Calcutta"). That is the same fact `user_location` already sends.
       - **Open, for her live pass:** links open in her browser; Spending goes up by about a search's cost; how
         Piper says "apple.com"; whether the 6 to 15 s wait reads as working, with only "Searching the web…"
         on screen.
