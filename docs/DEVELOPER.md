@@ -1473,8 +1473,7 @@ things: the app used by many people, and doing tasks by voice. In order:
 1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).
 2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
 3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
-   with each user bringing their own key (M42, under way: the Electron upgrade, recovering by itself,
-   crash reports, the guided first run, the spending limit and auto-update are built).
+   with each user bringing their own key (M42, closed 2026-12-16; signing waits on SignPath Foundation).
 4. Web search and reading files and pages (M43).
 5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
 6. Pointing and clicking where Windows exposes no controls (M46).

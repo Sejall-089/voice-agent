@@ -10439,7 +10439,7 @@ Post-v0:
             dictation. Off, the words are typed as Realtime heard them and no cleanup is sent. On,
             the same request and guard as above. Mutations: the switch ignored (2 tests caught it),
             on by default (1).
-  - [ ] **M42 — beta for other people** (takes M35's owed items). **Started 2026-12-14; plan approved**
+  - [x] **M42 — beta for other people** (takes M35's owed items). **Closed 2026-12-16, with named gaps; plan approved**
         (`docs/M42-plan.md`). Each person brings their own OpenAI key. M40's and M41's open boxes wait, on her say.
     - **Her answers:** unsigned first, then SignPath (free for open source; Microsoft's signing service
       takes individuals only in the US and Canada); nobody should have to report a crash or turn reporting on, and the
@@ -10808,6 +10808,26 @@ Post-v0:
           real form (signpath.org/apply, read in a browser, nothing typed into it). Before it is sent: the download
           page must mention SignPath Foundation (done: README's Install section now does), and reputation is thin (0 stars, 16 installer downloads), so the
           draft suggests applying after the demo video (5.3) and the first testers (5.5). Hers to submit.
+    - **Closed 2026-12-16, on Sejal's call, with named gaps.**
+      - **Live: 23 of 26 ticked** (`docs/M42-live-checklist.md`). **Open:** 5.3, the demo video
+        (`docs/demo-script.md` now has its lines and a post that asks for testers), and 5.5, two or three
+        testers. Both are hers for later and need a person, not a script. 1.4 (a 9 s press with no answer, seen
+        once in M41) stays open, to be read in the log only if it recurs.
+      - **Findings:** F1 to F3 and F5 to F8 fixed and re-watched (R1 to R6); F4 measured and not reproduced. The
+        SignPath switch, added after the build order, was built and re-watched (R7).
+      - **Proven by tests and scripts:** recovery (`recover-recon`), install, update and uninstall
+        (`update-recon`, C3), the installer's privacy switch (`installer-privacy-recon`), saved keys
+        (`safestorage-recon`, settings-window), the release build (five draft runs on GitHub, all passed;
+        beta.4 and beta.5 also checked by hash and a smoke test of the download). **Live only:** what a person sees on screen in the first run, Spending, the
+        update offer, and the installer's pages.
+      - **Mutation passes, all caught after fixes:** M42b 61 (5 survived the first pass, each given a test),
+        M42d 21, M42e 11, M42f 30, F5 7, the SignPath switch 8: 138 rules in all. M42a, M42c and M42g took the
+        light process, with no mutation pass.
+      - **Eval:** skipped (not run against the real model) at the close.
+      - **Tests at M42 close:** 5647 passed, 156 skipped, 237 files; typecheck clean.
+      - **Open limits:** the installer is unsigned until SignPath signs it, and Smart App Control blocks it;
+        a native crash or a hang of the main process isn't recovered (M42b).
+      - **Next:** M43, web search and reading, starting with its Plan Mode plan.
       - **F6, the smoke test printed "Unable to move the cache" and "Gpu Cache Creation failed" beside the
         open app.** Its web cache now goes to `%TEMP%\voice-agent-smoke-test` and it keeps no GPU shader
         cache on disk (two Chromium switches, main.ts). Measured beside a hidden window holding a test data

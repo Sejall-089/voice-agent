@@ -1,5 +1,9 @@
 # M42 live checklist: a beta other people can install
 
+**Closed 2026-12-16, on Sejal's call: 23 of 26 ticked.** Open, as named gaps: **5.3** (the demo video) and
+**5.5** (testers), both hers for later; **1.4** stays open to watch for, only if it recurs. Not covered by a
+script either: all three need a person. Re-watches R1 to R7 all passed.
+
 What only a person can check, for M42a to M42g (`docs/M42-plan.md`). Everything a script could check has run;
 the results are in spec.md §9 M42 and in `docs/M35-release-checklist.md` (C1 to C7).
 
