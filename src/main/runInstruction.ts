@@ -26,7 +26,8 @@ export const RUN_FAILED =
 // What a person is told when a run threw: fixed words, chosen by the error's short code at most.
 export function failureText(error: unknown, noKey: boolean): string {
   if (noKey) return FIRST_RUN_TEXT;
-  return accountProblem((error as { code?: unknown } | null | undefined)?.code) ?? RUN_FAILED;
+  const failed = error as { code?: unknown; type?: unknown } | null | undefined;
+  return accountProblem(failed?.code, failed?.type) ?? RUN_FAILED;
 }
 
 // The error's class, for the console: "APIConnectionError", "TypeError". Never its message.

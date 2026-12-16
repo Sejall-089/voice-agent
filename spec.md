@@ -11018,7 +11018,20 @@ Post-v0:
           M42c, written from the docs). So a person out of credit gets the generic failure, not `NO_CREDIT`.
         - The setup's key check (`core/keyCheck.ts`) reads the same field; it lists models, which is free, so
           it rarely sees this.
-        - Not fixed yet.
+        - **Fixed 2026-12-16** (`core/errors.ts isNoCredit`): either code, `insufficient_quota` or
+          `credit_balance_exhausted`, or the type `insufficient_quota`, means no credit.
+          - The run's failure (`failureText`) now passes the type through.
+          - The key check (`checkOpenAiKey`) keeps an empty account as its one no-credit code.
+          - The crash report keeps the new code.
+          - **Also fixed, same cause:** a tool that calls OpenAI itself (webSearch, summarize, rewrite)
+            and finds the account empty or the key rejected after planning worked used to show "Something
+            went wrong:" followed by OpenAI's own message, which can quote the key. It now shows
+            `NO_CREDIT` or `KEY_REJECTED`, logged `refused` (`planner.failOrRefuse`).
+          - Tests are built from the two captured shapes. 5 mutations, all caught: the real code forgotten,
+            the type ignored, `failureText` dropping the type, the planner showing the raw error, and the
+            key check dropping the code.
+          - Its re-watch is the live pass: an empty account should read "Your OpenAI account has no credit
+            left."
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.

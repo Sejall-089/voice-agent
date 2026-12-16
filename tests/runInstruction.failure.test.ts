@@ -115,13 +115,30 @@ describe("a run that throws is reported, not lost", () => {
     { status: 429, code: "insufficient_quota", shown: NO_CREDIT },
     { status: 401, code: "invalid_api_key", shown: KEY_REJECTED },
     { status: 429, code: "rate_limit_exceeded", shown: RUN_FAILED },
-  ])("$code: what to do about it, or the fixed failure", async ({ status, code, shown }) => {
+    // What OpenAI really sent on an empty account (2026-12-16): this code, with type insufficient_quota.
+    { status: 429, code: "credit_balance_exhausted", type: "insufficient_quota", shown: NO_CREDIT },
+    // Either field alone is enough.
+    { status: 429, code: "credit_balance_exhausted", shown: NO_CREDIT },
+    { status: 429, code: undefined, type: "insufficient_quota", shown: NO_CREDIT },
+    { status: 429, code: "rate_limit_exceeded", type: "requests", shown: RUN_FAILED },
+  ])("$code $type: what to do about it, or the fixed failure", async ({ status, code, type, shown }) => {
     const lines = captureConsole();
     const s = shell();
-    const error = OpenAI.APIError.generate(status, { error: { message: `quoting ${TOKEN}`, code } }, undefined, new Headers());
+    const error = OpenAI.APIError.generate(status, { error: { message: `quoting ${TOKEN}`, code, type } }, undefined, new Headers());
     await createRunInstruction({ run: () => Promise.reject(error) }, s)("what time is it");
     expect(s.results).toEqual([shown]);
     expect([...s.results, ...lines].join()).not.toContain(TOKEN);
+  });
+
+  // A streamed request's failure has no status: the SDK builds a bare APIError from the error event.
+  it("no credit from a streamed request (no status) is told the same", async () => {
+    captureConsole();
+    const s = shell();
+    const error = new OpenAI.APIError(undefined, { message: `quoting ${TOKEN}`, code: "credit_balance_exhausted", type: "insufficient_quota" }, undefined, new Headers());
+    expect(error.status).toBeUndefined();
+    await createRunInstruction({ run: () => Promise.reject(error) }, s)("what time is it");
+    expect(s.results).toEqual([NO_CREDIT]);
+    expect(new RealtimeError("plan", "credit_balance_exhausted").message).toBe(NO_CREDIT);
   });
 
   it("the same from a Realtime session, whose own message says it too", async () => {

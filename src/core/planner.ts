@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { OSShell } from "../main/shell/OSShell.ts";
 import { toToolSchemas } from "./registry.ts";
-import { UserFixableError } from "./errors.ts";
+import { UserFixableError, accountProblem } from "./errors.ts";
 import { lookForStatus, notSetUpLook, SENT, type ResultLook } from "./notch/look.ts";
 import { stepFinished, stepStarted, stepsView, type StepsView } from "./notch/steps.ts";
 import { UnavailableSender } from "./senders/SlackSender.ts";
@@ -1400,6 +1400,12 @@ export class Planner {
     if (error instanceof UserFixableError) {
       return await this.refuseUserFixable(instruction, tool, args, message, report);
     }
+    // A tool that calls OpenAI itself (webSearch, summarize, rewrite) can find the account empty or the
+    // key rejected after planning worked. That is the person's to fix, said in the app's fixed words,
+    // and OpenAI's own message, which may quote the key, is neither shown nor logged (2026-12-16).
+    const failed = error as { code?: unknown; type?: unknown } | null | undefined;
+    const account = accountProblem(failed?.code, failed?.type);
+    if (account !== null) return await this.refuseUserFixable(instruction, tool, args, account, report);
     return await this.fail(instruction, tool, args, message, report);
   }
 

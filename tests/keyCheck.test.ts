@@ -29,6 +29,23 @@ describe("checkOpenAiKey — the request and its failures", () => {
     expect(seen[0]?.init?.headers).toEqual({ Authorization: `Bearer ${KEY}` });
   });
 
+  // What OpenAI really sent on an empty account (2026-12-16): code credit_balance_exhausted, type
+  // insufficient_quota. Kept as the one no-credit code, so the sentence and the verdict read it.
+  it("an empty account is no credit, by its real code or by its type", async () => {
+    for (const error of [
+      { message: "m", code: "credit_balance_exhausted", type: "insufficient_quota" },
+      { message: "m", code: "credit_balance_exhausted" },
+      { message: "m", code: null, type: "insufficient_quota" },
+    ]) {
+      const check = await checkOpenAiKey(KEY, () => Promise.resolve(new Response(JSON.stringify({ error }), { status: 429 })));
+      expect(check).toEqual({ kind: "status", status: 429, code: "insufficient_quota" });
+      expect(openAiCheckSentence(check)).toBe("The key works, but the OpenAI account has no credit left.");
+    }
+    const limited = { error: { message: "m", code: "rate_limit_exceeded", type: "requests" } };
+    const check = await checkOpenAiKey(KEY, () => Promise.resolve(new Response(JSON.stringify(limited), { status: 429 })));
+    expect(check).toEqual({ kind: "status", status: 429, code: "rate_limit_exceeded" });
+  });
+
   it("reads OpenAI's error code from a refusal", async () => {
     const body = JSON.stringify({ error: { message: "You exceeded your current quota", code: "insufficient_quota" } });
     expect(await checkOpenAiKey(KEY, () => Promise.resolve(new Response(body, { status: 429 })))).toEqual({

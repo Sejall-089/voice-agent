@@ -87,7 +87,7 @@ const CODES: ReadonlySet<string> = new Set([
   "SQLITE_BUSY", "SQLITE_CANTOPEN", "SQLITE_CONSTRAINT", "SQLITE_CORRUPT", "SQLITE_ERROR", "SQLITE_FULL",
   "SQLITE_IOERR", "SQLITE_LOCKED", "SQLITE_NOTADB", "SQLITE_READONLY",
   // OpenAI
-  "context_length_exceeded", "insufficient_quota", "invalid_api_key", "model_not_found", "rate_limit_exceeded",
+  "context_length_exceeded", "credit_balance_exhausted", "insufficient_quota", "invalid_api_key", "model_not_found", "rate_limit_exceeded",
   // Electron, for a process that went
   "abnormal-exit", "silent", "crashed", "integrity-failure", "killed", "launch-failed", "memory-eviction", "oom",
 ]);

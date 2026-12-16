@@ -1,4 +1,5 @@
 import { OPENAI_BASE_URL } from "./credentials.ts";
+import { isNoCredit } from "./errors.ts";
 import type { ChannelLookup } from "./types.ts";
 
 // What the settings window's Test buttons say (M35). Classification only, so every branch has a
@@ -36,8 +37,10 @@ export async function checkOpenAiKey(
   let code: string | null = null;
   if (!response.ok) {
     try {
-      const body = (await response.json()) as { error?: { code?: unknown } };
+      const body = (await response.json()) as { error?: { code?: unknown; type?: unknown } };
       code = typeof body.error?.code === "string" ? body.error.code : null;
+      // Out of credit is told by the type too (core/errors.ts isNoCredit); kept as its one code.
+      if (isNoCredit(code, body.error?.type)) code = "insufficient_quota";
     } catch {
       code = null;
     }

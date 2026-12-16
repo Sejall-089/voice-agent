@@ -25,6 +25,8 @@ import { OpenAILLMClient } from "../src/core/llm/openai.ts";
 import type { ToolDeps, ToolResult, WebSearchSurface } from "../src/core/types.ts";
 import type { SearchAnswer } from "../src/core/llm/searchResponse.ts";
 import { FakeLLM } from "./FakeLLM.ts";
+import OpenAI from "openai";
+import { KEY_REJECTED, NO_CREDIT } from "../src/core/errors.ts";
 
 // M43a: the webSearch tool, the links it vouches for, and the search request.
 
@@ -397,6 +399,29 @@ describe("webSearch through the planner", () => {
     const { planner, shell } = run(new FakeSearch({ text: "Sunny.", sources: [], searches: 1 }));
     await planner.run("weather");
     expect(shell.looks[0]).toEqual({ kind: "answer" });
+  });
+
+  // An empty account found by the search itself, after planning worked. The two shapes OpenAI really sent on
+  // an empty account (2026-12-16): a plain request's RateLimitError, a streamed one's status-less APIError.
+  const SAID = "You exceeded your current quota, quoting sk-proj-****WXYZ";
+  it.each([
+    ["a plain request", OpenAI.APIError.generate(429, { error: { message: SAID, code: "credit_balance_exhausted", type: "insufficient_quota" } }, undefined, new Headers())],
+    ["a streamed one", new OpenAI.APIError(undefined, { message: SAID, code: "credit_balance_exhausted", type: "insufficient_quota" }, undefined, new Headers())],
+  ])("no credit, from %s: the fixed sentence, refused, and OpenAI's words nowhere", async (_, error) => {
+    const { planner, shell, log } = run(new FakeSearch(error));
+    const outcome = await planner.run("latest iPhone news");
+    expect(outcome).toMatchObject({ status: "refused", result: NO_CREDIT });
+    expect(shell.results).toEqual([NO_CREDIT]);
+    expect(shell.spoken.join(" ")).not.toContain("quota");
+    expect(log.getLast()).toMatchObject({ status: "refused", result: NO_CREDIT });
+    expect(JSON.stringify(log.getLast())).not.toContain("sk-proj");
+  });
+
+  it("a rejected key found by the search says so too", async () => {
+    const error = OpenAI.APIError.generate(401, { error: { message: SAID, code: "invalid_api_key" } }, undefined, new Headers());
+    const { planner, shell } = run(new FakeSearch(error));
+    expect((await planner.run("latest iPhone news")).status).toBe("refused");
+    expect(shell.results).toEqual([KEY_REJECTED]);
   });
 
   it("a search that fails is an error, and nothing is vouched for", async () => {

@@ -412,8 +412,19 @@ export function connectorError(
 export const NO_CREDIT = "Your OpenAI account has no credit left. Add some on OpenAI's billing page, then try again.";
 export const KEY_REJECTED = "OpenAI rejected your key. Check it in Settings, under Accounts.";
 
-export function accountProblem(code: unknown): string | null {
-  if (code === "insufficient_quota") return NO_CREDIT;
+// Out of credit. M42c took `insufficient_quota` from the docs as the code. What OpenAI really sends
+// (captured on a real empty account, 2026-12-16, scripts/websearch-speed-recon.ts) is code
+// `credit_balance_exhausted` with TYPE `insufficient_quota`: a RateLimitError (429) on a plain request,
+// an APIError with no status on a streamed one. Either code, or that type, means no credit.
+const NO_CREDIT_CODES: ReadonlySet<string> = new Set(["insufficient_quota", "credit_balance_exhausted"]);
+
+export function isNoCredit(code: unknown, type?: unknown): boolean {
+  return (typeof code === "string" && NO_CREDIT_CODES.has(code)) || type === "insufficient_quota";
+}
+
+// `type` is the API error's `type` field, when the caller has one.
+export function accountProblem(code: unknown, type?: unknown): string | null {
+  if (isNoCredit(code, type)) return NO_CREDIT;
   if (code === "invalid_api_key") return KEY_REJECTED;
   return null;
 }
