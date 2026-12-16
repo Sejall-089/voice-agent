@@ -10992,7 +10992,33 @@ Post-v0:
         `search_context_size`, `max_tool_calls`, effort `none` and the smaller `gpt-6-luna`, with no
         latency figure for any. `scripts/websearch-speed-recon.ts` measures each: 5 variants, 4 questions, 2
         trials, streamed so the time to the first word is measured too, about $0.94 and capped at $1.50.
-        Dry run only, waiting on her say.
+        **Run 2026-12-16 on her say: stopped after 11 of 40, when her OpenAI account ran out of credit**
+        (about $0.18 spent). Too few to decide; what it showed:
+
+        | Variant | Weather in Delhi | iPhone news | F1 result |
+        |---|---|---|---|
+        | as built (terra, low) | 6.2 s, first word 5.5 s | 7.9 s, first word 4.8 s | refused |
+        | effort none | 6.1 s | 14.6 s, searched twice | refused |
+        | context low | 4.3 s | 7.5 s | refused |
+        | fast (none, context low, max_tool_calls 1) | 4.0 s, first word 3.3 s | 6.8 s, first word 4.5 s | refused |
+        | luna fast (gpt-6-luna) | **2.3 s, first word 1.8 s** | 4.8 s, opened a page anyway | 5.5 s |
+
+        - **Effort `none` alone did not help**: it searched twice on the news.
+        - **`search_context_size: "low"` cut the weather by about 2 s.**
+        - **`max_tool_calls: 1` did not stop luna opening a page**, so a search and its `open_page`
+          count as one call.
+        - All five weather answers were right and alike, luna's included.
+        - Its F1 answer and the pharmacy case were not seen on the other variants. The rest waits for credit.
+      - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
+        error.**
+        - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
+          "credit_balance_exhausted"`, `type: "insufficient_quota"`. A streamed one gives `APIError`, no
+          status, with the same code and type. Captured on her key, refused, at no cost.
+        - What the app checks: `code === "insufficient_quota"` alone (`core/errors.ts accountProblem`,
+          M42c, written from the docs). So a person out of credit gets the generic failure, not `NO_CREDIT`.
+        - The setup's key check (`core/keyCheck.ts`) reads the same field; it lists models, which is free, so
+          it rarely sees this.
+        - Not fixed yet.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.
