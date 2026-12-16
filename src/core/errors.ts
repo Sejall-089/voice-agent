@@ -131,6 +131,17 @@ export type PointingRefusal =
   // controls it could see.
   | "disabled";
 
+// M43c part 2. A refusal that offers the "Choose a file…" button: readFile found no file to read (nothing
+// selected, or a window that is neither Explorer nor the desktop). The planner gives it the chooseFile look
+// (core/notch/look.ts) on a lone run only; in a chain it is an ordinary refusal, as the rest of the plan could
+// not go on from a file picked later.
+export class ChooseFileRefusal extends UserFixableError {
+  constructor(message: string) {
+    super(message);
+    this.name = "ChooseFileRefusal";
+  }
+}
+
 export class ElementNotFoundError extends UserFixableError {
   constructor(
     public readonly refusal: PointingRefusal,

@@ -372,8 +372,8 @@ dialog, which becomes the app's own.
   offered only with Pointing on (her call, 2026-12-16), through the same reader and the hotkey's snapshot.
 - **`readFile`** (M43c) reads the one file selected in File Explorer or on the desktop (text, PDF, Word .docx),
   in main, only when asked, offered only with Pointing on. Its name goes to the model without the folder. A
-  cloud-only OneDrive file is refused, never downloaded. Part 2 (not built yet) adds an open-file dialog that
-  only a press of its button opens.
+  cloud-only OneDrive file is refused, never downloaded. With no file selected, the reply offers "Choose a file…",
+  and Windows' open-file dialog opens only on that press (M43c part 2); the file picked is read for that request.
 - **Content is data:** a page's, a file's or a search's text is shown, spoken and answered from, never put
   in a planning prompt, and never logged (a character count at most).
 - **Still out**: fetching pages, OCR, Excel and PowerPoint, several files at once, search under the
@@ -462,7 +462,9 @@ dialog, which becomes the app's own.
   **M39 adds one, asked for: the app's own confirm dialog**, in place of the native one. The
   pill's window becomes the compact notch, and history moves into the settings window ("Added
   after v0 (M39)"). Anything beyond the bar, the overlay, the jobs notch, the settings window and
-  the confirm dialog is still out.
+  the confirm dialog is still out. **M43c adds one, asked for (plan approved 2026-12-16): Windows' own
+  open-file dialog**, opened only by a press of "Choose a file…" on readFile's no-file reply, never by a model
+  or on its own; the file picked is read once, for that request.
 - Auth systems, accounts, cloud sync.
 
 If a task seems to require anything in the OUT list, stop and flag it.
@@ -11432,8 +11434,37 @@ Post-v0:
           | nothing of the file in the action log | the answer carries the path | 2 |
           | pdfjs's canvas warnings dropped | let through | 1 |
 
-        - Not run: a paid eval (none asked for). Open: part 2 ("Choose a file…"), and her live pass,
-          `docs/M43-live-checklist.md` §11.
+        - Not run: a paid eval (none asked for).
+      - **M43c part 2 built (2026-12-16): "Choose a file…"** (ARCHITECTURE.md §4m, point 6; §2 above).
+        - readFile's no-file refusals (nothing selected, neither Explorer nor the desktop) carry the `chooseFile`
+          look on a lone run: the grey sentence and a white button. Never in a chain, never for several files, a
+          folder or a cloud-only file.
+        - Main keeps the words for the result on screen; the press carries nothing (`main/chooseFile.ts`): only the
+          bar's page, only with an offer on screen, the bar hidden, then Windows' open-file dialog (text, PDF and
+          Word first, all files second). A cancel only logs. The log never names the file.
+        - The file picked runs as a new job, through `Planner.readChosenFile` (readFile, no planning call). The
+          host's `FILEFACTS` judges the picked path by the same rules: a cloud-only file is still refused. The real
+          host on system paths: a file read as `chosen` with its size; a folder and a missing path `not-a-file`.
+        - Tests: 6,069 passed, 167 skipped, 251 files (new: `chooseFile`, `chosenFileJob`; more in `readFile`,
+          `explorerSel`, the shell, the look, the view and the notch).
+        - **Mutation pass, 12, all caught** (one only after its test was strengthened):
+
+          | Rule | Mutation | Caught by |
+          |---|---|---|
+          | no offer on screen, no dialog | the dialog opened anyway | 2 |
+          | the bar's page only | the sender check removed | 1 |
+          | a cancel runs nothing | the cancel runs | 1 |
+          | a newer result takes the offer | the older offer kept | 1 |
+          | the bar hiding takes the offer | kept after hiding | 2 |
+          | the offer only for no file at all | offered for several and cloud-only too | 2 |
+          | readFile reads the picked path | the selection read instead | 3 |
+          | the job reads the picked file | the words planned instead | 1 |
+          | `fileAt` accepts only a picked-file reply | any reply accepted | 1 |
+          | the log never names the file | the path logged | 2 |
+          | a lone no-file refusal offers the button | no offer | 2 |
+          | Pointing off: the not-set-up reply and its button | the check skipped | **survived** (the stub refuses with the same sentence), then 1 once the test checked the look |
+
+        - Open: her live pass, `docs/M43-live-checklist.md` §11 (15 boxes).
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.

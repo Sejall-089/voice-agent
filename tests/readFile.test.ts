@@ -244,3 +244,88 @@ describe("readFile: through the planner on MockShell", () => {
     expect(w.llm.completeCalls).toBe(0);
   });
 });
+
+describe("M43c part 2: the \"Choose a file…\" offer and the chosen file", () => {
+  function planner(choice: ConstructorParameters<typeof FakeLLM>[0], selection: FileSelection, pointing = true) {
+    const context: CapturedContext = { selectedText: null, activeApp: null, activeWindowTitle: "Downloads - File Explorer" };
+    const shell = new MockShell({ context });
+    const llm = new FakeLLM(choice, "Revenue grew 12 percent.");
+    const log = new InMemoryActionLog();
+    const elements = new FakeElements({ trees: [], selection, front: "explorer" });
+    const documents = new FakeDocuments(READ);
+    const registry = pointing
+      ? buildRegistry({ gmail: false, pointing: true })
+      : buildRegistry({ gmail: false, pointing: false, notSetUp: { pointing: "Pointing is off. Turn it on, then restart the app." } });
+    const p = new Planner(
+      llm, shell, registry, new NoopMemoryResolver(), log,
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, elements,
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, documents,
+    );
+    const planning = { emailHint: false, emailCheckMs: 0, clipboardChars: 0, screenBytes: 0 };
+    return { shell, llm, log, elements, documents, p, captured: { context, planning } };
+  }
+  const LONE = { kind: "tool" as const, name: "readFile", input: { ask: "what's in it" } };
+
+  it.each<[FileSelection, string]>([
+    [{ kind: "none", why: "nothing" }, NOTHING_SELECTED],
+    [{ kind: "none", why: "not-explorer" }, NOT_IN_EXPLORER],
+  ])("no file (%j): the refusal carries the offer, with the user's words", async (selection, sentence) => {
+    const w = planner(LONE, selection);
+    expect(await w.p.run("what's in this file?", w.captured)).toMatchObject({ status: "refused", result: sentence });
+    expect(w.shell.looks.at(-1)).toEqual({ kind: "chooseFile", words: "what's in this file?" });
+  });
+
+  it.each<FileSelection>([
+    { kind: "none", why: "several" },
+    { kind: "none", why: "not-a-file" },
+    { kind: "none", why: "cloud-only" },
+  ])("a refusal about the file that IS selected (%j) offers nothing", async (selection) => {
+    const w = planner(LONE, selection);
+    await w.p.run("what's in this file?", w.captured);
+    expect(w.shell.looks.at(-1)).toEqual({ kind: "cantDo" });
+  });
+
+  it("in a chain, no offer: a file picked later could not carry the rest of the plan", async () => {
+    const w = planner(
+      { kind: "plan", steps: [{ tool: "readFile", arguments: { ask: "x" }, describe: "Read the file" }, { tool: "rewrite", arguments: { tone: "{step1}" }, describe: "Rewrite it" }] },
+      { kind: "none", why: "nothing" },
+    );
+    const outcome = await w.p.run("read this file and rewrite it", w.captured);
+    expect(outcome.status).toBe("refused");
+    // readFile itself ran and found no file: the plan was not refused before it.
+    expect(w.elements.selectionReads).toBe(1);
+    expect(outcome.result).toContain(NOTHING_SELECTED);
+    expect(w.shell.looks.some((look) => look?.kind === "chooseFile")).toBe(false);
+  });
+
+  it("readChosenFile reads the picked path, judged from the disk, with no planning call and no Explorer read", async () => {
+    const w = planner(LONE, { kind: "none", why: "nothing" });
+    const outcome = await w.p.readChosenFile("what's in this file?", PATH, w.captured);
+    expect(outcome).toMatchObject({ status: "ok", tool: "readFile", result: "Revenue grew 12 percent.", fileChosen: true });
+    expect(w.elements.fileAtReads).toEqual([PATH]);
+    expect(w.elements.selectionReads).toBe(0);
+    expect(w.documents.reads).toEqual([{ path: PATH, cap: FILE_CAP }]);
+    expect(w.llm.chooseCalls).toBe(0);
+    // The request is the words that offered the button, and the name goes without its folder.
+    expect(w.llm.lastUserPrompt).toContain("Request: what's in this file?\nThe file is: Quarterly report.pdf\n");
+    expect(JSON.stringify(w.log.entries)).not.toContain("SECRET-FOLDER");
+  });
+
+  it("a picked file that is only in OneDrive is still refused, never read", async () => {
+    const w = planner(LONE, { kind: "none", why: "nothing" });
+    w.elements.fileAtAnswer = () => ({ kind: "none", why: "cloud-only" });
+    expect(await w.p.readChosenFile("what's in this file?", PATH, w.captured)).toMatchObject({ status: "refused", result: CLOUD_ONLY });
+    expect(w.documents.reads).toEqual([]);
+  });
+
+  it("with Pointing off, readChosenFile reads nothing and says so", async () => {
+    const w = planner(LONE, { kind: "none", why: "nothing" }, false);
+    expect(await w.p.readChosenFile("what's in this file?", PATH, w.captured)).toMatchObject({
+      status: "refused",
+      result: "Pointing is off. Turn it on, then restart the app.",
+    });
+    expect(w.elements.fileAtReads).toEqual([]);
+    // The not-set-up look, whose button turns Pointing on; the stub alone would give a plain grey refusal.
+    expect(w.shell.looks.at(-1)).toEqual({ kind: "notSetUp", features: ["pointing"] });
+  });
+});

@@ -24,10 +24,15 @@
 
 import type { Clock } from "../../core/timing.ts";
 import { extensionOf } from "../../core/fileName.ts";
-import type { ElementChooser, ElementSurface } from "../../core/types.ts";
+import type { ElementChooser, ElementSurface, FileSelection } from "../../core/types.ts";
 import { ChooserError, ElementNotFoundError } from "../../core/errors.ts";
 
 type Log = (line: string) => void;
+
+// M43c. The extension, the size and how the window was read; never the file's name or folder.
+function describeSelection(f: FileSelection): string {
+  return f.kind === "file" ? `${extensionOf(f.path) || "no extension"}, ${f.bytes} bytes, ${f.how}` : `none: ${f.why}`;
+}
 
 export function timedElements(inner: ElementSurface, now: Clock, log: Log): ElementSurface {
   return {
@@ -49,10 +54,9 @@ export function timedElements(inner: ElementSurface, now: Clock, log: Log): Elem
           : `no page: ${p.why}, waited ${p.waitedMs} ms`,
       ),
     // M43c. The extension, the size and which way the window was read; never the name or the folder.
-    selectedFile: () =>
-      timed(now, log, "file selection", () => inner.selectedFile(), (f) =>
-        f.kind === "file" ? `${extensionOf(f.path) || "no extension"}, ${f.bytes} bytes, ${f.how}` : `none: ${f.why}`,
-      ),
+    selectedFile: () => timed(now, log, "file selection", () => inner.selectedFile(), describeSelection),
+    // M43c part 2: the file picked in the open-file dialog, logged the same way (never its name).
+    fileAt: (path: string) => timed(now, log, "chosen file", () => inner.fileAt(path), describeSelection),
     frontKind: () => timed(now, log, "window kind", () => inner.frontKind(), (k) => k),
   };
 }

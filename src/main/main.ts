@@ -124,7 +124,8 @@ import { GoogleCalendar } from "../core/calendar/GoogleCalendar.ts";
 import { GoogleCalendarAuth } from "../core/calendar/GoogleCalendarAuth.ts";
 import { UnavailableCalendar } from "../core/calendar/UnavailableCalendar.ts";
 import { UnavailableWebSearch } from "../core/search/UnavailableWebSearch.ts";
-import { FileDocumentReader } from "./files/readDocument.ts";
+import { FileDocumentReader, READABLE_EXTENSIONS } from "./files/readDocument.ts";
+import { onChooseFile } from "./chooseFile.ts";
 import { WindowsScreen } from "./screen/WindowsScreen.ts";
 import { UnavailableScreen } from "../core/screen/UnavailableScreen.ts";
 import { WindowsElements } from "./uia/WindowsElements.ts";
@@ -1199,6 +1200,27 @@ app.whenReady().then(async () => {
             }),
         }
       : {}),
+  });
+
+  // M43c part 2: "Choose a file…" on readFile's no-file reply (src/main/chooseFile.ts). The dialog opens on that
+  // press only, with no parent (the bar has just been hidden), and the file picked is read as a new job.
+  ipcMain.on("commandbar:choose-file", (event) => {
+    void onChooseFile({
+      fromBar: event.sender === commandBar?.webContents,
+      shell,
+      pick: async () => {
+        const answer = await dialog.showOpenDialog({
+          title: "Choose a file to read",
+          properties: ["openFile"],
+          filters: [
+            { name: "Text, PDF and Word files", extensions: READABLE_EXTENSIONS.map((extension) => extension.slice(1)) },
+            { name: "All files", extensions: ["*"] },
+          ],
+        });
+        return answer.canceled ? null : (answer.filePaths[0] ?? null);
+      },
+      run: (words, path) => void runInstruction(words, undefined, undefined, null, { chosenFile: path }),
+    });
   });
 
   // M37b. The press's Realtime session: started by the hotkey (after its guards), used by the

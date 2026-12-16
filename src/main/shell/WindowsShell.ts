@@ -26,7 +26,7 @@ import { CONFIRM_WAITING } from "../instructionHotkey.ts";
 import type { CapturedContext, ConfirmOptions, LocalAction, OSShell } from "./OSShell.ts";
 import type { SpeechShell } from "./SpeechShell.ts";
 import type { VoiceShell, VoiceState } from "./VoiceShell.ts";
-import { ANSWER, buttonFor, RESULT_HOLD_MS, resultHoldMs, vouchedSources, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
+import { ANSWER, buttonFor, fileChoiceOf, RESULT_HOLD_MS, resultHoldMs, vouchedSources, type NotchEcho, type ResultLook } from "../../core/notch/look.ts";
 import type { StepsView } from "../../core/notch/steps.ts";
 import type { CueEvent } from "../../core/screen/pointingCue.ts";
 import { foldAfterMs, type DictationView } from "../../core/notch/dictation.ts";
@@ -652,8 +652,22 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // cited can't be opened once another result has taken its place.
   private vouched: readonly ResultSource[] = [];
 
+  // M43c part 2. The words behind the "Choose a file…" button on screen, kept here in main and replaced by every
+  // result, so a press can only answer the offer it was drawn with. Gone once the bar hides (hide()).
+  private fileChoice: string | null = null;
+
+  // The press: the words, once, and the bar hidden so the open-file dialog is not under it. Null when no
+  // offer is on screen (a stale or forged press opens nothing).
+  takeFileChoice(): string | null {
+    const words = this.fileChoice;
+    if (words === null) return null;
+    this.hide();
+    return words;
+  }
+
   showResult(text: string, look?: ResultLook): void {
     this.vouched = vouchedSources(look);
+    this.fileChoice = fileChoiceOf(look);
     // M39f. A marker waiting for its answer may fly now, or waits for the voice to name it.
     this.pointerCue?.({ kind: "result", willSpeak: this.speech !== null });
     // A modal confirm dialog blurs the bar, and the blur handler hides it. Re-show it, or the
@@ -1203,6 +1217,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
 
   private hide(): void {
     this.cancelAutoHide();
+    this.fileChoice = null;
     // Explicit, so the ordering is deterministic rather than dependent on when Electron
     // emits "hide". The window event below is the backstop, not the primary path.
     this.endCapture();

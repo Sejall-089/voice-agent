@@ -82,6 +82,11 @@ const api = {
   openSetup(target: SettingsTarget): void {
     ipcRenderer.send("commandbar:open-setup", target);
   },
+  // renderer → main (M43c part 2): "Choose a file…" on readFile's no-file reply. Carries nothing: main keeps
+  // the words of the request it answers, and opens the dialog only while that reply is on screen.
+  chooseFile(): void {
+    ipcRenderer.send("commandbar:choose-file");
+  },
   // renderer → main (M39c): "Copy what you said", after dictation could not type it. Carries
   // nothing: main copies the text IT held back, and answers whether there was any.
   copyDictation(): Promise<boolean> {

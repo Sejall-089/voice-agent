@@ -60,6 +60,10 @@ export class UnavailableElements implements ElementSurface {
   frontKind(): Promise<FrontKind> {
     return Promise.reject(unavailable());
   }
+
+  fileAt(): Promise<FileSelection> {
+    return Promise.reject(unavailable());
+  }
 }
 
 function unavailable(): ElementNotFoundError {

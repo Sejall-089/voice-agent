@@ -17,7 +17,7 @@ import type { FileSelection } from "../types.ts";
 export const CLOUD_ATTRIBUTES = 0x400000 | 0x40000 | 0x1000;
 
 export interface SelectionFacts {
-  how: "tab-top" | "single-tab" | "desktop";
+  how: "tab-top" | "single-tab" | "desktop" | "chosen";
   count: number;
   path: string;
   regularFile: boolean;

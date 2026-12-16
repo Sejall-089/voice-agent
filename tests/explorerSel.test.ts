@@ -155,3 +155,39 @@ describe("WindowsElements: the snapshot window is the one asked about (M43c)", (
     w.reader.dispose();
   });
 });
+
+describe("WindowsElements.fileAt: a file picked in the dialog (M43c part 2)", () => {
+  function withHost(reply: string) {
+    const reader = new WindowsElements({ target: () => null, ownWindows: () => [] });
+    const sent: string[] = [];
+    (reader as unknown as { send: (command: string) => Promise<string> }).send = async (command: string) => {
+      sent.push(command);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return reply;
+    };
+    return { reader, sent };
+  }
+  const PICKED = "D:\\données\\été.docx";
+  const B64 = "RDpcZG9ubsOpZXNcw6l0w6kuZG9jeA==";
+
+  it("needs no window: sends the path as base64 and judges the disk's facts as a selection", async () => {
+    const w = withHost(`EXPLORERSEL seen chosen 1 ${B64} 1 32 9000`);
+    expect(await w.reader.fileAt(PICKED)).toEqual({ kind: "file", path: PICKED, bytes: 9000, how: "chosen" });
+    expect(w.sent).toEqual([`FILEFACTS ${B64}`]);
+    w.reader.dispose();
+  });
+
+  it("a cloud-only or missing picked file is refused by the same judge", async () => {
+    expect(await withHost(`EXPLORERSEL seen chosen 1 ${B64} 1 5248544 9000`).reader.fileAt(PICKED)).toEqual({ kind: "none", why: "cloud-only" });
+    expect(await withHost(`EXPLORERSEL seen chosen 1 ${B64} 0 0 0`).reader.fileAt(PICKED)).toEqual({ kind: "none", why: "not-a-file" });
+  });
+
+  it.each(["ERR explorer-unreadable", `EXPLORERSEL seen tab-top 1 ${B64} 1 32 9000`, "EXPLORERSEL none not-explorer"])(
+    "any other reply (%s) is the fixed unreadable sentence",
+    async (reply) => {
+      const w = withHost(reply);
+      await expect(w.reader.fileAt(PICKED)).rejects.toBeInstanceOf(ElementNotFoundError);
+      w.reader.dispose();
+    },
+  );
+});

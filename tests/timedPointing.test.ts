@@ -61,6 +61,7 @@ function surface(
     readPage: () => after<PageRead>("readPage", PAGE_READ),
     selectedFile: () => after<FileSelection>("selectedFile", SELECTION),
     frontKind: () => after<FrontKind>("frontKind", "explorer"),
+    fileAt: () => after<FileSelection>("fileAt", { kind: "file", path: "D:\\SECRET-FOLDER\\Picked notes.TXT", bytes: 412, how: "chosen" }),
   };
 }
 
@@ -217,5 +218,13 @@ describe("timing the file selection and the window kind (M43c)", () => {
     const lines: string[] = [];
     await timedElements(surface(clock, { frontKind: 3 }), clock.now, (l) => lines.push(l)).frontKind();
     expect(lines).toEqual(["[pointing] window kind 3 ms (explorer)"]);
+  });
+
+  it("M43c part 2: a file picked in the dialog is logged the same way, as 'chosen file', never by name", async () => {
+    const clock = new Clock();
+    const lines: string[] = [];
+    await timedElements(surface(clock, { fileAt: 40 }), clock.now, (l) => lines.push(l)).fileAt("D:\\SECRET-FOLDER\\Picked notes.TXT");
+    expect(lines).toEqual(["[pointing] chosen file 40 ms (.txt, 412 bytes, chosen)"]);
+    expect(lines.join(" ")).not.toMatch(/SECRET|Picked/);
   });
 });

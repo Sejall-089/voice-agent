@@ -68,6 +68,7 @@ function fakeApi() {
     close: () => void sent.push("close"),
     openSettings: () => void sent.push("openSettings"),
     restartToUpdate: () => void sent.push("restartToUpdate"),
+    chooseFile: () => void sent.push("chooseFile"),
     openSetup: (target: unknown) => void sent.push(`openSetup:${JSON.stringify(target)}`),
     copyDictation: (...args: unknown[]) => (sent.push(`copyDictation:${JSON.stringify(args)}`), Promise.resolve(copyReply.ok)),
     reportSize: (size: { width: number; height: number; folded?: boolean }) => (sizes.push(size), Promise.resolve()),
@@ -688,6 +689,25 @@ describe("the notch's states (M39b)", () => {
     expect(button.textContent).toBe("Restart to update");
     act(() => button.click());
     expect(bridge.sent).toEqual(["restartToUpdate"]);
+  });
+
+  it("NO FILE SELECTED (M43c part 2): the sentence, and \"Choose a file…\", whose press carries nothing", () => {
+    bridge.fire(
+      "echo",
+      echo("Nothing is selected. Select a file, then ask me again.", { kind: "chooseFile", words: "what's in this file?" }, { button: null }),
+    );
+    expect(host.querySelector(".command-echo .lead svg")).not.toBeNull();
+    expect(host.querySelector(".command-echo .echo-text")?.textContent).toBe("Nothing is selected. Select a file, then ask me again.");
+    const buttons = host.querySelectorAll(".setup-button");
+    expect(buttons.length).toBe(1);
+    expect(buttons[0]!.textContent).toBe("Choose a file…");
+    act(() => (buttons[0] as HTMLButtonElement).click());
+    expect(bridge.sent).toEqual(["chooseFile"]);
+  });
+
+  it("a plain refusal draws no \"Choose a file…\"", () => {
+    bridge.fire("echo", echo("Select just one file, then ask me again.", { kind: "cantDo" }, { button: null }));
+    expect(host.querySelector(".setup-button")).toBeNull();
   });
 
   it("the NARRATION line shows while it works, and a result takes it down", () => {

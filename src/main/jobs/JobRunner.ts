@@ -57,6 +57,14 @@ export interface RunnerPress {
 
 export interface JobPlanner {
   run(instruction: string, captured: Captured): Promise<PlannerOutcome>;
+  // M43c part 2. The file picked in the open-file dialog, answered against the words that offered it
+  // (Planner.readChosenFile). Optional so a test's planner need not have it; the real one does.
+  readChosenFile?(instruction: string, path: string, captured: Captured): Promise<PlannerOutcome>;
+}
+
+// M43c part 2. What a job is, past its words: a file picked in the open-file dialog, for readFile to read.
+export interface JobExtras {
+  chosenFile?: string;
 }
 
 export interface JobRunnerDeps {
@@ -92,6 +100,7 @@ export function createJobRunner(
   input?: InstructionInput,
   timing?: { heardMs?: number },
   press?: RunnerPress | null,
+  extras?: JobExtras,
 ) => Promise<void> {
   const { manager } = deps;
   // M37b fix: one for every job this runner starts (see JobPlannerParts.clipboard).
@@ -125,9 +134,10 @@ export function createJobRunner(
     input?: InstructionInput,
     timing?: { heardMs?: number },
     press?: RunnerPress | null,
+    extras?: JobExtras,
   ): Promise<void> => {
     try {
-      await runJob(instruction, input, timing, press ?? null);
+      await runJob(instruction, input, timing, press ?? null, extras ?? {});
     } finally {
       // M37b. The session lives as long as the instruction's run, retry and chain included.
       press?.close();
@@ -139,6 +149,7 @@ export function createJobRunner(
     input: InstructionInput | undefined,
     timing: { heardMs?: number } | undefined,
     press: RunnerPress | null,
+    extras: JobExtras,
   ): Promise<void> {
     if (instruction.trim().length === 0) return;
 
@@ -179,7 +190,10 @@ export function createJobRunner(
       {
         run: async (text: string): Promise<PlannerOutcome> => {
           try {
-            outcome = await planner.run(text, await capturing);
+            const chosen = extras.chosenFile;
+            if (chosen === undefined) outcome = await planner.run(text, await capturing);
+            else if (planner.readChosenFile !== undefined) outcome = await planner.readChosenFile(text, chosen, await capturing);
+            else throw new Error("this planner cannot read a chosen file");
           } catch (error) {
             failure = error;
             throw error;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lookForStatus, readSettingsTarget, resultHoldMs, setupButton, splitSent, type ResultLook } from "../src/core/notch/look.ts";
+import { buttonFor, CHOOSE_FILE, fileChoiceOf, lookForStatus, readSettingsTarget, resultHoldMs, setupButton, splitSent, type ResultLook } from "../src/core/notch/look.ts";
 import type { ActionStatus } from "../src/core/types.ts";
 
 // M39b. The colour rule, decided from the status the app logged (core/notch/look.ts).
@@ -90,5 +90,26 @@ describe("resultHoldMs: a minute for the update offer, 12 s for the rest", () =>
       expect(resultHoldMs(look)).toBe(12_000);
     }
     expect(resultHoldMs(undefined)).toBe(12_000);
+  });
+});
+
+// M43c part 2. readFile's no-file reply, and the words main keeps for its button.
+describe("the chooseFile look", () => {
+  const OFFER: ResultLook = { kind: "chooseFile", words: "what's in this file?" };
+
+  it("holds 30 s, long enough to reach the button", () => {
+    expect(resultHoldMs(OFFER)).toBe(30_000);
+  });
+
+  it("only that look offers a file choice, and it offers the words it carries", () => {
+    expect(fileChoiceOf(OFFER)).toBe("what's in this file?");
+    for (const look of [undefined, { kind: "answer" }, { kind: "cantDo" }, { kind: "error" }, { kind: "update" }] as const) {
+      expect(fileChoiceOf(look)).toBeNull();
+    }
+  });
+
+  it("gets no Settings button: the page draws its own, labelled by the app", () => {
+    expect(buttonFor(OFFER, true)).toBeNull();
+    expect(CHOOSE_FILE).toBe("Choose a file…");
   });
 });

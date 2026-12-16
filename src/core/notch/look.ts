@@ -32,7 +32,11 @@ export type ResultLook =
   | { kind: "overLimit" }
   // M42f. A downloaded update, and "Restart to update" (main/updates.ts). Its button is not a page of
   // Settings, so it isn't a SetupButton: the page draws it for this look.
-  | { kind: "update" };
+  | { kind: "update" }
+  // M43c part 2. readFile found no file to read, and offers "Choose a file…". `words` are what the user asked,
+  // kept in main (WindowsShell) so the file picked is answered against them; the press itself carries nothing.
+  // Its button is not a page of Settings either: the page draws it for this look.
+  | { kind: "chooseFile"; words: string };
 
 export const ANSWER: ResultLook = { kind: "answer" };
 
@@ -42,8 +46,20 @@ export const ANSWER: ResultLook = { kind: "answer" };
 // Escape for the whole system, so a minute, and updates.ts offers it again later.
 export const RESULT_HOLD_MS = 12_000;
 export const UPDATE_OFFER_MS = 60_000;
+// M43c part 2. Long enough to reach for the mouse and press "Choose a file…", as for an update.
+export const CHOICE_OFFER_MS = 30_000;
 export function resultHoldMs(look: ResultLook | undefined): number {
-  return look?.kind === "update" ? UPDATE_OFFER_MS : RESULT_HOLD_MS;
+  if (look?.kind === "update") return UPDATE_OFFER_MS;
+  return look?.kind === "chooseFile" ? CHOICE_OFFER_MS : RESULT_HOLD_MS;
+}
+
+// M43c part 2. The button's label, a fixed string here (never text a model wrote, CLAUDE.md M21).
+export const CHOOSE_FILE = "Choose a file…";
+
+// M43c part 2. The words of the request whose result offers "Choose a file…", or null for any other look.
+// WindowsShell keeps it for the result on screen, replaced by every result, as it keeps the vouched links.
+export function fileChoiceOf(look: ResultLook | undefined): string | null {
+  return look?.kind === "chooseFile" ? look.words : null;
 }
 export const SENT: ResultLook = { kind: "answer", sent: true };
 

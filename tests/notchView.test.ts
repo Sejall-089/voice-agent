@@ -236,3 +236,10 @@ describe("the steps list", () => {
     expect(stepFinished(view, 2).labels).toEqual(view.labels);
   });
 });
+
+// M43c part 2: readFile's no-file reply is drawn in the not-set-up row: the sentence and a white button.
+describe("notchKind: the chooseFile look", () => {
+  it("is drawn as the row with a button", () => {
+    expect(notchKind({ ...everything, echo: echoOf({ kind: "chooseFile", words: "what's in this file?" }) })).toBe("notSetUp");
+  });
+});

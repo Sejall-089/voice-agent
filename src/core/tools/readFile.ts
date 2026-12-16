@@ -1,4 +1,4 @@
-import { UserFixableError } from "../errors.ts";
+import { ChooseFileRefusal, UserFixableError } from "../errors.ts";
 import { baseName, extensionOf } from "../fileName.ts";
 import type { DocumentRead, FileSelection, Tool, ToolDeps, ToolInput } from "../types.ts";
 import { PAGE_CAP, requestLines } from "./readPage.ts";
@@ -47,6 +47,13 @@ const READ_FILE_SYSTEM = [
   "If the file doesn't hold what the user asks for, say so in one sentence.",
   "Answer briefly, in a few sentences or tight bullet points, unless the user asks for more. Output only the answer.",
 ].join(" ");
+
+// M43c part 2. No file at all (nothing selected, or neither Explorer nor the desktop) offers "Choose a file…";
+// every other reason is about the file that IS selected, and choosing another is not what it asks for.
+export function selectionError(why: Extract<FileSelection, { kind: "none" }>["why"]): UserFixableError {
+  const sentence = selectionRefusal(why);
+  return why === "not-explorer" || why === "nothing" ? new ChooseFileRefusal(sentence) : new UserFixableError(sentence);
+}
 
 export function selectionRefusal(why: Extract<FileSelection, { kind: "none" }>["why"]): string {
   switch (why) {
@@ -129,8 +136,10 @@ export const readFileTool: Tool = {
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const asked = typeof input["ask"] === "string" ? input["ask"].trim() : "";
     const ask = asked === "" ? "Summarize the file." : asked;
-    const selection = await deps.elements.selectedFile();
-    if (selection.kind === "none") throw new UserFixableError(selectionRefusal(selection.why));
+    // M43c part 2: a file picked in the open-file dialog (set only by the planner's readChosenFile) is judged
+    // by the same rules, from the disk; otherwise the selection in the window snapshotted at the hotkey.
+    const selection = deps.chosenFile !== undefined ? await deps.elements.fileAt(deps.chosenFile) : await deps.elements.selectedFile();
+    if (selection.kind === "none") throw selectionError(selection.why);
     const read = await deps.documents.read(selection.path, FILE_CAP);
     if (read.kind === "none") throw new UserFixableError(readRefusal(read, selection.path));
     const said = deps.instruction === undefined ? null : { words: deps.instruction, chained: deps.chained === true };

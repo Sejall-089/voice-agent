@@ -3059,3 +3059,33 @@ describe("WindowsShell — the island is placed before every show (M38 F6)", () 
 function textOf(payload: unknown): unknown {
   return typeof payload === "object" && payload !== null && "text" in payload ? (payload as { text: unknown }).text : payload;
 }
+
+// M43c part 2. The words behind "Choose a file…": kept in main for the result on screen, never sent by the press.
+describe("WindowsShell — the file choice offered on screen (M43c part 2)", () => {
+  const OFFER = { kind: "chooseFile" as const, words: "what's in this file?" };
+
+  it("takes the words once, and hides the bar so the dialog is not under it", () => {
+    shell.showResult("Nothing is selected. Select a file, then ask me again.", OFFER);
+    expect(window.isVisible()).toBe(true);
+    expect(shell.takeFileChoice()).toBe("what's in this file?");
+    expect(window.isVisible()).toBe(false);
+    expect(shell.takeFileChoice()).toBeNull();
+  });
+
+  it("another result takes the offer away, and so does the bar hiding", () => {
+    shell.showResult("Nothing is selected. Select a file, then ask me again.", OFFER);
+    shell.showResult("It's 2:51 PM.");
+    expect(shell.takeFileChoice()).toBeNull();
+
+    shell.showResult("Nothing is selected. Select a file, then ask me again.", OFFER);
+    fireEscape();
+    expect(shell.takeFileChoice()).toBeNull();
+  });
+
+  it("an answer, an error or a not-set-up reply offers nothing", () => {
+    for (const look of [{ kind: "answer" as const }, { kind: "error" as const }, { kind: "cantDo" as const }]) {
+      shell.showResult("x", look);
+      expect(shell.takeFileChoice()).toBeNull();
+    }
+  });
+});

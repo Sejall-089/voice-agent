@@ -104,7 +104,8 @@ Some tools then make a second call with more:
   the site. The text is not saved or logged; your history keeps the answer.
 - **the file you selected, when you ask about it** (with pointing on): "what's in this file?" with one file
   selected in File Explorer or on the desktop sends the file's text (a text file, a PDF or a Word .docx, up to
-  60,000 characters), its name without the folder, and what you asked. The file is read on your PC only when
+  60,000 characters), its name without the folder, and what you asked. The same goes for a file you pick with
+  **Choose a file…**, which opens Windows' file dialog only when you press it. The file is read on your PC only when
   you ask; a file that's only in OneDrive is refused, never downloaded. Its text and name are not saved or
   logged (the log keeps its extension and size); your history keeps the answer.
 

@@ -61,8 +61,9 @@ truth for scope, stack, and decisions.
   screenshot guesses) are fixed (5 mutations caught) and re-watched 2026-12-16 (§10, 4 of 4). M43c (`readFile`)'s
   recon is done (her runs, `docs/M43-plan.md`); **M43c part 1 is built** (2026-12-16: the file selected in Explorer or on
   the desktop, text, PDF and .docx, with Pointing on; the window in front picks readPage or readFile; 14 mutations
-  caught; the packaged check passed; spec.md §9 M43c). Her live pass is §11 (12 boxes, not yet run); part 2
-  ("Choose a file…") is next. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+  caught; the packaged check passed; spec.md §9 M43c). **M43c part 2 is built** (2026-12-16: "Choose a file…" on
+  the no-file reply opens Windows' open-file dialog on that press only; the file picked runs as a job; 12 mutations
+  caught). Her live pass is §11 (15 boxes, not yet run). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -81,7 +82,8 @@ truth for scope, stack, and decisions.
   If a task seems to need anything still OUT of scope (auto-clicking or any vision-driven
   clicking, a Mac/Linux shell, an open-ended agent loop where the model sees each result and
   picks its next move, UI beyond the notch / pointing overlay / jobs notch (the M23 pill's
-  window) / settings window / the app's own confirm dialog (M39), resuming a job after a
+  window) / settings window / the app's own confirm dialog (M39) / Windows' open-file dialog on a press of
+  "Choose a file…" (M43c), resuming a job after a
   restart, auth, accounts or cloud sync), stop and ask — don't
   scaffold it "just in case". **A new connector or
   surface is not out of scope, but ask before adding one** (spec.md §2: it is a cost

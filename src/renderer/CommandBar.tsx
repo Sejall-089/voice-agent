@@ -33,6 +33,7 @@ import { ANSWER_TEXT_WIDTH, type NotchKind } from "../core/notch/shape.ts";
 import { answerIsLong, barsMode, notchKind, type BarVoice } from "../core/notch/view.ts";
 import { WAITING_FOR_OK } from "../core/notch/confirm.ts";
 import { RESTART_TO_UPDATE } from "../core/updates.ts";
+import { CHOOSE_FILE } from "../core/notch/look.ts";
 
 // M39b. The command bar, drawn as a notch at the top of the screen (docs/M39-plan.md, Part A).
 // It shows ONE state at a time, picked by core/notch/view.ts notchKind: typing, listening, the
@@ -683,7 +684,7 @@ export function CommandBar(): JSX.Element {
         {(kind === "notSetUp" || kind === "firstRun") && (
           <div className={`command-echo look-${kind}`}>
             <span className="lead">
-              {kind === "firstRun" ? <KeyIcon /> : echo?.look.kind === "overLimit" || echo?.look.kind === "update" ? <InfoIcon /> : echo?.look.kind === "notSetUp" && echo.look.features[0] !== undefined ? <ServiceLogo feature={echo.look.features[0]} /> : null}
+              {kind === "firstRun" ? <KeyIcon /> : echo?.look.kind === "overLimit" || echo?.look.kind === "update" || echo?.look.kind === "chooseFile" ? <InfoIcon /> : echo?.look.kind === "notSetUp" && echo.look.features[0] !== undefined ? <ServiceLogo feature={echo.look.features[0]} /> : null}
             </span>
             <div className="echo-text">
               <ResultText text={echoText} lit={lit} />
@@ -696,6 +697,11 @@ export function CommandBar(): JSX.Element {
             {echo?.look.kind === "update" && (
               <button type="button" className="setup-button" onClick={() => window.api.restartToUpdate()}>
                 {RESTART_TO_UPDATE}
+              </button>
+            )}
+            {echo?.look.kind === "chooseFile" && (
+              <button type="button" className="setup-button" onClick={() => window.api.chooseFile()}>
+                {CHOOSE_FILE}
               </button>
             )}
           </div>

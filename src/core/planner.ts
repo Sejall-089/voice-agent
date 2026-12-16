@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { OSShell } from "../main/shell/OSShell.ts";
 import { toToolSchemas } from "./registry.ts";
-import { UserFixableError, accountProblem } from "./errors.ts";
+import { ChooseFileRefusal, UserFixableError, accountProblem } from "./errors.ts";
 import { lookForStatus, notSetUpLook, SENT, type ResultLook } from "./notch/look.ts";
 import { stepFinished, stepStarted, stepsView, type StepsView } from "./notch/steps.ts";
 import { UnavailableSender } from "./senders/SlackSender.ts";
@@ -30,7 +30,7 @@ import {
   SCREEN_QUESTION_NOT_REWRITE,
   withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
-import { isReader, readerForWindow, readerInsteadOfAnswer, asksAboutAFile, asksAboutThePage } from "./pageRequest.ts";
+import { FILE_READER, isReader, readerForWindow, readerInsteadOfAnswer, asksAboutAFile, asksAboutThePage } from "./pageRequest.ts";
 import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
@@ -146,6 +146,9 @@ interface StepPosition {
   // Handed to the tool as `deps.chained` (M19) — see ToolDeps. A fact about POSITION, which is
   // why it lives here: the planner knows it, and nothing the model wrote can set it.
   chained: boolean;
+  // M43c part 2. The file picked in the open-file dialog, handed to readFile as `deps.chosenFile`. Set only by
+  // readChosenFile, from the path main's dialog returned: nothing a model wrote can set it.
+  chosenFile?: string;
   // Where this step sits, for the job gate (M23): 1-based, and the plan's length.
   index: number;
   total: number;
@@ -585,6 +588,21 @@ export class Planner {
     return instead === null ? ran : { ...ran, linkAsked: true };
   }
 
+  // M43c part 2. The file picked in the open-file dialog that readFile's "Choose a file…" button opened (main,
+  // src/main/chooseFile.ts), answered against the words of the request that offered it. No model plans this:
+  // readFile runs as a lone step through runStep, so the job gate, the log row and the result are a lone
+  // call's. The path is judged by the same rules as a selection (`elements.fileAt`), from the disk.
+  async readChosenFile(instruction: string, path: string, captured?: Captured): Promise<PlannerOutcome> {
+    const reader = this.registry.find((tool) => tool.name === FILE_READER);
+    if (reader === undefined) return await this.refuse(instruction);
+    const lone = [{ tool: reader.name, arguments: { ask: instruction }, describe: "" }];
+    const setUp = checkNotSetUp(lone, this.registry);
+    if (!setUp.ok) return await this.refuseLone(instruction, reader.name, setUp.reason, notSetUpLook(setUp));
+    const { context } = captured ?? (await captureContext(this.shell, this.gmail));
+    const ran = await this.runStep(instruction, reader, { ask: instruction }, context, { ...SINGLE, chosenFile: path });
+    return { ...ran, fileChosen: true };
+  }
+
   // M43c. The kind of the window snapshotted at the hotkey; "other" when it cannot be read (no reader, a
   // host failure): the rule then leaves the model's choice alone.
   private async frontKind(): Promise<FrontKind> {
@@ -728,6 +746,7 @@ export class Planner {
       sleep: this.sleep,
       tier: null,
       chained: step.chained,
+      ...(step.chosenFile === undefined ? {} : { chosenFile: step.chosenFile }),
       ...(this.channelDirectory === undefined ? {} : { channelDirectory: this.channelDirectory }),
       ...(this.jobs === undefined ? {} : { jobs: this.jobs }),
     };
@@ -1457,7 +1476,9 @@ export class Planner {
   ): Promise<PlannerOutcome> {
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof UserFixableError) {
-      return await this.refuseUserFixable(instruction, tool, args, message, report);
+      // M43c part 2: readFile found no file, and a lone run offers "Choose a file…" with the user's words.
+      const look: ResultLook | undefined = error instanceof ChooseFileRefusal ? { kind: "chooseFile", words: instruction } : undefined;
+      return await this.refuseUserFixable(instruction, tool, args, message, report, look);
     }
     // A tool that calls OpenAI itself (webSearch, summarize, rewrite) can find the account empty or the
     // key rejected after planning worked. That is the person's to fix, said in the app's fixed words,
@@ -1584,6 +1605,7 @@ export class Planner {
     args: ToolInput,
     message: string,
     report = true,
+    look?: ResultLook,
   ): Promise<PlannerOutcome> {
     this.log.logAction({
       ts: new Date().toISOString(),
@@ -1594,7 +1616,7 @@ export class Planner {
       status: "refused",
     });
     if (report) {
-      this.shell.showResult(message, lookForStatus("refused")); // verbatim — the tool already phrased it for a human
+      this.shell.showResult(message, look ?? lookForStatus("refused")); // verbatim — the tool already phrased it for a human
       await this.say(toSpokenResult(message), message);
     }
     return { status: "refused", tool, result: message };

@@ -27,6 +27,9 @@ const TEXT_EXTENSIONS = new Set([
   ".cpp", ".hpp", ".cs", ".go", ".rs", ".rb", ".php", ".sh", ".ps1", ".bat", ".sql", ".srt", ".vtt", ".rtf",
 ]);
 
+// M43c part 2. What the open-file dialog offers first (main.ts): every extension the reader reads.
+export const READABLE_EXTENSIONS: readonly string[] = [...TEXT_EXTENSIONS, ".pdf", ".docx"];
+
 export function formatOf(path: string): "text" | "pdf" | "docx" | null {
   const extension = extensionOf(path);
   if (extension === ".pdf") return "pdf";

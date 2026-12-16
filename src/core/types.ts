@@ -617,15 +617,19 @@ export interface ElementSurface {
   // SAFE. M43c. What kind of window the target is, so the planner can pick the reader that fits it
   // (core/pageRequest.ts): a Chromium browser, File Explorer, the desktop, or anything else.
   frontKind(): Promise<FrontKind>;
+  // SAFE. M43c part 2. The same facts for a file the user picked in the open-file dialog that readFile's
+  // "Choose a file…" button opened: a regular file on disk, its size, not cloud-only (core/files/selection.ts).
+  // Needs no window. Reads the attributes only; never opens the file.
+  fileAt(path: string): Promise<FileSelection>;
 }
 
 // What `selectedFile` found (M43c). `how` says which way the window was read, for the log: "tab-top" (the
 // Explorer tab whose own window is first in the stacking order, the recon's method), "single-tab" (a window
 // with one tab) or "desktop". `none`: "not-explorer" (the target is neither), "nothing" (no item selected; a
-// focused item does not count), "several", "not-a-file" (a folder, or an item that is not a regular file on
+// focused item does not count), M43c part 2's "chosen" (picked in the open-file dialog), "several", "not-a-file" (a folder, or an item that is not a regular file on
 // disk, such as a file inside a zip), "cloud-only" (OneDrive "files on demand": reading it would download it).
 export type FileSelection =
-  | { kind: "file"; path: string; bytes: number; how: "tab-top" | "single-tab" | "desktop" }
+  | { kind: "file"; path: string; bytes: number; how: "tab-top" | "single-tab" | "desktop" | "chosen" }
   | { kind: "none"; why: "not-explorer" | "nothing" | "several" | "not-a-file" | "cloud-only" };
 
 export type FrontKind = "browser" | "explorer" | "desktop" | "other";
@@ -837,6 +841,9 @@ export interface ToolDeps {
   // M43c. Reading the text of a file the user selected (readFile). Same "unavailable default" rule as every
   // surface above: a planner built without it reads no file.
   documents: DocumentReader;
+  // M43c part 2. The file the user picked in the open-file dialog, set only by the planner's readChosenFile
+  // (never by a model): readFile then reads it (`elements.fileAt`) in place of the selection in Explorer.
+  chosenFile?: string;
 }
 
 // A handler returns the text to display; it throws on failure (planner catches).
@@ -1236,6 +1243,9 @@ export interface PlannerOutcome {
   // M43c. Present only when the model chose readPage or readFile and the window in front needed the other, so
   // that one ran instead (core/pageRequest.ts). The `[main]` line says "[reader for the window in front]".
   readerSwapped?: true;
+  // M43c part 2. Present only for a run of the file picked in the open-file dialog (Planner.readChosenFile).
+  // The `[main]` line says "[file chosen]".
+  fileChosen?: true;
   // What the model actually sent, when what it sent was REFUSED before anything ran (M19) — a
   // plan that failed validation, or a single call naming a tool that is not on the menu.
   //

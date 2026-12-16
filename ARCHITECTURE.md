@@ -1086,6 +1086,17 @@ A fourth use of the pointing reader: same host, same snapshot, same opt-in (`poi
    - a lone `readPage` or `readFile` (also as a one-step plan) is swapped for the one the window needs, keeping
      its arguments. The `[main]` line says `[reader for the window in front]`;
    - never with any other tool, and not when the reader is the not-set-up stub.
+6. **"Choose a file…"** (part 2). With no file at all (nothing selected, or neither Explorer nor the desktop),
+   readFile throws `ChooseFileRefusal`, and on a lone run the planner gives the reply the `chooseFile` look,
+   carrying the user's words. In a chain it is an ordinary refusal: a file picked later could not carry the rest.
+   - WindowsShell keeps the words for the result on screen (`takeFileChoice`), replaced by every result and
+     cleared when the bar hides; the renderer's press (`commandbar:choose-file`) carries nothing.
+   - `main/chooseFile.ts` (`onChooseFile`): only the bar's page, only with an offer on screen; the bar hides,
+     Windows' open-file dialog opens, a cancel only logs `cancelled`. The log never names the file.
+   - The path picked runs as a new job (`JobRunner`'s `chosenFile`) through `Planner.readChosenFile`: readFile as a
+     lone step through `runStep`, no planning call, `deps.chosenFile` set by the planner alone. The host's
+     `FILEFACTS <base64 path>` gives the same disk facts as a selection, judged by the same `judgeSelection`, so a
+     cloud-only file picked is still refused. The `[main]` line says `[file chosen]`.
 
 ## 5. Memory data model
 

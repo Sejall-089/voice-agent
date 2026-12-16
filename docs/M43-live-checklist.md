@@ -4,8 +4,8 @@
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16; F6 (found at 8.5) fixed and re-watched the
 > same day: §8 6 of 6.** In all 24 of 28 ticked. **§9 (M43b, `readPage`) run 2026-12-16: 7 of 9 ticked; 9.6 failed (F7), 9.9 optional and not run.** In all 31 of 37.
-> **F7 and F8 fixed the same day and re-watched in §10: 4 of 4.** In all 35 of 41 ticked. **§11 (M43c part 1,
-> `readFile`) added 2026-12-16, not yet run: 12 boxes.** In all 35 of 53.
+> **F7 and F8 fixed the same day and re-watched in §10: 4 of 4.** In all 35 of 41 ticked. **§11 (M43c,
+> `readFile` and "Choose a file…") added 2026-12-16, not yet run: 15 boxes.** In all 35 of 56.
 > Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
@@ -311,8 +311,8 @@ own choosing; nothing here is fetched or saved.
       **Expect:** "That file is only in OneDrive. Open it once, then ask me again." Afterwards its icon is still a
       cloud: nothing was downloaded.
 - [ ] **11.9** **Nothing selected in Explorer** (click empty space). **Say** "what's in this file?"
-      **Expect:** "Nothing is selected. Select a file, then ask me again." (Part 2 will add a
-      button here.)
+      **Expect:** "Nothing is selected. Select a file, then ask me again." with a white **Choose a file…** button
+      beside it (part 2). Several files selected (11.7) shows no such button.
 - [ ] **11.10** **The window decides:** with Explorer in front and a PDF selected, **say** "summarize this pdf";
       then with a web page in Brave in front, **say** the same.
       **Expect:** the first reads the file (`readFile`), the second the page (`readPage`).
@@ -322,6 +322,14 @@ own choosing; nothing here is fetched or saved.
 - [ ] **11.12** **Privacy:** after 11.2, open the log (`%APPDATA%\voice-agent\logs\voice-agent.log`) and search for
       the PDF's file name and an unusual word from it. Also search for `napi-rs`.
       **Expect:** none found. Only the extension and the size are there.
+- [ ] **11.13** **Part 2: from 11.9, press Choose a file…** and pick your .docx in the dialog.
+      **Expect:** the notch goes, Windows' open-file dialog opens, and after you pick, an answer to "what's in this
+      file?" about that document. Log: `choose file: the dialog opened`, `a file was chosen` (no name),
+      `[pointing] chosen file … (.docx, … bytes, chosen)`, then `[main] ok … [file chosen]` with `readFile`.
+- [ ] **11.14** **Press it again on a fresh 11.9, then Cancel the dialog.**
+      **Expect:** nothing else happens. Log: `choose file: cancelled`.
+- [ ] **11.15** **Press it and pick the online-only OneDrive file.**
+      **Expect:** "That file is only in OneDrive. Open it once, then ask me again." Its icon stays a cloud.
 
 ---
 

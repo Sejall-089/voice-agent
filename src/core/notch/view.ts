@@ -67,6 +67,8 @@ export function notchKind(inputs: NotchInputs): NotchKind {
       case "overLimit":
       // M42f.
       case "update":
+      // M43c part 2: the sentence and "Choose a file…".
+      case "chooseFile":
         return "notSetUp";
       case "firstRun":
         return "firstRun";

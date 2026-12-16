@@ -70,6 +70,9 @@ import type {
 //                     <attributes> <bytes>" (what was seen; core/files/selection.ts decides)
 //                    or "EXPLORERSEL none not-explorer" or "ERR <code>"                  (M43c)
 //   FRONTKIND <hwnd> -> "FRONTKIND <browser|explorer|desktop|other>" or "ERR <code>"     (M43c)
+//   FILEFACTS <base64 path>
+//                 -> "EXPLORERSEL seen chosen 1 <base64 path> <0|1 regular file> <attributes> <bytes>",
+//                    the same facts for a file picked in the open-file dialog            (M43c part 2)
 //
 // `<hwnd>` of 0 means "whatever is in the foreground right now", which is only correct before
 // this app's own window takes focus — M16.9 supplies the snapshot taken at hotkey time.
@@ -507,6 +510,22 @@ while ($true) {
       }
       Write-Output ("FRONTKIND {0}" -f $kind)
     }
+    elseif ($cmd -eq "FILEFACTS") {
+      # M43c part 2: a file picked in the open-file dialog. The same facts as EXPLORERSEL, from the disk, in its
+      # reply's shape; core/files/selection.ts judges them the same way. Nothing opens the file here.
+      $path = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($arg))
+      $regular = 0
+      $attributes = 0
+      $bytes = 0
+      if (-not [string]::IsNullOrEmpty($path) -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+        $file = Get-Item -LiteralPath $path -Force
+        $path = $file.FullName
+        $regular = 1
+        $attributes = [int64]$file.Attributes
+        $bytes = $file.Length
+      }
+      Write-Output ("EXPLORERSEL seen chosen 1 {0} {1} {2} {3}" -f (To-B64 $path), $regular, $attributes, $bytes)
+    }
     else {
       Write-Output ("ERR {0}" -f (To-B64 ("unknown command: " + $cmd)))
     }
@@ -669,6 +688,15 @@ export class WindowsElements implements ElementSurface {
     const kind = parseFrontKindLine(line);
     if (kind === undefined) throw this.hostError(line);
     return kind;
+  }
+
+  // M43c part 2. A file picked in the open-file dialog: no window, so no snapshot is needed. A reply about any
+  // other path, or in any other shape, is refused as unreadable.
+  async fileAt(path: string): Promise<FileSelection> {
+    const line = await this.send(`FILEFACTS ${Buffer.from(path, "utf8").toString("base64")}`, SELECTION_TIMEOUT_MS);
+    const facts = parseSelectionFacts(line);
+    if (facts === undefined || facts === "not-explorer" || facts.how !== "chosen") throw this.hostError(line);
+    return judgeSelection(facts);
   }
 
   dispose(): void {
@@ -908,7 +936,7 @@ export function parsePageLine(line: string): PageRead | undefined {
 // reply to another command, a malformed line), which the caller turns into a refusal. Strict: whole numbers,
 // base64 for the path (empty when nothing or several were selected, so split on single spaces keeps its
 // place), and `how` one of the three the host writes. `parseExplorerLine` then hands it to the judge.
-const SELECTION_HOW = ["tab-top", "single-tab", "desktop"] as const;
+const SELECTION_HOW = ["tab-top", "single-tab", "desktop", "chosen"] as const;
 export function parseSelectionFacts(line: string): SelectionFacts | "not-explorer" | undefined {
   const parts = line.trim().split(" ");
   if (parts[0] !== "EXPLORERSEL") return undefined;

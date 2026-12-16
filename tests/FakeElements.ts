@@ -279,6 +279,9 @@ export class FakeElements implements ElementSurface {
   // M43c. How many times each was asked.
   public selectionReads = 0;
   public frontReads = 0;
+  // M43c part 2. The paths fileAt() was asked about, and what it answers (default: a regular file of 12 bytes).
+  public fileAtReads: string[] = [];
+  public fileAtAnswer: ((path: string) => FileSelection) | null = null;
   private readonly selection: FileSelection;
   private readonly selectionDelayMs: number;
   private readonly failSelection: Error | undefined;
@@ -311,6 +314,12 @@ export class FakeElements implements ElementSurface {
     await new Promise((resolve) => setTimeout(resolve, this.selectionDelayMs));
     if (this.failSelection) throw this.failSelection;
     return this.selection;
+  }
+
+  async fileAt(path: string): Promise<FileSelection> {
+    this.fileAtReads.push(path);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return this.fileAtAnswer?.(path) ?? { kind: "file", path, bytes: 12, how: "chosen" };
   }
 
   async frontKind(): Promise<FrontKind> {
