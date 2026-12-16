@@ -11283,7 +11283,7 @@ Post-v0:
               | the one-step-plan check removed | 1 |
               | "our" dropped from the words | 1 |
 
-            - Re-watch owed: box 8.5.
+            - **Re-watched 2026-12-16 (box 8.5): passed**, spoken, through the one-step-plan path. §8 is 6 of 6.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
