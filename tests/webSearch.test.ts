@@ -9,6 +9,7 @@ import {
   QUICK_SEARCH,
   searchRequest,
   SEARCH_SYSTEM,
+  CAREFUL_SEARCH_SYSTEM,
   type SearchCall,
 } from "../src/core/llm/openaiSearch.ts";
 import type { SearchReply } from "../src/core/llm/searchResponse.ts";
@@ -136,9 +137,17 @@ describe("quick and careful searches", () => {
     expect(careful.tools[0]).not.toHaveProperty("search_context_size");
   });
 
-  it("both are told to say they can't confirm what the sources don't clearly show", () => {
-    expect(SEARCH_SYSTEM).toContain("If the sources don't clearly match what was asked");
-    expect(SEARCH_SYSTEM).toContain("say you can't confirm it");
+  // On quick searches the line made luna give up on easy questions ("who won the most recent F1 race",
+  // "I can't confirm" 2 of 2), so only a careful search carries it.
+  it("only a careful search is told to say it can't confirm what the sources don't clearly show", () => {
+    const LINE = "If the sources don't clearly match what was asked";
+    expect(CAREFUL_SEARCH_SYSTEM).toContain(LINE);
+    expect(CAREFUL_SEARCH_SYSTEM).toContain("say you can't confirm it");
+    expect(CAREFUL_SEARCH_SYSTEM.startsWith(SEARCH_SYSTEM)).toBe(true);
+    expect(SEARCH_SYSTEM).not.toContain("confirm");
+    const systemOf = (care: "quick" | "careful") => searchRequest(fields, "q", where, care).input[0]?.content;
+    expect(systemOf("careful")).toBe(CAREFUL_SEARCH_SYSTEM);
+    expect(systemOf("quick")).toBe(SEARCH_SYSTEM);
   });
 
   it("the surface sends a quick search on luna and reports its usage as luna's", async () => {
@@ -334,7 +343,7 @@ describe("the search request", () => {
       max_output_tokens: 4096,
       tools: [{ type: "web_search", user_location: { type: "approximate", country: "IN", timezone: "Asia/Kolkata" } }],
       input: [
-        { role: "system", content: SEARCH_SYSTEM },
+        { role: "system", content: CAREFUL_SEARCH_SYSTEM },
         { role: "user", content: "weather in Delhi" },
       ],
     });

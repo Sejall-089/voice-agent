@@ -50,7 +50,13 @@ export const SEARCH_SYSTEM = [
   "Answer the question with a web search when it needs current or local facts.",
   "Be brief: one to three sentences, or a short list of at most four items.",
   "Give the facts, not a description of the search.",
-  // 2026-12-16: gpt-6-luna said a pharmacy branch was "open now" from an area listing, twice.
+].join(" ");
+
+// A careful search's instructions: the same, and one line more. Added after gpt-6-luna said a pharmacy
+// branch was "open now" from an area listing (2026-12-16). Careful searches only: on quick ones it made
+// luna answer "I can't confirm" to "who won the most recent F1 race", 2 of 2, where it had answered 2 of 3.
+export const CAREFUL_SEARCH_SYSTEM = [
+  SEARCH_SYSTEM,
   "If the sources don't clearly match what was asked (another branch, another date, another person),",
   "say you can't confirm it, and say what you did find.",
 ].join(" ");
@@ -83,7 +89,7 @@ export function searchRequest(fields: SearchRequestFields, query: string, locati
       },
     ],
     input: [
-      { role: "system" as const, content: SEARCH_SYSTEM },
+      { role: "system" as const, content: quick ? SEARCH_SYSTEM : CAREFUL_SEARCH_SYSTEM },
       { role: "user" as const, content: query },
     ],
   };

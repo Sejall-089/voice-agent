@@ -986,8 +986,9 @@ its handler, so planning (Realtime included) is unchanged.
    from Windows' settings (main.ts). Only values of the right shape are sent. **Quick or careful
    (2026-12-16):** the planner labels the search with `care`; the handler reads anything but "quick"
    as careful. A quick search uses the fixed `QUICK_SEARCH` (`gpt-6-luna`, effort none) with
-   `search_context_size: "low"` and `max_tool_calls: 1`; a careful one is the task model's request
-   unchanged. The model picks a label, never a model name.
+   `search_context_size: "low"` and `max_tool_calls: 1`, and `SEARCH_SYSTEM`. A careful one is the task
+   model's request unchanged, with `CAREFUL_SEARCH_SYSTEM`, which adds "say you can't confirm what the
+   sources don't clearly show". The model picks a label, never a model name.
 3. `core/llm/searchResponse.ts` reads the reply (shaped from `scripts/websearch-recon.ts`'s real
    captures): each `url_citation` span is **cut from the text**, the sources come **only from those
    annotations**, each passing `strictHttpsUrl`, distinct, at most 3; billed searches come from

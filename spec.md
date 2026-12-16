@@ -11134,7 +11134,15 @@ Post-v0:
             - the next iPhone once;
             - "how did the Sensex close today" 2 of 2. It is market data someone may trade on, so careful is
               defensible.
-          - **Not re-run:** the chat model with the new wording (30/30 with the old), about $0.04.
+          - **The chat model with the new wording, re-run on her say: 32/32** (quick 14/14, careful 18/18,
+            the Sensex quick), $0.070.
+        - **The "can't confirm" line moved to careful searches only (2026-12-16, on her say).** On quick ones it
+          made luna answer "I can't confirm" to the F1 winner, 2 of 2.
+          - `SEARCH_SYSTEM` is back to its three lines; `CAREFUL_SEARCH_SYSTEM` adds the line.
+          - A misrouted careful question no longer gets the line, but careful labelling is now 18/18 on
+            Realtime and on chat.
+          - 2 mutations, both caught: quick given the line, and the line given to the wrong side.
+          - Not re-measured by a paid search.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
