@@ -199,3 +199,16 @@ it is fixed, and whether the fix was re-watched live. -->
   rule fails it. Re-watch: a weather question after a restart. **Re-watched 2026-12-16: passed.**
 - **F5 (2026-12-16): spoken "give me the link for YouTube" opened YouTube** (box 4.1). P12 fails on the voice
   path, though the eval (typed text into Realtime) was 9 of 9: what Realtime heard isn't in the log. Not fixed.
+
+- **F3 and F5, her ask and the proposed fix (2026-12-16, for the main chat; not built).** Her words: "if I ask
+  for any link it should be clickable, otherwise what's the sense of asking it".
+  - A new `safe` tool, `giveLink` (site name and https address), for "give me the link for X" or "what's the
+    URL of X". The answer shows the address as a clickable chip; nothing opens until it is clicked.
+  - The address gets the vouched-link shape check (https, no user or password, no port, no odd characters), and
+    main checks every click against the result it holds.
+  - If the model doesn't know the address, it searches, and the search's chips come back.
+  - "Open YouTube" stays `openTarget`. A URL inside answer text stays plain.
+  - Why it's safe: `openTarget` already opens a model-chosen address with no click; a chip waits for one.
+  - Full process: Plan Mode first, tests, a mutation pass, a paid labelling check on both planners (about
+    $0.05), and re-watch boxes (link asked for, typed and spoken; "open YouTube" still opens). Box 4.1 is
+    re-watched then.
