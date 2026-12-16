@@ -235,7 +235,7 @@ run: for (let trial = 1; trial <= TRIALS; trial++) {
       // Every client is built inside gate.client, which counts and caps the calls (tests/realModelGuard.test.ts).
       const llm =
         setup.kind === "chat"
-          ? gate.client((sink) => new OpenAILLMClient(ownKeys(env).openai(), (u) => (usages.push(u), sink(u)), chatSettings(setup), setup.imageDetail ?? "auto"))
+          ? gate.client((sink) => new OpenAILLMClient(ownKeys(env), (u) => (usages.push(u), sink(u)), chatSettings(setup), setup.imageDetail ?? "auto"))
           : gate.client((sink) => realtimeClient(setup, (u) => (usages.push(u), sink(u))));
       timing.ms = 0;
       let choice: ToolChoice;
@@ -244,9 +244,12 @@ run: for (let trial = 1; trial <= TRIALS; trial++) {
         choice = await llm.chooseTool(request.instruction, CONTEXT, TOOLS, null, undefined, []);
         if (setup.kind === "chat") timing.ms = Date.now() - started;
       } catch (error) {
-        const e = error as { name?: string; code?: unknown; type?: unknown };
-        rows.push({ setup: setup.name, instruction: request.instruction, ms: timing.ms, right: false, costUsd: null, seen: `ERROR ${e.name ?? "Error"} code=${String(e.code ?? "-")}` });
-        console.log(`  [${setup.name}] "${request.instruction}": ERROR ${e.name ?? "Error"} code=${String(e.code ?? "-")}`);
+        const e = error as { name?: string; code?: unknown; type?: unknown; status?: unknown; message?: unknown };
+        // An API error's own message is never printed (it can quote the key); a local one's is, masked.
+        const said = e.status === undefined && typeof e.message === "string" ? ` "${e.message.replace(/sk-[A-Za-z0-9_*-]+/g, "sk-…").slice(0, 120)}"` : "";
+        const seen = `ERROR ${e.name ?? "Error"} code=${String(e.code ?? "-")}${said}`;
+        rows.push({ setup: setup.name, instruction: request.instruction, ms: timing.ms, right: false, costUsd: null, seen });
+        console.log(`  [${setup.name}] "${request.instruction}": ${seen}`);
         if (isNoCredit(e.code, e.type)) {
           console.log("STOP  the OpenAI account has no credit left; nothing more was sent");
           break run;

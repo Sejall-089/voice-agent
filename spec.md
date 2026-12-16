@@ -11064,6 +11064,58 @@ Post-v0:
             2 trials, 144 calls in 3 runs, about $0.22.
           - For the low-detail setups the clients take the screenshot's detail as an option (default
             unchanged, tested); nothing in the app sets it.
+        - **Run 2026-12-16 on her say ("Yes, run all three"), about $0.63 in all.**
+          - **Labelling** (`M43_SEARCH_SET=care`, 3 trials each):
+
+            | Planner | Quick right | Careful right | Gold rate |
+            |---|---|---|---|
+            | chat (terra), $0.068 | 15/15 | 15/15 | careful 3 of 3 |
+            | Realtime, $0.064 | 14/15 | **8/15** | quick 3 of 3 |
+
+            - Realtime, which plans every spoken request, labelled careful questions quick 5 times: the
+              hospital's phone number 3 of 3, the pharmacy once, the Shatabdi once.
+            - It also answered "can I take ibuprofen with paracetamol" from memory, without searching, 2 of 3
+              times.
+            - One F1 question was labelled careful, which is harmless.
+          - **Searches** (`--care`, 24 searches, $0.31):
+            - **Quick on luna:** median 4.2 s, not 3.3. Weather, news and the next iPhone were right. **F1:
+              "I can't confirm" both times**: the new line made luna give up where it had answered 2 of 3
+              before.
+            - **Careful on terra:** median 6.2 s. All right and careful; the pharmacy hedged both times.
+            - **Careful questions sent to luna** (what a mislabel does):
+              - Phone number and ibuprofen: fine.
+              - Pharmacy: once "can't confirm"; once "a listing near MG Road says open, call ahead", naming
+                another road.
+              - **Shatabdi: once 7:40 a.m., which is wrong** (terra both times, and luna the other time, said
+                7:15 p.m.).
+          - **Planning speed** (`scripts/planning-speed-recon.ts`, 12 requests x 2 trials a setup):
+
+            | Setup | p25 | Median | p75 | Right | Per call |
+            |---|---|---|---|---|---|
+            | terra low (typed today) | 2.4 s | 3.2 s | 4.1 s | 24/24 | $0.0018 |
+            | terra none | 2.0 s | 2.7 s | 5.7 s | 24/24 | $0.0021 |
+            | terra low, screenshot low detail | 2.1 s | 2.6 s | 3.9 s | 24/24 | $0.0007 |
+            | luna none | 1.1 s | 1.4 s | 2.7 s | 21/23 | $0.0002 |
+            | Realtime (voice today) | 1.3 s | 1.5 s | 1.6 s | 21/21 | $0.0015 |
+            | Realtime, screenshot low detail | 1.1 s | 1.5 s | 1.9 s | 22/22 | $0.0012 |
+
+            - The network was unsteady during the chat runs. The first luna and low-detail run lost its
+              second half to "Connection error." and was run again, $0.022. Single calls of 11 to 22 s on
+              every chat setup are likely that, so the medians are the fairer guide.
+            - Realtime had 5 errors whose cause was not printed (the script printed no message then; it does
+              now).
+            - **Luna as a planner opened YouTube for "give me the link for YouTube", 2 of 2** (P12 again):
+              not for planning.
+            - **Voice planning is already the fastest, 1.5 s, and low detail doesn't change it.**
+            - **For typed requests, low detail saves about 0.6 s and halves the cost, 24 of 24 right.** Those
+              checks don't test how well it reads the screen; the screenTalk eval would.
+          - **Open, her call:**
+            - The split is not safe for voice as worded: Realtime mislabels a third of careful questions, and
+              luna got a train time wrong.
+            - Next: reword the label so Realtime separates them, and re-run its labelling ($0.06).
+            - Reconsider the "can't confirm" line for quick searches (F1).
+            - The fix to the script: the chat client was handed a key object, not the key source, and
+              typecheck misses it because `scripts/` is outside `tsconfig`. Found before any call was made.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
