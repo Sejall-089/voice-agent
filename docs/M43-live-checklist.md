@@ -1,5 +1,9 @@
 # M43 live checklist: web search and reading
 
+> **PARTLY RUN, 2026-12-16, by Sejal.** 18 of 22 ticked. Open: 1.1 (the quick path never ran, F1), 4.1
+> (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched; F1, F3, F5 open,
+> for the main chat (F3 and F5 together: a `giveLink` tool, proposed). Below, the original note:
+>
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
 > test, eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
 >
@@ -60,7 +64,8 @@ Restart it after pulling: the main process is built once at startup.
   *(Sejal, 2026-12-16, 16:20: searched and answered right ("21°C with hazy sunshine, high 21, low 8"). **No
   chips**, as the recon predicts for weather: the search cites no page for it. **7.3 s on terra**: the typed
   request was planned by Realtime (finding F1), which labelled it careful. Left open: the quick path was not
-  seen.)*
+  seen.)* *(Second try, spoken "latest news on iPhone", 11:26: careful again, terra with 2 searches, 14.1 s,
+  about 3.4 cents; apple.com and tomsguide.com chips. The quick path has not been seen live: F1.)*
 - [x] **1.2** Click one chip.
       **Expect:** that page opens in your default browser. Then focus a chip with Tab and press Enter: the same.
       Only pages the search itself cited can open (main checks every URL against the result it holds).
@@ -128,9 +133,10 @@ That's slower than §1 but not less reliable.
 - [x] **5.2** Open History.
       **Expect:** each search entry keeps the answer and the "I found this on …" line as text. No page contents
       are kept.
-- [ ] **5.3** Read PRIVACY.md's web search part.
+- [x] **5.3** Read PRIVACY.md's web search part.
       **Expect:** it reads true. Your question, your country and your time zone go to OpenAI; quick questions
       go to `gpt-6-luna`; the app itself never fetches a page.
+  *(Sejal, 2026-12-16: reads true.)*
 
 ## 6. While you do something else
 
@@ -183,12 +189,13 @@ it is fixed, and whether the fix was re-watched live. -->
 - **F2 (2026-12-16, her ask): the spoken answer ended "I found this on macworld.com".** She wants only the chips.
   Changed: `speakSearchResult` now drops the line (an answer that is only the line still says it). The line is
   still shown, as chips, and kept in History. Tests updated; the mutation that speaks it again fails 3. Re-watch:
-  2.1, after a restart. (Not heard in 2.1: weather has no sources. Still to hear on a search that has chips.)
+  2.1, after a restart. (Not heard in 2.1: weather has no sources. Still to hear on a search that has chips.) **Re-watched 2026-12-16: passed**, spoken "when does the next
+  iPhone come out", no site said, chip shown.
 - **F3 (2026-12-16): "give me the link for YouTube", typed, answered "YouTube: https://youtube.com", not
   clickable.** As designed: a URL in answer text is never linked (a page could plant one); only search chips
   open. To her it reads as broken. Not fixed; her call (e.g. a chip for a well-known site's own address).
 - **F4 (2026-12-16): the voice said "21 degree C" for 21°C.** Fixed: speech now says "21 degrees Celsius" and
   "70 degrees Fahrenheit" (1 is singular, a bare ° is "degrees"). A speech test, and a mutation that disables the
-  rule fails it. Re-watch: a weather question after a restart.
+  rule fails it. Re-watch: a weather question after a restart. **Re-watched 2026-12-16: passed.**
 - **F5 (2026-12-16): spoken "give me the link for YouTube" opened YouTube** (box 4.1). P12 fails on the voice
   path, though the eval (typed text into Realtime) was 9 of 9: what Realtime heard isn't in the log. Not fixed.
