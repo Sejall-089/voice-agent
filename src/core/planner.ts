@@ -29,6 +29,7 @@ import {
   SCREEN_QUESTION_NOT_REWRITE,
   withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
+import { pageInsteadOfAnswer } from "./pageRequest.ts";
 import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
@@ -503,6 +504,13 @@ export class Planner {
     //     question about the screen, a fact, an explanation — shown and spoken as the result.
     //     Empty is still the fixed refusal: nothing was decided.
     if (choice.kind === "none") {
+      // M43b, F7 (core/pageRequest.ts): the words asked about the page in front, and the model answered
+      // from the picture of it (or said nothing). Read the page instead, with the user's words as the ask.
+      const reader = pageInsteadOfAnswer(instruction, this.registry);
+      if (reader !== null) {
+        const ran = await this.runStep(instruction, reader, { ask: instruction }, context, SINGLE);
+        return { ...ran, pageAsked: true };
+      }
       const text = choice.text?.trim() ?? "";
       return text.length > 0 ? await this.answer(instruction, text) : await this.refuse(instruction);
     }

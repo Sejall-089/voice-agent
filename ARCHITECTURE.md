@@ -1041,6 +1041,11 @@ Reading the page is a third use of the pointing reader: same host, same snapshot
    - Past the cap the answer ends "I read only the first part of this page…".
    - The page's text reaches that one call and nothing else: not the planning prompt, the log, the action
      log or history.
+   - **F8:** a lone call sends the user's own words (`deps.instruction`) as the request, never the planner's
+     `ask`; in a chain the step's `ask` leads, with the user's words after it.
+4. **F7, the page rule** (`core/pageRequest.ts`, in the planner's plain-answer branch): page words ("this page",
+   "this article", "this tab", "current page"…) answered in words or not at all run `readPage` instead, with
+   the user's words, unless `readPage` is the not-set-up stub. The `[main]` line says `[page asked for]`.
 
 ## 5. Memory data model
 

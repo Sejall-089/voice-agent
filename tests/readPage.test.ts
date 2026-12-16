@@ -232,3 +232,31 @@ describe("readPage: through the planner on MockShell", () => {
     expect(w.llm.completeCalls).toBe(0);
   });
 });
+
+// F8 (her live pass, 2026-12-16): the planner filled `ask` with screenshot guesses ("…It's the Wikipedia article
+// about Earth; focus on…"). A lone call answers the USER'S OWN WORDS; in a chain the step's ask leads and the
+// user's words come with it.
+describe("readPage: the user's own words (F8)", () => {
+  const GUESS = "Summarize this page and highlight the main facts. It's the Wikipedia article about Earth; focus on the planet being third from the Sun.";
+
+  it("a lone call: the request is what the user said, and the planner's guess is not sent", async () => {
+    const w = deps(PAGE);
+    await readPageTool.handler({ ask: GUESS }, { ...w.deps, instruction: "Summarize this page.", chained: false });
+    const user = w.calls[0]!.user;
+    expect(user.startsWith("Request: Summarize this page.\nThe page is on: timesofindia.indiatimes.com\n<page>\n")).toBe(true);
+    expect(user).not.toContain("Wikipedia article about Earth");
+  });
+
+  it("in a chain: the step's ask is the request, with the user's words after it", async () => {
+    const w = deps(PAGE);
+    await readPageTool.handler(
+      { ask: "summarize it" },
+      { ...w.deps, instruction: "summarize this page and post it to #general", chained: true },
+    );
+    expect(w.calls[0]!.user.startsWith("Request: summarize it\nThe user's own words: summarize this page and post it to #general\n")).toBe(true);
+  });
+
+  it("with no words to hand (blank), the ask is used", () => {
+    expect(pageMessage("summarize it", PAGE as Extract<PageRead, { kind: "page" }>, { words: "  ", chained: false }).startsWith("Request: summarize it\n")).toBe(true);
+  });
+});

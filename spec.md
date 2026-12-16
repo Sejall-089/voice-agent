@@ -11336,6 +11336,30 @@ Post-v0:
             my screen" on, the Realtime planner may answer "this page" from the picture, and `readPage`'s PDF check
             never ran.
           - **F8, open:** the planner fills `ask` with guesses from the screenshot, not the user's words.
+        - **F7 and F8 fixed (2026-12-16, her say).**
+          - **F7** (`core/pageRequest.ts`, applied in the planner's plain-answer branch): when the words say "this
+            page", "this article", "this site", "this website", "this tab", "this PDF", "this blog", "this post" or
+            "current page/tab/…", and the model answers in words or says nothing, `readPage` runs instead, with the
+            user's words as its ask. The `[main]` line says `[page asked for]`.
+            - Only "this …" and "current …": "the page" alone is also "the page count of a book".
+            - Not with Pointing off (the not-set-up stub): the picture's answer stands, as before M43b.
+            - Never over a tool the model chose.
+          - **F8** (`readPage`'s `pageMessage`): a lone call's request is the user's own words, never the planner's
+            `ask` (M36's rule: the step that writes the words gets the user's words). In a chain the step's `ask`
+            leads and the user's words come with it.
+          - Tests: `tests/pageRequest.test.ts` (25, through the planner on MockShell), 3 more in
+            `tests/readPage.test.ts`. 5904 passed, 167 skipped, 245 files.
+          - **Mutations, 5 caught:**
+
+            | Rule broken | Tests that failed |
+            |---|---|
+            | the plain answer kept under page words | 3 |
+            | the Pointing-off stub run | 2 |
+            | bare "page" counted as a page word | 3 |
+            | the planner's ask sent on a lone call | 1 |
+            | the user's words replace a chain step's ask | 1 |
+
+          - Re-watch owed: `docs/M43-live-checklist.md` §10.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

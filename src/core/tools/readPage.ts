@@ -59,11 +59,24 @@ export function siteOfAddress(address: string): string | null {
 
 // The page between its markers. A "</page>" inside it is broken up, so the page cannot close its own
 // marker and write after it as if it were the request.
-export function pageMessage(ask: string, page: Extract<PageRead, { kind: "page" }>): string {
+//
+// F8 (her live pass, 2026-12-16): the planner filled `ask` with guesses from the screenshot ("…It's the
+// Wikipedia article about Earth; focus on the planet being third from the Sun…"), which steer what the answer
+// covers. So the request is the USER'S OWN WORDS when this is a lone call (M36: the step that writes the words
+// gets the user's words, not another model's restatement). In a chain the words cover every step ("summarize
+// this page and post it to #general"), so the step's `ask` is the request and the user's words come with it.
+export function pageMessage(
+  ask: string,
+  page: Extract<PageRead, { kind: "page" }>,
+  said: { words: string; chained: boolean } | null = null,
+): string {
   const site = siteOfAddress(page.address);
   const body = page.text.replace(/<\/page>/gi, "</ page>");
+  const words = said?.words.trim() ?? "";
+  const request = words !== "" && said?.chained !== true ? words : ask;
   return [
-    `Request: ${ask}`,
+    `Request: ${request}`,
+    ...(words !== "" && said?.chained === true ? [`The user's own words: ${words}`] : []),
     `The page is on: ${site ?? "an unknown site"}`,
     ...(page.truncated ? ["Only the first part of the page is included."] : []),
     "<page>",
@@ -106,7 +119,8 @@ export const readPageTool: Tool = {
     }
     if (isPdfAddress(page.address)) throw new UserFixableError(PDF_IN_BROWSER);
     if (page.text.trim() === "") throw new UserFixableError(PAGE_EMPTY);
-    const answer = (await deps.llm.complete(READ_PAGE_SYSTEM, pageMessage(ask, page), "readPage")).trim();
+    const said = deps.instruction === undefined ? null : { words: deps.instruction, chained: deps.chained === true };
+    const answer = (await deps.llm.complete(READ_PAGE_SYSTEM, pageMessage(ask, page, said), "readPage")).trim();
     return page.truncated ? `${answer}\n\n${FIRST_PART}` : answer;
   },
 };

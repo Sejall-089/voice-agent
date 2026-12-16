@@ -1190,6 +1190,9 @@ export interface PlannerOutcome {
   // M43a follow-up (F5). Present only when the model chose to open a site and the words asked for its
   // link, so giveLink ran instead (core/linkRequest.ts). The `[main]` line says "[link asked for]".
   linkAsked?: true;
+  // M43b, F7. Present only when the model answered in words (or not at all) and the instruction asked about
+  // the page in front, so readPage ran instead (core/pageRequest.ts). The `[main]` line says "[page asked for]".
+  pageAsked?: true;
   // What the model actually sent, when what it sent was REFUSED before anything ran (M19) — a
   // plan that failed validation, or a single call naming a tool that is not on the menu.
   //

@@ -4,6 +4,7 @@
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16; F6 (found at 8.5) fixed and re-watched the
 > same day: §8 6 of 6.** In all 24 of 28 ticked. **§9 (M43b, `readPage`) run 2026-12-16: 7 of 9 ticked; 9.6 failed (F7), 9.9 optional and not run.** In all 31 of 37.
+> **F7 and F8 fixed the same day; their re-watch is §10 (0 of 4).**
 > Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
@@ -243,11 +244,32 @@ characters, waited … ms)`, then the `[main]` line with `readPage`.
   Realtime planner wrote a plain answer from the picture ("This page shows a speech analysis report…"), with no
   tool, so `readPage` and its PDF check never ran. With "Let it see my screen" on, the same words can take
   either path, at the model's choice: the six other page questions went to `readPage`. A picture shows only
-  the visible part of a page. This is the gap the M43b build named (no eval of the choice). Not fixed; her call.
+  the visible part of a page. This is the gap the M43b build named (no eval of the choice). **Fixed 2026-12-16
+  (her say):** when the words say "this page", "this article", "this site", "this tab", "this PDF" (or "current
+  page"…) and the model answers in words or says nothing, `readPage` runs instead with the user's words
+  (`core/pageRequest.ts`); the `[main]` line says `[page asked for]`. Not with Pointing off (the picture's
+  answer stands), and never over a tool the model chose. Re-watch: 10.1, 10.2.
 - **F8 (2026-12-16, every `readPage` call in §9): the planner fills `ask` with guesses from the screenshot**, not
   the user's words: "Summarize this page" became "…It's the Wikipedia article about Earth; focus on the planet
   being third from the Sun…". The answers were right, but a guess in `ask` steers what the answer covers.
-  Not fixed; her call (the tool could be given the user's own words, as pointAt's chooser is, M36).
+  **Fixed 2026-12-16 (her say):** a lone `readPage` answers the user's own words, not `ask`; in a chain the step's
+  `ask` leads and the user's words come with it. Re-watch: 10.3.
+
+## 10. Re-watch: F7 and F8
+
+Pull and restart the app, with Pointing and "Let it see my screen" both on.
+
+- [ ] **10.1** **The PDF from 9.6, open in Brave. Say** "summarize this page".
+      **Expect:** "I can't read a PDF open in the browser yet." The `[main]` line shows `readPage`, and
+      `[page asked for]` if the model had answered from the picture and the rule stepped in. Re-watches 9.6 (F7).
+- [ ] **10.2** **An ordinary article. Say** "what's this article about?" a few times (three, say).
+      **Expect:** every time, an answer from the page: a `[pointing] page read` line before each `[main]` line, never
+      `answered` with no tool.
+- [ ] **10.3** **A Wikipedia article. Say** "summarize this page".
+      **Expect:** a summary of the article. In the action log the request sent is your words; nothing to see on
+      screen, so this box is ticked by the summary looking normal and the log line (`readPage`). Re-watches F8.
+- [ ] **10.4** **A plain question with the screen on. Ask** "what's the capital of Australia?"
+      **Expect:** "Canberra", answered as before, with no page read.
 
 ---
 
