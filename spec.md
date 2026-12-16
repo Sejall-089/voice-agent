@@ -11150,8 +11150,8 @@ Post-v0:
             - The winner was checked by a separate web search: Verstappen, passing Piastri on the penultimate lap.
             - So without the line luna answers more, and once in 3 it answers wrongly. Its speed this time:
               median 6.3 s, because 2 of 3 also opened a page; one search took 2.5 s.
-            - Across both runs, luna's F1 answers were: right 3, "can't confirm" 3, wrong 1. A sports result is
-              still labelled quick.
+            - Over all three luna runs (8 tries: the speed recon, the run with the line, this one), it named the
+              right winner 3 times. A sports result is still labelled quick.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
