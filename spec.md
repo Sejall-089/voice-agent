@@ -11562,6 +11562,65 @@ Post-v0:
       - M44d, Do it;
       - M44e, wiring and words.
       Each part is committed on its own, with a mutation pass. The eval runs only on her say (about $2).
+    - **M44a, the recon scripts, written 2026-12-17.** All print counts only by default. `-Names` names controls
+      only for Notepad, Settings and Calculator, never for File Explorer. Titles are shown as a length unless
+      `-Titles` is given.
+      - **`scripts/uia-patterns-recon.ps1`** (read-only): patterns and states per control; how many named controls
+        offer none of the five actions; password, disabled and read-only fields; and three ways of reading
+        (today's ENUM, per-element pattern reads, one CacheRequest), checked to agree.
+      - **`scripts/uia-refind-recon.ps1`** (read-only): matches on name and type, with and without the automation
+        id, within 0 to 64 px; rect drift; repeated groups; and the cost of a narrow FindAll. It reads three times,
+        the third after she resizes or scrolls by hand.
+      - **`scripts/target-facts-recon.ps1`** (read-only): class, process, executable and integrity level per
+        window; a Store app's hosted CoreWindow process; the planned rule's guess; and the display language read
+        three ways.
+      - **`scripts/ask-recon/task-press.ts`** (`node scripts/ask-recon/run.mjs task-press`). The plan named this
+        `task-press-recon.cjs`; it moved into `ask-recon` so it measures the SHIPPED `WindowsPointerWatcher`. It
+        sends no keys and no mouse moves: she clicks 10 times. It reports whether each press is seen with a
+        marker-style overlay up, which frame the watcher's point is in (DIP or native, checked against the click
+        the window beneath receives), and whether the click passes through. At 100% scale it says it cannot tell
+        the frames apart.
+      - **`scripts/uia-act-recon.ps1`**, which ACTS, written and **not run**. Without `-IAgree` it only prints its
+        steps.
+        - In an empty Untitled Notepad (it refuses any other): View, Word wrap over and back, Escape, typing and
+          Ctrl+Z, SetValue and clear, a disabled control, and optionally one act on an elevated Notepad.
+        - In Settings: another page and back, and the search box set and cleared. No toggle is touched.
+        - Before every act it checks the foreground is still that app, and stops if not.
+        - It runs only on her say.
+    - **The dry run on this PC (2026-12-17, counts only, the windows that were open: Claude, Explorer, Brave):**
+      - **One CacheRequest read with every pattern and state is the cheapest way**, cheaper even than today's
+        ENUM without patterns:
+
+        | Window | Elements | CacheRequest (warm) | Today's ENUM (warm) | Per-element patterns (warm) |
+        |---|---|---|---|---|
+        | Claude | 138 | 78 ms | 169 ms | 270 ms |
+        | Explorer | 288 | 255 ms | 465 ms | 634 ms |
+        | Brave | 155 | 99 ms | 240 ms | 359 ms |
+
+        The CacheRequest and per-element reads agreed row for row. M44d's ENUM uses the CacheRequest.
+      - **Point-only controls** (named controls offering none of the five actions): Claude 32 of 62, Explorer 15
+        of 265, Brave 20 of 88. Mostly Text, Pane and Group.
+      - **Re-finding needs the rect, not only name, type and id.** In Explorer, 24 (name, type, id) groups
+        repeat, covering 197 of 265 controls (its list's cells):
+        - name, type and id alone found 68 again exactly once;
+        - with the rect exact, 239 were found once and 26 several;
+        - with a 64 px tolerance, only 83 were found once.
+
+        The 26 are twins at the identical rect, which `buildCandidates` already collapses, so they are never
+        offered. The host's ACT must refuse them as "several", and the test fixtures need Explorer's shape.
+        Automation ids never changed between two reads (0 of 221), and no rect drifted between back-to-back reads.
+        Drift after a resize or scroll waits for her run.
+      - **A narrow FindAll for one control:** about 20 ms against 53 ms for the whole window (Claude). In
+        Explorer it was 104 ms against 171 ms, with up to 34 elements found, so a rect check must split them.
+      - **Targets:** every integrity level was readable (14 windows, all medium, like this script). The display
+        language is en-US all three ways. Two cases for core/task/targets.ts:
+        - a `msedgewebview2` window (a browser engine hosted inside another app) is not caught by the browser
+          rule;
+        - another assistant's always-on-top overlay windows (HeyClicky) are ordinary windows to the rule.
+    - **Owed, her runs:** the patterns recon on Notepad (empty, Untitled), Settings, Explorer and Calculator; the
+      re-find recon with a resize and a scroll; target-facts with a terminal, an elevated Notepad, the Run box and
+      the Voice Agent window open; and `task-press` at 100% and at 125% or 150% scale. Then, only on her say, the act
+      recon.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

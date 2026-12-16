@@ -8,6 +8,7 @@
 //   node scripts/ask-recon/run.mjs focus-after-dialog [png dir]   (MOUSE, CLICKS, and keys into its own windows only, ~40 s)
 //   node scripts/ask-recon/run.mjs confirm-waiting-line [png dir] (MOUSE, CLICKS, its own hotkey, Enter into its own confirm window, ~25 s)
 //   node scripts/ask-recon/run.mjs settings-window   (HIDDEN Voice Agent window, no keys or mouse; phase 3 opens a VISIBLE Chrome briefly, ~30 s; SKIP_CHROME=1 skips it)
+//   node scripts/ask-recon/run.mjs task-press   (M44a: two windows of its own; YOU click 10 times; no keys, no mouse moves; up to 90 s)
 //
 // !! THESE SEND REAL KEYSTROKES TO YOUR DESKTOP AND FLASH WINDOWS. !!
 //
@@ -52,8 +53,11 @@ if (!name || !existsSync(entry)) {
 // other than out/ (`electron-vite build --outDir <dir>`) — so they can be run without rebuilding
 // out/ under a running `npm run dev`. The other three scripts read out/ directly.
 const buildDir = process.env.BUILD_DIR ?? join(repo, "out");
+// `task-press` (M44a) draws its own pages from data URLs and needs no build.
 const needed =
-  name === "pill-collapse" || name === "pill-outside-click"
+  name === "task-press"
+    ? []
+    : name === "pill-collapse" || name === "pill-outside-click"
     ? ["preload/pill.js", "renderer/pill.html"]
     : name === "settings-window"
       ? ["preload/settings.js", "renderer/settings.html"]

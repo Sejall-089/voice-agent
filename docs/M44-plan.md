@@ -186,6 +186,11 @@ no second gate implementation (the same reason `runChain` gives).
 | `scripts/uia-act-recon.ps1` | **Yes, on her say only** | On Notepad and Settings, through a fixed list: Invoke "View", Toggle "Word wrap", ExpandCollapse a menu, Select a Settings page, SetValue in Settings' search box, a key combination and typed text. It records whether each returned, whether the tree changed, how long until it settled, and the failure shapes (not enabled, gone, elevated). It checks the foreground process before every act and stops if it isn't the app named. It never ticks a checklist box |
 | `scripts/task-press-recon.cjs` | No (it watches her presses) | A press inside a marker's box is seen by `WindowsPointerWatcher` with the overlay up, and one outside it isn't; how long after her press the next window has settled |
 
+> **Since approval (M44a, 2026-12-17):** the press recon is `scripts/ask-recon/task-press.ts` (run with
+> `node scripts/ask-recon/run.mjs task-press`), not a `.cjs`, so that it measures the shipped `WindowsPointerWatcher`.
+> Settling after her press is measured by the act recon's settle numbers instead. The dry run's results are in
+> spec.md §9 M44.
+
 The fakes (`FakeElements` with patterns, a fake host that acts, a fake task model) are written from these captures.
 They fail with the same error types as the real ones, and an async fake carries a delay where the real thing is
 async (CLAUDE.md).
