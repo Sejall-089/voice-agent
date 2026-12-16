@@ -11359,7 +11359,9 @@ Post-v0:
             | the planner's ask sent on a lone call | 1 |
             | the user's words replace a chain step's ask | 1 |
 
-          - Re-watch owed: `docs/M43-live-checklist.md` §10.
+          - **Re-watched 2026-12-16 (`docs/M43-live-checklist.md` §10): 4 of 4.** The PDF got the PDF sentence;
+            three article questions all read the page, one through the rule (`[page asked for]`); a plain question
+            was still answered. M43b's open boxes: 9.9 (optional, Pointing off).
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

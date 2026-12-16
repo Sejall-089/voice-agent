@@ -4,7 +4,7 @@
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16; F6 (found at 8.5) fixed and re-watched the
 > same day: §8 6 of 6.** In all 24 of 28 ticked. **§9 (M43b, `readPage`) run 2026-12-16: 7 of 9 ticked; 9.6 failed (F7), 9.9 optional and not run.** In all 31 of 37.
-> **F7 and F8 fixed the same day; their re-watch is §10 (0 of 4).**
+> **F7 and F8 fixed the same day and re-watched in §10: 4 of 4.** In all 35 of 41 ticked.
 > Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
@@ -248,28 +248,38 @@ characters, waited … ms)`, then the `[main]` line with `readPage`.
   (her say):** when the words say "this page", "this article", "this site", "this tab", "this PDF" (or "current
   page"…) and the model answers in words or says nothing, `readPage` runs instead with the user's words
   (`core/pageRequest.ts`); the `[main]` line says `[page asked for]`. Not with Pointing off (the picture's
-  answer stands), and never over a tool the model chose. Re-watch: 10.1, 10.2.
+  answer stands), and never over a tool the model chose. **Re-watched 2026-12-16 (10.1, 10.2): passed**, the rule
+  seen stepping in once.
 - **F8 (2026-12-16, every `readPage` call in §9): the planner fills `ask` with guesses from the screenshot**, not
   the user's words: "Summarize this page" became "…It's the Wikipedia article about Earth; focus on the planet
   being third from the Sun…". The answers were right, but a guess in `ask` steers what the answer covers.
   **Fixed 2026-12-16 (her say):** a lone `readPage` answers the user's own words, not `ask`; in a chain the step's
-  `ask` leads and the user's words come with it. Re-watch: 10.3.
+  `ask` leads and the user's words come with it. **Re-watched 2026-12-16 (10.3): passed.**
 
 ## 10. Re-watch: F7 and F8
 
 Pull and restart the app, with Pointing and "Let it see my screen" both on.
 
-- [ ] **10.1** **The PDF from 9.6, open in Brave. Say** "summarize this page".
+- [x] **10.1** **The PDF from 9.6, open in Brave. Say** "summarize this page".
       **Expect:** "I can't read a PDF open in the browser yet." The `[main]` line shows `readPage`, and
       `[page asked for]` if the model had answered from the picture and the rule stepped in. Re-watches 9.6 (F7).
-- [ ] **10.2** **An ordinary article. Say** "what's this article about?" a few times (three, say).
+  *(Sejal, 2026-12-16: passed. Log: `page read 302 ms (216 characters)`, `readPage` refused with the PDF sentence.
+  The model chose `readPage` itself this time.)*
+- [x] **10.2** **An ordinary article. Say** "what's this article about?" a few times (three, say).
       **Expect:** every time, an answer from the page: a `[pointing] page read` line before each `[main]` line, never
       `answered` with no tool.
-- [ ] **10.3** **A Wikipedia article. Say** "summarize this page".
+  *(Sejal, 2026-12-16: passed, 3 of 3 from the page. The second was `ok [page asked for]`: the model answered from
+  the picture and the rule read the page instead, so F7's fixed path ran live.)*
+- [x] **10.3** **A Wikipedia article. Say** "summarize this page".
       **Expect:** a summary of the article. In the action log the request sent is your words; nothing to see on
       screen, so this box is ticked by the summary looking normal and the log line (`readPage`). Re-watches F8.
-- [ ] **10.4** **A plain question with the screen on. Ask** "what's the capital of Australia?"
+  *(Sejal, 2026-12-16: passed: a normal summary, `page read … cut at the cap`, `readPage` ok. Correction to this
+  box: the action log keeps the model's `ask` as it wrote it (a guess about Earth, again); the words actually sent
+  are her own and are not logged. Test-verified: `tests/readPage.test.ts`, F8.)*
+- [x] **10.4** **A plain question with the screen on. Ask** "what's the capital of Australia?"
       **Expect:** "Canberra", answered as before, with no page read.
+  *(Sejal, 2026-12-16: passed with another plain question, "How many planets are there on our galaxy?":
+  `answered`, no page read.)*
 
 ---
 
