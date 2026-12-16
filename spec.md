@@ -11186,6 +11186,25 @@ Post-v0:
           - On the evidence so far, Realtime trades one side for the other with each wording: it doesn't
             separate the two as terra does (40/40).
           - Open, her call.
+        - **Her live pass, 2026-12-16: 18 of 22 ticked** (`docs/M43-live-checklist.md`, the findings there in full).
+          - **Open:**
+            - 1.1, because the quick path was never seen (F1);
+            - 4.1, failed (F5);
+            - 7.1 and 7.2, optional and test-verified only.
+          - **F1, open:** a typed request is planned by Realtime whenever the press opened a Realtime session.
+            `main.ts` gives every press with a session `RealtimePlanningClient` (M37b), and typing in the bar
+            after the hotkey is the same press. So the speed plan's "typed means terra" was wrong in the app,
+            and nearly every search is careful in practice.
+            - From the planning check, planning typed text on terra would cost about 1.7 s more on every typed
+              request (3.2 s against 1.5 s). On a quick search that roughly cancels luna's gain (terra plan plus
+              luna about 7 s; Realtime plan plus terra about 7.7 s).
+          - **F2, fixed and re-watched:** the spoken answer no longer says "I found this on …"; the chips show it.
+          - **F3, open:** typed "give me the link for YouTube" answered "YouTube: https://youtube.com" as plain,
+            unclickable text. As designed (text URLs are never linked); to her it reads as broken.
+          - **F4, fixed and re-watched:** "21°C" is said "21 degrees Celsius".
+          - **F5, open:** spoken "give me the link for YouTube" opened YouTube (P12 fails on the voice path),
+            though the eval's typed text into Realtime was 9 of 9.
+          - F3 and F5 together: a `giveLink` tool was proposed, her call.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
