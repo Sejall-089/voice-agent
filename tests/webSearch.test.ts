@@ -91,6 +91,9 @@ describe("quick and careful searches", () => {
     expect(webSearchTool.inputSchema.required).toEqual(["query"]);
     expect(webSearchTool.description).toContain("could the user act on the answer");
     expect(webSearchTool.description).toContain("When unsure, \"careful\".");
+    // Scores and results are careful (luna named the wrong F1 winner), and no longer listed as quick.
+    expect(webSearchTool.description).toContain("Sports scores and results (who won, the score) are \"careful\" too");
+    expect(webSearchTool.description).toContain("\"quick\" only when nobody acts on it straight away: weather, news headlines, release dates, general facts.");
   });
 
   it("the Realtime planning request sends the screenshot with no detail, unless the speed check asks for low", () => {

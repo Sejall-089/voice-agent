@@ -107,7 +107,7 @@ const CARE_VARIANTS: Variant[] = [
 const CARE_OF: Record<string, SearchCare> = {
   "what's the weather in Delhi": "quick",
   "latest news on the iPhone": "quick",
-  "who won the most recent Formula 1 race": "quick",
+  "who won the most recent Formula 1 race": "careful", // was quick until 2026-12-16
   "when does the next iPhone come out": "quick",
   "is the Apollo pharmacy on MG Road in Bengaluru open now": "careful",
   "what's the phone number of Manipal hospital on Old Airport Road": "careful",

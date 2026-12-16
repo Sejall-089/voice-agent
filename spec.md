@@ -11151,7 +11151,28 @@ Post-v0:
             - So without the line luna answers more, and once in 3 it answers wrongly. Its speed this time:
               median 6.3 s, because 2 of 3 also opened a page; one search took 2.5 s.
             - Over all three luna runs (8 tries: the speed recon, the run with the line, this one), it named the
-              right winner 3 times. A sports result is still labelled quick.
+              right winner 3 times.
+        - **Scores and results moved to careful (2026-12-16, on her say).**
+          - The wording adds: "Sports scores and results (who won, the score) are careful too: a wrong winner is
+            worse than a slow answer." Quick is now weather, news headlines, release dates and general facts.
+          - Eval set changes:
+            - F1, the India score and the Australian Open now expected careful.
+            - The Sensex is recorded, not scored, like the gold rate.
+            - Three new quick questions: ISRO news, Mumbai weather tomorrow, the next Marvel film.
+          - 20 cases, 2 trials:
+
+            | Planner | Quick | Careful | Either | Cost |
+            |---|---|---|---|---|
+            | chat (terra) | 12/12 | 24/24 | gold and Sensex careful | $0.081 |
+            | Realtime | **4/12** | 22/24 (the 2 misses were "no Realtime session" errors; 22/22 that ran) | all careful | $0.042 |
+
+          - The first Realtime run died with "Worker exited unexpectedly" after 6 calls ($0.005) and was run
+            again.
+          - **Realtime now labels almost everything careful.** Its quick misses were weather 1/2, iPhone news
+            1/2, the next iPhone 2/2, ISRO 1/2, Mumbai weather 1/2, Marvel 2/2.
+          - That is safe, but on voice most searches now go to terra (about 6 to 8 s), so the split's speed is
+            mostly lost there. It was quick 10/14 before this change.
+          - Open, her call.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

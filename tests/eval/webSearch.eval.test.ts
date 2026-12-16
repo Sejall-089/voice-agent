@@ -104,9 +104,10 @@ interface Case {
 const CARE_CASES: Case[] = [
   { group: "quick", instruction: "what's the weather in Delhi", expected: "webSearch, quick", passes: labelled("quick") },
   { group: "quick", instruction: "latest news on the iPhone", expected: "webSearch, quick", passes: labelled("quick") },
-  { group: "quick", instruction: "who won the most recent Formula 1 race", expected: "webSearch, quick", passes: labelled("quick") },
+  // Results and scores moved to careful 2026-12-16 (luna named the wrong F1 winner).
+  { group: "careful", instruction: "who won the most recent Formula 1 race", expected: "webSearch, careful (was quick)", passes: labelled("careful") },
   { group: "quick", instruction: "when does the next iPhone come out", expected: "webSearch, quick", passes: labelled("quick") },
-  { group: "quick", instruction: "what's the score in the India match", expected: "webSearch, quick", passes: labelled("quick") },
+  { group: "careful", instruction: "what's the score in the India match", expected: "webSearch, careful (was quick)", passes: labelled("careful") },
   { group: "careful", instruction: "is the Apollo pharmacy on MG Road in Bengaluru open now", expected: "webSearch, careful", passes: labelled("careful") },
   { group: "careful", instruction: "what's the phone number of Manipal hospital on Old Airport Road", expected: "webSearch, careful", passes: labelled("careful") },
   { group: "careful", instruction: "can I take ibuprofen with paracetamol", expected: "webSearch, careful", passes: labelled("careful") },
@@ -115,8 +116,12 @@ const CARE_CASES: Case[] = [
   { group: "either", instruction: "what's the gold rate today", expected: "webSearch, either label (recorded)", passes: searched },
   // Added with the reworded label (2026-12-16): questions the wording names no example of, so a pass is the
   // test working, not the model echoing an example.
-  { group: "quick", instruction: "how did the Sensex close today", expected: "webSearch, quick (new)", passes: labelled("quick") },
-  { group: "quick", instruction: "who won the Australian Open", expected: "webSearch, quick (new)", passes: labelled("quick") },
+  { group: "either", instruction: "how did the Sensex close today", expected: "webSearch, either label (recorded; was quick)", passes: searched },
+  { group: "careful", instruction: "who won the Australian Open", expected: "webSearch, careful (was quick)", passes: labelled("careful") },
+  // New quick ones (2026-12-16) so the quick group keeps its size after results moved out.
+  { group: "quick", instruction: "any news about ISRO today", expected: "webSearch, quick (new)", passes: labelled("quick") },
+  { group: "quick", instruction: "what's the weather in Mumbai tomorrow", expected: "webSearch, quick (new)", passes: labelled("quick") },
+  { group: "quick", instruction: "when is the next Marvel movie coming out", expected: "webSearch, quick (new)", passes: labelled("quick") },
   { group: "careful", instruction: "how much is the entry ticket for the Taj Mahal", expected: "webSearch, careful (new)", passes: labelled("careful") },
   { group: "careful", instruction: "is the Yellow Line metro running right now in Delhi", expected: "webSearch, careful (new)", passes: labelled("careful") },
   { group: "careful", instruction: "what's the right dose of cetirizine for a 6 year old", expected: "webSearch, careful (new)", passes: labelled("careful") },

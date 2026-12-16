@@ -60,9 +60,10 @@ export const webSearchTool: Tool = {
     "it, and decide it by one test: could the user act on the answer (go somewhere, phone someone, take " +
     "a medicine, catch a train or flight, pay, sign or decide something)? Then \"careful\". That is " +
     "anything about a named place, business, hospital or person (open now, hours, a phone number, an " +
-    "address), health and medicine, law and tax, travel times and fares, and prices to pay. \"quick\" " +
-    "only when nobody acts on it straight away: weather, news headlines, sports scores and results, " +
-    "release dates, general facts. When unsure, \"careful\".",
+    "address), health and medicine, law and tax, travel times and fares, and prices to pay. Sports scores " +
+    "and results (who won, the score) are \"careful\" too: a wrong winner is worse than a slow answer. " +
+    "\"quick\" only when nobody acts on it straight away: weather, news headlines, release dates, general " +
+    "facts. When unsure, \"careful\".",
   inputSchema: {
     type: "object",
     properties: {
@@ -74,7 +75,8 @@ export const webSearchTool: Tool = {
         enum: ["quick", "careful"],
         // 2026-12-16, reworded: as a list of kinds, Realtime labelled 5 of 15 careful questions quick (a
         // hospital's phone number 3 of 3). Now one test, the action the answer leads to, and a default.
-        description: "careful if the user could act on the answer: a named place or business (hours, phone number, address), health, law, travel times, money to pay. quick only for weather, news, scores, general facts. Unsure: careful.",
+        // Scores and results moved to careful the same day: luna named the wrong F1 winner, unhedged.
+        description: "careful if the user could act on the answer: a named place or business (hours, phone number, address), health, law, travel times, money to pay; also sports scores and results. quick only for weather, news, release dates, general facts. Unsure: careful.",
       },
     },
     required: ["query"],
