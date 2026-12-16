@@ -88,7 +88,8 @@ describe("quick and careful searches", () => {
     const care = (webSearchTool.inputSchema.properties as Record<string, { enum?: string[] }>)["care"];
     expect(care?.enum).toEqual(["quick", "careful"]);
     expect(webSearchTool.inputSchema.required).toEqual(["query"]);
-    expect(webSearchTool.description).toContain("\"careful\" for a specific place, business or person");
+    expect(webSearchTool.description).toContain("could the user act on the answer");
+    expect(webSearchTool.description).toContain("When unsure, \"careful\".");
   });
 
   it("the Realtime planning request sends the screenshot with no detail, unless the speed check asks for low", () => {

@@ -11116,6 +11116,25 @@ Post-v0:
             - Reconsider the "can't confirm" line for quick searches (F1).
             - The fix to the script: the chat client was handed a key object, not the key source, and
               typecheck misses it because `scripts/` is outside `tsconfig`. Found before any call was made.
+        - **The label reworded (2026-12-16, on her say), and Realtime re-run, $0.039.**
+          - The new wording has one test, "could the user act on the answer (go somewhere, phone someone, take
+            a medicine, catch a train or flight, pay, sign or decide)?", then "careful". "quick" only when
+            nobody acts on it straight away. When unsure, careful.
+          - Health, medicine and safety questions always search.
+          - Six questions the wording gives no example of were added (marked "new"). 17 cases, 2 trials.
+
+          | Realtime | Before | After |
+          |---|---|---|
+          | careful | 8/15 | **18/18** (the 4 new ones 8/8) |
+          | quick | 14/15 | 10/14 |
+          | ibuprofen searched | 1/3 | 2/2 |
+
+          - **Every miss now errs careful, which costs speed, not truth:**
+            - the weather once;
+            - the next iPhone once;
+            - "how did the Sensex close today" 2 of 2. It is market data someone may trade on, so careful is
+              defensible.
+          - **Not re-run:** the chat model with the new wording (30/30 with the old), about $0.04.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

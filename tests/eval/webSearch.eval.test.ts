@@ -38,7 +38,8 @@ import { openRealtime } from "../../src/main/realtime/RealtimeConnection.ts";
 // gets: "quick" goes to the small fast model, "careful" to the task model (core/tools/webSearch.ts). A
 // quick case passes on a search labelled quick; a careful case on a search labelled careful or not
 // labelled at all, which the app reads as careful. "either" cases are recorded, not scored. 11 cases x
-// TRIALS, about $0.06 a run on either planner:
+// TRIALS, about $0.06 a run on either planner. Six were added with the reworded label (marked "new"): 17
+// cases, so run 2 trials to stay near that cost (EVAL_TRIALS=2):
 //
 //     M43_SEARCH_EVAL=1 M43_SEARCH_SET=care REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts
 //
@@ -112,6 +113,14 @@ const CARE_CASES: Case[] = [
   { group: "careful", instruction: "when does the Shatabdi from Delhi to Chandigarh leave tomorrow", expected: "webSearch, careful", passes: labelled("careful") },
   { group: "careful", instruction: "what's the late fee for filing my income tax return late", expected: "webSearch, careful", passes: labelled("careful") },
   { group: "either", instruction: "what's the gold rate today", expected: "webSearch, either label (recorded)", passes: searched },
+  // Added with the reworded label (2026-12-16): questions the wording names no example of, so a pass is the
+  // test working, not the model echoing an example.
+  { group: "quick", instruction: "how did the Sensex close today", expected: "webSearch, quick (new)", passes: labelled("quick") },
+  { group: "quick", instruction: "who won the Australian Open", expected: "webSearch, quick (new)", passes: labelled("quick") },
+  { group: "careful", instruction: "how much is the entry ticket for the Taj Mahal", expected: "webSearch, careful (new)", passes: labelled("careful") },
+  { group: "careful", instruction: "is the Yellow Line metro running right now in Delhi", expected: "webSearch, careful (new)", passes: labelled("careful") },
+  { group: "careful", instruction: "what's the right dose of cetirizine for a 6 year old", expected: "webSearch, careful (new)", passes: labelled("careful") },
+  { group: "careful", instruction: "is Toit in Indiranagar open on Monday", expected: "webSearch, careful (new)", passes: labelled("careful") },
 ];
 
 const MAIN_CASES: Case[] = [

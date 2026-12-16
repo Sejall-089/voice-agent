@@ -55,10 +55,14 @@ export const webSearchTool: Tool = {
     "what something costs or whether it is out yet, or anything after your knowledge ends. Do NOT use " +
     "it for things you already know (a capital, a definition, how something works, maths), for the " +
     "text the user copied, for their screen, or to open a site (that is openTarget). `query`: the " +
-    "question to search, in the user's own words, with any place or date they named. `care`: always " +
-    "give it. \"quick\" for weather, news, sports scores and results, release dates and general facts. " +
-    "\"careful\" for a specific place, business or person (open now, hours, phone, address), health and " +
-    "medicine, law and tax, train or flight times, a price or fee the user will pay, and anything unclear.",
+    "question to search, in the user's own words, with any place or date they named. Health, medicine " +
+    "and safety questions always search, even when you think you know the answer. `care`: always give " +
+    "it, and decide it by one test: could the user act on the answer (go somewhere, phone someone, take " +
+    "a medicine, catch a train or flight, pay, sign or decide something)? Then \"careful\". That is " +
+    "anything about a named place, business, hospital or person (open now, hours, a phone number, an " +
+    "address), health and medicine, law and tax, travel times and fares, and prices to pay. \"quick\" " +
+    "only when nobody acts on it straight away: weather, news headlines, sports scores and results, " +
+    "release dates, general facts. When unsure, \"careful\".",
   inputSchema: {
     type: "object",
     properties: {
@@ -68,7 +72,9 @@ export const webSearchTool: Tool = {
       care: {
         type: "string",
         enum: ["quick", "careful"],
-        description: "quick: weather, news, scores, general facts. careful: a specific place or business, health, law, travel times, money to pay, anything unclear.",
+        // 2026-12-16, reworded: as a list of kinds, Realtime labelled 5 of 15 careful questions quick (a
+        // hospital's phone number 3 of 3). Now one test, the action the answer leads to, and a default.
+        description: "careful if the user could act on the answer: a named place or business (hours, phone number, address), health, law, travel times, money to pay. quick only for weather, news, scores, general facts. Unsure: careful.",
       },
     },
     required: ["query"],
