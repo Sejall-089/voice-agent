@@ -11260,7 +11260,11 @@ Post-v0:
               with `https://www.apple.com/iphone-18/`. That is a deep link, which `siteAddress` refuses with "I
               can only give a site's own address. Ask me to search for that page." So no made-up link is
               shown, as box 8.6 allows. The other try searched.
-          - Her re-watch is owed: `docs/M43-live-checklist.md` §8.
+          - **Her re-watch, 2026-12-16 (`docs/M43-live-checklist.md` §8): 5 of 6 passed; F3 and F5 closed.**
+            - Spoken "Give me link for YouTube." gave the chip, chosen by the model itself.
+            - **F6, open:** "give me link of my dashboard" was refused with the site-addresses sentence, not
+              "teach me". The model guessed `https://github.com/dashboard`. It was safe (nothing opened, no
+              chip), but a guessed site *root* would have been shown as a chip.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

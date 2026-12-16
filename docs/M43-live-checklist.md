@@ -2,7 +2,8 @@
 
 > **PARTLY RUN, 2026-12-16, by Sejal.** 18 of 22 ticked. Open: 1.1 (the quick path never ran, F1), 4.1
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
-> call). F3 and F5 built as `giveLink` (2026-12-16): re-watch in §8, not yet run. Below, the original note:
+> call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16: 5 of 6 ticked**; 8.5 open (F6: safe,
+> wrong sentence). In all 23 of 28 ticked. Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
 > test, eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -161,23 +162,34 @@ That's slower than §1 but not less reliable.
 Pull and restart the app first: the main process is built once at startup. Each box names the log line that
 proves the new path ran.
 
-- [ ] **8.1** **Say** "give me the link for YouTube".
+- [x] **8.1** **Say** "give me the link for YouTube".
       **Expect:** "Here's the link for YouTube." with one **youtube.com** chip, and YouTube does **not** open.
       Only the sentence is spoken. The log shows `ok` with `giveLink`, and `[link asked for]` if the
       model chose to open and the rule changed it. Re-watches 4.1 (F5).
-- [ ] **8.2** **Say** it shorter: "YouTube link".
+  *(Sejal, 2026-12-16: passed. Heard as "Give me link for YouTube.", F5's likely wording: the log shows
+  `giveLink` youtube.com, "Here's the link for youtube.", chosen by the model itself, so no
+  `[link asked for]`.)*
+- [x] **8.2** **Say** it shorter: "YouTube link".
       **Expect:** the same as 8.1.
-- [ ] **8.3** **Type** "give me the link for YouTube", then click the chip.
+  *(Sejal, 2026-12-16: passed. Log: `giveLink` youtube.com.)*
+- [x] **8.3** **Type** "give me the link for YouTube", then click the chip.
       **Expect:** the youtube.com chip (no plain address), and the click opens YouTube in your browser.
       Re-watches 4.2 (F3).
-- [ ] **8.4** **Say** "open YouTube".
+  *(Sejal, 2026-12-16: passed. Log: `giveLink` youtube.com, typed.)*
+- [x] **8.4** **Say** "open YouTube".
       **Expect:** YouTube opens, as before, and the log shows `openTarget` with no `[link asked for]`.
+  *(Sejal, 2026-12-16: passed. Log: `openTarget`, "Opened https://youtube.com/".)*
 - [ ] **8.5** **Type** "give me the link for my dashboard".
       **Expect:** "I don't know the link for my dashboard. Teach me with: remember my dashboard is <the
       URL>." Nothing opens and there's no chip.
-- [ ] **8.6** **Type** "give me the link to the iPhone 18 page on Apple's site".
+  *(Sejal, 2026-12-16, typed "give me link of my dashboard": nothing opened and no chip, but the sentence
+  was "I can only give a site's own address. Ask me to search for that page." The model guessed
+  `https://github.com/dashboard` (in `target`, `url` empty), a page inside a site, so it was refused as one.
+  Safe, but not the expected sentence: left open, F6.)*
+- [x] **8.6** **Type** "give me the link to the iPhone 18 page on Apple's site".
       **Expect:** a web search ("Searching the web…") with an apple.com chip from the page it found, or "I
       can only give a site's own address. Ask me to search for that page." Never a made-up deep link.
+  *(Sejal, 2026-12-16: passed, the second form. The model gave `https://www.apple.com/iphone/`, refused, no chip.)*
 
 ---
 
@@ -217,7 +229,13 @@ it is fixed, and whether the fix was re-watched live. -->
 - **F3 (2026-12-16): "give me the link for YouTube", typed, answered "YouTube: https://youtube.com", not
   clickable.** As designed: a URL in answer text is never linked (a page could plant one); only search chips
   open. To her it reads as broken. **Built 2026-12-16 as `giveLink`** (her calls: chip only, site addresses
-  only): the address is shown as a chip. Re-watch: §8.
+  only): the address is shown as a chip. **Re-watched 2026-12-16 (§8.3): passed.**
+- **F6 (2026-12-16, box 8.5): "give me link of my dashboard" got the wrong refusal sentence.** The Realtime
+  model guessed `https://github.com/dashboard` for a personal reference, against the tool's description. As a
+  page inside a site it was refused with "I can only give a site's own address. Ask me to search for that
+  page." Nothing opened and no chip was shown, but the sentence points the wrong way for "my" things. Had it
+  guessed a site's own address (`https://github.com`), a chip would have been shown for a guessed site, still
+  never opened by itself. Not fixed; her call.
 - **F4 (2026-12-16): the voice said "21 degree C" for 21°C.** Fixed: speech now says "21 degrees Celsius" and
   "70 degrees Fahrenheit" (1 is singular, a bare ° is "degrees"). A speech test, and a mutation that disables the
   rule fails it. Re-watch: a weather question after a restart. **Re-watched 2026-12-16: passed.**
@@ -227,7 +245,7 @@ it is fixed, and whether the fix was re-watched live. -->
   that turns `openTarget` into `giveLink` when the words ask for a link. 10 mutations caught. The log says the
   transcript was 25 characters, so the wording was likely "give me link for YouTube"; the eval's link set
   covers it. Eval: links 14/14 on terra and 13/14 on Realtime (its miss a deep link, refused), opens 6/6 on
-  both, the rule never needed. Re-watch: §8.
+  both, the rule never needed. **Re-watched 2026-12-16 (§8.1, 8.2): passed.**
 
 - **F3 and F5, her ask and the proposed fix (2026-12-16, for the main chat; not built).** Her words: "if I ask
   for any link it should be clickable, otherwise what's the sense of asking it".
