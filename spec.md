@@ -11172,6 +11172,17 @@ Post-v0:
             1/2, the next iPhone 2/2, ISRO 1/2, Mumbai weather 1/2, Marvel 2/2.
           - That is safe, but on voice most searches now go to terra (about 6 to 8 s), so the split's speed is
             mostly lost there. It was quick 10/14 before this change.
+        - **Tried and reverted (2026-12-16, on her say): the quick side spelled out.** The wording tried was
+          "quick for these, every time: the weather (today or tomorrow, anywhere), today's news, when a phone,
+          film, game or show comes out, general facts", and "or decide something" was dropped from the test.
+          - Realtime, 20 cases x 2, $0.046:
+            - quick 10/12, one of the misses a "no Realtime session" error;
+            - **careful 19/24**: the Taj Mahal ticket price quick 2 of 2, and F1, the India score and the
+              Australian Open quick once each.
+          - That is the unsafe direction, so the wording was put back to e5fd5c2 (careful 22/22, quick 4/12)
+            and never committed.
+          - On the evidence so far, Realtime trades one side for the other with each wording: it doesn't
+            separate the two as terra does (40/40).
           - Open, her call.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
