@@ -32,19 +32,17 @@ export function sourcesBySite(sources: readonly ResultSource[]): ResultSource[] 
   return out;
 }
 
-// What the voice says. The answer as any result is spoken (toSpokenResult), then the found-on line
-// after it, so "where did that come from" is heard as well as seen. Without this the line would be a
-// second paragraph, and a one-sentence answer would end "There's more. Want me to read the rest?" for
-// nothing but the line. A long answer, cut, keeps its offer, and the line waits in what is held back.
-// Never a URL: the line names sites, and the pages' addresses are only links in the notch.
+// What the voice says: the answer only, spoken as any result (toSpokenResult). The found-on line is
+// not said (Sejal, 2026-12-16 live pass: "it should not read the site name, just show the link
+// chips"); the chips show where it came from. Cut off first, or the line would be a second paragraph
+// and a one-sentence answer would end "There's more. Want me to read the rest?" for nothing but the
+// line. An answer that is nothing but the line still says it, rather than nothing. Never a URL.
 export function speakSearchResult(result: string): SpokenText {
   const at = result.lastIndexOf(`\n\n${FOUND_ON}`);
   const line = at < 0 ? "" : result.slice(at + 2);
   if (at < 0 || line.includes("\n")) return toSpokenResult(result);
-  const said = toSpokenResult(line).text;
   const spoken = toSpokenResult(result.slice(0, at));
-  if (spoken.remainder !== null) return { text: spoken.text, remainder: `${spoken.remainder} ${said}` };
-  return { text: spoken.text.length === 0 ? said : `${spoken.text} ${said}`, remainder: null };
+  return spoken.text.length === 0 ? toSpokenResult(line) : spoken;
 }
 
 export const webSearchTool: Tool = {

@@ -541,3 +541,16 @@ describe("splitForSpeech (M37b): one clip per sentence", () => {
     expect(splitForSpeech("  ... ")).toEqual([]);
   });
 });
+
+// M43 live pass (2026-12-16): Piper read "21°C" as "21 degree C".
+describe("temperatures are said in full", () => {
+  it("°C and °F become degrees Celsius and Fahrenheit; 1 is singular; a bare ° is degrees", async () => {
+    const { toSpokenResult } = await import("../src/core/speech.ts");
+    expect(toSpokenResult("Delhi is currently **21°C (70°F)** with hazy sunshine.").text).toBe(
+      "Delhi is currently 21 degrees Celsius, 70 degrees Fahrenheit with hazy sunshine.",
+    );
+    expect(toSpokenResult("It is 1°C and 33.5 °F.").text).toBe("It is 1 degree Celsius and 33.5 degrees Fahrenheit.");
+    expect(toSpokenResult("Turn it 90°.").text).toBe("Turn it 90 degrees.");
+    expect(toSpokenResult("Low of 8°C.").text).not.toContain("°");
+  });
+});

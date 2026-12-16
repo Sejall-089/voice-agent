@@ -251,9 +251,10 @@ describe("the webSearch tool", () => {
 });
 
 describe("what the voice says (speakSearchResult)", () => {
-  it("a short answer, then where it was found, in one utterance with nothing held back", () => {
+  // 2026-12-16 live pass: the site isn't said; the chips show it.
+  it("a short answer is spoken alone: no found-on line, no offer to read the rest", () => {
     expect(speakSearchResult("**Max Verstappen** won the Abu Dhabi Grand Prix.\n\nI found this on formula1.com.")).toEqual({
-      text: "Max Verstappen won the Abu Dhabi Grand Prix. I found this on formula1.com.",
+      text: "Max Verstappen won the Abu Dhabi Grand Prix.",
       remainder: null,
     });
   });
@@ -264,7 +265,7 @@ describe("what the voice says (speakSearchResult)", () => {
     const spoken = speakSearchResult(result.text);
     expect(spoken.text).toMatch(/Want me to read the rest\?$/);
     expect(spoken.text).not.toContain("I found this on");
-    expect(spoken.remainder).toMatch(/ I found this on apple\.com and tomsguide\.com\.$/);
+    expect(spoken.remainder).not.toContain("I found this on");
   });
 
   it("never a URL, and an answer without the line is spoken as any result", () => {
@@ -501,11 +502,12 @@ describe("webSearch through the planner", () => {
     expect(log.getLast()?.result).toBe(outcome.result);
   });
 
-  it("says the answer and where it was found in one utterance, with no offer to read more", async () => {
+  it("says only the answer, not where it was found, and offers nothing more; the line stays on screen", async () => {
     const sources = [{ url: APPLE, site: "apple.com" }];
     const { planner, shell } = run(new FakeSearch({ text: "iOS 27.3 is out.", sources, searches: 1 }));
-    await planner.run("latest iPhone news");
-    expect(shell.spoken).toEqual(["iOS 27.3 is out. I found this on apple.com."]);
+    const outcome = await planner.run("latest iPhone news");
+    expect(shell.spoken).toEqual(["iOS 27.3 is out."]);
+    expect(outcome.result).toBe("iOS 27.3 is out.\n\nI found this on apple.com.");
   });
 
   it("an answer without sources gets the plain answer look", async () => {

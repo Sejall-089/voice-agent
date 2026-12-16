@@ -275,6 +275,11 @@ function speakable(line: string): string {
         /(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December))\s*–\s*/g,
         "$1 to ",
       )
+      // Temperatures (M43 live pass, 2026-12-16): Piper said "21°C" as "21 degree C". Said in full,
+      // and 1 degree is singular.
+      .replace(/(\d+(?:\.\d+)?)\s*°\s*([CF])\b/g, (_all, n: string, unit: string) =>
+        `${n} ${n === "1" || n === "-1" ? "degree" : "degrees"} ${unit === "C" ? "Celsius" : "Fahrenheit"}`)
+      .replace(/(\d+(?:\.\d+)?)\s*°/g, (_all, n: string) => `${n} ${n === "1" || n === "-1" ? "degree" : "degrees"}`)
       // Parentheses are not voiced; a comma is how the aside is actually said.
       .replace(/\s*\(([^)]*)\)/g, ", $1")
       // A SPACED dash is a written pause; a comma is how it is said.

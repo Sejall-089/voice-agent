@@ -995,8 +995,8 @@ its handler, so planning (Realtime included) is unchanged.
    `tool_usage.web_search.num_requests`. Usage reports them as `webSearches`, priced per search
    (`llm-prices.json webSearch`); a call that searched with no search price has no price at all.
 4. The handler returns a `ToolResult`: the text plus "I found this on apple.com and tomsguide.com."
-   (`foundOnLine`, one source per site), and the sources. The planner logs, speaks and chains the
-   text alone; the sources go only into the notch's look (`{ kind: "answer", sources }`).
+   (`foundOnLine`, one source per site), and the sources. The planner logs and chains the text alone,
+   and speaks it without the found-on line (`speakSearchResult`); the sources go only into the notch's look (`{ kind: "answer", sources }`).
 5. The renderer draws that last line as small link chips after the answer, one per site (`splitFoundOn`:
    exactly that line, at the end, for exactly those sources; Sejal's call 2026-12-16). A click asks main; `WindowsShell` keeps the sources of the
    result on screen (replaced by every result) and opens a URL only if it is on the fixed host list or

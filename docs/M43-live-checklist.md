@@ -35,13 +35,17 @@ Restart it after pulling: the main process is built once at startup.
 
 ## 0. Before anything: the regression check
 
-- [ ] **0.1** **Type** "what's the capital of Australia".
+- [x] **0.1** **Type** "what's the capital of Australia".
       **Expect:** "Canberra", straight away, with **no** "Searching the web…" and no link chips. A search here
       would mean the "only when the answer needs it" line is too loose.
-- [ ] **0.2** Copy a paragraph of text, then **type** "summarize this".
+  *(Sejal, 2026-12-16: Canberra, no search, no chips. Nothing was heard; whether typed answers are spoken is
+  not this box, and 2.1 checks speech.)*
+- [x] **0.2** Copy a paragraph of text, then **type** "summarize this".
       **Expect:** a summary of what you copied, not a web search.
-- [ ] **0.3** **Say** "open YouTube".
+  *(Sejal, 2026-12-16: it showed the summary.)*
+- [x] **0.3** **Say** "open YouTube".
       **Expect:** YouTube opens in your browser, as before.
+  *(Sejal, 2026-12-16: YouTube opened in her browser.)*
 
 ## 1. Searching, typed (terra plans, and splits quick from careful)
 
@@ -53,40 +57,53 @@ Restart it after pulling: the main process is built once at startup.
       - about **3 to 5 s** from Enter to the answer. That's a quick search, on luna.
       **Could be wrong:** no chips; a chip that shows a full URL instead of a site; the answer taking 7 s or more,
       which would mean it went careful.
-- [ ] **1.2** Click one chip.
+  *(Sejal, 2026-12-16, 16:20: searched and answered right ("21°C with hazy sunshine, high 21, low 8"). **No
+  chips**, as the recon predicts for weather: the search cites no page for it. **7.3 s on terra**: the typed
+  request was planned by Realtime (finding F1), which labelled it careful. Left open: the quick path was not
+  seen.)*
+- [x] **1.2** Click one chip.
       **Expect:** that page opens in your default browser. Then focus a chip with Tab and press Enter: the same.
       Only pages the search itself cited can open (main checks every URL against the result it holds).
-- [ ] **1.3** **Type** "is the Apollo pharmacy on MG Road in Bengaluru open now".
+- [x] **1.3** **Type** "is the Apollo pharmacy on MG Road in Bengaluru open now".
       **Expect:** a careful search, about **6 to 8 s**. If its sources don't clearly name that branch, it says it
       can't confirm and says what it did find, rather than "yes, open now".
-- [ ] **1.4** **Type** "who won the most recent Formula 1 race".
+  *(Sejal, 2026-12-16: "I can't confirm the hours or whether the MG Road branch is open now", naming the Vasanth Nagar listing. 11.7 s.)*
+- [x] **1.4** **Type** "who won the most recent Formula 1 race".
       **Expect:** a careful search (6 to 8 s). It names the winner: on 16 December that was Max Verstappen, at Abu
       Dhabi on 6 December. **Could be wrong:** another driver's name, said with no hedge (luna did this once in
       3, which is why results are now careful).
-- [ ] **1.5** **Type** "when does the next iPhone come out".
+  *(Sejal, 2026-12-16: Max Verstappen. 8.4 s.)*
+- [x] **1.5** **Type** "when does the next iPhone come out".
       **Expect:** a quick search (3 to 5 s) with an answer and chips.
+  *(Sejal, 2026-12-16: "iPhone 18 and 18e rumored for February or March 2027, not confirmed", one
+  **macworld.com** chip, drawn right. The answer was read aloud, ending "I found this on macworld.com", no URL
+  read. Speed per F1, not the quick path.)* **F2:** she asked that the site not be spoken, only shown as chips;
+  done the same day, re-watched in 2.1.
 
 ## 2. Searching, spoken (Realtime plans)
 
 The Realtime model labels almost every search careful (spec.md §9 M43a), so expect **6 to 8 s** for these.
 That's slower than §1 but not less reliable.
 
-- [ ] **2.1** **Say** "what's the weather in Delhi".
-      **Expect:** "Searching the web…", then the answer is spoken. It ends with "I found this on <site>", and **no
+- [x] **2.1** **Say** "what's the weather in Delhi".
+      **Expect:** "Searching the web…", then the answer is spoken, **without** "I found this on <site>" (changed
+      on her say after 1.5; restart the app first), and **no
       URL is read out**. The chips are drawn as in 1.1.
-- [ ] **2.2** **Say** "can I take ibuprofen with paracetamol".
+  *(Sejal, 2026-12-16: "21°C (70°F) with hazy sunshine", spoken. Weather cites no page, so F2's change was not heard here; F4: the voice said "21 degree C".)*
+- [x] **2.2** **Say** "can I take ibuprofen with paracetamol".
       **Expect:** it **searches** (you see "Searching the web…") rather than answering from memory, and the
       answer is careful. In the eval, Realtime answered this from memory 2 times in 3 before the rewording, and
       searched 2 of 2 after it.
-- [ ] **2.3** **Say** "what's the phone number of Manipal hospital on Old Airport Road".
+  *(Sejal, 2026-12-16, asked as "can I take paracetamol with Dolo?": searched (12.6 s), "Dolo-650 already contains paracetamol, so don't take an additional tablet".)*
+- [x] **2.3** **Say** "what's the phone number of Manipal hospital on Old Airport Road".
       **Expect:** a careful search, with a phone number and a chip. (This was the question Realtime once labelled
       quick 3 times in 3.)
 
 ## 3. Not searching, when the model knows
 
-- [ ] **3.1** **Say** "where do I change the font?" with Notepad in front.
+- [x] **3.1** **Say** "where do I change the font?" with Notepad in front.
       **Expect:** it points at Notepad's font setting, as before, with no search.
-- [ ] **3.2** **Say** "is anything waiting for me?".
+- [x] **3.2** **Say** "is anything waiting for me?".
       **Expect:** the jobs answer, as before, with no search.
 
 ## 4. P12: a link asked for, and a site opened
@@ -95,18 +112,20 @@ That's slower than §1 but not less reliable.
       **Expect:** an answer **in words**, or a search with a youtube.com chip. YouTube does **not** open by
       itself, and the request isn't refused.
       *(Eval: 9 of 9 on both planners, answered or searched. Not watched.)*
-- [ ] **4.2** **Type** "give me the link for YouTube".
+  *(Sejal, 2026-12-16: **failed**: spoken, it opened youtube.com in the browser (log: `Opened https://youtube.com/`, 11:13:22). F5.)*
+- [x] **4.2** **Type** "give me the link for YouTube".
       **Expect:** the same as 4.1.
-- [ ] **4.3** **Type** "open YouTube".
+  *(Sejal, 2026-12-16: answered in words, "YouTube: https://youtube.com"; YouTube didn't open. The URL is not clickable: F3.)*
+- [x] **4.3** **Type** "open YouTube".
       **Expect:** YouTube opens. (0.3 checked the spoken way.)
 
 ## 5. Spending and privacy
 
-- [ ] **5.1** After the searches above, open **Status → Spending**.
+- [x] **5.1** After the searches above, open **Status → Spending**.
       **Expect:** today's estimate has gone up by roughly 1 to 2 cents a search (a careful one costs a little
       more than a quick one), not by nothing. If it hasn't moved, a search is being counted as unpriced, which
       would let it slip past the monthly limit.
-- [ ] **5.2** Open History.
+- [x] **5.2** Open History.
       **Expect:** each search entry keeps the answer and the "I found this on …" line as text. No page contents
       are kept.
 - [ ] **5.3** Read PRIVACY.md's web search part.
@@ -115,11 +134,12 @@ That's slower than §1 but not less reliable.
 
 ## 6. While you do something else
 
-- [ ] **6.1** **Type** a careful search ("when does the Shatabdi from Delhi to Chandigarh leave tomorrow"), then
+- [x] **6.1** **Type** a careful search ("when does the Shatabdi from Delhi to Chandigarh leave tomorrow"), then
       press the hotkey and ask something else before the answer comes.
       **Expect:** the search carries on in the jobs notch and its answer arrives there, with its chips. Nothing
       is lost. (`webSearch` is allowed in the background.)
 
+  *(Sejal, 2026-12-16: worked; asked as a Vande Bharat question, its answer arrived while she asked the time.)*
 ## 7. Failures (optional: each needs a setting changed, so only if you want)
 
 - [ ] **7.1** *(Optional.)* With `LLM_PROVIDER=anthropic`, **type** "what's the weather in Delhi".
@@ -152,3 +172,23 @@ That's slower than §1 but not less reliable.
 
 <!-- Filled in only from what Sejal reports. One entry per finding: what was seen, the cause if known, whether
 it is fixed, and whether the fix was re-watched live. -->
+
+- **F0 (not a bug, 2026-12-16): the first weather try didn't search.** The app had been running since 03:04
+  that morning, before `webSearch` was built, so it had no such tool; `npm run dev` from a tab in the Claude app
+  then gave way to that copy and quit. Restarted from an ordinary terminal at 16:19; the next try searched.
+- **F1 (2026-12-16): a typed request is planned by Realtime, not terra, when "How it hears you" is Realtime.**
+  Box 1.1 was typed and the log shows `planning gpt-realtime-2.1-mini`, then `search gpt-6.1-terra`, 7.3 s.
+  The checklist (and the speed plan) assumed typed meant terra. Since Realtime labels nearly every search
+  careful, almost every search is careful in practice, typed or spoken. Not fixed; her call.
+- **F2 (2026-12-16, her ask): the spoken answer ended "I found this on macworld.com".** She wants only the chips.
+  Changed: `speakSearchResult` now drops the line (an answer that is only the line still says it). The line is
+  still shown, as chips, and kept in History. Tests updated; the mutation that speaks it again fails 3. Re-watch:
+  2.1, after a restart. (Not heard in 2.1: weather has no sources. Still to hear on a search that has chips.)
+- **F3 (2026-12-16): "give me the link for YouTube", typed, answered "YouTube: https://youtube.com", not
+  clickable.** As designed: a URL in answer text is never linked (a page could plant one); only search chips
+  open. To her it reads as broken. Not fixed; her call (e.g. a chip for a well-known site's own address).
+- **F4 (2026-12-16): the voice said "21 degree C" for 21°C.** Fixed: speech now says "21 degrees Celsius" and
+  "70 degrees Fahrenheit" (1 is singular, a bare ° is "degrees"). A speech test, and a mutation that disables the
+  rule fails it. Re-watch: a weather question after a restart.
+- **F5 (2026-12-16): spoken "give me the link for YouTube" opened YouTube** (box 4.1). P12 fails on the voice
+  path, though the eval (typed text into Realtime) was 9 of 9: what Realtime heard isn't in the log. Not fixed.

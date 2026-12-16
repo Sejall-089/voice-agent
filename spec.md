@@ -10925,8 +10925,10 @@ Post-v0:
           symbols", as chat apps show sources); the voice still says the line. `WindowsShell` keeps only the shown result's sources and opens a URL only if it is on the
           fixed host list or exactly one of them (`mayOpenResultLink`). History shows the text without links
           (a known limit).
-        - Speech: the answer, then "I found this on apple.com." (`speakSearchResult`). A long answer keeps
-          its "want me to read the rest?" offer, with the line held back. Never a URL.
+        - Speech: the answer only (`speakSearchResult`). Since her live pass (2026-12-16, "it should not read
+          the site name, just show the link chips") the found-on line is not said; the chips show it, and the
+          line stays in the text and in History. A long answer keeps its "want me to read the rest?" offer.
+          Never a URL. Tests updated, and a mutation that speaks the line again fails 3 of them.
         - **P12:** two lines in `openTarget`'s description, put there rather than in `prompt.ts` because that
           description is where the model reads how to use the tool. A well-known public site always gets its
           `url`. A request FOR a link is answered in words, or searched, never opened. P12 is prompt wording
