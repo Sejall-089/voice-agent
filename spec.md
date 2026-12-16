@@ -11246,9 +11246,20 @@ Post-v0:
             | the voice reads the link line | 1 |
             | a chain opening under link words runs | 1 |
 
-          - **Eval written, not run:** `M43_SEARCH_SET=link`, 10 cases (7 links, 3 opens).
-            - Each case is judged after the link rule, and the summary also counts the model alone.
-            - About 30 calls a planner at 3 trials, or 20 at `EVAL_TRIALS=2`.
+          - **Eval, run 2026-12-16 on her say** (`M43_SEARCH_SET=link`, 10 cases, 2 trials, $0.081):
+
+            | Planner | Links | Opens | Cost |
+            |---|---|---|---|
+            | chat (terra) | 14/14 | 6/6 | $0.044 |
+            | Realtime | 13/14 | 6/6 | $0.037 |
+
+            - The model alone scored the same as after the link rule: the rule was never needed in this run,
+              and it stays as the guard for what the eval can't see (the live F5 wording).
+            - "give me link for YouTube", likely F5's wording, was giveLink 2 of 2 on both planners.
+            - Realtime's miss was "give me the link to the iPhone 18 page on Apple's site" once as giveLink
+              with `https://www.apple.com/iphone-18/`. That is a deep link, which `siteAddress` refuses with "I
+              can only give a site's own address. Ask me to search for that page." So no made-up link is
+              shown, as box 8.6 allows. The other try searched.
           - Her re-watch is owed: `docs/M43-live-checklist.md` §8.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**

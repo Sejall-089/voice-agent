@@ -226,7 +226,8 @@ it is fixed, and whether the fix was re-watched live. -->
   2026-12-16, with F3:** a `giveLink` tool (a youtube.com chip, never opens), and a link rule in the planner
   that turns `openTarget` into `giveLink` when the words ask for a link. 10 mutations caught. The log says the
   transcript was 25 characters, so the wording was likely "give me link for YouTube"; the eval's link set
-  covers it. Re-watch: §8.
+  covers it. Eval: links 14/14 on terra and 13/14 on Realtime (its miss a deep link, refused), opens 6/6 on
+  both, the rule never needed. Re-watch: §8.
 
 - **F3 and F5, her ask and the proposed fix (2026-12-16, for the main chat; not built).** Her words: "if I ask
   for any link it should be clickable, otherwise what's the sense of asking it".
