@@ -166,6 +166,37 @@ What it settles:
   - **On made-up files:** a text PDF read in 16 ms; a PDF with no text layer gave 0 characters on 2 of 2 pages; a
     damaged PDF failed as `InvalidPDFException`; a .docx read in 21 ms; a non-zip .docx failed from jszip as a plain
     `Error`; UTF-8, UTF-8 with BOM, UTF-16 LE and ANSI text were each told apart.
+- **Her runs, 2026-12-16** (Explorer in front, read after an 8 s wait, as the hotkey would):
+
+  | Case | What came back |
+  |---|---|
+  | one file | 1 selected, a .pdf on C:, a regular file, on this PC; about 80 ms in all (the first window-handle read is 35 ms) |
+  | two tabs | **both tabs' own windows said visible**, so that cannot tell which tab is in front; the title matched one; the tab behind still had its own selection |
+  | several files | 4 selected |
+  | a folder | folder, not a regular file |
+  | nothing selected | 0 selected, an item focused but not selected |
+  | a file on the desktop | found through FindWindowSW in 19 ms; a .txt in OneDrive, on this PC |
+  | a .zip | **folder=True AND a regular file on disk**: the shell treats a zip as a folder |
+
+  - **What the build takes from this:**
+    - "exactly one regular file" is decided from the disk (`Test-Path -PathType Leaf`), never from the shell's
+      IsFolder: a zip is both, and gets "I can't read .zip files yet";
+    - the size comes from the disk too: a .pdf selected in a shell-only place (Home) had a shell size of 0;
+    - **the tab in front is not settled.** A tab behind keeps its selection, so picking the wrong tab reads a file
+      she is not looking at. The script now also prints the tab windows' stacking order (top first, through
+      FindWindowEx); her re-run of the two-tab case decides. The title match is the fallback only if that fails,
+      and is ambiguous for two folders with the same name.
+  - **Not run:** a cloud-only OneDrive file, a file inside a zip.
+- **Her reading run, 2026-12-16** (`document-read-recon.mjs` on her files):
+
+  | File | Result |
+  |---|---|
+  | .txt, 809 bytes | UTF-8 without BOM, 809 characters, 0 ms |
+  | .pdf, 1 page, 201 KB | 3,492 characters; opened in 78 ms, all 178 ms |
+  | .docx, 15 KB | 3,205 characters in 40 ms, no warnings |
+
+  - **Not run on a real file:** a scanned PDF. Only the made-up PDF with no text layer (0 characters on every page)
+    covers it.
 
 ### Build
 - **A new host command, `EXPLORERSEL <hwnd>`,** returning the selected file's path. Exactly one regular file is

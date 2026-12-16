@@ -16,7 +16,11 @@
 #       a. the tab's own window, asked from the tab through IShellBrowser.GetWindow (a ShellTabWindowClass
 #          window), and whether that window is visible: only the tab in front should be;
 #       b. whether the tab's folder name matches the start of the window title (ambiguous when two tabs show
-#          folders with the same name).
+#          folders with the same name);
+#       c. (added after her first runs, 2026-12-16: with two tabs, BOTH tab windows said visible, so (a) cannot
+#          tell) the tab windows' stacking order: the ShellTabWindowClass children of the Explorer window, top
+#          first. The tab in front is expected to be the top one, so it is FindWindowEx's first match. Each tab's
+#          place in that order and its size are printed.
 #   - the DESKTOP: it is not in that list. It is asked for separately (FindWindowSW, SWC_DESKTOP).
 #   - the selection: how many items, and for each the facts above, with the time SelectedItems() took.
 #
@@ -37,6 +41,17 @@ public static class ExplorerRecon {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  // The ShellTabWindowClass children of an Explorer window, in stacking order, top first (FindWindowEx walks
+  // children in z-order).
+  public static long[] TabWindows(long top) {
+    var list = new System.Collections.Generic.List<long>(); IntPtr after = IntPtr.Zero;
+    for (int i = 0; i < 64; i++) { after = FindWindowEx(new IntPtr(top), after, "ShellTabWindowClass", null); if (after == IntPtr.Zero) break; list.Add(after.ToInt64()); }
+    return list.ToArray();
+  }
+  public static string Size(long h) { RECT r; if (!GetWindowRect(new IntPtr(h), out r)) return "?"; return (r.R - r.L) + "x" + (r.B - r.T); }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   public static long Foreground() { return GetForegroundWindow().ToInt64(); }
@@ -155,18 +170,22 @@ foreach ($w in $windows) {
 $targets = if ($Wait -gt 0) { @($byWindow.Keys | Where-Object { $_ -eq $fgRoot }) } else { @($byWindow.Keys) }
 foreach ($h in $targets) {
   $tabs = $byWindow[$h]
+  $order = @([ExplorerRecon]::TabWindows([long]$h))
   Write-Output ""
   Write-Output ("EXPLORER window {0} ({1}), {2} tab(s), in front={3}" -f $h, [ExplorerRecon]::Cls($h), $tabs.Count, ($h -eq $fgRoot))
+  Write-Output ("  tab windows, top first: {0}" -f (($order | ForEach-Object { "$_ ($([ExplorerRecon]::Size($_)))" }) -join ", "))
   $k = 0
   foreach ($t in $tabs) {
     $k++
-    Write-Output ("  tab {0}: HWND read {1} ms; own window {2} ({3}) visible={4}, read {5} ms; folder name matches title={6}" -f $k, $t.HMs, $t.Tab, $t.TabClass, $t.TabVisible, $t.TabMs, $t.TitleMatch)
+    $place = [array]::IndexOf($order, [long]$t.Tab)
+    Write-Output ("  tab {0}: HWND read {1} ms; own window {2} ({3}) visible={4}, read {5} ms; folder name matches title={6}; place in stacking order={7}{8}" -f $k, $t.HMs, $t.Tab, $t.TabClass, $t.TabVisible, $t.TabMs, $t.TitleMatch, ($place + 1), $(if ($place -eq 0) { " (TOP)" } else { "" }))
     $doc = $null; try { $doc = $t.W.Document } catch { }
     Describe-Selection $doc "tab $k"
   }
   $visible = @($tabs | Where-Object { $_.TabVisible }).Count
   $matched = @($tabs | Where-Object { $_.TitleMatch }).Count
-  Write-Output "  => tabs with a visible own window: $visible; tabs whose folder name matches the title: $matched (exactly 1 is what the app needs)"
+  $topTab = @($tabs | Where-Object { $order.Count -gt 0 -and [long]$_.Tab -eq $order[0] }).Count
+  Write-Output "  => tabs with a visible own window: $visible; tabs whose folder name matches the title: $matched; tabs on top of the stacking order: $topTab (exactly 1 is what the app needs)"
 }
 
 if ($Wait -gt 0) {
