@@ -2,6 +2,7 @@ import { ElementNotFoundError } from "../errors.ts";
 import type {
   ElementSurface,
   NativeRect,
+  PageRead,
   TargetCheck,
   WindowElements,
   WindowProbe,
@@ -42,6 +43,12 @@ export class UnavailableElements implements ElementSurface {
   // Nothing to read inside: the box is the control's own (M39i).
   readInner(): Promise<NativeRect | null> {
     return Promise.resolve(null);
+  }
+
+  // M43b. Reading the page needs the window reader too (her call, 2026-12-16: page reading is part
+  // of Pointing), so it refuses with the same sentence, which names the setting.
+  readPage(): Promise<PageRead> {
+    return Promise.reject(unavailable());
   }
 }
 

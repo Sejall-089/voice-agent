@@ -30,7 +30,9 @@ export type LLMPurpose =
   // M41f. Realtime tidying a dictation's words (the cleanup pass).
   | "dictate"
   // M43a. A web search and its answer (core/llm/openaiSearch.ts), on the task model.
-  | "search";
+  | "search"
+  // M43b. Answering a request about the page in front (core/tools/readPage.ts), on the task model.
+  | "readPage";
 
 // One call's token counts, as the provider reported them.
 export interface LLMUsage {

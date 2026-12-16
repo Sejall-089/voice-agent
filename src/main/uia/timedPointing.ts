@@ -40,6 +40,13 @@ export function timedElements(inner: ElementSurface, now: Clock, log: Log): Elem
       timed(now, log, "inner read", () => inner.readInner(control), (r) =>
         r === null ? `nothing inside the ${control.rect.width}x${control.rect.height} control` : `${r.width}x${r.height} inside ${control.rect.width}x${control.rect.height}`,
       ),
+    // M43b. A count and the wait, never the text or the address.
+    readPage: (cap) =>
+      timed(now, log, "page read", () => inner.readPage(cap), (p) =>
+        p.kind === "page"
+          ? `${p.text.length} characters${p.truncated ? ", cut at the cap" : ""}, waited ${p.waitedMs} ms`
+          : `no page: ${p.why}, waited ${p.waitedMs} ms`,
+      ),
   };
 }
 

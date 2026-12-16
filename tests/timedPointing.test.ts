@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timedChooser, timedElements } from "../src/main/uia/timedPointing.ts";
 import { ChooserError, ElementNotFoundError } from "../src/core/errors.ts";
-import type {
+import type { PageRead,
   Candidate,
   ChoiceResult,
   ElementChooser,
@@ -58,8 +58,19 @@ function surface(
     readTaskbar: () => after<WindowElements | null>("readTaskbar", null),
     verifyTarget: () => after<TargetCheck>("verifyTarget", { stillCurrent: true, rect: WINDOW.windowRect }),
     readInner: () => after<NativeRect | null>("readInner", inner),
+    readPage: () => after<PageRead>("readPage", PAGE_READ),
   };
 }
+
+// M43b. A page the size of the recon's Brave article, with its text and address standing in for
+// what must never be logged.
+const PAGE_READ: PageRead = {
+  kind: "page",
+  text: "SECRET-PAGE-TEXT ".repeat(420),
+  address: "mail.google.com/mail/u/0/#inbox/SECRET-ID",
+  truncated: false,
+  waitedMs: 600,
+};
 
 const CANDIDATES = [{ number: 1 }, { number: 2 }, { number: 3 }] as unknown as Candidate[];
 
@@ -160,5 +171,28 @@ describe("timing the chooser (finding 1.2)", () => {
     await expect(timed.choose(CANDIDATES, "x", "y")).rejects.toBe(error);
     expect(lines).toEqual(["[pointing] chooser failed after 30000 ms (unreachable)"]);
     expect(lines[0]).not.toContain("sk-");
+  });
+});
+
+describe("timing the page read (M43b)", () => {
+  it("logs the read's length, its cut and its wait, and never the text or the address", async () => {
+    const clock = new Clock();
+    const lines: string[] = [];
+    const timed = timedElements(surface(clock, { readPage: 240 }), clock.now, (l) => lines.push(l));
+    const page = await timed.readPage(60_000);
+    expect(page).toBe(PAGE_READ);
+    expect(lines).toEqual(["[pointing] page read 240 ms (7140 characters, waited 600 ms)"]);
+    expect(lines.join(" ")).not.toContain("SECRET");
+    expect(lines.join(" ")).not.toContain("mail.google");
+  });
+
+  it("logs a missing page with its reason", async () => {
+    const clock = new Clock();
+    const lines: string[] = [];
+    const inner = surface(clock, {});
+    const none: PageRead = { kind: "none", why: "not-ready", waitedMs: 3010 };
+    const timed = timedElements({ ...inner, readPage: () => Promise.resolve(none) }, clock.now, (l) => lines.push(l));
+    expect(await timed.readPage(60_000)).toBe(none);
+    expect(lines).toEqual(["[pointing] page read 0 ms (no page: not-ready, waited 3010 ms)"]);
   });
 });

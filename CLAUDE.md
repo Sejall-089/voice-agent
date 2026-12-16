@@ -56,7 +56,8 @@ truth for scope, stack, and decisions.
   mutations caught; eval links 14/14 terra, 13/14 Realtime, opens 6/6), re-watched 2026-12-16: 5 of 6 (§8). Open:
   F6 (a personal reference the model guessed an address for got the site-addresses sentence) is fixed: a
   link under "my"/"our" is refused in code (5 mutations caught), re-watched 2026-12-16 (§8 now 6 of 6). M43b's recon is done (2026-12-16: TextPattern reads the page in all three browsers, 1 to 100 ms; a first read
-  can be cold for about 1 s; PDFs give almost nothing; `docs/M43-plan.md`). The M43b build is next. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+  can be cold for about 1 s; PDFs give almost nothing; `docs/M43-plan.md`). **M43b is built** (2026-12-16: `readPage`, with Pointing on only, her call; 11 mutations caught); her live
+  pass is owed (`docs/M43-live-checklist.md` §9). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

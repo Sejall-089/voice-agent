@@ -275,7 +275,7 @@ describe("the declarations the planner reads", () => {
   it("readsContext: exactly the tools that read what the user points at", () => {
     const readers = TOOLS.filter((tool) => tool.readsContext !== undefined).map((tool) => tool.name).sort();
     expect(readers).toEqual(
-      ["addToPage", "draftReply", "readEmail", "readSchedule", "reviseDraft", "rewrite", "sendMessage", "summarize"],
+      ["addToPage", "draftReply", "readEmail", "readPage", "readSchedule", "reviseDraft", "rewrite", "sendMessage", "summarize"],
     );
     // Not a tracker read, not memory.
     for (const name of ["linear__search_issues", "linear__get_issue", "github__list_issues", "github__get_issue", "recall"]) {

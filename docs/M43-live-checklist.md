@@ -3,7 +3,8 @@
 > **PARTLY RUN, 2026-12-16, by Sejal.** 18 of 22 ticked. Open: 1.1 (the quick path never ran, F1), 4.1
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16; F6 (found at 8.5) fixed and re-watched the
-> same day: §8 6 of 6.** In all 24 of 28 ticked. Below, the original note:
+> same day: §8 6 of 6.** In all 24 of 28 ticked. **§9 (M43b, `readPage`) added 2026-12-16: not yet run, 0 of 9.**
+> Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
 > test, eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -193,6 +194,38 @@ proves the new path ran.
       **Expect:** a web search ("Searching the web…") with an apple.com chip from the page it found, or "I
       can only give a site's own address. Ask me to search for that page." Never a made-up deep link.
   *(Sejal, 2026-12-16: passed, the second form. The model gave `https://www.apple.com/iphone/`, refused, no chip.)*
+
+## 9. M43b: reading the page in front (`readPage`)
+
+**First:** pull, restart the app, and check **Pointing** is on (the gear in the notch, then Pointing). Page reading
+only exists with it on. Each box names the log line that proves the path ran: `[pointing] page read … ms (…
+characters, waited … ms)`, then the `[main]` line with `readPage`.
+
+- [ ] **9.1** **Brave, an ordinary article in front. Say** "summarize this page".
+      **Expect:** a short summary of that article, shown and spoken. The log shows the page read and `readPage`.
+- [ ] **9.2** **Brave, Gmail's inbox in front (signed in). Type** "what's on this page?"
+      **Expect:** an answer about your inbox, so a signed-in page works. Nothing was fetched.
+- [ ] **9.3** **Chrome or Edge, a page the app has not read before** (restart the browser first, then open an
+      article). **Ask** "what is this article about?"
+      **Expect:** an answer about it, not "That page wasn't ready". The log's `waited` is above 0 ms: this is the
+      cold first read the recon found (empty at once, full by 1 s).
+- [ ] **9.4** **A long Wikipedia article. Say** "summarize this page".
+      **Expect:** a summary, ending "I read only the first part of this page: it's longer than I can read at
+      once." The log says `cut at the cap`.
+- [ ] **9.5** **A question, not a summary:** a product or news page in front. **Ask** something only that page
+      answers ("what's the price on this page?").
+      **Expect:** the answer from the page.
+- [ ] **9.6** **A PDF open in Brave. Say** "summarize this page".
+      **Expect:** "I can't read a PDF open in the browser yet." Nothing else.
+- [ ] **9.7** **Notepad (or another non-browser window) in front. Type** "summarize this page".
+      **Expect:** "I can only read a web page in Chrome, Edge or Brave, with the page in front when you ask." If
+      the model picks another tool, note which (from the log): that is a finding, not a failure of this box's
+      sentence.
+- [ ] **9.8** **Privacy:** after 9.1, open the log (`%APPDATA%\voice-agent\logs\voice-agent.log`) and search
+      for an unusual word from the article.
+      **Expect:** not found. Only the character count is there.
+- [ ] **9.9** *(optional: needs Pointing turned off and a restart)* **Say** "summarize this page".
+      **Expect:** "Pointing is off. Turn it on, then restart the app."
 
 ---
 

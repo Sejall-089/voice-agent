@@ -23,6 +23,7 @@ import { createEventTool } from "./tools/createEvent.ts";
 import { moveEventTool } from "./tools/moveEvent.ts";
 import { elaborateTool } from "./tools/elaborate.ts";
 import { pointAtTool } from "./tools/pointAt.ts";
+import { readPageTool } from "./tools/readPage.ts";
 import { jobStatusTool } from "./tools/jobStatus.ts";
 import { tellTimeTool } from "./tools/tellTime.ts";
 
@@ -94,7 +95,10 @@ export const speechTools: Tool[] = [elaborateTool];
 // (Through M15 the flag was VISION_ENABLED and what it authorised was a SCREENSHOT. M16 replaced
 // the grounding: no picture is taken, and what leaves the machine is a list of control names.
 // The gate stayed because the smaller disclosure is still a disclosure.)
-export const pointingTools: Tool[] = [pointAtTool];
+//
+// M43b: `readPage` too (her call, 2026-12-16). It reads the page in the same window through the same
+// reader, and sends its text when asked, so it sits behind the same opt-in.
+export const pointingTools: Tool[] = [pointAtTool, readPageTool];
 
 // The job-status tool (M23). Gated on there being job records to read: main.ts builds a
 // JobManager and passes `jobs: true`. A planner built without one — every test and eval that

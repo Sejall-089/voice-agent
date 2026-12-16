@@ -368,7 +368,8 @@ dialog, which becomes the app's own.
   - A request for a link never opens the site: the planner turns `openTarget` into `giveLink` when the
     words ask for a link and not to open (`core/linkRequest.ts`).
 - **`readPage`** (M43b) reads the text of the browser page in front through UI Automation. **The app never
-  fetches a page.**
+  fetches a page.** Chrome, Edge and Brave; up to 60,000 characters; a PDF in the browser is refused. It is
+  offered only with Pointing on (her call, 2026-12-16), through the same reader and the hotkey's snapshot.
 - **`readFile`** (M43c) reads the one file selected in File Explorer (text, PDF, Word), with an open-file
   dialog that only a press of its button opens.
 - **Content is data:** a page's, a file's or a search's text is shown, spoken and answered from, never put
@@ -11294,6 +11295,41 @@ Post-v0:
         - A covered window has no page; a PDF in the browser gives about 216 characters, the viewer's own, so
           `readPage` sends PDFs to M43c's `readFile`.
         - Next: the M43b build, from the plan, with these changes.
+      - **M43b built (2026-12-16): `readPage`.** Her call: offered only with Pointing on, through the same
+        reader and snapshot; the Pointing card's text, PRIVACY.md and README say so.
+        - **The host's `PAGETEXT`** (`src/main/uia/WindowsElements.ts`), the recon's method: a raw walk for the
+          Document under `Chrome_RenderWidgetHostHWND`, polled up to 3 s while cold, `GetText(cap + 1)`, the
+          address bar's value; parsed by `parsePageLine` (tested on literal replies).
+          - No snapshot: refused before the host is asked (the window in front is then the app's own bar).
+          - Checked through the app's real host (`scripts/page-host-recon.ts`): a Brave page, 9,187 characters,
+            the host waited 287 ms; the taskbar, "no page" in 81 ms.
+        - **The tool** (`core/tools/readPage.ts`): safe, foreground-only, reads context, input `ask`.
+          - Fixed sentences: no page; not ready; a PDF; no text.
+          - One task-model call labelling the page as content between markers; past the cap the answer says it
+            read the first part.
+          - The text is logged nowhere (a count, the cut and the wait).
+        - **Tests:** `tests/readPage.test.ts` (33, through the real planner on MockShell too, with an async fake),
+          `tests/pageText.test.ts` (21), the timing log; the approval tables have 30 tools. 5876 passed, 167
+          skipped, 244 files.
+        - **Mutations: 11, all caught.**
+
+          | Rule broken | Tests that failed |
+          |---|---|
+          | the page not labelled as content | 1 |
+          | the page may close its own marker | 1 |
+          | no "first part" line past the cap | 2 |
+          | a PDF answered | 2 |
+          | no snapshot: the host asked anyway | 1 |
+          | the cut flag ignored | 1 |
+          | the log names the address | 1 |
+          | offered without Pointing | 1 |
+          | not-ready answered as no-page | 1 |
+          | the call under another purpose | 1 |
+          | an empty page answered | 1 |
+
+        - **Not built or not known:** which tool the models pick for "this page" with "Let it see my screen" on
+          (readPage, or an answer from the picture) is not in an eval yet; a PDF from the web was not tried.
+        - Her live pass is owed: `docs/M43-live-checklist.md` §9.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

@@ -86,6 +86,7 @@ cancels.
 | "Open Spotify" / "Turn the volume up" / "Next track" | It does it. So far it opens Spotify, Notepad, Calculator and File Explorer, and any website |
 | "Remember my dashboard is …" then "Open my dashboard" | It remembers, and you can correct it later |
 | "Where do I change the font?" | It points at the button. It never clicks |
+| "Summarize this page" / "What's the price on this page?" | It reads the web page in front of you (Chrome, Edge or Brave) and answers, with Pointing on. It reads the page from the screen and never fetches it, so pages you're signed in to work |
 
 **Dictation:** hold **Ctrl+M** in any app, speak, and let go. Your words are typed where the cursor is. If another
 program already uses Ctrl+M, the app takes other keys, and for now only its log says which.
@@ -99,7 +100,7 @@ These need an account connected first, in the app's window (the gear in the notc
 | "Add a note that the launch moved to Friday" | Notion, in that same Chrome |
 | "File an issue called …" | Linear or GitHub |
 
-Pointing is off until you turn it on.
+Pointing, and reading the page in front, are off until you turn Pointing on.
 
 **It can also read its answers aloud, and hear you without OpenAI.** Both need extra voice files (about
 240 MB): press **Download voice files** in the app's window.

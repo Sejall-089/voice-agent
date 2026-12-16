@@ -1016,6 +1016,32 @@ its handler, so planning (Realtime included) is unchanged.
    - **F6:** a `giveLink` under "my", "our", "mine" or "ours" is refused (`givesOwnLink`, `OWN_LINK_NOT_GIVEN`),
      whatever address the model wrote: it vouches only for public sites. This runs after the link rule.
 
+## 4l. The page in front (M43b, `readPage`)
+
+Reading the page is a third use of the pointing reader: same host, same snapshot, same opt-in (her call,
+2026-12-16: `readPage` is in `pointingTools`).
+
+1. **The window** is the one snapshotted at the hotkey (`WindowsElements` `target`). With no snapshot,
+   `readPage` refuses before asking the host: the window in front by then is this app's own bar, an Electron
+   page the host could read.
+2. **The host's `PAGETEXT <hwnd> <cap>`** walks the RAW view (the control view skips the page until its tree
+   is built) for the Document whose parent is `Chrome_RenderWidgetHostHWND`. The window's other Documents
+   are the browser's own panels.
+   - The address is the first Edit outside the page with a value.
+   - A page with no size or no TextPattern is re-read every 200 ms for up to 3 s (a cold window); no page at
+     all is answered at once.
+   - `DocumentRange.GetText(cap + 1)` tells a cut page from a full one.
+   - The reply is base64 (`parsePageLine`); `timedElements` logs a count, the cut and the wait, never the
+     text or the address.
+3. **The tool** (`core/tools/readPage.ts`) refuses with fixed sentences: no page, not ready, a PDF (by its
+   address: the viewer exposes about 200 characters of its own), no text.
+   - Otherwise one `complete` on the task model, purpose `readPage`: the system prompt labels the page as
+     content between `<page>` markers, never instructions; the user message is the ask, the site and the
+     page, with any `</page>` inside broken up.
+   - Past the cap the answer ends "I read only the first part of this page…".
+   - The page's text reaches that one call and nothing else: not the planning prompt, the log, the action
+     log or history.
+
 ## 5. Memory data model
 
 Two tables. `facts` carries the epistemic metadata (confidence, version, active) so

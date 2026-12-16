@@ -10,6 +10,7 @@ import type {
   InnerQuery,
   TargetCheck,
   NativeRect,
+  PageRead,
   UiElement,
   WindowElements,
   WindowProbe,
@@ -58,6 +59,9 @@ import type {
 //   TRAY          -> "TRAY <base64 json>" or "TRAY none"    or  "ERR <code>"   (taskbar pointing)
 //   INNER <hwnd> <base64 json {name,x,y,width,height}>
 //                 -> "INNER <x> <y> <w> <h>" or "INNER none" or  "ERR <code>"   (M39i, the hug)
+//   PAGETEXT <hwnd> <cap>
+//                 -> "PAGETEXT <waitedMs> <0|1 cut> <base64 text> <base64 address>"
+//                    or "PAGETEXT none <no-page|not-ready> <waitedMs>" or "ERR <code>"   (M43b)
 //
 // `<hwnd>` of 0 means "whatever is in the foreground right now", which is only correct before
 // this app's own window takes focus — M16.9 supplies the snapshot taken at hotkey time.
@@ -65,6 +69,9 @@ import type {
 const STARTUP_TIMEOUT_MS = 15_000; // Add-Type + two UIAutomation assemblies on a cold machine
 const PROBE_TIMEOUT_MS = 5_000; // measured at 60-370ms through the host; a liveness check, not a budget
 const ENUM_TIMEOUT_MS = 20_000; // measured at ~830ms through the host, with generous headroom
+// M43b. A raw walk (150-335 ms in recon), up to 3 s of polling for a cold page, and GetText (up to
+// 100 ms at the 60,000-character cap), with headroom for a loaded machine.
+const PAGE_TIMEOUT_MS = 15_000;
 
 const HOST_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -312,6 +319,73 @@ while ($true) {
       if (-not $box.found) { Write-Output "INNER none" }
       else { Write-Output ("INNER {0} {1} {2} {3}" -f $box.l, $box.t, ($box.r - $box.l), ($box.b - $box.t)) }
     }
+    elseif ($cmd -eq "PAGETEXT") {
+      # M43b: the text of the web page in the snapshotted window. Recon (scripts/page-text-recon.ps1,
+      # 2026-12-16, Brave, Chrome and Edge): the page is the RAW-view Document whose parent is the
+      # Chrome_RenderWidgetHostHWND pane. It is not a control element until its tree is built, so
+      # ENUM's control view never sees it, and every other Document in the window is the browser's
+      # own empty panel. TextPattern read it in 1-100 ms. A window nobody had read gave an EMPTY
+      # Document first (no size, no TextPattern) and the text by 1 s, so a found page that is not
+      # ready is re-read every 200 ms, up to 3 s. No page at all is answered at once. The address
+      # is the first Edit outside the page with a non-empty value (its name is English-only, so it
+      # is not matched). Reads only; the text is never logged.
+      $cap = [int]$parts[2]
+      $el = Get-Target $arg
+      $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+      $docType = [System.Windows.Automation.ControlType]::Document
+      $editType = [System.Windows.Automation.ControlType]::Edit
+      $clock = [Diagnostics.Stopwatch]::StartNew()
+      $tp = $null
+      $address = ""
+      while ($true) {
+        $page = $null
+        $address = ""
+        $queue = New-Object System.Collections.Queue
+        $queue.Enqueue(@($el, 0))
+        $seen = 0
+        while ($queue.Count -gt 0 -and $seen -lt 4000) {
+          $item = $queue.Dequeue(); $node = $item[0]; $depth = $item[1]
+          $child = $null
+          try { $child = $walker.GetFirstChild($node) } catch { }
+          while ($null -ne $child) {
+            $seen++
+            $kind = $null
+            try { $kind = $child.Current.ControlType } catch { }
+            if ($kind -eq $docType) {
+              $parentClass = ""
+              try { $parentClass = $node.Current.ClassName } catch { }
+              if ($parentClass -eq "Chrome_RenderWidgetHostHWND" -and $null -eq $page) { $page = $child }
+            }
+            else {
+              if ($kind -eq $editType -and $address.Length -eq 0) {
+                try {
+                  $value = $child.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+                  if ($null -ne $value) { $address = [string]$value }
+                } catch { }
+              }
+              if ($depth -lt 16) { $queue.Enqueue(@($child, ($depth + 1))) }
+            }
+            try { $child = $walker.GetNextSibling($child) } catch { $child = $null }
+          }
+        }
+        if ($null -eq $page) { break }
+        $tp = $null
+        try {
+          $r = $page.Current.BoundingRectangle
+          if (-not $r.IsEmpty -and $r.Width -gt 0) { $tp = $page.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern) }
+        } catch { $tp = $null }
+        if ($null -ne $tp -or $clock.ElapsedMilliseconds -ge 3000) { break }
+        Start-Sleep -Milliseconds 200
+      }
+      $waited = [int]$clock.ElapsedMilliseconds
+      if ($null -eq $page) { Write-Output ("PAGETEXT none no-page {0}" -f $waited); continue }
+      if ($null -eq $tp) { Write-Output ("PAGETEXT none not-ready {0}" -f $waited); continue }
+      $text = $tp.DocumentRange.GetText($cap + 1)
+      if ($null -eq $text) { $text = "" }
+      $cut = 0
+      if ($text.Length -gt $cap) { $text = $text.Substring(0, $cap); $cut = 1 }
+      Write-Output ("PAGETEXT {0} {1} {2} {3}" -f $waited, $cut, (To-B64 $text), (To-B64 $address))
+    }
     else {
       Write-Output ("ERR {0}" -f (To-B64 ("unknown command: " + $cmd)))
     }
@@ -444,6 +518,17 @@ export class WindowsElements implements ElementSurface {
     const inner = parseInnerLine(line);
     if (inner === undefined) throw this.hostError(line);
     return inner;
+  }
+
+  // M43b. The page in the window snapshotted at the hotkey. With no snapshot the host would read
+  // whatever is in front, and by now that is this app's own bar (an Electron window, so a page the
+  // host can read): refused instead, with the no-target sentence.
+  async readPage(cap: number): Promise<PageRead> {
+    if (this.options.target() === null) throw this.hostError("ERR no-target");
+    const line = await this.send(`PAGETEXT ${this.handle()} ${Math.max(1, Math.floor(cap))}`, PAGE_TIMEOUT_MS);
+    const page = parsePageLine(line);
+    if (page === undefined) throw this.hostError(line);
+    return page;
   }
 
   dispose(): void {
@@ -651,6 +736,34 @@ export async function readTaskbarThrough(
 // shapes are tested from literal lines.
 // M39i. The INNER reply: a rect, null for "none", undefined for anything that is not an INNER reply
 // (an ERR line). A rect with a non-positive size is "none".
+// M43b. The host's PAGETEXT reply, or undefined for anything else (an ERR line, a timeout's late
+// reply to another command, a malformed line): the caller then refuses with a host sentence. Split
+// on single spaces so an empty text or address keeps its place ("PAGETEXT 12 0  <address>").
+export function parsePageLine(line: string): PageRead | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "PAGETEXT") return undefined;
+  if (parts[1] === "none") {
+    const why = parts[2];
+    const waitedMs = Number(parts[3]);
+    if ((why !== "no-page" && why !== "not-ready") || parts.length !== 4 || !Number.isInteger(waitedMs) || waitedMs < 0) {
+      return undefined;
+    }
+    return { kind: "none", why, waitedMs };
+  }
+  if (parts.length < 3 || parts.length > 5) return undefined;
+  const waitedMs = Number(parts[1]);
+  const cut = parts[2];
+  const text = parts[3] ?? "";
+  const address = parts[4] ?? "";
+  if (!Number.isInteger(waitedMs) || waitedMs < 0 || (cut !== "0" && cut !== "1")) return undefined;
+  if (!isBase64(text) || !isBase64(address)) return undefined;
+  return { kind: "page", text: decode(text), address: decode(address), truncated: cut === "1", waitedMs };
+}
+
+function isBase64(value: string): boolean {
+  return value.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(value);
+}
+
 export function parseInnerLine(line: string): NativeRect | null | undefined {
   const parts = line.trim().split(" ");
   if (parts[0] !== "INNER") return undefined;

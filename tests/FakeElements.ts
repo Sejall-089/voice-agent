@@ -5,6 +5,7 @@ import type {
   InnerQuery,
   TargetCheck,
   NativeRect,
+  PageRead,
   UiElement,
   WindowElements,
   WindowProbe,
@@ -228,6 +229,15 @@ export interface FakeElementsOptions {
   // Thrown by readInner(): the real reader throws an ElementNotFoundError("unreadable") on a host
   // failure (an ERR line or a timeout).
   failInner?: Error;
+  // M43b. What readPage() finds; absent means no page ("no-page"), which is every window that is not
+  // a browser. Answered after `pageDelayMs` (default 5): the real read is an async round trip to a
+  // host that walks the tree and may poll for a cold page, so a synchronous fake could not test what
+  // happens while it is in flight (CLAUDE.md, M16.9).
+  page?: PageRead;
+  pageDelayMs?: number;
+  // Thrown by readPage(): the real reader throws an ElementNotFoundError("unreadable") on an ERR
+  // line or a timeout.
+  failPage?: Error;
 }
 
 export class FakeElements implements ElementSurface {
@@ -249,6 +259,11 @@ export class FakeElements implements ElementSurface {
   public verifications = 0;
   public innerReads: InnerQuery[] = [];
   public taskbarReads = 0;
+  // M43b. The cap each readPage() was asked for.
+  public pageReads: number[] = [];
+  private readonly page: PageRead;
+  private readonly pageDelayMs: number;
+  private readonly failPage: Error | undefined;
 
   constructor(options: FakeElementsOptions | WindowElements) {
     const opts: FakeElementsOptions =
@@ -263,6 +278,20 @@ export class FakeElements implements ElementSurface {
     this.failTaskbar = opts.failTaskbar;
     this.inner = opts.inner ?? {};
     this.failInner = opts.failInner;
+    this.page = opts.page ?? { kind: "none", why: "no-page", waitedMs: 0 };
+    this.pageDelayMs = opts.pageDelayMs ?? 5;
+    this.failPage = opts.failPage;
+  }
+
+  async readPage(cap: number): Promise<PageRead> {
+    this.pageReads.push(cap);
+    await new Promise((resolve) => setTimeout(resolve, this.pageDelayMs));
+    if (this.failPage) throw this.failPage;
+    // As the real host: never more than the cap, and cut marked.
+    if (this.page.kind === "page" && this.page.text.length > cap) {
+      return { ...this.page, text: this.page.text.slice(0, cap), truncated: true };
+    }
+    return this.page;
   }
 
   readInner(control: InnerQuery): Promise<NativeRect | null> {

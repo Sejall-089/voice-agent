@@ -55,7 +55,7 @@ const ANTHROPIC_ANSWER = {
   usage: { input_tokens: 100, output_tokens: 20 },
 };
 
-const TASK_PURPOSES: LLMPurpose[] = ["summarize", "rewrite", "format", "compose", "compose-note", "point", "complete"];
+const TASK_PURPOSES: LLMPurpose[] = ["summarize", "rewrite", "format", "compose", "compose-note", "point", "complete", "readPage"];
 
 // M35: the factory takes the key from the env it is GIVEN (core/llm/factory.ts) — in the app
 // that is the resolved config, and process.env holds no key. Every env below carries one.

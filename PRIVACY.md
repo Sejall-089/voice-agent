@@ -98,6 +98,10 @@ Some tools then make a second call with more:
   Battery, the clock and date, the weather), your question as you asked it, and the same picture
   of the screen when that setting is on. Where the
   pointer goes still comes from Windows, never from the picture.
+- **the web page in front, when you ask about it** (with pointing on): "summarize this page" sends the text
+  of the page open in Chrome, Edge or Brave, read from the window through Windows UI Automation (up to
+  60,000 characters), its site's name, and what you asked. The app never fetches the page, so nothing goes to
+  the site. The text is not saved or logged; your history keeps the answer.
 
 ## What is sent when it searches the web
 
@@ -209,7 +213,8 @@ gets out.
 
 - **Dictation** types the words you just spoke into the focused window, using keystrokes.
 - **Pointing** reads one window's controls and the taskbar's through Windows UI Automation and
-  draws a marker and an arrow. It never clicks.
+  draws a marker and an arrow. It never clicks. With pointing on, it also reads the text of the web page in
+  front when you ask about that page.
 - **Screen pictures** are taken only when you press the hotkey, one per instruction, and only
   while **Let it see my screen when I ask** is on.
 - **Gmail / Notion** automation happens only inside the agent's own Chrome profile. See

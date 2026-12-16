@@ -605,7 +605,20 @@ export interface ElementSurface {
   // TextBlock of 45x28 inside a 75x48 item (scripts/hug-recon.ps1). Read for the chosen control
   // alone, after the choice, so the box can hug the word (core/screen/hug.ts). Reads only.
   readInner(control: InnerQuery): Promise<NativeRect | null>;
+  // SAFE. M43b. The text of the web page in the target window (the hotkey's snapshot), read through
+  // UI Automation's TextPattern, at most `cap` characters, with the address bar's value. Nothing is
+  // fetched. Chromium browsers only (Brave, Chrome, Edge; scripts/page-text-recon.ps1). Reads only.
+  readPage(cap: number): Promise<PageRead>;
 }
+
+// What `readPage` found (M43b). `none`: "no-page" when the window has no web page to read (not a
+// Chromium browser, or no tab content), "not-ready" when the page was there but never became
+// readable within the host's bound (covered, minimized or still building its tree). `waitedMs` is
+// how long the host polled for a cold page (recon: Chrome and Edge, read for the first time, were
+// empty at once and full by 1 s).
+export type PageRead =
+  | { kind: "page"; text: string; address: string; truncated: boolean; waitedMs: number }
+  | { kind: "none"; why: "no-page" | "not-ready"; waitedMs: number };
 
 // Which control `readInner` reads inside: the chosen candidate's own name, type and rect, as the
 // enumerate reported them, so the reader finds the same element again.

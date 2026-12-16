@@ -207,7 +207,7 @@ export const SECTIONS: readonly SectionDef[] = [
   {
     id: "pointing",
     title: "Pointing",
-    intro: "\"Where's the send button?\" reads the names of the controls in the window you were looking at and sends them to OpenAI. No screenshot is taken, and it never clicks.",
+    intro: "\"Where's the send button?\" reads the names of the controls in the window you were looking at and sends them to OpenAI. \"Summarize this page\" reads the text of the web page in front (Chrome, Edge or Brave) and sends it. No screenshot is taken, nothing is fetched, and it never clicks.",
     fields: [{ key: "POINTING_ENABLED", label: "Turn on pointing", kind: "toggle" }],
   },
 ];
