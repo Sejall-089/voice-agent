@@ -11464,7 +11464,8 @@ Post-v0:
           | a lone no-file refusal offers the button | no offer | 2 |
           | Pointing off: the not-set-up reply and its button | the check skipped | **survived** (the stub refuses with the same sentence), then 1 once the test checked the look |
 
-        - Open: her live pass, `docs/M43-live-checklist.md` §11 (15 boxes).
+        - **Live pass 2026-12-17, by Sejal: §11 15 of 15 ticked** (`docs/M43-live-checklist.md`), parts 1 and 2,
+          every box as written, no findings. The checklist is 50 of 56.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.
