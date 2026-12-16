@@ -98,6 +98,40 @@ pages; clickable links come only from sources a tool returned.
 - **If a browser exposes no text, that browser gets the fixed sentence "I can't read pages in <browser>".** It
   is not a fallback to fetching (her decision).
 
+### Recon results (2026-12-16, `scripts/page-text-recon.ps1`, run by Sejal with each browser in front)
+
+| Run | Browser | Page | First read (+0 s) | Later reads | TextPattern `GetText(60000)` | Name walk (fallback) |
+|---|---|---|---|---|---|---|
+| 1 | Brave | an article | text | same | 19 ms, 7,134 chars | 1.3 s, 6,847 chars |
+| 2 | Brave | Gmail, signed in | text | same | 22 ms, 15,936 chars | 1.4 s, 13,601 chars |
+| 3 | Brave | a PDF (a local file) | 216 chars | same | 5 ms, 216 chars | 79 ms, 177 chars |
+| 4 | Brave | long Wikipedia article | text | same | 100 ms, 60,000 (the cap) | 7.8 s, stopped at the cap |
+| 5 | Chrome | an article | **empty** | text at +1 s | 11 ms, 3,949 chars | (first read empty) |
+| 6 | Edge | an article | **empty** | text at +1 s | 46 ms, 28,850 chars | (first read empty) |
+
+What it settles:
+- **The page is the Document under the `Chrome_RenderWidgetHostHWND` pane, in the RAW view.** It is not a
+  control element until its tree is built, so the control view (what `WindowsElements.ts` walks for pointing)
+  skips it. Every other Document in the window (5 to 7 of them) is the browser's own WebView panel, always
+  empty. Same shape in Brave, Chrome and Edge. Finding it: a raw walk of about 240 to 320 elements, 150 to 335 ms.
+- **TextPattern works in all three; the name walk isn't needed.** `DocumentRange.GetText(cap)` took 1 to 100 ms
+  and read as much as or more than the walk, which was 10 to 80 times slower (7.8 s on Wikipedia). The title's
+  words were in the text every time. No browser needs "I can't read pages in <browser>".
+- **A first read can be cold: wait for it.** Chrome and Edge, never read before, gave an empty Document at once
+  (no size, no children, no TextPattern) and the text by +1 s. Brave was warm because earlier runs had read it.
+  The host must poll until the Document has a size and TextPattern, with a bound (about 3 s), and log how long
+  it waited; the step between 0 and 1 s wasn't measured.
+- **A covered window has no page** (the first run, the Claude app over Brave): no size, `GetText` threw, still
+  so at +3 s. In the app the browser is in front at the hotkey, so this is the "the page isn't showing" case.
+- **A PDF in the browser gives almost nothing:** 216 characters, the viewer's own text. Its address was a local
+  path. So `readPage` says it can't read PDFs (about 200 characters or fewer, or a `.pdf` address), and M43c's
+  `readFile` is the way to read one. Not known yet: whether a PDF with a text layer opened from the web differs.
+- **The address:** the Edit named "Address and search bar" with a ValuePattern, in all three (Edge also has an
+  unnamed empty Edit). Its value may lack the scheme and may be a local path. The name is English-only, so the
+  build takes the first Edit outside the page whose value reads as an address, not the name.
+- **Text is final, not streamed:** Edge's page changed by 14 characters between +1 s and +3 s (a live page).
+  One read is enough.
+
 ### Build
 - **A new command in the existing UI Automation host** (`src/main/uia/WindowsElements.ts`): `PAGETEXT <hwnd>`.
   - It returns the Document's text, capped (about 60,000 characters), plus the address.

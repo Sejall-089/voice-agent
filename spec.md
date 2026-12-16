@@ -11284,6 +11284,16 @@ Post-v0:
               | "our" dropped from the words | 1 |
 
             - **Re-watched 2026-12-16 (box 8.5): passed**, spoken, through the one-step-plan path. §8 is 6 of 6.
+      - **M43b recon done (2026-12-16; `scripts/page-text-recon.ps1`, read-only, counts only; results table in
+        `docs/M43-plan.md` M43b).** Six runs by Sejal with each browser in front: Brave (an article, Gmail signed
+        in, a PDF, a long Wikipedia page), Chrome and Edge (an article each).
+        - The page is the RAW-view Document under `Chrome_RenderWidgetHostHWND`, in all three browsers.
+        - TextPattern read it in 1 to 100 ms (60,000 characters at the cap on Wikipedia); the name walk was 10 to 80
+          times slower, so it is not built.
+        - Chrome's and Edge's first reads were cold (empty), with text by +1 s: the host polls, bounded.
+        - A covered window has no page; a PDF in the browser gives about 216 characters, the viewer's own, so
+          `readPage` sends PDFs to M43c's `readFile`.
+        - Next: the M43b build, from the plan, with these changes.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

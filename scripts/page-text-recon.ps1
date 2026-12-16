@@ -86,6 +86,7 @@ function Find-Parts($root) {
 function Host-Of([string]$value) {
   if ([string]::IsNullOrWhiteSpace($value)) { return "(empty)" }
   $v = $value.Trim()
+  if ($v -match "^[a-zA-Z]:[\\/]") { return "(a local path, $($v.Length) chars, ends $([IO.Path]::GetExtension($v)))" }
   if ($v -notmatch "^[a-zA-Z][a-zA-Z0-9+.-]*://") { $v = "https://" + $v }
   try { $u = [Uri]$v; return ("{0}://{1} (path {2} chars)" -f $u.Scheme, $u.Host, $u.PathAndQuery.Length) } catch { return "(not an address, $($value.Length) chars)" }
 }
