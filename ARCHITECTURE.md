@@ -997,12 +997,22 @@ its handler, so planning (Realtime included) is unchanged.
 4. The handler returns a `ToolResult`: the text plus "I found this on apple.com and tomsguide.com."
    (`foundOnLine`, one source per site), and the sources. The planner logs and chains the text alone,
    and speaks it without the found-on line (`speakSearchResult`); the sources go only into the notch's look (`{ kind: "answer", sources }`).
-5. The renderer draws that last line as small link chips after the answer, one per site (`splitFoundOn`:
+5. The renderer draws that last line as small link chips after the answer, one per site (`splitSourceLine`:
    exactly that line, at the end, for exactly those sources; Sejal's call 2026-12-16). A click asks main; `WindowsShell` keeps the sources of the
    result on screen (replaced by every result) and opens a URL only if it is on the fixed host list or
    one of those sources exactly (`mayOpenResultLink`). A URL inside the text is never a link.
-6. The voice says the answer, then the found-on line (`speakSearchResult`), never a URL. History keeps
-   the text, without links.
+6. The voice says the answer only (`speakSearchResult`; the found-on line was dropped from speech at
+   F2, 2026-12-16), never a URL. History keeps the text, without links.
+7. **`giveLink`** (the M43a follow-up, F3 and F5) is the one tool that vouches for a link the MODEL named.
+   - Its handler (`core/tools/giveLink.ts` `siteAddress`) accepts only a site's own address: https
+     (http is upgraded), the strict shape, the path "/" and no query or fragment.
+   - It returns "Here's the link for X." plus "Link: x.com." (`linkLine`), with that one source, so the
+     chip opens through the same main-side check as a search's.
+   - It never opens anything and never touches the clipboard. The voice says the sentence only.
+   - **The planner's link rule** (`core/linkRequest.ts`, applied in `Planner` beside the M36 screen rule):
+     a lone or one-step `openTarget` becomes `giveLink`, with the same arguments, when the words ask for a
+     link ("link", "url", "address") and say no open word. The `[main]` line then says "[link asked for]".
+     A chain that opens a site under such words is refused (`LINK_NOT_OPENED`).
 
 ## 5. Memory data model
 

@@ -5,6 +5,7 @@ import { notSetUpTool, type Feature } from "./setup.ts";
 import { summarizeTool } from "./tools/summarize.ts";
 import { rewriteTool } from "./tools/rewrite.ts";
 import { openTargetTool } from "./tools/openTarget.ts";
+import { giveLinkTool } from "./tools/giveLink.ts";
 import { openAppTool } from "./tools/openApp.ts";
 import { systemVolumeTool } from "./tools/systemVolume.ts";
 import { mediaControlTool } from "./tools/mediaControl.ts";
@@ -31,6 +32,8 @@ export const registry: Tool[] = [
   summarizeTool,
   rewriteTool,
   openTargetTool,
+  // M43a follow-up (F3, F5). UNGATED like openTarget: a site's address needs nothing configured.
+  giveLinkTool,
   rememberTool,
   sendMessageTool,
   recallTool,

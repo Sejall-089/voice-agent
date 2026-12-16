@@ -5,7 +5,8 @@ import type { Tool, ToolDeps, ToolInput } from "../types.ts";
 // deliberately no lookup table of the user's personal targets here. Mapping a vague reference
 // like "my dashboard" to a URL is memory's job (spec.md §7), and it arrives in M3 through the
 // resolver seam filling `url` — with no change to this file.
-function asUrl(value: unknown): string | null {
+// Exported for giveLink (M43a follow-up), which reads the model's address the same way.
+export function asUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (trimmed.length === 0) return null;
@@ -44,8 +45,8 @@ export const openTargetTool: Tool = {
     "'https://youtube.com'). For personal or private references (e.g. 'my dashboard', " +
     "'my upwork'), leave `url` empty — do not guess. " +
     // M43a, P12 (M39): "give me the link for YouTube" was routed here with no url, and refused.
-    "A request FOR a link or address ('give me the link for YouTube', 'what's the URL of…') is " +
-    "not a request to open it: answer it in words, or use webSearch when you don't know it. " +
+    "A request FOR a link or address ('give me the link for YouTube', 'YouTube link', 'what's the " +
+    "URL of…') is not a request to open it: that is giveLink, not this tool. " +
     // M18. The one line that separates this tool from `openApp`, stated as examples rather than
     // a rule because the ambiguous cases are the ones that need deciding: "Spotify" is an
     // installed app on this machine AND a website, and which one the user meant is carried

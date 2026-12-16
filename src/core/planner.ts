@@ -29,6 +29,7 @@ import {
   SCREEN_QUESTION_NOT_REWRITE,
   withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
+import { chainOpensAskedLink, linkInsteadOfOpen, LINK_NOT_OPENED } from "./linkRequest.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
   MAX_QUESTIONS_PER_CHAIN,
@@ -519,11 +520,17 @@ export class Planner {
     // own "functions." prefix in front of a real menu name meant that tool. The result is still
     // looked up by EXACT match, so anything that is not on this run's menu is refused as before
     // — and the refusal carries what the model actually sent, for the console.
-    const name = canonicalToolName(choice.name, this.menuNames());
-    const tool = this.registry.find((t) => t.name === name);
-    if (!tool) {
+    const chosen = canonicalToolName(choice.name, this.menuNames());
+    const found = this.registry.find((t) => t.name === chosen);
+    if (!found) {
       return { ...(await this.refuse(instruction)), proposed: { tool: choice.name } };
     }
+    // M43a follow-up (F5, core/linkRequest.ts): the words asked for a link and the model chose to open
+    // the site. Run giveLink instead, with the same arguments: it shows the link and opens nothing.
+    // First, so every check below judges the tool that will actually run.
+    const instead = linkInsteadOfOpen(instruction, found, this.registry);
+    const tool = instead ?? found;
+    const name = tool.name;
 
     // A feature that is not set up (M35, core/chain.ts `checkNotSetUp`). First, before every other
     // check below and before anything is asked, prepared or run.
@@ -552,7 +559,8 @@ export class Planner {
     if (asked !== null) return asked;
     const stopped = await this.admit(instruction, [tool]);
     if (stopped !== null) return stopped;
-    return await this.runStep(instruction, tool, choice.input, context, SINGLE);
+    const ran = await this.runStep(instruction, tool, choice.input, context, SINGLE);
+    return instead === null ? ran : { ...ran, linkAsked: true };
   }
 
   private menuNames(): string[] {
@@ -995,19 +1003,29 @@ export class Planner {
       return await this.refusePlan(instruction, proposed, dropped.reason);
     }
 
+    // M43a follow-up (F5, core/linkRequest.ts): a plan of several steps that opens a site when the
+    // words asked for its link. Refused as a whole; a one-step plan is changed to giveLink below.
+    if (steps.length > 1 && chainOpensAskedLink(instruction, steps)) {
+      return await this.refusePlan(instruction, proposed, LINK_NOT_OPENED);
+    }
+
     // A one-step "plan". The prompt tells the model not to do this twice over, but if it does,
     // running it as an ordinary single call is better than narrating "One step:" at someone —
     // and it cannot carry a placeholder, because validation refuses a step referring to itself.
     const only = steps.length === 1 ? steps[0] : undefined;
     if (only !== undefined) {
-      const tool = this.registry.find((t) => t.name === only.tool);
+      const found = this.registry.find((t) => t.name === only.tool);
       // Validation established this; the check is for the type system, not for the world.
-      if (tool === undefined) return await this.refuse(instruction);
+      if (found === undefined) return await this.refuse(instruction);
+      // The same link rule as a lone call (core/linkRequest.ts).
+      const instead = linkInsteadOfOpen(instruction, found, this.registry);
+      const tool = instead ?? found;
       const asked = await this.askBeforeLoneCall(instruction, tool, only.arguments);
       if (asked !== null) return asked;
       const stopped = await this.admit(instruction, [tool]);
       if (stopped !== null) return stopped;
-      return await this.runStep(instruction, tool, only.arguments, context, SINGLE);
+      const ran = await this.runStep(instruction, tool, only.arguments, context, SINGLE);
+      return instead === null ? ran : { ...ran, linkAsked: true };
     }
 
     // The other thing knowable before step 1: does every reference the plan names mean

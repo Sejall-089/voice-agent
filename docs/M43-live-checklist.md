@@ -1,8 +1,8 @@
 # M43 live checklist: web search and reading
 
 > **PARTLY RUN, 2026-12-16, by Sejal.** 18 of 22 ticked. Open: 1.1 (the quick path never ran, F1), 4.1
-> (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched; F1, F3, F5 open,
-> for the main chat (F3 and F5 together: a `giveLink` tool, proposed). Below, the original note:
+> (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
+> call). F3 and F5 built as `giveLink` (2026-12-16): re-watch in §8, not yet run. Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
 > test, eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -156,6 +156,29 @@ That's slower than §1 but not less reliable.
       *(Test-verified with OpenAI's real error, captured when the account ran out during the speed recon. Not
       watched in the app.)*
 
+## 8. Re-watch: a link asked for (F3 and F5, `giveLink`)
+
+Pull and restart the app first: the main process is built once at startup. Each box names the log line that
+proves the new path ran.
+
+- [ ] **8.1** **Say** "give me the link for YouTube".
+      **Expect:** "Here's the link for YouTube." with one **youtube.com** chip, and YouTube does **not** open.
+      Only the sentence is spoken. The log shows `ok` with `giveLink`, and `[link asked for]` if the
+      model chose to open and the rule changed it. Re-watches 4.1 (F5).
+- [ ] **8.2** **Say** it shorter: "YouTube link".
+      **Expect:** the same as 8.1.
+- [ ] **8.3** **Type** "give me the link for YouTube", then click the chip.
+      **Expect:** the youtube.com chip (no plain address), and the click opens YouTube in your browser.
+      Re-watches 4.2 (F3).
+- [ ] **8.4** **Say** "open YouTube".
+      **Expect:** YouTube opens, as before, and the log shows `openTarget` with no `[link asked for]`.
+- [ ] **8.5** **Type** "give me the link for my dashboard".
+      **Expect:** "I don't know the link for my dashboard. Teach me with: remember my dashboard is <the
+      URL>." Nothing opens and there's no chip.
+- [ ] **8.6** **Type** "give me the link to the iPhone 18 page on Apple's site".
+      **Expect:** a web search ("Searching the web…") with an apple.com chip from the page it found, or "I
+      can only give a site's own address. Ask me to search for that page." Never a made-up deep link.
+
 ---
 
 ## Known gaps, so nobody mistakes them for failures while testing
@@ -193,12 +216,17 @@ it is fixed, and whether the fix was re-watched live. -->
   iPhone come out", no site said, chip shown.
 - **F3 (2026-12-16): "give me the link for YouTube", typed, answered "YouTube: https://youtube.com", not
   clickable.** As designed: a URL in answer text is never linked (a page could plant one); only search chips
-  open. To her it reads as broken. Not fixed; her call (e.g. a chip for a well-known site's own address).
+  open. To her it reads as broken. **Built 2026-12-16 as `giveLink`** (her calls: chip only, site addresses
+  only): the address is shown as a chip. Re-watch: §8.
 - **F4 (2026-12-16): the voice said "21 degree C" for 21°C.** Fixed: speech now says "21 degrees Celsius" and
   "70 degrees Fahrenheit" (1 is singular, a bare ° is "degrees"). A speech test, and a mutation that disables the
   rule fails it. Re-watch: a weather question after a restart. **Re-watched 2026-12-16: passed.**
 - **F5 (2026-12-16): spoken "give me the link for YouTube" opened YouTube** (box 4.1). P12 fails on the voice
-  path, though the eval (typed text into Realtime) was 9 of 9: what Realtime heard isn't in the log. Not fixed.
+  path, though the eval (typed text into Realtime) was 9 of 9: what Realtime heard isn't in the log. **Built
+  2026-12-16, with F3:** a `giveLink` tool (a youtube.com chip, never opens), and a link rule in the planner
+  that turns `openTarget` into `giveLink` when the words ask for a link. 10 mutations caught. The log says the
+  transcript was 25 characters, so the wording was likely "give me link for YouTube"; the eval's link set
+  covers it. Re-watch: §8.
 
 - **F3 and F5, her ask and the proposed fix (2026-12-16, for the main chat; not built).** Her words: "if I ask
   for any link it should be clickable, otherwise what's the sense of asking it".

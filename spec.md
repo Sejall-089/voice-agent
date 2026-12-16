@@ -361,6 +361,12 @@ dialog, which becomes the app's own.
   search's citations), shown as a Sources line and opened only after main checks them again against that
   result's own list. A URL inside a result's text is still never a link unless it is on the fixed host list
   (`core/resultLinks.ts`).
+  - **`giveLink`** (the M43a follow-up, 2026-12-16, her calls) may vouch for one link the model named.
+    It must be a site's own address only (https, no path, query or fragment, no user, password or port,
+    checked in code), and it is shown by its full host. It never opens anything and never touches the
+    clipboard.
+  - A request for a link never opens the site: the planner turns `openTarget` into `giveLink` when the
+    words ask for a link and not to open (`core/linkRequest.ts`).
 - **`readPage`** (M43b) reads the text of the browser page in front through UI Automation. **The app never
   fetches a page.**
 - **`readFile`** (M43c) reads the one file selected in File Explorer (text, PDF, Word), with an open-file
@@ -11205,6 +11211,45 @@ Post-v0:
           - **F5, open:** spoken "give me the link for YouTube" opened YouTube (P12 fails on the voice path),
             though the eval's typed text into Realtime was 9 of 9.
           - F3 and F5 together: a `giveLink` tool was proposed, her call.
+        - **`giveLink` built (2026-12-16, plan approved the same day): F3 and F5's fix.** Her calls: chip only,
+          never the clipboard; site addresses only.
+          - **The tool** (`core/tools/giveLink.ts`): `safe`, background ok, `target` and `url`.
+            - `siteAddress` accepts only a site's own address: https (http upgraded), the strict shape, the
+              path "/" and no query or fragment.
+            - The result is "Here's the link for X." with a "Link: x.com." line, drawn as the chip
+              (`splitSourceLine`), and opened through main's existing vouched-link check.
+            - The voice says the sentence only.
+            - No url: "I don't know the link for X. Teach me with: …". A page: "I can only give a site's own
+              address. Ask me to search for that page."
+          - **The link rule** (`core/linkRequest.ts`, F5's deterministic half): a lone or one-step
+            `openTarget` becomes `giveLink`, with the same arguments, when the words say "link", "url" or
+            "address" and no open word ("open", "go to", "launch", "pull up", "take me", "visit", …).
+            - It only ever narrows, from opening to showing.
+            - A chain opening a site under such words is refused (`LINK_NOT_OPENED`).
+            - The `[main]` line says "[link asked for]", so a re-watch can see the rule ran.
+          - **Wording:** `openTarget`'s P12 line now points to `giveLink`.
+          - **Tests:** `tests/giveLink.test.ts` and `tests/linkRequest.test.ts` (through the real planner on
+            MockShell), plus a ResultText chip case. The approval tables gained the tool (29 tools).
+            5799 passed, 167 skipped, 242 files.
+          - **Mutation pass: 10, all caught.**
+
+            | Rule broken | Tests that failed |
+            |---|---|
+            | a page inside the site accepted | 1 (/feed) |
+            | http not upgraded | 1 |
+            | the strict shape skipped | 5 (port, user, password) |
+            | the handler also opens the site | 12 |
+            | the rule ignores open words | 6 |
+            | the rule turns giveLink into openTarget | 2 |
+            | the rule drops the url | 2 |
+            | any "Link:" line drawn as a chip | 1 |
+            | the voice reads the link line | 1 |
+            | a chain opening under link words runs | 1 |
+
+          - **Eval written, not run:** `M43_SEARCH_SET=link`, 10 cases (7 links, 3 opens).
+            - Each case is judged after the link rule, and the summary also counts the model alone.
+            - About 30 calls a planner at 3 trials, or 20 at `EVAL_TRIALS=2`.
+          - Her re-watch is owed: `docs/M43-live-checklist.md` §8.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:

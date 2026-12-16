@@ -64,6 +64,8 @@ const APPROVED: Readonly<Record<string, "ok" | "foreground-only">> = {
   // Take focus, or point at the current window.
   pointAt: "foreground-only",
   openTarget: "foreground-only",
+  // M43a follow-up: shows a link and opens nothing, from only its arguments.
+  giveLink: "ok",
   openApp: "foreground-only",
   searchSpotify: "foreground-only",
   // Hit the current media session, overwrite the clipboard, or speak.

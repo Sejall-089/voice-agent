@@ -157,6 +157,8 @@ export function createRunInstruction(
         : "";
       // M32. A `no_tool` answer says which it was: the model's prose, or the fixed refusal.
       const reply = outcome.reply ? ` [reply: ${outcome.reply}]` : "";
+      // M43a follow-up (F5). The words asked for a link, so giveLink ran where the model chose openTarget.
+      const link = outcome.linkAsked === true ? " [link asked for]" : "";
       // M37a. Where this run's time went: heard, plan, run. Durations only.
       const timed =
         timing === undefined || started === undefined
@@ -169,7 +171,7 @@ export function createRunInstruction(
       // M35 (B5). The result is the user's content — a summary, a draft, the model's prose — so it is
       // marked (`content`): an exported log leaves it out unless the user asks (core/logRedact.ts).
       // Everything before it is the app's own words: status, tool names, phrases, counts.
-      console.log(`[main] ${outcome.status}${chain}${plan}${description}${reply}${told}${timed}: ${content(outcome.result ?? "")}`);
+      console.log(`[main] ${outcome.status}${chain}${plan}${description}${reply}${link}${told}${timed}: ${content(outcome.result ?? "")}`);
       // M19. When the model's answer was refused before anything ran, print what it actually
       // sent. The message on screen quotes one tool name; diagnosing the "functions." prefix
       // took the action log and a guess, because the plan itself had been thrown away. Console

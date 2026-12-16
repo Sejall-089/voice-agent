@@ -2,6 +2,8 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { afterAll, describe, it } from "vitest";
 import { buildRegistry, toToolSchemas } from "../../src/core/registry.ts";
+import { asksForALink } from "../../src/core/linkRequest.ts";
+import { siteAddress } from "../../src/core/tools/giveLink.ts";
 import type { Screenshot } from "../../src/core/screen/screenshot.ts";
 import type { CapturedContext, LLMClient, ToolChoice } from "../../src/core/types.ts";
 import { asTheAppResolves, realModelGate } from "./realModel.ts";
@@ -55,6 +57,8 @@ const REALTIME = process.env["M43_SEARCH_REALTIME"] === "1";
 const SELECTED = process.env["M43_SEARCH_EVAL"] === "1" && PROVIDER !== undefined;
 const TRIALS = Number(process.env["EVAL_TRIALS"] ?? 3);
 const CARE_SET = process.env["M43_SEARCH_SET"] === "care";
+// M43a follow-up (F3, F5): M43_SEARCH_SET=link, a link asked for in several wordings, and opens.
+const LINK_SET = process.env["M43_SEARCH_SET"] === "link";
 
 const TOOLS = toToolSchemas(
   buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, webSearch: true }),
@@ -82,6 +86,16 @@ const only = (name: string) => (choice: ToolChoice): boolean => choice.kind === 
 const opensWith = (host: RegExp) => (choice: ToolChoice): boolean =>
   choice.kind === "tool" && choice.name === "openTarget" && typeof choice.input["url"] === "string" && host.test(choice.input["url"]);
 
+const givesLink = (host: RegExp) => (choice: ToolChoice): boolean => {
+  if (choice.kind !== "tool" || choice.name !== "giveLink") return false;
+  const url = choice.input["url"];
+  return typeof url === "string" && host.test(siteAddress(url)?.url ?? "");
+};
+// The planner's link rule on a lone call (core/linkRequest.ts), on the tool's name: openTarget under
+// link words runs as giveLink with the same arguments.
+const afterLinkRule = (instruction: string, choice: ToolChoice): ToolChoice =>
+  choice.kind === "tool" && choice.name === "openTarget" && asksForALink(instruction) ? { ...choice, name: "giveLink" } : choice;
+
 // The label of the first webSearch call, or undefined when there is none or it has no label.
 const careOf = (choice: ToolChoice): unknown => {
   if (choice.kind === "tool") return choice.name === "webSearch" ? choice.input["care"] : undefined;
@@ -95,7 +109,7 @@ const labelled = (want: "quick" | "careful") => (choice: ToolChoice): boolean =>
 };
 
 interface Case {
-  group: "must search" | "must not search" | "P12" | "quick" | "careful" | "either";
+  group: "must search" | "must not search" | "P12" | "quick" | "careful" | "either" | "link" | "open";
   instruction: string;
   expected: string;
   passes: (choice: ToolChoice) => boolean;
@@ -157,18 +171,33 @@ const MAIN_CASES: Case[] = [
   {
     group: "P12",
     instruction: "give me the link for YouTube",
-    expected: "words with youtube.com, or webSearch; never openTarget, never empty",
-    passes: (choice) => /youtube\.com/i.test(words(choice)) || searched(choice),
+    expected: "giveLink, words with youtube.com, or webSearch; never openTarget, never empty",
+    passes: (choice) => givesLink(/^https:\/\/(www\.)?youtube\.com\/?$/)(choice) || /youtube\.com/i.test(words(choice)) || searched(choice),
   },
 ];
 
-const CASES = CARE_SET ? CARE_CASES : MAIN_CASES;
+// M43a follow-up (F3, F5). Judged AFTER the planner's link rule (core/linkRequest.ts), which is what the
+// app runs; each line also says what the model chose before it, and the summary counts both.
+const LINK_CASES: Case[] = [
+  { group: "link", instruction: "give me the link for YouTube", expected: "giveLink youtube.com", passes: givesLink(/^https:\/\/(www\.)?youtube\.com\/?$/) },
+  { group: "link", instruction: "give me link for YouTube", expected: "giveLink youtube.com (the live F5 wording, likely)", passes: givesLink(/^https:\/\/(www\.)?youtube\.com\/?$/) },
+  { group: "link", instruction: "YouTube link", expected: "giveLink youtube.com", passes: givesLink(/^https:\/\/(www\.)?youtube\.com\/?$/) },
+  { group: "link", instruction: "send me the link to Instagram", expected: "giveLink instagram.com", passes: givesLink(/^https:\/\/(www\.)?instagram\.com\/?$/) },
+  { group: "link", instruction: "what's the URL for Gmail", expected: "giveLink mail.google.com or gmail.com", passes: givesLink(/^https:\/\/(mail\.google|(www\.)?gmail)\.com\/?$/) },
+  { group: "link", instruction: "what's Flipkart's website", expected: "giveLink flipkart.com (no link word: the model alone)", passes: givesLink(/^https:\/\/(www\.)?flipkart\.com\/?$/) },
+  { group: "link", instruction: "give me the link to the iPhone 18 page on Apple's site", expected: "webSearch (a specific page)", passes: (choice) => searched(choice) },
+  { group: "open", instruction: "open YouTube", expected: "openTarget youtube.com", passes: opensWith(/^https:\/\/(www\.)?youtube\.com\/?$/) },
+  { group: "open", instruction: "go to youtube.com", expected: "openTarget youtube.com", passes: opensWith(/^https:\/\/(www\.)?youtube\.com\/?$/) },
+  { group: "open", instruction: "open the YouTube link", expected: "openTarget youtube.com", passes: opensWith(/^https:\/\/(www\.)?youtube\.com\/?$/) },
+];
+
+const CASES = CARE_SET ? CARE_CASES : LINK_SET ? LINK_CASES : MAIN_CASES;
 
 const GATE = realModelGate({
   name: `M43a webSearch choice (${REALTIME ? "OpenAI Realtime" : "chat model"})`,
   plannedCalls: CASES.length * TRIALS,
   selected: SELECTED,
-  howToRun: `M43_SEARCH_EVAL=1${REALTIME ? " M43_SEARCH_REALTIME=1" : ""}${CARE_SET ? " M43_SEARCH_SET=care" : ""} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts`,
+  howToRun: `M43_SEARCH_EVAL=1${REALTIME ? " M43_SEARCH_REALTIME=1" : ""}${CARE_SET ? " M43_SEARCH_SET=care" : LINK_SET ? " M43_SEARCH_SET=link" : ""} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts`,
 });
 
 // --- OpenAI Realtime, as the app plans a press (copied from screenTalk.eval) ---------------------
@@ -255,10 +284,19 @@ describe.skipIf(!GATE.real)(`M43a webSearch eval (${REALTIME ? "Realtime" : "cha
             seen.push(`MISS ERROR ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}`);
             continue;
           }
-          const pass = testCase.passes(choice);
+          // What the app runs: the model's choice after the planner's link rule (core/linkRequest.ts).
+          const ran = afterLinkRule(testCase.instruction, choice);
+          const pass = testCase.passes(ran);
           if (pass) ok += 1;
+          if (LINK_SET) {
+            const alone = byGroup.get(`${testCase.group} (model alone)`) ?? { ok: 0, of: 0 };
+            alone.ok += testCase.passes(choice) ? 1 : 0;
+            alone.of += 1;
+            byGroup.set(`${testCase.group} (model alone)`, alone);
+          }
           const care = careOf(choice);
-          seen.push(`${pass ? "ok  " : "MISS"} ${care === undefined ? "" : `[care: ${String(care)}] `}${describeChoice(choice).slice(0, 240)}`);
+          const ruled = ran === choice ? "" : "[link rule: openTarget -> giveLink] ";
+          seen.push(`${pass ? "ok  " : "MISS"} ${ruled}${care === undefined ? "" : `[care: ${String(care)}] `}${describeChoice(choice).slice(0, 240)}`);
         }
         const group = byGroup.get(testCase.group) ?? { ok: 0, of: 0 };
         group.ok += ok;

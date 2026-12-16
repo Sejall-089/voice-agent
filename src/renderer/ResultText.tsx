@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from "react";
-import { splitFoundOn, splitResultLinks, type ResultSource } from "../core/resultLinks.ts";
+import { splitSourceLine, splitResultLinks, type ResultSource } from "../core/resultLinks.ts";
 import { formatInline, formatResult } from "../core/resultFormat.ts";
 import { wordPieces } from "../core/notch/wordTiming.ts";
 import { LinkIcon } from "./notch/icons.tsx";
@@ -31,7 +31,8 @@ import { LinkIcon } from "./notch/icons.tsx";
 // default is unchanged.
 //
 // M43a: `sources`, the pages a search answer cited (the look's, never read from the text). When the
-// text ends with the found-on line for exactly these sources (core/resultLinks.ts `splitFoundOn`),
+// text ends with the found-on line, or giveLink's "Link:" line, for exactly these sources
+// (core/resultLinks.ts `splitSourceLine`),
 // that line is drawn as small link chips after the answer, one per site (Sejal, 2026-12-16: "those
 // small link symbols", as chat apps draw their sources), instead of as the sentence. The voice still
 // says the sentence; History, which has no sources, still shows it. Main opens a chip's page only
@@ -48,7 +49,7 @@ export function ResultText({
   sources?: readonly ResultSource[];
 }): JSX.Element {
   const words: Words = { lit, next: 0, openLink: openLink ?? ((url) => window.api.openResultLink(url)) };
-  const found = splitFoundOn(text, sources ?? []);
+  const found = splitSourceLine(text, sources ?? []);
   if (found === null) return <>{blocks(text, words)}</>;
   return (
     <>

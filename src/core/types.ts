@@ -1174,6 +1174,9 @@ export interface PlannerOutcome {
   // line": the same answer led by the job template's sentence, because a job was waiting and the
   // question was about approvals (core/jobs/answerLead.ts).
   reply?: "model prose" | "model answer" | "model answer + jobs line" | "fixed refusal";
+  // M43a follow-up (F5). Present only when the model chose to open a site and the words asked for its
+  // link, so giveLink ran instead (core/linkRequest.ts). The `[main]` line says "[link asked for]".
+  linkAsked?: true;
   // What the model actually sent, when what it sent was REFUSED before anything ran (M19) — a
   // plan that failed validation, or a single call naming a tool that is not on the menu.
   //

@@ -86,14 +86,24 @@ export function foundOnLine(sources: readonly ResultSource[]): string {
   return `${FOUND_ON}${listSites(sources.map((source) => source.site))}.`;
 }
 
-// Splits a result into its body and the found-on line, when the result ends with the line for these
-// sources after a blank line. Otherwise null: the result is drawn as it is, with no site linked.
-export function splitFoundOn(text: string, sources: readonly ResultSource[]): { body: string; line: string } | null {
+// M43a follow-up. The line that ends a given link (the giveLink tool): "Link: youtube.com." Drawn as
+// the chip, like the found-on line.
+export const LINK_LINE = "Link: ";
+
+export function linkLine(sources: readonly ResultSource[]): string {
+  return `${LINK_LINE}${listSites(sources.map((source) => source.site))}.`;
+}
+
+// Splits a result into its body and its source line, when the result ends with the found-on line or
+// the link line for exactly these sources, after a blank line. Otherwise null: the result is drawn as
+// it is, with no site linked.
+export function splitSourceLine(text: string, sources: readonly ResultSource[]): { body: string; line: string } | null {
   if (sources.length === 0) return null;
-  const line = foundOnLine(sources);
-  const tail = `\n\n${line}`;
-  if (!text.endsWith(tail)) return null;
-  return { body: text.slice(0, -tail.length), line };
+  for (const line of [foundOnLine(sources), linkLine(sources)]) {
+    const tail = `\n\n${line}`;
+    if (text.endsWith(tail)) return { body: text.slice(0, -tail.length), line };
+  }
+  return null;
 }
 
 export type ResultPart = { kind: "text"; text: string } | { kind: "link"; url: string };

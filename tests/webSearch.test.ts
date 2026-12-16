@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { webSearchTool, sourcesBySite, speakSearchResult, SEARCH_SAID_NOTHING, SEARCHING } from "../src/core/tools/webSearch.ts";
-import { foundOnLine, listSites, mayOpenResultLink, splitFoundOn, type ResultSource } from "../src/core/resultLinks.ts";
+import { foundOnLine, listSites, mayOpenResultLink, splitSourceLine, type ResultSource } from "../src/core/resultLinks.ts";
 import { vouchedSources } from "../src/core/notch/look.ts";
 import {
   approximateLocation,
@@ -205,7 +205,7 @@ describe("the webSearch tool", () => {
       { url: TOMS_1, site: "tomsguide.com" },
     ]);
     // And the notch can find the line again, for exactly these sources.
-    expect(splitFoundOn(result.text, result.sources)).toEqual({
+    expect(splitSourceLine(result.text, result.sources)).toEqual({
       body: "iOS 27.3 arrived December 14.",
       line: "I found this on apple.com and tomsguide.com.",
     });
@@ -285,11 +285,11 @@ describe("the found-on line", () => {
 
   it("is found only at the end, after a blank line, for exactly these sources", () => {
     const sources = [{ url: APPLE, site: "apple.com" }];
-    expect(splitFoundOn("A.\n\nI found this on apple.com.", sources)).toEqual({ body: "A.", line: "I found this on apple.com." });
-    expect(splitFoundOn("A. I found this on apple.com.", sources)).toBeNull();
-    expect(splitFoundOn("A.\n\nI found this on apple.com.\n\nB.", sources)).toBeNull();
-    expect(splitFoundOn("A.\n\nI found this on apple.com.", [])).toBeNull();
-    expect(splitFoundOn("A.\n\nI found this on apple.com.", [{ url: APPLE, site: "evil.com" }])).toBeNull();
+    expect(splitSourceLine("A.\n\nI found this on apple.com.", sources)).toEqual({ body: "A.", line: "I found this on apple.com." });
+    expect(splitSourceLine("A. I found this on apple.com.", sources)).toBeNull();
+    expect(splitSourceLine("A.\n\nI found this on apple.com.\n\nB.", sources)).toBeNull();
+    expect(splitSourceLine("A.\n\nI found this on apple.com.", [])).toBeNull();
+    expect(splitSourceLine("A.\n\nI found this on apple.com.", [{ url: APPLE, site: "evil.com" }])).toBeNull();
   });
 
   it("sourcesBySite keeps the first page of each site", () => {

@@ -227,6 +227,21 @@ describe("a search answer's sources", () => {
     expect(openResultLink.mock.calls).toEqual([[TOMS], [APPLE]]);
   });
 
+  // M43a follow-up (F3): giveLink's "Link:" line is drawn as the chip the same way.
+  it("a given link: the sentence, then one chip for the site, opening that page on click and Enter", () => {
+    const YT = "https://youtube.com/";
+    const links = draw("Here's the link for YouTube.\n\nLink: youtube.com.", [{ url: YT, site: "youtube.com" }]);
+    expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.className])).toEqual([["youtube.com", YT, "source-chip"]]);
+    expect(host.textContent).toBe("Here's the link for YouTube.youtube.com");
+    act(() => {
+      links[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+    act(() => {
+      links[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(openResultLink.mock.calls).toEqual([[YT], [YT]]);
+  });
+
   it("a site name in the answer itself stays text", () => {
     const links = draw(`See apple.com for more.\n\nI found this on apple.com and tomsguide.com.`);
     expect(links).toHaveLength(2);
