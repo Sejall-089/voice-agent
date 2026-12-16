@@ -159,7 +159,8 @@ export function createRunInstruction(
       const reply = outcome.reply ? ` [reply: ${outcome.reply}]` : "";
       // M43a follow-up (F5). The words asked for a link, so giveLink ran where the model chose openTarget.
       const link =
-        (outcome.linkAsked === true ? " [link asked for]" : "") + (outcome.pageAsked === true ? " [page asked for]" : "");
+        (outcome.linkAsked === true ? " [link asked for]" : "") + (outcome.pageAsked === true ? " [page asked for]" : "") +
+        (outcome.readerSwapped === true ? " [reader for the window in front]" : "");
       // M37a. Where this run's time went: heard, plan, run. Durations only.
       const timed =
         timing === undefined || started === undefined

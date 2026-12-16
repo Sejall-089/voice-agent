@@ -102,6 +102,11 @@ Some tools then make a second call with more:
   of the page open in Chrome, Edge or Brave, read from the window through Windows UI Automation (up to
   60,000 characters), its site's name, and what you asked. The app never fetches the page, so nothing goes to
   the site. The text is not saved or logged; your history keeps the answer.
+- **the file you selected, when you ask about it** (with pointing on): "what's in this file?" with one file
+  selected in File Explorer or on the desktop sends the file's text (a text file, a PDF or a Word .docx, up to
+  60,000 characters), its name without the folder, and what you asked. The file is read on your PC only when
+  you ask; a file that's only in OneDrive is refused, never downloaded. Its text and name are not saved or
+  logged (the log keeps its extension and size); your history keeps the answer.
 
 ## What is sent when it searches the web
 
@@ -214,7 +219,8 @@ gets out.
 - **Dictation** types the words you just spoke into the focused window, using keystrokes.
 - **Pointing** reads one window's controls and the taskbar's through Windows UI Automation and
   draws a marker and an arrow. It never clicks. With pointing on, it also reads the text of the web page in
-  front when you ask about that page.
+  front when you ask about that page, and the one file selected in File Explorer or on the desktop when you
+  ask about that file.
 - **Screen pictures** are taken only when you press the hotkey, one per instruction, and only
   while **Let it see my screen when I ask** is on.
 - **Gmail / Notion** automation happens only inside the agent's own Chrome profile. See

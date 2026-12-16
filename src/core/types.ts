@@ -609,7 +609,44 @@ export interface ElementSurface {
   // UI Automation's TextPattern, at most `cap` characters, with the address bar's value. Nothing is
   // fetched. Chromium browsers only (Brave, Chrome, Edge; scripts/page-text-recon.ps1). Reads only.
   readPage(cap: number): Promise<PageRead>;
+  // SAFE. M43c. The one file selected in the target window, when that window is File Explorer (the tab in
+  // front) or the desktop (scripts/explorer-selection-recon.ps1). Reads which item is selected and its size
+  // and attributes from the disk; never opens the file. A cloud-only OneDrive file is refused here, before
+  // anything could fetch it.
+  selectedFile(): Promise<FileSelection>;
+  // SAFE. M43c. What kind of window the target is, so the planner can pick the reader that fits it
+  // (core/pageRequest.ts): a Chromium browser, File Explorer, the desktop, or anything else.
+  frontKind(): Promise<FrontKind>;
 }
+
+// What `selectedFile` found (M43c). `how` says which way the window was read, for the log: "tab-top" (the
+// Explorer tab whose own window is first in the stacking order, the recon's method), "single-tab" (a window
+// with one tab) or "desktop". `none`: "not-explorer" (the target is neither), "nothing" (no item selected; a
+// focused item does not count), "several", "not-a-file" (a folder, or an item that is not a regular file on
+// disk, such as a file inside a zip), "cloud-only" (OneDrive "files on demand": reading it would download it).
+export type FileSelection =
+  | { kind: "file"; path: string; bytes: number; how: "tab-top" | "single-tab" | "desktop" }
+  | { kind: "none"; why: "not-explorer" | "nothing" | "several" | "not-a-file" | "cloud-only" };
+
+export type FrontKind = "browser" | "explorer" | "desktop" | "other";
+
+// M43c. Reading a file's text, implemented in `/main` (src/main/files/readDocument.ts: Node's fs, pdfjs-dist,
+// mammoth), so `/core` never imports a file library. At most `cap` characters. Reads only.
+export interface DocumentReader {
+  read(path: string, cap: number): Promise<DocumentRead>;
+}
+
+// `none`:
+//   - "unsupported": not a text, code, .pdf or .docx file;
+//   - "too-big": over the file-size cap, refused before reading;
+//   - "no-text": nothing readable came out (a scanned PDF has no text layer; an empty file);
+//   - "binary": a text-named file that holds NUL bytes;
+//   - "password": a password-protected PDF;
+//   - "damaged": the PDF or .docx could not be parsed;
+//   - "unreadable": the disk refused (gone, locked, no permission).
+export type DocumentRead =
+  | { kind: "text"; text: string; truncated: boolean; format: "text" | "pdf" | "docx"; pages?: number }
+  | { kind: "none"; why: "unsupported" | "too-big" | "no-text" | "binary" | "password" | "damaged" | "unreadable" };
 
 // What `readPage` found (M43b). `none`: "no-page" when the window has no web page to read (not a
 // Chromium browser, or no tab content), "not-ready" when the page was there but never became
@@ -797,6 +834,9 @@ export interface ToolDeps {
   jobs?: JobsReader;
   // M43a. Web search. Same "unavailable default" rule as every surface above.
   webSearch: WebSearchSurface;
+  // M43c. Reading the text of a file the user selected (readFile). Same "unavailable default" rule as every
+  // surface above: a planner built without it reads no file.
+  documents: DocumentReader;
 }
 
 // A handler returns the text to display; it throws on failure (planner catches).
@@ -1193,6 +1233,9 @@ export interface PlannerOutcome {
   // M43b, F7. Present only when the model answered in words (or not at all) and the instruction asked about
   // the page in front, so readPage ran instead (core/pageRequest.ts). The `[main]` line says "[page asked for]".
   pageAsked?: true;
+  // M43c. Present only when the model chose readPage or readFile and the window in front needed the other, so
+  // that one ran instead (core/pageRequest.ts). The `[main]` line says "[reader for the window in front]".
+  readerSwapped?: true;
   // What the model actually sent, when what it sent was REFUSED before anything ran (M19) — a
   // plan that failed validation, or a single call naming a tool that is not on the menu.
   //

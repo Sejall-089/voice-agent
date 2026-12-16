@@ -1,6 +1,8 @@
 import { ElementNotFoundError } from "../errors.ts";
 import type {
   ElementSurface,
+  FileSelection,
+  FrontKind,
   NativeRect,
   PageRead,
   TargetCheck,
@@ -48,6 +50,14 @@ export class UnavailableElements implements ElementSurface {
   // M43b. Reading the page needs the window reader too (her call, 2026-12-16: page reading is part
   // of Pointing), so it refuses with the same sentence, which names the setting.
   readPage(): Promise<PageRead> {
+    return Promise.reject(unavailable());
+  }
+
+  selectedFile(): Promise<FileSelection> {
+    return Promise.reject(unavailable());
+  }
+
+  frontKind(): Promise<FrontKind> {
     return Promise.reject(unavailable());
   }
 }

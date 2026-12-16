@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
-import { asksAboutThePage, pageInsteadOfAnswer } from "../src/core/pageRequest.ts";
+import { asksAboutAFile, asksAboutThePage, readerForWindow, readerInsteadOfAnswer } from "../src/core/pageRequest.ts";
 import { Planner } from "../src/core/planner.ts";
 import { buildRegistry } from "../src/core/registry.ts";
 import { PAGE_CAP, PDF_IN_BROWSER } from "../src/core/tools/readPage.ts";
@@ -43,20 +43,25 @@ describe("asksAboutThePage", () => {
   });
 });
 
-describe("pageInsteadOfAnswer", () => {
+// M43c renamed it and gave it the window's kind. With a window that says nothing ("other"), the F7 rule is
+// unchanged: page words pick readPage.
+describe("readerInsteadOfAnswer, with a window that says nothing (F7 as it was)", () => {
   it("is readPage when it is on the menu as itself", () => {
-    expect(pageInsteadOfAnswer("summarize this page", buildRegistry({ gmail: false, pointing: true }))?.name).toBe("readPage");
+    expect(readerInsteadOfAnswer("summarize this page", "other", buildRegistry({ gmail: false, pointing: true }))?.name).toBe("readPage");
   });
 
   it("is null with Pointing off: the not-set-up stub, or no readPage at all, keeps the picture's answer", () => {
     const stubbed = buildRegistry({ gmail: false, pointing: false, notSetUp: { pointing: "Pointing is off. Turn it on, then restart the app." } });
     expect(stubbed.find((tool) => tool.name === "readPage")?.notSetUp).toBeDefined();
-    expect(pageInsteadOfAnswer("summarize this page", stubbed)).toBeNull();
-    expect(pageInsteadOfAnswer("summarize this page", buildRegistry({ gmail: false }))).toBeNull();
+    expect(readerInsteadOfAnswer("summarize this page", "other", stubbed)).toBeNull();
+    expect(readerInsteadOfAnswer("summarize this page", "browser", stubbed)).toBeNull();
+    expect(readerInsteadOfAnswer("what's in this file", "explorer", stubbed)).toBeNull();
+    expect(readerInsteadOfAnswer("summarize this page", "other", buildRegistry({ gmail: false }))).toBeNull();
   });
 
   it("is null when the words are not about the page", () => {
-    expect(pageInsteadOfAnswer("what's the capital of Australia?", buildRegistry({ gmail: false, pointing: true }))).toBeNull();
+    expect(readerInsteadOfAnswer("what's the capital of Australia?", "browser", buildRegistry({ gmail: false, pointing: true }))).toBeNull();
+    expect(readerInsteadOfAnswer("what's the capital of Australia?", "explorer", buildRegistry({ gmail: false, pointing: true }))).toBeNull();
   });
 });
 
@@ -137,5 +142,96 @@ describe("the planner: a page question answered from the picture reads the page 
     expect(outcome).toMatchObject({ status: "ok", tool: "summarize" });
     expect(outcome.pageAsked).toBeUndefined();
     expect(w.elements.pageReads).toEqual([]);
+  });
+});
+
+// M43c. The window the hotkey snapshotted decides which reader: "summarize this pdf" means the page in a
+// browser and the selected file in Explorer, and only the window can tell.
+describe("asksAboutAFile", () => {
+  it.each(["What's in this file?", "summarize this document", "what does this PDF say", "explain this doc", "read the selected file", "what's the total in this spreadsheet"])(
+    "about a file: %s",
+    (instruction) => expect(asksAboutAFile(instruction)).toBe(true),
+  );
+  it.each(["what's on this page", "file a bug about the login", "what's the capital of Australia?", "summarize this"])(
+    "not about a file: %s",
+    (instruction) => expect(asksAboutAFile(instruction)).toBe(false),
+  );
+});
+
+describe("the reader for the window in front (M43c)", () => {
+  const menu = buildRegistry({ gmail: false, pointing: true });
+
+  it.each<[string, "browser" | "explorer" | "desktop" | "other", string]>([
+    ["summarize this pdf", "browser", "readPage"],
+    ["summarize this pdf", "explorer", "readFile"],
+    ["summarize this pdf", "desktop", "readFile"],
+    ["summarize this page", "explorer", "readFile"],
+    ["what's in this file", "browser", "readPage"],
+    ["what's in this file", "other", "readFile"],
+    ["summarize this page", "other", "readPage"],
+  ])("a plain answer to %j with %s in front runs %s", (instruction, front, reader) => {
+    expect(readerInsteadOfAnswer(instruction, front, menu)?.name).toBe(reader);
+  });
+
+  it("a chosen reader is swapped for the one the window needs, both ways", () => {
+    expect(readerForWindow("readPage", "explorer", menu)?.name).toBe("readFile");
+    expect(readerForWindow("readPage", "desktop", menu)?.name).toBe("readFile");
+    expect(readerForWindow("readFile", "browser", menu)?.name).toBe("readPage");
+  });
+
+  it("kept: the right reader already, a window that says nothing, any other tool, Pointing off", () => {
+    expect(readerForWindow("readFile", "explorer", menu)).toBeNull();
+    expect(readerForWindow("readPage", "browser", menu)).toBeNull();
+    expect(readerForWindow("readPage", "other", menu)).toBeNull();
+    expect(readerForWindow("summarize", "explorer", menu)).toBeNull();
+    const off = buildRegistry({ gmail: false, pointing: false, notSetUp: { pointing: "Pointing is off. Turn it on, then restart the app." } });
+    expect(readerForWindow("readPage", "explorer", off)).toBeNull();
+  });
+});
+
+describe("the planner: the reader for the window in front (M43c)", () => {
+  const SELECTED = { kind: "file" as const, path: "C:\\Users\\sejal\\Downloads\\report.pdf", bytes: 12, how: "tab-top" as const };
+  function explorerWorld(choice: ToolChoice) {
+    const context: CapturedContext = { selectedText: null, activeApp: null, activeWindowTitle: "Downloads - File Explorer" };
+    const shell = new MockShell({ context });
+    const llm = new FakeLLM(choice, "Revenue grew.");
+    const log = new InMemoryActionLog();
+    const elements = new FakeElements({ trees: [], front: "explorer", selection: SELECTED, page: ARTICLE });
+    const documents = { reads: 0, read: async () => { documents.reads += 1; return { kind: "text" as const, format: "pdf" as const, text: "Revenue grew 12 percent.", truncated: false }; } };
+    const planner = new Planner(
+      llm, shell, buildRegistry({ gmail: false, pointing: true }), new NoopMemoryResolver(), log,
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, elements,
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, documents,
+    );
+    const run = (instruction: string) =>
+      planner.run(instruction, { context, planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 0, screenBytes: 0 } });
+    return { elements, documents, run };
+  }
+
+  it("Explorer in front, readPage chosen: readFile runs instead, and the outcome says so", async () => {
+    const w = explorerWorld({ kind: "tool", name: "readPage", input: { ask: "summarize it" } });
+    const outcome = await w.run("summarize this pdf");
+    expect(outcome).toMatchObject({ status: "ok", tool: "readFile", readerSwapped: true });
+    expect(w.elements.pageReads).toEqual([]);
+    expect(w.documents.reads).toBe(1);
+  });
+
+  it("Explorer in front, a plain answer to file words: readFile runs", async () => {
+    const w = explorerWorld({ kind: "none", text: "This looks like a quarterly report." });
+    expect(await w.run("what's in this file?")).toMatchObject({ status: "ok", tool: "readFile", pageAsked: true });
+  });
+
+  it("Explorer in front, readPage as a ONE-STEP PLAN: the same swap (the planner's second path)", async () => {
+    const w = explorerWorld({ kind: "plan", steps: [{ tool: "readPage", arguments: { ask: "summarize it" }, describe: "Read the page" }] });
+    const outcome = await w.run("summarize this pdf");
+    expect(outcome).toMatchObject({ status: "ok", tool: "readFile", readerSwapped: true });
+    expect(w.elements.pageReads).toEqual([]);
+  });
+
+  it("Explorer in front, readFile chosen: left as it is", async () => {
+    const w = explorerWorld({ kind: "tool", name: "readFile", input: { ask: "x" } });
+    const outcome = await w.run("summarize this pdf");
+    expect(outcome).toMatchObject({ status: "ok", tool: "readFile" });
+    expect(outcome.readerSwapped).toBeUndefined();
   });
 });

@@ -4,7 +4,8 @@
 > (failed, F5), 7.1 and 7.2 (optional, test-verified only). F2 and F4 fixed and re-watched. F1 open (her
 > call). **F3 and F5 fixed (`giveLink`) and re-watched in §8, 2026-12-16; F6 (found at 8.5) fixed and re-watched the
 > same day: §8 6 of 6.** In all 24 of 28 ticked. **§9 (M43b, `readPage`) run 2026-12-16: 7 of 9 ticked; 9.6 failed (F7), 9.9 optional and not run.** In all 31 of 37.
-> **F7 and F8 fixed the same day and re-watched in §10: 4 of 4.** In all 35 of 41 ticked.
+> **F7 and F8 fixed the same day and re-watched in §10: 4 of 4.** In all 35 of 41 ticked. **§11 (M43c part 1,
+> `readFile`) added 2026-12-16, not yet run: 12 boxes.** In all 35 of 53.
 > Below, the original note:
 >
 > **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No
@@ -280,6 +281,47 @@ Pull and restart the app, with Pointing and "Let it see my screen" both on.
       **Expect:** "Canberra", answered as before, with no page read.
   *(Sejal, 2026-12-16: passed with another plain question, "How many planets are there on our galaxy?":
   `answered`, no page read.)*
+
+## 11. M43c: the file selected in Explorer (`readFile`)
+
+**First:** pull, restart the app, Pointing on. Each box names the log lines that prove the path ran:
+`[pointing] window kind … ms (explorer)`, `[pointing] file selection … ms (.pdf, … bytes, tab-top)` (the extension,
+the size and how the window was read; never the name), then the `[main]` line with `readFile`. Use files of your
+own choosing; nothing here is fetched or saved.
+
+- [ ] **11.1** **A .txt selected in File Explorer. Say** "what's in this file?"
+      **Expect:** an answer about that file. Log: `file selection … (.txt, …)`, `readFile` ok.
+- [ ] **11.2** **Your PDF (the one from the recon) selected. Say** "summarize this PDF".
+      **Expect:** a summary of the file. `[main]` shows `readFile`; if it says `[reader for the window in front]`
+      the model chose `readPage` and the rule swapped it: note it, it's still a pass.
+- [ ] **11.3** **Your .docx selected. Ask** a question only it answers.
+      **Expect:** the answer from the document.
+- [ ] **11.4** **A file on the desktop selected** (click it on the desktop, then the hotkey).
+      **Expect:** an answer about it; the log says `desktop`.
+- [ ] **11.5** **Two tabs, the same folder, a different file selected in each.** Ask with the first tab in front,
+      then switch tabs and ask again.
+      **Expect:** each answer is about the file in the tab in front, and both log lines say `tab-top`.
+- [ ] **11.6** **A scanned or picture-only PDF selected** (a phone photo saved as PDF works). **Say** "what's in
+      this file?"
+      **Expect:** "That PDF has no text I can read. It may be scanned." Not run in the recon, so this is new.
+- [ ] **11.7** **Refusals, one at a time:** several files selected; a folder; a zip; a .xlsx.
+      **Expect, in order:** "Select just one file, then ask me again." / "That's a folder or something that
+      isn't a file. Select one file." / "I can't read .zip files yet." / "I can't read .xlsx files yet."
+- [ ] **11.8** **The online-only OneDrive file from the recon selected. Say** "what's in this file?"
+      **Expect:** "That file is only in OneDrive. Open it once, then ask me again." Afterwards its icon is still a
+      cloud: nothing was downloaded.
+- [ ] **11.9** **Nothing selected in Explorer** (click empty space). **Say** "what's in this file?"
+      **Expect:** "Nothing is selected. Select a file, then ask me again." (Part 2 will add a
+      button here.)
+- [ ] **11.10** **The window decides:** with Explorer in front and a PDF selected, **say** "summarize this pdf";
+      then with a web page in Brave in front, **say** the same.
+      **Expect:** the first reads the file (`readFile`), the second the page (`readPage`).
+- [ ] **11.11** **A PDF open in Brave. Say** "summarize this page".
+      **Expect:** the new sentence: "I can't read a PDF open in the browser. If it's on your PC, select it in File
+      Explorer and ask me again."
+- [ ] **11.12** **Privacy:** after 11.2, open the log (`%APPDATA%\voice-agent\logs\voice-agent.log`) and search for
+      the PDF's file name and an unusual word from it. Also search for `napi-rs`.
+      **Expect:** none found. Only the extension and the size are there.
 
 ---
 

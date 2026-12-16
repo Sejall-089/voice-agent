@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timedChooser, timedElements } from "../src/main/uia/timedPointing.ts";
 import { ChooserError, ElementNotFoundError } from "../src/core/errors.ts";
-import type { PageRead,
+import type { FileSelection, FrontKind, PageRead,
   Candidate,
   ChoiceResult,
   ElementChooser,
@@ -59,8 +59,13 @@ function surface(
     verifyTarget: () => after<TargetCheck>("verifyTarget", { stillCurrent: true, rect: WINDOW.windowRect }),
     readInner: () => after<NativeRect | null>("readInner", inner),
     readPage: () => after<PageRead>("readPage", PAGE_READ),
+    selectedFile: () => after<FileSelection>("selectedFile", SELECTION),
+    frontKind: () => after<FrontKind>("frontKind", "explorer"),
   };
 }
+
+// M43c. A selection whose name and folder stand in for what must never be logged.
+const SELECTION: FileSelection = { kind: "file", path: "C:\\Users\\sejal\\SECRET-FOLDER\\SECRET-NAME.pdf", bytes: 270684, how: "tab-top" };
 
 // M43b. A page the size of the recon's Brave article, with its text and address standing in for
 // what must never be logged.
@@ -194,5 +199,23 @@ describe("timing the page read (M43b)", () => {
     const timed = timedElements({ ...inner, readPage: () => Promise.resolve(none) }, clock.now, (l) => lines.push(l));
     expect(await timed.readPage(60_000)).toBe(none);
     expect(lines).toEqual(["[pointing] page read 0 ms (no page: not-ready, waited 3010 ms)"]);
+  });
+});
+
+describe("timing the file selection and the window kind (M43c)", () => {
+  it("logs the extension, the size and which way the window was read; never the name or the folder", async () => {
+    const clock = new Clock();
+    const lines: string[] = [];
+    const timed = timedElements(surface(clock, { selectedFile: 80 }), clock.now, (l) => lines.push(l));
+    await timed.selectedFile();
+    expect(lines).toEqual(["[pointing] file selection 80 ms (.pdf, 270684 bytes, tab-top)"]);
+    expect(lines.join(" ")).not.toMatch(/SECRET|sejal|Users/);
+  });
+
+  it("logs a refusal's reason and the window kind", async () => {
+    const clock = new Clock();
+    const lines: string[] = [];
+    await timedElements(surface(clock, { frontKind: 3 }), clock.now, (l) => lines.push(l)).frontKind();
+    expect(lines).toEqual(["[pointing] window kind 3 ms (explorer)"]);
   });
 });

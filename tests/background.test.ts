@@ -68,6 +68,7 @@ const APPROVED: Readonly<Record<string, "ok" | "foreground-only">> = {
   giveLink: "ok",
   // M43b: the page open at that moment, like readEmail.
   readPage: "foreground-only",
+  readFile: "foreground-only",
   openApp: "foreground-only",
   searchSpotify: "foreground-only",
   // Hit the current media session, overwrite the clipboard, or speak.

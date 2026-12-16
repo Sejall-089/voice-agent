@@ -370,8 +370,10 @@ dialog, which becomes the app's own.
 - **`readPage`** (M43b) reads the text of the browser page in front through UI Automation. **The app never
   fetches a page.** Chrome, Edge and Brave; up to 60,000 characters; a PDF in the browser is refused. It is
   offered only with Pointing on (her call, 2026-12-16), through the same reader and the hotkey's snapshot.
-- **`readFile`** (M43c) reads the one file selected in File Explorer (text, PDF, Word), with an open-file
-  dialog that only a press of its button opens.
+- **`readFile`** (M43c) reads the one file selected in File Explorer or on the desktop (text, PDF, Word .docx),
+  in main, only when asked, offered only with Pointing on. Its name goes to the model without the folder. A
+  cloud-only OneDrive file is refused, never downloaded. Part 2 (not built yet) adds an open-file dialog that
+  only a press of its button opens.
 - **Content is data:** a page's, a file's or a search's text is shown, spoken and answered from, never put
   in a planning prompt, and never logged (a character count at most).
 - **Still out**: fetching pages, OCR, Excel and PowerPoint, several files at once, search under the
@@ -11385,6 +11387,53 @@ Post-v0:
             key check dropping the code.
           - Its re-watch is the live pass: an empty account should read "Your OpenAI account has no credit
             left."
+      - **M43c recon done (2026-12-16; `scripts/explorer-selection-recon.ps1` and `scripts/document-read-recon.mjs`,
+        read-only, no names or text printed; her runs in `docs/M43-plan.md` M43c).**
+        - The tab in front is the top of the tab windows' stacking order (two tabs on one folder, her click
+          followed both times). A zip is a folder AND a regular file to the shell; a file inside a zip is not
+          on disk; a cloud-only file carries 0x501620 and reading its attributes did not fetch it.
+        - pdfjs-dist 6.5.438 read her PDF in 178 ms, mammoth 1.13.1 her .docx in 40 ms. A scanned PDF was not
+          run: it stays a live box.
+      - **M43c part 1 built (2026-12-16): `readFile`, the selected file** (ARCHITECTURE.md §4m).
+        - The host reports (`EXPLORERSEL`), core judges (`core/files/selection.ts`): one item, a regular file on
+          disk, not cloud-only. Main reads it (`main/files/readDocument.ts`): text by extension, PDF, .docx; 25
+          MB and 60,000-character caps. The tool sends the file between `<file>` markers, its name only.
+        - **The reader for the window in front** (`core/pageRequest.ts`): the host says browser, Explorer,
+          desktop or other (`FRONTKIND`); a plain answer to page or file words runs the reader that window needs,
+          and a lone readPage or readFile (or a one-step plan of one) is swapped to fit it. "Summarize this pdf"
+          means the page in a browser and the file in Explorer.
+        - `readPage`'s PDF sentence now points at Explorer: "I can't read a PDF open in the browser. If it's on
+          your PC, select it in File Explorer and ask me again."
+        - **Packaging:** pdfjs's optional canvas backend (38 MB) and its unused parts are left out
+          (`electron-builder.yml`). `scripts/readfile-packaged-recon.mjs`, run on a copy of the built `app.asar`
+          with nothing above it to find the canvas in: ALL PASSED (a PDF and a .docx read, the canvas not
+          found). app.asar 27.3 MB (beta.4) → 35.0 MB; installer 126.04 MB (beta.5) → 127.23 MB.
+        - pdfjs's three load-time warnings about the canvas quote the install path, with the Windows user name,
+          and every console line reaches the log file: `loadQuietly` drops exactly those three while it loads.
+        - Tests: 6,036 passed, 167 skipped, 249 files (new: `readFile`, `readDocument` on real PDFs and .docx
+          made from bytes, password-protected included, `explorerSel`). Real host on her desktop: a .txt read
+          by `desktop`; the taskbar `not-explorer`.
+        - **Mutation pass, 14, all caught** (one only after its test was written):
+
+          | Rule | Mutation | Caught by |
+          |---|---|---|
+          | exactly one item | two accepted | 1 |
+          | the disk decides "a file" | the regular-file answer ignored (zip, folder) | 3 |
+          | cloud-only refused | the flags ignored | 2 |
+          | the name, never the folder | the full path sent | 2 |
+          | the cap line | dropped | 1 |
+          | the log line has no name | the path logged | 1 |
+          | the swap, lone call | not applied | 1 |
+          | a plain answer under file words | kept | 1 |
+          | a damaged PDF | reported as no text | 1 |
+          | the window picks the reader | the words alone pick it | 4 |
+          | the swap, one-step plan | not applied | **survived**, then 1 (test added) |
+          | the snapshot window | the window in front (0) asked | 1 |
+          | nothing of the file in the action log | the answer carries the path | 2 |
+          | pdfjs's canvas warnings dropped | let through | 1 |
+
+        - Not run: a paid eval (none asked for). Open: part 2 ("Choose a file…"), and her live pass,
+          `docs/M43-live-checklist.md` §11.
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.

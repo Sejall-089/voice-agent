@@ -59,7 +59,10 @@ truth for scope, stack, and decisions.
   can be cold for about 1 s; PDFs give almost nothing; `docs/M43-plan.md`). **M43b is built** (2026-12-16: `readPage`, with Pointing on only, her call; 11 mutations caught); her live
   pass 2026-12-16: 7 of 9 (§9). F7 (a PDF answered from the screenshot, no tool) and F8 (`ask` filled with
   screenshot guesses) are fixed (5 mutations caught) and re-watched 2026-12-16 (§10, 4 of 4). M43c (`readFile`)'s
-  recon is next. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+  recon is done (her runs, `docs/M43-plan.md`); **M43c part 1 is built** (2026-12-16: the file selected in Explorer or on
+  the desktop, text, PDF and .docx, with Pointing on; the window in front picks readPage or readFile; 14 mutations
+  caught; the packaged check passed; spec.md §9 M43c). Her live pass is §11 (12 boxes, not yet run); part 2
+  ("Choose a file…") is next. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

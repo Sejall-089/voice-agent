@@ -124,6 +124,7 @@ import { GoogleCalendar } from "../core/calendar/GoogleCalendar.ts";
 import { GoogleCalendarAuth } from "../core/calendar/GoogleCalendarAuth.ts";
 import { UnavailableCalendar } from "../core/calendar/UnavailableCalendar.ts";
 import { UnavailableWebSearch } from "../core/search/UnavailableWebSearch.ts";
+import { FileDocumentReader } from "./files/readDocument.ts";
 import { WindowsScreen } from "./screen/WindowsScreen.ts";
 import { UnavailableScreen } from "../core/screen/UnavailableScreen.ts";
 import { WindowsElements } from "./uia/WindowsElements.ts";
@@ -887,6 +888,8 @@ app.whenReady().then(async () => {
     config,
     (def) => notSetUp(def.id as Feature),
   );
+  // M43c. One reader for the app; it holds nothing between reads (pdfjs is loaded on first use).
+  const documents = new FileDocumentReader();
   const tools = buildRegistry({
     gmail: gmail !== null,
     notion: notion !== null,
@@ -1134,6 +1137,8 @@ app.whenReady().then(async () => {
       // M37b fix: the runner's one clipboard memory, not a fresh one per job (core/clipboardMemory.ts).
       parts.clipboard,
       webSearch ?? new UnavailableWebSearch(),
+      // M43c. The selected file's text, read in main. readFile is offered only with Pointing on.
+      documents,
     );
 
   // The speech queue, wired both ways: the session plays THROUGH the shell, and the shell

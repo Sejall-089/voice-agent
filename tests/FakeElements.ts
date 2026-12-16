@@ -5,6 +5,8 @@ import type {
   InnerQuery,
   TargetCheck,
   NativeRect,
+  FileSelection,
+  FrontKind,
   PageRead,
   UiElement,
   WindowElements,
@@ -238,6 +240,16 @@ export interface FakeElementsOptions {
   // Thrown by readPage(): the real reader throws an ElementNotFoundError("unreadable") on an ERR
   // line or a timeout.
   failPage?: Error;
+  // M43c. What selectedFile() finds; absent means "not-explorer", every window that is neither Explorer nor
+  // the desktop. Async with `selectionDelayMs` (default 5): the real read is a cross-process round trip
+  // into Explorer (about 80 ms in recon).
+  selection?: FileSelection;
+  selectionDelayMs?: number;
+  // Thrown by selectedFile(): the real reader throws an ElementNotFoundError("unreadable") on an ERR line
+  // ("explorer-unreadable", "no-target") or a timeout.
+  failSelection?: Error;
+  // M43c. What frontKind() answers; default "other".
+  front?: FrontKind;
 }
 
 export class FakeElements implements ElementSurface {
@@ -264,6 +276,13 @@ export class FakeElements implements ElementSurface {
   private readonly page: PageRead;
   private readonly pageDelayMs: number;
   private readonly failPage: Error | undefined;
+  // M43c. How many times each was asked.
+  public selectionReads = 0;
+  public frontReads = 0;
+  private readonly selection: FileSelection;
+  private readonly selectionDelayMs: number;
+  private readonly failSelection: Error | undefined;
+  private readonly front: FrontKind;
 
   constructor(options: FakeElementsOptions | WindowElements) {
     const opts: FakeElementsOptions =
@@ -281,6 +300,23 @@ export class FakeElements implements ElementSurface {
     this.page = opts.page ?? { kind: "none", why: "no-page", waitedMs: 0 };
     this.pageDelayMs = opts.pageDelayMs ?? 5;
     this.failPage = opts.failPage;
+    this.selection = opts.selection ?? { kind: "none", why: "not-explorer" };
+    this.selectionDelayMs = opts.selectionDelayMs ?? 5;
+    this.failSelection = opts.failSelection;
+    this.front = opts.front ?? "other";
+  }
+
+  async selectedFile(): Promise<FileSelection> {
+    this.selectionReads += 1;
+    await new Promise((resolve) => setTimeout(resolve, this.selectionDelayMs));
+    if (this.failSelection) throw this.failSelection;
+    return this.selection;
+  }
+
+  async frontKind(): Promise<FrontKind> {
+    this.frontReads += 1;
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    return this.front;
   }
 
   async readPage(cap: number): Promise<PageRead> {

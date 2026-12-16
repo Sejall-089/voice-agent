@@ -120,7 +120,7 @@ describe("readPage: the handler", () => {
     expect(NO_PAGE).toBe("I can only read a web page in Chrome, Edge or Brave, with the page in front when you ask.");
     expect(PAGE_NOT_READY).toBe("That page wasn't ready to read. Make sure it's showing, then ask me again.");
     expect(PAGE_EMPTY).toBe("That page has no text I can read. It may be images only, or still loading.");
-    expect(PDF_IN_BROWSER).toBe("I can't read a PDF open in the browser yet.");
+    expect(PDF_IN_BROWSER).toBe("I can't read a PDF open in the browser. If it's on your PC, select it in File Explorer and ask me again.");
   });
 
   it("a reader failure reaches the planner as the reader's own refusal type", async () => {

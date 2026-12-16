@@ -41,6 +41,7 @@ const APPROVED: Record<string, string> = {
   openTarget: "open a web page",
   giveLink: "give a link",
   readPage: "read the page in front",
+  readFile: "read the selected file",
   remember: "save a fact to memory",
   sendMessage: "post a message to Slack",
   recall: "look up a saved fact",
@@ -69,8 +70,8 @@ const APPROVED: Record<string, string> = {
 };
 
 describe("every tool's plan phrase", () => {
-  it("covers all 30 tools, and is the approved phrase for each", () => {
-    expect(ALL).toHaveLength(30);
+  it("covers all 31 tools, and is the approved phrase for each", () => {
+    expect(ALL).toHaveLength(31);
     expect(Object.fromEntries(ALL)).toEqual(APPROVED);
   });
 

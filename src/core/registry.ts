@@ -24,6 +24,7 @@ import { moveEventTool } from "./tools/moveEvent.ts";
 import { elaborateTool } from "./tools/elaborate.ts";
 import { pointAtTool } from "./tools/pointAt.ts";
 import { readPageTool } from "./tools/readPage.ts";
+import { readFileTool } from "./tools/readFile.ts";
 import { jobStatusTool } from "./tools/jobStatus.ts";
 import { tellTimeTool } from "./tools/tellTime.ts";
 
@@ -98,7 +99,9 @@ export const speechTools: Tool[] = [elaborateTool];
 //
 // M43b: `readPage` too (her call, 2026-12-16). It reads the page in the same window through the same
 // reader, and sends its text when asked, so it sits behind the same opt-in.
-export const pointingTools: Tool[] = [pointAtTool, readPageTool];
+// M43c: `readFile` too, for the same reason: the selection is read through the same host, and the file's
+// text is sent when asked.
+export const pointingTools: Tool[] = [pointAtTool, readPageTool, readFileTool];
 
 // The job-status tool (M23). Gated on there being job records to read: main.ts builds a
 // JobManager and passes `jobs: true`. A planner built without one — every test and eval that

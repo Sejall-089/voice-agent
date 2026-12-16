@@ -23,7 +23,8 @@ export const NO_PAGE =
   "I can only read a web page in Chrome, Edge or Brave, with the page in front when you ask.";
 export const PAGE_NOT_READY = "That page wasn't ready to read. Make sure it's showing, then ask me again.";
 export const PAGE_EMPTY = "That page has no text I can read. It may be images only, or still loading.";
-export const PDF_IN_BROWSER = "I can't read a PDF open in the browser yet.";
+// M43c: a PDF saved on the PC can now be read from File Explorer, so the sentence says how.
+export const PDF_IN_BROWSER = "I can't read a PDF open in the browser. If it's on your PC, select it in File Explorer and ask me again.";
 export const FIRST_PART = "I read only the first part of this page: it's longer than I can read at once.";
 
 const READ_PAGE_SYSTEM = [
@@ -65,6 +66,14 @@ export function siteOfAddress(address: string): string | null {
 // covers. So the request is the USER'S OWN WORDS when this is a lone call (M36: the step that writes the words
 // gets the user's words, not another model's restatement). In a chain the words cover every step ("summarize
 // this page and post it to #general"), so the step's `ask` is the request and the user's words come with it.
+// The request lines both readers send (readFile reuses this, M43c): the user's own words on a lone call,
+// the step's `ask` with the words after it in a chain.
+export function requestLines(ask: string, said: { words: string; chained: boolean } | null): string[] {
+  const words = said?.words.trim() ?? "";
+  const request = words !== "" && said?.chained !== true ? words : ask;
+  return [`Request: ${request}`, ...(words !== "" && said?.chained === true ? [`The user's own words: ${words}`] : [])];
+}
+
 export function pageMessage(
   ask: string,
   page: Extract<PageRead, { kind: "page" }>,
@@ -72,11 +81,8 @@ export function pageMessage(
 ): string {
   const site = siteOfAddress(page.address);
   const body = page.text.replace(/<\/page>/gi, "</ page>");
-  const words = said?.words.trim() ?? "";
-  const request = words !== "" && said?.chained !== true ? words : ask;
   return [
-    `Request: ${request}`,
-    ...(words !== "" && said?.chained === true ? [`The user's own words: ${words}`] : []),
+    ...requestLines(ask, said),
     `The page is on: ${site ?? "an unknown site"}`,
     ...(page.truncated ? ["Only the first part of the page is included."] : []),
     "<page>",
@@ -92,7 +98,8 @@ export const readPageTool: Tool = {
     "with it: summarize it, answer a question about it, find something on it. Use this when they mean the " +
     "page they are looking at: 'this page', 'this article', 'this site', 'the page I'm on', 'what does this " +
     "page say'. Put what they want done in `ask`, in their own words. It reads what is on screen and fetches " +
-    "nothing. Not for the email open in Gmail (readEmail), and not for text they copied (summarize, rewrite).",
+    "nothing. Not for the email open in Gmail (readEmail), not for a file selected in File Explorer or on the " +
+    "desktop (readFile), and not for text they copied (summarize, rewrite).",
   inputSchema: {
     type: "object",
     properties: {

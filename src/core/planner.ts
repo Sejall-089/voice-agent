@@ -9,6 +9,7 @@ import { UnavailableGmail } from "./gmail/UnavailableGmail.ts";
 import { UnavailableNotion } from "./notion/UnavailableNotion.ts";
 import { UnavailableCalendar } from "./calendar/UnavailableCalendar.ts";
 import { UnavailableWebSearch } from "./search/UnavailableWebSearch.ts";
+import { UnavailableDocuments } from "./files/UnavailableDocuments.ts";
 import { UnavailableScreen } from "./screen/UnavailableScreen.ts";
 import { UnavailableElements } from "./screen/UnavailableElements.ts";
 import { UnavailableChooser } from "./screen/UnavailableChooser.ts";
@@ -29,7 +30,7 @@ import {
   SCREEN_QUESTION_NOT_REWRITE,
   withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
-import { pageInsteadOfAnswer } from "./pageRequest.ts";
+import { isReader, readerForWindow, readerInsteadOfAnswer, asksAboutAFile, asksAboutThePage } from "./pageRequest.ts";
 import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
@@ -93,6 +94,8 @@ import type {
   ToolDeps,
   ToolResult,
   WebSearchSurface,
+  DocumentReader,
+  FrontKind,
   ToolInput,
 } from "./types.ts";
 
@@ -291,6 +294,8 @@ export class Planner {
     // M43a. Web search. Same rule as every surface above: the default refuses, so a planner built
     // without one cannot search.
     private readonly webSearch: WebSearchSurface = new UnavailableWebSearch(),
+    // M43c. Reading a selected file's text (src/main/files/readDocument.ts). Same rule: the default refuses.
+    private readonly documents: DocumentReader = new UnavailableDocuments(),
   ) {}
 
   // `captured` is what was on the clipboard, and whether an email was open, WHEN THE
@@ -506,7 +511,11 @@ export class Planner {
     if (choice.kind === "none") {
       // M43b, F7 (core/pageRequest.ts): the words asked about the page in front, and the model answered
       // from the picture of it (or said nothing). Read the page instead, with the user's words as the ask.
-      const reader = pageInsteadOfAnswer(instruction, this.registry);
+      // M43c: or about the selected file, and the window in front decides which reader.
+      const reader =
+        asksAboutThePage(instruction) || asksAboutAFile(instruction)
+          ? readerInsteadOfAnswer(instruction, await this.frontKind(), this.registry)
+          : null;
       if (reader !== null) {
         const ran = await this.runStep(instruction, reader, { ask: instruction }, context, SINGLE);
         return { ...ran, pageAsked: true };
@@ -537,7 +546,9 @@ export class Planner {
     // the site. Run giveLink instead, with the same arguments: it shows the link and opens nothing.
     // First, so every check below judges the tool that will actually run.
     const instead = linkInsteadOfOpen(instruction, found, this.registry);
-    const tool = instead ?? found;
+    // M43c (core/pageRequest.ts): a reader the model chose, swapped for the one the window in front needs.
+    const swapped = isReader(found.name) ? readerForWindow(found.name, await this.frontKind(), this.registry) : null;
+    const tool = swapped ?? instead ?? found;
     const name = tool.name;
     // F6 (core/linkRequest.ts): a link to the user's own page is never given, whatever the model guessed.
     if (givesOwnLink(instruction, name)) return await this.refuseLone(instruction, choice.name, OWN_LINK_NOT_GIVEN);
@@ -570,7 +581,18 @@ export class Planner {
     const stopped = await this.admit(instruction, [tool]);
     if (stopped !== null) return stopped;
     const ran = await this.runStep(instruction, tool, choice.input, context, SINGLE);
+    if (swapped !== null) return { ...ran, readerSwapped: true };
     return instead === null ? ran : { ...ran, linkAsked: true };
+  }
+
+  // M43c. The kind of the window snapshotted at the hotkey; "other" when it cannot be read (no reader, a
+  // host failure): the rule then leaves the model's choice alone.
+  private async frontKind(): Promise<FrontKind> {
+    try {
+      return await this.elements.frontKind();
+    } catch {
+      return "other";
+    }
   }
 
   private menuNames(): string[] {
@@ -702,6 +724,7 @@ export class Planner {
       elements: this.elements,
       chooser: this.chooser,
       webSearch: this.webSearch,
+      documents: this.documents,
       sleep: this.sleep,
       tier: null,
       chained: step.chained,
@@ -1033,13 +1056,16 @@ export class Planner {
       if (found === undefined) return await this.refuse(instruction);
       // The same link rule as a lone call (core/linkRequest.ts).
       const instead = linkInsteadOfOpen(instruction, found, this.registry);
-      const tool = instead ?? found;
+      // And the same reader rule (core/pageRequest.ts, M43c).
+      const swapped = isReader(found.name) ? readerForWindow(found.name, await this.frontKind(), this.registry) : null;
+      const tool = swapped ?? instead ?? found;
       if (givesOwnLink(instruction, tool.name)) return await this.refusePlan(instruction, proposed, OWN_LINK_NOT_GIVEN);
       const asked = await this.askBeforeLoneCall(instruction, tool, only.arguments);
       if (asked !== null) return asked;
       const stopped = await this.admit(instruction, [tool]);
       if (stopped !== null) return stopped;
       const ran = await this.runStep(instruction, tool, only.arguments, context, SINGLE);
+      if (swapped !== null) return { ...ran, readerSwapped: true };
       return instead === null ? ran : { ...ran, linkAsked: true };
     }
 

@@ -5,11 +5,14 @@ import { join } from "node:path";
 import { ElementNotFoundError } from "../../core/errors.ts";
 import { ReplyQueue } from "./replyQueue.ts";
 import { isStillCurrent } from "./stillCurrent.ts";
+import { judgeSelection, type SelectionFacts } from "../../core/files/selection.ts";
 import type {
   ElementSurface,
   InnerQuery,
   TargetCheck,
   NativeRect,
+  FileSelection,
+  FrontKind,
   PageRead,
   UiElement,
   WindowElements,
@@ -62,6 +65,11 @@ import type {
 //   PAGETEXT <hwnd> <cap>
 //                 -> "PAGETEXT <waitedMs> <0|1 cut> <base64 text> <base64 address>"
 //                    or "PAGETEXT none <no-page|not-ready> <waitedMs>" or "ERR <code>"   (M43b)
+//   EXPLORERSEL <hwnd>
+//                 -> "EXPLORERSEL seen <tab-top|single-tab|desktop> <count> <base64 path> <0|1 regular file>
+//                     <attributes> <bytes>" (what was seen; core/files/selection.ts decides)
+//                    or "EXPLORERSEL none not-explorer" or "ERR <code>"                  (M43c)
+//   FRONTKIND <hwnd> -> "FRONTKIND <browser|explorer|desktop|other>" or "ERR <code>"     (M43c)
 //
 // `<hwnd>` of 0 means "whatever is in the foreground right now", which is only correct before
 // this app's own window takes focus — M16.9 supplies the snapshot taken at hotkey time.
@@ -72,6 +80,10 @@ const ENUM_TIMEOUT_MS = 20_000; // measured at ~830ms through the host, with gen
 // M43b. A raw walk (150-335 ms in recon), up to 3 s of polling for a cold page, and GetText (up to
 // 100 ms at the 60,000-character cap), with headroom for a loaded machine.
 const PAGE_TIMEOUT_MS = 15_000;
+// M43c. The selection took about 80 ms in recon (the first window-handle read 35-47 ms, a cross-process
+// call into Explorer); headroom for a busy Explorer. The window kind is one class name and at most one
+// process lookup.
+const SELECTION_TIMEOUT_MS = 10_000;
 
 const HOST_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -106,6 +118,44 @@ public static class VaUia {
 
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
+
+# M43c: which file is selected in File Explorer. Copied from scripts/explorer-selection-recon.ps1, whose
+# runs settled the method (2026-12-16): every tab of one Explorer window is its own Shell.Windows() entry,
+# all with the SAME window handle, and both tabs' own windows report visible; the tab in front is the one
+# whose own window (IShellBrowser.GetWindow) is FIRST among the ShellTabWindowClass children in stacking
+# order (FindWindowEx). It followed her click in both runs.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+[ComImport, Guid("6d5140c1-7436-11ce-8034-00aa006009fa"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IVaServiceProvider { [PreserveSig] int QueryService(ref Guid sid, ref Guid iid, out IntPtr obj); }
+[ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IVaShellBrowser { [PreserveSig] int GetWindow(out IntPtr hwnd); [PreserveSig] int ContextSensitiveHelp(bool enter); }
+public static class VaFiles {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    public static string Cls(long h) { var s = new StringBuilder(256); GetClassName(new IntPtr(h), s, 256); return s.ToString(); }
+    public static uint Pid(long h) { uint p; GetWindowThreadProcessId(new IntPtr(h), out p); return p; }
+    // The ShellTabWindowClass children of an Explorer window, top of the stacking order first.
+    public static long[] TabWindows(long top) {
+        var list = new System.Collections.Generic.List<long>(); IntPtr after = IntPtr.Zero;
+        for (int i = 0; i < 64; i++) { after = FindWindowEx(new IntPtr(top), after, "ShellTabWindowClass", null); if (after == IntPtr.Zero) break; list.Add(after.ToInt64()); }
+        return list.ToArray();
+    }
+    // A tab's own window, asked from the tab; 0 when it cannot be had.
+    public static long TabWindow(object window) {
+        var sp = window as IVaServiceProvider; if (sp == null) return 0;
+        Guid sid = new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"); Guid iid = new Guid("000214E2-0000-0000-C000-000000000046");
+        IntPtr p; int hr = sp.QueryService(ref sid, ref iid, out p); if (hr != 0 || p == IntPtr.Zero) return 0;
+        try { var sb = (IVaShellBrowser)Marshal.GetObjectForIUnknown(p); IntPtr h; if (sb.GetWindow(out h) != 0) return 0; return h.ToInt64(); }
+        finally { Marshal.Release(p); }
+    }
+}
+'@
+$SHELL_APP = $null
+$BROWSERS = @("chrome", "msedge", "brave")
 
 $AE    = [System.Windows.Automation.AutomationElement]
 $TRUE_C = [System.Windows.Automation.Condition]::TrueCondition
@@ -386,6 +436,77 @@ while ($true) {
       if ($text.Length -gt $cap) { $text = $text.Substring(0, $cap); $cut = 1 }
       Write-Output ("PAGETEXT {0} {1} {2} {3}" -f $waited, $cut, (To-B64 $text), (To-B64 $address))
     }
+    elseif ($cmd -eq "EXPLORERSEL") {
+      # M43c: what is selected in the snapshotted window, REPORTED, not judged: core/files/selection.ts
+      # decides (a rule in this script could not be tested). For one item, the DISK says whether it is a regular
+      # file, its attributes and its size; never the shell's IsFolder (recon: a zip is both) or its Size (0 for
+      # a file selected in Home). Reading the attributes does not fetch a cloud-only file; nothing here opens it.
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      if ($null -eq $SHELL_APP) { $SHELL_APP = New-Object -ComObject Shell.Application }
+      $cls = [VaFiles]::Cls($h)
+      $doc = $null
+      $how = ""
+      if ($cls -eq "CabinetWClass") {
+        $mine = New-Object System.Collections.ArrayList
+        foreach ($w in @($SHELL_APP.Windows())) {
+          $wh = 0L
+          try { $wh = [int64]$w.HWND } catch { }
+          if ($wh -eq $h) { [void]$mine.Add($w) }
+        }
+        if ($mine.Count -eq 1) { $doc = $mine[0].Document; $how = "single-tab" }
+        elseif ($mine.Count -gt 1) {
+          $tabs = @([VaFiles]::TabWindows($h))
+          if ($tabs.Count -gt 0) {
+            foreach ($w in $mine) {
+              if ([VaFiles]::TabWindow($w) -eq $tabs[0]) { $doc = $w.Document; $how = "tab-top"; break }
+            }
+          }
+        }
+        if ($null -eq $doc) { Write-Output "ERR explorer-unreadable"; continue }
+      }
+      elseif ($cls -eq "Progman" -or $cls -eq "WorkerW") {
+        $dh = 0
+        $desk = $SHELL_APP.Windows().FindWindowSW(0, $null, 8, [ref]$dh, 1)
+        if ($null -ne $desk) { $doc = $desk.Document }
+        if ($null -eq $doc) { Write-Output "ERR explorer-unreadable"; continue }
+        $how = "desktop"
+      }
+      else { Write-Output "EXPLORERSEL none not-explorer"; continue }
+      $selected = New-Object System.Collections.ArrayList
+      foreach ($item in $doc.SelectedItems()) { [void]$selected.Add($item) }
+      $path = ""
+      $regular = 0
+      $attributes = 0
+      $bytes = 0
+      if ($selected.Count -eq 1) {
+        try { $path = [string]$selected[0].Path } catch { }
+        if (-not [string]::IsNullOrEmpty($path) -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+          $file = Get-Item -LiteralPath $path -Force
+          $path = $file.FullName
+          $regular = 1
+          $attributes = [int64]$file.Attributes
+          $bytes = $file.Length
+        }
+      }
+      Write-Output ("EXPLORERSEL seen {0} {1} {2} {3} {4} {5}" -f $how, $selected.Count, (To-B64 $path), $regular, $attributes, $bytes)
+    }
+    elseif ($cmd -eq "FRONTKIND") {
+      # M43c: what kind of window the snapshot is, for the planner's choice of reader. Chrome_WidgetWin_1 is
+      # every Chromium and Electron window (VS Code, Slack, this app), so the process decides "browser".
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      $cls = [VaFiles]::Cls($h)
+      $kind = "other"
+      if ($cls -eq "CabinetWClass") { $kind = "explorer" }
+      elseif ($cls -eq "Progman" -or $cls -eq "WorkerW") { $kind = "desktop" }
+      elseif ($cls -eq "Chrome_WidgetWin_1") {
+        $name = ""
+        try { $name = (Get-Process -Id ([VaFiles]::Pid($h))).ProcessName.ToLowerInvariant() } catch { }
+        if ($BROWSERS -contains $name) { $kind = "browser" }
+      }
+      Write-Output ("FRONTKIND {0}" -f $kind)
+    }
     else {
       Write-Output ("ERR {0}" -f (To-B64 ("unknown command: " + $cmd)))
     }
@@ -531,6 +652,25 @@ export class WindowsElements implements ElementSurface {
     return page;
   }
 
+  // M43c. The file selected in the window snapshotted at the hotkey, refused without a snapshot for the
+  // same reason as readPage (by now the window in front is this app's own bar).
+  async selectedFile(): Promise<FileSelection> {
+    if (this.options.target() === null) throw this.hostError("ERR no-target");
+    const line = await this.send(`EXPLORERSEL ${this.handle()}`, SELECTION_TIMEOUT_MS);
+    const selection = parseExplorerLine(line);
+    if (selection === undefined) throw this.hostError(line);
+    return selection;
+  }
+
+  // M43c. The kind of the snapshotted window; "other" with no snapshot (nothing to choose a reader for).
+  async frontKind(): Promise<FrontKind> {
+    if (this.options.target() === null) return "other";
+    const line = await this.send(`FRONTKIND ${this.handle()}`, PROBE_TIMEOUT_MS);
+    const kind = parseFrontKindLine(line);
+    if (kind === undefined) throw this.hostError(line);
+    return kind;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.child?.stdin.end();
@@ -576,6 +716,10 @@ export class WindowsElements implements ElementSurface {
         "unreadable",
         "That window closed while I was reading it — ask me again and I'll look at what's in front now.",
       );
+    }
+    // M43c. Explorer answered, but no tab or desktop view could be matched to the snapshotted window.
+    if (code === "explorer-unreadable") {
+      return new ElementNotFoundError("unreadable", "I couldn't read File Explorer just then. Ask me again.");
     }
     return new ElementNotFoundError(
       "unreadable",
@@ -758,6 +902,39 @@ export function parsePageLine(line: string): PageRead | undefined {
   if (!Number.isInteger(waitedMs) || waitedMs < 0 || (cut !== "0" && cut !== "1")) return undefined;
   if (!isBase64(text) || !isBase64(address)) return undefined;
   return { kind: "page", text: decode(text), address: decode(address), truncated: cut === "1", waitedMs };
+}
+
+// M43c. The host's EXPLORERSEL reply as what was seen, or undefined for anything else (an ERR line, a late
+// reply to another command, a malformed line), which the caller turns into a refusal. Strict: whole numbers,
+// base64 for the path (empty when nothing or several were selected, so split on single spaces keeps its
+// place), and `how` one of the three the host writes. `parseExplorerLine` then hands it to the judge.
+const SELECTION_HOW = ["tab-top", "single-tab", "desktop"] as const;
+export function parseSelectionFacts(line: string): SelectionFacts | "not-explorer" | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "EXPLORERSEL") return undefined;
+  if (parts[1] === "none") return parts[2] === "not-explorer" && parts.length === 3 ? "not-explorer" : undefined;
+  if (parts[1] !== "seen" || parts.length !== 8) return undefined;
+  const how = SELECTION_HOW.find((way) => way === parts[2]);
+  const [count, regular, attributes, bytes] = [parts[3], parts[5], parts[6], parts[7]].map(Number);
+  const path = parts[4] ?? "";
+  const whole = (n: number | undefined): n is number => n !== undefined && Number.isSafeInteger(n) && n >= 0;
+  if (how === undefined || !whole(count) || !whole(attributes) || !whole(bytes) || (regular !== 0 && regular !== 1) || !isBase64(path)) {
+    return undefined;
+  }
+  return { how, count, path: decode(path), regularFile: regular === 1, attributes, bytes };
+}
+
+export function parseExplorerLine(line: string): FileSelection | undefined {
+  const facts = parseSelectionFacts(line);
+  if (facts === undefined) return undefined;
+  return facts === "not-explorer" ? { kind: "none", why: "not-explorer" } : judgeSelection(facts);
+}
+
+const FRONT_KINDS = ["browser", "explorer", "desktop", "other"] as const;
+export function parseFrontKindLine(line: string): FrontKind | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "FRONTKIND" || parts.length !== 2) return undefined;
+  return FRONT_KINDS.find((kind) => kind === parts[1]);
 }
 
 function isBase64(value: string): boolean {

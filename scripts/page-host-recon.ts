@@ -7,10 +7,15 @@
 // no page text and no full address: the read's kind, its length, whether it was cut, the wait, and
 // the address's host.
 //
-//   npx vite-node scripts/page-host-recon.ts --hwnd <handle> [--cap 60000] [--wait <s>]
+//   npx vite-node scripts/page-host-recon.ts --hwnd <handle> [--cap 60000] [--wait <s>] [--file]
+//
+// --file (M43c): instead of the page, the window's kind (FRONTKIND) and the file selected in it
+// (EXPLORERSEL), through the same host. Prints the kind, the extension, the size and which way the window
+// was read (tab-top, single-tab, desktop); never the name or the folder. It never opens the file.
 //
 // --wait <s>: wait, then read the window in front instead (bring the browser forward by hand).
 import { WindowsElements } from "../src/main/uia/WindowsElements.ts";
+import { extensionOf } from "../src/core/fileName.ts";
 
 const argv = process.argv.slice(2);
 const flag = (name: string, fallback: string): string => {
@@ -18,6 +23,7 @@ const flag = (name: string, fallback: string): string => {
   return i === -1 || argv[i + 1] === undefined ? fallback : argv[i + 1]!;
 };
 const CAP = Number(flag("--cap", "60000"));
+const FILE = argv.includes("--file");
 const WAIT = Number(flag("--wait", "0"));
 let hwnd = Number(flag("--hwnd", "0"));
 
@@ -41,6 +47,19 @@ try {
     hwnd = front;
   }
   if (!Number.isSafeInteger(hwnd) || hwnd === 0) throw new Error("give --hwnd <handle> or --wait <s>");
+  if (FILE) {
+    const t0 = performance.now();
+    const kind = await reader.frontKind();
+    const t1 = performance.now();
+    const selection = await reader.selectedFile();
+    const t2 = performance.now();
+    const found =
+      selection.kind === "file"
+        ? `file, ${extensionOf(selection.path) || "no extension"}, ${selection.bytes} bytes, read by ${selection.how}`
+        : `none (${selection.why})`;
+    console.log(`hwnd ${hwnd}: kind ${kind} (${Math.round(t1 - t0)} ms); selection: ${found} (${Math.round(t2 - t1)} ms)`);
+    process.exit(0);
+  }
   const started = performance.now();
   const page = await reader.readPage(CAP);
   const ms = Math.round(performance.now() - started);

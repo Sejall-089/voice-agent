@@ -1046,6 +1046,46 @@ Reading the page is a third use of the pointing reader: same host, same snapshot
 4. **F7, the page rule** (`core/pageRequest.ts`, in the planner's plain-answer branch): page words ("this page",
    "this article", "this tab", "current page"…) answered in words or not at all run `readPage` instead, with
    the user's words, unless `readPage` is the not-set-up stub. The `[main]` line says `[page asked for]`.
+   M43c widened it to pick between two readers (§4m).
+
+## 4m. The file selected in Explorer (M43c, `readFile`)
+
+A fourth use of the pointing reader: same host, same snapshot, same opt-in (`pointingTools`).
+
+1. **The host's `EXPLORERSEL <hwnd>`** reports what is selected in the snapshotted window; it does not judge.
+   - A File Explorer window (`CabinetWClass`) has one `Shell.Application.Windows()` entry per tab, all on the
+     same window handle. The tab in front is the one whose own window (`IShellBrowser.GetWindow`, through
+     `IServiceProvider`) is the first `ShellTabWindowClass` child, the top of the stacking order. Visibility
+     and the title could not tell (her two-tab runs). A single tab is read directly.
+   - The desktop (`Progman`/`WorkerW`) is not in that list: it comes from `FindWindowSW(SWC_DESKTOP)`.
+   - For one selected item the DISK says whether it is a regular file (`Test-Path -PathType Leaf`), its
+     attributes and its size. The shell's IsFolder and Size are never asked: a zip is both a folder and a
+     file to it, and a file selected in Home had a shell size of 0. Nothing opens the file here.
+   - Reply: `EXPLORERSEL seen <how> <count> <b64 path> <regular> <attributes> <bytes>`, or `none not-explorer`.
+2. **`core/files/selection.ts` judges it** (`judgeSelection`): nothing, several, not a regular file on disk,
+   or cloud-only (RecallOnDataAccess, RecallOnOpen or Offline: her online-only file had 0x501620) are refused
+   before anything reads the file. `timedElements` logs the extension, the size and `<how>`, never the name.
+3. **`main/files/readDocument.ts`** (`FileDocumentReader`, behind core's `DocumentReader`) reads it in main:
+   - text and code by extension: BOM, then strict UTF-8, then windows-1252; a NUL byte means binary;
+   - `.pdf`: pdfjs-dist's legacy build, loaded on first use, no fonts, page by page until past the cap.
+     `PasswordException` → password, any other failure → damaged, no text on any page → no-text;
+   - `.docx`: mammoth's raw text; a failure (jszip's plain `Error`) → damaged;
+   - anything else → unsupported. Files over 25 MB are refused before reading.
+   - Packaging: pdfjs's optional canvas backend and every part text extraction does not use are left out of
+     the installer (`electron-builder.yml`); `scripts/readfile-packaged-recon.mjs` reads a PDF and a .docx from
+     a copy of the built `app.asar`. pdfjs's load-time warnings about the missing canvas quote the install
+     path, so `loadQuietly` drops those three lines while it loads.
+4. **The tool** (`core/tools/readFile.ts`) is `readPage`'s shape: fixed sentences for each refusal, then one
+   `complete` (purpose `readFile`) with the file between `<file>` markers labelled as content, never
+   instructions, `</file>` broken up, the file's NAME only (no folder), and F8's rule for the request. Past
+   the cap the answer ends "I read only the first part of this file…".
+5. **The reader for the window in front** (`core/pageRequest.ts`). `CapturedContext.activeApp` is always null on
+   Windows, so the planner asks the host (`FRONTKIND <hwnd>`: browser, explorer, desktop or other):
+   - a plain answer to page or file words ("this file", "this document", "this pdf"…) runs the reader the
+     window wants (browser → `readPage`; Explorer or the desktop → `readFile`; any other window → by the words);
+   - a lone `readPage` or `readFile` (also as a one-step plan) is swapped for the one the window needs, keeping
+     its arguments. The `[main]` line says `[reader for the window in front]`;
+   - never with any other tool, and not when the reader is the not-set-up stub.
 
 ## 5. Memory data model
 

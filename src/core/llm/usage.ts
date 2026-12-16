@@ -32,7 +32,9 @@ export type LLMPurpose =
   // M43a. A web search and its answer (core/llm/openaiSearch.ts), on the task model.
   | "search"
   // M43b. Answering a request about the page in front (core/tools/readPage.ts), on the task model.
-  | "readPage";
+  | "readPage"
+  // M43c. Answering a request about the selected file (core/tools/readFile.ts), on the task model.
+  | "readFile";
 
 // One call's token counts, as the provider reported them.
 export interface LLMUsage {
