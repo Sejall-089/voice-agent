@@ -1,6 +1,6 @@
 import { FOUND_ON, foundOnLine, type ResultSource } from "../resultLinks.ts";
 import { toSpokenResult, type SpokenText } from "../speech.ts";
-import type { Tool, ToolInput, ToolResult } from "../types.ts";
+import type { SearchCare, Tool, ToolInput, ToolResult } from "../types.ts";
 
 // M43a. "What's the weather?", "latest news on X", "who won last night?": answered from a web search
 // (core/llm/openaiSearch.ts), on OpenAI's own search, on the task model.
@@ -55,11 +55,21 @@ export const webSearchTool: Tool = {
     "what something costs or whether it is out yet, or anything after your knowledge ends. Do NOT use " +
     "it for things you already know (a capital, a definition, how something works, maths), for the " +
     "text the user copied, for their screen, or to open a site (that is openTarget). `query`: the " +
-    "question to search, in the user's own words, with any place or date they named.",
+    "question to search, in the user's own words, with any place or date they named. `care`: always " +
+    "give it. \"quick\" for weather, news, sports scores and results, release dates and general facts. " +
+    "\"careful\" for a specific place, business or person (open now, hours, phone, address), health and " +
+    "medicine, law and tax, train or flight times, a price or fee the user will pay, and anything unclear.",
   inputSchema: {
     type: "object",
     properties: {
       query: { type: "string", description: "What to search for, as the user asked it." },
+      // Not `required`: the planner refuses a plan missing a required input, and a search with no
+      // label should run carefully, not be refused. The handler reads anything but "quick" as careful.
+      care: {
+        type: "string",
+        enum: ["quick", "careful"],
+        description: "quick: weather, news, scores, general facts. careful: a specific place or business, health, law, travel times, money to pay, anything unclear.",
+      },
     },
     required: ["query"],
   },
@@ -72,7 +82,8 @@ export const webSearchTool: Tool = {
     const query = typeof input["query"] === "string" ? input["query"].trim() : "";
     if (query.length === 0) throw new Error("There was nothing to search for.");
     await deps.shell.executeAction({ kind: "notify", payload: SEARCHING });
-    const answer = await deps.webSearch.search(query);
+    const care: SearchCare = input["care"] === "quick" ? "quick" : "careful";
+    const answer = await deps.webSearch.search(query, care);
     if (answer.text.length === 0) return { text: SEARCH_SAID_NOTHING, sources: [] };
     const sources = sourcesBySite(answer.sources);
     if (sources.length === 0) return { text: answer.text, sources: [] };

@@ -11,7 +11,7 @@
 //
 // `store: false`, as on every request this app makes (openai.ts).
 
-import type { WebSearchSurface } from "../types.ts";
+import type { SearchCare, WebSearchSurface } from "../types.ts";
 import { readSearchReply, type SearchAnswer, type SearchReply } from "./searchResponse.ts";
 import { reportUsage, usageFromOpenAI, type OpenAIUsageBlock, type UsageSink } from "./usage.ts";
 
@@ -50,21 +50,38 @@ export const SEARCH_SYSTEM = [
   "Answer the question with a web search when it needs current or local facts.",
   "Be brief: one to three sentences, or a short list of at most four items.",
   "Give the facts, not a description of the search.",
+  // 2026-12-16: gpt-6-luna said a pharmacy branch was "open now" from an area listing, twice.
+  "If the sources don't clearly match what was asked (another branch, another date, another person),",
+  "say you can't confirm it, and say what you did find.",
 ].join(" ");
+
+// A quick search's settings: measured, not chosen (scripts/websearch-speed-recon.ts, 2026-12-16, 40
+// searches). gpt-6-luna at effort none, with less search content and one tool call: median 3.3 s and never
+// over 5.5 s, against 7.8 s and up to 9.1 s on the task model. Fixed here, not in Settings.
+export const QUICK_SEARCH: SearchRequestFields = { model: "gpt-6-luna", reasoning: { effort: "none" } };
 
 export interface SearchRequestFields {
   model: string;
   reasoning?: { effort: string };
 }
 
-// The request body, pure, so a test can hold every field of it.
-export function searchRequest(fields: SearchRequestFields, query: string, location: SearchLocation) {
+// The request body, pure, so a test can hold every field of it. `fields` is the task model's, used for a
+// careful search; a quick one uses QUICK_SEARCH and its two measured limits instead.
+export function searchRequest(fields: SearchRequestFields, query: string, location: SearchLocation, care: SearchCare = "careful") {
   const where = approximateLocation(location);
+  const quick = care === "quick";
   return {
-    ...fields,
+    ...(quick ? QUICK_SEARCH : fields),
     store: false as const,
     max_output_tokens: 4096,
-    tools: [{ type: "web_search" as const, ...(where === null ? {} : { user_location: where }) }],
+    ...(quick ? { max_tool_calls: 1 } : {}),
+    tools: [
+      {
+        type: "web_search" as const,
+        ...(where === null ? {} : { user_location: where }),
+        ...(quick ? { search_context_size: "low" as const } : {}),
+      },
+    ],
     input: [
       { role: "system" as const, content: SEARCH_SYSTEM },
       { role: "user" as const, content: query },
@@ -85,11 +102,11 @@ export class OpenAIWebSearch implements WebSearchSurface {
     },
   ) {}
 
-  async search(query: string): Promise<SearchAnswer> {
-    const fields = this.options.fields();
-    const reply = await this.options.call(searchRequest(fields, query, this.options.location()));
+  async search(query: string, care: SearchCare): Promise<SearchAnswer> {
+    const body = searchRequest(this.options.fields(), query, this.options.location(), care);
+    const reply = await this.options.call(body);
     const answer = readSearchReply(reply);
-    const usage = usageFromOpenAI("search", fields.model, reply.usage);
+    const usage = usageFromOpenAI("search", body.model, reply.usage);
     reportUsage(this.options.onUsage, usage === null ? null : { ...usage, ...(answer.searches > 0 ? { webSearches: answer.searches } : {}) });
     return answer;
   }

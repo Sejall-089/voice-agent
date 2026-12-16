@@ -15,14 +15,18 @@ export type OpenAiUserContent =
   | string
   | (
       | { type: "input_text"; text: string }
-      | { type: "input_image"; image_url: string; detail: "auto" }
+      | { type: "input_image"; image_url: string; detail: ImageDetail }
     )[];
 
-export function openAiUserContent(text: string, screen?: Screenshot | null): OpenAiUserContent {
+// How closely the model looks at the screenshot. The app sends "auto". "low" exists so the planning
+// speed check (scripts/planning-speed-recon.ts, 2026-12-16) can measure it; nothing in the app sets it.
+export type ImageDetail = "auto" | "low";
+
+export function openAiUserContent(text: string, screen?: Screenshot | null, detail: ImageDetail = "auto"): OpenAiUserContent {
   if (!screen) return text;
   return [
     { type: "input_text", text },
-    { type: "input_image", image_url: `data:${screen.mime};base64,${screen.base64}`, detail: "auto" },
+    { type: "input_image", image_url: `data:${screen.mime};base64,${screen.base64}`, detail },
   ];
 }
 

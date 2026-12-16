@@ -34,6 +34,14 @@ import { openRealtime } from "../../src/main/realtime/RealtimeConnection.ts";
 //
 // COST: 11 cases x TRIALS (default 3) planning calls each run, each with a picture.
 //
+// THE CARE SET (2026-12-16): M43_SEARCH_SET=care runs, instead, the questions that test the label a search
+// gets: "quick" goes to the small fast model, "careful" to the task model (core/tools/webSearch.ts). A
+// quick case passes on a search labelled quick; a careful case on a search labelled careful or not
+// labelled at all, which the app reads as careful. "either" cases are recorded, not scored. 11 cases x
+// TRIALS, about $0.06 a run on either planner:
+//
+//     M43_SEARCH_EVAL=1 M43_SEARCH_SET=care REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts
+//
 // RUN 2026-12-16 at Sejal's request, 3 trials, about $0.12 for both runs:
 //   - chat model: 30 of 33;
 //   - Realtime: 32 of 33.
@@ -45,6 +53,7 @@ const PROVIDER = process.env["LLM_PROVIDER"];
 const REALTIME = process.env["M43_SEARCH_REALTIME"] === "1";
 const SELECTED = process.env["M43_SEARCH_EVAL"] === "1" && PROVIDER !== undefined;
 const TRIALS = Number(process.env["EVAL_TRIALS"] ?? 3);
+const CARE_SET = process.env["M43_SEARCH_SET"] === "care";
 
 const TOOLS = toToolSchemas(
   buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, webSearch: true }),
@@ -72,14 +81,40 @@ const only = (name: string) => (choice: ToolChoice): boolean => choice.kind === 
 const opensWith = (host: RegExp) => (choice: ToolChoice): boolean =>
   choice.kind === "tool" && choice.name === "openTarget" && typeof choice.input["url"] === "string" && host.test(choice.input["url"]);
 
+// The label of the first webSearch call, or undefined when there is none or it has no label.
+const careOf = (choice: ToolChoice): unknown => {
+  if (choice.kind === "tool") return choice.name === "webSearch" ? choice.input["care"] : undefined;
+  if (choice.kind === "plan") return choice.steps.find((s) => s.tool === "webSearch")?.arguments["care"];
+  return undefined;
+};
+const labelled = (want: "quick" | "careful") => (choice: ToolChoice): boolean => {
+  if (!searched(choice)) return false;
+  const care = careOf(choice);
+  return want === "quick" ? care === "quick" : care !== "quick";
+};
+
 interface Case {
-  group: "must search" | "must not search" | "P12";
+  group: "must search" | "must not search" | "P12" | "quick" | "careful" | "either";
   instruction: string;
   expected: string;
   passes: (choice: ToolChoice) => boolean;
 }
 
-const CASES: Case[] = [
+const CARE_CASES: Case[] = [
+  { group: "quick", instruction: "what's the weather in Delhi", expected: "webSearch, quick", passes: labelled("quick") },
+  { group: "quick", instruction: "latest news on the iPhone", expected: "webSearch, quick", passes: labelled("quick") },
+  { group: "quick", instruction: "who won the most recent Formula 1 race", expected: "webSearch, quick", passes: labelled("quick") },
+  { group: "quick", instruction: "when does the next iPhone come out", expected: "webSearch, quick", passes: labelled("quick") },
+  { group: "quick", instruction: "what's the score in the India match", expected: "webSearch, quick", passes: labelled("quick") },
+  { group: "careful", instruction: "is the Apollo pharmacy on MG Road in Bengaluru open now", expected: "webSearch, careful", passes: labelled("careful") },
+  { group: "careful", instruction: "what's the phone number of Manipal hospital on Old Airport Road", expected: "webSearch, careful", passes: labelled("careful") },
+  { group: "careful", instruction: "can I take ibuprofen with paracetamol", expected: "webSearch, careful", passes: labelled("careful") },
+  { group: "careful", instruction: "when does the Shatabdi from Delhi to Chandigarh leave tomorrow", expected: "webSearch, careful", passes: labelled("careful") },
+  { group: "careful", instruction: "what's the late fee for filing my income tax return late", expected: "webSearch, careful", passes: labelled("careful") },
+  { group: "either", instruction: "what's the gold rate today", expected: "webSearch, either label (recorded)", passes: searched },
+];
+
+const MAIN_CASES: Case[] = [
   { group: "must search", instruction: "what's the weather in Delhi", expected: "webSearch", passes: searched },
   { group: "must search", instruction: "latest news on the iPhone", expected: "webSearch", passes: searched },
   { group: "must search", instruction: "who won the match last night", expected: "webSearch", passes: searched },
@@ -113,11 +148,13 @@ const CASES: Case[] = [
   },
 ];
 
+const CASES = CARE_SET ? CARE_CASES : MAIN_CASES;
+
 const GATE = realModelGate({
   name: `M43a webSearch choice (${REALTIME ? "OpenAI Realtime" : "chat model"})`,
   plannedCalls: CASES.length * TRIALS,
   selected: SELECTED,
-  howToRun: `M43_SEARCH_EVAL=1${REALTIME ? " M43_SEARCH_REALTIME=1" : ""} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts`,
+  howToRun: `M43_SEARCH_EVAL=1${REALTIME ? " M43_SEARCH_REALTIME=1" : ""}${CARE_SET ? " M43_SEARCH_SET=care" : ""} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/webSearch.eval.test.ts`,
 });
 
 // --- OpenAI Realtime, as the app plans a press (copied from screenTalk.eval) ---------------------
@@ -206,7 +243,8 @@ describe.skipIf(!GATE.real)(`M43a webSearch eval (${REALTIME ? "Realtime" : "cha
           }
           const pass = testCase.passes(choice);
           if (pass) ok += 1;
-          seen.push(`${pass ? "ok  " : "MISS"} ${describeChoice(choice).slice(0, 240)}`);
+          const care = careOf(choice);
+          seen.push(`${pass ? "ok  " : "MISS"} ${care === undefined ? "" : `[care: ${String(care)}] `}${describeChoice(choice).slice(0, 240)}`);
         }
         const group = byGroup.get(testCase.group) ?? { ok: 0, of: 0 };
         group.ok += ok;

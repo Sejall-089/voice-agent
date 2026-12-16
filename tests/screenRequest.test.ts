@@ -88,6 +88,18 @@ describe("OpenAI client", () => {
     expect(content.find((p) => p.type === "input_text")!.text).toContain(SCREENSHOT_LINE);
   });
 
+  // 2026-12-16. The planning speed check's seam: the app sends "auto"; only the check passes "low".
+  it("plans with the screenshot at auto detail unless told low, and the seam reaches nothing else", async () => {
+    const detailOf = (call: number) =>
+      (userMessage(openaiCreate.mock.calls[call]!).content as (Part & { detail?: string })[]).find((p) => p.type === "input_image")?.detail;
+    await new OpenAILLMClient("sk-test").chooseTool("what's this?", { ...BASE, screen: SHOT }, [], null);
+    const low = new OpenAILLMClient("sk-test", undefined, undefined, "low");
+    await low.chooseTool("what's this?", { ...BASE, screen: SHOT }, [], null);
+    await low.complete("system", "which control?", "point", SHOT);
+    expect([detailOf(0), detailOf(1), detailOf(2)]).toEqual(["auto", "low", "auto"]);
+    expect(openAiUserContent("hello", SHOT, "low")[1]).toMatchObject({ detail: "low" });
+  });
+
   it("chooseTool without one sends a plain string, and no image anywhere", async () => {
     await new OpenAILLMClient("sk-test").chooseTool("what's this?", BASE, [], null);
     expect(typeof userMessage(openaiCreate.mock.calls[0]!).content).toBe("string");

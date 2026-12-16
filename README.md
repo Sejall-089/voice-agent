@@ -64,8 +64,9 @@ Treat the key like a password. If it ever leaks, delete it on that first page an
 
 The app is free. OpenAI charges you for what you use: **about half a cent for a spoken question**, so about
 200 questions for a dollar. That's measured on the developer's own PC in December 2026. Requests with more
-steps, or with a lot of text, cost more. **An answer that searches the web costs more: about 2 to 4 cents**,
-and only questions that need fresh facts search.
+steps, or with a lot of text, cost more. **An answer that searches the web costs more: about 1 to 3 cents**
+(a quick question like the weather is searched on a smaller, faster model), and only questions that need
+fresh facts search.
 
 **Status → Spending** shows this month's estimate, and you can set a **monthly limit** there. At the limit the
 app refuses new requests. It's the app's own estimate, and a request that's already running still finishes, so

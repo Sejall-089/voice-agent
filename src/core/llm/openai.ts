@@ -9,7 +9,7 @@ import type {
 } from "../types.ts";
 import { ownKey, type CredentialSource, type OpenAICredentials } from "../credentials.ts";
 import { CHOOSE_SYSTEM, renderRequest } from "./prompt.ts";
-import { openAiUserContent } from "./userContent.ts";
+import { openAiUserContent, type ImageDetail } from "./userContent.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
 import { planToolFor } from "./plan.ts";
 import { OpenAIWebSearch, type SearchCall, type SearchLocation } from "./openaiSearch.ts";
@@ -123,6 +123,9 @@ export class OpenAILLMClient implements LLMClient {
     credentials: CredentialSource | string | undefined = process.env["OPENAI_API_KEY"],
     onUsage?: UsageSink,
     settings: ModelSettings = defaultModelSettings("openai"),
+    // The screenshot's detail when planning (core/llm/userContent.ts). Only the planning speed check
+    // passes anything else; the app keeps "auto".
+    private readonly planImageDetail: ImageDetail = "auto",
   ) {
     // Read (but never log) the key. Missing key is surfaced later as a friendly error
     // inside chooseTool/complete, so the app doesn't crash at startup (spec.md §10).
@@ -189,7 +192,7 @@ export class OpenAILLMClient implements LLMClient {
       input: [
         { role: "system", content: CHOOSE_SYSTEM },
         // M36: with the screenshot attached when the context has one.
-        { role: "user", content: openAiUserContent(renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns), context.screen) },
+        { role: "user", content: openAiUserContent(renderRequest(instruction, context, previousTurn, undefined, undefined, earlierTurns), context.screen, this.planImageDetail) },
       ],
       // The registry's tools, plus the `plan` meta-tool (M17) — see the note in anthropic.ts
       // for why it is appended here and never added to the registry.

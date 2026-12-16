@@ -6,6 +6,7 @@ import { vouchedSources } from "../src/core/notch/look.ts";
 import {
   approximateLocation,
   OpenAIWebSearch,
+  QUICK_SEARCH,
   searchRequest,
   SEARCH_SYSTEM,
   type SearchCall,
@@ -22,7 +23,8 @@ import { UnavailableWebSearch, SEARCH_NOT_SET_UP } from "../src/core/search/Unav
 import { webSearchFor } from "../src/core/llm/factory.ts";
 import { AnthropicLLMClient } from "../src/core/llm/anthropic.ts";
 import { OpenAILLMClient } from "../src/core/llm/openai.ts";
-import type { ToolDeps, ToolResult, WebSearchSurface } from "../src/core/types.ts";
+import type { SearchCare, ToolDeps, ToolResult, WebSearchSurface } from "../src/core/types.ts";
+import { planningResponse } from "../src/core/llm/realtime/protocol.ts";
 import type { SearchAnswer } from "../src/core/llm/searchResponse.ts";
 import { FakeLLM } from "./FakeLLM.ts";
 import OpenAI from "openai";
@@ -39,9 +41,11 @@ const capture = (name: string): SearchReply =>
 // A fake search, async like the real one (a network round trip), answering with what it is given.
 class FakeSearch implements WebSearchSurface {
   queries: string[] = [];
+  cares: SearchCare[] = [];
   constructor(private readonly answer: SearchAnswer | Error) {}
-  async search(query: string): Promise<SearchAnswer> {
+  async search(query: string, care: SearchCare): Promise<SearchAnswer> {
     this.queries.push(query);
+    this.cares.push(care);
     await new Promise((resolve) => setTimeout(resolve, 5));
     if (this.answer instanceof Error) throw this.answer;
     return this.answer;
@@ -53,9 +57,9 @@ const events: string[] = [];
 const depsWith = (search: WebSearchSurface): ToolDeps =>
   ({
     webSearch: {
-      search: (query: string) => {
+      search: (query: string, care: SearchCare) => {
         events.push(`search: ${query}`);
-        return search.search(query);
+        return search.search(query, care);
       },
     },
     shell: {
@@ -67,6 +71,102 @@ const depsWith = (search: WebSearchSurface): ToolDeps =>
   }) as unknown as ToolDeps;
 const handle = (input: Record<string, unknown>, search: WebSearchSurface) =>
   webSearchTool.handler(input, depsWith(search)) as Promise<ToolResult>;
+
+// 2026-12-16. The planning model labels a search quick or careful; code picks the model from the label.
+describe("quick and careful searches", () => {
+  const answer = { text: "Sunny.", sources: [], searches: 1 };
+
+  it("searches quick only when the label is exactly \"quick\"; anything else is careful", async () => {
+    const search = new FakeSearch(answer);
+    for (const care of ["quick", "careful", undefined, "QUICK", "fast", 1, null, ""]) {
+      await handle({ query: "weather", ...(care === undefined ? {} : { care }) }, search);
+    }
+    expect(search.cares).toEqual(["quick", "careful", "careful", "careful", "careful", "careful", "careful", "careful"]);
+  });
+
+  it("offers the label as quick or careful, and doesn't require it (a missing label is not refused)", () => {
+    const care = (webSearchTool.inputSchema.properties as Record<string, { enum?: string[] }>)["care"];
+    expect(care?.enum).toEqual(["quick", "careful"]);
+    expect(webSearchTool.inputSchema.required).toEqual(["query"]);
+    expect(webSearchTool.description).toContain("\"careful\" for a specific place, business or person");
+  });
+
+  it("the Realtime planning request sends the screenshot with no detail, unless the speed check asks for low", () => {
+    const shot = { mime: "image/jpeg" as const, base64: "PIXELS", width: 1, height: 1 };
+    const context = { selectedText: null, activeApp: null, activeWindowTitle: null, screen: shot };
+    const imageOf = (sent: Record<string, unknown>) =>
+      ((sent as { response: { input: { content: Record<string, unknown>[] }[] } }).response.input[0]!.content).find((p) => p["type"] === "input_image");
+    expect(imageOf(planningResponse("x", context, [], null, []))).not.toHaveProperty("detail");
+    expect(imageOf(planningResponse("x", context, [], null, [], "low"))).toMatchObject({ detail: "low" });
+  });
+
+  it("the Realtime planner is offered the same label", () => {
+    const sent = planningResponse("weather", { selectedText: null, activeApp: null, activeWindowTitle: null }, [webSearchTool], null, []) as {
+      response: { tools: { name: string; parameters: { properties: Record<string, { enum?: string[] }> } }[] };
+    };
+    const tool = sent.response.tools.find((t) => t.name === "webSearch");
+    expect(tool?.parameters.properties["care"]?.enum).toEqual(["quick", "careful"]);
+  });
+
+  const where = { country: "IN", timezone: "Asia/Kolkata" };
+  const fields = { model: "gpt-6.1-terra", reasoning: { effort: "low" } };
+
+  it("a quick search: gpt-6-luna at effort none, low search context, one tool call", () => {
+    expect(QUICK_SEARCH).toEqual({ model: "gpt-6-luna", reasoning: { effort: "none" } });
+    expect(searchRequest(fields, "weather in Delhi", where, "quick")).toEqual({
+      model: "gpt-6-luna",
+      reasoning: { effort: "none" },
+      store: false,
+      max_output_tokens: 4096,
+      max_tool_calls: 1,
+      tools: [{ type: "web_search", user_location: { type: "approximate", country: "IN", timezone: "Asia/Kolkata" }, search_context_size: "low" }],
+      input: [
+        { role: "system", content: SEARCH_SYSTEM },
+        { role: "user", content: "weather in Delhi" },
+      ],
+    });
+  });
+
+  it("a careful search is the task model's request exactly, with neither limit", () => {
+    const careful = searchRequest(fields, "is the pharmacy open", where, "careful");
+    expect(careful).toEqual(searchRequest(fields, "is the pharmacy open", where));
+    expect(careful).toMatchObject({ model: "gpt-6.1-terra", reasoning: { effort: "low" } });
+    expect("max_tool_calls" in careful).toBe(false);
+    expect(careful.tools[0]).not.toHaveProperty("search_context_size");
+  });
+
+  it("both are told to say they can't confirm what the sources don't clearly show", () => {
+    expect(SEARCH_SYSTEM).toContain("If the sources don't clearly match what was asked");
+    expect(SEARCH_SYSTEM).toContain("say you can't confirm it");
+  });
+
+  it("the surface sends a quick search on luna and reports its usage as luna's", async () => {
+    const bodies: { model: string }[] = [];
+    const usages: LLMUsage[] = [];
+    const search = new OpenAIWebSearch({
+      call: async (body) => {
+        bodies.push(body);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return capture("weather") as Awaited<ReturnType<SearchCall>>;
+      },
+      fields: () => fields,
+      location: () => where,
+      onUsage: (usage) => usages.push(usage),
+    });
+    await search.search("weather in Delhi", "quick");
+    await search.search("is the pharmacy open", "careful");
+    expect(bodies.map((b) => b.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
+    expect(usages.map((u) => u.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
+  });
+
+  it("the shipped price table prices a quick search, so it counts toward the monthly limit", () => {
+    const shipped = parsePriceTable(readFileSync(new URL("../llm-prices.json", import.meta.url), "utf8"));
+    expect(shipped.problems).toEqual([]);
+    const quick: LLMUsage = { purpose: "search", model: QUICK_SEARCH.model, promptTokens: 1_000_000, cachedTokens: 0, reasoningTokens: 0, outputTokens: 1_000_000, webSearches: 1 };
+    // $0.10 in, $0.50 out, a cent a search: OpenAI's pricing page, 2026-12-16.
+    expect(estimateCost(quick, shipped.prices)).toBeCloseTo(0.61, 6);
+  });
+});
 
 describe("the webSearch tool", () => {
   it("searches the query it was given, trimmed, and nothing else", async () => {
@@ -273,7 +373,7 @@ describe("OpenAIWebSearch", () => {
 
   it("reads the real reply and reports its tokens and its one billed search", async () => {
     const { search, bodies } = surface(capture("news"));
-    const answer = await search.search("latest iPhone news");
+    const answer = await search.search("latest iPhone news", "careful");
     expect(answer.sources.length).toBeGreaterThan(0);
     expect(bodies).toHaveLength(1);
     expect(usages).toHaveLength(1);
@@ -283,13 +383,13 @@ describe("OpenAIWebSearch", () => {
 
   it("a reply with no search reports no searches", async () => {
     const { search } = surface(capture("control"));
-    await search.search("capital of Australia");
+    await search.search("capital of Australia", "careful");
     expect(usages[0]?.webSearches).toBeUndefined();
   });
 
   it("a failed reply throws, and reports nothing", async () => {
     const { search } = surface({ status: "failed", error: { code: "server_error" }, output: [] });
-    await expect(search.search("q")).rejects.toThrow();
+    await expect(search.search("q", "careful")).rejects.toThrow();
     expect(usages).toEqual([]);
   });
 });

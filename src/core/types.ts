@@ -803,9 +803,15 @@ export type ToolHandler = (input: ToolInput, deps: ToolDeps) => Promise<string |
 // the default (`UnavailableWebSearch`) refuses, so no tool can reach a search this install was not
 // configured for.
 export interface WebSearchSurface {
-  // Search for this query and answer it. Throws with a reason a person can read.
-  search(query: string): Promise<SearchAnswer>;
+  // Search for this query and answer it. Throws with a reason a person can read. `care`: the label
+  // the planning model gave the question; which model it means is the surface's code, never a model's.
+  search(query: string, care: SearchCare): Promise<SearchAnswer>;
 }
+
+// Sejal, 2026-12-16: "best answer in short time". A quick question (weather, news, a score) is searched
+// on the small fast model; a careful one (a place's hours, health, law, a fare) on the task model, which
+// in the speed recon never claimed what its sources didn't show. Anything not "quick" is careful.
+export type SearchCare = "quick" | "careful";
 
 // Everything a `Tool.prepare` is allowed to touch — and the planner builds exactly this object,
 // so the list is enforced at run time as well as by the type.

@@ -179,11 +179,15 @@ export function planningResponse(
   tools: readonly ToolSchema[],
   previousTurn: ActionLogEntry | null,
   earlierTurns: readonly ActionLogEntry[],
+  // Left out, as the app sends it, the API's default. "low" only from the planning speed check.
+  imageDetail?: "low",
 ): Record<string, unknown> {
   const content: Record<string, unknown>[] = [
     { type: "input_text", text: realtimeRequestText(instruction, context, previousTurn, earlierTurns) },
   ];
-  if (context.screen) content.push({ type: "input_image", image_url: imageUrl(context.screen) });
+  if (context.screen) {
+    content.push({ type: "input_image", image_url: imageUrl(context.screen), ...(imageDetail === undefined ? {} : { detail: imageDetail }) });
+  }
   return {
     type: "response.create",
     response: {

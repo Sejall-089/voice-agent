@@ -983,7 +983,11 @@ its handler, so planning (Realtime included) is unchanged.
    provider gets the tool as a not-set-up stub.
 2. `core/llm/openaiSearch.ts` sends one Responses request: the query, `store: false`, the task
    model, `tools: [{ type: "web_search", user_location: { type: "approximate", country, timezone } }]`
-   from Windows' settings (main.ts). Only values of the right shape are sent.
+   from Windows' settings (main.ts). Only values of the right shape are sent. **Quick or careful
+   (2026-12-16):** the planner labels the search with `care`; the handler reads anything but "quick"
+   as careful. A quick search uses the fixed `QUICK_SEARCH` (`gpt-6-luna`, effort none) with
+   `search_context_size: "low"` and `max_tool_calls: 1`; a careful one is the task model's request
+   unchanged. The model picks a label, never a model name.
 3. `core/llm/searchResponse.ts` reads the reply (shaped from `scripts/websearch-recon.ts`'s real
    captures): each `url_citation` span is **cut from the text**, the sources come **only from those
    annotations**, each passing `strictHttpsUrl`, distinct, at most 3; billed searches come from

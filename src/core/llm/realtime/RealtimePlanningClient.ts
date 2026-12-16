@@ -24,6 +24,8 @@ export interface RealtimePlanningOptions {
   onUsage?: UsageSink;
   // One line when a press had no session and the chat client planned instead.
   log?: (line: string) => void;
+  // The screenshot at "low" detail; only the planning speed check sets it (realtime/protocol.ts).
+  imageDetail?: "low";
 }
 
 export class RealtimePlanningClient implements LLMClient {
@@ -46,7 +48,7 @@ export class RealtimePlanningClient implements LLMClient {
       this.options.log?.("[realtime] no session for this instruction: planned with the chat model");
       return this.chat.chooseTool(instruction, context, tools, previousTurn, purpose, earlierTurns);
     }
-    const response = await session.respond(planningResponse(instruction, context, tools, previousTurn, earlierTurns));
+    const response = await session.respond(planningResponse(instruction, context, tools, previousTurn, earlierTurns, this.options.imageDetail));
     reportUsage(this.options.onUsage, usageFromRealtime(purpose, this.options.model, response.usage));
     return choiceFromRealtime(response);
   }

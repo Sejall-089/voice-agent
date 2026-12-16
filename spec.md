@@ -11033,6 +11033,37 @@ Post-v0:
         - **Streaming saves less than hoped:** the first word comes 0.4 to 3 s before the end.
         - Planning adds 1.3 to 2.1 s before any search.
         - Which way to go is her call: luna (faster, cheaper, bolder) or terra as built.
+      - **Her call (2026-12-16): both, picked by the question.** Plan approved 2026-12-16, with planning
+        speed measured too ("we also need to make sure our planning model is also efficient").
+        - **Built: quick and careful searches.**
+          - `webSearch` takes `care`, "quick" or "careful". It is **not** `required`, a change from the
+            plan: the planner refuses a plan missing a required input, and an unlabelled search should run
+            carefully, not be refused. The handler reads anything but "quick" as careful.
+          - Quick: `QUICK_SEARCH` (`gpt-6-luna`, effort none) with `search_context_size: "low"` and
+            `max_tool_calls: 1`. Careful: the task model's request unchanged.
+          - Both get a new `SEARCH_SYSTEM` line: when the sources don't clearly match what was asked,
+            say you can't confirm it, and what was found.
+          - `llm-prices.json` prices `gpt-6-luna` (OpenAI's pricing page, 2026-12-16: $0.10 in, $0.01
+            cached, $0.50 out, cache writes $0.125, the search a cent). Without it every quick search
+            would be "unpriced" and slip past the monthly limit.
+        - **Mutations (6, all caught):**
+
+          | Rule broken | Caught by |
+          |---|---|
+          | an unknown label goes quick | the label test |
+          | quick runs on terra | the quick body test, the surface test |
+          | careful gets `max_tool_calls` | the careful body test, the quick body test |
+          | the "can't confirm" line dropped | the line test |
+          | luna missing from the price table | the shipped-price test |
+          | the enum dropped from the schema | the schema test, the Realtime test |
+        - **Written, not run (paid, each on her say):**
+          - the labelling eval, `M43_SEARCH_SET=care`: 11 cases, 3 trials, each planner, about $0.06 a run;
+          - the search check, `--care`: 24 searches, about $0.35;
+          - the planning speed check, `scripts/planning-speed-recon.ts`: 6 setups (terra low / none, luna
+            none, terra with the screenshot at low detail, Realtime as now and at low detail), 12 requests,
+            2 trials, 144 calls in 3 runs, about $0.22.
+          - For the low-detail setups the clients take the screenshot's detail as an option (default
+            unchanged, tested); nothing in the app sets it.
       - **Live finding (the speed recon, 2026-12-16): the app does not recognise OpenAI's out-of-credit
         error.**
         - What OpenAI sends: a plain request gives `RateLimitError`, status 429, `code:
