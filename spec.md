@@ -10847,7 +10847,20 @@ Post-v0:
         in the silent mode failed 1. Light process otherwise: it adds no action.
       - **Tests:** 5647 passed, 156 skipped, 237 files; typecheck clean (after the SignPath switch).
   - [ ] **M43 — web search and reading** (v1's M41 and M42): `webSearch`, `readFile`, `readPage`,
-        with P12.
+        with P12. **Started 2026-12-16; plan approved** (`docs/M43-plan.md`). Built in order: M43a `webSearch`,
+        links a tool vouches for, and P12; M43b `readPage`; M43c `readFile`. Full process for all three.
+      - **Her decisions (2026-12-16):** `readPage` reads the page's text through UI Automation and never
+        fetches it, so signed-in pages work and no site sees the app; search runs when the answer needs it
+        (news, prices, weather, scores, hours), not for what the model knows.
+      - §2 changes with the first code. Recon first: OpenAI's live search pricing, then a paid recon of the
+        search's real response (about 5 searches, under $0.15, on her say).
+      - **Recon 1, OpenAI's pages (read 2026-12-16):** `web_search` costs "$10.00 / 1k calls + Search content
+        tokens billed at model rates", so about 1 cent a search plus its tokens (`gpt-6.1-terra`: $1 in, $5 out
+        per million). The answer's `output_text` carries `url_citation` annotations (url, title, start and end);
+        `include: ["web_search_call.action.sources"]` lists every page consulted. **Not stated anywhere:**
+        whether `gpt-6.1-terra` takes the tool (the guide names only gpt-6.3-astra), and whether `store: false`
+        works with it. `scripts/websearch-recon.ts` (written, dry run only) answers both: 5 searches, about
+        $0.13, capped at $0.25, plus a refused key (free).
   - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.
