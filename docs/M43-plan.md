@@ -154,6 +154,18 @@ What it settles:
   It covers a file on the desktop, several files selected, and nothing selected.
 - It also reads a real `.pdf` (one with a text layer, one scanned) and a `.docx`, through the two libraries
   below.
+- **Written 2026-12-16:** `scripts/explorer-selection-recon.ps1` and `scripts/document-read-recon.mjs`, both read-only,
+  printing no names and no text by default. The dry run on this PC:
+  - **Explorer:** `Shell.Application.Windows()` listed in 22 to 69 ms. A tab's own window (ShellTabWindowClass,
+    asked through IShellBrowser.GetWindow) was found and visible. The desktop, not in that list, was found through
+    FindWindowSW in 29 ms; hers is in OneDrive. A focused but unselected item is reported apart: the app must not
+    read it. Several tabs, a selection, and the desktop selection wait for her runs.
+  - **Libraries** (installed outside the repo for this): `pdfjs-dist` 6.5.438 (Apache-2.0, Node 22.13 or later) and
+    `mammoth` 1.13.1 (BSD-2); 24 packages, 44 MB, all MIT/BSD/ISC/Apache, `argparse` PSF-2.0, `jszip` MIT or
+    GPL-3.0 (MIT taken). pdfjs's optional `@napi-rs/canvas` is for drawing only and was left out: it warns at load.
+  - **On made-up files:** a text PDF read in 16 ms; a PDF with no text layer gave 0 characters on 2 of 2 pages; a
+    damaged PDF failed as `InvalidPDFException`; a .docx read in 21 ms; a non-zip .docx failed from jszip as a plain
+    `Error`; UTF-8, UTF-8 with BOM, UTF-16 LE and ANSI text were each told apart.
 
 ### Build
 - **A new host command, `EXPLORERSEL <hwnd>`,** returning the selected file's path. Exactly one regular file is
