@@ -1,6 +1,10 @@
 # M44a recon runs: what to run, and what to send back
 
-> **NOT YET RUN.** These are the recon runs M44a owes before any M44 code is written (docs/M44-plan.md, "Recon
+> **R1 RUN 2026-12-17 by Sejal: all five printed; R1.1, R1.3 and R1.4's `-Out` saves failed (a script bug, fixed),
+> so those three are run again for their files.** Her names also showed (finding P1, spec.md §9 M44): now replaced
+> with `<private N>`. R2 to R4 not yet run.
+>
+> These are the recon runs M44a owes before any M44 code is written (docs/M44-plan.md, "Recon
 > before fixtures"). They measure your real apps so that the fakes and tests are written from what Windows actually
 > does. **They are not the M44 live checklist.** That one (`docs/M44-live-checklist.md`) is written after M44 is
 > built, and only your watching the built app ticks it. A box here means "run, and the output sent back".
@@ -12,9 +16,13 @@ numbers in spec.md §9 M44 and build M44b to M44d from them.
 
 **What the output holds:** by default, counts only. There are no control names, window titles or text from your
 files. Two exceptions, and only where a box asks for them:
-- `-Names` prints control names, and only for Notepad, Settings and Calculator. A Notepad tab is named after its
-  file, so use an **empty, Untitled** Notepad.
+- `-Names` prints control names, and only for Notepad, Settings and Calculator. Personal ones are replaced with
+  `<private N>`: your other Notepad tabs' names, the Settings account name and email, the PC's and the Wi-Fi's
+  names, any email address, and your Windows user name (`scripts/uia-redact.ps1`).
 - File Explorer is never named, whatever you pass.
+
+**Saving the output for me:** add `| Tee-Object "$env:TEMP\m44a\<box>.txt"` to a command (make the folder once with
+`New-Item -ItemType Directory -Force "$env:TEMP\m44a"`), and I read the files. Or paste it.
 
 **Nothing in R1 to R4 clicks, types or changes anything.** R1 to R3 only read. R4 opens two windows of its own and
 watches *your* clicks. R5 acts, and is run only when you say so.
@@ -38,7 +46,7 @@ watches *your* clicks. R5 acts, and is run only when you say so.
 It answers which controls "Do it" could press, toggle, expand, select or type into, and which it could only point
 at. It also says how long that read takes.
 
-- [ ] **R1.1 Notepad, with names.** Open a **new, empty** Notepad (title "Untitled"). Run the command, then click
+- [x] **R1.1 Notepad, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again for the file.)* Open a **new, empty** Notepad (title "Untitled"). Run the command, then click
       Notepad.
 
   ```powershell
@@ -46,7 +54,7 @@ at. It also says how long that read takes.
   ```
 
   Paste the output. Keep `notepad-controls.json`: it becomes a test fixture.
-- [ ] **R1.2 Notepad with its View menu open.** Same Notepad: open the **View** menu by hand, then run the command
+- [x] **R1.2 Notepad with its View menu open.** *(2026-12-17: run.)* Same Notepad: open the **View** menu by hand, then run the command
       and click into the open menu (or just leave it open in front).
 
   ```powershell
@@ -54,19 +62,19 @@ at. It also says how long that read takes.
   ```
 
   This shows whether "Word wrap" is in Notepad's own tree while the menu is open.
-- [ ] **R1.3 Settings, with names.** Open **Settings** (Win+I) on any page.
+- [x] **R1.3 Settings, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again for the file.)* Open **Settings** (Win+I) on any page.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-patterns-recon.ps1 -Names -Out settings-controls.json
   ```
 
-- [ ] **R1.4 Calculator, with names.** Open **Calculator**.
+- [x] **R1.4 Calculator, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again for the file.)* Open **Calculator**.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-patterns-recon.ps1 -Names -Out calculator-controls.json
   ```
 
-- [ ] **R1.5 File Explorer, counts only.** Open a File Explorer window on any folder. Its names are never
+- [x] **R1.5 File Explorer, counts only.** *(2026-12-17: run.)* Open a File Explorer window on any folder. Its names are never
       printed, so this is safe in any folder.
 
   ```powershell

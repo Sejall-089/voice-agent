@@ -11617,7 +11617,31 @@ Post-v0:
         - a `msedgewebview2` window (a browser engine hosted inside another app) is not caught by the browser
           rule;
         - another assistant's always-on-top overlay windows (HeyClicky) are ordinary windows to the rule.
-    - **Owed, her runs:** the patterns recon on Notepad (empty, Untitled), Settings, Explorer and Calculator; the
+    - **Her R1 runs (2026-12-17, `docs/M44a-recon-runs.md`): the patterns recon on Notepad (closed, then with View
+      open), Settings (Home), Calculator and File Explorer.** All five printed in full; the three `-Out` saves failed
+      on a script bug (`.ToArray()` on a plain array), fixed the same day, and are re-run for the fixtures.
+      - **The CacheRequest read is the cheapest in all four apps** (warm, against today's ENUM): Notepad 47 against
+        72 ms, Settings 68 against 135, Calculator 40 against 64, Explorer 176 against 231. It agreed with the
+        per-element read row for row every time. In Settings today's ENUM read 89 elements against 85; the page
+        changed between reads, to watch.
+      - **Notepad's open View menu is inside Notepad's own tree**, under a "PopupHost" pane: Zoom (ExpandCollapse),
+        Status bar and Word wrap (Toggle, both On). So re-reading the window after an expand finds the menu's items;
+        the act recon checks it when the expand comes from the pattern. View, File and Edit offer Invoke and
+        ExpandCollapse. 11 of 27 named controls are point-only (all Text).
+      - **Settings: a toggle switch is a Button with the Toggle pattern** (Bluetooth, Off), so `toggleControl` must
+        not assume a type. The left list's items offer SelectionItem; the Home page's "Recommended" items offer
+        Invoke. Back is disabled. 32 of 60 are point-only (Text, Group, Image).
+      - **Calculator:** 36 Buttons, all Invoke; 45 of 46 controls have an automation id; 3 are disabled (memory);
+        8 are point-only (Group, Text).
+      - **Explorer:** 8 of 132 point-only, 7 disabled, 16 with no automation id.
+      - **No password field and no read-only Value field in any of them.**
+      - **Finding P1: a control's name can be personal even in Windows' own apps.** Notepad's tabs are named after
+        the other files open in it. Settings' Home page names the account, its email, the PC and the Wi-Fi
+        network. The `-Names` printout showed them. Fixed: `scripts/uia-redact.ps1` replaces each with
+        `<private N>` in both name-printing recons and in any fixture. For M44 itself: the task request sends
+        control names to OpenAI, so M44e's PRIVACY.md line must say names can include file names and the account's
+        name and email. The `[task]` log already holds no names.
+    - **Owed, her runs:** the three `-Out` saves (R1.1, R1.3, R1.4) again; the
       re-find recon with a resize and a scroll; target-facts with a terminal, an elevated Notepad, the Run box and
       the Voice Agent window open; and `task-press` at 100% and at 125% or 150% scale. Then, only on her say, the act
       recon.

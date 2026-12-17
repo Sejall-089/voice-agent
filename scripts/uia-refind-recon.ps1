@@ -62,6 +62,8 @@ $isControl = New-Object System.Windows.Automation.PropertyCondition($AE::IsContr
 $onScreen = New-Object System.Windows.Automation.PropertyCondition($AE::IsOffscreenProperty, $false)
 $NARROW = New-Object System.Windows.Automation.AndCondition($isControl, $onScreen)
 $NAMEABLE = @("notepad", "ApplicationFrameHost", "SystemSettings", "CalculatorApp", "Calculator")
+. (Join-Path $PSScriptRoot "uia-redact.ps1")
+$script:private = @()
 $TOLERANCES = @(0, 2, 4, 8, 16, 32, 64)
 
 function Ms($sw) { return [int]$sw.Elapsed.TotalMilliseconds }
@@ -142,7 +144,7 @@ function Compare-Reads($from, $to, [string]$label) {
   $ints = [int[]]@($drifts)
   "  rect drift of those found once on name+type+id: median $(Pct $ints 0.5) px, 90th $(Pct $ints 0.9) px, max $(if ($ints.Count) { ($ints | Measure-Object -Maximum).Maximum } else { '-' }) px; $($moved.Count) of $($ints.Count) moved at all"
   if ($script:canName -and $moved.Count -gt 0) {
-    foreach ($pair in ($moved | Sort-Object { $_[1] } -Descending | Select-Object -First 10)) { "     moved $($pair[1]) px: $($pair[0].type) | $($pair[0].name)" }
+    foreach ($pair in ($moved | Sort-Object { $_[1] } -Descending | Select-Object -First 10)) { "     moved $($pair[1]) px: $($pair[0].type) | $(Redact-Name $pair[0].name $script:private)" }
   }
 }
 
@@ -157,13 +159,14 @@ if ($Names -and -not $script:canName) { "    (names not printed for $proc; only 
 
 $sw = [Diagnostics.Stopwatch]::StartNew(); $readA = @(Read-Named $root); $readMs = Ms $sw
 $sw = [Diagnostics.Stopwatch]::StartNew(); $readB = @(Read-Named $root); $readMs2 = Ms $sw
+if ($script:canName) { $script:private = Get-PrivateStrings @($readA) }
 "    whole-window read: $readMs ms, then $readMs2 ms"
 
 # Groups that repeat inside one read.
 $groups = @($readA | Group-Object { "$($_.type)|$($_.name)|$($_.id)" } | Where-Object { $_.Count -gt 1 })
 $inGroups = ($groups | Measure-Object -Property Count -Sum).Sum
 "    (name, type, id) groups that repeat inside read A: $($groups.Count), covering $([int]$inGroups) of $($readA.Count) controls"
-if ($script:canName) { foreach ($g in ($groups | Sort-Object Count -Descending | Select-Object -First 10)) { "       x$($g.Count): $($g.Name)" } }
+if ($script:canName) { foreach ($g in ($groups | Sort-Object Count -Descending | Select-Object -First 10)) { "       x$($g.Count): $(Redact-Name $g.Name $script:private)" } }
 $noId = @($readA | Where-Object { [string]::IsNullOrEmpty($_.id) }).Count
 "    empty automation id in read A: $noId of $($readA.Count)"
 # Same control (name, type, rect exact, found once that way) with a different id in B: a runtime id.

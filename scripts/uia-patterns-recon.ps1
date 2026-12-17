@@ -92,6 +92,7 @@ $ACTIONS = [ordered]@{
 
 # Apps whose control names are their own words. Explorer is left out on purpose: its controls are file names.
 $NAMEABLE = @("notepad", "ApplicationFrameHost", "SystemSettings", "CalculatorApp", "Calculator")
+. (Join-Path $PSScriptRoot "uia-redact.ps1")
 
 function Ms($sw) { return [int]$sw.Elapsed.TotalMilliseconds }
 
@@ -238,6 +239,13 @@ $diff = @(Compare-Object $bKeys $cKeys)
 "  B and C agree: $(if ($diff.Count -eq 0) { 'yes, row for row' } else { "NO, $($diff.Count) rows differ (a window changing between reads also does this: run again)" })"
 
 $rows = $c2.rows
+# Personal strings (her open tabs, account, PC and network names) become "<private N>" before anything is printed
+# or written (scripts/uia-redact.ps1).
+if ($Names -and $canName) {
+  $private = Get-PrivateStrings @($rows)
+  foreach ($r in $rows) { $r.name = Redact-Name $r.name $private }
+  $redactedCount = $private.Count
+}
 $named = @($rows | Where-Object { Is-Named $_ })
 ""
 "--- the controls ($($rows.Count) elements, $($named.Count) named with a size)"
@@ -269,12 +277,13 @@ if ($Names) {
     "--- names: not printed for $proc (only $($NAMEABLE -join ', ')). Counts above only."
   } else {
     "--- the named controls, in UIA's order (type | name | automation id | actions | states | enabled)"
+    "    ($redactedCount personal strings replaced with <private N>: open tabs, account, PC and network names, emails)"
     foreach ($r in $named) {
       $s = ($r.states.GetEnumerator() | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ","
       "  {0} | {1} | {2} | {3} | {4} | {5}" -f $r.controlType, $r.name, $r.automationId, ($r.actions -join "+"), $s, $(if ($r.enabled) { "enabled" } else { "DISABLED" })
     }
     if ($Out -ne "") {
-      $payload = @{ process = $proc; windowClass = [PatRecon]::Cls($target); windowRect = (Rect-Of $root.Current.BoundingRectangle); elements = $rows.ToArray() }
+      $payload = @{ process = $proc; windowClass = [PatRecon]::Cls($target); windowRect = (Rect-Of $root.Current.BoundingRectangle); elements = @($rows) }
       $payload | ConvertTo-Json -Depth 6 | Set-Content -Path $Out -Encoding utf8
       "  written: $Out"
     }
