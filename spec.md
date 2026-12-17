@@ -397,9 +397,10 @@ Each line holds from the part that builds it (M44b to M44e); until then the OUT 
   - **"Show me"** draws one marker at a time, for up to 15 steps. Each marker stays up until the user presses
     inside its box, for up to 2 minutes. For tasks only, this replaces M16's "one highlight that dismisses itself".
   - **"Do it"** acts on a control only through UI Automation patterns: Invoke, Toggle, ExpandCollapse,
-    SelectionItem, and Value (SetValue on a text field). The host must find the control again **exactly once**,
-    in the same call, by name, control type, automation id and rect. Typed text and a **closed list of keys** go
-    through `SendInput` into the window in front.
+    SelectionItem, and Value (SetValue on a text field). Just before acting, the control must be found again
+    **exactly once**, by name, control type, automation id and rect, and the act is done on that very element
+    while the same window is still in front (M44d: two host calls, `FIND` then `DOACT`, judged in core). Typed
+    text and a **closed list of keys** go through `SendInput` into the window in front.
   - **A control with no pattern is pointed at, never clicked** (her call): the run waits for the user's press,
     then carries on.
 - **Every step goes through the gates:** the registry check, validation, the risk tier (`core/risk.ts`),
@@ -11917,6 +11918,82 @@ Post-v0:
           - No marker window was left after any step, and every press (4 of 4) reached the window beneath.
       - **Next:** M44d (Do it: ENUM with patterns, ACT, TARGETFACTS, `pressCombo`, the do tools and the two risky
         lists), on her say.
+    - **M44d, Do it, built 2026-12-17 on her say.** Still nothing is offered to a model (M44e), so no task can act in
+      the app yet. What changed from the plan is in `docs/M44-plan.md`, "Since approval (M44d)".
+      - **The do tools** (`core/tools/task/act.ts`, `keys.ts`; a separate menu, never the registry):
+        - `pressControl` (Invoke), `toggleControl`, `expandControl` (`open` required), `selectControl`, `setText`
+          (at most 2000 characters), `typeText` (one line, at most 500 characters) and `pressKeys`;
+        - every one runs through the planner's `runStep`, shown in the notch (`narrateAs: "shown"`), with a fixed
+          approve label ("Press it", "Toggle it", "Go ahead", "Select it", "Press keys") and a confirm line built
+          in code: `Press "Delete" in <the window's title>?`;
+        - the box is drawn on the control for 0.5 s before each act and taken away after (`withBriefBox`);
+        - **a control with no action is pointed at, never clicked** (her call): "Click "X" yourself.", the same
+          wait for her press as "Show me", no confirm, no settle wait, and the step is reported as hers;
+        - a control that lacks the action, is greyed out, or (for text) is a password or read-only field is refused
+          with a fixed sentence before anything is drawn.
+      - **The tiers, from code only** (`core/task/riskyNames.ts`, `keys.ts`): a control whose name or automation id
+        holds a risky phrase as whole words (the plan's 21, plus "sign off", "log off", "shut down", "restart";
+        lower-cased, curly apostrophes made straight, ids split at case changes, digits and separators) is
+        `dangerous`, and so is a risky key. `setText` and `typeText` are `caution` always. No argument lowers a tier;
+        no control at all is `dangerous`. Any key off the closed list is refused ("I only press a short list of keys").
+      - **Where it acts** (`core/task/targets.ts`, from her R3 runs): only an ordinary window. The app's own windows,
+        an elevated one, one whose level can't be read, a terminal, the Run box, a browser, the taskbar, the desktop
+        and the touch keyboard's window each get a fixed sentence, checked by every do tool.
+      - **Finding the control again** (`core/task/act.ts` `judgeFind`, her R2 runs): the window in front, its rect
+        exactly the read's, and exactly one control of the type with the same cleaned name and automation id and a
+        rect within 4 px; enabled; the action offered; for text, not a password field and a Value that plainly says
+        writable. Otherwise "not-front", "moved", "none", "several", "disabled", "unsupported", "password" or
+        "readonly", each a fixed sentence the model is told.
+      - **The hosts** (`main/uia/WindowsElements.ts`, `main/shell/WindowsInputInjector.ts`): `TASKENUM` (one
+        CacheRequest read with patterns, states and the password flag, as her R1 measured), `TARGETFACTS` (reported,
+        judged in core), `FIND` then `DOACT` (the pattern on a thread of its own, bounded at 3 s: "late" means sent,
+        never retried), `FOCUS`, `TYPETO` (the window in front checked before every character) and `COMBO` (one
+        SendInput, the extended flag on navigation keys). The real hands are `main/task/WindowsTaskHands.ts`; every
+        decision between the host calls is core's. A read-only run of the new commands on this PC: 8 elements read,
+        FIND 111 ms, and TYPETO and COMBO into a window not in front sent nothing.
+      - **The control list:** a text field larger than half the window is now kept (Notepad's text area is #1, so
+        View is #12), and a Window is never offered "set text".
+      - **The log:** `Tool.loggedArgs` (new): the action log keeps `setText`'s and `typeText`'s text as a length; the
+        `[task]` line holds no names, title or text (tested).
+      - **Tests:** `tests/task/doRules.test.ts`, `tests/task/do.test.ts` (the real planner on MockShell with the
+        fake hands, async with a delay), `tests/taskHost.test.ts` (every host reply from literal lines, and the real
+        hands over async fakes of both hosts). The host test found a bug before any live run: a `TARGETFACTS` line
+        for a window whose program can't be read ends in a space, and trimming it made every such window unreadable.
+      - **Mutation pass: 63 of 63 caught**, on these areas:
+        - the risky names (the check, whole words, case, "sign out", the id, curly apostrophes, a tier from an
+          argument, a no-action control confirmed);
+        - the keys (a risky key as caution, a key off the list, Enter dropped, a line break typed);
+        - finding again (two matches, the id, the 4 px tolerance widened, a moved window, another window in front,
+          the name, a password field, a Value that says neither, a disabled element, the focus checks);
+        - the target kinds, each checked by every kind of tool;
+        - the tools' own refusals, the half-second box, the no-action fallback and her click reported as ours;
+        - the settle wait, no hands, the control list, `loggedArgs`;
+        - the hosts' replies and the hands' outcome mapping.
+
+        **Two first-pass results needed work:**
+        - **21 first matched no text,** because the new files have CRLF line endings. The harness refused them, and
+          they ran once it followed each file's endings: 20 caught.
+        - **One survived: M8**, a no-action control with a risky name confirmed. Its test renamed a Text that was
+          not in the list at all, and pressed another control. The test now renames control 17 itself and asserts
+          that it is the one pressed, has no action, and is risky. After that, M8 was caught.
+
+        **The pass also found a wrong comment:** the half-second box claimed to be drawn only while the round's
+        window was in front, but nothing checked that. Now it checks, as `pointTo` does: a switched window ends the
+        run with nothing drawn. That is a new test (false, and a check that throws), and two more mutations, both
+        caught.
+
+        **M44c's eleven on code M44d moved or changed were re-run:** the seven now in `shared.ts`, and four in the
+        engine and planner. All eleven were caught.
+      - **The suite:** 6369 passed, 167 skipped, 259 of 260 files; the typecheck clean. 188 new tests are in
+        the three new files (95 rule cases, 48 tool cases, 45 host cases, counting each `it.each` row).
+      - **The real-shell check, run on her say:** `node scripts/ask-recon/run.mjs task-act`. It acts and sends keys,
+        but only into one window of its own, each act checked in front, so she keeps her hands off for about 15 s. It
+        invokes a button, toggles a checkbox, sets and types text, presses Ctrl+A, Backspace and Escape, opens a
+        list, and checks the refusals (a password field, two controls with one name, a moved window, a window not in
+        front). The page reports what happened to it (counts and lengths only).
+      - **Not done here:** the real `TaskWindowReader` (follow the window in front each round, `TASKENUM` and
+        `TARGETFACTS`), wired in M44e with the hands; the box hugging the word inside a control.
+      - **Next:** M44e (wiring and words), on her say.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

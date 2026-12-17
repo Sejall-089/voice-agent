@@ -19,6 +19,10 @@ import type {
   TaskWindowReader,
 } from "../../src/core/task/types.ts";
 import type { PressFeed, PressPoint } from "../../src/core/task/press.ts";
+import type { ActOutcome, ActRequest, KeysOutcome, TaskHands } from "../../src/core/task/act.ts";
+import type { KeyCombo } from "../../src/core/task/keys.ts";
+import type { TaskControl } from "../../src/core/task/types.ts";
+import type { NativeRect } from "../../src/core/types.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "fixtures", "uia", "m44");
 
@@ -52,7 +56,7 @@ export function fixtureWindow(which: "notepad" | "settings" | "calculator", titl
     password: element.password,
   }));
   const app = { notepad: "Notepad", settings: "Settings", calculator: "Calculator" }[which];
-  return { app, title, windowRect: raw.windowRect, elements };
+  return { handle: 4242, target: "ordinary", app, title, windowRect: raw.windowRect, elements };
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -230,5 +234,47 @@ export class FakePressFeed implements PressFeed {
 
   press(x: number, y: number): void {
     for (const listener of [...this.listeners]) listener({ x, y });
+  }
+}
+
+// M44d. What acts, as main's hands would: every call is async with a delay of its own (the real ones are two
+// round trips to a PowerShell host), records what it was asked, and answers from a queue (each outcome the real
+// hands can return: core/task/act.ts). `seen` lets a test check what was on screen at the moment of the act.
+export interface HandsCall {
+  kind: "act" | "type" | "keys";
+  handle: number;
+  control?: TaskControl;
+  request?: ActRequest;
+  text?: string;
+  combo?: KeyCombo;
+  // What the test's probe said at the moment of the call (the box drawn? the sleep done?).
+  seen?: unknown;
+}
+
+export class FakeHands implements TaskHands {
+  public readonly calls: HandsCall[] = [];
+  public probe: () => unknown = () => undefined;
+
+  constructor(
+    private readonly acts: ActOutcome[] = [],
+    private readonly keys: KeysOutcome[] = [],
+  ) {}
+
+  async act(window: { handle: number; windowRect: NativeRect }, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+    this.calls.push({ kind: "act", handle: window.handle, control, request, seen: this.probe() });
+    await delay(2);
+    return this.acts.shift() ?? "ok";
+  }
+
+  async typeText(handle: number, text: string): Promise<KeysOutcome> {
+    this.calls.push({ kind: "type", handle, text, seen: this.probe() });
+    await delay(2);
+    return this.keys.shift() ?? "ok";
+  }
+
+  async pressKeys(handle: number, combo: KeyCombo): Promise<KeysOutcome> {
+    this.calls.push({ kind: "keys", handle, combo, seen: this.probe() });
+    await delay(2);
+    return this.keys.shift() ?? "ok";
   }
 }

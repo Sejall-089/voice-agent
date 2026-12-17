@@ -30,7 +30,7 @@ describe("the engine's own show-mode check", () => {
       goal: "turn on word wrap",
       mode: "show",
       setup: {
-        model: new FakeTaskModel([call("pressControl", { number: 11 })]),
+        model: new FakeTaskModel([call("pressControl", { number: 12 })]),
         window: new FakeTaskWindow([fixtureWindow("notepad")]),
         tools: [taskTool("pointTo"), taskTool("pressControl")],
         facts: () => Promise.resolve({ pointing: true, english: true, browserInFront: false }),

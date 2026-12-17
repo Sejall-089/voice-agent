@@ -1,0 +1,293 @@
+// M44d: the hosts' task replies, parsed from LITERAL lines in the shapes the PowerShell hosts print (M13's lesson:
+// the transport is live-only, the branching that decides what the app believes is not), and the real hands over
+// async fakes of the two hosts. The fakes' failures are the real ones' shapes: the UIA host's refusals are
+// ElementNotFoundError (WindowsElements.hostError), the input host's are a thrown Error or a timeout's
+// "unconfirmed" result.
+import { describe, expect, it } from "vitest";
+import {
+  parseDoActLine,
+  parseFindLine,
+  parseFocusLine,
+  parseTargetFactsLine,
+  parseTaskWindow,
+  type DoActResult,
+} from "../src/main/uia/WindowsElements.ts";
+import { parseComboReply, parseTypeToReply, type SentResult } from "../src/main/shell/WindowsInputInjector.ts";
+import { WindowsTaskHands, actOutcomeOf, keysOutcomeOf } from "../src/main/task/WindowsTaskHands.ts";
+import { ElementNotFoundError } from "../src/core/errors.ts";
+import type { ActRequest, FindReply, FocusReply } from "../src/core/task/act.ts";
+import { parseKeys, type KeyCombo } from "../src/core/task/keys.ts";
+import type { TaskControl } from "../src/core/task/types.ts";
+
+const b64 = (text: string): string => Buffer.from(text, "utf8").toString("base64");
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("TASKENUM's payload", () => {
+  it("reads each control's actions, states and password flag", () => {
+    const json = JSON.stringify({
+      windowTitle: "Untitled - Notepad",
+      windowClass: "Notepad",
+      windowRect: { x: 114, y: 114, width: 1319, height: 893 },
+      elements: [
+        { controlType: "MenuItem", name: "View", rect: { x: 281, y: 176, width: 75, height: 48 }, enabled: true, offscreen: false, focusable: true, automationId: "", password: false, actions: ["invoke", "expand"], states: { expand: "Collapsed" } },
+        { controlType: "Document", name: "Text editor", rect: { x: 123, y: 226, width: 1301, height: 724 }, enabled: true, offscreen: false, focusable: true, automationId: "", password: false, actions: "value", states: { readOnly: "False" } },
+      ],
+    });
+    const read = parseTaskWindow(json);
+    expect(read.windowRect).toEqual({ x: 114, y: 114, width: 1319, height: 893 });
+    expect(read.elements[0]).toMatchObject({ name: "View", actions: ["invoke", "expand"], states: { expand: "Collapsed" }, password: false });
+    // PowerShell's JSON can write a one-item array as the item itself.
+    expect(read.elements[1]).toMatchObject({ actions: ["value"], states: { readOnly: "False" } });
+  });
+
+  it("takes a password flag that is not plainly false as true, and a lone element as a list of one", () => {
+    const json = JSON.stringify({
+      windowTitle: "",
+      windowClass: "",
+      windowRect: { x: 0, y: 0, width: 10, height: 10 },
+      elements: { controlType: "Edit", name: "Pin", rect: { x: 1, y: 1, width: 5, height: 5 }, enabled: true, actions: ["value"], states: {} },
+    });
+    const read = parseTaskWindow(json);
+    expect(read.elements).toHaveLength(1);
+    expect(read.elements[0]!.password).toBe(true);
+  });
+});
+
+describe("TARGETFACTS", () => {
+  it("reads the process, its level and ours, and the class, name and executable", () => {
+    const line = `TARGETFACTS 4321 12288 8192 ${b64("Notepad")} ${b64("Notepad")} ${b64("C:\\Windows\\notepad.exe")}`;
+    expect(parseTargetFactsLine(line)).toEqual({
+      pid: 4321,
+      integrity: 12288,
+      ownIntegrity: 8192,
+      className: "Notepad",
+      processName: "Notepad",
+      image: "C:\\Windows\\notepad.exe",
+    });
+  });
+
+  it("keeps an unreadable level as -1 and an unreadable executable as empty", () => {
+    expect(parseTargetFactsLine(`TARGETFACTS 4 -1 8192 ${b64("#32770")} ${b64("explorer")} `)).toMatchObject({ integrity: -1, image: "" });
+  });
+
+  it.each([["ERR no-target"], ["TARGETFACTS 1 2 3"], [`TARGETFACTS x 1 2 ${b64("a")} ${b64("b")} ${b64("c")}`], ["FIND 1 e30="]])("refuses %j", (line) => {
+    expect(parseTargetFactsLine(line)).toBeUndefined();
+  });
+});
+
+describe("FIND", () => {
+  it("reads the window in front, its rect, and each found element with its Value's read-only state", () => {
+    const payload = {
+      windowRect: { x: 114, y: 114, width: 1319, height: 893 },
+      found: [
+        { controlType: "Edit", name: "Search", automationId: "SearchBox", rect: { x: 10, y: 20, width: 300, height: 32 }, enabled: true, password: false, actions: ["value"], states: { readOnly: "False" } },
+        { controlType: "Edit", name: "Pin", automationId: "", rect: { x: 10, y: 60, width: 300, height: 32 }, enabled: true, password: true, actions: ["value"], states: { readOnly: "True" } },
+        { controlType: "Edit", name: "Label", automationId: "", rect: { x: 10, y: 99, width: 300, height: 32 }, enabled: false, password: false, actions: [], states: {} },
+      ],
+    };
+    const reply = parseFindLine(`FIND 4242 ${b64(JSON.stringify(payload))}`)!;
+    expect(reply.foreground).toBe(4242);
+    expect(reply.windowRect).toEqual({ x: 114, y: 114, width: 1319, height: 893 });
+    expect(reply.found.map((element) => [element.name, element.readOnly, element.password, element.enabled])).toEqual([
+      ["Search", false, false, true],
+      ["Pin", true, true, true],
+      ["Label", null, false, false],
+    ]);
+  });
+
+  it("reads an empty search as nothing found, and a lone element as one", () => {
+    expect(parseFindLine(`FIND 7 ${b64(JSON.stringify({ windowRect: { x: 0, y: 0, width: 1, height: 1 }, found: [] }))}`)!.found).toEqual([]);
+    const lone = { windowRect: { x: 0, y: 0, width: 1, height: 1 }, found: { controlType: "Button", name: "OK", rect: { x: 0, y: 0, width: 1, height: 1 }, enabled: true, password: false, actions: "invoke", states: {} } };
+    expect(parseFindLine(`FIND 7 ${b64(JSON.stringify(lone))}`)!.found).toHaveLength(1);
+  });
+
+  it.each([["ERR uia-failed"], ["FIND"], ["FIND abc e30="], ["FIND 1 not-base64!"], [`FIND 1 ${b64("not json")}`]])("refuses %j", (line) => {
+    expect(parseFindLine(line)).toBeUndefined();
+  });
+});
+
+describe("DOACT and FOCUS", () => {
+  it.each(["ok", "late", "unsupported", "disabled", "none", "failed", "stale", "not-front"])("reads DOACT %s", (result) => {
+    expect(parseDoActLine(`DOACT ${result}`)).toBe(result);
+  });
+
+  it.each([["DOACT"], ["DOACT done"], ["DOACT ok extra"], ["ERR uia-failed"]])("refuses %j", (line) => {
+    expect(parseDoActLine(line)).toBeUndefined();
+  });
+
+  it("reads FOCUS's window, inside and password flags", () => {
+    expect(parseFocusLine("FOCUS 4242 1 0")).toEqual({ foreground: 4242, inside: true, password: false });
+    expect(parseFocusLine("FOCUS 9 0 1")).toEqual({ foreground: 9, inside: false, password: true });
+    expect(parseFocusLine("FOCUS 9 2 0")).toBeUndefined();
+    expect(parseFocusLine("FOCUS 9 1")).toBeUndefined();
+  });
+});
+
+describe("the input host's task replies", () => {
+  it.each<[string, SentResult | undefined]>([
+    ["TYPETO OK 22", { kind: "ok" }],
+    ["TYPETO MOVED 0 22", { kind: "moved", sent: 0 }],
+    ["TYPETO MOVED 8 22", { kind: "moved", sent: 8 }],
+    ["TYPETO ERR 4 22 5", { kind: "blocked", sent: 4 }],
+    ["COMBO OK 4", { kind: "ok" }],
+    ["COMBO MOVED", { kind: "moved", sent: 0 }],
+    ["COMBO ERR 0 4 5", { kind: "blocked", sent: 0 }],
+    ["TYPE OK 22", undefined],
+    ["ERR something", undefined],
+  ])("%j", (line, expected) => {
+    const parsed = line.startsWith("COMBO") ? parseComboReply(line) : parseTypeToReply(line);
+    expect(parsed).toEqual(expected);
+  });
+
+  it("maps a send to a key outcome: nothing sent is clean, anything partial is partial, never ok", () => {
+    expect(keysOutcomeOf({ kind: "ok" })).toBe("ok");
+    expect(keysOutcomeOf({ kind: "moved", sent: 0 })).toBe("not-front");
+    expect(keysOutcomeOf({ kind: "moved", sent: 3 })).toBe("partial");
+    expect(keysOutcomeOf({ kind: "blocked", sent: 0 })).toBe("failed");
+    expect(keysOutcomeOf({ kind: "blocked", sent: 2 })).toBe("partial");
+    expect(keysOutcomeOf({ kind: "unconfirmed" })).toBe("partial");
+  });
+
+  it("maps a stale DOACT to a failure, everything else to itself", () => {
+    expect(actOutcomeOf("stale")).toBe("failed");
+    expect(actOutcomeOf("late")).toBe("late");
+    expect(actOutcomeOf("not-front")).toBe("not-front");
+  });
+});
+
+// The two hosts as the hands use them, async with a delay each (two PowerShell round trips in the real thing).
+class FakeHosts {
+  readonly calls: string[] = [];
+  findReply: FindReply | Error = { foreground: 4242, windowRect: WINDOW(), found: [] };
+  actResult: DoActResult = "ok";
+  focus: FocusReply = { foreground: 4242, inside: true, password: false };
+  sent: SentResult = { kind: "ok" };
+  readonly typed: string[] = [];
+  readonly combos: { modifiers: readonly number[]; vk: number; extended: boolean }[] = [];
+  readonly acts: { index: number; request: ActRequest }[] = [];
+
+  async findForAct(handle: number, controlType: string): Promise<FindReply> {
+    this.calls.push(`find ${handle} ${controlType}`);
+    await delay(2);
+    if (this.findReply instanceof Error) throw this.findReply;
+    return this.findReply;
+  }
+  async doAct(index: number, request: ActRequest): Promise<DoActResult> {
+    this.calls.push(`act ${index}`);
+    this.acts.push({ index, request });
+    await delay(2);
+    return this.actResult;
+  }
+  async focusIn(handle: number): Promise<FocusReply> {
+    this.calls.push(`focus ${handle}`);
+    await delay(2);
+    return this.focus;
+  }
+  async typeInto(handle: number, text: string): Promise<SentResult> {
+    this.calls.push(`type ${handle}`);
+    this.typed.push(text);
+    await delay(2);
+    return this.sent;
+  }
+  async pressCombo(handle: number, combo: { modifiers: readonly number[]; vk: number; extended: boolean }): Promise<SentResult> {
+    this.calls.push(`combo ${handle}`);
+    this.combos.push(combo);
+    await delay(2);
+    return this.sent;
+  }
+}
+
+function WINDOW() {
+  return { x: 114, y: 114, width: 1319, height: 893 };
+}
+
+const VIEW: TaskControl = {
+  number: 12,
+  name: "View",
+  controlType: "MenuItem",
+  position: "top left",
+  enabled: true,
+  rect: { x: 281, y: 176, width: 75, height: 48 },
+  automationId: "",
+  actions: ["invoke", "expand"],
+  password: false,
+};
+
+const viewFound = {
+  name: "View",
+  controlType: "MenuItem",
+  automationId: "",
+  rect: { x: 281, y: 176, width: 75, height: 48 },
+  enabled: true,
+  password: false,
+  readOnly: null,
+  actions: ["invoke", "expand"],
+};
+
+describe("the real hands, over fakes of the two hosts", () => {
+  it("finds, judges, then acts on the judged element by its place in FIND's report", async () => {
+    const hosts = new FakeHosts();
+    const label = { ...viewFound, name: "View", controlType: "MenuItem", rect: { x: 900, y: 900, width: 10, height: 10 } };
+    hosts.findReply = { foreground: 4242, windowRect: WINDOW(), found: [label, viewFound] };
+    const hands = new WindowsTaskHands(hosts, hosts);
+    const outcome = await hands.act({ handle: 4242, windowRect: WINDOW() }, VIEW, { action: "expand", open: true });
+    expect(outcome).toBe("ok");
+    expect(hosts.calls).toEqual(["find 4242 MenuItem", "act 1"]);
+    expect(hosts.acts[0]!.request).toEqual({ action: "expand", open: true });
+  });
+
+  it("never acts when core refuses what FIND found (several, moved, not in front)", async () => {
+    for (const reply of [
+      { foreground: 4242, windowRect: WINDOW(), found: [viewFound, viewFound] },
+      { foreground: 4242, windowRect: { ...WINDOW(), x: 0 }, found: [viewFound] },
+      { foreground: 77, windowRect: WINDOW(), found: [viewFound] },
+    ]) {
+      const hosts = new FakeHosts();
+      hosts.findReply = reply;
+      const outcome = await new WindowsTaskHands(hosts, hosts).act({ handle: 4242, windowRect: WINDOW() }, VIEW, { action: "invoke" });
+      expect(["several", "moved", "not-front"]).toContain(outcome);
+      expect(hosts.acts).toEqual([]);
+    }
+  });
+
+  it("reports a host failure as a failure, without acting", async () => {
+    const hosts = new FakeHosts();
+    hosts.findReply = new ElementNotFoundError("unreadable", "Reading that window's controls took too long.");
+    expect(await new WindowsTaskHands(hosts, hosts).act({ handle: 4242, windowRect: WINDOW() }, VIEW, { action: "invoke" })).toBe("failed");
+    expect(hosts.acts).toEqual([]);
+  });
+
+  it("checks the focus before typing, and types only when it is inside the window and not a password field", async () => {
+    for (const [focus, expected, typed] of [
+      [{ foreground: 4242, inside: true, password: false }, "ok", 1],
+      [{ foreground: 4242, inside: true, password: true }, "password", 0],
+      [{ foreground: 4242, inside: false, password: false }, "not-in-window", 0],
+      [{ foreground: 1, inside: true, password: false }, "not-front", 0],
+    ] as const) {
+      const hosts = new FakeHosts();
+      hosts.focus = focus;
+      expect(await new WindowsTaskHands(hosts, hosts).typeText(4242, "hello")).toBe(expected);
+      expect(hosts.typed).toHaveLength(typed);
+      if (typed === 1) expect(hosts.calls).toEqual(["focus 4242", "type 4242"]);
+    }
+  });
+
+  it("sends a combination's codes from the closed list: modifiers, the key, and its extended flag", async () => {
+    const hosts = new FakeHosts();
+    const hands = new WindowsTaskHands(hosts, hosts);
+    await hands.pressKeys(4242, parseKeys("Shift+Tab") as KeyCombo);
+    await hands.pressKeys(4242, parseKeys("Ctrl+S") as KeyCombo);
+    await hands.pressKeys(4242, parseKeys("Down") as KeyCombo);
+    expect(hosts.combos).toEqual([
+      { modifiers: [0x10], vk: 0x09, extended: false },
+      { modifiers: [0x11], vk: 0x53, extended: false },
+      { modifiers: [], vk: 0x28, extended: true },
+    ]);
+  });
+
+  it("reports a typing that another window cut short as partial", async () => {
+    const hosts = new FakeHosts();
+    hosts.sent = { kind: "moved", sent: 6 };
+    expect(await new WindowsTaskHands(hosts, hosts).typeText(4242, "hello")).toBe("partial");
+  });
+});

@@ -17,6 +17,7 @@ import { SHOW_TOOLS, allowedIn, menuFor } from "./menus.ts";
 import { buildTaskRequest, type StepOutcome, type TaskHistoryEntry } from "./request.ts";
 import type { TaskControl, TaskFacts, TaskMode, TaskModel, TaskWindow, TaskWindowReader } from "./types.ts";
 import { NO_PRESSES, PRESS_WAIT_MS, type PressWatch } from "./press.ts";
+import { NO_HANDS, type TaskHands } from "./act.ts";
 
 // What main hands the planner to run tasks with (M44e wires it; without it a task is refused).
 export interface TaskSetup {
@@ -35,6 +36,9 @@ export interface TaskSetup {
   screenshot?(): Promise<Screenshot | null>;
   // M44c. Her presses, for "Show me" (core/task/press.ts). Without it a walkthrough step ends the run.
   presses?: PressWatch;
+  // M44d. What acts, for "Do it" (core/task/act.ts): main's UIA host and input host. Without it every act is
+  // refused ("I can't act in windows here.").
+  hands?: TaskHands;
 }
 
 // M44c. Why a step ended the whole run from inside its tool (`TaskStepDeps.end`):
@@ -62,6 +66,11 @@ export interface TaskStepDeps {
   // M44c. End the whole run after this step, for a reason only the step can see. The step's own outcome is
   // still returned; the engine reads this first.
   end(why: StepEnd): void;
+  // M44d. What acts in the window read this round (TaskSetup.hands, or one that refuses).
+  hands: TaskHands;
+  // M44d. This "Do it" step pointed at a control with no action, and she clicked it herself: its outcome is "the
+  // user clicked it", not "it worked", and nothing of ours acted, so there is no settle wait after it.
+  handedToHer(): void;
 }
 
 // The planner's `runStep`, bound to its task position. `index` is the step's number (1-based).
@@ -252,6 +261,7 @@ export async function runTask(args: {
     budget.steps += 1;
     const started = now();
     let ended: StepEnd | null = null;
+    let handed = false;
     const ran = await runStep(tool, answer.input, {
       index: budget.steps,
       gate,
@@ -266,6 +276,10 @@ export async function runTask(args: {
         stillInFront: () => setup.window.stillInFront().catch(() => false),
         end: (why) => {
           ended = why;
+        },
+        hands: setup.hands ?? NO_HANDS,
+        handedToHer: () => {
+          handed = true;
         },
       },
     });
@@ -299,7 +313,7 @@ export async function runTask(args: {
     let outcome: StepOutcome;
     switch (ran.status) {
       case "ok":
-        outcome = SHOW_TOOLS.includes(tool.name) ? { kind: "clicked" } : { kind: "ok" };
+        outcome = SHOW_TOOLS.includes(tool.name) || (handed as boolean) ? { kind: "clicked" } : { kind: "ok" };
         break;
       case "cancelled": {
         // Stop pressed (the job's signal) or the job's gate said so: stopped. Otherwise she declined a confirm.
@@ -320,7 +334,7 @@ export async function runTask(args: {
     history.push({ tool: tool.name, control: answer.control, outcome });
 
     // After an act in "Do it": wait for the window to settle, and stop if she has switched windows.
-    if (mode === "do" && outcome.kind === "ok" && !SHOW_TOOLS.includes(tool.name)) {
+    if (mode === "do" && outcome.kind === "ok") {
       const after = await setup.window.afterAct();
       if (after === "switched") {
         log({ tool: tool.name, controlType, tier, outcome: "switched", ms: 0 });

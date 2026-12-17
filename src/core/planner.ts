@@ -18,6 +18,7 @@ import { UnavailableElements } from "./screen/UnavailableElements.ts";
 import { UnavailableChooser } from "./screen/UnavailableChooser.ts";
 import { InMemoryDraftStore } from "./draft.ts";
 import { InMemorySpeechStore } from "./speechStore.ts";
+import { withLoggedArgs } from "./loggedArgs.ts";
 import { highestTier, needsConfirm, needsNarration, resolveRisk } from "./risk.ts";
 import { MULTIPLE_TOOL_CALLS, parallelWrapperCalls, withPlanRetry } from "./llm/toolChoice.ts";
 import { OPEN_GATE } from "./jobs/gate.ts";
@@ -253,7 +254,7 @@ export class Planner {
     private readonly shell: OSShell,
     private readonly registry: Tool[],
     private readonly memory: Memory,
-    private readonly log: ActionLog,
+    actionLog: ActionLog,
     // Optional with a safe default: a planner built without a sender cannot send anything.
     private readonly sender: MessageSender = new UnavailableSender(),
     // Same idea for the browser (M10): a planner built without a configured Chrome cannot
@@ -312,7 +313,16 @@ export class Planner {
     private readonly documents: DocumentReader = new UnavailableDocuments(),
     // M44b. What runs a task (core/task/engine.ts). Absent: a task the model starts is refused (TASK_NOT_AVAILABLE).
     private readonly tasks?: TaskSetup,
-  ) {}
+  ) {
+    // M44d. Every row the planner writes goes through the tool's `loggedArgs` (core/loggedArgs.ts): a task's typed
+    // text is kept as its length. Looked up by name in the registry and the task tools, at write time.
+    this.log = withLoggedArgs(
+      actionLog,
+      (name) => this.registry.find((tool) => tool.name === name) ?? this.tasks?.tools.find((tool) => tool.name === name),
+    );
+  }
+
+  private readonly log: ActionLog;
 
   // `captured` is what was on the clipboard, and whether an email was open, WHEN THE
   // INSTRUCTION WAS GIVEN (M23). A job passes it in, having taken it at submission; with

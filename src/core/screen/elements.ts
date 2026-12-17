@@ -97,8 +97,14 @@ export function buildCandidates(window: WindowElements, firstNumber = 1): Candid
 // M44b. The elements `buildCandidates` keeps, in its order and before numbering, so the task engine
 // (core/task/controls.ts) numbers the same list and keeps each element's actions beside its
 // candidate. Generic so the caller gets its own element type back.
-export function keptElements<E extends UiElement>(window: { elements: readonly E[]; windowRect: NativeRect }): E[] {
-  const kept = window.elements.filter((element) => isPointable(element, window.windowRect));
+//
+// M44d. `allowLarge` lets a caller keep an element that fails ONLY the size rule: a task's text field (Notepad's
+// whole page is one Document "Text editor", which the size rule drops) is a place to set text, not to point.
+export function keptElements<E extends UiElement>(
+  window: { elements: readonly E[]; windowRect: NativeRect },
+  allowLarge: (element: E) => boolean = () => false,
+): E[] {
+  const kept = window.elements.filter((element) => isPointable(element, window.windowRect, allowLarge(element)));
   return kept.filter((element, index) => !isRedundant(element, index, kept));
 }
 
@@ -161,7 +167,7 @@ export function isChromeOnly(candidates: readonly Candidate[]): boolean {
 }
 
 // Everything a candidate has to be. Order matters only for readability — all of these are cheap.
-function isPointable(element: UiElement, windowRect: NativeRect): boolean {
+function isPointable(element: UiElement, windowRect: NativeRect, large = false): boolean {
   // A control with no name cannot be asked for by name. Recon: drops 15 of Notepad's 73 rows,
   // 187 of VS Code's 613.
   if (element.name.trim().length === 0) return false;
@@ -191,7 +197,7 @@ function isPointable(element: UiElement, windowRect: NativeRect): boolean {
   if (!intersects(element.rect, windowRect, WINDOW_EDGE_SLACK)) return false;
 
   // A full-window container is not a target.
-  if (width * height >= windowRect.width * windowRect.height * MAX_WINDOW_FRACTION) return false;
+  if (!large && width * height >= windowRect.width * windowRect.height * MAX_WINDOW_FRACTION) return false;
 
   return true;
 }

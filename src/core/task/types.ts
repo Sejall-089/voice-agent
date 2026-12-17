@@ -6,6 +6,7 @@
 // a name, a tier or a coordinate never comes from a model.
 import type { Candidate, NativeRect, ToolSchema, UiElement } from "../types.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
+import type { TargetKind } from "./targets.ts";
 
 export type TaskMode = "show" | "do";
 
@@ -25,6 +26,12 @@ export interface TaskElement extends UiElement {
 
 // The window in front as the host read it.
 export interface TaskWindowRead {
+  // M44d. The window's handle, as the host read it. Opaque to core: handed back to the hands, which act only while
+  // this window is still the one in front. Never shown to the model.
+  handle: number;
+  // M44d. What kind of window it is (core/task/targets.ts, from the host's TARGETFACTS). "Do it" acts only in an
+  // ordinary one.
+  target: TargetKind;
   // The app, from the process (code): "Notepad", "Settings". Shown to the model as data.
   app: string;
   // The window's title. Data from the screen: it can hold a file name, so it is never logged.
@@ -46,6 +53,9 @@ export interface TaskControl extends Candidate {
 
 // One round's view of the window: the list the model is shown, numbered from 1.
 export interface TaskWindow {
+  handle: number;
+  target: TargetKind;
+  windowRect: NativeRect;
   app: string;
   title: string;
   controls: readonly TaskControl[];

@@ -6,6 +6,9 @@ import { ElementNotFoundError } from "../../core/errors.ts";
 import { ReplyQueue } from "./replyQueue.ts";
 import { isStillCurrent } from "./stillCurrent.ts";
 import { judgeSelection, type SelectionFacts } from "../../core/files/selection.ts";
+import type { ActRequest, FindReply, FocusReply, FoundElement } from "../../core/task/act.ts";
+import type { TargetFacts } from "../../core/task/targets.ts";
+import type { TaskElement } from "../../core/task/types.ts";
 import type {
   ElementSurface,
   InnerQuery,
@@ -74,6 +77,15 @@ import type {
 //                 -> "EXPLORERSEL seen chosen 1 <base64 path> <0|1 regular file> <attributes> <bytes>",
 //                    the same facts for a file picked in the open-file dialog            (M43c part 2)
 //
+//   TASKENUM <hwnd> -> "TASKENUM <base64 json>": ENUM's rows plus actions, states, password            (M44d)
+//   TARGETFACTS <hwnd>
+//                 -> "TARGETFACTS <pid> <integrity> <own integrity> <base64 class> <base64 process> <base64 exe>"
+//   FIND <hwnd> <base64 json {controlType}>
+//                 -> "FIND <fgHwnd> <base64 json {windowRect, found[]}>": every control of that type, kept for DOACT
+//   DOACT <index> <base64 json {action, open, text}>
+//                 -> "DOACT <ok|late|unsupported|disabled|none|failed|stale|not-front>"
+//   FOCUS <hwnd>  -> "FOCUS <fgHwnd> <0|1 inside> <0|1 password>"
+//
 // `<hwnd>` of 0 means "whatever is in the foreground right now", which is only correct before
 // this app's own window takes focus — M16.9 supplies the snapshot taken at hotkey time.
 
@@ -87,6 +99,9 @@ const PAGE_TIMEOUT_MS = 15_000;
 // call into Explorer); headroom for a busy Explorer. The window kind is one class name and at most one
 // process lookup.
 const SELECTION_TIMEOUT_MS = 10_000;
+// M44d. FIND is one narrowed FindAll through a CacheRequest (her R2: 22 to 59 ms); DOACT's pattern call is bounded at
+// 3 s inside the host (it answers "late" then), so 10 s is headroom for a loaded machine, not a wait for the act.
+const ACT_TIMEOUT_MS = 10_000;
 
 const HOST_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -160,6 +175,85 @@ public static class VaFiles {
 $SHELL_APP = $null
 $BROWSERS = @("chrome", "msedge", "brave")
 
+# M44d, "Do it": what the task commands need. The integrity level as WindowsInputInjector reads it (and her R3 run of
+# scripts/target-facts-recon.ps1), the executable's path, and ONE pattern call on a thread of its own with a bound: a
+# Win32 Invoke that opens a modal dialog does not return until the dialog closes, and must not hang this host (the
+# next command would wait behind it). A call still running at the bound is reported "late": it was sent.
+Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Automation;
+public static class VaTask {
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool QueryFullProcessImageName(IntPtr p, int flags, StringBuilder s, ref int size);
+    [DllImport("advapi32.dll", SetLastError = true)] public static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true)] public static extern bool GetTokenInformation(IntPtr t, int cls, IntPtr buf, int len, out int ret);
+    [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthority(IntPtr sid, uint n);
+    [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+    public static uint Pid(long h) { uint p; GetWindowThreadProcessId(new IntPtr(h), out p); return p; }
+    public static string Cls(long h) { var s = new StringBuilder(256); GetClassName(new IntPtr(h), s, 256); return s.ToString(); }
+    public static int IntegrityOfProcess(IntPtr process) {
+        IntPtr token;
+        if (!OpenProcessToken(process, 0x0008, out token)) return -1;
+        try {
+            int size; GetTokenInformation(token, 25, IntPtr.Zero, 0, out size);
+            if (size <= 0) return -1;
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try {
+                if (!GetTokenInformation(token, 25, buf, size, out size)) return -1;
+                IntPtr sid = Marshal.ReadIntPtr(buf);
+                int count = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
+                return Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(count - 1)));
+            } finally { Marshal.FreeHGlobal(buf); }
+        } finally { CloseHandle(token); }
+    }
+    public static int IntegrityOfPid(uint pid) {
+        if (pid == 0) return -1;
+        IntPtr p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return -1;
+        try { return IntegrityOfProcess(p); } finally { CloseHandle(p); }
+    }
+    public static int OwnIntegrity() { return IntegrityOfProcess(GetCurrentProcess()); }
+    public static string ImageOfPid(uint pid) {
+        IntPtr p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "";
+        try { var s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageName(p, 0, s, ref n) ? s.ToString() : ""; } finally { CloseHandle(p); }
+    }
+    public static string Run(AutomationElement el, string action, bool open, string text, int timeoutMs) {
+        string result = "failed";
+        var worker = new System.Threading.Thread(() => {
+            try {
+                switch (action) {
+                    case "invoke": ((InvokePattern)el.GetCurrentPattern(InvokePattern.Pattern)).Invoke(); break;
+                    case "toggle": ((TogglePattern)el.GetCurrentPattern(TogglePattern.Pattern)).Toggle(); break;
+                    case "expand": {
+                        var pattern = (ExpandCollapsePattern)el.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+                        if (open) pattern.Expand(); else pattern.Collapse();
+                        break;
+                    }
+                    case "select": ((SelectionItemPattern)el.GetCurrentPattern(SelectionItemPattern.Pattern)).Select(); break;
+                    case "value": ((ValuePattern)el.GetCurrentPattern(ValuePattern.Pattern)).SetValue(text); break;
+                    default: result = "unsupported"; return;
+                }
+                result = "ok";
+            }
+            catch (ElementNotEnabledException) { result = "disabled"; }
+            catch (ElementNotAvailableException) { result = "none"; }
+            catch (InvalidOperationException) { result = "unsupported"; }
+            catch (Exception) { result = "failed"; }
+        });
+        worker.IsBackground = true;
+        worker.Start();
+        if (!worker.Join(timeoutMs)) return "late";
+        return result;
+    }
+}
+'@
+$OWN_LEVEL = [VaTask]::OwnIntegrity()
+
 $AE    = [System.Windows.Automation.AutomationElement]
 $TRUE_C = [System.Windows.Automation.Condition]::TrueCondition
 $DESC  = [System.Windows.Automation.TreeScope]::Descendants
@@ -206,6 +300,66 @@ function Rect-Of($r) {
   }
   return @{ x = [int]$r.X; y = [int]$r.Y; width = [int]$r.Width; height = [int]$r.Height }
 }
+
+# M44d. Everything a task's round needs about each control, in ONE CacheRequest fetched with the FindAll: her R1 runs
+# measured it the cheapest read in all four apps (Notepad 47 ms against today's ENUM's 72), and row for row the same
+# as asking each element. Copied from scripts/uia-patterns-recon.ps1's read C, the one measured.
+$TogglePat = [System.Windows.Automation.TogglePattern]
+$ExpandPat = [System.Windows.Automation.ExpandCollapsePattern]
+$SelectPat = [System.Windows.Automation.SelectionItemPattern]
+$ValuePat = [System.Windows.Automation.ValuePattern]
+$TASK_ACTIONS = [ordered]@{
+  invoke = $AE::IsInvokePatternAvailableProperty
+  toggle = $AE::IsTogglePatternAvailableProperty
+  expand = $AE::IsExpandCollapsePatternAvailableProperty
+  select = $AE::IsSelectionItemPatternAvailableProperty
+  value  = $AE::IsValuePatternAvailableProperty
+}
+$TASK_CACHE = New-Object System.Windows.Automation.CacheRequest
+foreach ($p in @($AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsEnabledProperty,
+                 $AE::AutomationIdProperty, $AE::IsPasswordProperty, $AE::IsOffscreenProperty, $AE::IsKeyboardFocusableProperty)) { $TASK_CACHE.Add($p) }
+foreach ($p in $TASK_ACTIONS.Values) { $TASK_CACHE.Add($p) }
+foreach ($pat in @($TogglePat::Pattern, $ExpandPat::Pattern, $SelectPat::Pattern, $ValuePat::Pattern)) { $TASK_CACHE.Add($pat) }
+foreach ($p in @($TogglePat::ToggleStateProperty, $ExpandPat::ExpandCollapseStateProperty, $SelectPat::IsSelectedProperty,
+                 $ValuePat::IsReadOnlyProperty)) { $TASK_CACHE.Add($p) }
+
+function Find-Cached($el, $cond) {
+  $TASK_CACHE.Push()
+  try { return @(Find-Retrying $el $cond) } finally { $TASK_CACHE.Pop() }
+}
+
+# A state is reported only when UIA gave one: NotSupported (or nothing) leaves it out.
+function Add-CachedState($row, $e, [string]$key, $prop) {
+  $v = $e.GetCachedPropertyValue($prop)
+  if ($null -eq $v -or $v -eq $AE::NotSupported) { return }
+  $row.states[$key] = "$v"
+}
+
+function Task-Row($e) {
+  $row = @{
+    controlType  = ($e.GetCachedPropertyValue($AE::ControlTypeProperty)).ProgrammaticName.Replace("ControlType.", "")
+    name         = [string]$e.GetCachedPropertyValue($AE::NameProperty)
+    rect         = (Rect-Of $e.GetCachedPropertyValue($AE::BoundingRectangleProperty))
+    enabled      = [bool]$e.GetCachedPropertyValue($AE::IsEnabledProperty)
+    offscreen    = [bool]$e.GetCachedPropertyValue($AE::IsOffscreenProperty)
+    focusable    = [bool]$e.GetCachedPropertyValue($AE::IsKeyboardFocusableProperty)
+    automationId = [string]$e.GetCachedPropertyValue($AE::AutomationIdProperty)
+    password     = [bool]$e.GetCachedPropertyValue($AE::IsPasswordProperty)
+    actions      = @()
+    states       = @{}
+  }
+  foreach ($k in $TASK_ACTIONS.Keys) { if ([bool]$e.GetCachedPropertyValue($TASK_ACTIONS[$k])) { $row.actions += $k } }
+  if ($row.actions -contains "toggle") { Add-CachedState $row $e "toggle" $TogglePat::ToggleStateProperty }
+  if ($row.actions -contains "expand") { Add-CachedState $row $e "expand" $ExpandPat::ExpandCollapseStateProperty }
+  if ($row.actions -contains "select") { Add-CachedState $row $e "selected" $SelectPat::IsSelectedProperty }
+  if ($row.actions -contains "value") { Add-CachedState $row $e "readOnly" $ValuePat::IsReadOnlyProperty }
+  return $row
+}
+
+# What FIND last found, for DOACT: the elements in their reported order, and the window they were found in. Cleared by
+# every DOACT and every FIND, so an act can only ever name an element from the FIND just before it.
+$script:found = @()
+$script:foundHandle = 0
 
 Write-Output "READY"
 
@@ -526,6 +680,102 @@ while ($true) {
       }
       Write-Output ("EXPLORERSEL seen chosen 1 {0} {1} {2} {3}" -f (To-B64 $path), $regular, $attributes, $bytes)
     }
+    elseif ($cmd -eq "TASKENUM") {
+      # M44d. A task's read of the window: ENUM's rows, plus each control's actions, states and password flag.
+      $el = Get-Target $arg
+      $rows = New-Object System.Collections.ArrayList
+      foreach ($e in (Find-Cached $el $NARROW)) {
+        try { [void]$rows.Add((Task-Row $e)) } catch { }
+      }
+      $w = $el.Current
+      $payload = @{
+        windowTitle = $w.Name
+        windowClass = $w.ClassName
+        windowRect  = (Rect-Of $w.BoundingRectangle)
+        elements    = $rows.ToArray()
+      }
+      Write-Output ("TASKENUM {0}" -f (To-B64 ($payload | ConvertTo-Json -Depth 6 -Compress)))
+    }
+    elseif ($cmd -eq "TARGETFACTS") {
+      # M44d. What Windows says about a window, REPORTED, not judged: core/task/targets.ts decides. Reads no UI
+      # Automation tree, so an elevated window (whose tree an ordinary process cannot see) is still described.
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      $procId = [VaTask]::Pid($h)
+      $procName = ""
+      try { $procName = (Get-Process -Id $procId).ProcessName } catch { }
+      Write-Output ("TARGETFACTS {0} {1} {2} {3} {4} {5}" -f $procId, [VaTask]::IntegrityOfPid($procId), $OWN_LEVEL,
+        (To-B64 ([VaTask]::Cls($h))), (To-B64 $procName), (To-B64 ([VaTask]::ImageOfPid($procId))))
+    }
+    elseif ($cmd -eq "FIND") {
+      # M44d. Every on-screen control of one type in the window, as TASKENUM reports them, with the window in front
+      # and the window's rect: core/task/act.ts judges which (exactly one) is the control, by name, id and rect.
+      # The elements are kept for the DOACT that follows. An unknown type finds nothing.
+      $script:found = @()
+      $script:foundHandle = 0
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      $q = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[2])) | ConvertFrom-Json
+      $fg = ([VaUia]::GetForegroundWindow()).ToInt64()
+      $el = Get-Target $arg
+      $wr = Rect-Of $el.Current.BoundingRectangle
+      $rows = New-Object System.Collections.ArrayList
+      $field = [System.Windows.Automation.ControlType].GetField([string]$q.controlType)
+      if ($null -ne $field) {
+        $typeCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $field.GetValue($null))
+        $items = Find-Cached $el (New-Object System.Windows.Automation.AndCondition($NARROW, $typeCond))
+        foreach ($e in $items) {
+          $row = $null
+          try { $row = Task-Row $e } catch { }
+          # A row that could not be read keeps its place (DOACT names elements by place) and matches nothing.
+          if ($null -eq $row) { $row = @{ name = ""; controlType = ""; automationId = ""; rect = @{ x = 0; y = 0; width = 0; height = 0 }; enabled = $false; password = $false; actions = @(); states = @{} } }
+          [void]$rows.Add($row)
+        }
+        $script:found = @($items)
+        $script:foundHandle = $h
+      }
+      $payload = @{ windowRect = $wr; found = $rows.ToArray() }
+      Write-Output ("FIND {0} {1}" -f $fg, (To-B64 ($payload | ConvertTo-Json -Depth 6 -Compress)))
+    }
+    elseif ($cmd -eq "DOACT") {
+      # M44d. Act on the element FIND reported at this place, once, and only while FIND's window is still in front.
+      # The text of a set is never written anywhere but into the control.
+      $items = @($script:found)
+      $h = $script:foundHandle
+      $script:found = @()
+      $script:foundHandle = 0
+      $i = [int]$arg
+      $q = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[2])) | ConvertFrom-Json
+      if ($h -eq 0 -or $i -lt 0 -or $i -ge $items.Count) { Write-Output "DOACT stale"; continue }
+      if (([VaUia]::GetForegroundWindow()).ToInt64() -ne $h) { Write-Output "DOACT not-front"; continue }
+      $text = ""
+      if ($null -ne $q.text) { $text = [string]$q.text }
+      Write-Output ("DOACT {0}" -f [VaTask]::Run($items[$i], [string]$q.action, [bool]$q.open, $text, 3000))
+    }
+    elseif ($cmd -eq "FOCUS") {
+      # M44d. Before text is typed: the window in front, whether the focused element is inside the given window (one
+      # of its descendants, walked up the raw view), and whether it is a password field. REPORTED; core judges.
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      $fg = ([VaUia]::GetForegroundWindow()).ToInt64()
+      $win = Get-Target $arg
+      $inside = 0
+      $password = 0
+      $focused = $null
+      try { $focused = $AE::FocusedElement } catch { }
+      if ($null -ne $focused) {
+        try { if ([bool]$focused.Current.IsPassword) { $password = 1 } } catch { $password = 1 }
+        $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+        $node = $focused
+        $depth = 0
+        while ($null -ne $node -and $depth -lt 64) {
+          if ([System.Windows.Automation.Automation]::Compare($node, $win)) { $inside = 1; break }
+          try { $node = $walker.GetParent($node) } catch { $node = $null }
+          $depth++
+        }
+      }
+      Write-Output ("FOCUS {0} {1} {2}" -f $fg, $inside, $password)
+    }
     else {
       Write-Output ("ERR {0}" -f (To-B64 ("unknown command: " + $cmd)))
     }
@@ -697,6 +947,57 @@ export class WindowsElements implements ElementSurface {
     const facts = parseSelectionFacts(line);
     if (facts === undefined || facts === "not-explorer" || facts.how !== "chosen") throw this.hostError(line);
     return judgeSelection(facts);
+  }
+
+  // --- M44d, "Do it" (core/task/act.ts). Main-only: the task's reader and hands call these, never a tool. ---
+
+  // A task's read of a window: every on-screen control with its actions and states, in one host call.
+  async readTaskWindow(handle: number): Promise<TaskWindowRaw> {
+    const line = await this.send(`TASKENUM ${handle}`, ENUM_TIMEOUT_MS);
+    const parts = line.split(" ");
+    if (parts[0] !== "TASKENUM") throw this.hostError(line);
+    return parseTaskWindow(decode(parts[1] ?? ""));
+  }
+
+  // What Windows says about a window (core/task/targets.ts judges it).
+  async targetFacts(handle: number): Promise<TargetFacts> {
+    const line = await this.send(`TARGETFACTS ${handle}`, PROBE_TIMEOUT_MS);
+    const facts = parseTargetFactsLine(line);
+    if (facts === undefined) throw this.hostError(line);
+    return facts;
+  }
+
+  // Every control of this type in the window, for core's judgeFind. The host keeps them for the DOACT that follows.
+  async findForAct(handle: number, controlType: string): Promise<FindReply> {
+    const query = Buffer.from(JSON.stringify({ controlType }), "utf8").toString("base64");
+    const line = await this.send(`FIND ${handle} ${query}`, ACT_TIMEOUT_MS);
+    const reply = parseFindLine(line);
+    if (reply === undefined) throw this.hostError(line);
+    return reply;
+  }
+
+  // Act on the element the last FIND reported at `index`. The text of a set crosses as base64 and is never logged.
+  async doAct(index: number, request: ActRequest): Promise<DoActResult> {
+    const payload = Buffer.from(
+      JSON.stringify({
+        action: request.action,
+        open: request.action === "expand" ? request.open : false,
+        text: request.action === "value" ? request.text : "",
+      }),
+      "utf8",
+    ).toString("base64");
+    const line = await this.send(`DOACT ${index} ${payload}`, ACT_TIMEOUT_MS);
+    const result = parseDoActLine(line);
+    if (result === undefined) throw this.hostError(line);
+    return result;
+  }
+
+  // Where the focus is, before text is typed (core's judgeFocus).
+  async focusIn(handle: number): Promise<FocusReply> {
+    const line = await this.send(`FOCUS ${handle}`, PROBE_TIMEOUT_MS);
+    const reply = parseFocusLine(line);
+    if (reply === undefined) throw this.hostError(line);
+    return reply;
   }
 
   dispose(): void {
@@ -1046,4 +1347,114 @@ function asString(value: unknown): string {
 
 function asNumber(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+// --- M44d parsers. Pure and exported, so every reply shape is tested from literal lines (M13's lesson, as above). ---
+
+export interface TaskWindowRaw {
+  windowTitle: string;
+  windowClass: string;
+  windowRect: NativeRect;
+  elements: TaskElement[];
+}
+
+// A list the host wrote as an array; a lone string (PowerShell's JSON can flatten a one-item array) is one item.
+function asStringList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === "string");
+  return typeof raw === "string" ? [raw] : [];
+}
+
+function asStates(raw: unknown): Record<string, string> {
+  const states: Record<string, string> = {};
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return states;
+  for (const [key, value] of Object.entries(raw)) if (typeof value === "string") states[key] = value;
+  return states;
+}
+
+function asTaskElement(raw: unknown): TaskElement {
+  const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  return {
+    ...asElement(raw),
+    actions: asStringList(r["actions"]),
+    states: asStates(r["states"]),
+    // A password flag that is not plainly false is true: text is never set or typed into an unknown field.
+    password: r["password"] !== false,
+  };
+}
+
+function rawList(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  return typeof raw === "object" && raw !== null ? [raw] : [];
+}
+
+export function parseTaskWindow(json: string): TaskWindowRaw {
+  const window = parseWindow(json);
+  const record = JSON.parse(json) as Record<string, unknown>;
+  return { ...window, elements: rawList(record["elements"]).map(asTaskElement) };
+}
+
+const WHOLE = /^-?\d+$/;
+
+export function parseTargetFactsLine(line: string): TargetFacts | undefined {
+  // NOT trimmed: an executable that cannot be read is the empty string, so the line ENDS in a space and the last
+  // field is empty. Trimming dropped it, and every such window read as unreadable (found by this file's test).
+  const parts = line.replace(/^\s+/, "").split(" ");
+  if (parts[0] !== "TARGETFACTS" || parts.length !== 7) return undefined;
+  const [pid, integrity, ownIntegrity] = parts.slice(1, 4);
+  if (![pid, integrity, ownIntegrity].every((part) => part !== undefined && WHOLE.test(part))) return undefined;
+  const [className, processName, image] = parts.slice(4, 7);
+  if (![className, processName, image].every((part) => part !== undefined && isBase64(part))) return undefined;
+  return {
+    pid: Number(pid),
+    integrity: Number(integrity),
+    ownIntegrity: Number(ownIntegrity),
+    className: decode(className!),
+    processName: decode(processName!),
+    image: decode(image!),
+  };
+}
+
+export function parseFindLine(line: string): FindReply | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "FIND" || parts.length !== 3 || !WHOLE.test(parts[1] ?? "") || !isBase64(parts[2] ?? "")) return undefined;
+  let payload: unknown;
+  try {
+    payload = JSON.parse(decode(parts[2]!));
+  } catch {
+    return undefined;
+  }
+  if (typeof payload !== "object" || payload === null) return undefined;
+  const record = payload as Record<string, unknown>;
+  const found = rawList(record["found"]).map((raw): FoundElement => {
+    const element = asTaskElement(raw);
+    const readOnly = element.states["readOnly"];
+    return {
+      name: element.name,
+      controlType: element.controlType,
+      automationId: element.automationId,
+      rect: element.rect,
+      enabled: element.enabled,
+      password: element.password,
+      readOnly: readOnly === "True" ? true : readOnly === "False" ? false : null,
+      actions: element.actions,
+    };
+  });
+  return { foreground: Number(parts[1]), windowRect: asRect(record["windowRect"]), found };
+}
+
+export type DoActResult = "ok" | "late" | "unsupported" | "disabled" | "none" | "failed" | "stale" | "not-front";
+const DOACT_RESULTS: readonly DoActResult[] = ["ok", "late", "unsupported", "disabled", "none", "failed", "stale", "not-front"];
+
+export function parseDoActLine(line: string): DoActResult | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "DOACT" || parts.length !== 2) return undefined;
+  return DOACT_RESULTS.find((result) => result === parts[1]);
+}
+
+export function parseFocusLine(line: string): FocusReply | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "FOCUS" || parts.length !== 4 || !WHOLE.test(parts[1] ?? "")) return undefined;
+  const [inside, password] = [parts[2], parts[3]];
+  if ((inside !== "0" && inside !== "1") || (password !== "0" && password !== "1")) return undefined;
+  return { foreground: Number(parts[1]), inside: inside === "1", password: password === "1" };
 }

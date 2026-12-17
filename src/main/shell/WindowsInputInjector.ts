@@ -281,6 +281,22 @@ public static class VoiceAgentInput {
         inp.ki.dwExtraInfo = IntPtr.Zero;
         return inp;
     }
+
+    // M44d. One combination in ONE SendInput: the modifiers down, the key down and up, the modifiers up in reverse
+    // (her R5 run: Ctrl+Z this way took 3 ms and the window read back as expected). A navigation key carries
+    // KEYEVENTF_EXTENDEDKEY (0x0001), so it is not read as its number-pad twin. Returns how many events Windows took.
+    public static uint Combo(ushort[] mods, ushort vk, bool extended, int size) {
+        INPUT[] events = new INPUT[mods.Length * 2 + 2];
+        int n = 0;
+        for (int i = 0; i < mods.Length; i++) events[n++] = VkEvent(mods[i], false);
+        INPUT down = VkEvent(vk, false);
+        INPUT up = VkEvent(vk, true);
+        if (extended) { down.ki.dwFlags |= 0x0001; up.ki.dwFlags |= 0x0001; }
+        events[n++] = down;
+        events[n++] = up;
+        for (int i = mods.Length - 1; i >= 0; i--) events[n++] = VkEvent(mods[i], true);
+        return SendInput((uint)events.Length, events, size);
+    }
 }
 '@
 
@@ -392,6 +408,62 @@ while ($true) {
                 Write-Output "\${tag}KEY OK $sent"
             } else {
                 Write-Output "\${tag}KEY ERR $sent $expected $lastError"
+            }
+        } elseif ($line.StartsWith("TYPETO ")) {
+            # M44d. A task's typing: TYPE, into ONE window. Before each character the window in front is checked, and
+            # the typing stops the moment it is another (she switched, or a dialog opened): nothing more lands in a
+            # window the task did not read. The low half of a surrogate pair is not checked, so a character is never
+            # split.
+            $parts = $line.Substring(7).Split(' ')
+            $target = [int64]$parts[0]
+            $text = [System.Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($parts[1]))
+            $chars = $text.ToCharArray()
+            $expected = $chars.Length * 2
+            $sent = 0
+            $lastError = 0
+            $moved = $false
+            for ($i = 0; $i -lt $chars.Length; $i++) {
+                if (-not [char]::IsLowSurrogate($chars[$i])) {
+                    if ([VoiceAgentInput]::GetForegroundWindow().ToInt64() -ne $target) { $moved = $true; break }
+                }
+                $events = New-Object 'VoiceAgentInput+INPUT[]' 2
+                $events[0] = [VoiceAgentInput]::KeyEvent($chars[$i], $false)
+                $events[1] = [VoiceAgentInput]::KeyEvent($chars[$i], $true)
+                $result = [VoiceAgentInput]::SendInput([uint32]2, $events, $InputSize)
+                $sent += [int]$result
+                if ($result -ne [uint32]2) {
+                    $lastError = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                    break
+                }
+                if ($i -lt ($chars.Length - 1)) { Start-Sleep -Milliseconds ${CHUNK_DELAY_MS} }
+            }
+            if ($moved) {
+                Write-Output "\${tag}TYPETO MOVED $sent $expected"
+            } elseif ($sent -eq $expected) {
+                Write-Output "\${tag}TYPETO OK $sent"
+            } else {
+                Write-Output "\${tag}TYPETO ERR $sent $expected $lastError"
+            }
+        } elseif ($line.StartsWith("COMBO ")) {
+            # M44d. "COMBO <hwnd> <modifier vks, comma-separated, or -> <vk> <0|1 extended>": one combination, sent
+            # only while that window is in front. The codes come from core/task/keys.ts's closed list.
+            $parts = $line.Substring(6).Split(' ')
+            $target = [int64]$parts[0]
+            $mods = New-Object 'System.UInt16[]' 0
+            if ($parts[1] -ne "-") { $mods = [uint16[]]($parts[1].Split(',') | ForEach-Object { [uint16]$_ }) }
+            $vk = [uint16]$parts[2]
+            $extended = $parts[3] -eq "1"
+            if ([VoiceAgentInput]::GetForegroundWindow().ToInt64() -ne $target) {
+                Write-Output "\${tag}COMBO MOVED"
+            } else {
+                $expected = $mods.Length * 2 + 2
+                $sent = [VoiceAgentInput]::Combo($mods, $vk, $extended, $InputSize)
+                if ($sent -eq $expected) {
+                    Write-Output "\${tag}COMBO OK $sent"
+                } else {
+                    $lastError = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                    Write-Output "\${tag}COMBO ERR $sent $expected $lastError"
+                }
             }
         } else {
             Write-Output "\${tag}ERR unknown-command"
@@ -659,6 +731,42 @@ export class WindowsInputInjector implements InputInjector {
     throw new Error(`The input host reported a failure: ${line}`);
   }
 
+  // M44d, "Do it". Type into ONE window: the host stops the moment another window is in front. A timeout is the
+  // same uncertainty as typeText's (part may have landed), reported as "partial", never retried.
+  async typeInto(handle: number, text: string): Promise<SentResult> {
+    if (text.length === 0) return { kind: "ok" };
+    let line: string;
+    try {
+      line = await this.request(`TYPETO ${handle} ${encodeBase64Utf16(text)}`, budgetFor(text.length));
+    } catch (error) {
+      if (error instanceof HostTimeoutError) return { kind: "unconfirmed" };
+      throw error;
+    }
+    const result = parseTypeToReply(line);
+    if (result === undefined) throw new Error(`The input host reported a failure: ${verbOf(line)}`);
+    return result;
+  }
+
+  // M44d. One combination from core/task/keys.ts's closed list, only while `handle` is in front. The codes are
+  // range-checked here as pressKey's are: they reach the OS verbatim.
+  async pressCombo(handle: number, combo: { modifiers: readonly number[]; vk: number; extended: boolean }): Promise<SentResult> {
+    const codes = [...combo.modifiers, combo.vk];
+    if (!codes.every((vk) => Number.isInteger(vk) && vk >= 1 && vk <= 254)) {
+      throw new Error("Refusing to press a virtual key outside 1-254.");
+    }
+    const mods = combo.modifiers.length === 0 ? "-" : combo.modifiers.join(",");
+    let line: string;
+    try {
+      line = await this.request(`COMBO ${handle} ${mods} ${combo.vk} ${combo.extended ? 1 : 0}`, budgetFor(1));
+    } catch (error) {
+      if (error instanceof HostTimeoutError) return { kind: "unconfirmed" };
+      throw error;
+    }
+    const result = parseComboReply(line);
+    if (result === undefined) throw new Error(`The input host reported a failure: ${verbOf(line)}`);
+    return result;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.child?.stdin.write("QUIT\n");
@@ -696,4 +804,29 @@ export function runsAboveUs(windowLevel: number, ownLevel: number): boolean {
 
 function decodeBase64Utf16(base64: string): string {
   return Buffer.from(base64, "base64").toString("utf16le");
+}
+
+// M44d. What a task's typing or key press came to. `sent` counts the events Windows took (two per character, or per
+// key), so "moved" with nothing sent is a clean refusal and with some sent is part of it.
+export type SentResult =
+  | { kind: "ok" }
+  | { kind: "moved"; sent: number }
+  | { kind: "blocked"; sent: number }
+  | { kind: "unconfirmed" };
+
+export function parseTypeToReply(line: string): SentResult | undefined {
+  if (/^TYPETO OK \d+$/.test(line)) return { kind: "ok" };
+  const moved = /^TYPETO MOVED (\d+) (\d+)$/.exec(line);
+  if (moved) return { kind: "moved", sent: Number(moved[1]) };
+  const blocked = /^TYPETO ERR (\d+) (\d+) (-?\d+)$/.exec(line);
+  if (blocked) return { kind: "blocked", sent: Number(blocked[1]) };
+  return undefined;
+}
+
+export function parseComboReply(line: string): SentResult | undefined {
+  if (/^COMBO OK \d+$/.test(line)) return { kind: "ok" };
+  if (line === "COMBO MOVED") return { kind: "moved", sent: 0 };
+  const blocked = /^COMBO ERR (\d+) (\d+) (-?\d+)$/.exec(line);
+  if (blocked) return { kind: "blocked", sent: Number(blocked[1]) };
+  return undefined;
 }

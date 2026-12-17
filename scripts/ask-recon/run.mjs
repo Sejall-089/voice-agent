@@ -10,6 +10,7 @@
 //   node scripts/ask-recon/run.mjs settings-window   (HIDDEN Voice Agent window, no keys or mouse; phase 3 opens a VISIBLE Chrome briefly, ~30 s; SKIP_CHROME=1 skips it)
 //   node scripts/ask-recon/run.mjs task-press   (M44a: two windows of its own; YOU click 10 times; no keys, no mouse moves; up to 90 s)
 //   node scripts/ask-recon/run.mjs task-step    (M44c: one window of its own and the app's marker; YOU click 3 times; no keys, no mouse moves; about 1 min)
+//   node scripts/ask-recon/run.mjs task-act     (M44d: ACTS AND SENDS KEYS, but only into one window of its own, each act checked in front; hands off for ~15 s)
 //
 // !! THESE SEND REAL KEYSTROKES TO YOUR DESKTOP AND FLASH WINDOWS. !!
 //
@@ -54,9 +55,9 @@ if (!name || !existsSync(entry)) {
 // other than out/ (`electron-vite build --outDir <dir>`) — so they can be run without rebuilding
 // out/ under a running `npm run dev`. The other three scripts read out/ directly.
 const buildDir = process.env.BUILD_DIR ?? join(repo, "out");
-// `task-press` (M44a) draws its own pages from data URLs and needs no build.
+// `task-press` (M44a) and `task-act` (M44d) draw their own pages from data URLs and need no build.
 const needed =
-  name === "task-press"
+  name === "task-press" || name === "task-act"
     ? []
     : name === "task-step"
     ? ["renderer/overlay.html"]

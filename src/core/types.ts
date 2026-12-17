@@ -1153,6 +1153,10 @@ export interface Tool extends ToolSchema {
   // M44b: "shown" is a task step's narration ("Step 2: Turning on Word wrap"), shown in the notch and not
   // spoken (her answer: only a task's start, a confirm and its end are spoken).
   narrateAs?: "pointing" | "shown";
+  // M44d. The arguments as the action log keeps them, where they hold text from her that must not be stored (a
+  // task's typed or set text: its length only). Absent: the arguments as they are, every tool before M44d. Applied
+  // to every row the planner writes for the tool (core/loggedArgs.ts), never to what the handler is given.
+  loggedArgs?: (args: ToolInput) => ToolInput;
   // M39i pass 2 (live finding P2, Sejal's call). "sent": this tool's result is the outcome, a blank
   // line, then the exact text it sent ("Sent to #social.", a blank line, the message). The notch draws the
   // outcome as a status line and the text as a quote under it (core/notch/look.ts SENT). Declared

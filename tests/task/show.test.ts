@@ -26,7 +26,7 @@ const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: nul
 const ON: TaskFacts = { pointing: true, english: true, browserInFront: false };
 const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Notepad's "View" (number 11 in her R1 window): native (281, 176) 75 x 48. On the fake display (1280 x 720 DIP on
+// Notepad's "View" (number 12 in her R1 window since M44d kept its text area; 11 before): native (281, 176) 75 x 48. On the fake display (1280 x 720 DIP on
 // a 1920 x 1080 panel, scale 1.5) its edges round to x 187..237 and y 117..149: a DIP box (187, 117) 50 x 32.
 const VIEW_DIP = { x: 187, y: 117, width: 50, height: 32 };
 const INSIDE = { x: 200, y: 130 };
@@ -180,7 +180,7 @@ describe("her press, judged in DIP (R4)", () => {
 
 describe("a walkthrough step (pointTo)", () => {
   it("draws a held box on the control from this round's list, labelled with the step, and moves on at her press inside it", async () => {
-    const w = world({ replies: [call("pointTo", { number: 11, say: "Click View to open its menu." }), call("done", { summary: "Word wrap is on." })] });
+    const w = world({ replies: [call("pointTo", { number: 12, say: "Click View to open its menu." }), call("done", { summary: "Word wrap is on." })] });
     const running = w.planner.run("show me how to turn on word wrap");
     await untilWaiting(w);
     expect(w.screen.pointed).toHaveLength(1);
@@ -199,7 +199,7 @@ describe("a walkthrough step (pointTo)", () => {
   });
 
   it("shows the step's line in the notch and its row, and does not speak it", async () => {
-    const w = world({ replies: [call("pointTo", { number: 11, say: "  Click   View\nto open its menu. " }), call("done", { summary: "Done." })] });
+    const w = world({ replies: [call("pointTo", { number: 12, say: "  Click   View\nto open its menu. " }), call("done", { summary: "Done." })] });
     const running = w.planner.run("show me how to turn on word wrap");
     await untilWaiting(w);
     w.feed.press(INSIDE.x, INSIDE.y);
@@ -212,7 +212,7 @@ describe("a walkthrough step (pointTo)", () => {
   });
 
   it("names the control itself when the model wrote no line", async () => {
-    const w = world({ replies: [call("pointTo", { number: 11 }), call("done", { summary: "Done." })] });
+    const w = world({ replies: [call("pointTo", { number: 12 }), call("done", { summary: "Done." })] });
     const running = w.planner.run("show me how to turn on word wrap");
     await untilWaiting(w);
     w.feed.press(INSIDE.x, INSIDE.y);
@@ -221,7 +221,7 @@ describe("a walkthrough step (pointTo)", () => {
   });
 
   it("stops after 2 minutes with no press inside the box, and takes the box away", async () => {
-    const w = world({ replies: [call("pointTo", { number: 11 }), call("done", { summary: "x" })] });
+    const w = world({ replies: [call("pointTo", { number: 12 }), call("done", { summary: "x" })] });
     const running = w.planner.run("show me how to turn on word wrap");
     await untilWaiting(w);
     w.feed.press(OUTSIDE.x, OUTSIDE.y);
@@ -235,7 +235,7 @@ describe("a walkthrough step (pointTo)", () => {
   });
 
   it("stops at once when she stops the job while it waits", async () => {
-    const w = world({ replies: [call("pointTo", { number: 11 }), call("done", { summary: "x" })] });
+    const w = world({ replies: [call("pointTo", { number: 12 }), call("done", { summary: "x" })] });
     const running = w.planner.run("show me how to turn on word wrap");
     await untilWaiting(w);
     w.gate.stop.abort();
@@ -246,11 +246,11 @@ describe("a walkthrough step (pointTo)", () => {
   });
 
   it("stops when her presses can't be watched, before or during the wait", async () => {
-    const failed = world({ feed: new FakePressFeed(true), replies: [call("pointTo", { number: 11 })] });
+    const failed = world({ feed: new FakePressFeed(true), replies: [call("pointTo", { number: 12 })] });
     expect((await failed.planner.run("show me how to turn on word wrap")).result).toBe(`${PRESSES_FAILED} Nothing was done.`);
-    const none = world({ presses: null, replies: [call("pointTo", { number: 11 })] });
+    const none = world({ presses: null, replies: [call("pointTo", { number: 12 })] });
     expect((await none.planner.run("show me how to turn on word wrap")).result).toBe(`${PRESSES_FAILED} Nothing was done.`);
-    const dies = world({ replies: [call("pointTo", { number: 11 })] });
+    const dies = world({ replies: [call("pointTo", { number: 12 })] });
     const running = dies.planner.run("show me how to turn on word wrap");
     await untilWaiting(dies);
     dies.feed.fail();
@@ -259,7 +259,7 @@ describe("a walkthrough step (pointTo)", () => {
 
   it("draws nothing over a window she has switched to, or when that can't be checked", async () => {
     for (const answer of [false, "throws"] as const) {
-      const w = world({ inFront: [answer], replies: [call("pointTo", { number: 11 }), call("done", { summary: "x" })] });
+      const w = world({ inFront: [answer], replies: [call("pointTo", { number: 12 }), call("done", { summary: "x" })] });
       const outcome = await w.planner.run("show me how to turn on word wrap");
       expect(outcome.result).toBe(`${SWITCHED} Nothing was done.`);
       expect(w.screen.pointed).toEqual([]);
@@ -269,7 +269,7 @@ describe("a walkthrough step (pointTo)", () => {
 
   it("does not count the wait for her press against the 5 minutes", async () => {
     let now = 0;
-    const w = world({ now: () => now, replies: [call("pointTo", { number: 11 }), call("pointTo", { number: 11 }), call("done", { summary: "Done." })] });
+    const w = world({ now: () => now, replies: [call("pointTo", { number: 12 }), call("pointTo", { number: 12 }), call("done", { summary: "Done." })] });
     const running = w.planner.run("show me how to turn on word wrap");
     for (let step = 0; step < 2; step += 1) {
       await untilWaiting(w);
@@ -281,7 +281,7 @@ describe("a walkthrough step (pointTo)", () => {
   });
 
   it("refuses to run outside a task", async () => {
-    await expect(pointToTool.handler({ number: 11 }, {} as Parameters<typeof pointToTool.handler>[1])).rejects.toThrow(
+    await expect(pointToTool.handler({ number: 12 }, {} as Parameters<typeof pointToTool.handler>[1])).rejects.toThrow(
       "pointTo runs only as a step of a task.",
     );
   });

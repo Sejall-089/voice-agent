@@ -1,6 +1,5 @@
-import { toScreenRect } from "../../screen/geometry.ts";
-import { PRESS_WAIT_MS } from "../../task/press.ts";
 import type { Tool, ToolDeps, ToolInput } from "../../types.ts";
+import { controlOf, pointAndWait, taskOf } from "./shared.ts";
 
 // M44c, "Show me": one step of a walkthrough. Draws the box on the control the task model named (by its NUMBER
 // in this round's list, resolved by code: the engine hands it over as `deps.task.control`), labelled
@@ -29,10 +28,8 @@ import type { Tool, ToolDeps, ToolInput } from "../../types.ts";
 export const POINT_TO_TOOL_NAME = "pointTo";
 const MAX_SAY_CHARS = 200;
 
-// What the step returns. Not shown or spoken (a task step reports nothing); it is what the action log row keeps.
-export const POINTED_AND_CLICKED = "She clicked it.";
-export const NOT_DRAWN_SWITCHED = "The window changed before I could point, so nothing was drawn.";
-export const WAIT_ENDED = "The wait for her click ended.";
+// What the step returns (shared.ts, since M44d's "Do it" points the same way at a control with no action).
+export { NOT_DRAWN_SWITCHED, POINTED_AND_CLICKED, WAIT_ENDED } from "./shared.ts";
 
 export const pointToTool: Tool = {
   name: POINT_TO_TOOL_NAME,
@@ -65,44 +62,8 @@ export const pointToTool: Tool = {
   },
   narrateAs: "shown",
   handler: async (_input: ToolInput, deps: ToolDeps): Promise<string> => {
-    const task = deps.task;
-    // Only a task's engine sets these. Not a UserFixableError: reaching here without them is a malfunction.
-    if (task === undefined) throw new Error("pointTo runs only as a step of a task.");
-    const control = task.control;
-    if (control === null) throw new Error("pointTo needs a control from this round's list.");
-
-    // Never a box over a window she has switched to: the rect means something only in the window it was read in.
-    if (!(await task.stillInFront())) {
-      task.end("switched");
-      return NOT_DRAWN_SWITCHED;
-    }
-
-    // Native pixels -> DIP, on the display the control is on (M16). The press watcher reports DIP too (R4), so
-    // the box drawn and the box her press is judged against are one rect.
-    const display = await deps.screen.displayForNative(control.rect);
-    const rect = toScreenRect(control.rect, display);
-    await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
-    try {
-      const result = await task.clock.waitingOnUser(() =>
-        task.presses.waitForPressIn(rect, PRESS_WAIT_MS, task.signal),
-      );
-      switch (result) {
-        case "pressed":
-          return POINTED_AND_CLICKED;
-        case "timeout":
-          task.end("no-press");
-          return WAIT_ENDED;
-        case "stopped":
-          task.end("stopped");
-          return WAIT_ENDED;
-        case "unavailable":
-          task.end("no-presses");
-          return WAIT_ENDED;
-      }
-    } finally {
-      // The box goes as soon as the step is over, whatever ended it: a held marker has no dismiss of its own.
-      deps.screen.clearPointer();
-    }
+    const task = taskOf(deps, POINT_TO_TOOL_NAME);
+    return await pointAndWait(task, controlOf(task, POINT_TO_TOOL_NAME), deps);
   },
 };
 

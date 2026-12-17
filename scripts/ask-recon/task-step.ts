@@ -29,6 +29,7 @@ import { TaskClock } from "../../src/core/task/bounds.ts";
 import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
 import type { StepEnd, TaskStepDeps } from "../../src/core/task/engine.ts";
 import type { TaskControl } from "../../src/core/task/types.ts";
+import { NO_HANDS } from "../../src/core/task/act.ts";
 import type { ToolDeps } from "../../src/core/types.ts";
 
 const log = (line: string): void => console.log(`[recon] ${line}`);
@@ -111,7 +112,7 @@ app.whenReady().then(async () => {
     let ended: StepEnd | null = null;
     const task: TaskStepDeps = {
       control,
-      window: { app: "recon", title: "recon", controls: [control] },
+      window: { handle: 0, target: "ordinary", windowRect: native, app: "recon", title: "recon", controls: [control] },
       mode: "show",
       clock: new TaskClock(() => Date.now()),
       index: step,
@@ -121,6 +122,9 @@ app.whenReady().then(async () => {
       end: (why) => {
         ended = why;
       },
+      // M44d's: a walkthrough step acts on nothing.
+      hands: NO_HANDS,
+      handedToHer: () => {},
     };
     const deps = { screen: shell, task } as unknown as ToolDeps;
     const pressesBefore = seen.length;

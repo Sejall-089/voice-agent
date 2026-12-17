@@ -125,7 +125,7 @@ describe("starting a task", () => {
   });
 
   it("says one start line and one end line, and nothing for the steps between", async () => {
-    const w = world({ replies: [call("pressControl", { number: 11 }), call("done", { summary: "Word wrap is on." })] });
+    const w = world({ replies: [call("pressControl", { number: 12 }), call("done", { summary: "Word wrap is on." })] });
     const outcome = await w.planner.run("turn on word wrap");
     expect(outcome).toMatchObject({ status: "ok", tool: "task", result: "Word wrap is on." });
     expect(w.shell.spoken.length).toBe(2);
@@ -139,16 +139,16 @@ describe("starting a task", () => {
 
 describe("each step goes through runStep's gates", () => {
   it("hands the tool the control from THIS round's list, resolved by code", async () => {
-    const w = world({ replies: [call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    const w = world({ replies: [call("pressControl", { number: 12 }), call("done", { summary: "Done." })] });
     await w.planner.run("turn on word wrap");
     expect(w.calls.length).toBe(1);
-    expect(w.calls[0]!.deps.task?.control).toMatchObject({ name: "View", controlType: "MenuItem", number: 11 });
+    expect(w.calls[0]!.deps.task?.control).toMatchObject({ name: "View", controlType: "MenuItem", number: 12 });
     expect(w.calls[0]!.deps.task?.mode).toBe("do");
   });
 
   it("asks the job gate before every step, as a foreground-only step with its number", async () => {
     const gate = new RecordingGate();
-    const w = world({ gate, replies: [call("pressControl", { number: 11 }), call("toggleControl", { number: 9 }), call("done", { summary: "Done." })] });
+    const w = world({ gate, replies: [call("pressControl", { number: 12 }), call("toggleControl", { number: 10 }), call("done", { summary: "Done." })] });
     await w.planner.run("turn on word wrap");
     expect(gate.entered.map((step) => [step.tool, step.index, step.foregroundOnly])).toEqual([
       ["pressControl", 1, true],
@@ -169,7 +169,7 @@ describe("each step goes through runStep's gates", () => {
   it("feeds a step's refusal back in the tool's own sentence", async () => {
     const { UserFixableError } = await import("../../src/core/errors.ts");
     const tool = taskTool("pressControl", { throws: new UserFixableError("That control is greyed out.") });
-    const w = world({ tools: [tool], replies: [call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    const w = world({ tools: [tool], replies: [call("pressControl", { number: 12 }), call("done", { summary: "Done." })] });
     await w.planner.run("turn on word wrap");
     expect(w.model.requests[1]).toContain('1. pressControl on "View": it was not done: That control is greyed out..');
   });
@@ -179,7 +179,7 @@ describe("each step goes through runStep's gates", () => {
     const w = world({
       tools: [taskTool("pressControl", { risk: "dangerous", calls })],
       confirms: [false],
-      replies: [call("pressControl", { number: 7 }), call("done", { summary: "Done." })],
+      replies: [call("pressControl", { number: 8 }), call("done", { summary: "Done." })],
     });
     const outcome = await w.planner.run("close this tab");
     expect(w.shell.confirmMessages).toEqual(['Step 1: Press "Close Tab"?']);
@@ -192,7 +192,7 @@ describe("each step goes through runStep's gates", () => {
 
 describe("show mode", () => {
   it("offers only pointing, and never runs an acting tool the model names", async () => {
-    const w = world({ mode: "show", replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 })] });
+    const w = world({ mode: "show", replies: [call("pressControl", { number: 12 }), call("pressControl", { number: 12 })] });
     const outcome = await w.planner.run("show me how to turn on word wrap");
     expect(w.model.menus[0]!.map((tool) => tool.name)).toEqual(["pointTo", "done", "cannot"]);
     expect(w.calls).toEqual([]);
@@ -209,7 +209,7 @@ describe("show mode", () => {
   });
 
   it("does not wait for the window after a pointing step", async () => {
-    const w = world({ mode: "show", replies: [call("pointTo", { number: 11 }), call("done", { summary: "That's it." })] });
+    const w = world({ mode: "show", replies: [call("pointTo", { number: 12 }), call("done", { summary: "That's it." })] });
     await w.planner.run("show me how to turn on word wrap");
     expect(w.window.afterActs).toBe(0);
     expect(w.model.requests[1]).toContain('1. pointTo on "View": the user clicked it.');
@@ -230,15 +230,15 @@ describe("bad answers", () => {
   it("reads the number against the window read THIS round, not an earlier one", async () => {
     const first = fixtureWindow("notepad");
     const second = fixtureWindow("calculator");
-    const w = world({ windows: [first, second], replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    const w = world({ windows: [first, second], replies: [call("pressControl", { number: 12 }), call("pressControl", { number: 12 }), call("done", { summary: "Done." })] });
     await w.planner.run("turn on word wrap");
-    expect(w.calls.map((entry) => entry.deps.task?.control?.name)).toEqual(["View", "Memory store"]);
+    expect(w.calls.map((entry) => entry.deps.task?.control?.name)).toEqual(["View", "Open memory flyout"]);
   });
 });
 
 describe("the bounds", () => {
   it("stops at the step limit and says so", async () => {
-    const replies = Array.from({ length: 10 }, () => call("pressControl", { number: 11 }));
+    const replies = Array.from({ length: 10 }, () => call("pressControl", { number: 12 }));
     const w = world({ replies, setup: { limits: { steps: 3, ms: 300_000, calls: 20 } } });
     const outcome = await w.planner.run("turn on word wrap");
     expect(w.calls.length).toBe(3);
@@ -247,7 +247,7 @@ describe("the bounds", () => {
   });
 
   it("stops at the call limit, counting re-asks", async () => {
-    const replies = Array.from({ length: 10 }, () => call("pressControl", { number: 11 }));
+    const replies = Array.from({ length: 10 }, () => call("pressControl", { number: 12 }));
     replies.splice(0, 1, { calls: [], text: "hm", cutOff: null });
     const w = world({ replies, setup: { limits: { steps: 15, ms: 300_000, calls: 3 } } });
     const outcome = await w.planner.run("turn on word wrap");
@@ -261,7 +261,7 @@ describe("the bounds", () => {
     const w = world({
       now: () => now,
       tools: [{ ...taskTool("pressControl"), handler: async () => { now += 3 * 60_000; return "Done."; } }],
-      replies: Array.from({ length: 10 }, () => call("pressControl", { number: 11 })),
+      replies: Array.from({ length: 10 }, () => call("pressControl", { number: 12 })),
     });
     const outcome = await w.planner.run("turn on word wrap");
     expect(outcome.result).toBe("I stopped: a task can take at most 5 minutes, and this one took longer. I did 2 steps before that.");
@@ -272,7 +272,7 @@ describe("the bounds", () => {
     const gate = new RecordingGate(() => {
       now += 10 * 60_000;
     });
-    const w = world({ gate, now: () => now, replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    const w = world({ gate, now: () => now, replies: [call("pressControl", { number: 12 }), call("pressControl", { number: 12 }), call("done", { summary: "Done." })] });
     const outcome = await w.planner.run("turn on word wrap");
     expect(outcome.result).toBe("Done.");
     expect(gate.entered.length).toBe(2);
@@ -288,7 +288,7 @@ describe("the bounds", () => {
 describe("Stop, a switched window, and failures", () => {
   it("cuts off a model call in flight when she stops the job, and runs nothing after", async () => {
     const gate = new RecordingGate();
-    const w = world({ gate, replies: [call("pressControl", { number: 11 }), "hang", call("pressControl", { number: 11 })] });
+    const w = world({ gate, replies: [call("pressControl", { number: 12 }), "hang", call("pressControl", { number: 12 })] });
     const running = w.planner.run("turn on word wrap");
     while (w.model.calls < 2) await tick();
     gate.stop.abort();
@@ -302,7 +302,7 @@ describe("Stop, a switched window, and failures", () => {
     const gate = new RecordingGate();
     const calls: TaskToolCall[] = [];
     const tool = { ...taskTool("pressControl", { calls }), handler: async () => { gate.stop.abort(); return "Done."; } };
-    const w = world({ gate, tools: [tool], replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 })] });
+    const w = world({ gate, tools: [tool], replies: [call("pressControl", { number: 12 }), call("pressControl", { number: 12 })] });
     const outcome = await w.planner.run("turn on word wrap");
     expect(outcome.result).toBe(`${STOPPED} I did 1 step before that.`);
     expect(w.model.calls).toBe(1);
@@ -311,7 +311,7 @@ describe("Stop, a switched window, and failures", () => {
   });
 
   it("stops when she switched windows after an act", async () => {
-    const w = world({ after: ["switched"], replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 })] });
+    const w = world({ after: ["switched"], replies: [call("pressControl", { number: 12 }), call("pressControl", { number: 12 })] });
     const outcome = await w.planner.run("turn on word wrap");
     expect(outcome.result).toBe(`${SWITCHED} I did 1 step before that.`);
     expect(w.calls.length).toBe(1);
@@ -338,14 +338,14 @@ describe("Stop, a switched window, and failures", () => {
 describe("what is sent and what is logged", () => {
   it("sends a fresh screenshot each round when one is given", async () => {
     const shot: import("../../src/core/screen/screenshot.ts").Screenshot = { mime: "image/png", base64: "AAAA", width: 1, height: 1 };
-    const w = world({ setup: { screenshot: () => Promise.resolve(shot) }, replies: [call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    const w = world({ setup: { screenshot: () => Promise.resolve(shot) }, replies: [call("pressControl", { number: 12 }), call("done", { summary: "Done." })] });
     await w.planner.run("turn on word wrap");
     expect(w.model.images).toEqual([shot, shot]);
   });
 
   it("never logs a control's name, the window title, her words or the goal", async () => {
     const window = fixtureWindow("notepad", "Secret Plan.txt - Notepad");
-    const w = world({ windows: [window], replies: [call("pressControl", { number: 11 }), { calls: [], text: "x", cutOff: null }, call("cannot", { reason: "No." })] });
+    const w = world({ windows: [window], replies: [call("pressControl", { number: 12 }), { calls: [], text: "x", cutOff: null }, call("cannot", { reason: "No." })] });
     await w.planner.run("turn on word wrap in my secret plan");
     expect(w.lines.length).toBeGreaterThan(2);
     for (const line of w.lines) {

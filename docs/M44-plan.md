@@ -235,6 +235,32 @@ async (CLAUDE.md).
   Ctrl+A, Ctrl+C, Ctrl+Z and Alt.
 
   Any other key is refused.
+
+  > **Since approval (M44d, built 2026-12-17):**
+  > - **`ACT` is two host calls, `FIND` then `DOACT`, and the judging is in TypeScript.** `FIND` returns every
+  >   control of the type in the window, with the window in front and its rect. `judgeFind` (`core/task/act.ts`)
+  >   then picks exactly one, by the cleaned name, the automation id, and a rect within 4 px; the window rect must
+  >   be exactly equal (R2). A rule written inside the host's script string can't be tested from node (M27).
+  >   `DOACT` then acts on the element `FIND` kept, by its place in the report, after checking again that the same
+  >   window is in front. So "found again in the same call" became "the very element found, a few milliseconds
+  >   later, with the foreground checked again at the act".
+  > - **A pattern call is bounded at 3 s on a thread of its own.** A Win32 Invoke that opens a modal dialog doesn't
+  >   return until the dialog closes. A call still running then is reported **"late"** ("Sent; the app had not
+  >   answered yet."): it was sent, it is never retried, and the settle check after the act decides what comes next.
+  > - **Four names were added to the risky list:** "sign off", "log off", "shut down" and "restart".
+  > - **Ctrl+V is not on the key list**, as written. Pasting would put her clipboard into another window.
+  > - **Typing checks the focus first** (`FOCUS`: inside the window, not a password field), and the input host
+  >   checks the window in front before every character. A typing cut short is "partial", never retried.
+  > - **Notepad's text area is now in the list.** A text field larger than half the window used to be skipped
+  >   (`MAX_WINDOW_FRACTION`), and `setText` needs it. Numbers in Notepad's list moved by one: View is 12. A Window
+  >   is never offered "set text".
+  > - **Text arguments are logged as a length** through a new `Tool.loggedArgs`, applied by the planner to the
+  >   action log row.
+  > - **The half-second box checks that the round's window is still in front before it is drawn,** as `pointTo`
+  >   does. A switched window ends the run with nothing drawn and nothing acted on. The mutation pass found that the
+  >   first version only said so in a comment.
+  > - **The real `TaskWindowReader`** (follow the window in front, `TASKENUM`, `TARGETFACTS`) moves to M44e, where
+  >   it is wired. Its host commands are built and parsed here.
 - **M44e, wiring and words:**
   - the prompt lines for `task`, in both planners;
   - the screenshot each round;

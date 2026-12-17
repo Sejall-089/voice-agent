@@ -165,7 +165,7 @@ describe("one round's request", () => {
     const block = request.slice(request.indexOf("<screen>"), request.indexOf("</screen>"));
     expect(block).toContain("App: Notepad");
     expect(block).toContain("Title: Untitled - Notepad");
-    expect(block).toContain('11. MenuItem "View" (top left); can: press, expand or collapse; collapsed');
+    expect(block).toContain('12. MenuItem "View" (top left); can: press, expand or collapse; collapsed');
     expect(request.indexOf("<screen>")).toBeGreaterThan(request.indexOf("The user's words"));
     expect(request).toContain("Steps so far:\n(none yet)");
     expect(request).not.toContain(REASK_LINE);
@@ -211,13 +211,13 @@ describe("reading the model's answer", () => {
   const menu = menuFor("do", [taskTool("pointTo"), taskTool("pressControl"), taskTool("pressKeys", { takesNumber: false })]);
 
   it("resolves a number to THIS round's control", () => {
-    const answer = readTaskAnswer(call("pressControl", { number: 11 }), menu, window);
-    expect(answer).toMatchObject({ kind: "step", tool: "pressControl", control: { name: "View", number: 11 } });
+    const answer = readTaskAnswer(call("pressControl", { number: 12 }), menu, window);
+    expect(answer).toMatchObject({ kind: "step", tool: "pressControl", control: { name: "View", number: 12 } });
   });
 
   it.each([
     [{ number: 0 }],
-    [{ number: 21 }],
+    [{ number: 22 }],
     [{ number: 11.5 }],
     [{ number: "11" }],
     [{}],
@@ -247,7 +247,7 @@ describe("reading the model's answer", () => {
 
   it("refuses a tool that is not on THIS menu even when the app has it", () => {
     const show = menuFor("show", [taskTool("pointTo"), taskTool("pressControl")]);
-    expect(readTaskAnswer(call("pressControl", { number: 11 }), show, window)).toEqual({ kind: "bad", why: "unknown-tool" });
+    expect(readTaskAnswer(call("pressControl", { number: 12 }), show, window)).toEqual({ kind: "bad", why: "unknown-tool" });
   });
 });
 
