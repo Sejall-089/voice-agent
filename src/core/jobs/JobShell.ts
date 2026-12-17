@@ -31,6 +31,8 @@ export interface JobHandle {
   takeConfirmPermit(): "attached" | "detached" | "none";
   // Has the user cancelled this job?
   isCancelled(): boolean;
+  // M44e. Is this job's task under way? Its words then go to its row in the jobs notch, not the island.
+  inTask(): boolean;
 }
 
 // The real shell, plus the one indicator that is not part of the OSShell contract.
@@ -58,7 +60,17 @@ export class JobShell implements OSShell {
     return this.context;
   }
 
+  // M44e. A task under way keeps the screen (it is attached), but the island has stepped aside for it: what it
+  // shows goes to its row in the jobs notch. Speech still plays: the start, a confirm and the end are spoken.
+  private inFront(): boolean {
+    return this.job.isAttached() && !this.job.inTask();
+  }
+
   executeAction(action: LocalAction): Promise<{ ok: boolean; error?: string }> {
+    if (this.job.isAttached() && this.job.inTask() && action.kind === "notify") {
+      this.job.record(action.payload);
+      return Promise.resolve({ ok: true });
+    }
     if (this.job.isAttached()) return this.real.executeAction(action);
     switch (action.kind) {
       case "notify":
@@ -84,17 +96,17 @@ export class JobShell implements OSShell {
   }
 
   showResult(text: string, look?: ResultLook): void {
-    if (this.job.isAttached()) this.real.showResult(text, look);
+    if (this.inFront()) this.real.showResult(text, look);
     else this.job.record(text);
   }
 
   // M39b. A chain's steps, drawn only while the job is in front: a detached job has no notch.
   showSteps(view: StepsView | null): void {
-    if (this.job.isAttached()) this.real.showSteps?.(view);
+    if (this.inFront()) this.real.showSteps?.(view);
   }
 
   showThinking(on: boolean): void {
-    if (this.job.isAttached()) this.real.showThinking(on);
+    if (this.inFront()) this.real.showThinking(on);
   }
 
   // The confirm gate. EVERY `dangerous` call still ends in the real shell's dialog — this only
@@ -122,8 +134,9 @@ export class JobShell implements OSShell {
 
   askUser(question: string): Promise<string | null> {
     // A detached job cannot ask: the bar is someone else's by now. `null` is the contract's
-    // "could not be asked", and the caller does not proceed.
-    if (!this.job.isAttached()) return Promise.resolve(null);
+    // "could not be asked", and the caller does not proceed. M44e: nor can a task under way, whose
+    // island has stepped aside (a task asks nothing mid-run).
+    if (!this.inFront()) return Promise.resolve(null);
     return this.real.askUser(question);
   }
 }

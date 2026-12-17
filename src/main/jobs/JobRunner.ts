@@ -167,6 +167,7 @@ export function createJobRunner(
       record: (line) => manager.appendLine(id, line),
       takeConfirmPermit: () => manager.takeConfirmPermit(id),
       isCancelled: () => manager.isCancelRequested(id),
+      inTask: () => manager.isInTask(id),
     };
     const shell = new JobShell(
       deps.shell,

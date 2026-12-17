@@ -169,6 +169,7 @@ describe("JobShell.confirm — which dialog a job may open, if any", () => {
       record: () => undefined,
       takeConfirmPermit: () => permit,
       isCancelled: () => cancelled,
+      inTask: () => false,
     };
     const context = Promise.resolve({ selectedText: null, activeApp: null, activeWindowTitle: null });
     return { shell: new JobShell(real, job, context), asked };
@@ -221,5 +222,66 @@ describe("JobShell.confirm — which dialog a job may open, if any", () => {
     }
     // Speech is accepted and dropped — silence is a supported state, not a failure.
     await expect(shell.executeAction({ kind: "speak", payload: "hello" })).resolves.toEqual({ ok: true });
+  });
+});
+
+// M44e. A task under way keeps the screen (it is attached) while the island has stepped aside for it.
+describe("JobShell while a task is under way", () => {
+  function harness(attached: boolean, inTask: boolean) {
+    const calls: string[] = [];
+    const recorded: string[] = [];
+    const real = {
+      showResult: (text: string) => calls.push(`result ${text}`),
+      showThinking: (on: boolean) => calls.push(`thinking ${String(on)}`),
+      showSteps: () => calls.push("steps"),
+      askUser: (question: string) => {
+        calls.push(`ask ${question}`);
+        return Promise.resolve("an answer");
+      },
+      executeAction: (action: { kind: string; payload: string }) => {
+        calls.push(`${action.kind} ${action.payload}`);
+        return Promise.resolve({ ok: true });
+      },
+    } as unknown as ForegroundShell;
+    const job: JobHandle = {
+      id: "j1",
+      isAttached: () => attached,
+      record: (line) => recorded.push(line),
+      takeConfirmPermit: () => "none",
+      isCancelled: () => false,
+      inTask: () => inTask,
+    };
+    const context = Promise.resolve({ selectedText: null, activeApp: null, activeWindowTitle: null });
+    return { shell: new JobShell(real, job, context), calls, recorded };
+  }
+
+  it("its lines go to its row, not the island; nothing is drawn or asked there", async () => {
+    const { shell, calls, recorded } = harness(true, true);
+    await shell.executeAction({ kind: "notify", payload: "Step 1: Click View." });
+    shell.showResult("Done.");
+    shell.showThinking(true);
+    shell.showSteps(null);
+    await expect(shell.askUser("Which one?")).resolves.toBeNull();
+    expect(recorded).toEqual(["Step 1: Click View.", "Done."]);
+    expect(calls).toEqual([]);
+  });
+
+  it("it still speaks, and still acts on the screen: it is attached", async () => {
+    const { shell, calls, recorded } = harness(true, true);
+    await shell.executeAction({ kind: "speak", payload: "Asking first." });
+    await shell.executeAction({ kind: "openUrl", payload: "https://example.com" });
+    expect(calls).toEqual(["speak Asking first.", "openUrl https://example.com"]);
+    expect(recorded).toEqual([]);
+  });
+
+  it("CONTROL: an attached job that is not a task shows everything in the island, as before", async () => {
+    const { shell, calls, recorded } = harness(true, false);
+    await shell.executeAction({ kind: "notify", payload: "Working." });
+    shell.showResult("Done.");
+    shell.showThinking(true);
+    shell.showSteps(null);
+    await expect(shell.askUser("Which one?")).resolves.toBe("an answer");
+    expect(calls).toEqual(["notify Working.", "result Done.", "thinking true", "steps", "ask Which one?"]);
+    expect(recorded).toEqual([]);
   });
 });

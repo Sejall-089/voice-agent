@@ -608,3 +608,110 @@ describe("escapeAttached — what Escape does to the job that has the bar", () =
     expect(manager.escapeAttached()).toBe("none");
   });
 });
+
+// M44e. A task's run is held in the jobs notch (JobGate.holdForTask): it keeps the screen while she works in her
+// window, the hotkey pauses it, and its end comes back to the island.
+describe("a task under way (M44e)", () => {
+  async function taskJob() {
+    const h = harness();
+    const id = h.manager.submit("turn on word wrap");
+    const gate = h.manager.gateFor(id);
+    await gate.admit({ tools: ["task"], statusOnly: false });
+    return { ...h, id, gate };
+  }
+
+  it("held: its row is in the jobs notch, it stays attached, and a foreground-only step goes straight through", async () => {
+    const { manager, id, gate } = await taskJob();
+    expect(manager.views().map((job) => job.id)).toEqual([]);
+    gate.holdForTask?.(true);
+    expect(manager.views().map((job) => job.id)).toEqual([id]);
+    expect(manager.get(id)).toMatchObject({ task: true, attached: true, background: true });
+    expect(manager.isInTask(id)).toBe(true);
+    expect(await gate.enterStep({ ...step("pressControl", true), openEnded: true })).toBe("go");
+    expect(manager.get(id)?.state).toBe("running");
+  });
+
+  it("a click elsewhere does NOT detach a held task; the same click detaches an ordinary job", async () => {
+    const { manager, id, gate } = await taskJob();
+    gate.holdForTask?.(true);
+    expect(manager.detachAttached("outside-click")).toBe(false);
+    expect(manager.isAttached(id)).toBe(true);
+    // Between steps, so nothing holds the foreground: only the task rule kept it attached.
+    expect(manager.attachedBlocks()).toBe(false);
+
+    const plain = harness();
+    const other = plain.manager.submit("summarize this");
+    await plain.manager.gateFor(other).admit(WORK);
+    expect(plain.manager.detachAttached("outside-click")).toBe(true);
+    expect(plain.manager.isAttached(other)).toBe(false);
+  });
+
+  it("the hotkey detaches it: it pauses before its next step, and Resume carries on, still a task", async () => {
+    const { manager, id, gate } = await taskJob();
+    gate.holdForTask?.(true);
+    expect(manager.detachAttached("hotkey")).toBe(true);
+    expect(manager.isAttached(id)).toBe(false);
+
+    const entered = watch(gate.enterStep({ ...step("pressControl", true, 2, 15), openEnded: true }));
+    await flush();
+    expect(entered.value).toBe("PENDING");
+    expect(manager.get(id)).toMatchObject({ state: "needs-you", waitingFor: "foreground-only", task: true });
+
+    expect(manager.resume(id)).toBe("ok");
+    await flush();
+    expect(entered.value).toBe("go");
+    expect(manager.get(id)).toMatchObject({ attached: true, task: true, state: "running" });
+  });
+
+  it("mid-step it holds the foreground: the hotkey is busy and may not detach it", async () => {
+    const { manager, gate } = await taskJob();
+    gate.holdForTask?.(true);
+    await gate.enterStep({ ...step("pressControl", true), openEnded: true });
+    expect(manager.attachedBlocks()).toBe(true);
+    expect(manager.detachAttached("hotkey")).toBe(false);
+  });
+
+  it("its confirm opens at once in the DETACHED form; an ordinary attached job's in the attached form", async () => {
+    const { manager, id, gate } = await taskJob();
+    gate.holdForTask?.(true);
+    await gate.enterStep({ ...step("pressControl", true), openEnded: true });
+    expect(await gate.beforeConfirm()).toEqual({ answer: "go", waited: false });
+    expect(manager.attachedBlocks()).toBe(true);
+    expect(manager.takeConfirmPermit(id)).toBe("detached");
+
+    const plain = harness();
+    const other = plain.manager.submit("send these to the team");
+    const otherGate = plain.manager.gateFor(other);
+    await otherGate.admit(WORK);
+    await otherGate.enterStep(step("sendMessage"));
+    await otherGate.beforeConfirm();
+    expect(plain.manager.takeConfirmPermit(other)).toBe("attached");
+  });
+
+  it("released while attached: it leaves the jobs notch, so its end is the island's", async () => {
+    const { manager, id, gate } = await taskJob();
+    gate.holdForTask?.(true);
+    gate.holdForTask?.(false);
+    expect(manager.get(id)).toMatchObject({ task: false, attached: true, background: false });
+    expect(manager.views()).toEqual([]);
+    // No longer a task: a click elsewhere detaches it again, as any job.
+    expect(manager.detachAttached("outside-click")).toBe(true);
+  });
+
+  it("released after the hotkey detached it: it keeps its row, where its end goes", async () => {
+    const { manager, id, gate } = await taskJob();
+    gate.holdForTask?.(true);
+    manager.detachAttached("hotkey");
+    gate.holdForTask?.(false);
+    expect(manager.get(id)).toMatchObject({ task: false, attached: false, background: true });
+    expect(manager.views().map((job) => job.id)).toEqual([id]);
+  });
+
+  it("an ordinary job is never a task", async () => {
+    const { manager } = harness();
+    const id = manager.submit("summarize this");
+    expect(manager.get(id)?.task).toBe(false);
+    expect(manager.isInTask(id)).toBe(false);
+    expect(manager.isInTask("no such job")).toBe(false);
+  });
+});

@@ -12044,6 +12044,21 @@ Post-v0:
           her window is not in front then, the run ends with "I couldn't bring that window back to the front, so I
           stopped." and nothing is acted on.
         - The recon's hotkey is Ctrl+Shift+K, because F9 needs Fn on her keyboard (her ask).
+      - **M44e-2, a task's place while it runs, built 2026-12-18:**
+        - **The hold:** the planner holds the task (`JobGate.holdForTask`) after the start is shown and spoken, and
+          releases it, in a `finally`, before the end is shown.
+        - **While held (`JobManager`):**
+          - the job's row is in the jobs notch (`background`) and its words go there (`JobShell`, through
+            `isInTask`); speech still plays;
+          - it stays attached, so its foreground-only steps run without pausing;
+          - a click elsewhere (`outside-click`) does not detach it, while the hotkey and a new submission still do;
+            detached, it pauses before its next step, and Resume carries on;
+          - its confirm opens at once in the detached form, not tied to the island;
+          - it asks nothing in the island.
+        - **Released:** a task still attached leaves the notch, so the end is the island's. One the hotkey detached
+          keeps its row, and its end goes there, silent.
+        - **Checks:** 15 tests; mutation pass 19 of 19 caught; the suite 6384 passed.
+        - **Not yet:** the island hiding at the start, and focus handed back (M44e-3).
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

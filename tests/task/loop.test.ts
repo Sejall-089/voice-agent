@@ -356,3 +356,45 @@ describe("what is sent and what is logged", () => {
     expect(w.log.entries.at(-1)).toMatchObject({ tool: "task", arguments: { mode: "do", steps: 1 }, status: "refused" });
   });
 });
+
+// M44e. The planner holds the task in the jobs notch after the start is said, and releases it before the end is
+// shown, so the start and the end are the island's and the steps between are the row's.
+describe("the task's place while it runs (M44e)", () => {
+  class HoldingGate extends RecordingGate {
+    readonly holds: { held: boolean; spoken: number; entered: number; results: number }[] = [];
+    shell: { spoken: string[]; results: string[] } | null = null;
+    holdForTask(held: boolean): void {
+      this.holds.push({ held, spoken: this.shell?.spoken.length ?? -1, entered: this.entered.length, results: this.shell?.results.length ?? -1 });
+    }
+  }
+
+  it("is held after the start is spoken and before step 1, and released before the end is shown and spoken", async () => {
+    const gate = new HoldingGate();
+    const w = world({ gate, replies: [call("pressControl", { number: 12 }), call("done", { summary: "Word wrap is on." })] });
+    gate.shell = w.shell;
+    await w.planner.run("turn on word wrap");
+    expect(gate.holds.map((hold) => hold.held)).toEqual([true, false]);
+    expect(gate.holds[0]).toMatchObject({ spoken: 1, entered: 0 });
+    expect(gate.holds[1]).toMatchObject({ spoken: 1, entered: 1 });
+    expect(gate.holds[1]?.results).toBe(w.shell.results.length - 1);
+    expect(w.shell.spoken.length).toBe(2);
+  });
+
+  it("is released even when the run throws", async () => {
+    const gate = new HoldingGate();
+    const w = world({
+      gate,
+      replies: [call("pressControl", { number: 12 }), call("done", { summary: "Done." })],
+      setup: { log: () => { throw new Error("the log broke"); } },
+    });
+    await w.planner.run("turn on word wrap").catch(() => undefined);
+    expect(gate.holds.map((hold) => hold.held)).toEqual([true, false]);
+  });
+
+  it("is never held when the task is refused before it starts", async () => {
+    const gate = new HoldingGate();
+    const w = world({ gate, replies: [], facts: { ...ON, pointing: false } });
+    await w.planner.run("turn on word wrap");
+    expect(gate.holds).toEqual([]);
+  });
+});

@@ -635,7 +635,12 @@ export class Planner {
       await this.shell.executeAction({ kind: "notify", payload: started });
       await this.say(toSpokenNarration(started), started);
 
-      const end = await runTask({
+      // M44e. From here the task lives in the jobs notch (JobGate.holdForTask), and is released before its end is
+      // shown, so the end comes back to the island.
+      this.gate.holdForTask?.(true);
+      let end: TaskEnd;
+      try {
+        end = await runTask({
         instruction,
         goal,
         mode: decided.mode,
@@ -653,7 +658,10 @@ export class Planner {
             gate: step.gate,
             task: step.task,
           }),
-      });
+        });
+      } finally {
+        this.gate.holdForTask?.(false);
+      }
       return await this.endTask(instruction, decided.mode, end, setup);
     } finally {
       setup.lock.release();

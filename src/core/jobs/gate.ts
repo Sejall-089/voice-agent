@@ -54,6 +54,11 @@ export interface JobGate {
   // M44c. What a task's step is showing, as its narration said it ("Step 3: Click View to open its menu."), for
   // the notch's row. In memory only; never logged. Absent on a gate with no row to show it in.
   stepSays?(text: string): void;
+  // M44e. A task's run is under way (true) or over (false). While held, the job's row is in the jobs notch and its
+  // words go there, it keeps the screen (a click elsewhere does not detach it; the hotkey still does), and a confirm
+  // opens in its detached form. Released before the end is shown, so the end comes back to the island. Absent on a
+  // gate with no notch.
+  holdForTask?(held: boolean): void;
 }
 
 export const OPEN_GATE: JobGate = {

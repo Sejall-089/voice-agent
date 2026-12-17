@@ -51,6 +51,7 @@ const job = (state: JobView["state"], over: Partial<JobView> = {}): JobView => (
   step: 1,
   total: 1,
   says: null,
+  task: false,
   result: null,
   lines: [],
   updatedAt: T0,

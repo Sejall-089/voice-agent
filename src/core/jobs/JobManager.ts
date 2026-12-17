@@ -60,6 +60,8 @@ export interface JobView {
   stepsRun: number;
   // M44c. What a task's current step is showing ("Step 3: Click View to open its menu."), or null. In memory only.
   says: string | null;
+  // M44e. A task's run is under way: its row is in the jobs notch and its words go there (JobGate.holdForTask).
+  task: boolean;
 }
 
 // What moved a job off the bar (M25), carried on the "detached" change and written to the log
@@ -124,6 +126,8 @@ interface Live extends JobRecord {
   stepForegroundOnly: boolean;
   // M44c. What a task's current step is showing (JobView.says). In memory only.
   says: string | null;
+  // M44e. A task's run is under way (JobView.task). In memory only: a job is never resumed after a restart.
+  task: boolean;
   // How the next confirm this job asks for may be shown: with the user present, from a pill
   // click, or not at all.
   confirmPermit: "attached" | "detached" | null;
@@ -173,6 +177,7 @@ export class JobManager implements JobsReader {
         holdsForeground: false,
         stepForegroundOnly: false,
         says: null,
+        task: false,
         confirmPermit: null,
         wake: null,
         // Every restored job has already ended; nothing about it is cancellable by Escape.
@@ -224,6 +229,7 @@ export class JobManager implements JobsReader {
       holdsForeground: false,
       stepForegroundOnly: false,
       says: null,
+      task: false,
       confirmPermit: null,
       wake: null,
       started: false,
@@ -281,6 +287,7 @@ export class JobManager implements JobsReader {
       admit: (plan) => this.admit(id, plan),
       enterStep: (step) => this.enterStep(id, step),
       stepSays: (text) => this.stepSays(id, text),
+      holdForTask: (held) => this.holdForTask(id, held),
       leaveStep: () => this.leaveStep(id),
       beforeConfirm: () => this.beforeConfirm(id),
       handlerStarting: () => this.handlerStarting(id),
@@ -323,6 +330,20 @@ export class JobManager implements JobsReader {
     const job = this.jobs.get(id);
     if (job === undefined || TERMINAL.includes(job.state)) return;
     job.says = text;
+    this.touch(job);
+  }
+
+  // M44e. A task's run starts (held) or ends. Held: its row is shown in the jobs notch (`background`), its words go
+  // there (JobShell, through `isInTask`), a click elsewhere does not detach it, and its confirms open in their
+  // detached form, not tied to the island, which has stepped aside. Released: a job still attached leaves the
+  // notch, so its end is shown in the island and spoken; one the hotkey detached keeps its row, and its end goes
+  // there, silent, as any detached job's does.
+  private holdForTask(id: string, held: boolean): void {
+    const job = this.jobs.get(id);
+    if (job === undefined) return;
+    job.task = held;
+    if (held) job.background = true;
+    else if (job.attached) job.background = false;
     this.touch(job);
   }
 
@@ -370,7 +391,9 @@ export class JobManager implements JobsReader {
       // about to be built and shown, and a dialog must never open on someone who has just
       // pressed the hotkey to do something else.
       job.holdsForeground = true;
-      job.confirmPermit = "attached";
+      // M44e: a task's dialog opens at once, but in its detached form: the island has stepped aside for the task,
+      // so nothing in it is waiting or may be changed by the dialog.
+      job.confirmPermit = job.task ? "detached" : "attached";
       return Promise.resolve({ answer: "go", waited: false });
     }
     return this.pause(job, "confirm").then((answer) => {
@@ -423,6 +446,11 @@ export class JobManager implements JobsReader {
     return this.jobs.get(id)?.attached === true;
   }
 
+  // M44e. Is this job's task under way (JobGate.holdForTask)?
+  isInTask(id: string): boolean {
+    return this.jobs.get(id)?.task === true;
+  }
+
   // Has the user cancelled this job? Asked by the job's shell after a confirm dialog is
   // answered: a dialog can be open (or queued behind another) when its job is cancelled from
   // the pill, and a yes given to it afterwards must not run anything.
@@ -462,6 +490,9 @@ export class JobManager implements JobsReader {
     let detached = false;
     for (const job of this.jobs.values()) {
       if (!job.attached || TERMINAL.includes(job.state)) continue;
+      // M44e. A task works in HER window: her clicks there are the point, so a click away from the app does not
+      // detach it. The hotkey (and a new submission) still does: it pauses the task before its next step.
+      if (job.task && trigger === "outside-click") continue;
       if (job.holdsForeground) return false;
       job.attached = false;
       job.background = true;
@@ -732,5 +763,6 @@ function view(job: Live): JobView {
     cancelRequested: job.cancelRequested,
     stepsRun: job.stepsRun,
     says: job.says,
+    task: job.task,
   };
 }
