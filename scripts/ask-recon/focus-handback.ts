@@ -7,14 +7,19 @@
 //   - START: she pressed the hotkey, so the island has focus. The task then hides the island.
 //   - CONFIRM: a risky step opens the app's confirm window. With her window in front it opens WITHOUT the keyboard
 //     (the dry run: 0 of 6). She clicks its button, which gives it focus, and then it closes.
-// After each, is her window in front again? Three ways are tried, in turn:
-//   - "hide only": nothing more than hiding our window;
-//   - "UIA SetFocus": UI Automation's SetFocus on her window, from a helper process the app started (as the UIA host);
-//   - "SetForegroundWindow": the Win32 call, from a helper process the app started (as the input host).
+// After each, is her window in front again? Her FIRST run (2026-12-17) tried hiding only, UI Automation's SetFocus
+// and SetForegroundWindow from a helper: all 18 trials left our HIDDEN window counted as in front. This run tries
+// four other ways, in turn, and records what each call answered:
+//   - "blur": Electron's blur() on our window, then hide it;
+//   - "minimize": minimize our window (Windows activates the next window on a minimize), then hide it;
+//   - "SetForegroundWindow": the Win32 call from a helper process the app started, its answer recorded;
+//   - "Alt, then SetForegroundWindow": the known workaround, one Alt press and release through SendInput from the
+//     helper, then the call. The Alt is sent ONLY when the window in front is one of this script's own (checked
+//     first), so it lands in our hidden window and nowhere else.
 //
-//   node scripts/ask-recon/run.mjs focus-handback [rounds]      (default 3 rounds: 9 presses and 9 clicks, ~2 min)
+//   node scripts/ask-recon/run.mjs focus-handback [rounds]      (default 2 rounds: 8 presses and 8 clicks, ~2 min)
 //
-// YOU press and click; IT SENDS NO KEYS AND NO CLICKS, and acts in no window but its own. It opens:
+// YOU press and click. IT SENDS NO CLICKS, and its only key is that one Alt, into its own window. It opens:
 //   - "her window": a plain grey form in a SEPARATE process (PowerShell + WinForms), as her app would be;
 //   - an island-like window (the real island's options) and a confirm-like window (the confirm window's options,
 //     owned by the island);
@@ -44,6 +49,8 @@ using System.Runtime.InteropServices;
 public static class Fh {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  public static void AltTap() { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); }
 }
 '@
 [Console]::Out.WriteLine("READY")
@@ -59,6 +66,14 @@ while ($true) {
         [Console]::Out.WriteLine("UIAFOCUS ok")
       }
       "SETFG" { [Console]::Out.WriteLine("SETFG " + [int][Fh]::SetForegroundWindow([IntPtr][int64]$p[1])) }
+      "ALTFG" {
+        # Only when the window in front is one of the script's own (the handles after the target, comma-separated).
+        $fg = [Fh]::GetForegroundWindow().ToInt64()
+        $ours = $p[2].Split(',') | ForEach-Object { [int64]$_ }
+        if ($ours -notcontains $fg) { [Console]::Out.WriteLine("ALTFG not-ours"); continue }
+        [Fh]::AltTap()
+        [Console]::Out.WriteLine("ALTFG " + [int][Fh]::SetForegroundWindow([IntPtr][int64]$p[1]))
+      }
       default { [Console]::Out.WriteLine("ERR unknown") }
     }
   } catch { [Console]::Out.WriteLine("ERR " + $_.Exception.GetType().Name) }
@@ -129,8 +144,8 @@ const handleOf = (win: BrowserWindow): number => {
   return Number(buffer.length >= 8 ? buffer.readBigUInt64LE(0) : BigInt(buffer.readUInt32LE(0)));
 };
 
-type Method = "hide only" | "UIA SetFocus" | "SetForegroundWindow";
-const METHODS: readonly Method[] = ["hide only", "UIA SetFocus", "SetForegroundWindow"];
+type Method = "blur" | "minimize" | "SetForegroundWindow" | "Alt, then SetForegroundWindow";
+const METHODS: readonly Method[] = ["blur", "minimize", "SetForegroundWindow", "Alt, then SetForegroundWindow"];
 
 // Resolves on the next call of `fire`, or rejects after `ms`.
 function nextEvent(ms: number): { promise: Promise<void>; fire: () => void } {
@@ -146,7 +161,7 @@ function nextEvent(ms: number): { promise: Promise<void>; fire: () => void } {
 }
 
 app.whenReady().then(async () => {
-  const rounds = Math.max(1, Number(process.argv.find((arg) => /^\d+$/.test(arg)) ?? "3"));
+  const rounds = Math.max(1, Number(process.argv.find((arg) => /^\d+$/.test(arg)) ?? "2"));
   const area = screen.getPrimaryDisplay().workArea;
   const helperChild = startPowerShell(HELPER, "helper");
   const helper = new Lines(helperChild);
@@ -227,9 +242,26 @@ app.whenReady().then(async () => {
       const handle = Number((await helper.ask("FG")).split(" ")[1] ?? 0);
       return names.get(handle) ?? (handle === 0 ? "nothing" : "another window");
     };
-    const handBack = async (method: Method): Promise<string> => {
-      if (method === "UIA SetFocus") await helper.ask(`UIAFOCUS ${her}`);
-      if (method === "SetForegroundWindow") await helper.ask(`SETFG ${her}`);
+    const ourHandles = [island, confirm, notch].map(handleOf).join(",");
+    // Our window goes, the way `method` says, and the script reads which window is in front 400 ms later. What the
+    // call answered is kept for the summary ("SETFG 0" means Windows refused it).
+    const answers = new Map<string, number>();
+    const handBack = async (win: BrowserWindow, method: Method): Promise<string> => {
+      let answer: string | null = null;
+      if (method === "blur") {
+        win.blur();
+        win.hide();
+      } else if (method === "minimize") {
+        win.minimize();
+        await wait(150);
+        win.hide();
+        win.restore();
+        win.hide();
+      } else {
+        win.hide();
+        answer = await helper.ask(method === "SetForegroundWindow" ? `SETFG ${her}` : `ALTFG ${her} ${ourHandles}`);
+      }
+      if (answer !== null) answers.set(`${method}: ${answer}`, (answers.get(`${method}: ${answer}`) ?? 0) + 1);
       await wait(400);
       return await foreground();
     };
@@ -260,22 +292,34 @@ app.whenReady().then(async () => {
         island.focus();
         await wait(300);
         const valid = (await foreground()) === "island";
-        island.hide();
-        const after = valid ? await handBack(method) : null;
+        const after = valid ? await handBack(island, method) : null;
+        if (!valid) island.hide();
         record(`start / ${method}`, valid, after);
       }
     }
     onHotkey = () => {};
 
     log("");
-    log(`Part 2, CONFIRM: ${rounds * METHODS.length} times, click "Yes" in the small confirm window when it appears.`);
+    log(`Part 2, CONFIRM: ${rounds * METHODS.length} times, click the grey window, then "Yes" in the small confirm window.`);
     let confirmFocusedByItself = 0;
     let confirmsShown = 0;
     for (let round = 0; round < rounds; round++) {
       for (const method of METHODS) {
-        // Her window in front, as during a task (the hand-back of the trial before, or her own click).
-        if ((await foreground()) !== "her window") await helper.ask(`SETFG ${her}`);
-        await wait(200);
+        // Her window in front, as during a task: she clicks it first (the hand-back of the trial before may have
+        // failed, and nothing here may move focus without her).
+        const herClick = nextEvent(INPUT_WAIT_MS);
+        const poll = setInterval(() => {
+          void foreground().then((name) => {
+            if (name === "her window") herClick.fire();
+          });
+        }, 250);
+        log(`  ${round * METHODS.length + METHODS.indexOf(method) + 1}: click the grey window`);
+        try {
+          await herClick.promise;
+        } finally {
+          clearInterval(poll);
+        }
+        await wait(300);
         const click = nextEvent(INPUT_WAIT_MS);
         onYes = click.fire;
         confirm.show();
@@ -283,12 +327,12 @@ app.whenReady().then(async () => {
         await wait(300);
         confirmsShown += 1;
         if ((await foreground()) === "confirm") confirmFocusedByItself += 1;
-        log(`  ${round * METHODS.length + METHODS.indexOf(method) + 1}: click "Yes"`);
+        log(`     then click "Yes"`);
         await click.promise;
         await wait(150);
         const valid = (await foreground()) === "confirm";
-        confirm.hide();
-        const after = valid ? await handBack(method) : null;
+        const after = valid ? await handBack(confirm, method) : null;
+        if (!valid) confirm.hide();
         record(`confirm / ${method}`, valid, after);
       }
     }
@@ -300,6 +344,7 @@ app.whenReady().then(async () => {
       log(`  ${key}: her window in front after ${row.after} of ${row.valid} valid` + (others.length > 0 ? ` (otherwise: ${others.join(", ")})` : ""));
     }
     log(`  the confirm window took the keyboard by itself, with her window in front: ${confirmFocusedByItself} of ${confirmsShown}`);
+    for (const [key, n] of answers) log(`  answered ${key}: ${n}`);
     island.destroy();
     confirm.destroy();
     notch.destroy();
