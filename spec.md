@@ -11991,6 +11991,23 @@ Post-v0:
         invokes a button, toggles a checkbox, sets and types text, presses Ctrl+A, Backspace and Escape, opens a
         list, and checks the refusals (a password field, two controls with one name, a moved window, a window not in
         front). The page reports what happened to it (counts and lengths only).
+
+        **Run 2026-12-17 on her say, at 150%:**
+        - **First run: 21 of 24.** All three misses were the check's expectations, not the app:
+          - a password field IS in the list, by design (its name marked "password field", never its contents, so
+            "Show me" can point at it); setting or typing text into it was refused both times, as it must be;
+          - two same-named buttons side by side were told apart by their rects, so the one asked for was pressed. The
+            "several" refusal is for twins at one place, as in Explorer;
+          - handle 1 is no window, so the host refused it as an error ("failed", nothing sent) before the in-front
+            check could answer.
+        - **The check was corrected** to test what was meant: the password field marked as one, two buttons apart
+          ("ok") and twins stacked at one place ("several"), and typing and a key aimed at a real window of its own
+          shown behind.
+        - **The re-run passed 25 of 25:**
+          - Invoke, Toggle, SetValue (length 10), typed text (16), Ctrl+A then Backspace (0), and a list opened then
+            Escape;
+          - refused: text into a password field (both ways, length 0), the twins ("several"), a moved window, and
+            typing or a key into a window not in front (nothing sent).
       - **Not done here:** the real `TaskWindowReader` (follow the window in front each round, `TASKENUM` and
         `TARGETFACTS`), wired in M44e with the hands; the box hugging the word inside a control.
       - **Next:** M44e (wiring and words), on her say.

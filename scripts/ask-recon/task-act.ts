@@ -36,7 +36,8 @@ const PAGE = `<!doctype html><html><head><title>M44d check</title></head>
 <p><input id="field" aria-label="Check field" style="width:300px"></p>
 <p><input id="secret" type="password" aria-label="Check secret" style="width:300px"></p>
 <p><select id="list" aria-label="Check list"><option>One</option><option>Two</option></select></p>
-<p><button>Same</button> <button>Same</button></p>
+<p><button>Apart</button> <button>Apart</button></p>
+<div style="position:relative;height:40px"><button style="position:absolute;left:0;top:0;width:120px;height:32px">Twin</button><button style="position:absolute;left:0;top:0;width:120px;height:32px">Twin</button></div>
 <script>
 let presses = 0;
 document.getElementById("press").addEventListener("click", () => presses++);
@@ -117,9 +118,10 @@ app.whenReady().then(async () => {
     record("Set a field's text", await hands.act(window, field, { action: "value", text: "M44d check" }), "ok");
     record("  the field's length", String((await report()).field), "10");
 
-    // The password field is not even in the list a task is shown; the hands refuse it on their own as well.
-    const secretKept = round.controls.some((c) => c.name === "Check secret");
-    record("A password field kept in the task's list", String(secretKept), "false");
+    // A password field IS in the list (its name, marked "password field"; never its contents), so "Show me" can
+    // point at it. What matters is that no text ever goes into it: the tools refuse it, and so do the hands.
+    const secretControl = round.controls.find((c) => c.name === "Check secret");
+    record("A password field in the task's list is marked as one", String(secretControl?.password ?? "missing"), "true");
     const raw = await elements.readTaskWindow(handle);
     const secretElement = raw.elements.find((e) => e.name === "Check secret");
     if (secretElement !== undefined) {
@@ -140,7 +142,10 @@ app.whenReady().then(async () => {
       record("The password field read by the host", "missing", "present");
     }
 
-    record("Two controls with one name", await hands.act(window, find("Same", "Button"), { action: "invoke" }), "several");
+    // Two controls with one name at different places: told apart by where they are, and the one asked for is pressed.
+    record("Two controls with one name, apart", await hands.act(window, find("Apart", "Button"), { action: "invoke" }), "ok");
+    // Twins: one name, one place (Explorer has these). Never a guess.
+    record("Two controls with one name, at one place", await hands.act(window, find("Twin", "Button"), { action: "invoke" }), "several");
     record(
       "The window rect differs from the read's",
       await hands.act({ handle, windowRect: { ...round.windowRect, x: round.windowRect.x + 10 } }, find("Check press", "Button"), { action: "invoke" }),
@@ -168,9 +173,16 @@ app.whenReady().then(async () => {
     await wait(500);
     record("Press Escape", await hands.pressKeys(handle, parseKeys("Escape") as KeyCombo), "ok");
 
-    // Another window in front: nothing is sent at all. Handle 1 is never a window in front.
-    record("Type into a window not in front", await hands.typeText(1, "x"), "not-front");
-    record("Press a key in a window not in front", await hands.pressKeys(1, parseKeys("Escape") as KeyCombo), "not-front");
+    // A real window of ours BEHIND the check's window (shown without taking focus): nothing is sent to it at all.
+    const behind = new BrowserWindow({ x: 0, y: 0, width: 200, height: 120, show: false, focusable: true });
+    await behind.loadURL("data:text/html;charset=utf-8,behind");
+    behind.showInactive();
+    await wait(500);
+    const behindBuffer = behind.getNativeWindowHandle();
+    const behindHandle = Number(behindBuffer.length >= 8 ? behindBuffer.readBigUInt64LE(0) : BigInt(behindBuffer.readUInt32LE(0)));
+    record("Type into a window not in front", await hands.typeText(behindHandle, "x"), "not-front");
+    record("Press a key in a window not in front", await hands.pressKeys(behindHandle, parseKeys("Escape") as KeyCombo), "not-front");
+    behind.destroy();
   } catch (error) {
     log(`STOPPED: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
