@@ -11646,10 +11646,46 @@ Post-v0:
       automation id, rect, actions, states and enabled flag. Personal names are `<private N>`. The laptop's model on
       Settings' Home page was patched by hand, and the redaction now covers that line too. M44b's `FakeElements`
       is built from these files.
-    - **Owed, her runs:** the
-      re-find recon with a resize and a scroll; target-facts with a terminal, an elevated Notepad, the Run box and
-      the Voice Agent window open; and `task-press` at 100% and at 125% or 150% scale. Then, only on her say, the act
-      recon.
+    - **Her R2 runs (2026-12-17): re-finding, read at once and then after her resize or scroll.**
+
+      | Window | Read at once: found once (name+type+id, rect within 0 to 32 px) | After her change: found once | Drift after |
+      |---|---|---|---|
+      | Notepad, resized | 27 of 27 | 27 by name+type+id alone; 5 within any rect tolerance | median 139 px, max 208 |
+      | Settings, scrolled | 66 of 66 | 26 (40 scrolled out of view, so none) | 0 px for those left |
+      | Explorer, resized | 132 of 132 (only 62 without the rect: list cells repeat) | 52 by id alone, 70 several; 0 within 16 px | median 70 px, max 300 |
+
+      - **Between a read and an act a moment later, the rect is exact:** no control moved in any read-at-once pair,
+        and a rect check split every repeat (Explorer's list cells included).
+      - **After the window moves or changes, the rect is useless,** and in Explorer nothing else can tell the cells
+        apart. So no tolerance can rescue a stale read.
+      - **For M44d:**
+        - ACT matches name, type, automation id and a rect within 4 px of the round's read;
+        - the window's own rect must equal the read's, else `ACT none moved`;
+        - a stale read costs the engine one fresh read and one re-ask, and never a guess.
+      - **A narrow FindAll** costs 22 to 30 ms (Notepad), 33 to 36 (Settings) and 53 to 59 (Explorer, finding up to
+        18). The whole window takes 31, 53 and 87 ms. Either is cheap; the narrow find with a rect check is simpler.
+      - Automation ids never changed for the same control (0 of 14, 0 of 24, 0 of 116).
+    - **Her R3 runs (2026-12-17): what each window is.** Every guess of the planned rule was right:
+      - the elevated Notepad read 12288 (high) and was `elevated`;
+      - the installed app (`Voice Agent.exe`) was `own`;
+      - Windows Terminal (`CASCADIA_HOSTING_WINDOW_CLASS`) and its hidden `PseudoConsoleWindow` (powershell) were
+        `terminal`;
+      - Brave was `browser`;
+      - the taskbar and the desktop were caught by class.
+
+      No integrity level was unreadable (22 windows), and the language is en-US all three ways. For
+      core/task/targets.ts:
+      - **The Run box is a `#32770` dialog of explorer.exe.** The rule refuses every explorer-owned `#32770`, Run or
+        not (fail closed: Explorer's other dialogs, such as replace-or-skip, are not for M44 either).
+      - **Calculator's hosted CoreWindow runs at integrity 4096 (low, an app container)** under a medium
+        ApplicationFrameHost frame. "Above ours" is still the right test; a lower level is not refused.
+      - **The rule needs no untitled helper windows:** `ThumbnailDeviceHelperWnd`, `DummyDWMListenerWindow`,
+        `EdgeUiInputTopWndClass`, and an untitled explorer `ApplicationFrameWindow`. They are listed but never in
+        front. TextInputHost's CoreWindow (the touch keyboard and emoji panel) is refused by class
+        (`Windows.UI.Core.CoreWindow` of TextInputHost): acting in it is not a task.
+      - In a dev run the app is `electron.exe` under the repo folder; the rule matches that path too.
+    - **Owed, her runs:** `task-press` at 100% and at 125% or 150% scale (R4). Then, only on her say, the act recon
+      (R5).
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

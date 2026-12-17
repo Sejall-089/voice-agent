@@ -2,7 +2,7 @@
 
 > **R1 RUN 2026-12-17 by Sejal: all five printed; R1.1, R1.3 and R1.4's `-Out` saves failed (a script bug, fixed),
 > so those three were run again for their files: saved the same day, now in `tests/fixtures/uia/m44/`.** Her names also showed (finding P1, spec.md §9 M44): now replaced
-> with `<private N>`. R2 to R4 not yet run.
+> with `<private N>`. **R2 and R3 run 2026-12-17** (results in spec.md §9 M44). R4 not yet run.
 >
 > These are the recon runs M44a owes before any M44 code is written (docs/M44-plan.md, "Recon
 > before fixtures"). They measure your real apps so that the fakes and tests are written from what Windows actually
@@ -95,21 +95,21 @@ It sets how "Do it" finds the control the model picked: by name, type, automatio
 rect may move. The script reads the window, reads it again, then asks you to **resize or scroll** it and press
 Enter, and reads it a third time.
 
-- [ ] **R2.1 Notepad, resized.** The empty Untitled Notepad. Run, click Notepad within 5 s, then come back to the
+- [x] **R2.1 Notepad, resized.** *(2026-12-17: run, read from her saved file.)* The empty Untitled Notepad. Run, click Notepad within 5 s, then come back to the
       terminal. When it asks, **drag Notepad's edge to resize it**, come back, and press Enter.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-refind-recon.ps1 -Names
   ```
 
-- [ ] **R2.2 Settings, scrolled.** Settings on a long page (for example System). When asked, **scroll the right
+- [x] **R2.2 Settings, scrolled.** *(2026-12-17: run, read from her saved file.)* Settings on a long page (for example System). When asked, **scroll the right
       side of the page** with the mouse wheel, then press Enter.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-refind-recon.ps1 -Names
   ```
 
-- [ ] **R2.3 File Explorer, resized**, counts only. A folder with at least 20 files, in Details view. When asked,
+- [x] **R2.3 File Explorer, resized** *(2026-12-17: run, read from her saved file.)*, counts only. A folder with at least 20 files, in Details view. When asked,
       **resize the window**, then press Enter.
 
   ```powershell
@@ -129,7 +129,7 @@ These decide the tolerance.
 It checks that the refusals can tell these windows apart: the app's own, an elevated one, a terminal, the Run box,
 a browser, the taskbar and the desktop. Titles are shown as a length only.
 
-- [ ] **R3.1 Everything open at once.** Open all of these:
+- [x] **R3.1 Everything open at once.** *(2026-12-17: run, read from her saved file.)* Open all of these:
   - the **Voice Agent** window;
   - your **terminal** (the one you're running this from counts);
   - **Notepad run as administrator**: Start, type Notepad, right-click it, "Run as administrator", and say Yes;
@@ -144,7 +144,7 @@ a browser, the taskbar and the desktop. Titles are shown as a length only.
   ```
 
   Paste the output. Check that the elevated Notepad's line says **high (admin)** and **elevated**.
-- [ ] **R3.2 The Run box in front.** Run this, then press **Win+R** within 5 s and leave the Run box open:
+- [x] **R3.2 The Run box in front.** *(2026-12-17: run, read from her saved file.)* Run this, then press **Win+R** within 5 s and leave the Run box open:
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/target-facts-recon.ps1 -Wait 5
