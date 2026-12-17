@@ -2,7 +2,7 @@
 
 > **R1 RUN 2026-12-17 by Sejal: all five printed; R1.1, R1.3 and R1.4's `-Out` saves failed (a script bug, fixed),
 > so those three were run again for their files: saved the same day, now in `tests/fixtures/uia/m44/`.** Her names also showed (finding P1, spec.md §9 M44): now replaced
-> with `<private N>`. **R2 and R3 run 2026-12-17** (results in spec.md §9 M44). R4 not yet run.
+> with `<private N>`. **R2, R3 and R4 run 2026-12-17** (results in spec.md §9 M44). R1 to R4 are done; R5 waits on her say.
 >
 > These are the recon runs M44a owes before any M44 code is written (docs/M44-plan.md, "Recon
 > before fixtures"). They measure your real apps so that the fakes and tests are written from what Windows actually
@@ -166,7 +166,7 @@ app's real click watcher:
 It opens a grey window with a red box over it in the middle of your screen. **Click inside the red box 5 times,
 then 5 times in the grey area outside the box.** It closes on its own after 10 clicks, or after 90 s.
 
-- [ ] **R4.1 At your usual display scale.**
+- [x] **R4.1 At your usual display scale.** *(2026-12-17: run, read from her saved file.)*
 
   ```powershell
   node scripts/ask-recon/run.mjs task-press
@@ -174,7 +174,7 @@ then 5 times in the grey area outside the box.** It closes on its own after 10 c
 
   Paste the output. If your scale is 100%, the last lines will say the coordinate question isn't answered. That's
   expected; R4.2 answers it.
-- [ ] **R4.2 At 125% or 150%.** Settings, System, Display, Scale: pick 125% (or 150%). Run the same command again,
+- [x] **R4.2 At 125% or 150%.** *(2026-12-17: run, read from her saved file.)* Settings, System, Display, Scale: pick 125% (or 150%). Run the same command again,
       paste the output, then put the scale back.
 
 ---

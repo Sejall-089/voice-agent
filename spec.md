@@ -11684,8 +11684,19 @@ Post-v0:
         front. TextInputHost's CoreWindow (the touch keyboard and emoji panel) is refused by class
         (`Windows.UI.Core.CoreWindow` of TextInputHost): acting in it is not a task.
       - In a dev run the app is `electron.exe` under the repo folder; the rule matches that path too.
-    - **Owed, her runs:** `task-press` at 100% and at 125% or 150% scale (R4). Then, only on her say, the act recon
-      (R5).
+    - **Her R4 runs (2026-12-17): her presses with a marker-style overlay up, at 150% (her usual scale) and at
+      125%.**
+      - The shipped `WindowsPointerWatcher` saw 10 of 10 presses each time, and all 20 clicks passed through the
+        overlay to the window beneath.
+      - **The watcher reports DIP, not native pixels:** 20 of 20 matched the click within 1 px as DIP, 0 of 20 as
+        native. The UIA host is per-monitor DPI aware, so a control's rect is in native pixels.
+      - **M44c must convert the control's rect to DIP (`screen.screenToDipRect`) before comparing.** Compared
+        unconverted, the 125% run counted an outside press (8) as inside.
+      - Inside or outside was right for all 20 in DIP. The 1 px rounding gap needs a 1 px slack at the box's edge.
+      - The watcher's PowerShell host takes about 0.5 s to start (515 and 464 ms), so M44c starts it once per task,
+        not per step.
+    - **M44a's read-only recon is done** (R1 to R4, `docs/M44a-recon-runs.md`). **Owed, only on her say: the act
+      recon (R5).** M44b (the engine against fakes) starts on her say.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
