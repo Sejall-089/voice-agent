@@ -11901,7 +11901,20 @@ Post-v0:
         - Step 2: a press inside advances;
         - Step 3: the script stops the step at 10 s and the box goes.
 
-        It typechecks and bundles; it was not run here.
+        **Her run, 2026-12-17, at 150%:**
+        - **The first run found a bug.** The box stayed on Button A past 60 s and her click inside did nothing.
+          `WindowsPointerWatcher` silently ignores a `watch` made before its host is ready. The script added its click
+          log during the ~0.5 s start-up, so `SharedPointerPresses` believed it was watching while nothing was.
+        - **The fix:** the shared watcher now watches only after `prepare` resolves, and starts it on the first
+          listener. The fake source in `tests/sharedPresses.test.ts` now ignores an early watch the way the real one
+          does: the old fake was more lenient than the real thing (CLAUDE.md, M14). The new test fails with the fix
+          removed.
+        - **The re-run passed all three steps:**
+          - Step 1: held at 20 s (1 marker window), and the 2 presses outside didn't end it. It ended "She clicked
+            it." at 25.5 s.
+          - Step 2: she clicked it at 5.2 s.
+          - Step 3: stopped at 10.3 s.
+          - No marker window was left after any step, and every press (4 of 4) reached the window beneath.
       - **Next:** M44d (Do it: ENUM with patterns, ACT, TARGETFACTS, `pressCombo`, the do tools and the two risky
         lists), on her say.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:

@@ -8,6 +8,7 @@ import { SharedPointerPresses } from "../src/main/shell/sharedPresses.ts";
 
 function fakeSource(options: { fail?: string } = {}) {
   const record = {
+    ready: false,
     watchCalls: 0,
     stopCalls: 0,
     disposed: false,
@@ -17,9 +18,15 @@ function fakeSource(options: { fail?: string } = {}) {
   const source: PointerPressSource = {
     prepare: () =>
       new Promise<void>((resolve, reject) =>
-        setTimeout(() => (options.fail === undefined ? resolve() : reject(new Error(options.fail))), 5),
+        setTimeout(() => {
+          if (options.fail !== undefined) return reject(new Error(options.fail));
+          record.ready = true;
+          resolve();
+        }, 5),
       ),
+    // As WindowsPointerWatcher: a watch before the host is ready is IGNORED, silently.
     watch: (onPress) => {
+      if (!record.ready) return;
       record.watchCalls += 1;
       record.current = onPress;
     },
@@ -41,9 +48,10 @@ function fakeSource(options: { fail?: string } = {}) {
 }
 
 describe("one pointer watcher for the jobs notch and 'Show me'", () => {
-  it("hands each press to both listeners, and watches once for both", () => {
+  it("hands each press to both listeners, and watches once for both", async () => {
     const fake = fakeSource();
     const shared = new SharedPointerPresses(fake.source);
+    await shared.prepare();
     const pill: PointerPoint[] = [];
     const step: PointerPoint[] = [];
     shared.client().watch((point) => pill.push(point));
@@ -54,9 +62,10 @@ describe("one pointer watcher for the jobs notch and 'Show me'", () => {
     expect(fake.record.watchCalls).toBe(1);
   });
 
-  it("keeps watching for one when the other stops, and stops polling when nobody listens", () => {
+  it("keeps watching for one when the other stops, and stops polling when nobody listens", async () => {
     const fake = fakeSource();
     const shared = new SharedPointerPresses(fake.source);
+    await shared.prepare();
     const pill = shared.client();
     const pillPresses: PointerPoint[] = [];
     pill.watch((point) => pillPresses.push(point));
@@ -72,9 +81,10 @@ describe("one pointer watcher for the jobs notch and 'Show me'", () => {
     expect(fake.record.current).toBeNull();
   });
 
-  it("never hands a listener a press made before it subscribed", () => {
+  it("never hands a listener a press made before it subscribed", async () => {
     const fake = fakeSource();
     const shared = new SharedPointerPresses(fake.source);
+    await shared.prepare();
     shared.client().watch(() => undefined);
     fake.press({ x: 5, y: 5 });
     const late: PointerPoint[] = [];
@@ -82,9 +92,10 @@ describe("one pointer watcher for the jobs notch and 'Show me'", () => {
     expect(late).toEqual([]);
   });
 
-  it("a second watch by the notch replaces its own listener, not the step's", () => {
+  it("a second watch by the notch replaces its own listener, not the step's", async () => {
     const fake = fakeSource();
     const shared = new SharedPointerPresses(fake.source);
+    await shared.prepare();
     const pill = shared.client();
     const first: PointerPoint[] = [];
     const second: PointerPoint[] = [];
@@ -98,9 +109,10 @@ describe("one pointer watcher for the jobs notch and 'Show me'", () => {
     expect(step).toEqual([{ x: 2, y: 2 }]);
   });
 
-  it("tells a waiting step and the notch when the watcher is gone for good", () => {
+  it("tells a waiting step and the notch when the watcher is gone for good", async () => {
     const fake = fakeSource();
     const shared = new SharedPointerPresses(fake.source);
+    await shared.prepare();
     const failures: string[] = [];
     const pill = shared.client();
     pill.onFailure((reason) => failures.push(`pill: ${reason}`));
@@ -116,9 +128,10 @@ describe("one pointer watcher for the jobs notch and 'Show me'", () => {
     await expect(new SharedPointerPresses(fakeSource({ fail: "no host" }).source).feed().ready()).rejects.toThrow("no host");
   });
 
-  it("disposing the notch's view leaves the watcher to the step; disposing the shared one ends it", () => {
+  it("disposing the notch's view leaves the watcher to the step; disposing the shared one ends it", async () => {
     const fake = fakeSource();
     const shared = new SharedPointerPresses(fake.source);
+    await shared.prepare();
     const pill = shared.client();
     pill.watch(() => undefined);
     const step: PointerPoint[] = [];
@@ -129,5 +142,17 @@ describe("one pointer watcher for the jobs notch and 'Show me'", () => {
     expect(step).toEqual([{ x: 3, y: 3 }]);
     shared.dispose();
     expect(fake.record.disposed).toBe(true);
+  });
+
+  it("a listener added while the watcher is still starting is watched once it is ready (the task-step finding)", async () => {
+    const fake = fakeSource();
+    const shared = new SharedPointerPresses(fake.source);
+    const seen: PointerPoint[] = [];
+    shared.feed().subscribe((point) => seen.push(point));
+    expect(fake.record.watchCalls).toBe(0);
+    await shared.feed().ready();
+    expect(fake.record.watchCalls).toBe(1);
+    fake.press({ x: 7, y: 7 });
+    expect(seen).toEqual([{ x: 7, y: 7 }]);
   });
 });

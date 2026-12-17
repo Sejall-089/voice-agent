@@ -16,6 +16,11 @@ import type { PointerPoint, PointerPressSource } from "./PointerPressSource.ts";
 export class SharedPointerPresses {
   private readonly listeners = new Set<Listener>();
   private watching = false;
+  // The source has finished starting. WindowsPointerWatcher IGNORES a `watch` made before its host is ready
+  // (found by the task-step check, 2026-12-17: a listener added during the ~0.5 s start-up left this thinking it
+  // watched while nothing did, and no press ever came). So nothing is watched until `prepare` has resolved.
+  private started = false;
+  private preparing: Promise<void> | null = null;
   private readonly failureListeners: ((reason: string) => void)[] = [];
 
   constructor(private readonly source: PointerPressSource) {
@@ -31,13 +36,23 @@ export class SharedPointerPresses {
   }
 
   prepare(): Promise<void> {
-    return this.source.prepare();
+    if (this.preparing === null) {
+      this.preparing = this.source.prepare().then(() => {
+        this.started = true;
+        this.sync();
+      });
+      // A failed start is reported to whoever awaits prepare(); it must not go unhandled here.
+      this.preparing.catch(() => undefined);
+    }
+    return this.preparing;
   }
 
   // Report each press to `onPress` until the returned function is called. `lost` is told if the source fails.
   subscribe(onPress: (point: PointerPoint) => void, lost?: (reason: string) => void): () => void {
     const listener: Listener = lost === undefined ? { onPress } : { onPress, lost };
     this.listeners.add(listener);
+    // Starts the source if nobody has yet; the watch itself waits until it is ready (sync).
+    void this.prepare().catch(() => undefined);
     this.sync();
     return () => {
       this.listeners.delete(listener);
@@ -82,7 +97,7 @@ export class SharedPointerPresses {
   }
 
   private sync(): void {
-    const want = this.listeners.size > 0;
+    const want = this.started && this.listeners.size > 0;
     if (want && !this.watching) {
       this.watching = true;
       // Each press to every listener subscribed at that moment. A listener added later never gets a press made
