@@ -11809,8 +11809,101 @@ Post-v0:
         - A dead line was removed.
       - **The suite:** 6150 passed, 167 skipped, 254 of 255 files. One run reported 253 files and 6136 tests with
         no failure, the incomplete run M43 recorded, seen a second time. It did not repeat.
-      - **Next:** M44c (Show me: `pointTo`, the marker with no 15 s dismiss and a "Step N" label, the press wait in
-        DIP per R4) starts on her say.
+      - **Next:** M44c, on her say.
+    - **M44c, Show me, built 2026-12-17 on her say.** Still nothing is offered to a model (M44e), so no walkthrough can
+      start in the app yet.
+      - **Her answer (2026-12-17): a walkthrough step's line is shown, not spoken.** "Step 2: Click View to open its
+        menu." appears in the notch and the jobs notch row. Only a task's start, a confirm and its end are spoken
+        (`docs/M44-plan.md`, under the tools table).
+      - **`pointTo`** (`core/tools/task/pointTo.ts`):
+        - It draws the box on the control the engine resolved from this round's list. The rect is UI Automation's,
+          converted to DIP in core.
+        - The label is "Step N: <the control's name>", both from code.
+        - It waits for her press inside the box, then takes the box away whatever ended the step.
+        - The model writes only `say`, the shown line. Without it, the line is `Click "<name>".`
+        - Before drawing, it asks whether the window read this round is still in front
+          (`TaskWindowReader.stillInFront`). If not, or if the check fails, nothing is drawn and the run ends:
+          "You switched windows, so I stopped."
+      - **Her press** (`core/task/press.ts`, R4's numbers):
+        - It is judged in DIP with 1 px of slack. A press outside the box never advances the step.
+        - The wait is 2 minutes, on her time: the task's clock is paused.
+        - It ends on Stop, and at once if presses can't be watched: the host failed to start, died while waiting,
+          or no watcher was given.
+        - The run's endings: "I waited 2 minutes for your click, so I stopped." (logged `expired`), and "I couldn't
+          watch for your clicks, so I stopped."
+        - A step ends the whole run through `TaskStepDeps.end`. A wait ended by Stop is a stop, and a step that did
+          not finish is not counted as done.
+      - **The held box** (`PointerTarget.hold`, `hold=1` in the marker page's parameters; `markerLifecycle.ts`):
+        - It is drawn as soon as it is shown, with release reason "step".
+        - It is not checked against the window snapshotted at the hotkey: a task follows the window in front, which
+          `pointTo` has just checked.
+        - It is never dismissed by time.
+        - The overlay page has no timers of its own (checked).
+      - **One click watcher for everything** (`main/shell/sharedPresses.ts`):
+        - The jobs notch's outside-click watch (M27) and "Show me" share the one `WindowsPointerWatcher` host.
+          Windows warns that a second process polling the mouse can take a short tap's low bit first.
+        - It watches while anyone listens and stops when nobody does.
+        - The notch's view of it is a `PointerPressSource` of its own, so `PillController` is unchanged; main now
+          passes it `sharedPresses.client()`.
+        - The feed for "Show me" is `sharedPresses.feed()`, handed to the engine in M44e.
+      - **The jobs notch row for a task:**
+        - A task's step is `openEnded`, so the row reads "Step 3 · pointTo", then the step's shown line ("Step 3:
+          Click View to open its menu.", `JobGate.stepSays`, in memory only). It never reads "of 15".
+        - An interrupted task's message says "step 3", not "step 3 of 0".
+      - **Not done here:**
+        - The real `TaskWindowReader`: follow the window in front each round, read it with its actions, and refuse
+          targets. That is M44d's ENUM and TARGETFACTS, wired in M44e.
+        - The box does not hug the word inside the control as `pointAt`'s does (`readInner` reads the hotkey's
+          window, not the task's). Left for M44d.
+      - **The request:** with no process name yet, "App:" reads "(not known)".
+      - **Tests:** 29 new:
+        - `tests/task/show.test.ts`: the real planner on MockShell, the fake screen and her R1 Notepad, with the
+          View box checked as literal DIP (187, 117) 50 x 32, worked by hand;
+        - `tests/sharedPresses.test.ts`;
+        - three held-box cases in `tests/markerLifecycle.test.ts`;
+        - one in `tests/overlayParams.test.ts`.
+
+        The fake press feed is async and rejects a failed start with an Error, as the watcher does.
+      - **Mutation pass: 28 of 28 caught, all on the first pass:**
+        - no slack;
+        - a press outside advancing;
+        - no time limit;
+        - Stop, or a dead watcher, not ending the wait;
+        - the 2-minute wait not ending the run;
+        - the wait counted on the clock;
+        - the box not held, or labelled without the step;
+        - the native rect drawn unconverted;
+        - drawn without the in-front check;
+        - the box not taken away;
+        - the line spoken;
+        - a held box dismissed by time, or waiting for a cue;
+        - the shared source watched once per listener, or stopped while one still listens;
+        - a waiting step not told the watcher is gone;
+        - the notch replacing another's listener;
+        - a step's words kept into the next step;
+        - "of 15";
+        - the planner, or the task's gate, dropping the row's words;
+        - "of 0";
+        - a step's end ignored;
+        - a stopped wait counted as done;
+        - the hold not sent to the page;
+        - the row ignoring the words.
+
+        M44b's 27 were re-run against the changed engine: 27 of 27 caught. Three (the shown narration skipped or
+        spoken, and the screen block removed) first matched no text, because M44c changed the lines they target. The
+        harness refused them rather than report a pass, and they were caught once rewritten to the current lines.
+      - **The suite:** 6179 passed, 167 skipped, 256 of 257 files.
+      - **The real-shell check, run on her say:** `node scripts/ask-recon/run.mjs task-step` (after `npm run
+        build`). It drives the shipped `pointTo` handler, the real marker window and page, and the shipped watcher
+        through `SharedPointerPresses`, on one grey window of its own. It sends no keys and moves no mouse, and she
+        clicks three times:
+        - Step 1: the box is still held at 20 s, and two presses outside don't advance it;
+        - Step 2: a press inside advances;
+        - Step 3: the script stops the step at 10 s and the box goes.
+
+        It typechecks and bundles; it was not run here.
+      - **Next:** M44d (Do it: ENUM with patterns, ACT, TARGETFACTS, `pressCombo`, the do tools and the two risky
+        lists), on her say.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

@@ -1,0 +1,330 @@
+// M44c, "Show me": pointTo through the REAL planner and its runStep, on MockShell and the fake screen, with her R1
+// Notepad window and a fake press feed that behaves as the shared pointer watcher does (async start, presses in
+// DIP, a failed start rejecting). The box her press is judged against is checked with literal numbers worked out
+// by hand from the rounding rule, never by calling the conversion under test (CLAUDE.md, M14).
+import { describe, expect, it } from "vitest";
+import { Planner } from "../../src/core/planner.ts";
+import { InMemoryActionLog } from "../../src/core/actionLog.ts";
+import { NoopMemoryResolver } from "../../src/core/memory/NoopMemoryResolver.ts";
+import { MockShell } from "../../src/main/shell/MockShell.ts";
+import type { GateAnswer, JobGate, StepEntry } from "../../src/core/jobs/gate.ts";
+import { JobManager } from "../../src/core/jobs/JobManager.ts";
+import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
+import { initialPillState, pillView, reducePill } from "../../src/core/jobs/pill.ts";
+import { interruptedText } from "../../src/core/jobs/messages.ts";
+import { TaskLock } from "../../src/core/task/lock.ts";
+import { NO_PRESS, PRESSES_FAILED, STOPPED, SWITCHED, type TaskSetup } from "../../src/core/task/engine.ts";
+import { PRESS_SLACK_DIP, PRESS_WAIT_MS, PressWaiter, pressInside, type PressWatch } from "../../src/core/task/press.ts";
+import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
+import type { TaskFacts, TaskModelReply } from "../../src/core/task/types.ts";
+import type { ScreenRect } from "../../src/core/types.ts";
+import { FakeLLM } from "../FakeLLM.ts";
+import { FakeScreen } from "../FakeScreen.ts";
+import { FakePressFeed, FakeTaskModel, FakeTaskWindow, call, fixtureWindow } from "../fakes/task.ts";
+
+const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
+const ON: TaskFacts = { pointing: true, english: true, browserInFront: false };
+const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Notepad's "View" (number 11 in her R1 window): native (281, 176) 75 x 48. On the fake display (1280 x 720 DIP on
+// a 1920 x 1080 panel, scale 1.5) its edges round to x 187..237 and y 117..149: a DIP box (187, 117) 50 x 32.
+const VIEW_DIP = { x: 187, y: 117, width: 50, height: 32 };
+const INSIDE = { x: 200, y: 130 };
+const OUTSIDE = { x: 600, y: 400 };
+
+// A gate that can be stopped like the notch's ×, and records the notch row's words.
+class RowGate implements JobGate {
+  readonly entered: StepEntry[] = [];
+  readonly said: string[] = [];
+  readonly stop = new AbortController();
+  readonly stopped = this.stop.signal;
+  admit(): Promise<GateAnswer> {
+    return Promise.resolve("go");
+  }
+  enterStep(step: StepEntry): Promise<GateAnswer> {
+    this.entered.push(step);
+    return Promise.resolve(this.stopped.aborted ? "cancelled" : "go");
+  }
+  leaveStep(): void {}
+  beforeConfirm(): Promise<{ answer: GateAnswer; waited: boolean }> {
+    return Promise.resolve({ answer: "go", waited: false });
+  }
+  handlerStarting(): void {}
+  handlerFinished(): void {}
+  stepSays(text: string): void {
+    this.said.push(text);
+  }
+}
+
+// The wait's timer, held by the test: the 2 minutes are never slept through.
+class HeldTimer {
+  readonly asked: number[] = [];
+  private fire: (() => void) | null = null;
+  readonly set = (then: () => void, ms: number): (() => void) => {
+    this.asked.push(ms);
+    this.fire = then;
+    return () => {
+      this.fire = null;
+    };
+  };
+  expire(): void {
+    this.fire?.();
+  }
+}
+
+function world(options: {
+  replies: (TaskModelReply | "network-error" | "hang")[];
+  feed?: FakePressFeed;
+  presses?: PressWatch | null;
+  timer?: HeldTimer;
+  inFront?: (boolean | "throws")[];
+  now?: () => number;
+}) {
+  const shell = new MockShell({ context: NO_CONTEXT });
+  const log = new InMemoryActionLog();
+  const screen = new FakeScreen();
+  const feed = options.feed ?? new FakePressFeed();
+  const timer = options.timer ?? new HeldTimer();
+  const window = new FakeTaskWindow([fixtureWindow("notepad", "Untitled - Notepad")]);
+  window.inFront = [...(options.inFront ?? [])];
+  const model = new FakeTaskModel(options.replies);
+  const lines: string[] = [];
+  const gate = new RowGate();
+  const presses = options.presses === undefined ? new PressWaiter(feed, timer.set) : options.presses;
+  const setup: TaskSetup = {
+    model,
+    window,
+    tools: [pointToTool],
+    facts: () => Promise.resolve(ON),
+    lock: new TaskLock(),
+    log: (line) => lines.push(line),
+    ...(presses === null ? {} : { presses }),
+  };
+  const planner = new Planner(
+    new FakeLLM({ kind: "task", goal: "turn on word wrap", mode: "show" }), shell, [], new NoopMemoryResolver(), log,
+    undefined, undefined, undefined, undefined, undefined, undefined, screen, undefined, undefined,
+    () => Promise.resolve(), undefined, undefined, gate, undefined, options.now ?? (() => Date.now()),
+    undefined, undefined, undefined, setup,
+  );
+  return { shell, log, screen, feed, timer, window, model, lines, gate, planner };
+}
+
+// Run until the step is waiting for her press (a box drawn and the feed subscribed).
+async function untilWaiting(w: ReturnType<typeof world>): Promise<void> {
+  while (w.feed.listening === 0) await tick();
+}
+
+describe("her press, judged in DIP (R4)", () => {
+  const box = VIEW_DIP as ScreenRect;
+
+  it("is inside within 1 px of slack at every edge, and outside beyond it", () => {
+    expect(PRESS_SLACK_DIP).toBe(1);
+    expect(pressInside({ x: 186, y: 117 }, box)).toBe(true);
+    expect(pressInside({ x: 238, y: 149 }, box)).toBe(true);
+    expect(pressInside({ x: 212, y: 116 }, box)).toBe(true);
+    expect(pressInside({ x: 212, y: 150 }, box)).toBe(true);
+    expect(pressInside({ x: 185, y: 130 }, box)).toBe(false);
+    expect(pressInside({ x: 239, y: 130 }, box)).toBe(false);
+    expect(pressInside({ x: 212, y: 115 }, box)).toBe(false);
+    expect(pressInside({ x: 212, y: 151 }, box)).toBe(false);
+  });
+
+  it("waits through presses outside the box, and ends on one inside it, letting go of the feed", async () => {
+    const feed = new FakePressFeed();
+    const waiter = new PressWaiter(feed, new HeldTimer().set);
+    const waiting = waiter.waitForPressIn(box, PRESS_WAIT_MS, new AbortController().signal);
+    while (feed.listening === 0) await tick();
+    feed.press(OUTSIDE.x, OUTSIDE.y);
+    let settled = false;
+    void waiting.then(() => (settled = true));
+    await tick(5);
+    expect(settled).toBe(false);
+    feed.press(INSIDE.x, INSIDE.y);
+    expect(await waiting).toBe("pressed");
+    expect(feed.listening).toBe(0);
+  });
+
+  it("ends after the wait it was given, and asks for exactly that wait", async () => {
+    const feed = new FakePressFeed();
+    const timer = new HeldTimer();
+    const waiting = new PressWaiter(feed, timer.set).waitForPressIn(box, PRESS_WAIT_MS, new AbortController().signal);
+    while (feed.listening === 0) await tick();
+    expect(timer.asked).toEqual([120_000]);
+    timer.expire();
+    expect(await waiting).toBe("timeout");
+    expect(feed.listening).toBe(0);
+  });
+
+  it("ends at once on Stop, and never starts when already stopped", async () => {
+    const feed = new FakePressFeed();
+    const stop = new AbortController();
+    const waiting = new PressWaiter(feed, new HeldTimer().set).waitForPressIn(box, PRESS_WAIT_MS, stop.signal);
+    while (feed.listening === 0) await tick();
+    stop.abort();
+    expect(await waiting).toBe("stopped");
+    expect(feed.listening).toBe(0);
+    const before = feed.readyCalls;
+    expect(await new PressWaiter(feed).waitForPressIn(box, PRESS_WAIT_MS, stop.signal)).toBe("stopped");
+    expect(feed.readyCalls).toBe(before);
+  });
+
+  it("says presses can't be watched when the watcher can't start, or dies while waiting", async () => {
+    expect(await new PressWaiter(new FakePressFeed(true)).waitForPressIn(box, PRESS_WAIT_MS, new AbortController().signal)).toBe("unavailable");
+    const feed = new FakePressFeed();
+    const waiting = new PressWaiter(feed, new HeldTimer().set).waitForPressIn(box, PRESS_WAIT_MS, new AbortController().signal);
+    while (feed.listening === 0) await tick();
+    feed.fail();
+    expect(await waiting).toBe("unavailable");
+  });
+});
+
+describe("a walkthrough step (pointTo)", () => {
+  it("draws a held box on the control from this round's list, labelled with the step, and moves on at her press inside it", async () => {
+    const w = world({ replies: [call("pointTo", { number: 11, say: "Click View to open its menu." }), call("done", { summary: "Word wrap is on." })] });
+    const running = w.planner.run("show me how to turn on word wrap");
+    await untilWaiting(w);
+    expect(w.screen.pointed).toHaveLength(1);
+    const drawn = w.screen.pointed[0]!;
+    expect({ x: drawn.rect.x, y: drawn.rect.y, width: drawn.rect.width, height: drawn.rect.height }).toEqual(VIEW_DIP);
+    expect(drawn.label).toBe("Step 1: View");
+    expect(drawn.hold).toBe(true);
+    // The model is not asked again while she has not pressed.
+    expect(w.model.calls).toBe(1);
+    w.feed.press(INSIDE.x, INSIDE.y);
+    const outcome = await running;
+    expect(outcome.result).toBe("Word wrap is on.");
+    expect(w.screen.clears).toBeGreaterThanOrEqual(1);
+    expect(w.model.requests[1]).toContain('1. pointTo on "View": the user clicked it.');
+    expect(w.lines.some((line) => line.includes("tool pointTo") && line.includes("outcome clicked"))).toBe(true);
+  });
+
+  it("shows the step's line in the notch and its row, and does not speak it", async () => {
+    const w = world({ replies: [call("pointTo", { number: 11, say: "  Click   View\nto open its menu. " }), call("done", { summary: "Done." })] });
+    const running = w.planner.run("show me how to turn on word wrap");
+    await untilWaiting(w);
+    w.feed.press(INSIDE.x, INSIDE.y);
+    await running;
+    expect(w.shell.actions).toContainEqual({ kind: "notify", payload: "Step 1: Click View to open its menu." });
+    expect(w.gate.said).toEqual(["Step 1: Click View to open its menu."]);
+    expect(w.shell.spoken.some((line) => line.includes("Click View"))).toBe(false);
+    expect(w.shell.spoken.length).toBe(2);
+    expect(w.gate.entered[0]).toMatchObject({ tool: "pointTo", index: 1, openEnded: true, foregroundOnly: true });
+  });
+
+  it("names the control itself when the model wrote no line", async () => {
+    const w = world({ replies: [call("pointTo", { number: 11 }), call("done", { summary: "Done." })] });
+    const running = w.planner.run("show me how to turn on word wrap");
+    await untilWaiting(w);
+    w.feed.press(INSIDE.x, INSIDE.y);
+    await running;
+    expect(w.gate.said).toEqual(['Step 1: Click "View".']);
+  });
+
+  it("stops after 2 minutes with no press inside the box, and takes the box away", async () => {
+    const w = world({ replies: [call("pointTo", { number: 11 }), call("done", { summary: "x" })] });
+    const running = w.planner.run("show me how to turn on word wrap");
+    await untilWaiting(w);
+    w.feed.press(OUTSIDE.x, OUTSIDE.y);
+    w.timer.expire();
+    const outcome = await running;
+    expect(outcome).toMatchObject({ status: "expired", result: `${NO_PRESS} Nothing was done.` });
+    expect(NO_PRESS).toBe("I waited 2 minutes for your click, so I stopped.");
+    expect(w.screen.clears).toBeGreaterThanOrEqual(1);
+    expect(w.model.calls).toBe(1);
+    expect(w.lines.at(-1)).toContain("outcome no-press");
+  });
+
+  it("stops at once when she stops the job while it waits", async () => {
+    const w = world({ replies: [call("pointTo", { number: 11 }), call("done", { summary: "x" })] });
+    const running = w.planner.run("show me how to turn on word wrap");
+    await untilWaiting(w);
+    w.gate.stop.abort();
+    const outcome = await running;
+    expect(outcome).toMatchObject({ status: "cancelled", result: `${STOPPED} Nothing was done.` });
+    expect(w.model.calls).toBe(1);
+    expect(w.screen.clears).toBeGreaterThanOrEqual(1);
+  });
+
+  it("stops when her presses can't be watched, before or during the wait", async () => {
+    const failed = world({ feed: new FakePressFeed(true), replies: [call("pointTo", { number: 11 })] });
+    expect((await failed.planner.run("show me how to turn on word wrap")).result).toBe(`${PRESSES_FAILED} Nothing was done.`);
+    const none = world({ presses: null, replies: [call("pointTo", { number: 11 })] });
+    expect((await none.planner.run("show me how to turn on word wrap")).result).toBe(`${PRESSES_FAILED} Nothing was done.`);
+    const dies = world({ replies: [call("pointTo", { number: 11 })] });
+    const running = dies.planner.run("show me how to turn on word wrap");
+    await untilWaiting(dies);
+    dies.feed.fail();
+    expect((await running).result).toBe(`${PRESSES_FAILED} Nothing was done.`);
+  });
+
+  it("draws nothing over a window she has switched to, or when that can't be checked", async () => {
+    for (const answer of [false, "throws"] as const) {
+      const w = world({ inFront: [answer], replies: [call("pointTo", { number: 11 }), call("done", { summary: "x" })] });
+      const outcome = await w.planner.run("show me how to turn on word wrap");
+      expect(outcome.result).toBe(`${SWITCHED} Nothing was done.`);
+      expect(w.screen.pointed).toEqual([]);
+      expect(w.feed.subscribed).toBe(0);
+    }
+  });
+
+  it("does not count the wait for her press against the 5 minutes", async () => {
+    let now = 0;
+    const w = world({ now: () => now, replies: [call("pointTo", { number: 11 }), call("pointTo", { number: 11 }), call("done", { summary: "Done." })] });
+    const running = w.planner.run("show me how to turn on word wrap");
+    for (let step = 0; step < 2; step += 1) {
+      await untilWaiting(w);
+      now += 4 * 60_000;
+      w.feed.press(INSIDE.x, INSIDE.y);
+      while (w.feed.listening > 0) await tick();
+    }
+    expect((await running).result).toBe("Done.");
+  });
+
+  it("refuses to run outside a task", async () => {
+    await expect(pointToTool.handler({ number: 11 }, {} as Parameters<typeof pointToTool.handler>[1])).rejects.toThrow(
+      "pointTo runs only as a step of a task.",
+    );
+  });
+});
+
+describe("the jobs notch's row for a task", () => {
+  it("says the step's words, never 'of 15', and 'Step N' before its words", async () => {
+    const manager = new JobManager({ store: new InMemoryJobStore() });
+    const id = manager.submit("show me how to turn on word wrap");
+    const gate = manager.gateFor(id);
+    await gate.admit({ tools: ["task"], statusOnly: false });
+    await gate.enterStep({ tool: "pointTo", index: 3, total: 15, foregroundOnly: true, openEnded: true });
+    const row = (): string => {
+      // As a detached job, which is what the notch lists.
+      const views = [manager.get(id)!].map((job) => ({ ...job, background: true }));
+      const state = reducePill(initialPillState(false, 0), { type: "jobs", jobs: views, now: 0 });
+      return pillView(state).items[0]!.detail;
+    };
+    expect(manager.get(id)).toMatchObject({ step: 3, total: 0, says: null });
+    expect(row()).toBe("Running — Step 3 · pointTo");
+    gate.stepSays?.("Step 3: Click View to open its menu.");
+    expect(row()).toBe("Running — Step 3: Click View to open its menu.");
+    // The next step starts without the last one's words.
+    gate.leaveStep();
+    await gate.enterStep({ tool: "pointTo", index: 4, total: 15, foregroundOnly: true, openEnded: true });
+    expect(row()).toBe("Running — Step 4 · pointTo");
+  });
+
+  it("keeps 'Step N of M' for a chain", async () => {
+    const manager = new JobManager({ store: new InMemoryJobStore() });
+    const id = manager.submit("summarize this and send it");
+    const gate = manager.gateFor(id);
+    await gate.admit({ tools: ["summarize", "sendMessage"], statusOnly: false });
+    await gate.enterStep({ tool: "summarize", index: 1, total: 2, foregroundOnly: false });
+    expect(manager.get(id)).toMatchObject({ step: 1, total: 2 });
+  });
+
+  it("an interrupted task's message has no count", () => {
+    expect(interruptedText({ step: 3, total: 0, tool: "pointTo", inFlightTool: "pointTo", inFlightStep: 3 })).toBe(
+      "Interrupted: the app closed while step 3 (pointTo) was running. It may or may not have gone through. Check before trying again.",
+    );
+    expect(interruptedText({ step: 2, total: 3, tool: "sendMessage", inFlightTool: null, inFlightStep: null })).toContain(
+      "before step 2 of 3 (sendMessage)",
+    );
+  });
+});

@@ -16,6 +16,7 @@ import { taskLine, type TaskLogEntry } from "./log.ts";
 import { SHOW_TOOLS, allowedIn, menuFor } from "./menus.ts";
 import { buildTaskRequest, type StepOutcome, type TaskHistoryEntry } from "./request.ts";
 import type { TaskControl, TaskFacts, TaskMode, TaskModel, TaskWindow, TaskWindowReader } from "./types.ts";
+import { NO_PRESSES, PRESS_WAIT_MS, type PressWatch } from "./press.ts";
 
 // What main hands the planner to run tasks with (M44e wires it; without it a task is refused).
 export interface TaskSetup {
@@ -32,7 +33,16 @@ export interface TaskSetup {
   overSpend?(): boolean;
   // A fresh screenshot for the round, with "Let it see my screen" on (M44e). Never stored or logged.
   screenshot?(): Promise<Screenshot | null>;
+  // M44c. Her presses, for "Show me" (core/task/press.ts). Without it a walkthrough step ends the run.
+  presses?: PressWatch;
 }
+
+// M44c. Why a step ended the whole run from inside its tool (`TaskStepDeps.end`):
+//   no-press:   she did not press inside the box within the wait;
+//   no-presses: her presses cannot be watched;
+//   switched:   the window read this round is no longer in front, so nothing was drawn;
+//   stopped:    the job was stopped while the step waited on her.
+export type StepEnd = "no-press" | "no-presses" | "switched" | "stopped";
 
 // What a step's tool is told about the task it is part of (`ToolDeps.task`). Set by the engine, never by a model.
 export interface TaskStepDeps {
@@ -42,6 +52,16 @@ export interface TaskStepDeps {
   mode: TaskMode;
   // Pause it while waiting on her (her click in "Show me").
   clock: TaskClock;
+  // M44c. The step's number (1-based), for the marker's "Step N" label.
+  index: number;
+  // M44c. The job's Stop (the notch's ×): a wait on her ends when it is aborted.
+  signal: AbortSignal;
+  presses: PressWatch;
+  // M44c. Is the window read this round still in front? (TaskWindowReader.stillInFront)
+  stillInFront(): Promise<boolean>;
+  // M44c. End the whole run after this step, for a reason only the step can see. The step's own outcome is
+  // still returned; the engine reads this first.
+  end(why: StepEnd): void;
 }
 
 // The planner's `runStep`, bound to its task position. `index` is the step's number (1-based).
@@ -59,7 +79,8 @@ export type TaskEnd =
   | { kind: "expired"; steps: number }
   | { kind: "declined"; steps: number }
   | { kind: "switched"; steps: number }
-  | { kind: "failed"; why: "read" | "model" | "answers" | "mode"; steps: number };
+  | { kind: "no-press"; steps: number }
+  | { kind: "failed"; why: "read" | "model" | "answers" | "mode" | "presses"; steps: number };
 
 export const READ_FAILED = "I couldn't read the window in front, so I stopped.";
 export const MODEL_FAILED = "I couldn't reach the model, so I stopped.";
@@ -69,6 +90,8 @@ export const SWITCHED = "You switched windows, so I stopped.";
 export const STOPPED = "Stopped.";
 export const DECLINED_STEP = "You didn't approve that, so I stopped.";
 export const EXPIRED_TASK = "I waited for you too long, so I stopped.";
+export const NO_PRESS = `I waited ${PRESS_WAIT_MS / 60_000} minutes for your click, so I stopped.`;
+export const PRESSES_FAILED = "I couldn't watch for your clicks, so I stopped.";
 
 function stepsDone(steps: number): string {
   if (steps === 0) return "Nothing was done.";
@@ -93,8 +116,16 @@ export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): str
       return `${DECLINED_STEP} ${stepsDone(end.steps)}`;
     case "switched":
       return `${SWITCHED} ${stepsDone(end.steps)}`;
+    case "no-press":
+      return `${NO_PRESS} ${stepsDone(end.steps)}`;
     case "failed": {
-      const why = { read: READ_FAILED, model: MODEL_FAILED, answers: TWO_BAD_ANSWERS, mode: NOT_IN_THIS_MODE }[end.why];
+      const why = {
+        read: READ_FAILED,
+        model: MODEL_FAILED,
+        answers: TWO_BAD_ANSWERS,
+        mode: NOT_IN_THIS_MODE,
+        presses: PRESSES_FAILED,
+      }[end.why];
       return `${why} ${stepsDone(end.steps)}`;
     }
   }
@@ -126,6 +157,7 @@ export function clockedGate(gate: JobGate, clock: TaskClock): JobGate {
       gate.handlerStarting();
     },
     handlerFinished: () => gate.handlerFinished(),
+    ...(gate.stepSays === undefined ? {} : { stepSays: (text: string) => gate.stepSays?.(text) }),
   };
 }
 
@@ -219,15 +251,50 @@ export async function runTask(args: {
 
     budget.steps += 1;
     const started = now();
+    let ended: StepEnd | null = null;
     const ran = await runStep(tool, answer.input, {
       index: budget.steps,
       gate,
-      task: { control: answer.control, window, mode, clock },
+      task: {
+        control: answer.control,
+        window,
+        mode,
+        clock,
+        index: budget.steps,
+        signal,
+        presses: setup.presses ?? NO_PRESSES,
+        stillInFront: () => setup.window.stillInFront().catch(() => false),
+        end: (why) => {
+          ended = why;
+        },
+      },
     });
     clock.resumeAll();
     const ms = now() - started;
     const controlType = answer.control?.controlType ?? null;
     const tier = ran.tier ?? null;
+
+    // M44c. The step ended the run from inside (her press never came, or the window changed under it). The step
+    // did not do what it was for, so it is not counted as done. Stop wins: a wait ended by Stop is a stop.
+    const endedBy = ended as StepEnd | null;
+    if (endedBy !== null) {
+      const done = budget.steps - 1;
+      if (endedBy === "stopped" || signal.aborted) {
+        log({ tool: tool.name, controlType, tier, outcome: "stopped", ms });
+        return { kind: "stopped", steps: done };
+      }
+      switch (endedBy) {
+        case "no-press":
+          log({ tool: tool.name, controlType, tier, outcome: "no-press", ms });
+          return { kind: "no-press", steps: done };
+        case "no-presses":
+          log({ tool: tool.name, controlType, tier, outcome: "no-presses", ms });
+          return { kind: "failed", why: "presses", steps: done };
+        case "switched":
+          log({ tool: tool.name, controlType, tier, outcome: "switched", ms });
+          return { kind: "switched", steps: done };
+      }
+    }
 
     let outcome: StepOutcome;
     switch (ran.status) {

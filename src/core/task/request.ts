@@ -109,7 +109,8 @@ export function buildTaskRequest(args: {
     ...(history.length === 0 ? ["(none yet)"] : history.map((entry, index) => historyLine(index + 1, entry))),
     "The window in front now:",
     "<screen>",
-    `App: ${screenText(window.app)}`,
+    // The reader before M44d's TARGETFACTS has no process name: said, not left blank.
+    `App: ${window.app.trim().length > 0 ? screenText(window.app) : "(not known)"}`,
     `Title: ${screenText(window.title)}`,
     ...(window.controls.length === 0 ? ["(no controls can be read)"] : window.controls.map(controlLine)),
     "</screen>",

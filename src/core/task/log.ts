@@ -17,7 +17,10 @@ export type TaskLogOutcome =
   | "bound"
   | "switched"
   | "read-failed"
-  | "model-failed";
+  | "model-failed"
+  // M44c: no press inside the box within the wait, or presses could not be watched.
+  | "no-press"
+  | "no-presses";
 
 export interface TaskLogEntry {
   round: number;

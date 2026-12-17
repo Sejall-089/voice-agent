@@ -306,7 +306,12 @@ const STOPPED: readonly JobState[] = ["failed", "interrupted", "expired", "cance
 function detailOf(job: JobView): string {
   const where = job.total > 1 && job.step > 0 ? `Step ${job.step} of ${job.total}` : "";
   const tool = job.tool ?? "";
-  const at = [where, tool].filter((part) => part.length > 0).join(" · ");
+  // M44c. A task's step: what it is showing ("Step 3: Click View to open its menu."), or "Step 3 · pointTo" before
+  // its narration. A task has no fixed length (total 0), so never "of 15".
+  const taskStep = job.total === 0 && job.step > 0;
+  const at = taskStep
+    ? (job.says ?? `Step ${job.step} · ${tool}`)
+    : [where, tool].filter((part) => part.length > 0).join(" · ");
   switch (job.state) {
     case "needs-you":
       return job.waitingFor === "foreground-only"
@@ -320,7 +325,7 @@ function detailOf(job: JobView): string {
       // nothing. A job still planning has no step yet: it stops before its first one.
       if (job.cancelRequested) {
         return job.step > 0
-          ? `Cancelling — finishing step ${job.step} of ${job.total}`
+          ? `Cancelling — finishing step ${job.step}${taskStep ? "" : ` of ${job.total}`}`
           : "Cancelling — stops before its first step";
       }
       return at.length > 0 ? `Running — ${at}` : "Working…";

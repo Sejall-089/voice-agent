@@ -423,6 +423,9 @@ export interface PointerTarget {
   // M39f. A button on the taskbar, drawn the taskbar's way (core/screen/flight.ts): the cursor's
   // tip on the box's right edge and the tag above. Absent for a window's control.
   surface?: "taskbar";
+  // M44c. A walkthrough step's box ("Show me"): drawn at once, with no voice to wait for (a step is shown, not
+  // spoken), and held until the step takes it away (`clearPointer`), with no 15 s dismiss: her press ends it.
+  hold?: true;
 }
 
 // Drawing on the screen, and knowing which display a rectangle falls on. Implemented in `/main`

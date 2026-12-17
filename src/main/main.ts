@@ -54,6 +54,7 @@ import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
 import { PillController } from "./pill/PillController.ts";
 import { WindowsPointerWatcher } from "./shell/WindowsPointerWatcher.ts";
+import { SharedPointerPresses } from "./shell/sharedPresses.ts";
 import { WindowsKeyWatcher } from "./shell/WindowsKeyWatcher.ts";
 import { HoldToTalk } from "../core/holdToTalk.ts";
 import { JobManager } from "../core/jobs/JobManager.ts";
@@ -1550,6 +1551,9 @@ app.whenReady().then(async () => {
 
   const watcher = new RevivingPointerWatch(() => new WindowsPointerWatcher(), helperOptions("pointer watcher", "pointer"));
   pointerWatcher = watcher;
+  // M44c. One watcher for every listener (main/shell/sharedPresses.ts): the jobs notch now, and "Show me"'s
+  // `sharedPresses.feed()` when M44e wires the task engine.
+  const sharedPresses = new SharedPointerPresses(watcher);
   const pillController = new PillController({
     manager: jobs,
     settings,
@@ -1572,7 +1576,8 @@ app.whenReady().then(async () => {
     log: (line) => console.log(`[main] ${line}`),
     // M27: a press outside the pill closes its open list. Prepared when the pill first shows,
     // watched only while the list is open; if it cannot start, the list works as before.
-    outsidePresses: watcher,
+    // M44c: through the shared watcher, so a walkthrough step can listen for her press at the same time.
+    outsidePresses: sharedPresses.client(),
     pillBounds: () => pill.drawnBounds(),
     // M39d. A finished job's Open: its result in the island, as any result is shown.
     openResult: (text, look) => shell.showResult(text, look),

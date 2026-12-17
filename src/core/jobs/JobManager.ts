@@ -58,6 +58,8 @@ export interface JobView {
   cancelRequested: boolean;
   // How many of its steps ran (JobRecord.stepsRun): a job cancelled after one did is shown.
   stepsRun: number;
+  // M44c. What a task's current step is showing ("Step 3: Click View to open its menu."), or null. In memory only.
+  says: string | null;
 }
 
 // What moved a job off the bar (M25), carried on the "detached" change and written to the log
@@ -120,6 +122,8 @@ interface Live extends JobRecord {
   // The step being run asked for the foreground itself (`Tool.background`), as opposed to
   // holding it only until its confirm dialog is answered.
   stepForegroundOnly: boolean;
+  // M44c. What a task's current step is showing (JobView.says). In memory only.
+  says: string | null;
   // How the next confirm this job asks for may be shown: with the user present, from a pill
   // click, or not at all.
   confirmPermit: "attached" | "detached" | null;
@@ -168,6 +172,7 @@ export class JobManager implements JobsReader {
         slot: false,
         holdsForeground: false,
         stepForegroundOnly: false,
+        says: null,
         confirmPermit: null,
         wake: null,
         // Every restored job has already ended; nothing about it is cancellable by Escape.
@@ -218,6 +223,7 @@ export class JobManager implements JobsReader {
       slot: false,
       holdsForeground: false,
       stepForegroundOnly: false,
+      says: null,
       confirmPermit: null,
       wake: null,
       started: false,
@@ -274,6 +280,7 @@ export class JobManager implements JobsReader {
       stopped: this.stopSignal(id),
       admit: (plan) => this.admit(id, plan),
       enterStep: (step) => this.enterStep(id, step),
+      stepSays: (text) => this.stepSays(id, text),
       leaveStep: () => this.leaveStep(id),
       beforeConfirm: () => this.beforeConfirm(id),
       handlerStarting: () => this.handlerStarting(id),
@@ -311,14 +318,24 @@ export class JobManager implements JobsReader {
     return waiting;
   }
 
+  // M44c. A task's step said what it is showing: the notch's row shows it until the next step.
+  private stepSays(id: string, text: string): void {
+    const job = this.jobs.get(id);
+    if (job === undefined || TERMINAL.includes(job.state)) return;
+    job.says = text;
+    this.touch(job);
+  }
+
   private enterStep(id: string, step: StepEntry): Promise<GateAnswer> {
     const job = this.jobs.get(id);
     if (job === undefined || TERMINAL.includes(job.state)) return Promise.resolve("cancelled");
     if (job.cancelRequested) return Promise.resolve("cancelled");
     job.started = true;
     job.step = step.index;
-    job.total = step.total;
+    // M44c: a task's steps have no fixed count; 0 means "not shown" (pill.ts, messages.ts).
+    job.total = step.openEnded === true ? 0 : step.total;
     job.tool = step.tool;
+    job.says = null;
     job.stepForegroundOnly = step.foregroundOnly;
     this.touch(job);
 
@@ -714,5 +731,6 @@ function view(job: Live): JobView {
     seenAt: job.seenAt,
     cancelRequested: job.cancelRequested,
     stepsRun: job.stepsRun,
+    says: job.says,
   };
 }

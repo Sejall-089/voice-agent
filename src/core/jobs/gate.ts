@@ -24,6 +24,9 @@ export interface StepEntry {
   total: number;
   // `Tool.background === "foreground-only"`: this step needs the user present.
   foregroundOnly: boolean;
+  // M44c. A task's step: the run has no fixed length (it ends on `done`, at most 15 steps), so the notch says
+  // "Step 3", never "Step 3 of 15", and `total` is not shown.
+  openEnded?: boolean;
 }
 
 export interface JobGate {
@@ -48,6 +51,9 @@ export interface JobGate {
   // and hands it to the model call, so a round in flight is cut off; a lone call has no use for it. Absent on
   // a gate that can never be stopped.
   readonly stopped?: AbortSignal;
+  // M44c. What a task's step is showing, as its narration said it ("Step 3: Click View to open its menu."), for
+  // the notch's row. In memory only; never logged. Absent on a gate with no row to show it in.
+  stepSays?(text: string): void;
 }
 
 export const OPEN_GATE: JobGate = {

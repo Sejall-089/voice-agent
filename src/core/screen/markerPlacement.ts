@@ -50,6 +50,8 @@ export function overlayParams(
     sy: String(from.y - windowOrigin.y),
     mode: modeOf(target),
     n: String(nonce),
+    // M44c. A walkthrough step's held box (main/screen/markerLifecycle.ts reads it).
+    ...(target.hold === true ? { hold: "1" } : {}),
   });
 }
 

@@ -131,6 +131,11 @@ no second gate implementation (the same reason `runChain` gives).
 | `openApp` (existing) | do | the closed app list, unchanged | as today |
 | `done(summary)` / `cannot(reason)` | both | ends the run; the summary is shown and spoken | — |
 
+> **Since approval (M44c, her answer 2026-12-17):** `pointTo`'s `say` is **shown, not spoken**: it is the step's line
+> in the notch ("Step 2: Click View to open its menu.") and the jobs notch row. Only a task's start, a confirm and its
+> end are spoken, in both modes. So `pointTo` is `narrateAs: "shown"`, not `"pointing"`, and its box is drawn at once
+> (it waits for no voice).
+
 - **A do-mode control with no action** gets the show-mode treatment for that step: it is pointed at with "Click
   this one", the run waits for her press, and then it carries on. Nothing is clicked (her answer).
 - **The approve label is a fixed string in each tool's code** ("Press it", "Press keys"). The confirm summary is a

@@ -658,7 +658,7 @@ export class Planner {
         ? "ok"
         : end.kind === "stopped" || end.kind === "declined"
           ? "cancelled"
-          : end.kind === "expired"
+          : end.kind === "expired" || end.kind === "no-press"
             ? "expired"
             : end.kind === "failed"
               ? "error"
@@ -762,6 +762,7 @@ export class Planner {
       index: step.index,
       total: step.total,
       foregroundOnly: tool.background === "foreground-only",
+      ...(step.task === undefined ? {} : { openEnded: true }),
     });
     if (entered !== "go") {
       // M39d. Before the tier is known (nothing is prepared yet), so only the tool's own label
@@ -951,8 +952,9 @@ export class Planner {
       if (tool.narrateAs === "pointing") {
         await this.shell.executeAction({ kind: "notify", payload: announced, icon: "pointing" });
       } else if (tool.narrateAs === "shown") {
-        // M44b: a task step's narration is shown and not spoken.
+        // M44b: a task step's narration is shown and not spoken. M44c: and it is the notch row's words.
         await this.shell.executeAction({ kind: "notify", payload: announced });
+        (step.gate ?? this.gate).stepSays?.(announced);
       } else {
         await this.shell.executeAction({ kind: "notify", payload: announced });
         await this.say(toSpokenNarration(announced), announced);

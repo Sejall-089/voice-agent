@@ -18,6 +18,7 @@ import type {
   TaskWindowRead,
   TaskWindowReader,
 } from "../../src/core/task/types.ts";
+import type { PressFeed, PressPoint } from "../../src/core/task/press.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "fixtures", "uia", "m44");
 
@@ -80,6 +81,18 @@ export class FakeTaskWindow implements TaskWindowReader {
     await delay(2);
     this.afterActs += 1;
     return this.after.shift() ?? "same";
+  }
+
+  // M44c. Each stillInFront's answer in order, true when the queue is empty. "throws" fails as the UIA host does.
+  public inFront: (boolean | "throws")[] = [];
+  public inFrontChecks = 0;
+
+  async stillInFront(): Promise<boolean> {
+    await delay(2);
+    this.inFrontChecks += 1;
+    const next = this.inFront.shift() ?? true;
+    if (next === "throws") throw new Error("the UIA host did not answer");
+    return next;
   }
 }
 
@@ -173,4 +186,49 @@ export function taskTool(
       return options.result ?? "Done.";
     },
   };
+}
+
+// M44c. Her presses, as main's shared pointer watcher would report them (DIP). Async like the real one: `ready`
+// waits as the PowerShell host's start-up does (about 0.5 s real, R4; a few ms here), and a failed start REJECTS
+// with an Error, as `WindowsPointerWatcher.prepare` does. Presses are delivered to whoever is subscribed when
+// `press` is called; one made with nobody subscribed is lost, as the real watcher's are.
+export class FakePressFeed implements PressFeed {
+  public readyCalls = 0;
+  public subscribed = 0;
+  private readonly listeners = new Set<(point: PressPoint) => void>();
+  private readonly losts = new Set<(reason: string) => void>();
+
+  constructor(private readonly failStart = false) {}
+
+  async ready(): Promise<void> {
+    this.readyCalls += 1;
+    await delay(3);
+    if (this.failStart) throw new Error("pointer watcher: the host did not start");
+  }
+
+  subscribe(onPress: (point: PressPoint) => void, lost?: (reason: string) => void): () => void {
+    this.subscribed += 1;
+    this.listeners.add(onPress);
+    if (lost !== undefined) this.losts.add(lost);
+    return () => {
+      this.listeners.delete(onPress);
+      if (lost !== undefined) this.losts.delete(lost);
+    };
+  }
+
+  // The host died and was not revived: every subscriber is told, as SharedPointerPresses does.
+  fail(reason = "pointer watcher: the host exited"): void {
+    const told = [...this.losts];
+    this.listeners.clear();
+    this.losts.clear();
+    for (const lost of told) lost(reason);
+  }
+
+  get listening(): number {
+    return this.listeners.size;
+  }
+
+  press(x: number, y: number): void {
+    for (const listener of [...this.listeners]) listener({ x, y });
+  }
 }

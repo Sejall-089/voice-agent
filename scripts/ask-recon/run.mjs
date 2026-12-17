@@ -9,6 +9,7 @@
 //   node scripts/ask-recon/run.mjs confirm-waiting-line [png dir] (MOUSE, CLICKS, its own hotkey, Enter into its own confirm window, ~25 s)
 //   node scripts/ask-recon/run.mjs settings-window   (HIDDEN Voice Agent window, no keys or mouse; phase 3 opens a VISIBLE Chrome briefly, ~30 s; SKIP_CHROME=1 skips it)
 //   node scripts/ask-recon/run.mjs task-press   (M44a: two windows of its own; YOU click 10 times; no keys, no mouse moves; up to 90 s)
+//   node scripts/ask-recon/run.mjs task-step    (M44c: one window of its own and the app's marker; YOU click 3 times; no keys, no mouse moves; about 1 min)
 //
 // !! THESE SEND REAL KEYSTROKES TO YOUR DESKTOP AND FLASH WINDOWS. !!
 //
@@ -57,6 +58,8 @@ const buildDir = process.env.BUILD_DIR ?? join(repo, "out");
 const needed =
   name === "task-press"
     ? []
+    : name === "task-step"
+    ? ["renderer/overlay.html"]
     : name === "pill-collapse" || name === "pill-outside-click"
     ? ["preload/pill.js", "renderer/pill.html"]
     : name === "settings-window"

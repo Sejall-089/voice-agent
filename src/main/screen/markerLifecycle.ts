@@ -64,8 +64,9 @@ export type StillCurrentCheck = () => Promise<boolean>;
 //   result:   the answer was shown and there is no voice;
 //   sentence: the voice started the sentence naming the target;
 //   ended:    the voice stopped before naming it;
-//   fallback: nothing released it in time (pointingCue.ts, RELEASE_FALLBACK_MS).
-export type ReleaseReason = "result" | "sentence" | "ended" | "fallback";
+//   fallback: nothing released it in time (pointingCue.ts, RELEASE_FALLBACK_MS);
+//   step:     M44c, a walkthrough step's held box, drawn as soon as it is shown.
+export type ReleaseReason = "result" | "sentence" | "ended" | "fallback" | "step";
 
 interface Current {
   window: MarkerWindow;
@@ -74,6 +75,8 @@ interface Current {
   // Shown and waiting (`pointed` or `answered`), being checked before drawing (`checking`), or
   // drawn (`released`). Null while it loads.
   state: CueState | "checking" | "released" | null;
+  // M44c. A walkthrough step's box (`hold=1`): drawn at once, never dismissed by time.
+  held: boolean;
 }
 
 export class MarkerLifecycle {
@@ -98,7 +101,7 @@ export class MarkerLifecycle {
     const removed = new Promise<"removed">((resolve) => {
       gone = () => resolve("removed");
     });
-    const mine: Current = { window, label: params.get("label") ?? "", gone, state: null };
+    const mine: Current = { window, label: params.get("label") ?? "", gone, state: null, held: params.get("hold") === "1" };
     this.current = mine;
 
     let outcome: "loaded" | "removed";
@@ -116,6 +119,13 @@ export class MarkerLifecycle {
 
     window.show();
     mine.state = "pointed";
+    // M44c. A walkthrough step's box waits for no voice (a step is shown, not spoken), and is not checked against
+    // the window snapshotted at the hotkey: a task follows the window in front, which pointTo checked
+    // (`stillInFront`) just before asking for this box. It is drawn now and stays until the step clears it.
+    if (mine.held) {
+      this.draw(mine, "step");
+      return;
+    }
     // Never lost to a wait: if nothing releases it, it draws anyway (pointingCue.ts).
     this.armTimer(this.fallbackMs, () => this.release("fallback"));
   }
@@ -165,7 +175,8 @@ export class MarkerLifecycle {
     current.state = "released";
     current.window.release();
     this.events.released?.(why);
-    this.armTimer(this.dismissAfterMs, () => this.clear());
+    // A held box is taken away by its step (her press, the wait's end, Stop), never by time.
+    if (!current.held) this.armTimer(this.dismissAfterMs, () => this.clear());
   }
 
   // Is a marker up and waiting to draw? (For a test, and main's log.)

@@ -510,3 +510,85 @@ describe("the marker asks again, at the release, whether the window it read is s
     expect(windows[0]!.destroyed).toBe(true);
   });
 });
+
+// M44c. A walkthrough step's box ("Show me"): `hold=1`. Drawn as soon as it is shown (a step is shown, not
+// spoken, so no voice will cue it), never checked against the hotkey's window (pointTo checked the task's window
+// just before), and never dismissed by time: her press, the 2-minute wait or Stop takes it away (`clear`).
+describe("a walkthrough step's held box (M44c)", () => {
+  let windows: FakeWindow[];
+  let events: string[];
+  let checks: number;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    windows = [];
+    events = [];
+    checks = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function make(): MarkerLifecycle {
+    return new MarkerLifecycle(
+      () => {
+        const win = new FakeWindow(20);
+        windows.push(win);
+        return win;
+      },
+      15_000,
+      {
+        released: (why: ReleaseReason) => events.push(`released: ${why}`),
+        cleared: () => events.push("cleared"),
+        withdrawn: (why: ReleaseReason) => events.push(`withdrawn: ${why}`),
+      },
+      undefined,
+      () => {
+        checks += 1;
+        return Promise.resolve(false);
+      },
+    );
+  }
+
+  const held = (label: string): URLSearchParams => new URLSearchParams({ label, hold: "1" });
+
+  it("is drawn as soon as it is shown, with no cue and no check against the hotkey's window", async () => {
+    const lifecycle = make();
+    const done = lifecycle.point(held("Step 1: View"));
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect(windows[0]!.releases).toBe(1);
+    expect(windows[0]!.painted).toBe("Step 1: View");
+    expect(events).toEqual(["released: step"]);
+    expect(checks).toBe(0);
+  });
+
+  it("stays up past the 15 s dismiss and the 3 s fallback, until it is cleared", async () => {
+    const lifecycle = make();
+    const done = lifecycle.point(held("Step 1: View"));
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(windows[0]!.destroyed).toBe(false);
+    expect(windows[0]!.releases).toBe(1);
+    lifecycle.clear();
+    expect(windows[0]!.destroyed).toBe(true);
+    expect(events).toEqual(["released: step", "cleared"]);
+  });
+
+  it("an ordinary answer after it is dismissed by time as before", async () => {
+    const lifecycle = make();
+    const first = lifecycle.point(held("Step 1: View"));
+    await vi.advanceTimersByTimeAsync(100);
+    await first;
+    const second = lifecycle.point(params("File"));
+    await vi.advanceTimersByTimeAsync(100);
+    await second;
+    lifecycle.cue({ kind: "result", willSpeak: false });
+    await vi.advanceTimersByTimeAsync(100);
+    // Not held: checked at the release, and the check said no.
+    expect(checks).toBe(1);
+    expect(events).toContain("withdrawn: result");
+  });
+});

@@ -144,3 +144,12 @@ describe("overlayPlacement (finding R.1)", () => {
     expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(720);
   });
 });
+
+describe("a walkthrough step's box (M44c)", () => {
+  it("carries hold=1 to the marker's lifecycle, and an ordinary answer does not", () => {
+    const held = overlayParams({ rect: rect(187, 117, 50, 32), label: "Step 1: View", hold: true }, ORIGIN, 1);
+    expect(held.get("hold")).toBe("1");
+    expect(held.get("label")).toBe("Step 1: View");
+    expect(overlayParams(target(rect(187, 117, 50, 32)), ORIGIN, 2).has("hold")).toBe(false);
+  });
+});

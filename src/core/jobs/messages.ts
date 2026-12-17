@@ -59,7 +59,7 @@ export function interruptedText(record: {
 }): string {
   if (record.inFlightTool !== null && record.inFlightStep !== null) {
     return (
-      `Interrupted: the app closed while step ${record.inFlightStep} of ${record.total} ` +
+      `Interrupted: the app closed while step ${record.inFlightStep}${ofTotal(record.total)} ` +
       `(${record.inFlightTool}) was running. It may or may not have gone through. ` +
       "Check before trying again."
     );
@@ -69,7 +69,12 @@ export function interruptedText(record: {
   }
   const earlier = record.step > 1 ? " The steps before it had finished." : "";
   return (
-    `Interrupted: the app closed before step ${record.step} of ${record.total} ` +
+    `Interrupted: the app closed before step ${record.step}${ofTotal(record.total)} ` +
     `(${record.tool}) ran. Nothing was sent by that step.${earlier}`
   );
+}
+
+// M44c. A task's steps have no fixed count (total 0): "step 3", never "step 3 of 0".
+function ofTotal(total: number): string {
+  return total > 0 ? ` of ${total}` : "";
 }

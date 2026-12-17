@@ -65,6 +65,7 @@ const RELEASED_BECAUSE: Record<ReleaseReason, string> = {
   sentence: "the voice started the sentence naming it",
   ended: "the voice ended before naming it",
   fallback: "the fallback, nothing released it in time",
+  step: "a walkthrough step, drawn at once and held",
 };
 
 // TASKBAR POINTING, LIVE FINDING 1.1: A NEW WINDOW FOR EVERY ANSWER. This used to be one window

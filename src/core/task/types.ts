@@ -59,6 +59,10 @@ export interface TaskWindowReader {
   // still the one acted in, or one that appeared because of the act ("same"), or one she switched to
   // ("switched"). Never called in show mode, where her own click moves things on.
   afterAct(): Promise<"same" | "switched">;
+  // M44c. Is the window this round read still the one in front, where it was? Asked by pointTo just before it
+  // draws, so a box is never drawn over a window she has switched to (M15's asymmetry, pointAt.ts step 4). A
+  // check that cannot say is false.
+  stillInFront(): Promise<boolean>;
 }
 
 // What the task model answered in one round. Its calls' names and arguments are model text, read by
