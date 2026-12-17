@@ -118,11 +118,18 @@ class Lines {
     const queued = this.ready.shift();
     if (queued !== undefined) return Promise.resolve(queued);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("no reply")), timeoutMs);
-      this.waiting.push((line) => {
+      const waiter = (line: string): void => {
         clearTimeout(timer);
         resolve(line);
-      });
+      };
+      // A waiter that times out leaves the queue, so a late reply can never be handed to the NEXT request (which
+      // would shift every reply after it by one: the stall in her second run looked like that).
+      const timer = setTimeout(() => {
+        const index = this.waiting.indexOf(waiter);
+        if (index >= 0) this.waiting.splice(index, 1);
+        reject(new Error("no reply"));
+      }, timeoutMs);
+      this.waiting.push(waiter);
     });
   }
   async ask(command: string): Promise<string> {
@@ -252,10 +259,9 @@ app.whenReady().then(async () => {
         win.blur();
         win.hide();
       } else if (method === "minimize") {
+        // Not restored here: a restore can activate the window again. It is restored just before its next show.
         win.minimize();
         await wait(150);
-        win.hide();
-        win.restore();
         win.hide();
       } else {
         win.hide();
@@ -288,6 +294,7 @@ app.whenReady().then(async () => {
         log(`  ${round * METHODS.length + METHODS.indexOf(method) + 1}: click the grey window, then press ${HOTKEY}`);
         await press.promise;
         // As the app does at the hotkey: the island shown and focused.
+        if (island.isMinimized()) island.restore();
         island.show();
         island.focus();
         await wait(300);
@@ -295,6 +302,7 @@ app.whenReady().then(async () => {
         const after = valid ? await handBack(island, method) : null;
         if (!valid) island.hide();
         record(`start / ${method}`, valid, after);
+        log(`     ${method}: ${valid ? `in front after: ${after}` : "not valid (the island did not get focus)"}`);
       }
     }
     onHotkey = () => {};
@@ -307,21 +315,24 @@ app.whenReady().then(async () => {
       for (const method of METHODS) {
         // Her window in front, as during a task: she clicks it first (the hand-back of the trial before may have
         // failed, and nothing here may move focus without her).
-        const herClick = nextEvent(INPUT_WAIT_MS);
-        const poll = setInterval(() => {
-          void foreground().then((name) => {
-            if (name === "her window") herClick.fire();
-          });
-        }, 250);
         log(`  ${round * METHODS.length + METHODS.indexOf(method) + 1}: click the grey window`);
-        try {
-          await herClick.promise;
-        } finally {
-          clearInterval(poll);
+        // One read at a time (never two in flight), and every 5 s it says what IS in front, so a stall names itself.
+        const started = Date.now();
+        let lastSaid = started;
+        let seen = await foreground();
+        while (seen !== "her window") {
+          if (Date.now() - started > INPUT_WAIT_MS) throw new Error(`no click on the grey window in 60 s (in front: ${seen})`);
+          if (Date.now() - lastSaid >= 5000) {
+            log(`     (waiting; in front now: ${seen})`);
+            lastSaid = Date.now();
+          }
+          await wait(250);
+          seen = await foreground();
         }
         await wait(300);
         const click = nextEvent(INPUT_WAIT_MS);
         onYes = click.fire;
+        if (confirm.isMinimized()) confirm.restore();
         confirm.show();
         confirm.focus();
         await wait(300);
@@ -334,6 +345,7 @@ app.whenReady().then(async () => {
         const after = valid ? await handBack(confirm, method) : null;
         if (!valid) confirm.hide();
         record(`confirm / ${method}`, valid, after);
+        log(`     ${method}: ${valid ? `in front after: ${after}` : "not valid (the confirm did not have focus after the click)"}`);
       }
     }
 
