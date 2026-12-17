@@ -44,6 +44,10 @@ export interface JobGate {
   // step may have gone through or never ran.
   handlerStarting(): void;
   handlerFinished(): void;
+  // M44b. Aborted when the user stops the job (the jobs notch's ×). The task loop reads it before each round
+  // and hands it to the model call, so a round in flight is cut off; a lone call has no use for it. Absent on
+  // a gate that can never be stopped.
+  readonly stopped?: AbortSignal;
 }
 
 export const OPEN_GATE: JobGate = {

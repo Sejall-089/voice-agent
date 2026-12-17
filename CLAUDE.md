@@ -67,8 +67,10 @@ truth for scope, stack, and decisions.
   the no-file reply opens Windows' open-file dialog on that press only; the file picked runs as a job; 12 mutations
   caught). Her live pass 2026-12-17: §11 15 of 15 ticked, no findings
   (the checklist 50 of 56). **M44 (task engine, desktop) is started, plan approved by Sejal 2026-12-17**
-  (`docs/M44-plan.md`). The §2 change is recorded. Nothing is built yet; building starts on her say, at M44a
-  (docs and recon). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+  (`docs/M44-plan.md`). The §2 change is recorded. **M44a (recon) is done** (R1 to R5 run by her,
+  `docs/M44a-recon-runs.md`; fixtures in `tests/fixtures/uia/m44`). **M44b (the engine against fakes) is built**
+  (2026-12-17: `core/task/`, every step through `runStep`; 27 mutations caught; nothing offered to a model until
+  M44e). M44c (Show me) starts on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { endSentence, runTask, startSentence, type TaskEnd, type TaskSetup, type TaskStepDeps } from "./task/engine.ts";
+import { decideMode } from "./task/mode.ts";
+import { ONE_TASK_AT_A_TIME } from "./task/lock.ts";
 import type { OSShell } from "../main/shell/OSShell.ts";
 import { toToolSchemas } from "./registry.ts";
 import { ChooseFileRefusal, UserFixableError, accountProblem } from "./errors.ts";
@@ -152,7 +155,15 @@ interface StepPosition {
   // Where this step sits, for the job gate (M23): 1-based, and the plan's length.
   index: number;
   total: number;
+  // M44b. A task's step: the gate to ask (the job's, with the task's clock stopped while it waits on her), and
+  // what the tool is told about the task (`ToolDeps.task`). Both set by the task engine, never by a model.
+  gate?: JobGate;
+  task?: TaskStepDeps;
 }
+
+// M44b. Said when a model starts a task and this app has no task engine to run it (M44e wires one, with Pointing
+// on and OpenAI as the provider).
+export const TASK_NOT_AVAILABLE = "I can't do tasks of several steps here yet.";
 
 // The shape every milestone before M17 had, and the shape a lone instruction still has.
 const SINGLE: StepPosition = {
@@ -299,6 +310,8 @@ export class Planner {
     private readonly webSearch: WebSearchSurface = new UnavailableWebSearch(),
     // M43c. Reading a selected file's text (src/main/files/readDocument.ts). Same rule: the default refuses.
     private readonly documents: DocumentReader = new UnavailableDocuments(),
+    // M44b. What runs a task (core/task/engine.ts). Absent: a task the model starts is refused (TASK_NOT_AVAILABLE).
+    private readonly tasks?: TaskSetup,
   ) {}
 
   // `captured` is what was on the clipboard, and whether an email was open, WHEN THE
@@ -536,6 +549,8 @@ export class Planner {
       // plan may have quietly left one out to fit — so the preview says how many it planned.
       return await this.runChain(instruction, choice.steps, context, afterWrapperRetry);
     }
+    // 3b. A task (M44b): the bounded loop, every step through `runStep` (`startTask`).
+    if (choice.kind === "task") return await this.startTask(instruction, choice.goal, choice.mode, context);
     // The name is canonicalised first (M19, core/chain.ts): a model that wrote the provider's
     // own "functions." prefix in front of a real menu name meant that tool. The result is still
     // looked up by EXACT match, so anything that is not on this run's menu is refused as before
@@ -586,6 +601,79 @@ export class Planner {
     const ran = await this.runStep(instruction, tool, choice.input, context, SINGLE);
     if (swapped !== null) return { ...ran, readerSwapped: true };
     return instead === null ? ran : { ...ran, linkAsked: true };
+  }
+
+  // M44b. A task: decide its mode in code, take the one-task lock, ask the job gate, then run the bounded loop
+  // (core/task/engine.ts). Each step is `runStep`, as a chain's is: labelled "Step N: ", its result shown and not
+  // spoken, a failure reported once at the end. Only the start, a confirm and the end are spoken (her answer).
+  private async startTask(
+    instruction: string,
+    goal: string,
+    requested: "show" | "do",
+    context: CapturedContext,
+  ): Promise<PlannerOutcome> {
+    const setup = this.tasks;
+    if (setup === undefined) return await this.refuseLone(instruction, "task", TASK_NOT_AVAILABLE);
+    const decided = decideMode(requested, instruction, await setup.facts());
+    if (decided.kind === "refuse") return await this.refuseLone(instruction, "task", decided.sentence);
+    if (!setup.lock.tryAcquire()) return await this.refuseLone(instruction, "task", ONE_TASK_AT_A_TIME);
+    try {
+      const admitted = await this.gate.admit({ tools: ["task"], statusOnly: false });
+      if (admitted !== "go") return await this.gateStopped(instruction, null, null, admitted, true, CANCELLED_BEFORE_START);
+
+      const started = startSentence(decided.mode, decided.note);
+      await this.shell.executeAction({ kind: "notify", payload: started });
+      await this.say(toSpokenNarration(started), started);
+
+      const end = await runTask({
+        instruction,
+        goal,
+        mode: decided.mode,
+        setup,
+        gate: this.gate,
+        now: this.now,
+        runStep: (tool, input, step) =>
+          this.runStep(instruction, tool, input, context, {
+            label: `Step ${step.index}: `,
+            speak: false,
+            report: false,
+            chained: true,
+            index: step.index,
+            total: (setup.limits ?? { steps: 15 }).steps,
+            gate: step.gate,
+            task: step.task,
+          }),
+      });
+      return await this.endTask(instruction, decided.mode, end, setup);
+    } finally {
+      setup.lock.release();
+    }
+  }
+
+  // The task's end, shown and spoken once, and one log row for the task as a whole (its steps have their own).
+  private async endTask(instruction: string, mode: "show" | "do", end: TaskEnd, setup: TaskSetup): Promise<PlannerOutcome> {
+    const result = endSentence(end, setup.limits);
+    const status: ActionStatus =
+      end.kind === "done"
+        ? "ok"
+        : end.kind === "stopped" || end.kind === "declined"
+          ? "cancelled"
+          : end.kind === "expired"
+            ? "expired"
+            : end.kind === "failed"
+              ? "error"
+              : "refused";
+    this.log.logAction({
+      ts: new Date().toISOString(),
+      instruction,
+      tool: "task",
+      arguments: { mode, steps: end.steps },
+      result,
+      status,
+    });
+    this.shell.showResult(result, end.kind === "done" ? lookForStatus("answered") : lookForStatus(status));
+    await this.say(toSpokenResult(result), result);
+    return { status, tool: "task", result };
   }
 
   // M43c part 2. The file picked in the open-file dialog that readFile's "Choose a file…" button opened (main,
@@ -668,7 +756,8 @@ export class Planner {
     // anything else in the step, so a step that is not going to run reads nothing, formats
     // nothing and describes nothing. Declarative, like the tier: the planner reads a property
     // and never knows which tool it is holding back.
-    const entered = await this.gate.enterStep({
+    const gate = step.gate ?? this.gate;
+    const entered = await gate.enterStep({
       tool: tool.name,
       index: step.index,
       total: step.total,
@@ -684,7 +773,7 @@ export class Planner {
       return await this.runEnteredStep(instruction, tool, proposed, context, step);
     } finally {
       // In the finally: a step that threw must not leave its job holding the foreground.
-      this.gate.leaveStep();
+      gate.leaveStep();
     }
   }
 
@@ -747,6 +836,7 @@ export class Planner {
       tier: null,
       chained: step.chained,
       ...(step.chosenFile === undefined ? {} : { chosenFile: step.chosenFile }),
+      ...(step.task === undefined ? {} : { task: step.task }),
       ...(this.channelDirectory === undefined ? {} : { channelDirectory: this.channelDirectory }),
       ...(this.jobs === undefined ? {} : { jobs: this.jobs }),
     };
@@ -817,7 +907,7 @@ export class Planner {
     //    The world may have moved (a guest added to the event); it may not talk the planner out
     //    of a confirm the user has just been brought back to give.
     if (needsConfirm(tier)) {
-      const permitted = await this.gate.beforeConfirm();
+      const permitted = await (step.gate ?? this.gate).beforeConfirm();
       if (permitted.answer !== "go") {
         // M39d. Cancelled while it waited for the user's OK (the jobs notch's ×): no handler has
         // started, so a lone send says "Nothing was sent." (core/jobs/messages.ts).
@@ -860,6 +950,9 @@ export class Planner {
       // spoken (types.ts `narrateAs`).
       if (tool.narrateAs === "pointing") {
         await this.shell.executeAction({ kind: "notify", payload: announced, icon: "pointing" });
+      } else if (tool.narrateAs === "shown") {
+        // M44b: a task step's narration is shown and not spoken.
+        await this.shell.executeAction({ kind: "notify", payload: announced });
       } else {
         await this.shell.executeAction({ kind: "notify", payload: announced });
         await this.say(toSpokenNarration(announced), announced);
@@ -917,7 +1010,7 @@ export class Planner {
         });
         if (step.chained) {
           // A chain's stop says what had already run (`stopChain`, DECLINED): unchanged.
-          return { status: "cancelled", tool: tool.name, result: null };
+          return { status: "cancelled", tool: tool.name, result: null, tier };
         }
         // M39e. A LONE declined confirm says so in the notch: "Cancelled. Nothing was sent." (or
         // "…created."), chosen in core from the tool's own label, never by a model. Before M39e
@@ -937,11 +1030,12 @@ export class Planner {
       // say truthfully whether this step may have gone through (the marker was set) or never
       // ran (it was not). Set immediately before, cleared in a finally.
       let output: string | ToolResult;
-      this.gate.handlerStarting();
+      const gate = step.gate ?? this.gate;
+      gate.handlerStarting();
       try {
         output = await tool.handler(args, deps);
       } finally {
-        this.gate.handlerFinished();
+        gate.handlerFinished();
       }
       // M43a. A tool may return the links it vouches for beside its text (core/types.ts ToolResult).
       // The text is what is logged, spoken, and handed to a later step; the sources only go to the
@@ -980,7 +1074,7 @@ export class Planner {
       // M37 finding 3: the caption shows the result as written; a tool's own spoken form has no
       // written twin, so its captions are the spoken sentences.
       if (step.speak) await this.say(spoken, tool.speakResult ? undefined : result);
-      return { status: "ok", tool: tool.name, result };
+      return { status: "ok", tool: tool.name, result, tier };
     } catch (error) {
       return await this.failOrRefuse(instruction, tool.name, args, error, step.report);
     }

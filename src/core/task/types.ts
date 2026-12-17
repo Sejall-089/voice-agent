@@ -1,0 +1,93 @@
+// M44, the task engine (docs/M44-plan.md). The types the engine and its parts share.
+//
+// The engine runs ONE bounded loop: each round it reads the window in front, asks the model once, and runs the
+// ONE tool it picked through the planner's own `runStep` (every gate a lone call passes). What it is allowed to
+// see and do is below; where each thing comes from is said beside it, because the rule of this milestone is that
+// a name, a tier or a coordinate never comes from a model.
+import type { Candidate, NativeRect, ToolSchema, UiElement } from "../types.ts";
+import type { Screenshot } from "../screen/screenshot.ts";
+
+export type TaskMode = "show" | "do";
+
+// The five UI Automation actions "Do it" can use (spec.md §2, "Added after v0 (M44)"). The host also reports
+// ScrollItem (recon R1: on nearly every control), which is never an action here: scrolling is Page Down.
+export type ControlAction = "invoke" | "toggle" | "expand" | "select" | "value";
+export const CONTROL_ACTIONS: readonly ControlAction[] = ["invoke", "toggle", "expand", "select", "value"];
+
+// One control as the host reads it (M44d's ENUM, and the R1 fixtures in tests/fixtures/uia/m44): a `UiElement`
+// plus what it offers. `states` holds what UI Automation said, as it said it ("On", "Collapsed", "False"), only
+// for the states it supports.
+export interface TaskElement extends UiElement {
+  actions: readonly string[];
+  states: Readonly<Record<string, string>>;
+  password: boolean;
+}
+
+// The window in front as the host read it.
+export interface TaskWindowRead {
+  // The app, from the process (code): "Notepad", "Settings". Shown to the model as data.
+  app: string;
+  // The window's title. Data from the screen: it can hold a file name, so it is never logged.
+  title: string;
+  windowRect: NativeRect;
+  elements: readonly TaskElement[];
+}
+
+// A numbered control the model may name. Built by code (core/task/controls.ts) from what the host read.
+export interface TaskControl extends Candidate {
+  automationId: string;
+  actions: readonly ControlAction[];
+  toggled?: "on" | "off" | "mixed";
+  expanded?: boolean;
+  selected?: boolean;
+  readOnly?: boolean;
+  password: boolean;
+}
+
+// One round's view of the window: the list the model is shown, numbered from 1.
+export interface TaskWindow {
+  app: string;
+  title: string;
+  controls: readonly TaskControl[];
+}
+
+// Reads the window in front (main: the UIA host; tests: a fake from the R1 fixtures).
+export interface TaskWindowReader {
+  // The window in front, after the settle wait. Throws when it cannot be read.
+  read(): Promise<TaskWindowRead>;
+  // After an act: wait for the window to settle (recon R5: up to 3 s), then say whether the window in front is
+  // still the one acted in, or one that appeared because of the act ("same"), or one she switched to
+  // ("switched"). Never called in show mode, where her own click moves things on.
+  afterAct(): Promise<"same" | "switched">;
+}
+
+// What the task model answered in one round. Its calls' names and arguments are model text, read by
+// core/task/answer.ts and nothing else.
+export interface TaskModelReply {
+  calls: readonly { name: string; input: unknown }[];
+  text: string | null;
+  // Set when the model was cut off before it finished (its reason).
+  cutOff: string | null;
+}
+
+// The model each round is asked (main: OpenAILLMClient on the Responses API, `store: false`). An interface of its
+// own, not a method on LLMClient: the Realtime planner hears and plans, but a task's rounds always go to the
+// Responses API.
+export interface TaskModel {
+  nextTaskStep(
+    request: string,
+    menu: readonly ToolSchema[],
+    signal: AbortSignal,
+    image: Screenshot | null,
+  ): Promise<TaskModelReply>;
+}
+
+// What the engine knows about the PC when a task starts.
+export interface TaskFacts {
+  // "Pointing at things" is on (her answer: "Do it" comes with Pointing).
+  pointing: boolean;
+  // The Windows display language is English (the risky-name list is English: M44d).
+  english: boolean;
+  // A browser is the window in front (websites are M45: show only).
+  browserInFront: boolean;
+}

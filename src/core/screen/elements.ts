@@ -81,27 +81,37 @@ const WINDOW_CHROME = new Set([
   "application",
 ]);
 
+// Numbered in UIA'S OWN ORDER, not sorted into reading order.
+//
+// That order is the application's own structure, so related controls stay adjacent — every tab
+// together, every toolbar button together — which reads far better in a prompt than a
+// spatial sort that would interleave a toolbar with the tab strip whenever they share a row.
+// It is also stable for a given tree, which is what the tests need.
+//
+// `firstNumber` (taskbar pointing): the taskbar's buttons are numbered on from the window's,
+// so one list holds both and the model still answers with a single number.
 export function buildCandidates(window: WindowElements, firstNumber = 1): Candidate[] {
-  const kept = window.elements.filter((element) => isPointable(element, window.windowRect));
-  const deduped = kept.filter((element, index) => !isRedundant(element, index, kept));
+  return keptElements(window).map((element, index) => candidateOf(element, firstNumber + index, window.windowRect));
+}
 
-  // Numbered in UIA'S OWN ORDER, not sorted into reading order.
-  //
-  // That order is the application's own structure, so related controls stay adjacent — every tab
-  // together, every toolbar button together — which reads far better in a prompt than a
-  // spatial sort that would interleave a toolbar with the tab strip whenever they share a row.
-  // It is also stable for a given tree, which is what the tests need.
-  //
-  // `firstNumber` (taskbar pointing): the taskbar's buttons are numbered on from the window's,
-  // so one list holds both and the model still answers with a single number.
-  return deduped.map((element, index) => ({
-    number: firstNumber + index,
+// M44b. The elements `buildCandidates` keeps, in its order and before numbering, so the task engine
+// (core/task/controls.ts) numbers the same list and keeps each element's actions beside its
+// candidate. Generic so the caller gets its own element type back.
+export function keptElements<E extends UiElement>(window: { elements: readonly E[]; windowRect: NativeRect }): E[] {
+  const kept = window.elements.filter((element) => isPointable(element, window.windowRect));
+  return kept.filter((element, index) => !isRedundant(element, index, kept));
+}
+
+// One kept element as the numbered candidate the model is shown.
+export function candidateOf(element: UiElement, number: number, windowRect: NativeRect): Candidate {
+  return {
+    number,
     name: candidateName(element.name),
     controlType: element.controlType,
-    position: positionIn(element.rect, window.windowRect),
+    position: positionIn(element.rect, windowRect),
     enabled: element.enabled,
     rect: element.rect,
-  }));
+  };
 }
 
 // One line, no invisible marks (taskbar pointing). The recon found taskbar names spanning lines

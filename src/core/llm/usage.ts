@@ -34,7 +34,9 @@ export type LLMPurpose =
   // M43b. Answering a request about the page in front (core/tools/readPage.ts), on the task model.
   | "readPage"
   // M43c. Answering a request about the selected file (core/tools/readFile.ts), on the task model.
-  | "readFile";
+  | "readFile"
+  // M44b. One round of a task (core/task/engine.ts), on the task model.
+  | "task";
 
 // One call's token counts, as the provider reported them.
 export interface LLMUsage {

@@ -12,6 +12,8 @@ import { CHOOSE_SYSTEM, renderRequest } from "./prompt.ts";
 import { openAiUserContent, type ImageDetail } from "./userContent.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
 import { planToolFor } from "./plan.ts";
+import { TASK_SYSTEM } from "../task/request.ts";
+import type { TaskModel, TaskModelReply } from "../task/types.ts";
 import { OpenAIWebSearch, type SearchCall, type SearchLocation } from "./openaiSearch.ts";
 import { classifyToolCalls, decodeArgumentStrings, type RawToolCall } from "./toolChoice.ts";
 import { reportUsage, usageFromOpenAI, type LLMPurpose, type UsageSink } from "./usage.ts";
@@ -105,7 +107,57 @@ export function readReply(
 //
 // `store: false` on every request: this API otherwise keeps each one for at least 30 days, and a
 // request can hold the clipboard, an email and a screenshot.
-export class OpenAILLMClient implements LLMClient {
+// M44b. The cap on one task round's answer. A round is one tool call; reasoning spends from the same budget.
+export const TASK_MAX_TOKENS = 4096;
+
+// M44b. One task round's request body (the Responses API), built apart from the transport so it can be tested:
+// the task system prompt, the round's request with the screenshot when there is one, the round's menu, and a tool
+// call required. `store: false`, like every call this app makes.
+export function taskRoundBody(
+  fields: { model: string; reasoning?: { effort: NonNullable<OpenAI.ReasoningEffort> } },
+  request: string,
+  menu: readonly ToolSchema[],
+  image: Screenshot | null,
+  detail: ImageDetail,
+): OpenAI.Responses.ResponseCreateParamsNonStreaming {
+  return {
+    ...fields,
+    store: false,
+    max_output_tokens: TASK_MAX_TOKENS,
+    input: [
+      { role: "system", content: TASK_SYSTEM },
+      { role: "user", content: openAiUserContent(request, image, detail) },
+    ],
+    tools: menu.map((t) => ({
+      type: "function" as const,
+      name: t.name,
+      description: t.description,
+      parameters: t.inputSchema as unknown as Record<string, unknown>,
+      strict: false,
+    })),
+    tool_choice: "required",
+  };
+}
+
+// M44b. The reply as the engine reads it. Arguments that are not JSON come through as null (core/task/answer.ts
+// calls that unreadable), never as a throw.
+export function taskReplyFrom(reply: ReadReply): TaskModelReply {
+  return {
+    calls: reply.calls.map((call) => {
+      let input: unknown = null;
+      try {
+        input = JSON.parse(call.arguments || "{}");
+      } catch {
+        input = null;
+      }
+      return { name: call.name, input };
+    }),
+    text: reply.text,
+    cutOff: reply.cutOff,
+  };
+}
+
+export class OpenAILLMClient implements LLMClient, TaskModel {
   private readonly credentials: CredentialSource;
   private client: { sdk: OpenAI; builtWith: OpenAICredentials } | null = null;
 
@@ -262,6 +314,22 @@ export class OpenAILLMClient implements LLMClient {
 
   // M43a. Web search through this client: the same key, address, model settings (the task model) and
   // usage sink as every other call (core/llm/openaiSearch.ts).
+  // M44b. One round of a task (core/task/engine.ts). Aborted by `signal` when the user stops the task.
+  async nextTaskStep(
+    request: string,
+    menu: readonly ToolSchema[],
+    signal: AbortSignal,
+    image: Screenshot | null,
+  ): Promise<TaskModelReply> {
+    const fields = this.modelFields("task");
+    const response = await this.getClient().responses.create(
+      taskRoundBody(fields, request, menu, image, this.planImageDetail),
+      { signal },
+    );
+    reportUsage(this.onUsage, usageFromOpenAI("task", fields.model, response.usage));
+    return taskReplyFrom(readReply(response));
+  }
+
   webSearch(location: () => SearchLocation): WebSearchSurface {
     return new OpenAIWebSearch({
       // Cast both ways: the body is built by `searchRequest` (tested field by field), and the reply is

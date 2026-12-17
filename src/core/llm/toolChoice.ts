@@ -1,4 +1,5 @@
 import { PLAN_TOOL_NAME, PLAN_UNREADABLE, parsePlan } from "./plan.ts";
+import { TASK_TOOL_NAME, TASK_UNREADABLE, parseTask } from "../task/meta.ts";
 import type { ToolChoice, ToolInput } from "../types.ts";
 
 // Turning a provider's raw tool-call answer into a ToolChoice — pulled OUT of anthropic.ts and
@@ -113,7 +114,11 @@ export function decodeArgumentStrings(raw: readonly { name: string; arguments: s
   return [
     {
       name: only.name,
-      input: only.name === PLAN_TOOL_NAME ? safeParse(only.arguments) : (JSON.parse(only.arguments || "{}") as unknown),
+      // M44b: `task` too. A garbled task is unreadable, never a crash.
+      input:
+        only.name === PLAN_TOOL_NAME || only.name === TASK_TOOL_NAME
+          ? safeParse(only.arguments)
+          : (JSON.parse(only.arguments || "{}") as unknown),
     },
   ];
 }
@@ -138,6 +143,12 @@ export function classifyToolCalls(calls: readonly RawToolCall[]): ToolChoice | n
   if (call.name === PLAN_TOOL_NAME) {
     const steps = parsePlan(call.input);
     return steps === null ? { kind: "none", text: PLAN_UNREADABLE } : { kind: "plan", steps };
+  }
+
+  // M44b. A task (core/task/meta.ts): shape only here; the planner decides whether it may run.
+  if (call.name === TASK_TOOL_NAME) {
+    const task = parseTask(call.input);
+    return task === null ? { kind: "none", text: TASK_UNREADABLE } : { kind: "task", goal: task.goal, mode: task.mode };
   }
 
   return { kind: "tool", name: call.name, input: (call.input ?? {}) as ToolInput };

@@ -11728,8 +11728,89 @@ Post-v0:
         script now stops with that reason when the elevated window is in front at the start.
       - M44 refuses an elevated window from TARGETFACTS before any UI Automation call, so this shape is not needed
         to build M44d; a re-run is optional.
-    - **M44a's recon is done** (R1 to R5, `docs/M44a-recon-runs.md`). R5.3 is optional. M44b (the engine against
-      fakes) starts on her say.
+    - **M44a's recon is done** (R1 to R5, `docs/M44a-recon-runs.md`). R5.3 is optional.
+    - **M44b, the engine against fakes, built 2026-12-17 on her say.** Nothing is offered to a model yet (M44e), and
+      no task tool exists yet (pointTo is M44c, the do tools M44d). So no task can start in the app.
+      - **`core/task/`:**
+        - `meta.ts`: the `task` meta-tool (`goal`, `mode`), parsed by the classifier all three providers share
+          (`classifyToolCalls`), so the Responses, Realtime and Anthropic replies read it alike. Garbled arguments
+          are unreadable, never a crash.
+        - `mode.ts`: code only ever turns "do" into "show". Show words in her request ("show me", "how do I",
+          "walk me through", "where do I" and the like) do it, as do a browser in front and another display
+          language. Pointing off refuses.
+        - `controls.ts`: the numbered controls from the host's read, through pointing's own filter and order
+          (`keptElements`, split out of `buildCandidates` with its output unchanged).
+        - `menus.ts`: show mode is `pointTo`, `done` and `cannot`; do mode adds the acting tools, from fixed name
+          lists.
+        - `request.ts`: the app, the title and every name inside `<screen>`, with the data rule. Closing tags and
+          line breaks are removed from screen text. The history is in fixed sentences from code.
+        - `answer.ts`: one call, on this round's menu, with a number in THIS round's list.
+        - `bounds.ts`: 15 steps, 20 calls, 5 minutes of the run's own time, and the spend limit.
+        - `log.ts`: the `[task]` line, codes and counts only.
+        - `lock.ts`: one task at a time.
+        - `engine.ts`: the loop.
+      - **The loop lives in `core/task/engine.ts`, and every step is the planner's own `runStep`, passed in as a
+        callback** (`Planner.startTask`). The plan put the loop inside `planner.ts`; this keeps the same single gate
+        and a testable engine.
+        - A step is labelled "Step N: ". Its result is shown and not spoken.
+        - It runs as `chained`, so a declined confirm ends the run with one message.
+        - The new `narrateAs: "shown"` shows a step's narration and does not speak it (her answer: only the start,
+          a confirm and the end are spoken).
+        - `PlannerOutcome.tier` carries the tier to the `[task]` line.
+      - **The model each round asks is a `TaskModel` of its own** (`nextTaskStep`, on `OpenAILLMClient`: the
+        Responses API, `store: false`, `tool_choice: "required"`, purpose `task`, cut off by an `AbortSignal`).
+        It is not a method on `LLMClient`, because the Realtime planner cannot run rounds. Its request body and
+        reply reading are pure functions with tests (`taskRoundBody`, `taskReplyFrom`).
+      - **Stop:**
+        - `JobGate.stopped` is an `AbortSignal` that `JobManager.cancel` aborts.
+        - The engine checks it before each round and each call, and hands it to the model call.
+        - A step already sent finishes (the gate's `enterStep` says "cancelled" before the next).
+      - **The clock stops while the run waits on her:** a paused job's `enterStep`, and a confirm from
+        `beforeConfirm` until the handler starts (`clockedGate`). M44c's press wait gets `deps.task.clock`.
+      - **Found while testing:** the clock's first version paused only AFTER the wait had started, so a wait that
+        does its first part at once was counted. A test with an async fake caught it (CLAUDE.md: a synchronous
+        fake cannot test ordering), and `waitingOnUser` now takes a function and pauses before calling it.
+      - **For M44d, from her R1 windows run through `controls.ts`:**
+        - Notepad's text area (Document "Text editor") is not in the list: pointing's filter drops any control
+          larger than half the window (`MAX_WINDOW_FRACTION`). `setText` needs it, so M44d's list must keep large
+          text fields.
+        - Settings' and Calculator's title bars (Window, automation id `TitleBar`) claim the Value pattern, so they
+          are offered "set text". M44d must offer no Value on a Window.
+      - **Anthropic:** a model that names `task` gets "I can't do tasks of several steps here yet." (no task engine
+        is wired). M44e words it as "Tasks need OpenAI".
+      - **Tests:** 80 new, in `tests/task/` (parts, the loop through the real planner on MockShell with her R1
+        windows, the OpenAI round, the engine's own show check), and `tests/fakes/task.ts`. The fakes are async with
+        delays and fail with the real shapes (a thrown network error, an AbortError on abort).
+      - **Mutation pass: 27 of 27 caught,** each through a harness that refuses an edit unless its text matches
+        exactly once, restores the file's bytes, and checks them by hash:
+        - the step, time and call caps;
+        - a bad answer not counted;
+        - paused time counted;
+        - Stop not read between rounds;
+        - the model call not aborted;
+        - the handler called without `runStep`;
+        - a shown narration skipped, or spoken;
+        - the show menu given acting tools;
+        - the engine's own show check removed (reached by a test that stubs the menu);
+        - show words not downgrading, or matched inside other words;
+        - Pointing off, a browser, or another language not handled;
+        - a number from an earlier round, or outside the list, accepted;
+        - the closing tag kept, or the screen block removed;
+        - a control's name logged;
+        - the lock not checked, or not released;
+        - a switched window ignored;
+        - cancel not aborting;
+        - the re-ask line missing;
+        - a second bad answer not ending the run.
+
+        Three survived the first pass:
+        - Stop between rounds still read the window once more: the test now says it must not.
+        - The show-word boundary was untested: cases added.
+        - A dead line was removed.
+      - **The suite:** 6150 passed, 167 skipped, 254 of 255 files. One run reported 253 files and 6136 tests with
+        no failure, the incomplete run M43 recorded, seen a second time. It did not repeat.
+      - **Next:** M44c (Show me: `pointTo`, the marker with no 15 s dismiss and a "Step N" label, the press wait in
+        DIP per R4) starts on her say.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

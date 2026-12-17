@@ -1,0 +1,264 @@
+// The bounded task loop (M44b, docs/M44-plan.md "How the loop runs").
+//
+// Each round: check the bounds and Stop, read the window in front, ask the model ONCE (re-asked once on a bad
+// answer), and run the ONE tool it picked through `runStep`: the planner's own step, with every gate a lone call
+// passes (validation, the tier, narration, the confirm). There is no second gate here to drift from it. The
+// engine never decides a tier, never acts on its own, and never takes a name from the model: a control is a
+// number in this round's list, resolved by code.
+import type { PlannerOutcome, Tool, ToolInput } from "../types.ts";
+import type { Screenshot } from "../screen/screenshot.ts";
+import type { JobGate } from "../jobs/gate.ts";
+import { readTaskAnswer, type TaskAnswer } from "./answer.ts";
+import { TASK_LIMITS, TaskBudget, TaskClock, boundSentence, type Bound, type TaskLimits } from "./bounds.ts";
+import { taskWindow } from "./controls.ts";
+import type { TaskLock } from "./lock.ts";
+import { taskLine, type TaskLogEntry } from "./log.ts";
+import { SHOW_TOOLS, allowedIn, menuFor } from "./menus.ts";
+import { buildTaskRequest, type StepOutcome, type TaskHistoryEntry } from "./request.ts";
+import type { TaskControl, TaskFacts, TaskMode, TaskModel, TaskWindow, TaskWindowReader } from "./types.ts";
+
+// What main hands the planner to run tasks with (M44e wires it; without it a task is refused).
+export interface TaskSetup {
+  model: TaskModel;
+  window: TaskWindowReader;
+  // The task tools the app registered (M44c: pointTo; M44d: the do tools). Offered by core/task/menus.ts's lists.
+  tools: readonly Tool[];
+  facts(): Promise<TaskFacts>;
+  lock: TaskLock;
+  // Where the `[task]` lines go.
+  log(line: string): void;
+  limits?: TaskLimits;
+  // The monthly spending limit has been reached (core/spend.ts).
+  overSpend?(): boolean;
+  // A fresh screenshot for the round, with "Let it see my screen" on (M44e). Never stored or logged.
+  screenshot?(): Promise<Screenshot | null>;
+}
+
+// What a step's tool is told about the task it is part of (`ToolDeps.task`). Set by the engine, never by a model.
+export interface TaskStepDeps {
+  // The control the model named, resolved by code from this round's list. Null for a tool that takes no number.
+  control: TaskControl | null;
+  window: TaskWindow;
+  mode: TaskMode;
+  // Pause it while waiting on her (her click in "Show me").
+  clock: TaskClock;
+}
+
+// The planner's `runStep`, bound to its task position. `index` is the step's number (1-based).
+export type TaskStepRunner = (
+  tool: Tool,
+  input: ToolInput,
+  step: { index: number; gate: JobGate; task: TaskStepDeps },
+) => Promise<PlannerOutcome>;
+
+export type TaskEnd =
+  | { kind: "done"; summary: string; steps: number }
+  | { kind: "cannot"; reason: string; steps: number }
+  | { kind: "bound"; bound: Bound; steps: number }
+  | { kind: "stopped"; steps: number }
+  | { kind: "expired"; steps: number }
+  | { kind: "declined"; steps: number }
+  | { kind: "switched"; steps: number }
+  | { kind: "failed"; why: "read" | "model" | "answers" | "mode"; steps: number };
+
+export const READ_FAILED = "I couldn't read the window in front, so I stopped.";
+export const MODEL_FAILED = "I couldn't reach the model, so I stopped.";
+export const TWO_BAD_ANSWERS = "I couldn't work out the next step, so I stopped.";
+export const NOT_IN_THIS_MODE = "I was only showing you the steps, so I stopped instead of doing one.";
+export const SWITCHED = "You switched windows, so I stopped.";
+export const STOPPED = "Stopped.";
+export const DECLINED_STEP = "You didn't approve that, so I stopped.";
+export const EXPIRED_TASK = "I waited for you too long, so I stopped.";
+
+function stepsDone(steps: number): string {
+  if (steps === 0) return "Nothing was done.";
+  return steps === 1 ? "I did 1 step before that." : `I did ${steps} steps before that.`;
+}
+
+// The sentence she is shown and told at the end. Every word is from code except a done's summary and a cannot's
+// reason, which are the model's, shown as its answer (like any M36 answer).
+export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): string {
+  switch (end.kind) {
+    case "done":
+      return end.summary;
+    case "cannot":
+      return `I couldn't finish it: ${end.reason}`;
+    case "bound":
+      return boundSentence(end.bound, limits, end.steps);
+    case "stopped":
+      return `${STOPPED} ${stepsDone(end.steps)}`;
+    case "expired":
+      return `${EXPIRED_TASK} ${stepsDone(end.steps)}`;
+    case "declined":
+      return `${DECLINED_STEP} ${stepsDone(end.steps)}`;
+    case "switched":
+      return `${SWITCHED} ${stepsDone(end.steps)}`;
+    case "failed": {
+      const why = { read: READ_FAILED, model: MODEL_FAILED, answers: TWO_BAD_ANSWERS, mode: NOT_IN_THIS_MODE }[end.why];
+      return `${why} ${stepsDone(end.steps)}`;
+    }
+  }
+}
+
+// The one line said at the start (her answer: only the start, a confirm and the end are spoken).
+export function startSentence(mode: TaskMode, note: string | null): string {
+  const lead =
+    mode === "show"
+      ? "I'll show you, one step at a time. Click each thing I point at."
+      : "I'll do it one step at a time. You can stop me from the notch.";
+  return note === null ? lead : `${note} ${lead}`;
+}
+
+// The job's gate, with the clock stopped while the run waits on her: a paused job (enterStep) and a confirm
+// (from beforeConfirm until the handler starts, or the step ends).
+export function clockedGate(gate: JobGate, clock: TaskClock): JobGate {
+  return {
+    ...(gate.stopped === undefined ? {} : { stopped: gate.stopped }),
+    admit: (plan) => gate.admit(plan),
+    enterStep: (step) => clock.waitingOnUser(() => gate.enterStep(step)),
+    leaveStep: () => gate.leaveStep(),
+    beforeConfirm: () => {
+      clock.pause();
+      return gate.beforeConfirm();
+    },
+    handlerStarting: () => {
+      clock.resumeAll();
+      gate.handlerStarting();
+    },
+    handlerFinished: () => gate.handlerFinished(),
+  };
+}
+
+const NEVER_STOPPED: AbortSignal = new AbortController().signal;
+
+export async function runTask(args: {
+  instruction: string;
+  goal: string;
+  mode: TaskMode;
+  setup: TaskSetup;
+  gate: JobGate;
+  runStep: TaskStepRunner;
+  now: () => number;
+}): Promise<TaskEnd> {
+  const { instruction, goal, mode, setup, runStep, now } = args;
+  const limits = setup.limits ?? TASK_LIMITS;
+  const clock = new TaskClock(now);
+  const budget = new TaskBudget(clock, limits, setup.overSpend ?? (() => false));
+  const signal = args.gate.stopped ?? NEVER_STOPPED;
+  const gate = clockedGate(args.gate, clock);
+  const history: TaskHistoryEntry[] = [];
+  let round = 0;
+
+  const log = (entry: Omit<TaskLogEntry, "round" | "calls">): void =>
+    setup.log(taskLine({ ...entry, round, calls: budget.calls }));
+  const bound = (which: Bound): TaskEnd => {
+    log({ tool: null, controlType: null, tier: null, outcome: "bound", detail: which, ms: 0 });
+    return { kind: "bound", bound: which, steps: budget.steps };
+  };
+
+  for (;;) {
+    round += 1;
+    if (signal.aborted) return { kind: "stopped", steps: budget.steps };
+    const stepBound = budget.beforeStep();
+    if (stepBound !== null) return bound(stepBound);
+
+    // Read the window in front.
+    const readStarted = now();
+    let window: TaskWindow;
+    try {
+      window = taskWindow(await setup.window.read());
+    } catch {
+      log({ tool: null, controlType: null, tier: null, outcome: "read-failed", ms: now() - readStarted });
+      return { kind: "failed", why: "read", steps: budget.steps };
+    }
+    const menu = menuFor(mode, setup.tools);
+
+    // Ask once; on a bad answer, once more with a fixed line. Each ask is a call.
+    let answer: TaskAnswer | null = null;
+    for (let attempt = 0; attempt < 2 && answer === null; attempt += 1) {
+      const callBound = budget.beforeCall();
+      if (callBound !== null) return bound(callBound);
+      if (signal.aborted) return { kind: "stopped", steps: budget.steps };
+      budget.calls += 1;
+      const asked = now();
+      const image = setup.screenshot === undefined ? null : await setup.screenshot();
+      const request = buildTaskRequest({ instruction, goal, mode, window, history, reask: attempt > 0 });
+      let read: TaskAnswer;
+      try {
+        read = readTaskAnswer(await setup.model.nextTaskStep(request, menu, signal, image), menu, window);
+      } catch {
+        if (signal.aborted) return { kind: "stopped", steps: budget.steps };
+        log({ tool: null, controlType: null, tier: null, outcome: "model-failed", ms: now() - asked });
+        return { kind: "failed", why: "model", steps: budget.steps };
+      }
+      if (signal.aborted) return { kind: "stopped", steps: budget.steps };
+      if (read.kind === "bad") {
+        // A second bad answer leaves `answer` null, and the run ends below.
+        log({ tool: null, controlType: null, tier: null, outcome: "bad-answer", detail: read.why, ms: now() - asked });
+        continue;
+      }
+      answer = read;
+    }
+    if (answer === null) return { kind: "failed", why: "answers", steps: budget.steps };
+
+    if (answer.kind === "done") {
+      log({ tool: "done", controlType: null, tier: null, outcome: "done", ms: 0 });
+      return { kind: "done", summary: answer.summary, steps: budget.steps };
+    }
+    if (answer.kind === "cannot") {
+      log({ tool: "cannot", controlType: null, tier: null, outcome: "cannot", ms: 0 });
+      return { kind: "cannot", reason: answer.reason, steps: budget.steps };
+    }
+    // The engine's own check, behind the menu's: an acting tool never runs in "Show me".
+    const chosen = answer.tool;
+    const tool = setup.tools.find((entry) => entry.name === chosen);
+    if (tool === undefined || !allowedIn(mode, chosen)) {
+      log({ tool: chosen, controlType: answer.control?.controlType ?? null, tier: null, outcome: "refused", detail: "mode", ms: 0 });
+      return { kind: "failed", why: "mode", steps: budget.steps };
+    }
+
+    budget.steps += 1;
+    const started = now();
+    const ran = await runStep(tool, answer.input, {
+      index: budget.steps,
+      gate,
+      task: { control: answer.control, window, mode, clock },
+    });
+    clock.resumeAll();
+    const ms = now() - started;
+    const controlType = answer.control?.controlType ?? null;
+    const tier = ran.tier ?? null;
+
+    let outcome: StepOutcome;
+    switch (ran.status) {
+      case "ok":
+        outcome = SHOW_TOOLS.includes(tool.name) ? { kind: "clicked" } : { kind: "ok" };
+        break;
+      case "cancelled": {
+        // Stop pressed (the job's signal) or the job's gate said so: stopped. Otherwise she declined a confirm.
+        const stopped = signal.aborted || ran.result !== null;
+        log({ tool: tool.name, controlType, tier, outcome: stopped ? "stopped" : "declined", ms });
+        return stopped ? { kind: "stopped", steps: budget.steps - 1 } : { kind: "declined", steps: budget.steps - 1 };
+      }
+      case "expired":
+        log({ tool: tool.name, controlType, tier, outcome: "expired", ms });
+        return { kind: "expired", steps: budget.steps - 1 };
+      case "refused":
+        outcome = { kind: "refused", sentence: ran.result ?? "it could not be done." };
+        break;
+      default:
+        outcome = { kind: "failed" };
+    }
+    log({ tool: tool.name, controlType, tier, outcome: outcome.kind, ms });
+    history.push({ tool: tool.name, control: answer.control, outcome });
+
+    // After an act in "Do it": wait for the window to settle, and stop if she has switched windows.
+    if (mode === "do" && outcome.kind === "ok" && !SHOW_TOOLS.includes(tool.name)) {
+      const after = await setup.window.afterAct();
+      if (after === "switched") {
+        log({ tool: tool.name, controlType, tier, outcome: "switched", ms: 0 });
+        return { kind: "switched", steps: budget.steps };
+      }
+    }
+  }
+}

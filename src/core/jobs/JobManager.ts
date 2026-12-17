@@ -255,8 +255,23 @@ export class JobManager implements JobsReader {
 
   // --- The gate the planner asks ---
 
+  // M44b. One abort per job, made when its gate is, and aborted by `cancel`. A job already cancelled gets one
+  // that is aborted from the start.
+  private readonly stops = new Map<string, AbortController>();
+
+  private stopSignal(id: string): AbortSignal {
+    let stop = this.stops.get(id);
+    if (stop === undefined) {
+      stop = new AbortController();
+      this.stops.set(id, stop);
+    }
+    if (this.jobs.get(id)?.cancelRequested === true) stop.abort();
+    return stop.signal;
+  }
+
   gateFor(id: string): JobGate {
     return {
+      stopped: this.stopSignal(id),
       admit: (plan) => this.admit(id, plan),
       enterStep: (step) => this.enterStep(id, step),
       leaveStep: () => this.leaveStep(id),
@@ -499,6 +514,8 @@ export class JobManager implements JobsReader {
     const job = this.jobs.get(id);
     if (job === undefined || TERMINAL.includes(job.state)) return false;
     job.cancelRequested = true;
+    // M44b. A task's model call in flight is cut off (core/task/engine.ts).
+    this.stops.get(id)?.abort();
     if (job.state === "queued" || job.state === "needs-you") {
       const wake = job.wake;
       job.wake = null;

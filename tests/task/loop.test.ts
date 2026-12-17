@@ -1,0 +1,358 @@
+// M44b: the bounded task loop, run through the REAL planner and its `runStep`, on MockShell, against her R1
+// windows. Every step must pass the same gates a lone call does; the bounds, Stop and the one-task lock are code.
+import { describe, expect, it } from "vitest";
+import { Planner, TASK_NOT_AVAILABLE } from "../../src/core/planner.ts";
+import { InMemoryActionLog } from "../../src/core/actionLog.ts";
+import { NoopMemoryResolver } from "../../src/core/memory/NoopMemoryResolver.ts";
+import { MockShell } from "../../src/main/shell/MockShell.ts";
+import { OPEN_GATE, type GateAnswer, type JobGate, type StepEntry } from "../../src/core/jobs/gate.ts";
+import { JobManager } from "../../src/core/jobs/JobManager.ts";
+import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
+import { TaskLock, ONE_TASK_AT_A_TIME } from "../../src/core/task/lock.ts";
+import { TASK_NEEDS_POINTING } from "../../src/core/task/mode.ts";
+import { REASK_LINE } from "../../src/core/task/request.ts";
+import {
+  DECLINED_STEP,
+  MODEL_FAILED,
+  READ_FAILED,
+  STOPPED,
+  SWITCHED,
+  TWO_BAD_ANSWERS,
+  startSentence,
+  type TaskSetup,
+} from "../../src/core/task/engine.ts";
+import type { TaskFacts, TaskModelReply, TaskWindowRead } from "../../src/core/task/types.ts";
+import type { Tool } from "../../src/core/types.ts";
+import { FakeLLM } from "../FakeLLM.ts";
+import { FakeTaskModel, FakeTaskWindow, call, fixtureWindow, taskTool, type TaskToolCall } from "../fakes/task.ts";
+
+const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
+const ON: TaskFacts = { pointing: true, english: true, browserInFront: false };
+const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A job gate that records what it was asked, can be stopped like the jobs notch's ×, and can make each step wait.
+class RecordingGate implements JobGate {
+  readonly entered: StepEntry[] = [];
+  confirmsAsked = 0;
+  readonly stop = new AbortController();
+  readonly stopped = this.stop.signal;
+  constructor(private readonly onEnter: (step: StepEntry) => Promise<void> | void = () => undefined) {}
+  admit(): Promise<GateAnswer> {
+    return Promise.resolve(this.stopped.aborted ? "cancelled" : "go");
+  }
+  async enterStep(step: StepEntry): Promise<GateAnswer> {
+    this.entered.push(step);
+    await this.onEnter(step);
+    return this.stopped.aborted ? "cancelled" : "go";
+  }
+  leaveStep(): void {}
+  beforeConfirm(): Promise<{ answer: GateAnswer; waited: boolean }> {
+    this.confirmsAsked += 1;
+    return Promise.resolve({ answer: this.stopped.aborted ? "cancelled" : "go", waited: false });
+  }
+  handlerStarting(): void {}
+  handlerFinished(): void {}
+}
+
+function world(options: {
+  mode?: "show" | "do";
+  replies: (TaskModelReply | "network-error" | "hang")[];
+  windows?: TaskWindowRead[];
+  after?: ("same" | "switched")[];
+  tools?: Tool[];
+  facts?: TaskFacts;
+  setup?: Partial<TaskSetup>;
+  confirms?: boolean[];
+  gate?: JobGate;
+  lock?: TaskLock;
+  noSetup?: boolean;
+  now?: () => number;
+  failRead?: boolean;
+}) {
+  const shell = new MockShell({ context: NO_CONTEXT, confirms: options.confirms ?? [] });
+  const log = new InMemoryActionLog();
+  const llm = new FakeLLM({ kind: "task", goal: "turn on word wrap", mode: options.mode ?? "do" });
+  const model = new FakeTaskModel(options.replies);
+  const window = new FakeTaskWindow(options.windows ?? [fixtureWindow("notepad", "Untitled - Notepad")], options.after ?? [], options.failRead ?? false);
+  const calls: TaskToolCall[] = [];
+  const lines: string[] = [];
+  const lock = options.lock ?? new TaskLock();
+  const setup: TaskSetup = {
+    model,
+    window,
+    tools: options.tools ?? [taskTool("pointTo", { calls }), taskTool("pressControl", { calls }), taskTool("toggleControl", { calls })],
+    facts: () => Promise.resolve(options.facts ?? ON),
+    lock,
+    log: (line) => lines.push(line),
+    ...options.setup,
+  };
+  const gate = options.gate ?? new RecordingGate();
+  const planner = new Planner(
+    llm, shell, [], new NoopMemoryResolver(), log,
+    undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+    () => Promise.resolve(), undefined, undefined, gate, undefined, options.now ?? (() => Date.now()),
+    undefined, undefined, undefined, options.noSetup === true ? undefined : setup,
+  );
+  return { shell, log, llm, model, window, calls, lines, lock, gate, planner };
+}
+
+describe("starting a task", () => {
+  it("is refused, with nothing read or asked, when the app has no task engine", async () => {
+    const w = world({ replies: [], noSetup: true });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe(TASK_NOT_AVAILABLE);
+    expect(w.window.reads).toBe(0);
+    expect(w.model.calls).toBe(0);
+  });
+
+  it("is refused with Pointing off, and leaves the lock free", async () => {
+    const w = world({ replies: [], facts: { ...ON, pointing: false } });
+    expect((await w.planner.run("turn on word wrap")).result).toBe(TASK_NEEDS_POINTING);
+    expect(w.model.calls).toBe(0);
+    expect(w.lock.busy).toBe(false);
+  });
+
+  it("refuses a second task while one holds the lock, and releases it after a run", async () => {
+    const lock = new TaskLock();
+    lock.tryAcquire();
+    const busy = world({ replies: [], lock });
+    expect((await busy.planner.run("turn on word wrap")).result).toBe(ONE_TASK_AT_A_TIME);
+    expect(busy.model.calls).toBe(0);
+    lock.release();
+    const free = world({ replies: [call("done", { summary: "Word wrap is on." })], lock });
+    await free.planner.run("turn on word wrap");
+    expect(lock.busy).toBe(false);
+  });
+
+  it("says one start line and one end line, and nothing for the steps between", async () => {
+    const w = world({ replies: [call("pressControl", { number: 11 }), call("done", { summary: "Word wrap is on." })] });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome).toMatchObject({ status: "ok", tool: "task", result: "Word wrap is on." });
+    expect(w.shell.spoken.length).toBe(2);
+    expect(w.shell.spoken[0]).toContain("one step at a time");
+    expect(w.shell.spoken[1]).toBe("Word wrap is on.");
+    // The step was narrated in the notch, with its number, and not spoken.
+    expect(w.shell.actions).toContainEqual({ kind: "notify", payload: "Step 1: Doing pressControl" });
+    expect(w.shell.actions).toContainEqual({ kind: "notify", payload: startSentence("do", null) });
+  });
+});
+
+describe("each step goes through runStep's gates", () => {
+  it("hands the tool the control from THIS round's list, resolved by code", async () => {
+    const w = world({ replies: [call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    await w.planner.run("turn on word wrap");
+    expect(w.calls.length).toBe(1);
+    expect(w.calls[0]!.deps.task?.control).toMatchObject({ name: "View", controlType: "MenuItem", number: 11 });
+    expect(w.calls[0]!.deps.task?.mode).toBe("do");
+  });
+
+  it("asks the job gate before every step, as a foreground-only step with its number", async () => {
+    const gate = new RecordingGate();
+    const w = world({ gate, replies: [call("pressControl", { number: 11 }), call("toggleControl", { number: 9 }), call("done", { summary: "Done." })] });
+    await w.planner.run("turn on word wrap");
+    expect(gate.entered.map((step) => [step.tool, step.index, step.foregroundOnly])).toEqual([
+      ["pressControl", 1, true],
+      ["toggleControl", 2, true],
+    ]);
+  });
+
+  it("validates a step's arguments like any call: the handler never runs, and the loop goes on", async () => {
+    const calls: TaskToolCall[] = [];
+    const keys = taskTool("pressKeys", { takesNumber: false, calls });
+    const w = world({ tools: [keys], replies: [call("pressKeys", {}), call("done", { summary: "Done." })] });
+    const outcome = await w.planner.run("press escape");
+    expect(calls).toEqual([]);
+    expect(w.model.requests[1]).toContain("1. pressKeys: it failed.");
+    expect(outcome.result).toBe("Done.");
+  });
+
+  it("feeds a step's refusal back in the tool's own sentence", async () => {
+    const { UserFixableError } = await import("../../src/core/errors.ts");
+    const tool = taskTool("pressControl", { throws: new UserFixableError("That control is greyed out.") });
+    const w = world({ tools: [tool], replies: [call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    await w.planner.run("turn on word wrap");
+    expect(w.model.requests[1]).toContain('1. pressControl on "View": it was not done: That control is greyed out..');
+  });
+
+  it("confirms a dangerous step with the code's summary and the tool's fixed label, and stops when she declines", async () => {
+    const calls: TaskToolCall[] = [];
+    const w = world({
+      tools: [taskTool("pressControl", { risk: "dangerous", calls })],
+      confirms: [false],
+      replies: [call("pressControl", { number: 7 }), call("done", { summary: "Done." })],
+    });
+    const outcome = await w.planner.run("close this tab");
+    expect(w.shell.confirmMessages).toEqual(['Step 1: Press "Close Tab"?']);
+    expect(w.shell.confirmLabels).toEqual(["Press it"]);
+    expect(calls).toEqual([]);
+    expect(w.model.calls).toBe(1);
+    expect(outcome).toMatchObject({ status: "cancelled", result: `${DECLINED_STEP} Nothing was done.` });
+  });
+});
+
+describe("show mode", () => {
+  it("offers only pointing, and never runs an acting tool the model names", async () => {
+    const w = world({ mode: "show", replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 })] });
+    const outcome = await w.planner.run("show me how to turn on word wrap");
+    expect(w.model.menus[0]!.map((tool) => tool.name)).toEqual(["pointTo", "done", "cannot"]);
+    expect(w.calls).toEqual([]);
+    expect(outcome.result).toBe(`${TWO_BAD_ANSWERS} Nothing was done.`);
+    // Her click moves a walkthrough on; nothing waits for a window to settle after an act that never happened.
+    expect(w.window.afterActs).toBe(0);
+  });
+
+  it("is chosen by her words even when the model asked to do it", async () => {
+    const w = world({ mode: "do", replies: [call("done", { summary: "Done." })] });
+    await w.planner.run("how do I turn on word wrap");
+    expect(w.model.requests[0]).toContain("Mode: show.");
+    expect(w.model.menus[0]!.map((tool) => tool.name)).toEqual(["pointTo", "done", "cannot"]);
+  });
+
+  it("does not wait for the window after a pointing step", async () => {
+    const w = world({ mode: "show", replies: [call("pointTo", { number: 11 }), call("done", { summary: "That's it." })] });
+    await w.planner.run("show me how to turn on word wrap");
+    expect(w.window.afterActs).toBe(0);
+    expect(w.model.requests[1]).toContain('1. pointTo on "View": the user clicked it.');
+  });
+});
+
+describe("bad answers", () => {
+  it("asks again once with the fixed line, and counts both calls", async () => {
+    const w = world({ replies: [{ calls: [], text: "I'd open View.", cutOff: null }, call("done", { summary: "Done." })] });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe("Done.");
+    expect(w.model.calls).toBe(2);
+    expect(w.model.requests[0]!.endsWith(REASK_LINE)).toBe(false);
+    expect(w.model.requests[1]!.endsWith(REASK_LINE)).toBe(true);
+    expect(w.lines.filter((line) => line.includes("bad-answer (no-tool)")).length).toBe(1);
+  });
+
+  it("reads the number against the window read THIS round, not an earlier one", async () => {
+    const first = fixtureWindow("notepad");
+    const second = fixtureWindow("calculator");
+    const w = world({ windows: [first, second], replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    await w.planner.run("turn on word wrap");
+    expect(w.calls.map((entry) => entry.deps.task?.control?.name)).toEqual(["View", "Memory store"]);
+  });
+});
+
+describe("the bounds", () => {
+  it("stops at the step limit and says so", async () => {
+    const replies = Array.from({ length: 10 }, () => call("pressControl", { number: 11 }));
+    const w = world({ replies, setup: { limits: { steps: 3, ms: 300_000, calls: 20 } } });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(w.calls.length).toBe(3);
+    expect(outcome.result).toBe("I stopped: a task can take at most 3 steps, and this one needed more. I did 3 steps before that.");
+    expect(w.lines.at(-1)).toContain("outcome bound (steps)");
+  });
+
+  it("stops at the call limit, counting re-asks", async () => {
+    const replies = Array.from({ length: 10 }, () => call("pressControl", { number: 11 }));
+    replies.splice(0, 1, { calls: [], text: "hm", cutOff: null });
+    const w = world({ replies, setup: { limits: { steps: 15, ms: 300_000, calls: 3 } } });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(w.model.calls).toBe(3);
+    expect(w.calls.length).toBe(2);
+    expect(outcome.result).toContain("I had asked the model 3 times");
+  });
+
+  it("stops at the time limit, counting the run's own time", async () => {
+    let now = 0;
+    const w = world({
+      now: () => now,
+      tools: [{ ...taskTool("pressControl"), handler: async () => { now += 3 * 60_000; return "Done."; } }],
+      replies: Array.from({ length: 10 }, () => call("pressControl", { number: 11 })),
+    });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe("I stopped: a task can take at most 5 minutes, and this one took longer. I did 2 steps before that.");
+  });
+
+  it("does not count time the job spent paused, waiting for her", async () => {
+    let now = 0;
+    const gate = new RecordingGate(() => {
+      now += 10 * 60_000;
+    });
+    const w = world({ gate, now: () => now, replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe("Done.");
+    expect(gate.entered.length).toBe(2);
+  });
+
+  it("stops when the month's spending limit is reached", async () => {
+    const w = world({ replies: [call("done", { summary: "x" })], setup: { overSpend: () => true } });
+    expect((await w.planner.run("turn on word wrap")).result).toBe("I stopped: this month's spending limit has been reached. Nothing was done.");
+    expect(w.model.calls).toBe(0);
+  });
+});
+
+describe("Stop, a switched window, and failures", () => {
+  it("cuts off a model call in flight when she stops the job, and runs nothing after", async () => {
+    const gate = new RecordingGate();
+    const w = world({ gate, replies: [call("pressControl", { number: 11 }), "hang", call("pressControl", { number: 11 })] });
+    const running = w.planner.run("turn on word wrap");
+    while (w.model.calls < 2) await tick();
+    gate.stop.abort();
+    const outcome = await running;
+    expect(outcome).toMatchObject({ status: "cancelled", result: `${STOPPED} I did 1 step before that.` });
+    expect(w.calls.length).toBe(1);
+    expect(w.model.calls).toBe(2);
+  });
+
+  it("stops before the next round once the job is stopped between rounds", async () => {
+    const gate = new RecordingGate();
+    const calls: TaskToolCall[] = [];
+    const tool = { ...taskTool("pressControl", { calls }), handler: async () => { gate.stop.abort(); return "Done."; } };
+    const w = world({ gate, tools: [tool], replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 })] });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe(`${STOPPED} I did 1 step before that.`);
+    expect(w.model.calls).toBe(1);
+    // Nothing more is read from the screen once she has stopped it.
+    expect(w.window.reads).toBe(1);
+  });
+
+  it("stops when she switched windows after an act", async () => {
+    const w = world({ after: ["switched"], replies: [call("pressControl", { number: 11 }), call("pressControl", { number: 11 })] });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe(`${SWITCHED} I did 1 step before that.`);
+    expect(w.calls.length).toBe(1);
+    expect(w.window.afterActs).toBe(1);
+  });
+
+  it("stops when the window can't be read or the model can't be reached", async () => {
+    expect((await world({ failRead: true, replies: [] }).planner.run("turn on word wrap")).result).toBe(`${READ_FAILED} Nothing was done.`);
+    expect((await world({ replies: ["network-error"] }).planner.run("turn on word wrap")).result).toBe(`${MODEL_FAILED} Nothing was done.`);
+  });
+
+  it("stops the job manager's task: cancel aborts the signal its gate carries", () => {
+    const manager = new JobManager({ store: new InMemoryJobStore() });
+    const id = manager.submit("turn on word wrap");
+    const gate = manager.gateFor(id);
+    expect(gate.stopped?.aborted).toBe(false);
+    manager.cancel(id);
+    expect(gate.stopped?.aborted).toBe(true);
+    expect(manager.gateFor(id).stopped?.aborted).toBe(true);
+    expect(OPEN_GATE.stopped).toBeUndefined();
+  });
+});
+
+describe("what is sent and what is logged", () => {
+  it("sends a fresh screenshot each round when one is given", async () => {
+    const shot: import("../../src/core/screen/screenshot.ts").Screenshot = { mime: "image/png", base64: "AAAA", width: 1, height: 1 };
+    const w = world({ setup: { screenshot: () => Promise.resolve(shot) }, replies: [call("pressControl", { number: 11 }), call("done", { summary: "Done." })] });
+    await w.planner.run("turn on word wrap");
+    expect(w.model.images).toEqual([shot, shot]);
+  });
+
+  it("never logs a control's name, the window title, her words or the goal", async () => {
+    const window = fixtureWindow("notepad", "Secret Plan.txt - Notepad");
+    const w = world({ windows: [window], replies: [call("pressControl", { number: 11 }), { calls: [], text: "x", cutOff: null }, call("cannot", { reason: "No." })] });
+    await w.planner.run("turn on word wrap in my secret plan");
+    expect(w.lines.length).toBeGreaterThan(2);
+    for (const line of w.lines) {
+      expect(line.startsWith("[task] ")).toBe(true);
+      for (const forbidden of ["View", "Secret", "secret", "word wrap", "Notepad", "<private"]) expect(line).not.toContain(forbidden);
+    }
+    // The task's own row keeps her words and the end, like every job's; the arguments hold the mode and a count.
+    expect(w.log.entries.at(-1)).toMatchObject({ tool: "task", arguments: { mode: "do", steps: 1 }, status: "refused" });
+  });
+});

@@ -17,6 +17,7 @@ import type { SpokenText } from "./speech.ts";
 import type { SpeechStore } from "./speechStore.ts";
 import type { Risk, ToolRisk } from "./risk.ts";
 import type { Feature } from "./setup.ts";
+import type { TaskStepDeps } from "./task/engine.ts";
 
 export type { CapturedContext, LocalAction };
 // Re-exported so a tool can name its own tier without reaching past this file for one type.
@@ -75,6 +76,10 @@ export type ToolChoice =
   // up front and can stop half-finished, and neither of those should be reachable by an
   // instruction that only ever meant one action.
   | { kind: "plan"; steps: PlannedStep[] }
+  // M44b. A task of several steps (core/task/meta.ts): the goal, as the model put it, and the mode it asked for.
+  // The planner runs it through the bounded task loop (core/task/engine.ts), and code may only turn "do" into
+  // "show" (core/task/mode.ts).
+  | { kind: "task"; goal: string; mode: "show" | "do" }
   | { kind: "none"; text: string | null }
   // The model answered with SEVERAL separate tool calls instead of one tool or one `plan`
   // (a native "parallel" batch). Not a decision this app can run: the calls carry no order and
@@ -844,6 +849,10 @@ export interface ToolDeps {
   // M43c part 2. The file the user picked in the open-file dialog, set only by the planner's readChosenFile
   // (never by a model): readFile then reads it (`elements.fileAt`) in place of the selection in Explorer.
   chosenFile?: string;
+  // M44b. Set only on a step of a task, by the task engine (core/task/engine.ts): the control the model named,
+  // resolved by code from this round's list, the window it was read from, the mode, and the task's clock. Absent
+  // on every other call.
+  task?: TaskStepDeps;
 }
 
 // A handler returns the text to display; it throws on failure (planner catches).
@@ -1137,7 +1146,10 @@ export interface Tool extends ToolSchema {
   // narration is still produced and still sent (`notify` carries the words, for a background
   // job's record), so the gate is unchanged: the planner reads this from the tool, never from a
   // model.
-  narrateAs?: "pointing";
+  //
+  // M44b: "shown" is a task step's narration ("Step 2: Turning on Word wrap"), shown in the notch and not
+  // spoken (her answer: only a task's start, a confirm and its end are spoken).
+  narrateAs?: "pointing" | "shown";
   // M39i pass 2 (live finding P2, Sejal's call). "sent": this tool's result is the outcome, a blank
   // line, then the exact text it sent ("Sent to #social.", a blank line, the message). The notch draws the
   // outcome as a status line and the text as a quote under it (core/notch/look.ts SENT). Declared
@@ -1206,6 +1218,8 @@ export interface PlannerOutcome {
   status: ActionStatus;
   tool: string | null;
   result: string | null;
+  // M44b. The tier the step resolved to, where it got that far: the task loop's `[task]` line reports it.
+  tier?: Risk;
   // Present only for a chained run (M17), and the one fact about a chain that a caller outside
   // the planner can act on: how much of it actually happened. `runInstruction.ts` puts it on the
   // `[main]` ground-truth line, because "refused" alone cannot distinguish a plan that died on

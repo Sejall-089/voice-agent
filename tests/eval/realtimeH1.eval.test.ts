@@ -236,6 +236,7 @@ const describeChoice = (choice: ToolChoice): string => {
   if (choice.kind === "tool") return `tool ${choice.name}`;
   if (choice.kind === "none") return choice.text === null ? "EMPTY (the fixed refusal)" : `WORDS ${JSON.stringify(choice.text)}`;
   if (choice.kind === "multiple") return `MULTIPLE CALLS ${choice.tools.join(" + ")}`;
+  if (choice.kind === "task") return `task ${choice.mode} ${JSON.stringify(choice.goal)}`;
   return `incomplete (${choice.reason})`;
 };
 
