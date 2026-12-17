@@ -268,6 +268,38 @@ async (CLAUDE.md).
   - spend counted per round;
   - PRIVACY.md (control names and a screenshot per round go to OpenAI), README "Things to say", ARCHITECTURE.md
     §4n, `docs/context` and the spec §9 entry.
+
+  > **Since approval (M44e's own plan, approved by Sejal 2026-12-17 in Plan Mode):**
+  >
+  > **The gap.** Reading main turned up a gap the plan above didn't settle: focus and the job. The island holds
+  > focus after Enter, and "Do it" acts only while her window is in front. An island that loses focus between steps
+  > detaches its job (M25's outside click). A detached job pauses before every foreground-only step, and every task
+  > step is one. So "the island hides at the start" would, as the code stands, stall every task at step 2. A confirm
+  > window closing has the same problem.
+  >
+  > **Her answers:**
+  > - **A running task lives in the jobs notch.** The island shows and speaks the start, then steps aside. The task
+  >   is a row with "Step 3: …" and its × for Stop. The end comes back to the island, shown and spoken.
+  > - **The hotkey pauses a task between steps.** Resume, in its row, carries on. During a step the hotkey is busy,
+  >   as it is today for any step that needs the screen.
+  >
+  > **The build:**
+  > - **The job's task mode** (`JobManager.holdForTask` / `releaseTask`):
+  >   - the row is shown;
+  >   - foreground-only steps run;
+  >   - a confirm opens at once, detached from the hidden island;
+  >   - a click elsewhere doesn't detach it, and the hotkey does.
+  > - **Focus goes back** to her window at the start and after a confirm, by whichever way a recon
+  >   (`scripts/ask-recon/focus-handback.ts`) shows works every time. When it can't: "I couldn't bring that window
+  >   back to the front, so I stopped."
+  > - **The real window reader:**
+  >   - its rule (`core/task/follow.ts`): round 1 is the hotkey's window; in "Do it" a later round is the same
+  >     window or one the act opened; in "Show me" and after her own click, whatever she brought forward;
+  >   - main's shared `TaskSetup`;
+  >   - `task` offered to both planners, with the pointing stub (Pointing off) and the Anthropic stub.
+  >
+  > **Order:** M44e-1 the recon; M44e-2 the job's task mode; M44e-3 the reader, the focus handback and the wiring;
+  > M44e-4 the words and docs; then the eval on her say, the live checklist and her pass.
 - **The eval, on her say only (about $2, printed first):** `tests/eval/task.eval.ts`, on the app's own path
   (`asTheAppResolves`). It runs on fake windows built from the recon's real control lists, 3 trials a case:
   - "turn on word wrap in Notepad" (do);
