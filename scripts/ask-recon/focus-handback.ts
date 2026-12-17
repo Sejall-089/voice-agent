@@ -24,7 +24,8 @@
 //   - an island-like window (the real island's options) and a confirm-like window (the confirm window's options,
 //     owned by the island);
 //   - a jobs-notch-like window (not focusable, shown inactive), present throughout.
-// Part 1, START: press Ctrl+Shift+F9 when the terminal asks (a hotkey this script registers only while it runs).
+// Part 1, START: press Ctrl+Shift+K (or Ctrl+Alt+K, if the terminal says so) when it asks: a hotkey this script
+// registers only while it runs.
 // The island appears with focus, then goes, and the script reads which window is in front.
 // Part 2, CONFIRM: a small "confirm" window appears with a button "Yes". Click "Yes" when the terminal asks. It goes,
 // and the script reads which window is in front.
@@ -37,7 +38,9 @@ import { join } from "node:path";
 
 const log = (line: string): void => console.log(`[recon] ${line}`);
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-const HOTKEY = "Control+Shift+F9";
+// No function key: on her keyboard F9 needs Fn as well (her ask). The first one Windows grants is used.
+const HOTKEYS = ["Control+Shift+K", "Control+Alt+K"] as const;
+const said = (hotkey: string): string => hotkey.replace("Control", "Ctrl");
 const INPUT_WAIT_MS = 60_000;
 
 const HELPER = String.raw`
@@ -273,7 +276,9 @@ app.whenReady().then(async () => {
     };
 
     let onHotkey: () => void = () => {};
-    if (!globalShortcut.register(HOTKEY, () => onHotkey())) throw new Error(`${HOTKEY} is taken by another app`);
+    const granted = HOTKEYS.find((combo) => globalShortcut.register(combo, () => onHotkey()));
+    if (granted === undefined) throw new Error(`${HOTKEYS.map(said).join(" and ")} are both taken by other apps`);
+    const HOTKEY = said(granted);
 
     const tally = new Map<string, { valid: number; after: number; afters: Map<string, number> }>();
     const record = (key: string, valid: boolean, after: string | null): void => {
