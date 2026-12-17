@@ -2,7 +2,7 @@
 
 > **R1 RUN 2026-12-17 by Sejal: all five printed; R1.1, R1.3 and R1.4's `-Out` saves failed (a script bug, fixed),
 > so those three were run again for their files: saved the same day, now in `tests/fixtures/uia/m44/`.** Her names also showed (finding P1, spec.md §9 M44): now replaced
-> with `<private N>`. **R2, R3 and R4 run 2026-12-17** (results in spec.md §9 M44). R1 to R4 are done; R5 waits on her say.
+> with `<private N>`. **R2, R3 and R4 run 2026-12-17** (results in spec.md §9 M44). R1 to R4 are done. **R5 run 2026-12-17 on her say** (R5.3 stopped before acting; optional).
 >
 > These are the recon runs M44a owes before any M44 code is written (docs/M44-plan.md, "Recon
 > before fixtures"). They measure your real apps so that the fakes and tests are written from what Windows actually
@@ -196,20 +196,20 @@ acts. Its safeguards:
 
 When you say so:
 
-- [ ] **R5.1 Notepad.** An empty Untitled Notepad. Run it, and click Notepad within 5 s. Afterwards, close that
+- [x] **R5.1 Notepad.** *(2026-12-17: run on her say; every act returned, nothing threw.)* An empty Untitled Notepad. Run it, and click Notepad within 5 s. Afterwards, close that
       Notepad with **Don't save**.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-act-recon.ps1 -App notepad -IAgree
   ```
 
-- [ ] **R5.2 Settings.** Settings open on any page. Click it within 5 s.
+- [x] **R5.2 Settings.** *(2026-12-17: run on her say; every act returned, nothing threw.)* Settings open on any page. Click it within 5 s.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-act-recon.ps1 -App settings -IAgree
   ```
 
-- [ ] **R5.3 An elevated Notepad (optional).** Start Notepad as administrator, and read its window number (hwnd) from
+- [x] **R5.3 An elevated Notepad (optional).** *(2026-12-17: run, but stopped before acting: View found 0, most likely the elevated Notepad was in front at the start. Optional; spec.md §9 M44.)* Start Notepad as administrator, and read its window number (hwnd) from
       R3's output. Add `-Elevated <that number>` to R5.1's command. Partway through, the script asks you to bring the
       elevated Notepad to the front.
 

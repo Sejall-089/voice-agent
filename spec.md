@@ -11695,8 +11695,41 @@ Post-v0:
       - Inside or outside was right for all 20 in DIP. The 1 px rounding gap needs a 1 px slack at the box's edge.
       - The watcher's PowerShell host takes about 0.5 s to start (515 and 464 ms), so M44c starts it once per task,
         not per step.
-    - **M44a's read-only recon is done** (R1 to R4, `docs/M44a-recon-runs.md`). **Owed, only on her say: the act
-      recon (R5).** M44b (the engine against fakes) starts on her say.
+    - **Her R5 runs (2026-12-17, on her say): the act recon on an empty Untitled Notepad and on Settings.** Every
+      act returned, none threw, and the window in front stayed the same after each one. Settled means the control
+      count and title were unchanged for 300 ms, polled every 100 ms; with that method nothing reads as settled in
+      under about 450 ms.
+
+      | Act | Call | Settled after | Controls |
+      |---|---|---|---|
+      | Notepad: ExpandCollapse "View" | 44 ms | 487 ms | 39 → 50 |
+      | Notepad: Toggle "Word wrap" (On → Off, then back) | 24, 28 ms | 636, 666 ms | 50 → 39 (the menu closes) |
+      | Notepad: Escape (SendInput) | 9 ms | 459 ms | unchanged |
+      | Notepad: type 9 characters (SendInput, 40 ms each) | 427 ms | 454 ms | read back equal |
+      | Notepad: Ctrl+Z (one SendInput) | 3 ms | 454 ms | empty again |
+      | Notepad: SetValue, then "" | 15, 4 ms | 453, 450 ms | read back equal, then empty |
+      | Settings: SelectionItem.Select "System", then "Home" | 26, 12 ms | 1026, 1746 ms | 91 → 92 → 89 |
+      | Settings: SetValue "dark" in search, then "" | 20, 4 ms | 1427, 541 ms | 89 → 120 → 85 |
+
+      - **A menu opened through the pattern shows its items in the window's own tree**, as when opened by hand
+        (R1.2). Toggling an item closes the menu, so the next round reads it closed.
+      - **Settings' search suggestions are in the same window's tree** (no other window opened).
+      - **For M44d:**
+        - the settle bound is 3 s: the slowest was a Settings page change at 1.75 s, and none hit the recon's 3 s
+          cap;
+        - each act costs about 0.45 s or more of settling, on top of the 0.5 s box;
+        - `setText` uses SetValue (15 ms, read back equal), and `typeText` is only for a field without it (40 ms a
+          character);
+        - a combination in one SendInput works (Ctrl+Z).
+      - **Not measured:** there was no disabled control with Invoke on screen.
+      - **R5.3 (the elevated Notepad) stopped before acting:** "View found 0". The Notepad it read had closed by the
+        time of the check, so which one it was can't be confirmed. Most likely the elevated one was in front at the
+        start: an ordinary process sees nothing inside an elevated window, which is itself the failure shape. The
+        script now stops with that reason when the elevated window is in front at the start.
+      - M44 refuses an elevated window from TARGETFACTS before any UI Automation call, so this shape is not needed
+        to build M44d; a re-run is optional.
+    - **M44a's recon is done** (R1 to R5, `docs/M44a-recon-runs.md`). R5.3 is optional. M44b (the engine against
+      fakes) starts on her say.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

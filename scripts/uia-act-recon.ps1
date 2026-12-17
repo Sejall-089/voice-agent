@@ -196,7 +196,7 @@ function Act([string]$what, [scriptblock]$call) {
   catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $outcome = "THREW $($e.GetType().FullName) (0x{0:X8})" -f $e.HResult }
   $callMs = Ms $sw
   $s = Settle $script:target
-  "  {0}: {1} in {2} ms; settled {3} after {4} ms ({5} -> {6} controls); in front: {7}" -f $what, $outcome, $callMs, $(if ($s.settled) { "" } else { "NOT" }), $s.ms, $before, $s.count, (Front-Now)
+  "  {0}: {1} in {2} ms; {3} after {4} ms ({5} -> {6} controls); in front: {7}" -f $what, $outcome, $callMs, $(if ($s.settled) { "settled" } else { "NOT settled" }), $s.ms, $before, $s.count, (Front-Now)
 }
 
 # Where did a name appear: the window's own tree, or a popup window of the same process?
@@ -231,6 +231,9 @@ $script:target = [ActRecon]::GetForegroundWindow().ToInt64()
 if (-not (Is-App $script:target)) { "STOPPED: the window in front is $(Process-Name $script:target), not $App. Nothing was done."; exit 3 }
 $root = $AE::FromHandle([IntPtr]$script:target)
 "=== $App, hwnd $($script:target), class $([ActRecon]::Cls($script:target))"
+# Her R5.3 (2026-12-17) stopped at "View found 0", most likely because the ELEVATED Notepad was in front at the start:
+# this script, run as an ordinary user, cannot see inside it. Steps 1 to 6 need the ordinary one in front.
+if ($Elevated -ne 0 -and $script:target -eq $Elevated) { "STOPPED: the elevated Notepad is in front. Bring the ORDINARY Untitled Notepad forward first; the script asks for the elevated one at step 7. Nothing was done."; exit 3 }
 
 if ($App -eq "notepad") {
   # Untitled only (English title): nothing is ever typed into a file of hers.
