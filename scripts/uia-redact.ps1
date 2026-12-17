@@ -2,7 +2,7 @@
 #
 # Even in Windows' own apps a control's name can be personal. Found on her first R1 run (2026-12-17):
 #   - Notepad's tabs are named after the OTHER files open in it (and their text items repeat the name);
-#   - Settings' Home page shows the account's name and email, the PC's name and the Wi-Fi network's name.
+#   - Settings' Home page shows the account's name and email, the PC's name and model, and the Wi-Fi network's name.
 # Every such string is collected from the read itself and replaced, wherever it appears in any name, with
 # "<private N>", in the printout AND in an -Out fixture. A fixture is committed to the repo: it must hold no name of
 # hers.
@@ -11,6 +11,8 @@
 
 function Get-PrivateStrings([object[]]$items) {
   $found = New-Object System.Collections.Generic.List[string]
+  # Settings' Home page: its hero block names the PC, and its "Description" line the laptop's model.
+  $hasHero = @($items | Where-Object { "$($_.automationId)$($_.id)" -eq "SystemHeroContentStack" }).Count -gt 0
   foreach ($i in $items) {
     $n = "$($i.name)".Trim()
     if ($n.Length -eq 0) { continue }
@@ -20,7 +22,7 @@ function Get-PrivateStrings([object[]]$items) {
       $title = ($n -replace '\. (Modified|Unmodified)\.$', '').Trim()
       if ($title.Length -gt 0 -and $title -ne "Untitled") { $found.Add($title) }
     }
-    if ($id -eq "UserName" -or $id -eq "UserAccount" -or $id -eq "SystemHeroContentStack" -or $id -like "*NetworkCharmConnectionName") {
+    if (($hasHero -and $id -eq "Description") -or $id -eq "UserName" -or $id -eq "UserAccount" -or $id -eq "SystemHeroContentStack" -or $id -like "*NetworkCharmConnectionName") {
       $found.Add($n)
     }
     foreach ($m in [regex]::Matches($n, '[^\s@,;]+@[^\s@,;]+')) { $found.Add($m.Value) }

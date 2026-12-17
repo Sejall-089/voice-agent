@@ -1,0 +1,1651 @@
+{
+    "elements":  [
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  282,
+                                      "height":  48,
+                                      "x":  1638
+                                  },
+                         "controlType":  "Window",
+                         "automationId":  "TitleBar",
+                         "states":  {
+
+                                    },
+                         "name":  "Settings",
+                         "actions":  [
+                                         "value"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  0,
+                                      "height":  0,
+                                      "x":  0
+                                  },
+                         "controlType":  "MenuBar",
+                         "automationId":  "SystemMenuBar",
+                         "states":  {
+
+                                    },
+                         "name":  "System",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  0,
+                                      "height":  0,
+                                      "x":  0
+                                  },
+                         "controlType":  "MenuItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "expand":  "Collapsed"
+                                    },
+                         "name":  "System",
+                         "actions":  [
+                                         "expand"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  69,
+                                      "height":  48,
+                                      "x":  1713
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "Minimize",
+                         "states":  {
+
+                                    },
+                         "name":  "Minimize Settings",
+                         "actions":  [
+                                         "invoke"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  69,
+                                      "height":  48,
+                                      "x":  1782
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "Maximize",
+                         "states":  {
+
+                                    },
+                         "name":  "Restore Settings",
+                         "actions":  [
+                                         "invoke"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  69,
+                                      "height":  48,
+                                      "x":  1851
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "Close",
+                         "states":  {
+
+                                    },
+                         "name":  "Close Settings",
+                         "actions":  [
+                                         "invoke"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  1920,
+                                      "height":  1008,
+                                      "x":  0
+                                  },
+                         "controlType":  "Window",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Settings",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  24,
+                                      "width":  1563,
+                                      "height":  24,
+                                      "x":  75
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "SettingsLabel",
+                         "states":  {
+
+                                    },
+                         "name":  "Settings",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  12,
+                                      "width":  774,
+                                      "height":  49,
+                                      "x":  573
+                                  },
+                         "controlType":  "Edit",
+                         "automationId":  "CommandSearchTextBox",
+                         "states":  {
+                                        "readOnly":  "False"
+                                    },
+                         "name":  "Search box, Find a setting",
+                         "actions":  [
+                                         "value",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  1920,
+                                      "height":  1008,
+                                      "x":  0
+                                  },
+                         "controlType":  "Custom",
+                         "automationId":  "PermanentNavigationView",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  9,
+                                      "width":  60,
+                                      "height":  54,
+                                      "x":  6
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "NavigationViewBackButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Back",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  false,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  450,
+                                      "height":  1008,
+                                      "x":  0
+                                  },
+                         "controlType":  "Window",
+                         "automationId":  "PaneRoot",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  74,
+                                      "width":  434,
+                                      "height":  113,
+                                      "x":  9
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "UserProfileControlButton",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 4\u003e \u003cprivate 1\u003e",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  87,
+                                      "width":  90,
+                                      "height":  90,
+                                      "x":  25
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "User profile picture",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  106,
+                                      "width":  212,
+                                      "height":  27,
+                                      "x":  134
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "UserName",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 4\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  134,
+                                      "width":  212,
+                                      "height":  24,
+                                      "x":  134
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "UserAccount",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 1\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  212,
+                                      "width":  449,
+                                      "height":  782,
+                                      "x":  1
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "MenuItemsScrollViewer",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  215,
+                                      "width":  419,
+                                      "height":  713,
+                                      "x":  25
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "MenuItemsHost",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  215,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Home",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  227,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  275,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "System",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  287,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  335,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Bluetooth \u0026 devices",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  347,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  396,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Network \u0026 internet",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  408,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  456,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Personalization",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  468,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  516,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Apps",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  528,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  576,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Accounts",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  588,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  636,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Time \u0026 language",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  648,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  696,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Gaming",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  708,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  756,
+                                      "width":  419,
+                                      "height":  53,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Accessibility",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  768,
+                                      "width":  30,
+                                      "height":  29,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  815,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Privacy \u0026 security",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  827,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  875,
+                                      "width":  419,
+                                      "height":  54,
+                                      "x":  25
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "Windows Update",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  887,
+                                      "width":  30,
+                                      "height":  30,
+                                      "x":  40
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  82,
+                                      "width":  116,
+                                      "height":  56,
+                                      "x":  488
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "PermanentNavigationViewBreadcrumbBar",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  82,
+                                      "width":  116,
+                                      "height":  56,
+                                      "x":  488
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Home",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  82,
+                                      "width":  116,
+                                      "height":  56,
+                                      "x":  488
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Home",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  158,
+                                      "width":  1431,
+                                      "height":  850,
+                                      "x":  489
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  158,
+                                      "width":  1431,
+                                      "height":  850,
+                                      "x":  489
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "ItemsControlScrollViewer",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  190,
+                                      "width":  168,
+                                      "height":  89,
+                                      "x":  495
+                                  },
+                         "controlType":  "Image",
+                         "automationId":  "BackgroundImage",
+                         "states":  {
+
+                                    },
+                         "name":  "Desktop preview",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  191,
+                                      "width":  359,
+                                      "height":  96,
+                                      "x":  693
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "SystemHeroContentStack",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 3\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  191,
+                                      "width":  359,
+                                      "height":  36,
+                                      "x":  693
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "Title",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 3\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  227,
+                                      "width":  359,
+                                      "height":  27,
+                                      "x":  693
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "Description",
+                         "states":  {
+
+                                    },
+                         "name":  "<private 5>",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  255,
+                                      "width":  77,
+                                      "height":  32,
+                                      "x":  693
+                                  },
+                         "controlType":  "Hyperlink",
+                         "automationId":  "SystemSettings_PCSystem_RenamePC_HyperlinkButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Rename",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  196,
+                                      "width":  239,
+                                      "height":  78,
+                                      "x":  1316
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "SystemSettings_Home_NetworkStatus_Charm_NetworkCharmButton",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 2\u003e Connected, secured",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  205,
+                                      "width":  161,
+                                      "height":  30,
+                                      "x":  1382
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "{2B3B1639-63E0-4367-A0B7-886E903F35F5}_NetworkCharmConnectionName",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 2\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  238,
+                                      "width":  161,
+                                      "height":  24,
+                                      "x":  1382
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "{2B3B1639-63E0-4367-A0B7-886E903F35F5}_NetworkCharmDescription",
+                         "states":  {
+
+                                    },
+                         "name":  "Connected, secured",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  196,
+                                      "width":  317,
+                                      "height":  78,
+                                      "x":  1567
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "Windows Update",
+                         "states":  {
+
+                                    },
+                         "name":  "Windows Update Last checked: 26 minutes ago",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  205,
+                                      "width":  239,
+                                      "height":  30,
+                                      "x":  1633
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "Title",
+                         "states":  {
+
+                                    },
+                         "name":  "Windows Update",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  238,
+                                      "width":  239,
+                                      "height":  24,
+                                      "x":  1633
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "Action",
+                         "states":  {
+
+                                    },
+                         "name":  "Last checked: 26 minutes ago",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  332,
+                                      "width":  694,
+                                      "height":  478,
+                                      "x":  489
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Recommended settings",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  370,
+                                      "width":  616,
+                                      "height":  39,
+                                      "x":  527
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "TitleContent",
+                         "states":  {
+
+                                    },
+                         "name":  "Recommended settings",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  428,
+                                      "width":  334,
+                                      "height":  28,
+                                      "x":  527
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Recent and commonly used settings",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  491,
+                                      "width":  694,
+                                      "height":  319,
+                                      "x":  489
+                                  },
+                         "controlType":  "List",
+                         "automationId":  "SystemSettings_Home_RecommendedSettings_EntryList_ItemsControl",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  491,
+                                      "width":  694,
+                                      "height":  109,
+                                      "x":  489
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Display",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  493,
+                                      "width":  686,
+                                      "height":  104,
+                                      "x":  491
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Display",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  532,
+                                      "width":  67,
+                                      "height":  28,
+                                      "x":  590
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Display",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  596,
+                                      "width":  694,
+                                      "height":  109,
+                                      "x":  489
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Installed apps",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  598,
+                                      "width":  686,
+                                      "height":  104,
+                                      "x":  491
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Installed apps",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  637,
+                                      "width":  128,
+                                      "height":  28,
+                                      "x":  590
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Installed apps",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  701,
+                                      "width":  694,
+                                      "height":  109,
+                                      "x":  489
+                                  },
+                         "controlType":  "ListItem",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Lock screen",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  703,
+                                      "width":  686,
+                                      "height":  104,
+                                      "x":  491
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Lock screen",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  742,
+                                      "width":  108,
+                                      "height":  28,
+                                      "x":  590
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Lock screen",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  332,
+                                      "width":  690,
+                                      "height":  461,
+                                      "x":  1193
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Try Microsoft 365",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  436,
+                                      "width":  615,
+                                      "height":  41,
+                                      "x":  1231
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Try Microsoft 365",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  495,
+                                      "width":  615,
+                                      "height":  90,
+                                      "x":  1231
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Experience desktop versions of apps like Word, PowerPoint, and more with AI-powered features, secure cloud storage for photos and files, and advanced security.",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  708,
+                                      "width":  195,
+                                      "height":  48,
+                                      "x":  1231
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Try for free",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  805,
+                                      "width":  690,
+                                      "height":  203,
+                                      "x":  1193
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Cloud storage",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  909,
+                                      "width":  615,
+                                      "height":  40,
+                                      "x":  1231
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Cloud storage",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  968,
+                                      "width":  615,
+                                      "height":  40,
+                                      "x":  1231
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "With available storage, you can back up files or send and receive email on Outlook.",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  821,
+                                      "width":  692,
+                                      "height":  186,
+                                      "x":  489
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Bluetooth devices",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  859,
+                                      "width":  616,
+                                      "height":  40,
+                                      "x":  527
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "TitleContent",
+                         "states":  {
+
+                                    },
+                         "name":  "Bluetooth devices",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  917,
+                                      "width":  316,
+                                      "height":  27,
+                                      "x":  527
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Manage, add, and remove devices",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  1004,
+                                      "width":  107,
+                                      "height":  3,
+                                      "x":  1036
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "SystemSettings_Device_BluetoothRadioToggle_ToggleSwitch",
+                         "states":  {
+                                        "toggle":  "Off"
+                                    },
+                         "name":  "Bluetooth",
+                         "actions":  [
+                                         "toggle",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  0,
+                                      "height":  0,
+                                      "x":  0
+                                  },
+                         "controlType":  "List",
+                         "automationId":  "SystemSettings_Devices_HomepageBluetoothDevicesCardDeviceList_SettingsListView",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  0,
+                                      "height":  0,
+                                      "x":  0
+                                  },
+                         "controlType":  "List",
+                         "automationId":  "SystemSettings_Personalize_Theme_Gallery_CapAtSix_GridView",
+                         "states":  {
+
+                                    },
+                         "name":  "Select a theme to apply",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  48,
+                                      "width":  1920,
+                                      "height":  960,
+                                      "x":  0
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     }
+                 ],
+    "windowRect":  {
+                       "y":  -11,
+                       "width":  1942,
+                       "height":  1030,
+                       "x":  -11
+                   },
+    "windowClass":  "ApplicationFrameWindow",
+    "process":  "ApplicationFrameHost"
+}

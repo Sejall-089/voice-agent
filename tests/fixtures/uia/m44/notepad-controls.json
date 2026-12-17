@@ -1,0 +1,734 @@
+{
+    "elements":  [
+                     {
+                         "rect":  {
+                                      "y":  226,
+                                      "width":  1301,
+                                      "height":  724,
+                                      "x":  123
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  226,
+                                      "width":  1301,
+                                      "height":  724,
+                                      "x":  123
+                                  },
+                         "controlType":  "Document",
+                         "automationId":  "",
+                         "states":  {
+                                        "readOnly":  "False"
+                                    },
+                         "name":  "Text editor",
+                         "actions":  [
+                                         "value"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  976,
+                                      "height":  48,
+                                      "x":  183
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  976,
+                                      "height":  48,
+                                      "x":  183
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  976,
+                                      "height":  48,
+                                      "x":  183
+                                  },
+                         "controlType":  "Tab",
+                         "automationId":  "Tabs",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  923,
+                                      "height":  48,
+                                      "x":  186
+                                  },
+                         "controlType":  "List",
+                         "automationId":  "TabListView",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  151,
+                                      "height":  48,
+                                      "x":  195
+                                  },
+                         "controlType":  "TabItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "\u003cprivate 3\u003e. Modified.",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  140,
+                                      "width":  82,
+                                      "height":  23,
+                                      "x":  208
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 3\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  151,
+                                      "height":  48,
+                                      "x":  346
+                                  },
+                         "controlType":  "TabItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "\u003cprivate 2\u003e. Modified.",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  140,
+                                      "width":  82,
+                                      "height":  23,
+                                      "x":  359
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 2\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  151,
+                                      "height":  48,
+                                      "x":  497
+                                  },
+                         "controlType":  "TabItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "\u003cprivate 5\u003e. Modified.",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  140,
+                                      "width":  82,
+                                      "height":  23,
+                                      "x":  511
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 5\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  151,
+                                      "height":  48,
+                                      "x":  649
+                                  },
+                         "controlType":  "TabItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "\u003cprivate 1\u003e. Modified.",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  140,
+                                      "width":  82,
+                                      "height":  23,
+                                      "x":  662
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 1\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  151,
+                                      "height":  48,
+                                      "x":  800
+                                  },
+                         "controlType":  "TabItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "selected":  "False"
+                                    },
+                         "name":  "\u003cprivate 4\u003e. Unmodified.",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  140,
+                                      "width":  119,
+                                      "height":  23,
+                                      "x":  814
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "\u003cprivate 4\u003e",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  128,
+                                      "width":  163,
+                                      "height":  48,
+                                      "x":  946
+                                  },
+                         "controlType":  "TabItem",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Untitled. Unmodified.",
+                         "actions":  [
+                                         "select",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  140,
+                                      "width":  67,
+                                      "height":  23,
+                                      "x":  965
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Untitled",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  134,
+                                      "width":  48,
+                                      "height":  36,
+                                      "x":  1048
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "CloseButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Close Tab",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  137,
+                                      "width":  45,
+                                      "height":  36,
+                                      "x":  1114
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "AddButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Add New Tab",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  1301,
+                                      "height":  50,
+                                      "x":  123
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  1301,
+                                      "height":  50,
+                                      "x":  123
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  239,
+                                      "height":  48,
+                                      "x":  123
+                                  },
+                         "controlType":  "MenuBar",
+                         "automationId":  "MenuBar",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  62,
+                                      "height":  48,
+                                      "x":  129
+                                  },
+                         "controlType":  "MenuItem",
+                         "automationId":  "File",
+                         "states":  {
+                                        "expand":  "Collapsed"
+                                    },
+                         "name":  "File",
+                         "actions":  [
+                                         "invoke",
+                                         "expand",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  66,
+                                      "height":  48,
+                                      "x":  203
+                                  },
+                         "controlType":  "MenuItem",
+                         "automationId":  "Edit",
+                         "states":  {
+                                        "expand":  "Collapsed"
+                                    },
+                         "name":  "Edit",
+                         "actions":  [
+                                         "invoke",
+                                         "expand",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  75,
+                                      "height":  48,
+                                      "x":  281
+                                  },
+                         "controlType":  "MenuItem",
+                         "automationId":  "View",
+                         "states":  {
+                                        "expand":  "Collapsed"
+                                    },
+                         "name":  "View",
+                         "actions":  [
+                                         "invoke",
+                                         "expand",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  84,
+                                      "height":  48,
+                                      "x":  1175
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "RewriteDropDownButton",
+                         "states":  {
+                                        "expand":  "Collapsed"
+                                    },
+                         "name":  "Writing tools",
+                         "actions":  [
+                                         "invoke",
+                                         "expand",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  178,
+                                      "width":  45,
+                                      "height":  45,
+                                      "x":  1265
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "FREButton",
+                         "states":  {
+
+                                    },
+                         "name":  "What\u0027s new",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  45,
+                                      "height":  48,
+                                      "x":  1316
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "AvatarButton",
+                         "states":  {
+
+                                    },
+                         "name":  "User avatar",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  45,
+                                      "height":  48,
+                                      "x":  1367
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "SettingsButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Settings",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  950,
+                                      "width":  1301,
+                                      "height":  48,
+                                      "x":  123
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  false,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  950,
+                                      "width":  1301,
+                                      "height":  48,
+                                      "x":  123
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  false,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  962,
+                                      "width":  88,
+                                      "height":  24,
+                                      "x":  147
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "ContentTextBlock",
+                         "states":  {
+
+                                    },
+                         "name":  "Line 1,\nColumn 1",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  962,
+                                      "width":  98,
+                                      "height":  24,
+                                      "x":  281
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "ContentTextBlock",
+                         "states":  {
+
+                                    },
+                         "name":  "0 characters",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  962,
+                                      "width":  47,
+                                      "height":  24,
+                                      "x":  868
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "ContentTextBlock",
+                         "states":  {
+
+                                    },
+                         "name":  "Zoom",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  962,
+                                      "width":  136,
+                                      "height":  24,
+                                      "x":  969
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "ContentTextBlock",
+                         "states":  {
+
+                                    },
+                         "name":  " Windows (CRLF)",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  962,
+                                      "width":  54,
+                                      "height":  24,
+                                      "x":  1222
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "ContentTextBlock",
+                         "states":  {
+
+                                    },
+                         "name":  " UTF-8",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     }
+                 ],
+    "windowRect":  {
+                       "y":  114,
+                       "width":  1319,
+                       "height":  893,
+                       "x":  114
+                   },
+    "windowClass":  "Notepad",
+    "process":  "Notepad"
+}

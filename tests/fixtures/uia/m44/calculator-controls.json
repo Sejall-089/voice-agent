@@ -1,0 +1,1015 @@
+{
+    "elements":  [
+                     {
+                         "rect":  {
+                                      "y":  164,
+                                      "width":  282,
+                                      "height":  48,
+                                      "x":  736
+                                  },
+                         "controlType":  "Window",
+                         "automationId":  "TitleBar",
+                         "states":  {
+
+                                    },
+                         "name":  "Calculator",
+                         "actions":  [
+                                         "value"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  0,
+                                      "height":  0,
+                                      "x":  0
+                                  },
+                         "controlType":  "MenuBar",
+                         "automationId":  "SystemMenuBar",
+                         "states":  {
+
+                                    },
+                         "name":  "System",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  0,
+                                      "width":  0,
+                                      "height":  0,
+                                      "x":  0
+                                  },
+                         "controlType":  "MenuItem",
+                         "automationId":  "",
+                         "states":  {
+                                        "expand":  "Collapsed"
+                                    },
+                         "name":  "System",
+                         "actions":  [
+                                         "expand"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  164,
+                                      "width":  69,
+                                      "height":  48,
+                                      "x":  811
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "Minimize",
+                         "states":  {
+
+                                    },
+                         "name":  "Minimize Calculator",
+                         "actions":  [
+                                         "invoke"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  164,
+                                      "width":  69,
+                                      "height":  48,
+                                      "x":  880
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "Maximize",
+                         "states":  {
+
+                                    },
+                         "name":  "Maximize Calculator",
+                         "actions":  [
+                                         "invoke"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  164,
+                                      "width":  69,
+                                      "height":  48,
+                                      "x":  949
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "Close",
+                         "states":  {
+
+                                    },
+                         "name":  "Close Calculator",
+                         "actions":  [
+                                         "invoke"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  164,
+                                      "width":  480,
+                                      "height":  798,
+                                      "x":  538
+                                  },
+                         "controlType":  "Window",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "Calculator",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  176,
+                                      "width":  82,
+                                      "height":  24,
+                                      "x":  610
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "AppName",
+                         "states":  {
+
+                                    },
+                         "name":  "Calculator",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  212,
+                                      "width":  480,
+                                      "height":  750,
+                                      "x":  538
+                                  },
+                         "controlType":  "Custom",
+                         "automationId":  "NavView",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  221,
+                                      "width":  60,
+                                      "height":  54,
+                                      "x":  544
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "TogglePaneButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Open Navigation",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  224,
+                                      "width":  480,
+                                      "height":  731,
+                                      "x":  538
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  318,
+                                      "width":  480,
+                                      "height":  113,
+                                      "x":  538
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "CalculatorResults",
+                         "states":  {
+
+                                    },
+                         "name":  "Display is 0",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  224,
+                                      "width":  48,
+                                      "height":  48,
+                                      "x":  958
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "HistoryButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Open history flyout",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  433,
+                                      "width":  468,
+                                      "height":  47,
+                                      "x":  545
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "MemoryPanel",
+                         "states":  {
+
+                                    },
+                         "name":  "Memory controls",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  433,
+                                      "width":  75,
+                                      "height":  47,
+                                      "x":  545
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "ClearMemoryButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Clear all memory",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  false,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  433,
+                                      "width":  75,
+                                      "height":  47,
+                                      "x":  623
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "MemRecall",
+                         "states":  {
+
+                                    },
+                         "name":  "Memory recall",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  false,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  433,
+                                      "width":  76,
+                                      "height":  47,
+                                      "x":  701
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "MemPlus",
+                         "states":  {
+
+                                    },
+                         "name":  "Memory add",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  433,
+                                      "width":  75,
+                                      "height":  47,
+                                      "x":  780
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "MemMinus",
+                         "states":  {
+
+                                    },
+                         "name":  "Memory subtract",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  433,
+                                      "width":  76,
+                                      "height":  47,
+                                      "x":  858
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "memButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Memory store",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  433,
+                                      "width":  75,
+                                      "height":  47,
+                                      "x":  938
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "MemoryButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Open memory flyout",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  false,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  483,
+                                      "width":  468,
+                                      "height":  75,
+                                      "x":  545
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "DisplayControls",
+                         "states":  {
+
+                                    },
+                         "name":  "Display controls",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  483,
+                                      "width":  115,
+                                      "height":  75,
+                                      "x":  545
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "percentButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Percent",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  483,
+                                      "width":  114,
+                                      "height":  75,
+                                      "x":  662
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "clearEntryButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Clear entry",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  483,
+                                      "width":  114,
+                                      "height":  75,
+                                      "x":  780
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "clearButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Clear",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  483,
+                                      "width":  114,
+                                      "height":  75,
+                                      "x":  899
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "backSpaceButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Backspace",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  561,
+                                      "width":  349,
+                                      "height":  76,
+                                      "x":  545
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "StandardFunctions",
+                         "states":  {
+
+                                    },
+                         "name":  "Standard functions",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  561,
+                                      "width":  115,
+                                      "height":  76,
+                                      "x":  545
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "invertButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Reciprocal",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  561,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  662
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "xpower2Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Square",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  561,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  780
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "squareRootButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Square root",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  561,
+                                      "width":  114,
+                                      "height":  393,
+                                      "x":  899
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "StandardOperators",
+                         "states":  {
+
+                                    },
+                         "name":  "Standard operators",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  561,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  899
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "divideButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Divide by",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  641,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  899
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "multiplyButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Multiply by",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  720,
+                                      "width":  114,
+                                      "height":  77,
+                                      "x":  899
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "minusButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Minus",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  800,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  899
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "plusButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Plus",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  878,
+                                      "width":  114,
+                                      "height":  77,
+                                      "x":  899
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "equalButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Equals",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  641,
+                                      "width":  349,
+                                      "height":  314,
+                                      "x":  545
+                                  },
+                         "controlType":  "Group",
+                         "automationId":  "NumberPad",
+                         "states":  {
+
+                                    },
+                         "name":  "Number pad",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  879,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  662
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num0Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Zero",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  800,
+                                      "width":  115,
+                                      "height":  77,
+                                      "x":  545
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num1Button",
+                         "states":  {
+
+                                    },
+                         "name":  "One",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  800,
+                                      "width":  114,
+                                      "height":  77,
+                                      "x":  662
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num2Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Two",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  800,
+                                      "width":  114,
+                                      "height":  77,
+                                      "x":  780
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num3Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Three",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  720,
+                                      "width":  115,
+                                      "height":  76,
+                                      "x":  545
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num4Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Four",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  720,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  662
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num5Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Five",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  720,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  780
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num6Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Six",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  641,
+                                      "width":  115,
+                                      "height":  77,
+                                      "x":  545
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num7Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Seven",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  641,
+                                      "width":  114,
+                                      "height":  77,
+                                      "x":  662
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num8Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Eight",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  641,
+                                      "width":  114,
+                                      "height":  77,
+                                      "x":  780
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "num9Button",
+                         "states":  {
+
+                                    },
+                         "name":  "Nine",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  879,
+                                      "width":  114,
+                                      "height":  76,
+                                      "x":  780
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "decimalSeparatorButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Decimal separator",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  879,
+                                      "width":  115,
+                                      "height":  76,
+                                      "x":  545
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "negateButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Positive negative",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  226,
+                                      "width":  123,
+                                      "height":  40,
+                                      "x":  610
+                                  },
+                         "controlType":  "Text",
+                         "automationId":  "Header",
+                         "states":  {
+
+                                    },
+                         "name":  "Standard Calculator mode",
+                         "actions":  [
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  224,
+                                      "width":  48,
+                                      "height":  48,
+                                      "x":  748
+                                  },
+                         "controlType":  "Button",
+                         "automationId":  "NormalAlwaysOnTopButton",
+                         "states":  {
+
+                                    },
+                         "name":  "Keep on top",
+                         "actions":  [
+                                         "invoke",
+                                         "scrollItem"
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     },
+                     {
+                         "rect":  {
+                                      "y":  212,
+                                      "width":  480,
+                                      "height":  750,
+                                      "x":  538
+                                  },
+                         "controlType":  "Pane",
+                         "automationId":  "",
+                         "states":  {
+
+                                    },
+                         "name":  "",
+                         "actions":  [
+
+                                     ],
+                         "enabled":  true,
+                         "password":  false
+                     }
+                 ],
+    "windowRect":  {
+                       "y":  163,
+                       "width":  502,
+                       "height":  810,
+                       "x":  527
+                   },
+    "windowClass":  "ApplicationFrameWindow",
+    "process":  "ApplicationFrameHost"
+}

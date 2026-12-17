@@ -11641,7 +11641,12 @@ Post-v0:
         `<private N>` in both name-printing recons and in any fixture. For M44 itself: the task request sends
         control names to OpenAI, so M44e's PRIVACY.md line must say names can include file names and the account's
         name and email. The `[task]` log already holds no names.
-    - **Owed, her runs:** the three `-Out` saves (R1.1, R1.3, R1.4) again; the
+    - **The R1 fixtures, saved by her re-run (2026-12-17):** `tests/fixtures/uia/m44/notepad-controls.json` (37
+      elements), `settings-controls.json` (85) and `calculator-controls.json` (51), each with every element's type,
+      automation id, rect, actions, states and enabled flag. Personal names are `<private N>`. The laptop's model on
+      Settings' Home page was patched by hand, and the redaction now covers that line too. M44b's `FakeElements`
+      is built from these files.
+    - **Owed, her runs:** the
       re-find recon with a resize and a scroll; target-facts with a terminal, an elevated Notepad, the Run box and
       the Voice Agent window open; and `task-press` at 100% and at 125% or 150% scale. Then, only on her say, the act
       recon.

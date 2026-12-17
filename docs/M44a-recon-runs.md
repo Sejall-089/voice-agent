@@ -1,7 +1,7 @@
 # M44a recon runs: what to run, and what to send back
 
 > **R1 RUN 2026-12-17 by Sejal: all five printed; R1.1, R1.3 and R1.4's `-Out` saves failed (a script bug, fixed),
-> so those three are run again for their files.** Her names also showed (finding P1, spec.md §9 M44): now replaced
+> so those three were run again for their files: saved the same day, now in `tests/fixtures/uia/m44/`.** Her names also showed (finding P1, spec.md §9 M44): now replaced
 > with `<private N>`. R2 to R4 not yet run.
 >
 > These are the recon runs M44a owes before any M44 code is written (docs/M44-plan.md, "Recon
@@ -46,7 +46,7 @@ watches *your* clicks. R5 acts, and is run only when you say so.
 It answers which controls "Do it" could press, toggle, expand, select or type into, and which it could only point
 at. It also says how long that read takes.
 
-- [x] **R1.1 Notepad, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again for the file.)* Open a **new, empty** Notepad (title "Untitled"). Run the command, then click
+- [x] **R1.1 Notepad, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again the same day; the file is in `tests/fixtures/uia/m44/`.)* Open a **new, empty** Notepad (title "Untitled"). Run the command, then click
       Notepad.
 
   ```powershell
@@ -62,13 +62,13 @@ at. It also says how long that read takes.
   ```
 
   This shows whether "Word wrap" is in Notepad's own tree while the menu is open.
-- [x] **R1.3 Settings, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again for the file.)* Open **Settings** (Win+I) on any page.
+- [x] **R1.3 Settings, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again the same day; the file is in `tests/fixtures/uia/m44/`.)* Open **Settings** (Win+I) on any page.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-patterns-recon.ps1 -Names -Out settings-controls.json
   ```
 
-- [x] **R1.4 Calculator, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again for the file.)* Open **Calculator**.
+- [x] **R1.4 Calculator, with names.** *(2026-12-17: printed; the `-Out` save failed on a script bug, now fixed. Run again the same day; the file is in `tests/fixtures/uia/m44/`.)* Open **Calculator**.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uia-patterns-recon.ps1 -Names -Out calculator-controls.json
