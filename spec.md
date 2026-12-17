@@ -12011,6 +12011,39 @@ Post-v0:
       - **Not done here:** the real `TaskWindowReader` (follow the window in front each round, `TASKENUM` and
         `TARGETFACTS`), wired in M44e with the hands; the box hugging the word inside a control.
       - **Next:** M44e (wiring and words), on her say.
+    - **M44e, wiring and words, started 2026-12-17 on her say; its own plan approved in Plan Mode the same day**
+      (`docs/M44-plan.md`, "Since approval (M44e's own plan)").
+      - **The gap:** reading main showed focus and the job were unsettled.
+        - An island that loses focus between steps detaches its job (M25), and a detached job pauses before every
+          foreground-only step.
+        - A confirm window takes focus, then closes.
+      - **Her answers:**
+        - a running task lives in the jobs notch: the island shows and speaks the start, then steps aside, and the
+          end comes back to it;
+        - the hotkey pauses a task between steps, and Resume in its row carries on.
+      - **M44e-1, the focus recon** (`scripts/ask-recon/focus-handback.ts`, her runs 2026-12-17):
+        - **How it works:** "her window" is a WinForms form in a separate process. The island-like and confirm-like
+          windows use the real ones' options. She gives the input that grants the app the right to take focus: a
+          hotkey press for the start, and a click on "Yes" for the confirm. Only trials that began with our window
+          focused count.
+        - **Run 1:** hiding only, UI Automation's `SetFocus`, and `SetForegroundWindow` from a helper all failed, 0
+          of 18. Each time, our HIDDEN window stayed counted as in front.
+        - **Run 2** stalled. Run 3 found the script's own reply queue could fall one behind; that was fixed.
+        - **Run 3:** `blur` and `minimize` each handed the keyboard to some OTHER app's window (0 of 4: ruled out,
+          worse than nothing). `SetForegroundWindow` alone got 1 of 2; Alt then `SetForegroundWindow` got 2 of 2.
+        - **Run 4:**
+
+          | Method | Start | Confirm |
+          |---|---|---|
+          | Alt, then `SetForegroundWindow` | 4 of 4 | 4 of 4 |
+          | `SetForegroundWindow` alone | 3 of 4 (refused once, `SETFG 0`) | 4 of 4 |
+
+          The confirm window took the keyboard by itself with her window in front 8 of 8.
+        - **Built as measured:** the input host sends one Alt press and release, only when the window in front is
+          one of the app's own, then calls `SetForegroundWindow` on her window, and the foreground is read back. If
+          her window is not in front then, the run ends with "I couldn't bring that window back to the front, so I
+          stopped." and nothing is acted on.
+        - The recon's hotkey is Ctrl+Shift+K, because F9 needs Fn on her keyboard (her ask).
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
