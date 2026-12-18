@@ -23,6 +23,7 @@
 import { UserFixableError } from "../../errors.ts";
 import type { RiskPolicy } from "../../risk.ts";
 import { actRefusalSentence, type ActRequest } from "../../task/act.ts";
+import type { TaskStepDeps } from "../../task/engine.ts";
 import { isRiskyControl } from "../../task/riskyNames.ts";
 import type { ControlAction, TaskControl } from "../../task/types.ts";
 import type { Tool, ToolDeps, ToolInput, ToolSchema } from "../../types.ts";
@@ -70,6 +71,23 @@ function riskOf(spec: ControlToolSpec): RiskPolicy<ToolInput, ToolDeps> {
   };
 }
 
+// M44 F10 (her re-watch, 2026-12-18): on the desktop, "delete this file" asked "Press Delete…?", she approved, and only
+// then was the press refused, because the window's kind was judged in the handler, AFTER the planner's narration and
+// confirm (M21: a confirm must describe what will actually happen). Every refusal the handler can make before acting
+// is judged here, and called by the narration and the confirm summary too, which run first: a throw from either ends
+// the step as a refusal in these words before anything is shown or asked. The handler calls it again, unchanged.
+// A control with no action is not refused: it is pointed at, for her to click.
+function refuseUnlessActable(task: TaskStepDeps, control: TaskControl, spec: ControlToolSpec): void {
+  requireOrdinary(task);
+  if (control.actions.length === 0) return;
+  if (!control.actions.includes(spec.action)) throw new UserFixableError(actRefusalSentence("unsupported"));
+  if (!control.enabled) throw new UserFixableError(actRefusalSentence("disabled"));
+  // Text never goes into a password field or a read-only one. Checked here on this round's read AND by the hands
+  // on the element they find again (core/task/act.ts judgeFind): either alone refuses.
+  if (spec.action === "value" && control.password) throw new UserFixableError(actRefusalSentence("password"));
+  if (spec.action === "value" && control.readOnly !== false) throw new UserFixableError(actRefusalSentence("readonly"));
+}
+
 function controlTool(spec: ControlToolSpec): Tool {
   return {
     name: spec.name,
@@ -90,12 +108,15 @@ function controlTool(spec: ControlToolSpec): Tool {
       : {
           confirmSummary: (input: ToolInput, deps: ToolDeps): string => {
             const task = taskOf(deps, spec.name);
-            return spec.asking!(controlOf(task, spec.name), input, windowWords(task));
+            const control = controlOf(task, spec.name);
+            refuseUnlessActable(task, control, spec);
+            return spec.asking!(control, input, windowWords(task));
           },
         }),
     narrate: (input: ToolInput, deps: ToolDeps): string => {
       const task = taskOf(deps, spec.name);
       const control = controlOf(task, spec.name);
+      refuseUnlessActable(task, control, spec);
       if (control.actions.length === 0) return `Click "${control.name}" yourself.`;
       return spec.doing(control, input);
     },
@@ -103,18 +124,13 @@ function controlTool(spec: ControlToolSpec): Tool {
     handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
       const task = taskOf(deps, spec.name);
       const control = controlOf(task, spec.name);
-      // Before anything is drawn: the window's kind (her app's own window, an elevated one, a terminal...).
-      requireOrdinary(task);
+      // Before anything is drawn: the window's kind (her app's own window, an elevated one, a terminal...) and the
+      // control. Already judged by the narration or the confirm (F10); judged again here, as before.
+      refuseUnlessActable(task, control, spec);
       if (control.actions.length === 0) {
         task.handedToHer();
         return await pointAndWait(task, control, deps);
       }
-      if (!control.actions.includes(spec.action)) throw new UserFixableError(actRefusalSentence("unsupported"));
-      if (!control.enabled) throw new UserFixableError(actRefusalSentence("disabled"));
-      // Text never goes into a password field or a read-only one. Checked here on this round's read AND by the hands
-      // on the element they find again (core/task/act.ts judgeFind): either alone refuses.
-      if (spec.action === "value" && control.password) throw new UserFixableError(actRefusalSentence("password"));
-      if (spec.action === "value" && control.readOnly !== false) throw new UserFixableError(actRefusalSentence("readonly"));
       const request = spec.request(input);
       const outcome = await withBriefBox(task, control, deps, () =>
         task.hands.act({ handle: task.window.handle, windowRect: task.window.windowRect }, control, request),

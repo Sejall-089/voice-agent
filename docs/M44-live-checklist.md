@@ -280,6 +280,11 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   desktop is never acted on (`requireOrdinary` in the handler, after the gate). Nothing was pressed, but she was asked
   to approve an act that could not happen (CLAUDE.md, M21: a confirm must describe what will actually happen). The
   window's kind should be judged before the confirm, as `prepare` settles an act before its dialog.
+  **Fixed 2026-12-18** (her call): every refusal an act can meet before acting (the window's kind, an action the
+  control does not offer, a greyed-out control, a password or read-only field) is judged in the narration and the
+  confirm summary, which the planner runs first, and again in the handler. A throw from either ends the step as a
+  refusal in the same words, before any line or dialog. 9 of 10 mutations caught; the tenth removes the handler's
+  own check, which the narration or the confirm always runs before (a duplicate on purpose). Re-watch: R.5.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
@@ -309,3 +314,9 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       File Explorer, select `test-delete.txt` and **say** "delete this file". **Expect:** a task with a confirm before
       Delete (redo of 4.3); its `[main]` line also says `app: named`.
   *(Sejal, re-watch 2026-12-18: Calculator PASSED (3.6 ticked): `[pointing] app in front 29 ms (named)`, five presses, 84, no openApp. Delete was tried on the DESKTOP, not in an Explorer window, so this half is not yet watched as written. There, the first try became a task, showed the confirm "Press Delete…?", she approved, and only then was the press refused (the desktop is not acted on, by design): F10. The next three tries were answered in words.)*
+- [ ] **R.5 (F10, and R.4's delete half)** Restart the app. On the **desktop**, select `test-delete.txt` and **say**
+      "delete this file". **Expect:** **no** "Press Delete…?" dialog; the answer says it does not act on the desktop
+      (in its own words, or "I couldn't finish it: …"). Log: `[task] round 1 | tool pressKeys | … | outcome refused`
+      with **no** `[main] confirm window shown` before it (or no task at all). Then open the file's folder in a **File
+      Explorer window**, select it, and **say** "delete this file": a confirm before Delete, **approve**, and the file
+      goes to the Recycle Bin (`tier dangerous | outcome ok`).

@@ -49,7 +49,9 @@ export const typeTextTool: Tool = {
   background: "foreground-only",
   planPhrase: "type text",
   resolvesReferences: false,
-  narrate: (input: ToolInput): string => {
+  // F10: the window's kind is judged before the line is shown, not only in the handler.
+  narrate: (input: ToolInput, deps: ToolDeps): string => {
+    requireOrdinary(taskOf(deps, "typeText"));
     const text = input["text"];
     const count = typeof text === "string" ? text.length : 0;
     return count === 1 ? "Typing 1 character." : `Typing ${count} characters.`;
@@ -102,9 +104,17 @@ export const pressKeysTool: Tool = {
   planPhrase: "press keys",
   resolvesReferences: false,
   confirmLabel: "Press keys",
-  confirmSummary: (input: ToolInput, deps: ToolDeps): string =>
-    `Press ${comboOf(input).label} in ${windowWords(taskOf(deps, "pressKeys"))}?`,
-  narrate: (input: ToolInput): string => `Pressing ${comboOf(input).label}.`,
+  // F10: the window's kind is judged before the dialog and the line, not only in the handler: on the desktop, "Press
+  // Delete…?" was asked, approved, and then refused.
+  confirmSummary: (input: ToolInput, deps: ToolDeps): string => {
+    const task = taskOf(deps, "pressKeys");
+    requireOrdinary(task);
+    return `Press ${comboOf(input).label} in ${windowWords(task)}?`;
+  },
+  narrate: (input: ToolInput, deps: ToolDeps): string => {
+    requireOrdinary(taskOf(deps, "pressKeys"));
+    return `Pressing ${comboOf(input).label}.`;
+  },
   narrateAs: "shown",
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const task = taskOf(deps, "pressKeys");

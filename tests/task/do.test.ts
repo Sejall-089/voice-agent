@@ -294,6 +294,80 @@ describe("refusals before anything is acted on", () => {
   });
 });
 
+// M44 F10 (her re-watch, 2026-12-18): on the desktop, "Press Delete…?" was asked, she approved, and only then was the
+// press refused. Every refusal is now judged before the dialog and before the line in the notch.
+describe("F10: a refusal comes before any confirm or line, never after an approval", () => {
+  const KINDS: TargetKind[] = ["desktop", "terminal", "elevated", "own", "browser", "unreadable"];
+
+  it.each(KINDS)("a risky key in a %s window: no dialog, no line, nothing pressed, the reason fed back", async (target) => {
+    const w = world({ target, confirms: [true], replies: [call("pressKeys", { keys: "Delete" }), call("cannot", { reason: "x" })] });
+    await w.planner.run("delete this file");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.gate.said).toEqual([]);
+    expect(w.hands.calls).toEqual([]);
+    expect(w.model.requests[1]).toContain("1. pressKeys: it was not done: ");
+  });
+
+  it.each(KINDS)("a risky control in a %s window: no dialog, no line, nothing pressed", async (target) => {
+    const w = world({ target, windows: [renamed("Delete")], confirms: [true], replies: [call("pressControl", { number: CLOSE_TAB }), call("cannot", { reason: "x" })] });
+    await w.planner.run("delete it");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.gate.said).toEqual([]);
+    expect(w.hands.calls).toEqual([]);
+    expect(w.screen.pointed).toEqual([]);
+  });
+
+  // The ordinary (caution) acts: no "Step 1: …" line in the notch before the refusal either.
+  it.each(KINDS)("a harmless key, button or typing in a %s window: no line in the notch first", async (target) => {
+    const w = world({
+      target,
+      replies: [call("pressKeys", { keys: "Tab" }), call("pressControl", { number: VIEW }), call("typeText", { text: "hi" }), call("cannot", { reason: "x" })],
+    });
+    await w.planner.run("do it");
+    expect(w.gate.said).toEqual([]);
+    expect(w.hands.calls).toEqual([]);
+  });
+
+  it.each(KINDS)("a control with no action in a %s window: refused, never pointed at, no line", async (target) => {
+    const w = world({ target, replies: [call("pressControl", { number: NO_ACTION }), call("cannot", { reason: "x" })] });
+    await w.planner.run("click that");
+    expect(w.screen.pointed).toEqual([]);
+    expect(w.gate.said).toEqual([]);
+    expect(w.model.requests[1]).toMatch(/1\. pressControl on ".*": it was not done: /);
+  });
+
+  it("the live case: Delete on the desktop is refused in the app's words, with no 'Press Delete…?' first", async () => {
+    const w = world({ target: "desktop", confirms: [true], replies: [call("pressKeys", { keys: "Delete" }), call("cannot", { reason: "x" })] });
+    await w.planner.run("Delete this file.");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.model.requests[1]).toContain("1. pressKeys: it was not done: I don't act on the taskbar or the desktop.");
+  });
+
+  it("a greyed-out risky control in an ordinary window: refused before its dialog", async () => {
+    const read = renamed("Delete");
+    const grey = { ...read, elements: read.elements.map((element) => (element.name === "Delete" ? { ...element, enabled: false } : element)) };
+    const w = world({ windows: [grey], confirms: [true], replies: [call("pressControl", { number: CLOSE_TAB }), call("cannot", { reason: "x" })] });
+    await w.planner.run("delete it");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.hands.calls).toEqual([]);
+    expect(w.model.requests[1]).toContain("That control is greyed out.");
+  });
+
+  it("typing in a window it does not act in: no 'Typing…' line first", async () => {
+    const w = world({ target: "terminal", replies: [call("typeText", { text: "hi" }), call("cannot", { reason: "x" })] });
+    await w.planner.run("type hi");
+    expect(w.gate.said).toEqual([]);
+    expect(w.hands.calls).toEqual([]);
+  });
+
+  it("an ordinary window still asks first, then acts: the check refuses nothing it should not", async () => {
+    const w = world({ windows: [renamed("Delete")], confirms: [true], replies: [call("pressControl", { number: CLOSE_TAB }), call("done", { summary: "x" })] });
+    await w.planner.run("delete it");
+    expect(w.shell.confirmMessages).toEqual(['Step 1: Press "Delete" in Untitled - Notepad?']);
+    expect(w.hands.calls).toHaveLength(1);
+  });
+});
+
 describe("a control with no action: pointed at, and she clicks it (her answer)", () => {
   it("draws the held box, waits for her press inside it, and carries on without acting or settling", async () => {
     const w = world({ replies: [call("pressControl", { number: NO_ACTION }), call("done", { summary: "x" })] });

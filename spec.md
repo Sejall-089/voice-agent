@@ -12229,7 +12229,11 @@ Post-v0:
           that half is not yet watched as written. **F10:** there the task showed the confirm "Press Delete…?", she
           approved, and only then did `pressKeys` refuse (the desktop is never acted on): the window's kind is
           judged in the handler, after the gate. Nothing was pressed, but she approved an act that could not happen
-          (M21). The kind should be judged before the confirm. Four older evals (planChoice, realtimeH1,
+          (M21). The kind should be judged before the confirm. **Fixed 2026-12-18** (her call): every refusal an
+          act can meet before acting (window kind, unsupported action, greyed out, password or read-only field) is
+          judged in the narration and the confirm summary, which the planner runs first, and again in the handler;
+          9 of 10 mutations caught, the tenth (the handler's own check) a duplicate the narration or confirm always
+          runs before. Re-watch R.5 owed, with R.4's delete in an Explorer window. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
