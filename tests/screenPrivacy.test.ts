@@ -53,7 +53,7 @@ describe("the screenshot reaches the model and nothing else", () => {
     expect(lines.join("\n")).not.toContain(PIXELS);
     // The console says how big it was, and nothing more.
     // A real (if tiny) picture is never reported as "0 KB".
-    expect(lines.some((line) => line.includes("screen: 1 KB]"))).toBe(true);
+    expect(lines.some((line) => line.includes("screen: 1 KB; app: none]"))).toBe(true);
   });
 
   it("with the setting off, nothing is captured and the model is sent no screen", async () => {
@@ -74,8 +74,8 @@ describe("the screenshot reaches the model and nothing else", () => {
     expect("screen" in w.llm.contexts[0]!).toBe(false);
     // M36 fix (H5): the model is told the setting is off, and the console says "off", not "none".
     expect(w.llm.contexts[0]!.screenOff).toBe(true);
-    expect(lines.some((line) => line.includes("screen: off]"))).toBe(true);
-    expect(lines.some((line) => line.includes("screen: none]"))).toBe(false);
+    expect(lines.some((line) => line.includes("screen: off; app: none]"))).toBe(true);
+    expect(lines.some((line) => line.includes("screen: none; app: none]"))).toBe(false);
   });
 
   // M36 fix (H5c): a question about the screen, the setting off: the clipboard is withheld and the
@@ -117,6 +117,6 @@ describe("the screenshot reaches the model and nothing else", () => {
     await settle();
 
     expect("screenOff" in w.llm.contexts[0]!).toBe(false);
-    expect(lines.some((line) => line.includes("screen: none]"))).toBe(true);
+    expect(lines.some((line) => line.includes("screen: none; app: none]"))).toBe(true);
   });
 });

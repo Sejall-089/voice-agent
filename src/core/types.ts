@@ -12,6 +12,7 @@ import type {
 } from "../main/shell/OSShell.ts";
 import type { DraftStore } from "./draft.ts";
 import type { Screenshot } from "./screen/screenshot.ts";
+import type { FrontAppFacts } from "./screen/frontApp.ts";
 import type { LLMPurpose } from "./llm/usage.ts";
 import type { SpokenText } from "./speech.ts";
 import type { SpeechStore } from "./speechStore.ts";
@@ -625,6 +626,10 @@ export interface ElementSurface {
   // SAFE. M43c. What kind of window the target is, so the planner can pick the reader that fits it
   // (core/pageRequest.ts): a Chromium browser, File Explorer, the desktop, or anything else.
   frontKind(): Promise<FrontKind>;
+  // SAFE. M44 F8. What the target's program says about itself (its process name, file description and product
+  // name), and the same for the app inside a Store app's frame. Never the window's title. core/screen/frontApp.ts
+  // turns it into the name the planner is told. Null with no target window.
+  frontApp(): Promise<FrontAppFacts | null>;
   // SAFE. M43c part 2. The same facts for a file the user picked in the open-file dialog that readFile's
   // "Choose a file…" button opened: a regular file on disk, its size, not cloud-only (core/files/selection.ts).
   // Needs no window. Reads the attributes only; never opens the file.
@@ -1299,5 +1304,8 @@ export interface PlannerOutcome {
     // had (CLIPBOARD_LABEL_UNCHANGED). The console says so: main.ts's wiring of the shared memory
     // has no test that could fail, and this is how a person sees it work.
     clipboardUnchanged?: true;
+    // M44 F8. Whether the planner was told the name of the app in front (core/screen/frontApp.ts). The console
+    // says "app: named" or "app: none", never the name. False with no window reader (Pointing off) too.
+    appNamed?: boolean;
   };
 }

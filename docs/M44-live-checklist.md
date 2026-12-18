@@ -265,6 +265,13 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   measured something the app does not do (CLAUDE.md, M36: an eval passes on whatever differs from the app).
 - **F9 (deleting a file in Explorer answered in words).** "Delete this file." with a file selected: "I can't delete a
   file from your system…", twice (R.1, R.2), no task. No eval case had it.
+- **F8 and F9, fixed 2026-12-18** (her call: the name only). The planner is now told the app in front by NAME, as the
+  program names itself ("App in front: Calculator"; `core/screen/frontApp.ts`, the host's `FRONTAPP`), never its
+  window's title, and only a short, plain name; with Pointing on. The `[main]` line says `app: named` or `app: none`,
+  never the name. The prompt and `task` say that app is already open (no openApp), and that acting on a selected
+  file in File Explorer is a task. 20 of 20 mutations caught. The real host named the app in front on this PC in
+  9 ms after its first call; a Store app's frame (Calculator's) is checked by tests only, so R.4 watches it. The eval
+  now sends the app's name and no title, with "Delete this file."; not yet re-run. Re-watch: R.4 below.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
@@ -288,3 +295,8 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       **Expect:** each starts "I'll do it one step at a time…" and types "mouse" into the search box itself; none
       waits for your click. Log: `[task] round 1 | tool setText` (or `typeText`), never `tool pointTo`.
   *(Sejal, re-watch 2026-12-18: Do it 3 of 3, `tool setText` each time, never `pointTo`. Only the first went on to open Mouse settings; the other two stopped at the typed search, which is what was asked.)*
+- [ ] **R.4 (F8, F9)** Restart the app. With **Calculator already open in front**, **say** "type 12 times 7 into
+      Calculator". **Expect:** Calculator shows 84 and no second Calculator opens. Log: the `[main]` line ends
+      `app: named]`, a `[pointing] app in front … (named)` line, and `[task] round …` lines; no `openApp`. Then in
+      File Explorer, select `test-delete.txt` and **say** "delete this file". **Expect:** a task with a confirm before
+      Delete (redo of 4.3); its `[main]` line also says `app: named`.

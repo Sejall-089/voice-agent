@@ -457,6 +457,21 @@ describe("runInstruction prints what the model sent when it was refused", () => 
     ]);
   });
 
+  // M44 F8: whether the app in front was named to the model, never the name (the re-watch's log line).
+  it("says whether the app in front was named, and never names it", async () => {
+    for (const [appNamed, said] of [[true, "named"], [false, "none"]] as const) {
+      const lines = await run({
+        status: "ok",
+        tool: "openApp",
+        result: "Opened Calculator",
+        planning: { emailHint: false, emailCheckMs: 4, clipboardChars: 31, screenBytes: 0, appNamed },
+      });
+      expect(lines).toEqual([
+        `[main] ok [email hint: not sent, check 4ms; clipboard: 31 chars; screen: none; app: ${said}]: \u2063Opened Calculator`,
+      ]);
+    }
+  });
+
   it("says plainly when the hint was not sent", async () => {
     const lines = await run({
       status: "ok",

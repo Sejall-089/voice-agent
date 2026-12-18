@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timedChooser, timedElements } from "../src/main/uia/timedPointing.ts";
 import { ChooserError, ElementNotFoundError } from "../src/core/errors.ts";
+import type { FrontAppFacts } from "../src/core/screen/frontApp.ts";
 import type { FileSelection, FrontKind, PageRead,
   Candidate,
   ChoiceResult,
@@ -62,8 +63,15 @@ function surface(
     selectedFile: () => after<FileSelection>("selectedFile", SELECTION),
     frontKind: () => after<FrontKind>("frontKind", "explorer"),
     fileAt: () => after<FileSelection>("fileAt", { kind: "file", path: "D:\\SECRET-FOLDER\\Picked notes.TXT", bytes: 412, how: "chosen" }),
+    frontApp: () => after<FrontAppFacts | null>("frontApp", APP_FACTS),
   };
 }
+
+// M44 F8. A Store app's frame with the app inside it; its name stands in for what the log must never carry.
+const APP_FACTS: FrontAppFacts = {
+  own: { process: "ApplicationFrameHost", description: "Application Frame Host", product: "Microsoft Windows" },
+  hosted: { process: "CalculatorApp", description: "Calculator", product: "Microsoft Calculator" },
+};
 
 // M43c. A selection whose name and folder stand in for what must never be logged.
 const SELECTION: FileSelection = { kind: "file", path: "C:\\Users\\sejal\\SECRET-FOLDER\\SECRET-NAME.pdf", bytes: 270684, how: "tab-top" };
@@ -226,5 +234,13 @@ describe("timing the file selection and the window kind (M43c)", () => {
     await timedElements(surface(clock, { fileAt: 40 }), clock.now, (l) => lines.push(l)).fileAt("D:\\SECRET-FOLDER\\Picked notes.TXT");
     expect(lines).toEqual(["[pointing] chosen file 40 ms (.txt, 412 bytes, chosen)"]);
     expect(lines.join(" ")).not.toMatch(/SECRET|Picked/);
+  });
+
+  it("M44 F8: the app in front is logged as 'named' or 'none', never by its name", async () => {
+    const clock = new Clock();
+    const lines: string[] = [];
+    await timedElements(surface(clock, { frontApp: 7 }), clock.now, (l) => lines.push(l)).frontApp();
+    expect(lines).toEqual(["[pointing] app in front 7 ms (named)"]);
+    expect(lines.join(" ")).not.toMatch(/Calculator/);
   });
 });

@@ -155,16 +155,19 @@ export const CHOOSE_SYSTEM = [
   // search box" became pointAt, and "type 12 times 7 into calculator" opened Calculator again, then answered "84".
   // The task tool's own description had said "only when it takes more than one click or keystroke". So one step
   // that no other tool does (a key, a selection, typing, choosing) is a task too, and an app already in front is
-  // not opened again. F3 (same pass): "search settings for mouse" was started as Show me 2 of 2 live and 1 of 3 in
+  // not opened again. F8 and F9 (her re-watch): the planner is now told the app in front ('App in front:', its
+  // name only, core/screen/frontApp.ts), and acting on a selected file (deleting it in Explorer) is a task too.
+  // F3 (same pass): "search settings for mouse" was started as Show me 2 of 2 live and 1 of 3 in
   // the eval on Realtime, so the line now says what each mode is for; showing is still what code picks when the
   // words ask to be shown (core/task/mode.ts), and a request the model calls 'show' is never turned into 'do'.
   "When the user asks how to do something in an app on their screen ('how do I…', 'walk me",
   "through…', 'show me how to…'), or asks you to change a setting, option or view there, or to",
-  "press a key, select, type or choose something in it, that no other tool does, call `task` when",
-  "it is on the menu, for one step or several: the application shows or does each step on screen",
-  "through that app's own buttons, menus and keys. A request that names no app means the app in",
-  "front, and an app that is already the active window is never opened again with openApp. Never",
-  "reply that you have no tool for such a change, or that you cannot press, select or type there,",
+  "press a key, select, type or choose something in it, or to act on what is selected there (a",
+  "file selected in File Explorer too), that no other tool does, call `task` when it is on the",
+  "menu, for one step or several: the application shows or does each step on screen through that",
+  "app's own buttons, menus and keys. A request that names no app means the app in front. The app",
+  "named after 'App in front:' is already open: never open it again with openApp. Never reply that",
+  "you have no tool for such a change, or that you cannot press, select, type or delete there,",
   "while `task` is on the menu. A question that asks WHERE ('where is…', 'where do I…', 'which",
   "button…') is never a task: it is pointAt, even when getting there takes more than one click. A",
   "request to press, select or type something is not a WHERE question. A task's mode is 'do' for",
@@ -228,6 +231,9 @@ export function renderNow(now: number, zone: string): string {
   return `${date}T${time}${offset} (${get("weekday")}, ${zone})`;
 }
 
+// M44 F8. The label before the app's name in a request; CHOOSE_SYSTEM refers to it by these words.
+export const APP_IN_FRONT_LABEL = "App in front:";
+
 // Serialize the instruction + captured context (+ previous turn, if any) into the user message.
 //
 // `now` and `zone` are DEFAULTED arguments rather than reads inside the body, following
@@ -281,6 +287,10 @@ export function renderRequest(
   }
   if (context.activeWindowTitle) {
     parts.push(`\nActive window: ${context.activeWindowTitle}`);
+  }
+  // M44 F8. The app's name only (core/screen/frontApp.ts), never its window's title.
+  if (context.activeApp) {
+    parts.push(`\n${APP_IN_FRONT_LABEL} ${context.activeApp}`);
   }
   // M36. Only when a picture actually goes with the request: the model is never told to look at
   // a screen it was not sent.

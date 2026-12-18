@@ -82,7 +82,9 @@ Each instruction makes a planning call. It contains:
   pill and pointer are kept out of the picture. Anything else on that screen is in it, so **don't
   press the hotkey with something private showing.** Turn off **Let it see my screen when I
   ask** in Settings and no picture is taken at all; it applies to the very next instruction;
-- **the title of the window** you were in;
+- **the name of the app in front** (with pointing on), as the program names itself, such as "Notepad",
+  "Calculator" or "Windows Explorer", so it knows that app is already open. **Never the window's title**, which
+  can hold a file's name or an email's subject; a name that is not short and plain is not sent at all;
 - **the last few turns** (up to three recent instructions, the tool each ran and its result,
   from the last 10 minutes), so follow-up questions work;
 - the current date and time.

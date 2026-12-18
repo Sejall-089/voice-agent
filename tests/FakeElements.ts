@@ -12,6 +12,7 @@ import type {
   WindowElements,
   WindowProbe,
 } from "../src/core/types.ts";
+import type { FrontAppFacts } from "../src/core/screen/frontApp.ts";
 
 // Deterministic stand-in for UI Automation (M16) — no PowerShell, no windows, no desktop.
 //
@@ -250,6 +251,10 @@ export interface FakeElementsOptions {
   failSelection?: Error;
   // M43c. What frontKind() answers; default "other".
   front?: FrontKind;
+  // M44 F8. What frontApp() answers; default null (no name told).
+  app?: FrontAppFacts | null;
+  // Thrown by frontApp(), as the real reader throws on an ERR line or a timeout.
+  failApp?: Error;
 }
 
 export class FakeElements implements ElementSurface {
@@ -286,6 +291,9 @@ export class FakeElements implements ElementSurface {
   private readonly selectionDelayMs: number;
   private readonly failSelection: Error | undefined;
   private readonly front: FrontKind;
+  private readonly app: FrontAppFacts | null;
+  private readonly failApp: Error | undefined;
+  public appReads = 0;
 
   constructor(options: FakeElementsOptions | WindowElements) {
     const opts: FakeElementsOptions =
@@ -307,6 +315,8 @@ export class FakeElements implements ElementSurface {
     this.selectionDelayMs = opts.selectionDelayMs ?? 5;
     this.failSelection = opts.failSelection;
     this.front = opts.front ?? "other";
+    this.app = opts.app ?? null;
+    this.failApp = opts.failApp;
   }
 
   async selectedFile(): Promise<FileSelection> {
@@ -326,6 +336,14 @@ export class FakeElements implements ElementSurface {
     this.frontReads += 1;
     await new Promise((resolve) => setTimeout(resolve, 2));
     return this.front;
+  }
+
+  // Async with a delay, as the real host round trip is.
+  async frontApp(): Promise<FrontAppFacts | null> {
+    this.appReads += 1;
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    if (this.failApp !== undefined) throw this.failApp;
+    return this.app;
   }
 
   async readPage(cap: number): Promise<PageRead> {

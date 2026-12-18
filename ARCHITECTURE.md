@@ -1048,6 +1048,11 @@ Reading the page is a third use of the pointing reader: same host, same snapshot
    the user's words, unless `readPage` is the not-set-up stub. The `[main]` line says `[page asked for]`.
    M43c widened it to pick between two readers (§4m).
 
+**The app in front (M44 F8).** With Pointing on, each planning request carries `App in front: <name>`: what the
+snapshotted window's program says about itself (the host's `FRONTAPP`; a Store app's frame reports the app inside
+it), kept by `core/screen/frontApp.ts` only when short and plain. Never the window's title. The `[main]` line says
+`app: named` or `app: none`.
+
 ## 4m. The file selected in Explorer (M43c, `readFile`)
 
 A fourth use of the pointing reader: same host, same snapshot, same opt-in (`pointingTools`).

@@ -16,6 +16,7 @@ import { UnavailableWebSearch } from "./search/UnavailableWebSearch.ts";
 import { UnavailableDocuments } from "./files/UnavailableDocuments.ts";
 import { UnavailableScreen } from "./screen/UnavailableScreen.ts";
 import { UnavailableElements } from "./screen/UnavailableElements.ts";
+import { frontAppName } from "./screen/frontApp.ts";
 import { UnavailableChooser } from "./screen/UnavailableChooser.ts";
 import { InMemoryDraftStore } from "./draft.ts";
 import { InMemorySpeechStore } from "./speechStore.ts";
@@ -342,9 +343,14 @@ export class Planner {
     const { context: taken, planning: told } = captured ?? (await captureContext(this.shell, this.gmail));
     // M36 fix (Sejal's H5b). With the screen off, a question about the screen goes without the
     // clipboard — to the model AND to every tool (core/screenQuestion.ts). The record says so.
-    const context = withoutClipboardForScreenOff(instruction, taken);
-    const planning =
-      context === taken ? told : { ...told, clipboardChars: 0, clipboardWithheld: true as const };
+    const unnamed = withoutClipboardForScreenOff(instruction, taken);
+    const withheld =
+      unnamed === taken ? told : { ...told, clipboardChars: 0, clipboardWithheld: true as const };
+    // M44 F8. The name of the app in front (core/screen/frontApp.ts), never its window's title, so the model
+    // knows Calculator is already open. Nothing is told when it cannot be had.
+    const app = await this.frontAppName();
+    const context = app === null ? unnamed : { ...unnamed, activeApp: app };
+    const planning = { ...withheld, appNamed: app !== null };
     const outcome = await this.decide(instruction, context);
     return {
       ...outcome,
@@ -730,6 +736,15 @@ export class Planner {
 
   // M43c. The kind of the window snapshotted at the hotkey; "other" when it cannot be read (no reader, a
   // host failure): the rule then leaves the model's choice alone.
+  // M44 F8. Null when the reader has no window, fails or reports something that is not a plain name.
+  private async frontAppName(): Promise<string | null> {
+    try {
+      return frontAppName(await this.elements.frontApp());
+    } catch {
+      return null;
+    }
+  }
+
   private async frontKind(): Promise<FrontKind> {
     try {
       return await this.elements.frontKind();

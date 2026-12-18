@@ -9,6 +9,7 @@ import type {
   WindowElements,
   WindowProbe,
 } from "../types.ts";
+import type { FrontAppFacts } from "./frontApp.ts";
 
 // The default `ElementSurface` (M16) — the exact counterpart of `UnavailableScreen`,
 // `UnavailableGmail`, `UnavailableNotion` and `UnavailableCalendar`.
@@ -59,6 +60,11 @@ export class UnavailableElements implements ElementSurface {
 
   frontKind(): Promise<FrontKind> {
     return Promise.reject(unavailable());
+  }
+
+  // M44 F8. No window reader, no name: the planner is told nothing, as before.
+  frontApp(): Promise<FrontAppFacts | null> {
+    return Promise.resolve(null);
   }
 
   fileAt(): Promise<FileSelection> {

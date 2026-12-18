@@ -153,7 +153,10 @@ export function createRunInstruction(
       const told = outcome.planning
         ? ` [email hint: ${outcome.planning.emailHint ? "sent" : "not sent"}, ` +
           `check ${outcome.planning.emailCheckMs}ms; clipboard: ${outcome.planning.clipboardWithheld === true ? "withheld (screen question, screen off)" : `${outcome.planning.clipboardChars} chars${outcome.planning.clipboardUnchanged === true ? ", unchanged since the last request" : ""}`}; ` +
-          `screen: ${outcome.planning.screenOff === true ? "off" : outcome.planning.screenBytes > 0 ? `${Math.max(1, Math.round(outcome.planning.screenBytes / 1024))} KB` : "none"}]`
+          `screen: ${outcome.planning.screenOff === true ? "off" : outcome.planning.screenBytes > 0 ? `${Math.max(1, Math.round(outcome.planning.screenBytes / 1024))} KB` : "none"}` +
+          // M44 F8: whether the app in front was named to the model, never the name.
+          (outcome.planning.appNamed === undefined ? "" : `; app: ${outcome.planning.appNamed ? "named" : "none"}`) +
+          "]"
         : "";
       // M32. A `no_tool` answer says which it was: the model's prose, or the fixed refusal.
       const reply = outcome.reply ? ` [reply: ${outcome.reply}]` : "";

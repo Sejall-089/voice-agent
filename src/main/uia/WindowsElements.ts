@@ -8,6 +8,7 @@ import { isStillCurrent } from "./stillCurrent.ts";
 import { judgeSelection, type SelectionFacts } from "../../core/files/selection.ts";
 import type { ActRequest, FindReply, FocusReply, FoundElement } from "../../core/task/act.ts";
 import type { TargetFacts } from "../../core/task/targets.ts";
+import type { FrontAppFacts } from "../../core/screen/frontApp.ts";
 import type { Front } from "../../core/task/follow.ts";
 import type { TaskElement } from "../../core/task/types.ts";
 import type {
@@ -74,6 +75,9 @@ import type {
 //                     <attributes> <bytes>" (what was seen; core/files/selection.ts decides)
 //                    or "EXPLORERSEL none not-explorer" or "ERR <code>"                  (M43c)
 //   FRONTKIND <hwnd> -> "FRONTKIND <browser|explorer|desktop|other>" or "ERR <code>"     (M43c)
+//   FRONTAPP <hwnd>  -> "FRONTAPP <process> <description> <product> <hosted process> <hosted description>
+//                        <hosted product>", each base64 or "-" for empty; the hosted three "-" with no app inside
+//                        a Store frame. Never the window's title.                          (M44 F8)
 //   FILEFACTS <base64 path>
 //                 -> "EXPLORERSEL seen chosen 1 <base64 path> <0|1 regular file> <attributes> <bytes>",
 //                    the same facts for a file picked in the open-file dialog            (M43c part 2)
@@ -271,6 +275,28 @@ $NARROW    = New-Object System.Windows.Automation.AndCondition($isControl, $onSc
 function To-B64([string]$s) {
   if ($null -eq $s) { $s = "" }
   return [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($s))
+}
+
+# M44 F8. Base64, or "-" for nothing, so an empty field still takes its place in the line.
+function B64-Or-Dash([string]$s) {
+  if ([string]::IsNullOrEmpty($s)) { return "-" }
+  return To-B64 $s
+}
+
+# M44 F8. What a process says about itself: its name, and its file's description and product name (what Explorer
+# shows as "File description"). Read from the file's version resource; the process is not touched.
+function Label-Of([uint32]$procId) {
+  $name = ""; $desc = ""; $product = ""
+  try { $name = (Get-Process -Id $procId).ProcessName } catch { }
+  $image = [VaTask]::ImageOfPid($procId)
+  if (-not [string]::IsNullOrEmpty($image)) {
+    try {
+      $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($image)
+      $desc = [string]$info.FileDescription
+      $product = [string]$info.ProductName
+    } catch { }
+  }
+  return ("{0} {1} {2}" -f (B64-Or-Dash $name), (B64-Or-Dash $desc), (B64-Or-Dash $product))
 }
 
 # UIA's FindAll can fail transiently with "Unrecognized error" while a window is busy, closing,
@@ -668,6 +694,24 @@ while ($true) {
       }
       Write-Output ("FRONTKIND {0}" -f $kind)
     }
+    elseif ($cmd -eq "FRONTAPP") {
+      # M44 F8. What the target's program says about itself, REPORTED: core/screen/frontApp.ts judges the name the
+      # planner is told. Never the window's title. A Store app's frame (ApplicationFrameHost) also reports the
+      # first window inside it that belongs to another process: the app itself (Calculator's CalculatorApp).
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      $ownPid = [VaTask]::Pid($h)
+      $hostedLabel = "- - -"
+      $ownName = ""
+      try { $ownName = (Get-Process -Id $ownPid).ProcessName } catch { }
+      if ($ownName -eq "ApplicationFrameHost") {
+        foreach ($child in [VaUia]::Descendants([IntPtr]$h)) {
+          $childPid = [VaTask]::Pid($child.ToInt64())
+          if ($childPid -ne 0 -and $childPid -ne $ownPid) { $hostedLabel = (Label-Of $childPid); break }
+        }
+      }
+      Write-Output ("FRONTAPP {0} {1}" -f (Label-Of $ownPid), $hostedLabel)
+    }
     elseif ($cmd -eq "FILEFACTS") {
       # M43c part 2: a file picked in the open-file dialog. The same facts as EXPLORERSEL, from the disk, in its
       # reply's shape; core/files/selection.ts judges them the same way. Nothing opens the file here.
@@ -950,6 +994,15 @@ export class WindowsElements implements ElementSurface {
     const kind = parseFrontKindLine(line);
     if (kind === undefined) throw this.hostError(line);
     return kind;
+  }
+
+  // M44 F8. What the snapshotted window's program says about itself; null with no snapshot (no app to name).
+  async frontApp(): Promise<FrontAppFacts | null> {
+    if (this.options.target() === null) return null;
+    const line = await this.send(`FRONTAPP ${this.handle()}`, PROBE_TIMEOUT_MS);
+    const facts = parseFrontAppLine(line);
+    if (facts === undefined) throw this.hostError(line);
+    return facts;
   }
 
   // M43c part 2. A file picked in the open-file dialog: no window, so no snapshot is needed. A reply about any
@@ -1293,6 +1346,24 @@ export function parseFrontKindLine(line: string): FrontKind | undefined {
   const parts = line.trim().split(" ");
   if (parts[0] !== "FRONTKIND" || parts.length !== 2) return undefined;
   return FRONT_KINDS.find((kind) => kind === parts[1]);
+}
+
+// M44 F8. "FRONTAPP" and six fields, each base64 or "-" (empty). Anything else is refused as unreadable.
+export function parseFrontAppLine(line: string): FrontAppFacts | undefined {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "FRONTAPP" || parts.length !== 7) return undefined;
+  const fields: string[] = [];
+  for (const part of parts.slice(1)) {
+    if (part === "-") fields.push("");
+    else if (part.length > 0 && isBase64(part)) fields.push(Buffer.from(part, "base64").toString("utf8"));
+    else return undefined;
+  }
+  const [process = "", description = "", product = "", hostedProcess = "", hostedDescription = "", hostedProduct = ""] = fields;
+  const hosted =
+    hostedProcess === "" && hostedDescription === "" && hostedProduct === ""
+      ? null
+      : { process: hostedProcess, description: hostedDescription, product: hostedProduct };
+  return { own: { process, description, product }, hosted };
 }
 
 function isBase64(value: string): boolean {

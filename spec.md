@@ -12207,6 +12207,19 @@ Post-v0:
           and **the F4 eval sent a window title the app never sends**, so its Calculator and Settings results
           measured something the app does not do.
         - **F9:** "delete this file" in Explorer was answered in words, twice; no eval case had it.
+        - **F8 and F9 fixed 2026-12-18** (her call: the name only; full process for what is sent). The planner is told
+          the app in front by NAME, never the window title: the host's `FRONTAPP` reports what the program says
+          about itself (file description and product name, and for a Store app's frame the app inside it), and
+          `core/screen/frontApp.ts` keeps only a short, plain name (40 characters; letters, digits, space and
+          `.&+'()-`), else nothing. Measured on this PC: Notepad, Calculator, Settings, Windows Explorer, Google
+          Chrome, Microsoft Edge, Brave Browser. With Pointing on; the `[main]` line says `app: named|none`, never
+          the name. `CHOOSE_SYSTEM` and `task` say the app after "App in front:" is already open (no openApp) and
+          that acting on a selected file in File Explorer is a task. 20 of 20 mutations caught; the real host named
+          the app in front in 9 ms after its first call (`scripts/front-app-recon.ts`); the Store frame path is
+          tested only, so re-watch R.4 checks Calculator. PRIVACY.md said "the title of the window" was sent, which
+          was never true on Windows; it now says the app's name, never the title. The task eval sends the name and
+          no title and gains "Delete this file."; not re-run yet. Four older evals (planChoice, realtimeH1,
+          screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
         - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.

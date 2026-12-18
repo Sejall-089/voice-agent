@@ -24,6 +24,7 @@
 
 import type { Clock } from "../../core/timing.ts";
 import { extensionOf } from "../../core/fileName.ts";
+import { frontAppName } from "../../core/screen/frontApp.ts";
 import type { ElementChooser, ElementSurface, FileSelection } from "../../core/types.ts";
 import { ChooserError, ElementNotFoundError } from "../../core/errors.ts";
 
@@ -58,6 +59,8 @@ export function timedElements(inner: ElementSurface, now: Clock, log: Log): Elem
     // M43c part 2: the file picked in the open-file dialog, logged the same way (never its name).
     fileAt: (path: string) => timed(now, log, "chosen file", () => inner.fileAt(path), describeSelection),
     frontKind: () => timed(now, log, "window kind", () => inner.frontKind(), (k) => k),
+    // M44 F8: whether the app's name will be told, never the name.
+    frontApp: () => timed(now, log, "app in front", () => inner.frontApp(), (facts) => (frontAppName(facts) === null ? "none" : "named")),
   };
 }
 

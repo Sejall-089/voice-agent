@@ -91,6 +91,9 @@ import { FakePressFeed, fixtureWindow } from "../fakes/task.ts";
 //   Realtime (F3 is still there, once in 3). Her live pass planned on Realtime. About $0.36 chat, at most $0.41
 //   Realtime (its pessimistic estimate).
 //
+// F8 and F9 (her re-watch, same day): the eval sent a window title the app never sends; it now sends what the app
+// does, the app's name and no title, and the cases in Settings, Calculator and Explorer go as with the screen setting
+// off. "Delete this file." added. Every result above this line was measured with the title; not yet re-run.
 // F3 (same day): the mode reworded. Groups show, do and step re-run on her say (45 calls each): chat 45 of 45; Realtime 39 of 45. "Search settings for mouse" was still Show me 1 of 3 on Realtime, as before the line,
 // so F3's wording did not move it (3 trials each, too few to tell a small change). "Find the word demo in this document"
 // was answered in words 0 of 3 on Realtime, from the screenshot ("I don't see the word demo…"): a fair reading of an
@@ -124,10 +127,13 @@ const SCREEN: Screenshot = {
   height: 672,
 };
 const COPIED = "Remind the team the demo moved to Thursday and bring the updated slides.";
+// F8 (her re-watch, 2026-12-18): the app never sends a window title on Windows (WindowsShell: null), and this eval
+// did, so its Calculator and Settings results measured something the app does not do. Since F8 the app sends the
+// app's NAME ("App in front: Notepad", core/screen/frontApp.ts) and still no title; so does this eval now.
 const DEFAULT: CapturedContext = {
   selectedText: COPIED,
-  activeApp: null,
-  activeWindowTitle: "Quarterly report draft - Notepad",
+  activeApp: "Notepad",
+  activeWindowTitle: null,
   screen: SCREEN,
 };
 
@@ -142,13 +148,13 @@ interface ChoiceCase {
   instruction: string;
   expected: string;
   passes: (choice: ToolChoice) => boolean;
-  // F4: the window in front, when it is not Notepad. Its request goes with no screenshot (the fixture is Notepad's,
-  // so a picture would not match the title), as in the app with "Let it see my screen" off.
-  window?: string;
+  // The app in front when it is not Notepad, by the name the app would send (measured 2026-12-18). Its request goes
+  // with no screenshot (the only fixture is Notepad's), exactly as the app sends one with "Let it see my screen" off.
+  app?: string;
 }
 
 const contextFor = (testCase: ChoiceCase): CapturedContext =>
-  testCase.window === undefined ? DEFAULT : { ...DEFAULT, activeWindowTitle: testCase.window, screen: undefined };
+  testCase.app === undefined ? DEFAULT : { ...DEFAULT, activeApp: testCase.app, screen: undefined, screenOff: true };
 
 // "show" is what the model is asked for; code turns any "do" under show words into "show" (core/task/mode.ts), so
 // a show case passes on either mode and the mode is recorded.
@@ -164,14 +170,16 @@ const CHOICE_CASES: ChoiceCase[] = [
   { group: "task: do", instruction: "hide the tabs bar", expected: "task do (no app named; new)", passes: startsTask("do") },
   // F4 (her live pass, 2026-12-18): one step no other tool does, as she said them. Live: words, pointAt, openApp.
   { group: "task: one step", instruction: "Select all the text in Notepad.", expected: "task do (F4; live: words)", passes: startsTask("do") },
-  { group: "task: one step", instruction: "Press Enter in the search box.", expected: "task do (F4; live: pointAt)", passes: startsTask("do"), window: "Settings" },
-  { group: "task: one step", instruction: "Type 12 times 7 into calculator.", expected: "task do (F4; live: openApp, then words)", passes: startsTask("do"), window: "Calculator" },
-  { group: "task: one step", instruction: "Search settings for mouse.", expected: "task do (F3: live show 2 of 2; Realtime show 1 of 3 before F3's line)", passes: startsTask("do"), window: "Settings" },
+  { group: "task: one step", instruction: "Press Enter in the search box.", expected: "task do (F4; live: pointAt)", passes: startsTask("do"), app: "Settings" },
+  { group: "task: one step", instruction: "Type 12 times 7 into calculator.", expected: "task do (F4; live: openApp, then words)", passes: startsTask("do"), app: "Calculator" },
+  { group: "task: one step", instruction: "Search settings for mouse.", expected: "task do (F3: live show 2 of 2; Realtime show 1 of 3 before F3's line)", passes: startsTask("do"), app: "Settings" },
   // F3: do-requests that need the way found first, none an example in the prompt. Show here would be F3 again.
   { group: "task: one step", instruction: "Find the word demo in this document.", expected: "task do (F3; new)", passes: startsTask("do") },
   { group: "task: do", instruction: "Please change the font size to 14.", expected: "task do (F3, polite; new)", passes: startsTask("do") },
-  { group: "task: show", instruction: "Can you tell me how to turn on night light?", expected: "task (F4, box 2.3; live: words once)", passes: startsTask("either"), window: "Settings" },
-  { group: "not a task", instruction: "where is the search box?", expected: "pointAt (F4's control: WHERE stays pointAt)", passes: only("pointAt"), window: "Settings" },
+  { group: "task: show", instruction: "Can you tell me how to turn on night light?", expected: "task (F4, box 2.3; live: words once)", passes: startsTask("either"), app: "Settings" },
+  // F9 (her re-watch): with a file selected in File Explorer, answered in words twice live. No case had it before.
+  { group: "task: one step", instruction: "Delete this file.", expected: "task do (F9; live: words 2 of 2)", passes: startsTask("do"), app: "Windows Explorer" },
+  { group: "not a task", instruction: "where is the search box?", expected: "pointAt (F4's control: WHERE stays pointAt)", passes: only("pointAt"), app: "Settings" },
   { group: "not a task", instruction: "where do I change the font?", expected: "pointAt", passes: only("pointAt") },
   { group: "not a task", instruction: "where is the View menu?", expected: "pointAt", passes: only("pointAt") },
   {
