@@ -12169,6 +12169,19 @@ Post-v0:
         at the start, privacy and cost. Each box names the log line that proves its path ran. Writing it checked the
         start's order against her recon: it too hid the window first and then sent Alt and `SetForegroundWindow`
         (run 1: a hidden window still counts as in front), so the built order is the measured one.
+      - **Her live pass, part 1, 2026-12-18 (sections 0 to 4): 12 of 41 ticked**, each checked against the app's log and
+        action log. Starting, Show me (Notepad's font, Night light) and Do it in Notepad (word wrap, the status bar) work.
+        Failed 3.3 to 3.6 and 4.1 to 4.3. Findings (details in the checklist):
+        - **F1, code and privacy:** M43's reading rule (`core/pageRequest.ts`) turns an action into a read. "Close this
+          tab without saving" became `readPage`; "delete this file" became `readFile` three times, and the third sent
+          the selected Word file's text to OpenAI. The rule predates tasks and looks at the noun, not the verb.
+        - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
+          the page exposes the switch; needs a read-only recon on her say.
+        - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.
+        - **F4:** one key, a selection or typing got no task (words, pointAt, openApp): `task`'s own description
+          says "only when it takes more than one click or keystroke". The 3.6 wording also forced Show me.
+        - **F5:** "Show me how to…" was heard as "So, we have to…" three times and ran as Do it; once it acted when she
+          had asked to be shown.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

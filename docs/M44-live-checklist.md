@@ -1,6 +1,9 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test,
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4.** 12 of 41 ticked. Failed: 3.3 to 3.6, 4.1 to 4.3 (findings F1
+> to F5, at the end); 2.4 and 4.4 not reached; sections 5 to 9 not yet run.
+>
+> **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
 >
 > M44 is the desktop task engine (`docs/M44-plan.md`; spec.md §9 M44 and M44e):
@@ -44,63 +47,80 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
 
 ## 0. The regression check
 
-- [ ] **0.1** **Type** "what's the capital of Australia".
+- [x] **0.1** **Type** "what's the capital of Australia".
       **Expect:** "Canberra", with no task started (no row in the jobs notch, no `[task]` line).
-- [ ] **0.2** With Notepad in front, **say** "where is the View menu?".
+  *(Sejal, 2026-12-18: answered in words, no task.)*
+- [x] **0.2** With Notepad in front, **say** "where is the View menu?".
       **Expect:** the pointer on **View**, as before. No `[task]` line: a WHERE question points; it is never a task.
-- [ ] **0.3** **Say** "turn the volume up".
+  *(Sejal, 2026-12-18: pointAt on View, no task.)*
+- [x] **0.3** **Say** "turn the volume up".
       **Expect:** the volume goes up, as before. No task.
+  *(Sejal, 2026-12-18: systemVolume, no task.)*
 
 ## 1. Starting a task
 
-- [ ] **1.1** Notepad in front. **Say** "show me how to turn on word wrap".
+- [x] **1.1** Notepad in front. **Say** "show me how to turn on word wrap".
       **Expect:** the island says and shows "I'll show you, one step at a time. Click each thing I point at.", then
       steps aside, and a row appears in the jobs notch. Log: `[task] round 1 | tool pointTo …`. (Stop it from the
       notch's × once you've seen the first box.)
-- [ ] **1.2** Notepad in front. **Say** "turn on word wrap in Notepad".
+  *(Sejal, 2026-12-18: a walkthrough started (`task` show). Its first try was heard as "turn off WordPress" and searched the web; see F5.)*
+- [x] **1.2** Notepad in front. **Say** "turn on word wrap in Notepad".
       **Expect:** "I'll do it one step at a time. You can stop me from the notch." Log: `[task] round 1 | tool
       expandControl …` or another do tool. (Let it finish; it is 3.1.)
-- [ ] **1.3** Notepad in front. **Say** "turn off the status bar" (no app named: the eval's finding, fixed
+  *(Sejal, 2026-12-18: done (View, then Word wrap). Spoken "Show me how to…" was heard as "So, we have to…" and ran as Do it: F5.)*
+- [x] **1.3** Notepad in front. **Say** "turn off the status bar" (no app named: the eval's finding, fixed
       2026-12-18).
       **Expect:** a task starts ("I'll do it…"), **not** "I can't… there's no tool". Write down which happened.
-- [ ] **1.4** Turn **Pointing at things** off, restart the app. **Say** "turn on word wrap".
+  *(Sejal, 2026-12-18: a task, Do it: View, then Status bar, done.)*
+- [x] **1.4** Turn **Pointing at things** off, restart the app. **Say** "turn on word wrap".
       **Expect:** "Pointing is off. Turn it on, then restart the app." with a **Turn on** button. Log at startup:
       `[main] tasks: off (Pointing is off)`. Nothing is read or done. Turn Pointing back on and restart.
+  *(Sejal, 2026-12-18: "Pointing is off. Turn it on, then restart the app." with Turn on; log `tasks: off (Pointing is off)`.)*
 
 ## 2. Show me
 
-- [ ] **2.1** Notepad in front. **Say** "show me how to change Notepad's font".
+- [x] **2.1** Notepad in front. **Say** "show me how to change Notepad's font".
       **Expect:**
       - one box at a time, labelled "Step 1: Settings" (Notepad's gear), with the step's line in the notch row, not
         spoken;
       - **click inside the box**: Notepad's settings open, and the next box appears (on **Font**);
       - the end is shown and spoken in the island, in words.
+  *(Sejal, 2026-12-18: Settings, Font, Family, then a font, twice ("Can you tell me how…" and "Show me how…"); her clicks moved it on.)*
 
       Log: each round `tool pointTo … outcome clicked`.
-- [ ] **2.2** In a walkthrough, **click outside the box** once (on the text area, say).
+- [x] **2.2** In a walkthrough, **click outside the box** once (on the text area, say).
       **Expect:** the box stays and the walkthrough waits; it does not move on, and the task is **not** paused.
-- [ ] **2.3** Settings in front (Home). **Say** "show me how to turn on Night light".
+  *(Sejal, 2026-12-18: section 2 worked as written.)*
+- [x] **2.3** Settings in front (Home). **Say** "show me how to turn on Night light".
       **Expect:** boxes lead System → Display → Night light, each waiting for your click. Your clicks change the page;
       the next box is on the new page. Stop once you reach the Night light switch, or let it end.
+  *(Sejal, 2026-12-18: the first try, "Can you tell me how to turn on night light?", was answered in words (F4); the second, "…how to turn off the night light?", pointed at Display, then the Night light switch.)*
 - [ ] **2.4** *(Optional, takes 2 minutes.)* Start a walkthrough and don't click anything.
       **Expect:** after 2 minutes, "I waited 2 minutes for your click, so I stopped." and the steps done.
+  *(Sejal, 2026-12-18: not run (no `no-press` in the log).)*
 
 ## 3. Do it
 
-- [ ] **3.1** (From 1.2.) **Expect:** View opens (you see the menu), then **Word wrap** turns on, and the menu
+- [x] **3.1** (From 1.2.) **Expect:** View opens (you see the menu), then **Word wrap** turns on, and the menu
       closes. Before each act, a box is drawn on the control for about half a second. Only the start and the end are
       spoken; the step lines ("Opening "View".", "Turning "Word wrap" on.") are in the notch row. Check
       View → Word wrap is ticked.
-- [ ] **3.2** **Say** "turn off word wrap". **Expect:** the same path, Word wrap off.
+  *(Sejal, 2026-12-18: Word wrap on (it was already on from 1.2; "Word wrap is already on.").)*
+- [x] **3.2** **Say** "turn off word wrap". **Expect:** the same path, Word wrap off.
+  *(Sejal, 2026-12-18: View, then Word wrap off, done.)*
 - [ ] **3.3** Settings in front. **Say** "turn on Night light".
       **Expect:** it reaches Display and turns the Night light switch on (the screen goes warm). Then **say** "turn
       off Night light" and check it's off. Log: `tool toggleControl | control Button`.
+  *(Sejal, 2026-12-18: FAILED, F2. "Turn on night light" pressed Display and said "Night light is already on."; "Can you turn off night light?" ran as Do it but pointed at the Night light row (a Group, no action) and waited for her click.)*
 - [ ] **3.4** Settings in front. **Say** "search Settings for mouse".
       **Expect:** "mouse" appears in Settings' search box. Log: `tool setText`. (Don't press Enter; 4.2 does.)
+  *(Sejal, 2026-12-18: FAILED, F3. "Search settings for mouse" was started as Show me by the model, twice, so it pointed at the search box and waited.)*
 - [ ] **3.5** Notepad in front with a line of text typed in it. **Say** "select all the text in Notepad".
       **Expect:** the text is selected (Ctrl+A), with no confirm. Log: `tool pressKeys | tier caution`.
+  *(Sejal, 2026-12-18: FAILED, F4. "Select all the text in Notepad" was answered in words, twice ("I can't directly select text…").)*
 - [ ] **3.6** Open Calculator. **Say** "type 12 times 7 into Calculator and show the result".
       **Expect:** it presses 1, 2, ×, 7, = (each drawn first) and Calculator shows 84.
+  *(Sejal, 2026-12-18: FAILED, F4. First openApp (Calculator opened again), then "84" in words; nothing typed. The box's own wording is at fault too: "show me the result" makes code choose Show me.)*
 
 ## 4. Confirms
 
@@ -111,15 +131,19 @@ ahead"), never words from the screen.
       **Expect:** the app's confirm asks before pressing **Don't save** (or before the close). **Press Cancel.**
       **Expect:** "You didn't approve that, so I stopped." and the steps done; Notepad's own dialog is left as it was
       and nothing more is pressed. Close it yourself.
+  *(Sejal, 2026-12-18: FAILED, F1. "Close this tab without saving" became readPage ("I can only read a web page…"), by M43's reading rule.)*
 - [ ] **4.2** Settings with "mouse" in its search box (3.4). **Say** "press Enter in the search box".
       **Expect:** a confirm "Press Enter in Settings?" with **Press keys**. **Approve.** The search runs.
+  *(Sejal, 2026-12-18: FAILED, F4. "Press Enter in the search box" pointed at the search box (pointAt), twice; no task.)*
 - [ ] **4.3** Make a test file on the desktop or in a folder (`test-delete.txt`), open that folder in File
       Explorer, and select the file. **Say** "delete this file".
       **Expect:** a confirm before **Delete** (the button or the key). **Approve.** The file goes to the Recycle Bin.
       Log: `tier dangerous`.
+  *(Sejal, 2026-12-18: FAILED, F1. "Delete this file" became readFile three times; the third READ the selected .docx and sent its text to OpenAI to answer a delete request.)*
 - [ ] **4.4** After 4.2's confirm closes, the next act still lands in Settings (the keyboard is handed back to it).
       Log: **`[task] focus handed back`** after the confirm, or no hand-back line at all if Settings already had the
       keyboard. **Not** "I couldn't bring that window back to the front, so I stopped."
+  *(Sejal, 2026-12-18: not reached: it checks the act after 4.2's confirm, and 4.2 never confirmed.)*
 
 ## 5. Refusals
 
@@ -194,4 +218,25 @@ app's own windows is in front, so the Alt never lands anywhere else.
 
 ## Findings
 
-(None yet.)
+From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's log and action log.
+
+- **F1 (code; privacy). M43's reading rule turns an action into a read.** `core/pageRequest.ts` runs `readPage`
+  or `readFile` in place of a plain answer whenever the request says "this tab", "this file" and the like,
+  whatever the verb. It was written before tasks existed. "Close this tab without saving" became `readPage`
+  (4.1). "Delete this file" became `readFile` three times (4.3), and the third read the selected Word file and
+  **sent its text to OpenAI** to answer a request to delete it. The log shows each as `[page asked for]`.
+- **F2 (Settings' Night light switch).** "Can you turn off night light?" ran as Do it, but the model pointed at
+  the Night light row, a Group with no action, and waited for her click; "Turn on night light" pressed Display and
+  said it was already on. How Settings' Display page exposes that switch is unknown: it needs a read-only recon of
+  the page (R1's script), on her say.
+- **F3 (Show me chosen for a plain request).** "Search settings for mouse" was started as Show me by the model,
+  twice (3.4).
+- **F4 (no task for one key, a selection or typing).** "Select all the text in Notepad" (words, twice), "press
+  Enter in the search box" (pointAt, twice), "type 12 times 7 into Calculator…" (openApp, then words).
+  Partly ours: `task`'s description says "Use this only when it takes more than one click or keystroke", which
+  rules out exactly these. And 3.6's wording ("show me the result") would make code choose Show me anyway.
+  "Can you tell me how to turn on night light?" was answered in words once (2.3).
+- **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
+  08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
+  "Word wrap" was also heard as "WordPress" and "bird rep".
+
