@@ -72,9 +72,14 @@ async function main() {
       const q = model.border;
       return { x: (q[0] + q[2] + q[4] + q[6]) / 4, y: (q[1] + q[3] + q[5] + q[7]) / 4 };
     };
-    // The hit test: the element at the centre is the target or inside it.
+    // The hit test: the element at the centre is the target or inside it. DOM.getBoxModel and Input.dispatchMouseEvent
+    // use VIEWPORT coordinates; DOM.getNodeForLocation wants PAGE coordinates (the scroll added). Found by this recon's
+    // first run: on the scrolled long list the viewport point read "No node found at given location".
     const hits = async (backendNodeId, point) => {
-      const at = await page.send("DOM.getNodeForLocation", { x: Math.round(point.x), y: Math.round(point.y), includeUserAgentShadowDOM: false });
+      const { cssVisualViewport: v } = await page.send("Page.getLayoutMetrics", {});
+      const at = await page.send("DOM.getNodeForLocation", {
+        x: Math.round(point.x + v.pageX), y: Math.round(point.y + v.pageY), includeUserAgentShadowDOM: false,
+      });
       if (at.backendNodeId === backendNodeId) return true;
       const hitObject = await objectOf(at.backendNodeId);
       return call(backendNodeId, "function (n) { return this === n || this.contains(n); }", [{ objectId: hitObject }]);
@@ -205,48 +210,65 @@ async function main() {
       console.log(`8. Downloads denied (Browser.setDownloadBehavior): downloads begun ${begun.length} of 2; progress states [${progress.join(", ") || "-"}]; requests the server answered ${served}; put back to default after.`);
     }
 
-    // 9. A page's own dialogs: seen as events (the app stops the run; this recon dismisses them to go on).
+    // 9. A page's own dialogs: seen as events (the app stops the run; this recon dismisses them to go on). The first run
+    // found that Input.dispatchMouseEvent does not return while the dialog it opened is up, so the click is sent
+    // without waiting on it, raced against the dialog event, and its reply awaited after the dialog is answered.
     await go("dialogs.html");
     {
-      const opening = page.once("Page.javascriptDialogOpening", 5000);
-      await click(await centre(await find("button", "Show a message")));
-      const alert = await opening;
-      if (alert !== null) await page.send("Page.handleJavaScriptDialog", { accept: false });
-      // beforeunload needs the page to have been used: type in the field, then follow the link away.
+      const clickRacing = async (point) => {
+        const opening = page.once("Page.javascriptDialogOpening", 5000);
+        const t0 = performance.now();
+        const sent = click(point).then(() => performance.now() - t0, (e) => `failed (${e.message.slice(0, 40)})`);
+        const dialog = await Promise.race([opening, sent.then(() => "returned")]);
+        let blocked = false;
+        let event = dialog;
+        if (dialog === "returned") event = await page.once("Page.javascriptDialogOpening", 1000);
+        else blocked = true;
+        if (event !== null && event !== "returned") await page.send("Page.handleJavaScriptDialog", { accept: false });
+        const returnedAfter = await sent;
+        return { type: event?.type ?? "nothing", blocked, returnedAfter };
+      };
+      const alert = await clickRacing(await centre(await find("button", "Show a message")));
       await evaluate("document.getElementById('draft').focus()");
       await page.send("Input.insertText", { text: "x" });
-      const leaving = page.once("Page.javascriptDialogOpening", 5000);
-      await click(await centre(await find("link", "Leave this page")));
-      const before = await leaving;
-      if (before !== null) await page.send("Page.handleJavaScriptDialog", { accept: false });
+      const leaving = await clickRacing(await centre(await find("link", "Leave this page")));
+      // Page.navigate, like the click, does not return while the beforeunload dialog is up: answer it, then await.
       const navigate = page.once("Page.javascriptDialogOpening", 3000);
-      await page.send("Page.navigate", { url: `${site.origin}/` }).catch(() => {});
+      const navigating = page.send("Page.navigate", { url: `${site.origin}/` }).catch(() => {});
       const onNavigate = await navigate;
       if (onNavigate !== null) await page.send("Page.handleJavaScriptDialog", { accept: true });
-      console.log(`9. Page dialogs: an alert reported as ${alert?.type ?? "nothing"}; leaving by a link after typing reported ${before?.type ?? "nothing"}; Page.navigate away reported ${onNavigate?.type ?? "nothing"}.`);
+      await navigating;
+      const say = (r) => `${r.type}${r.blocked ? `, the click's reply held until it was answered (${typeof r.returnedAfter === "number" ? ms(r.returnedAfter) : r.returnedAfter})` : ""}`;
+      console.log(`9. Page dialogs: a button's alert reported ${say(alert)}; leaving by a link after typing reported ${say(leaving)}; Page.navigate away reported ${onNavigate?.type ?? "nothing"}.`);
     }
 
-    // 10. Frames: what reaches the top frame's tree, and what a per-frame read gives.
-    await go("frames.html");
-    await sleep(800);
+    // 10. Frames: what reaches the top frame's tree, and what a per-frame read gives. In a NEW tab: after step 9's
+    // dialogs the old tab's next navigation was not reliable to wait on.
     {
-      const { frameTree } = await page.send("Page.getFrameTree", {});
-      const top = await page.send("Accessibility.getFullAXTree", {});
+      const { targetId } = await browser.send("Target.createTarget", { url: `${site.origin}/frames.html` });
+      await sleep(2000);
+      const entry = (await json(chrome.base, "/json/list")).find((t) => t.id === targetId);
+      const tab = await connect(entry.webSocketDebuggerUrl);
+      await tab.send("Accessibility.enable", {});
+      const { frameTree } = await tab.send("Page.getFrameTree", {});
+      const top = await tab.send("Accessibility.getFullAXTree", {});
       const parts = [];
       for (const child of frameTree.childFrames ?? []) {
         const cross = child.frame.securityOrigin !== frameTree.frame.securityOrigin;
         try {
-          const tree = await page.send("Accessibility.getFullAXTree", { frameId: child.frame.id });
+          const tree = await tab.send("Accessibility.getFullAXTree", { frameId: child.frame.id });
           const buttons = tree.nodes.filter((n) => !n.ignored && n.role?.value === "button").length;
-          parts.push(`${cross ? "cross-origin" : "same-origin"} frame: read on its own ${tree.nodes.length} nodes, buttons ${buttons}`);
+          parts.push(`${cross ? "cross-origin" : "same-origin"} frame read on its own: ${tree.nodes.length} nodes, buttons ${buttons}`);
         } catch (error) {
-          parts.push(`${cross ? "cross-origin" : "same-origin"} frame: not readable on its own (${error.message.slice(0, 60)})`);
+          parts.push(`${cross ? "cross-origin" : "same-origin"} frame not readable on its own (${error.message.slice(0, 60)})`);
         }
       }
       const { targetInfos } = await browser.send("Target.getTargets", {});
       const iframes = targetInfos.filter((t) => t.type === "iframe").length;
       const topButtons = top.nodes.filter((n) => !n.ignored && n.role?.value === "button").length;
-      console.log(`10. Frames: ${(frameTree.childFrames ?? []).length} in the page; the top frame's tree has buttons ${topButtons}; ${parts.join("; ")}; out-of-process frame targets ${iframes} (the other port is the same site, so not split out).`);
+      console.log(`10. Frames: ${(frameTree.childFrames ?? []).length} in the page; the top frame's tree has buttons ${topButtons}; ${parts.join("; ")}; out-of-process frame targets ${iframes} (both ports are 127.0.0.1, one site, so Chrome may keep them in one process).`);
+      tab.close();
+      await browser.send("Target.closeTarget", { targetId }).catch(() => {});
     }
 
     page.close();

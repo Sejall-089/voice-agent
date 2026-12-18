@@ -12498,11 +12498,31 @@ Post-v0:
               told them apart. So for M45c: bounds alone can match two windows; the tab must be visible AND in a
               window whose bounds match AND have the window's title, and **if not exactly one tab passes, the task
               does not start** ("I can't tell which tab you're on.").
-          - **W4 (`scripts/web-act-recon.mjs`) is written, not run** (it acts, so on her say): in its own headless
-            throwaway Chrome on the local test site only, it measures a click after scrolling and a hit test, a covered
-            button refused, typing read back, a `<select>`, keys, sends counted by the site (a no-type button, Enter,
-            and Preview sending nothing), load and settle times, a `target=_blank` tab's opener, downloads denied and
-            put back, the page's dialogs, and per-frame reads.
+          - **W4 (`scripts/web-act-recon.mjs`), run 2026-12-18 on her say**, in its own headless throwaway Chrome 159 on
+            the local test site only. All ten steps passed:
+            - a button 6,000 px down scrolled in (`DOM.scrollIntoViewIfNeeded`, 4 to 20 ms), hit-tested (18 to 27 ms)
+              and clicked (161 to 256 ms), and the page saw the press; a covered button: the hit test said covered;
+            - `Input.insertText` read back exactly (3 to 4 ms), with the focus checked first; a `<select>` set through
+              the page read back; letters and Tab as CDP key events;
+            - sends counted by the site: a no-type button and Enter in a text field each sent; Preview (type=button)
+              did not; a send's page load came 102 to 111 ms after the click; 300 ms of quiet took ~301 to 312 ms;
+            - a `target=_blank` link's new tab was reported in 50 to 318 ms, with this tab as its opener;
+            - downloads denied with `Browser.setDownloadBehavior`: both began and were `canceled`, nothing saved,
+              put back after. **The request still reaches the server** (it answered 2): "stopped" means no file;
+            - a page's alert and a "leave this page?" (`beforeunload`) were reported as events;
+            - a same-origin and a cross-origin frame each read on their own by `frameId` (the top frame's tree has
+              none of their buttons). Here both are on 127.0.0.1, so in one process; a real cross-site frame runs
+              in its own process and needs `Target.setAutoAttach`. Cross-origin is judged by the frame's
+              `securityOrigin`, never by whether it can be read.
+            - **Two traps found, for M45c:**
+              - **coordinates:** `DOM.getBoxModel` and `Input.dispatchMouseEvent` use viewport coordinates, but
+                `DOM.getNodeForLocation` (the hit test) wants page coordinates, the scroll added. The first run's
+                hit test on the scrolled list failed ("No node found"). The hit test must add the scroll offset,
+                and a test must cover a scrolled page;
+              - **a dialog blocks the call that opened it:** while an alert or `beforeunload` is up, the
+                `Input.dispatchMouseEvent` (and `Page.navigate`) that opened it does not return. An act must
+                race its reply against `Page.javascriptDialogOpening`, or a task would hang to the call's timeout
+                instead of stopping with "The page asked you something".
           - **X1 (`scripts/extension-recon.mjs`, with `scripts/x1/`) is written, not run** (it writes HKCU keys, on her
             say): a prototype MV3 extension (debugger, nativeMessaging, tabs, downloads; a fixed key, id
             `gjgiaolnilcbkplmcfkaapgkhmjnfofd`) and a node host behind a `.bat`, relaying to a named pipe. `--install`
