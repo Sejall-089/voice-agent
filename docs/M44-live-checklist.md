@@ -243,8 +243,10 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
 - **F4, fixed in wording 2026-12-18** (her call): `task`'s description no longer says "only when it takes more than
   one click or keystroke"; it and the planner's line now say one step no other tool does (a key, a selection,
   typing, choosing) is a task too, that pressing or typing is not a WHERE question, and that an app already the
-  active window is not opened again. Her six requests are in the eval's choice set; **the eval is not yet re-run**
-  (about $0.60 for chat and Realtime, on her say). Re-watch: R.2 below.
+  active window is not opened again. Her six requests are in the eval's choice set. Eval, run on her say: chat 63
+  of 63, Realtime (what her pass plans on) 60 of 63; each Realtime miss was an answer in words, once in 3 (Calculator,
+  the status bar, "can you tell me how to turn on night light?"). Searching Settings was Do it 2 of 3 on Realtime:
+  F3 remains. Re-watch: R.2 below.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".

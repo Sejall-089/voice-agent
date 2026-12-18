@@ -80,7 +80,13 @@ import { FakePressFeed, fixtureWindow } from "../fakes/task.ts";
 // F4 (her live pass, 2026-12-18): one step no other tool does got no task live (words, pointAt, openApp), and the
 // task tool's own description said "only when it takes more than one click or keystroke". Reworded, and six cases
 // added, her own words: a group "task: one step", night light's "can you tell me how…", and a WHERE control in
-// Settings. Those in Settings or Calculator carry that window's title and no screenshot. Not yet re-run.
+// Settings. Those in Settings or Calculator carry that window's title and no screenshot. Run 2026-12-18, on her say
+// (63 calls each, past the gate's 60 with REAL_MODEL_ABOVE_CAP=1): chat 63 of 63; Realtime 60 of 63 (one step 11/12, do 14/15, show 11/12, controls
+//   24/24). Realtime's misses, each answered in words once: "type 12 times 7 into calculator" ("I'm not able to type
+//   or press keys…", what the new line forbids), "turn off the status bar" (as before), and "can you tell me how to
+//   turn on night light?". "Search settings for mouse" became a task 3 of 3 on both, as Do it 3/3 on chat and 2/3 on
+//   Realtime (F3 is still there, once in 3). Her live pass planned on Realtime. About $0.36 chat, at most $0.41
+//   Realtime (its pessimistic estimate).
 //
 // DIFFERENCES FROM THE APP, on purpose: no screenshot goes with a task's rounds (a fixed picture would not match the
 // window as it changes; the app sends one only with "Let it see my screen" on); her presses in "Show me" land at

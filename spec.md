@@ -12184,7 +12184,10 @@ Post-v0:
           more than one click or keystroke"; it and the `CHOOSE_SYSTEM` line now send one step no other tool does
           (a key, a selection, typing, choosing) to `task`, say pressing or typing is not a WHERE question, and that
           an app already the active window is not opened again. Her six requests added to the eval's choice set
-          (63 cases); the eval is not re-run yet (about $0.60, on her say). Re-watch R.2 owed.
+          (63 cases). Eval run on her say: chat 63 of 63; Realtime 60 of 63 (one step 11/12; each miss an answer
+          in words once: Calculator, the status bar, night light's "can you tell me how"). "Search settings for
+          mouse" is a task 3 of 3 on both, Do it 3/3 on chat and 2/3 on Realtime, so F3 remains, once in 3. Her
+          live pass plans on Realtime. About $0.36 chat and at most $0.41 Realtime. Re-watch R.2 owed.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
         - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.
