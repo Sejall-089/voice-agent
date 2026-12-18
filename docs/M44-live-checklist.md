@@ -1,7 +1,7 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.4.** 17 of 41 ticked (R.1 and R.3
-> passed, R.2 half: F8, F9; R.4's Calculator passed, its delete was tried on the desktop: F10). Still failing: 3.3 (F2) and 4.3 (F9, F10); findings F1 to F10 at the end; 2.4 and
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5.** 18 of 41 ticked (R.1 and R.3
+> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 3.3 (F2); findings F1 to F10 at the end; 2.4 and
 > 4.4 not reached; sections 5 to 9 not yet run.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
@@ -142,12 +142,13 @@ ahead"), never words from the screen.
       **Expect:** a confirm "Press Enter in Settings?" with **Press keys**. **Approve.** The search runs.
   *(Sejal, 2026-12-18: FAILED, F4. "Press Enter in the search box" pointed at the search box (pointAt), twice; no task.)*
   *(Sejal, re-watch 2026-12-18 (R.2): `setText` then the confirm for Enter, approved, `tool pressKeys | tier dangerous`; "Pressed Enter in the Settings search box.")*
-- [ ] **4.3** Make a test file on the desktop or in a folder (`test-delete.txt`), open that folder in File
+- [x] **4.3** Make a test file on the desktop or in a folder (`test-delete.txt`), open that folder in File
       Explorer, and select the file. **Say** "delete this file".
       **Expect:** a confirm before **Delete** (the button or the key). **Approve.** The file goes to the Recycle Bin.
       Log: `tier dangerous`.
   *(Sejal, 2026-12-18: FAILED, F1. "Delete this file" became readFile three times; the third READ the selected .docx and sent its text to OpenAI to answer a delete request.)*
   *(Sejal, re-watch 2026-12-18 (R.2): FAILED again, F9: answered in words ("I can't delete a file…"), no task. It no longer reads the file (F1).)*
+  *(Sejal, re-watch 2026-12-18 (R.5): in an Explorer window, a task: the confirm shown, approved, then `pressControl | control Button | tier dangerous | outcome ok`, "Deleted the sel…"; the file went to the Recycle Bin.)*
 - [ ] **4.4** After 4.2's confirm closes, the next act still lands in Settings (the keyboard is handed back to it).
       Log: **`[task] focus handed back`** after the confirm, or no hand-back line at all if Settings already had the
       keyboard. **Not** "I couldn't bring that window back to the front, so I stopped."
@@ -308,15 +309,17 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       **Expect:** each starts "I'll do it one step at a time…" and types "mouse" into the search box itself; none
       waits for your click. Log: `[task] round 1 | tool setText` (or `typeText`), never `tool pointTo`.
   *(Sejal, re-watch 2026-12-18: Do it 3 of 3, `tool setText` each time, never `pointTo`. Only the first went on to open Mouse settings; the other two stopped at the typed search, which is what was asked.)*
-- [ ] **R.4 (F8, F9)** Restart the app. With **Calculator already open in front**, **say** "type 12 times 7 into
+- [x] **R.4 (F8, F9)** Restart the app. With **Calculator already open in front**, **say** "type 12 times 7 into
       Calculator". **Expect:** Calculator shows 84 and no second Calculator opens. Log: the `[main]` line ends
       `app: named]`, a `[pointing] app in front … (named)` line, and `[task] round …` lines; no `openApp`. Then in
       File Explorer, select `test-delete.txt` and **say** "delete this file". **Expect:** a task with a confirm before
       Delete (redo of 4.3); its `[main]` line also says `app: named`.
   *(Sejal, re-watch 2026-12-18: Calculator PASSED (3.6 ticked): `[pointing] app in front 29 ms (named)`, five presses, 84, no openApp. Delete was tried on the DESKTOP, not in an Explorer window, so this half is not yet watched as written. There, the first try became a task, showed the confirm "Press Delete…?", she approved, and only then was the press refused (the desktop is not acted on, by design): F10. The next three tries were answered in words.)*
-- [ ] **R.5 (F10, and R.4's delete half)** Restart the app. On the **desktop**, select `test-delete.txt` and **say**
+  *(Sejal, re-watch 2026-12-18: Calculator passed (above); the delete half passed in R.5, in an Explorer window, a task: the confirm shown, approved, then `pressControl | control Button | tier dangerous | outcome ok`, "Deleted the sel…"; the file went to the Recycle Bin.)*
+- [x] **R.5 (F10, and R.4's delete half)** Restart the app. On the **desktop**, select `test-delete.txt` and **say**
       "delete this file". **Expect:** **no** "Press Delete…?" dialog; the answer says it does not act on the desktop
       (in its own words, or "I couldn't finish it: …"). Log: `[task] round 1 | tool pressKeys | … | outcome refused`
       with **no** `[main] confirm window shown` before it (or no task at all). Then open the file's folder in a **File
       Explorer window**, select it, and **say** "delete this file": a confirm before Delete, **approve**, and the file
       goes to the Recycle Bin (`tier dangerous | outcome ok`).
+  *(Sejal, re-watch 2026-12-18: PASSED. Desktop: the task's start line ("I'll do it one step at a time…"), then `[task] round 1 | tool pressKeys | … | outcome refused | 7 ms` with **no** `confirm window shown`, then `cannot`; two more tries ended `cannot` in round 1. Explorer: in an Explorer window, a task: the confirm shown, approved, then `pressControl | control Button | tier dangerous | outcome ok`, "Deleted the sel…"; the file went to the Recycle Bin.)*

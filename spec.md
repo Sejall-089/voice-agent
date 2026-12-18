@@ -12233,7 +12233,9 @@ Post-v0:
           act can meet before acting (window kind, unsupported action, greyed out, password or read-only field) is
           judged in the narration and the confirm summary, which the planner runs first, and again in the handler;
           9 of 10 mutations caught, the tenth (the handler's own check) a duplicate the narration or confirm always
-          runs before. Re-watch R.5 owed, with R.4's delete in an Explorer window. Four older evals (planChoice, realtimeH1,
+          runs before. **Her re-watch R.5, 2026-12-18: passed** (4.3 ticked; 18 of 41). On the desktop the press was
+          refused in 7 ms with no confirm shown; in an Explorer window the confirm came first, then Delete
+          (`tier dangerous | outcome ok`), the file to the Recycle Bin. F8, F9 and F10 are closed. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
