@@ -12223,7 +12223,13 @@ Post-v0:
           exists for the eval): "type 12 times 7 into calculator" 1/3 (openApp once, systemVolume once), "delete this file"
           1/3 (words: "no tool here that can delete files"), night light's "can you tell me how" 1/3 (words), search Settings
           2/3 (words once), and "find the word demo" 0/3 (answered from the screenshot, the ambiguous case). Live, the
-          screenshot goes too, which the eval cannot reproduce for those windows. About $0.41 chat, at most $0.47 Realtime. Four older evals (planChoice, realtimeH1,
+          screenshot goes too, which the eval cannot reproduce for those windows. About $0.41 chat, at most $0.47 Realtime.
+        - **Her re-watch R.4, 2026-12-18: Calculator passed** (3.6 ticked; 17 of 41): `app in front (named)`, five
+          presses, "12 × 7 = 84.", no openApp. The delete was tried on the desktop, not in an Explorer window, so
+          that half is not yet watched as written. **F10:** there the task showed the confirm "Press Delete…?", she
+          approved, and only then did `pressKeys` refuse (the desktop is never acted on): the window's kind is
+          judged in the handler, after the gate. Nothing was pressed, but she approved an act that could not happen
+          (M21). The kind should be judged before the confirm. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

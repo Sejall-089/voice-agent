@@ -1,7 +1,7 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.3.** 16 of 41 ticked (R.1 and R.3
-> passed, R.2 half: F8, F9). Still failing: 3.3 (F2), 3.6 (F8) and 4.3 (F9); findings F1 to F9 at the end; 2.4 and
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.4.** 17 of 41 ticked (R.1 and R.3
+> passed, R.2 half: F8, F9; R.4's Calculator passed, its delete was tried on the desktop: F10). Still failing: 3.3 (F2) and 4.3 (F9, F10); findings F1 to F10 at the end; 2.4 and
 > 4.4 not reached; sections 5 to 9 not yet run.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
@@ -121,10 +121,11 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
       **Expect:** the text is selected (Ctrl+A), with no confirm. Log: `tool pressKeys | tier caution`.
   *(Sejal, 2026-12-18: FAILED, F4. "Select all the text in Notepad" was answered in words, twice ("I can't directly select text…").)*
   *(Sejal, re-watch 2026-12-18 (R.2): "Select all the text in this tab": `tool pressKeys | tier caution`, no confirm, selected.)*
-- [ ] **3.6** Open Calculator. **Say** "type 12 times 7 into Calculator" (nothing more: "show me…" anywhere in a
+- [x] **3.6** Open Calculator. **Say** "type 12 times 7 into Calculator" (nothing more: "show me…" anywhere in a
       request asks for a walkthrough, on purpose). **Expect:** it presses 1, 2, ×, 7, = (each drawn first) and Calculator shows 84.
   *(Sejal, 2026-12-18: FAILED, F4. First openApp (Calculator opened again), then "84" in words; nothing typed. Said as "…and show me the result": "show me" makes code choose Show me by design, so the box now says only "type 12 times 7 into Calculator".)*
   *(Sejal, re-watch 2026-12-18 (R.2): FAILED again, F8: openApp with Calculator already in front, and nothing more.)*
+  *(Sejal, re-watch 2026-12-18 (R.4): with Calculator in front, a task of five `pressControl` rounds, then done: "12 × 7 = 84."; no `openApp`; `app: named`.)*
 
 ## 4. Confirms
 
@@ -274,6 +275,11 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   now sends the app's name and no title, with "Delete this file.". Re-run on her say: chat 72 of 72, Realtime (what
   her app plans on) 62 of 72; Realtime got Calculator 1 of 3 and "delete this file" 1 of 3, both sent with no
   screenshot (none exists for the eval), where live one goes too. Re-watch: R.4 below.
+- **F10 (a confirm for an act that was then refused).** On the desktop, "delete this file" became a task whose first
+  round asked "Press Delete…?" with **Press keys**; she approved, and only then did `pressKeys` refuse, because the
+  desktop is never acted on (`requireOrdinary` in the handler, after the gate). Nothing was pressed, but she was asked
+  to approve an act that could not happen (CLAUDE.md, M21: a confirm must describe what will actually happen). The
+  window's kind should be judged before the confirm, as `prepare` settles an act before its dialog.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
@@ -302,3 +308,4 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       `app: named]`, a `[pointing] app in front … (named)` line, and `[task] round …` lines; no `openApp`. Then in
       File Explorer, select `test-delete.txt` and **say** "delete this file". **Expect:** a task with a confirm before
       Delete (redo of 4.3); its `[main]` line also says `app: named`.
+  *(Sejal, re-watch 2026-12-18: Calculator PASSED (3.6 ticked): `[pointing] app in front 29 ms (named)`, five presses, 84, no openApp. Delete was tried on the DESKTOP, not in an Explorer window, so this half is not yet watched as written. There, the first try became a task, showed the confirm "Press Delete…?", she approved, and only then was the press refused (the desktop is not acted on, by design): F10. The next three tries were answered in words.)*
