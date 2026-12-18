@@ -80,13 +80,14 @@ export function classifyTarget(facts: TargetFacts, ownPid: number): TargetKind {
 }
 
 // What she is told when a "Do it" step is refused for the window it would act in. Fixed sentences from code.
-// M44 F11. Was the window in front at the hotkey the Voice Agent window? `front` is what the host read before the
-// bar took the keyboard (null: not read); `voiceAgent` the Voice Agent window's handle (null or 0: not open). Only
-// that window: the island or the jobs notch in front means she pressed the hotkey again from our own bar, and the
-// window under it is still the one she means (M16.11).
-export function startedInVoiceAgent(front: number | null, voiceAgent: number | null): boolean {
-  // A real handle in front, and the same as the Voice Agent window's (so that one is real too).
-  return front !== null && front !== 0 && front === voiceAgent;
+// M44 F11. Was the Voice Agent window the one she was looking at when she pressed the hotkey? `passed` is every
+// window on screen the hotkey's snapshot passed over, top first, to reach the first window not ours (M16.11): the
+// window in front, if ours, and any of ours under it. `voiceAgent` is the Voice Agent window's handle (null or 0: not
+// open). The first fix looked only at the window in front, and her re-watch R.6 went behind it about half the times:
+// pressed while the island still showed the last reply, the island was in front and the Voice Agent window was under
+// it. The island or the jobs notch alone, with no Voice Agent window under them, still leaves the window below hers.
+export function startedInVoiceAgent(passed: readonly number[], voiceAgent: number | null): boolean {
+  return voiceAgent !== null && voiceAgent !== 0 && passed.includes(voiceAgent);
 }
 
 export function notHereSentence(kind: Exclude<TargetKind, "ordinary">): string {

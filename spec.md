@@ -12246,8 +12246,12 @@ Post-v0:
           call): the host's FG also reports the true front before our windows are skipped; when it was the Voice
           Agent window (`core/task/targets.ts` `startedInVoiceAgent`) `decideMode` refuses a task in either mode with
           "I don't act in my own windows." (`NOT_IN_OWN_WINDOWS`), before the start line. Pointing keeps M16.11's
-          skip. 12 of 12 mutations caught; `scripts/fg-front-recon.ts` checked the real host (handles only). Re-watch
-          R.6 owed. Four older evals (planChoice, realtimeH1,
+          skip. 12 of 12 mutations caught; `scripts/fg-front-recon.ts` checked the real host (handles only). **Her
+          re-watch R.6 went behind about half the times:** pressed while the island still showed the last reply, the
+          island was in front and the Voice Agent window under it, and the first fix read only the window in front.
+          **Second fix:** the host lists every window on screen it passes over (`FG <target> <passed>`, visible and not
+          minimized), and the task is refused when the Voice Agent window is among them; 6 of 6 new mutations caught,
+          the real host checked. Re-watch R.7 owed. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

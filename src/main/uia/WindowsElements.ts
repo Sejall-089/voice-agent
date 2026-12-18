@@ -62,8 +62,9 @@ import type {
 //
 //   PROBE <hwnd>  -> "PROBE <count> <base64 windowClass>"   or  "ERR <base64 message>"
 //   ENUM  <hwnd>  -> "ENUM <base64 json>"                   or  "ERR <base64 message>"
-//   FG            -> "FG <hwnd> <front>"                    (the foreground window right now, ours skipped; and
-//                                                             the true foreground before the skip, M44 F11)
+//   FG            -> "FG <hwnd> <passed>"                   (the foreground window right now, ours skipped; and
+//                                                             the windows on screen passed over to reach it,
+//                                                             comma-separated or "-", M44 F11)
 //   CHECK <hwnd>  -> "CHECK <fgHwnd> <x> <y> <w> <h>"       or  "ERR <base64 message>"
 //   TRAY          -> "TRAY <base64 json>" or "TRAY none"    or  "ERR <code>"   (taskbar pointing)
 //   INNER <hwnd> <base64 json {name,x,y,width,height}>
@@ -124,6 +125,7 @@ public static class VaUia {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
     public delegate bool EnumProc(IntPtr h, IntPtr l);
@@ -494,16 +496,19 @@ while ($true) {
       $own = @()
       if ($arg -ne "0") { $own = $arg.Split(",") | ForEach-Object { [int64]$_ } }
       $h = [VaUia]::GetForegroundWindow()
-      # M44 F11: the true foreground, before any of ours is skipped, so a task can tell she was in our window.
-      $front = $h.ToInt64()
+      # M44 F11: every window on screen (visible, not minimized) passed over on the way down, so a task can tell
+      # the Voice Agent window was in front, even under the island when the hotkey is pressed from it (her R.6).
+      $passed = @()
       $guard = 0
       while ($h -ne [IntPtr]::Zero -and $guard -lt 50) {
         $isOurs = $own -contains $h.ToInt64()
         if (-not $isOurs -and [VaUia]::IsWindowVisible($h) -and [VaUia]::GetWindowTextLength($h) -gt 0) { break }
+        if ([VaUia]::IsWindowVisible($h) -and -not [VaUia]::IsIconic($h)) { $passed += $h.ToInt64() }
         $h = [VaUia]::GetWindow($h, [VaUia]::GW_HWNDNEXT)
         $guard += 1
       }
-      Write-Output ("FG {0} {1}" -f $h.ToInt64(), $front)
+      $passedText = if ($passed.Count -gt 0) { $passed -join "," } else { "-" }
+      Write-Output ("FG {0} {1}" -f $h.ToInt64(), $passedText)
     }
     elseif ($cmd -eq "CHECK") {
       # Cheap, and deliberately so: this runs immediately before the marker is drawn, so it must
@@ -899,8 +904,8 @@ export class WindowsElements implements ElementSurface {
     return (await this.snapshotForegroundWithFront()).target;
   }
 
-  // M44 F11. The same snapshot, and the window truly in front before our own were skipped (`front`), so a task can
-  // refuse when it was the Voice Agent window rather than run in the window behind it.
+  // M44 F11. The same snapshot, and the windows on screen passed over to reach it (`passed`), so a task can refuse
+  // when the Voice Agent window was among them rather than run in the window behind it.
   async snapshotForegroundWithFront(): Promise<ForegroundSnapshot> {
     // Our own handles go with the request, so the host can refuse to name one of them.
     const own = this.options.ownWindows().filter((h) => Number.isSafeInteger(h) && h !== 0);
@@ -1357,8 +1362,9 @@ export function parseFrontKindLine(line: string): FrontKind | undefined {
 export interface ForegroundSnapshot {
   // The window she is looking at, the app's own skipped; null when none.
   target: number | null;
-  // The window truly in front, before the skip; null when not read.
-  front: number | null;
+  // The windows on screen (visible, not minimized) passed over to reach the target, top first: all the app's own.
+  // Empty when the window in front was the target, or when not read.
+  passed: readonly number[];
 }
 
 function handleOrNull(part: string | undefined): number | null {
@@ -1367,11 +1373,15 @@ function handleOrNull(part: string | undefined): number | null {
   return Number.isSafeInteger(handle) && handle !== 0 ? handle : null;
 }
 
-// The host's "FG <target> <front>". Anything else is no snapshot at all.
+// The host's "FG <target> <passed>". Anything else is no snapshot at all; a part that is not a handle is dropped.
 export function parseFgLine(line: string): ForegroundSnapshot {
   const parts = line.trim().split(" ");
-  if (parts[0] !== "FG") return { target: null, front: null };
-  return { target: handleOrNull(parts[1]), front: handleOrNull(parts[2]) };
+  if (parts[0] !== "FG") return { target: null, passed: [] };
+  const passed = (parts[2] ?? "-")
+    .split(",")
+    .map(handleOrNull)
+    .filter((handle): handle is number => handle !== null);
+  return { target: handleOrNull(parts[1]), passed };
 }
 
 export function parseFrontAppLine(line: string): FrontAppFacts | undefined {

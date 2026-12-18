@@ -783,9 +783,9 @@ app.whenReady().then(async () => {
   // Snapshot taken by the instruction hotkey before the bar takes focus (M16.9); null until
   // then, which the host reads as "whatever is in the foreground".
   let pointTarget: number | null = null;
-  // M44 F11. The window truly in front at the hotkey, before our own were skipped: a task refuses when it was the
-  // Voice Agent window.
-  let frontAtHotkey: number | null = null;
+  // M44 F11. The windows on screen passed over at the hotkey (all ours): a task refuses when the Voice Agent window
+  // was among them.
+  let passedAtHotkey: readonly number[] = [];
 
   const handleOf = (w: BrowserWindow): number => {
     try {
@@ -868,11 +868,11 @@ app.whenReady().then(async () => {
       // appear promptly whatever the reader is doing; a snapshot that has not answered within
       // SNAPSHOT_TIMEOUT_MS is abandoned and the target left null.
       pointTarget = null;
-      frontAtHotkey = null;
+      passedAtHotkey = [];
       try {
         const snapshot = await withTimeout(elements.snapshotForegroundWithFront(), SNAPSHOT_TIMEOUT_MS);
         pointTarget = snapshot.target;
-        frontAtHotkey = snapshot.front;
+        passedAtHotkey = snapshot.passed;
       } catch {
         // Degrades to "whatever is in front when the question is asked". Still wrong if the bar
         // has focus by then — which is why WindowsElements refuses to return one of our own
@@ -1584,7 +1584,7 @@ app.whenReady().then(async () => {
       snapshot: () => pointTarget,
       ownInFront: () => {
         const voiceAgent = settingsWindow.window();
-        return startedInVoiceAgent(frontAtHotkey, voiceAgent === null || voiceAgent.isDestroyed() ? null : handleOf(voiceAgent));
+        return startedInVoiceAgent(passedAtHotkey, voiceAgent === null || voiceAgent.isDestroyed() ? null : handleOf(voiceAgent));
       },
       // Every window of ours but the Voice Agent window, which she opens herself: going there is her moving on.
       ownWindows: () => {

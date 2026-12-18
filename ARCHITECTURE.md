@@ -1118,8 +1118,9 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    me through…", "show me how to…" and a request taking several clicks to it; "where is X" stays `pointAt`.
 2. **The mode is code's (`core/task/mode.ts`).** The model asks for "show" or "do"; code can only turn "do" into
    "show" (a browser in front, Windows not in English, words asking to be shown), or refuse. It refuses with
-   Pointing off, and (F11) when the window truly in front at the hotkey was the Voice Agent window: the snapshot
-   skips our own windows (M16.11), so without this the task ran in the window behind (`FG` now reports both).
+   Pointing off, and (F11) when the Voice Agent window was among the windows the hotkey's snapshot passed over:
+   the snapshot skips our own windows (M16.11), so without this the task ran in the window behind. `FG` lists the
+   windows it passed over, because the island may be in front of the Voice Agent window (her re-watch R.6).
 3. **Its place (M44e-2).** The start is said in the island; then the planner holds the job for the task
    (`JobGate.holdForTask`): its row and words are in the jobs notch, it stays attached so foreground steps run, a
    click elsewhere does not detach it, the hotkey does (it pauses before the next step; Resume carries on), and its

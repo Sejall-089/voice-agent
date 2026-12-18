@@ -130,19 +130,18 @@ describe("the planner tells the model the app in front (F8)", () => {
   });
 });
 
-// M44 F11. The hotkey's snapshot now also reports the window truly in front, before the app's own were skipped.
+// M44 F11. The hotkey's snapshot now also reports the windows on screen it passed over (all the app's own).
 describe("parseFgLine (the host's FG reply)", () => {
-  it("reads the target and the true front", () => {
-    expect(parseFgLine("FG 100 500")).toEqual({ target: 100, front: 500 });
-    expect(parseFgLine("FG 100 100\r")).toEqual({ target: 100, front: 100 });
+  it("reads the target and the windows passed over, top first", () => {
+    expect(parseFgLine("FG 100 -")).toEqual({ target: 100, passed: [] });
+    expect(parseFgLine("FG 100 900")).toEqual({ target: 100, passed: [900] });
+    expect(parseFgLine("FG 100 900,500\r")).toEqual({ target: 100, passed: [900, 500] });
   });
 
   it("says nothing it was not told: an old reply, a zero, junk or another command", () => {
-    expect(parseFgLine("FG 100")).toEqual({ target: 100, front: null });
-    expect(parseFgLine("FG 0 0")).toEqual({ target: null, front: null });
-    expect(parseFgLine("FG 100 -5")).toEqual({ target: 100, front: null });
-    expect(parseFgLine("FG 100 12abc")).toEqual({ target: 100, front: null });
-    expect(parseFgLine("ERR host")).toEqual({ target: null, front: null });
+    expect(parseFgLine("FG 100")).toEqual({ target: 100, passed: [] });
+    expect(parseFgLine("FG 0 -")).toEqual({ target: null, passed: [] });
+    expect(parseFgLine("FG 100 0,-5,12abc,500")).toEqual({ target: 100, passed: [500] });
+    expect(parseFgLine("ERR host")).toEqual({ target: null, passed: [] });
   });
 });
-

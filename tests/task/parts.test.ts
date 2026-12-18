@@ -93,16 +93,23 @@ describe("deciding the mode (code can only turn do into show)", () => {
   });
 
   it("judges only the Voice Agent window as hers to refuse (startedInVoiceAgent)", () => {
-    expect(startedInVoiceAgent(500, 500)).toBe(true);
-    // Another window in front, or the island (pressed again from our bar): the window under it is still hers.
-    expect(startedInVoiceAgent(100, 500)).toBe(false);
-    expect(startedInVoiceAgent(900, 500)).toBe(false);
-    // Nothing read, or no Voice Agent window open: never refused on a guess.
-    expect(startedInVoiceAgent(null, 500)).toBe(false);
-    expect(startedInVoiceAgent(null, null)).toBe(false);
-    expect(startedInVoiceAgent(0, 0)).toBe(false);
-    expect(startedInVoiceAgent(500, null)).toBe(false);
-    expect(startedInVoiceAgent(0, 500)).toBe(false);
+    const VA = 500;
+    const ISLAND = 900;
+    const NOTCH = 950;
+    // The Voice Agent window in front (her 5.1).
+    expect(startedInVoiceAgent([VA], VA)).toBe(true);
+    // Her re-watch R.6: pressed again while the island showed the last reply, the island was in front and the Voice
+    // Agent window under it. The first fix read only the window in front and went behind about half the times.
+    expect(startedInVoiceAgent([ISLAND, VA], VA)).toBe(true);
+    expect(startedInVoiceAgent([ISLAND, NOTCH, VA], VA)).toBe(true);
+    // Her own window in front (nothing passed), or only the island over it: the window below is still hers.
+    expect(startedInVoiceAgent([], VA)).toBe(false);
+    expect(startedInVoiceAgent([ISLAND], VA)).toBe(false);
+    expect(startedInVoiceAgent([ISLAND, NOTCH], VA)).toBe(false);
+    // No Voice Agent window open: never refused on a guess, even when a 0 or a null came through.
+    expect(startedInVoiceAgent([ISLAND], null)).toBe(false);
+    expect(startedInVoiceAgent([0], 0)).toBe(false);
+    expect(startedInVoiceAgent([ISLAND], 0)).toBe(false);
   });
 
   it("runs do when asked to do, on an English PC with no browser in front", () => {

@@ -318,6 +318,11 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   windows as before. 12 of 12 mutations caught, after the judge lost two guards that only repeated each other; the
   real host reported the true front and moved the target past a window named ours (`scripts/fg-front-recon.ts`, handles
   only). Re-watch: R.6.
+  **R.6 went behind about half the times**: pressed while the island still showed the last reply, the island was in
+  front and the Voice Agent window under it. **Second fix, 2026-12-18:** the host now lists every window on screen it
+  passes over to reach hers (`FG <target> <passed>`: the island, the jobs notch, the Voice Agent window), and a task
+  is refused when the Voice Agent window is among them. The island alone over her window still leaves hers. 6 of 6
+  new mutations caught (one is the first fix's rule); the real host listed the window it passed over. Re-watch: R.7.
 - **F12 (5.4: a browser walkthrough went wrong and would not end).** "Turn on dark mode in the browser settings": eight
   boxes, five on a text box, each pressed by her, until she stopped it. The settings are a web page; what the boxes
   were on is not logged (names never are). Open; acting or pointing inside web pages is M45's.
@@ -362,3 +367,12 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       **say** "turn on dark mode here". **Expect:** "I don't act in my own windows." and **nothing else**: no "I'll do it
       one step at a time", no change in the app behind, the Voice Agent window stays in front. Log: `[main] refused`
       with no `[task]` lines after it. Then click into Notepad and **say** "turn on word wrap": it runs as before.
+  *(Sejal, re-watch 2026-12-18: FAILED about half the times, 5 or 6 tries. Read in the log: every try that went behind was a hotkey pressed
+  while the island still showed the last reply (one 80 ms after a refusal), so the island was in front and the Voice
+  Agent window under it; the first fix looked only at the window in front. Fixed: see F11.)*
+- [ ] **R.7 (F11, second fix)** Restart the app. With the **Voice Agent window** in front of another app, **say** "turn on
+      dark mode here" several times **in a row, without closing the island between them** (press the hotkey while
+      the last reply is still showing), and once after clicking in the Voice Agent window again. **Expect:** every
+      time "I don't act in my own windows." and nothing changes behind. Log: `[main] refused` and no `[task]` lines.
+      Then click into Notepad and **say** "turn on word wrap": it runs as before, also when pressed with the island
+      still showing.
