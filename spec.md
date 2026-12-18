@@ -12235,7 +12235,14 @@ Post-v0:
           9 of 10 mutations caught, the tenth (the handler's own check) a duplicate the narration or confirm always
           runs before. **Her re-watch R.5, 2026-12-18: passed** (4.3 ticked; 18 of 41). On the desktop the press was
           refused in 7 ms with no confirm shown; in an Explorer window the confirm came first, then Delete
-          (`tier dangerous | outcome ok`), the file to the Recycle Bin. F8, F9 and F10 are closed. Four older evals (planChoice, realtimeH1,
+          (`tier dangerous | outcome ok`), the file to the Recycle Bin. F8, F9 and F10 are closed.
+        - **Her pass of sections 5 to 9, 2026-12-18: 36 of 41 ticked.** Stop, pause and Resume, switching away,
+          following a window in a walkthrough, the jobs notch, the hand-back (voice and typed) and privacy (95 `[task]`
+          lines, all of the fixed shapes) passed. Two new findings. **F11 (5.1):** with the Voice Agent window in
+          front of Claude, the task ran in Claude and turned its dark mode on: the hotkey's snapshot skips the app's own
+          windows (M16.11's defence for pointing) and took the next window down, so "I don't act in my own windows."
+          could not fire. **F12 (5.4):** a browser walkthrough of its settings page pointed at wrong things and kept
+          going until she stopped it (eight rounds). Still open: 3.3 (F2), 2.4, 4.4. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

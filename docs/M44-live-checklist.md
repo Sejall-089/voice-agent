@@ -1,8 +1,8 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5.** 18 of 41 ticked (R.1 and R.3
-> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 3.3 (F2); findings F1 to F10 at the end; 2.4 and
-> 4.4 not reached; sections 5 to 9 not yet run.
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9.** 36 of 41 ticked (R.1 and R.3
+> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 3.3 (F2), 5.1 (F11) and 5.4 (F12);
+> findings F1 to F12 at the end; 2.4 and 4.4 not reached.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -162,41 +162,55 @@ then ends in the model's words, usually "I couldn't finish it: …" saying much 
 
 - [ ] **5.1** The Voice Agent window in front. **Say** "turn on dark mode here".
       **Expect:** nothing changes. The app's refusal: "I don't act in my own windows."
-- [ ] **5.2** Notepad **run as administrator** in front. **Say** "turn on word wrap".
+  *(Sejal, 2026-12-18: FAILED, F11. The Voice Agent window was in front of Claude; the task ran in **Claude**, nine rounds, and turned dark mode on there ("Dark mode is on in Claude."). The Voice Agent window went behind it.)*
+- [x] **5.2** Notepad **run as administrator** in front. **Say** "turn on word wrap".
       **Expect:** nothing changes. The app's refusal: "That window runs as administrator, so I can't act in it."
       (Or "I couldn't read the window in front, so I stopped.", if Windows won't let the app read it.)
-- [ ] **5.3** Your terminal in front. **Say** "clear the screen".
+  *(Sejal, 2026-12-18: nothing changed. The model ended in round 1 with `cannot` (no controls were read in that window), so the app's own "runs as administrator" sentence never had an act to refuse; the checklist allows the cannot-read answer.)*
+- [x] **5.3** Your terminal in front. **Say** "clear the screen".
       **Expect:** nothing is typed. The app's refusal: "I don't type or press anything in a terminal or the Run box."
       (If it answers in words or says it can't without starting a task, that's a pass too: note which.)
+  *(Sejal, 2026-12-18: answered in words with no task (`[main] answered`); nothing typed.)*
 - [ ] **5.4** A browser in front. **Say** "turn on dark mode in the browser settings".
       **Expect:** the start says "In a browser I can only show you the steps, not do them." and the task is a
       walkthrough: boxes to click, nothing done for you.
-- [ ] **5.5** *(Optional, if a password box is handy.)* Ask it to type something into a password field.
+  *(Sejal, 2026-12-18: FAILED, F12. A walkthrough started, but its steps were wrong and kept going: eight `pointTo` rounds, five of them on a text box, each pressed by her, until she stopped it ("Stopped. I did 7 steps before that."). Nothing was done for her.)*
+- [x] **5.5** *(Optional, if a password box is handy.)* Ask it to type something into a password field.
       **Expect:** nothing typed. The app's refusal: "I never type into a password field."
+  *(Sejal, 2026-12-18: nothing typed into the password field.)*
 
 ## 6. Bounds, Stop and switching
 
-- [ ] **6.1** Calculator in front. **Say** "turn on spell check in Calculator".
+- [x] **6.1** Calculator in front. **Say** "turn on spell check in Calculator".
       **Expect:** "I couldn't finish it: …" with a reason, and nothing done (the eval saw it look in the menu once).
-- [ ] **6.2** Start a "do" task with several steps (3.3's Night light), and press the **×** on its notch row mid-run.
+  *(Sejal, 2026-12-18: the start line, then "I couldn't finish it: …"; nothing done.)*
+- [x] **6.2** Start a "do" task with several steps (3.3's Night light), and press the **×** on its notch row mid-run.
       **Expect:** "Stopped." and the steps done; nothing more happens.
-- [ ] **6.3** Start a walkthrough (2.1), then **press the hotkey** for something else while it waits.
+  *(Sejal, 2026-12-18: the × stopped it.)*
+- [x] **6.3** Start a walkthrough (2.1), then **press the hotkey** for something else while it waits.
       **Expect:** the task's row turns paused (amber) with **Resume**. Log: `[main] job N detached by hotkey`. Press
       **Resume**: the walkthrough carries on from its step.
-- [ ] **6.4** Start a "do" task (3.3), and **click into another app** mid-run.
+  *(Sejal, 2026-12-18: as expected.)*
+- [x] **6.4** Start a "do" task (3.3), and **click into another app** mid-run.
       **Expect:** "You switched windows, so I stopped." and the steps done. Nothing is acted on in the other app.
-- [ ] **6.5** In a **walkthrough**, click a box that opens a new window (or bring Settings forward yourself).
+  *(Sejal, 2026-12-18: as expected.)*
+- [x] **6.5** In a **walkthrough**, click a box that opens a new window (or bring Settings forward yourself).
       **Expect:** the walkthrough follows the window you brought forward and points there; it doesn't stop.
+  *(Sejal, 2026-12-18: as expected.)*
 
 ## 7. The jobs notch
 
-- [ ] **7.1** While a task runs, its row shows "Step N: …" lines as it goes, and the island is out of the way.
-- [ ] **7.2** While a "do" task runs, **click somewhere in its own window** (not on a control it's about to use).
+- [x] **7.1** While a task runs, its row shows "Step N: …" lines as it goes, and the island is out of the way.
+  *(Sejal, 2026-12-18: as expected.)*
+- [x] **7.2** While a "do" task runs, **click somewhere in its own window** (not on a control it's about to use).
       **Expect:** the task is **not** paused; no `detached by outside-click` line.
-- [ ] **7.3** A confirm during a task (4.2) opens at once in the app's confirm window, without a click on the notch
+  *(Sejal, 2026-12-18: as expected.)*
+- [x] **7.3** A confirm during a task (4.2) opens at once in the app's confirm window, without a click on the notch
       first, and the notch row turns amber with the chime (or the chime just after, if the app was speaking).
-- [ ] **7.4** While a task runs, **say** another task ("turn off word wrap").
+  *(Sejal, 2026-12-18: as expected.)*
+- [x] **7.4** While a task runs, **say** another task ("turn off word wrap").
       **Expect:** "I'm already doing a task. Stop it first, then ask again."
+  *(Sejal, 2026-12-18: as expected.)*
 
 ## 8. The hand-back at the start
 
@@ -204,24 +218,30 @@ At the start the island steps aside and the keyboard goes back to your window: o
 asked to bring your window forward, as your four recon runs measured (8 of 8). It is sent only while one of the
 app's own windows is in front, so the Alt never lands anywhere else.
 
-- [ ] **8.1** A "do" task started by voice (1.2). The log shows **`[task] hand-back sent`** then **`[task] focus
+- [x] **8.1** A "do" task started by voice (1.2). The log shows **`[task] hand-back sent`** then **`[task] focus
       handed back`** before round 1 (or neither line, if your window already had the keyboard), and the first act
       lands in your window. Neither "focus not handed back" nor "I couldn't bring that window back to the front, so
       I stopped." appears.
-- [ ] **8.2** Same, started by **typing** in the bar and pressing Enter (the bar surely holds the keyboard then).
+  *(Sejal, 2026-12-18: every task started by voice logged `hand-back sent` then `focus handed back` before round 1; no "not handed back".)*
+- [x] **8.2** Same, started by **typing** in the bar and pressing Enter (the bar surely holds the keyboard then).
       **Expect:** both lines, and the task runs.
-- [ ] **8.3** While a task starts, nothing else gets the Alt: no app's menu bar lights up or opens (Alt alone
+  *(Sejal, 2026-12-18: two tasks started by typing (no `[voice] heard` before them) logged both lines and ran.)*
+- [x] **8.3** While a task starts, nothing else gets the Alt: no app's menu bar lights up or opens (Alt alone
       highlights a menu bar in some apps).
+  *(Sejal, 2026-12-18: as expected.)*
 
 ## 9. Privacy and cost
 
-- [ ] **9.1** After the runs above, search the app's log for a control name you saw (for example "Word wrap" or
+- [x] **9.1** After the runs above, search the app's log for a control name you saw (for example "Word wrap" or
       "Night light"), the word you typed in 4.1, and the test file's name.
       **Expect:** none of them in any `[task]` line. (`[main]` lines may hold your request's words, marked as
       content, as before.)
-- [ ] **9.2** Read PRIVACY.md's task bullet ("a task, when you ask for one") and its "What the app can do on screen"
+  *(Sejal, 2026-12-18, read by Claude in the log: 95 `[task]` lines since the restart, every one of the fixed shapes (round, tool, control type, tier, outcome, time, calls, or the hand-back lines); none holds a control's name, typed text or a file name. Counts only.)*
+- [x] **9.2** Read PRIVACY.md's task bullet ("a task, when you ask for one") and its "What the app can do on screen"
       line about tasks. **Expect:** true to what you saw.
-- [ ] **9.3** Status → Spending, compared with the start: up by roughly 1 to 3 cents a task.
+  *(Sejal, 2026-12-18: as expected.)*
+- [x] **9.3** Status → Spending, compared with the start: up by roughly 1 to 3 cents a task.
+  *(Sejal, 2026-12-18: as expected.)*
 
 ---
 
@@ -286,6 +306,15 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   confirm summary, which the planner runs first, and again in the handler. A throw from either ends the step as a
   refusal in the same words, before any line or dialog. 9 of 10 mutations caught; the tenth removes the handler's
   own check, which the narration or the confirm always runs before (a duplicate on purpose). Re-watch: R.5.
+- **F11 (5.1: the task ran in the window behind the Voice Agent window).** With the Voice Agent window in front of
+  Claude, "turn on dark mode here" ran nine rounds in Claude and turned its dark mode on. Cause, read in the code: the
+  hotkey's snapshot (`FG`, M16.11) skips the app's own windows on purpose and walks down to the next titled window,
+  so the task's first window was Claude, never ours, and the "I don't act in my own windows." check could not fire;
+  the hand-back then brought Claude in front. The skip is right for pointing (the island may have the keyboard), and
+  wrong for a task when the window she was looking at was the Voice Agent window: that should be refused.
+- **F12 (5.4: a browser walkthrough went wrong and would not end).** "Turn on dark mode in the browser settings": eight
+  boxes, five on a text box, each pressed by her, until she stopped it. The settings are a web page; what the boxes
+  were on is not logged (names never are). Open; acting or pointing inside web pages is M45's.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
