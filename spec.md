@@ -12242,7 +12242,12 @@ Post-v0:
           front of Claude, the task ran in Claude and turned its dark mode on: the hotkey's snapshot skips the app's own
           windows (M16.11's defence for pointing) and took the next window down, so "I don't act in my own windows."
           could not fire. **F12 (5.4):** a browser walkthrough of its settings page pointed at wrong things and kept
-          going until she stopped it (eight rounds). Still open: 3.3 (F2), 2.4, 4.4. Four older evals (planChoice, realtimeH1,
+          going until she stopped it (eight rounds). Still open: 3.3 (F2), 2.4, 4.4. **F11 fixed 2026-12-18** (her
+          call): the host's FG also reports the true front before our windows are skipped; when it was the Voice
+          Agent window (`core/task/targets.ts` `startedInVoiceAgent`) `decideMode` refuses a task in either mode with
+          "I don't act in my own windows." (`NOT_IN_OWN_WINDOWS`), before the start line. Pointing keeps M16.11's
+          skip. 12 of 12 mutations caught; `scripts/fg-front-recon.ts` checked the real host (handles only). Re-watch
+          R.6 owed. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

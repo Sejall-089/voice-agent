@@ -5,10 +5,12 @@ import { MAX_GOAL_CHARS, TASK_UNREADABLE, parseTask } from "../../src/core/task/
 import {
   SHOW_ONLY_BROWSER,
   SHOW_ONLY_LANGUAGE,
+  NOT_IN_OWN_WINDOWS,
   TASK_NEEDS_POINTING,
   asksToBeShown,
   decideMode,
 } from "../../src/core/task/mode.ts";
+import { startedInVoiceAgent } from "../../src/core/task/targets.ts";
 import { taskWindow } from "../../src/core/task/controls.ts";
 import { DO_TOOLS, menuFor, toolsFor } from "../../src/core/task/menus.ts";
 import { REASK_LINE, buildTaskRequest, controlLine } from "../../src/core/task/request.ts";
@@ -19,7 +21,7 @@ import { TaskLock } from "../../src/core/task/lock.ts";
 import type { TaskFacts, TaskWindow } from "../../src/core/task/types.ts";
 import { call, fixtureWindow, taskTool } from "../fakes/task.ts";
 
-const ON: TaskFacts = { pointing: true, english: true, browserInFront: false };
+const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
 
 describe("the task meta-tool", () => {
   it("reads a goal and a mode", () => {
@@ -70,8 +72,37 @@ describe("the task meta-tool", () => {
 describe("deciding the mode (code can only turn do into show)", () => {
   it("refuses with Pointing off, in either mode", () => {
     for (const mode of ["show", "do"] as const) {
-      expect(decideMode(mode, "turn on word wrap", { ...ON, pointing: false })).toEqual({ kind: "refuse", sentence: TASK_NEEDS_POINTING });
+      expect(decideMode(mode, "turn on word wrap", { ...ON, pointing: false })).toEqual({ kind: "refuse", sentence: TASK_NEEDS_POINTING, setUp: true });
     }
+  });
+
+  // M44 F11 (her 5.1): with the Voice Agent window in front, a task ran in Claude behind it.
+  it("refuses in either mode when the Voice Agent window was in front, with the act refusal's own words", () => {
+    expect(NOT_IN_OWN_WINDOWS).toBe("I don't act in my own windows.");
+    for (const mode of ["show", "do"] as const) {
+      for (const instruction of ["turn on dark mode here", "show me how to turn on dark mode"]) {
+        expect(decideMode(mode, instruction, { ...ON, ownInFront: true })).toEqual({ kind: "refuse", sentence: NOT_IN_OWN_WINDOWS, setUp: false });
+      }
+    }
+    // Before the browser and language notes: neither turns it into a walkthrough of the window behind.
+    expect(decideMode("do", "turn on dark mode", { ...ON, ownInFront: true, browserInFront: true, english: false })).toMatchObject({ kind: "refuse" });
+    // Pointing off still says Pointing first, with its button.
+    expect(decideMode("do", "x", { ...ON, pointing: false, ownInFront: true })).toEqual({ kind: "refuse", sentence: TASK_NEEDS_POINTING, setUp: true });
+    // Not in front: runs as before.
+    expect(decideMode("do", "turn on dark mode", ON)).toEqual({ kind: "run", mode: "do", note: null });
+  });
+
+  it("judges only the Voice Agent window as hers to refuse (startedInVoiceAgent)", () => {
+    expect(startedInVoiceAgent(500, 500)).toBe(true);
+    // Another window in front, or the island (pressed again from our bar): the window under it is still hers.
+    expect(startedInVoiceAgent(100, 500)).toBe(false);
+    expect(startedInVoiceAgent(900, 500)).toBe(false);
+    // Nothing read, or no Voice Agent window open: never refused on a guess.
+    expect(startedInVoiceAgent(null, 500)).toBe(false);
+    expect(startedInVoiceAgent(null, null)).toBe(false);
+    expect(startedInVoiceAgent(0, 0)).toBe(false);
+    expect(startedInVoiceAgent(500, null)).toBe(false);
+    expect(startedInVoiceAgent(0, 500)).toBe(false);
   });
 
   it("runs do when asked to do, on an English PC with no browser in front", () => {
@@ -99,7 +130,7 @@ describe("deciding the mode (code can only turn do into show)", () => {
   });
 
   it("shows only, and says why, in a browser or under another display language", () => {
-    expect(decideMode("do", "turn on dark mode", { ...ON, browserInFront: true })).toEqual({ kind: "run", mode: "show", note: SHOW_ONLY_BROWSER });
+    expect(decideMode("do", "turn on dark mode", { ...ON, browserInFront: true, ownInFront: false })).toEqual({ kind: "run", mode: "show", note: SHOW_ONLY_BROWSER });
     expect(decideMode("do", "turn on dark mode", { ...ON, english: false })).toEqual({ kind: "run", mode: "show", note: SHOW_ONLY_LANGUAGE });
   });
 });

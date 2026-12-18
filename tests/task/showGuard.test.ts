@@ -33,7 +33,7 @@ describe("the engine's own show-mode check", () => {
         model: new FakeTaskModel([call("pressControl", { number: 12 })]),
         window: new FakeTaskWindow([fixtureWindow("notepad")]),
         tools: [taskTool("pointTo"), taskTool("pressControl")],
-        facts: () => Promise.resolve({ pointing: true, english: true, browserInFront: false }),
+        facts: () => Promise.resolve({ pointing: true, english: true, browserInFront: false, ownInFront: false }),
         lock: new TaskLock(),
         log: (line) => lines.push(line),
       },

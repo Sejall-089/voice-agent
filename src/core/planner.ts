@@ -649,7 +649,9 @@ export class Planner {
     }
     const decided = decideMode(requested, instruction, await setup.facts());
     if (decided.kind === "refuse") {
-      return await this.refuseLone(instruction, "task", decided.sentence, notSetUpLook({ features: ["pointing"] }));
+      return decided.setUp
+        ? await this.refuseLone(instruction, "task", decided.sentence, notSetUpLook({ features: ["pointing"] }))
+        : await this.refuseLone(instruction, "task", decided.sentence);
     }
     if (!setup.lock.tryAcquire()) return await this.refuseLone(instruction, "task", ONE_TASK_AT_A_TIME);
     try {

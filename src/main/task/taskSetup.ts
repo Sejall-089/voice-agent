@@ -25,6 +25,9 @@ export interface TaskSetupDeps {
   injector: Pick<WindowsInputInjector, "handBack" | "typeInto" | "pressCombo">;
   // The window the hotkey snapshotted for the instruction being run (main's `pointTarget`).
   snapshot(): number | null;
+  // M44 F11. The window in front at that hotkey was the Voice Agent window (main judges it with
+  // core/task/targets.ts `startedInVoiceAgent`).
+  ownInFront(): boolean;
   // The app's own windows a person does not open (not the Voice Agent window).
   ownWindows(): readonly number[];
   // The island steps aside for the task.
@@ -75,6 +78,7 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
       pointing: true,
       english: deps.english(),
       browserInFront: (await elements.frontKind().catch(() => "other" as const)) === "browser",
+      ownInFront: deps.ownInFront(),
     }),
     lock: new TaskLock(),
     log: deps.log,

@@ -6,7 +6,7 @@ import { Planner } from "../src/core/planner.ts";
 import { buildRegistry } from "../src/core/registry.ts";
 import { FRONT_APP_MAX, frontAppName, type FrontAppFacts, type ProcessLabel } from "../src/core/screen/frontApp.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
-import { parseFrontAppLine } from "../src/main/uia/WindowsElements.ts";
+import { parseFgLine, parseFrontAppLine } from "../src/main/uia/WindowsElements.ts";
 import type { CapturedContext } from "../src/core/types.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { FakeElements } from "./FakeElements.ts";
@@ -129,3 +129,20 @@ describe("the planner tells the model the app in front (F8)", () => {
     expect(before).not.toContain(APP_IN_FRONT_LABEL);
   });
 });
+
+// M44 F11. The hotkey's snapshot now also reports the window truly in front, before the app's own were skipped.
+describe("parseFgLine (the host's FG reply)", () => {
+  it("reads the target and the true front", () => {
+    expect(parseFgLine("FG 100 500")).toEqual({ target: 100, front: 500 });
+    expect(parseFgLine("FG 100 100\r")).toEqual({ target: 100, front: 100 });
+  });
+
+  it("says nothing it was not told: an old reply, a zero, junk or another command", () => {
+    expect(parseFgLine("FG 100")).toEqual({ target: 100, front: null });
+    expect(parseFgLine("FG 0 0")).toEqual({ target: null, front: null });
+    expect(parseFgLine("FG 100 -5")).toEqual({ target: 100, front: null });
+    expect(parseFgLine("FG 100 12abc")).toEqual({ target: 100, front: null });
+    expect(parseFgLine("ERR host")).toEqual({ target: null, front: null });
+  });
+});
+

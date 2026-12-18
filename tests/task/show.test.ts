@@ -23,7 +23,7 @@ import { FakeScreen } from "../FakeScreen.ts";
 import { FakePressFeed, FakeTaskModel, FakeTaskWindow, call, fixtureWindow } from "../fakes/task.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
-const ON: TaskFacts = { pointing: true, english: true, browserInFront: false };
+const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
 const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Notepad's "View" (number 12 in her R1 window since M44d kept its text area; 11 before): native (281, 176) 75 x 48. On the fake display (1280 x 720 DIP on

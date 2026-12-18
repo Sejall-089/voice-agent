@@ -52,6 +52,7 @@ import { SpendLedger } from "../core/spend.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
 import type { TaskSetup } from "../core/task/engine.ts";
 import { TASKS_NEED_OPENAI, type TaskOff } from "../core/task/meta.ts";
+import { startedInVoiceAgent } from "../core/task/targets.ts";
 import { createTaskSetup } from "./task/taskSetup.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
@@ -782,6 +783,9 @@ app.whenReady().then(async () => {
   // Snapshot taken by the instruction hotkey before the bar takes focus (M16.9); null until
   // then, which the host reads as "whatever is in the foreground".
   let pointTarget: number | null = null;
+  // M44 F11. The window truly in front at the hotkey, before our own were skipped: a task refuses when it was the
+  // Voice Agent window.
+  let frontAtHotkey: number | null = null;
 
   const handleOf = (w: BrowserWindow): number => {
     try {
@@ -864,8 +868,11 @@ app.whenReady().then(async () => {
       // appear promptly whatever the reader is doing; a snapshot that has not answered within
       // SNAPSHOT_TIMEOUT_MS is abandoned and the target left null.
       pointTarget = null;
+      frontAtHotkey = null;
       try {
-        pointTarget = await withTimeout(elements.snapshotForeground(), SNAPSHOT_TIMEOUT_MS);
+        const snapshot = await withTimeout(elements.snapshotForegroundWithFront(), SNAPSHOT_TIMEOUT_MS);
+        pointTarget = snapshot.target;
+        frontAtHotkey = snapshot.front;
       } catch {
         // Degrades to "whatever is in front when the question is asked". Still wrong if the bar
         // has focus by then — which is why WindowsElements refuses to return one of our own
@@ -1575,6 +1582,10 @@ app.whenReady().then(async () => {
       elements,
       injector,
       snapshot: () => pointTarget,
+      ownInFront: () => {
+        const voiceAgent = settingsWindow.window();
+        return startedInVoiceAgent(frontAtHotkey, voiceAgent === null || voiceAgent.isDestroyed() ? null : handleOf(voiceAgent));
+      },
       // Every window of ours but the Voice Agent window, which she opens herself: going there is her moving on.
       ownWindows: () => {
         const voiceAgent = settingsWindow.window();

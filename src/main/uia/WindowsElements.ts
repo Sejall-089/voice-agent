@@ -62,7 +62,8 @@ import type {
 //
 //   PROBE <hwnd>  -> "PROBE <count> <base64 windowClass>"   or  "ERR <base64 message>"
 //   ENUM  <hwnd>  -> "ENUM <base64 json>"                   or  "ERR <base64 message>"
-//   FG            -> "FG <hwnd>"                            (the foreground window right now)
+//   FG            -> "FG <hwnd> <front>"                    (the foreground window right now, ours skipped; and
+//                                                             the true foreground before the skip, M44 F11)
 //   CHECK <hwnd>  -> "CHECK <fgHwnd> <x> <y> <w> <h>"       or  "ERR <base64 message>"
 //   TRAY          -> "TRAY <base64 json>" or "TRAY none"    or  "ERR <code>"   (taskbar pointing)
 //   INNER <hwnd> <base64 json {name,x,y,width,height}>
@@ -493,6 +494,8 @@ while ($true) {
       $own = @()
       if ($arg -ne "0") { $own = $arg.Split(",") | ForEach-Object { [int64]$_ } }
       $h = [VaUia]::GetForegroundWindow()
+      # M44 F11: the true foreground, before any of ours is skipped, so a task can tell she was in our window.
+      $front = $h.ToInt64()
       $guard = 0
       while ($h -ne [IntPtr]::Zero -and $guard -lt 50) {
         $isOurs = $own -contains $h.ToInt64()
@@ -500,7 +503,7 @@ while ($true) {
         $h = [VaUia]::GetWindow($h, [VaUia]::GW_HWNDNEXT)
         $guard += 1
       }
-      Write-Output ("FG {0}" -f $h.ToInt64())
+      Write-Output ("FG {0} {1}" -f $h.ToInt64(), $front)
     }
     elseif ($cmd -eq "CHECK") {
       # Cheap, and deliberately so: this runs immediately before the marker is drawn, so it must
@@ -893,13 +896,15 @@ export class WindowsElements implements ElementSurface {
   // handle is held until the next snapshot; `target` in the options is what M16.9's wiring reads
   // it back through.
   async snapshotForeground(): Promise<number | null> {
+    return (await this.snapshotForegroundWithFront()).target;
+  }
+
+  // M44 F11. The same snapshot, and the window truly in front before our own were skipped (`front`), so a task can
+  // refuse when it was the Voice Agent window rather than run in the window behind it.
+  async snapshotForegroundWithFront(): Promise<ForegroundSnapshot> {
     // Our own handles go with the request, so the host can refuse to name one of them.
     const own = this.options.ownWindows().filter((h) => Number.isSafeInteger(h) && h !== 0);
-    const line = await this.send(`FG ${own.length > 0 ? own.join(",") : "0"}`, PROBE_TIMEOUT_MS);
-    const parts = line.split(" ");
-    if (parts[0] !== "FG") return null;
-    const handle = Number(parts[1] ?? 0);
-    return Number.isSafeInteger(handle) && handle !== 0 ? handle : null;
+    return parseFgLine(await this.send(`FG ${own.length > 0 ? own.join(",") : "0"}`, PROBE_TIMEOUT_MS));
   }
 
   async verifyTarget(): Promise<TargetCheck> {
@@ -1349,6 +1354,26 @@ export function parseFrontKindLine(line: string): FrontKind | undefined {
 }
 
 // M44 F8. "FRONTAPP" and six fields, each base64 or "-" (empty). Anything else is refused as unreadable.
+export interface ForegroundSnapshot {
+  // The window she is looking at, the app's own skipped; null when none.
+  target: number | null;
+  // The window truly in front, before the skip; null when not read.
+  front: number | null;
+}
+
+function handleOrNull(part: string | undefined): number | null {
+  if (part === undefined || !/^\d+$/.test(part)) return null;
+  const handle = Number(part);
+  return Number.isSafeInteger(handle) && handle !== 0 ? handle : null;
+}
+
+// The host's "FG <target> <front>". Anything else is no snapshot at all.
+export function parseFgLine(line: string): ForegroundSnapshot {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "FG") return { target: null, front: null };
+  return { target: handleOrNull(parts[1]), front: handleOrNull(parts[2]) };
+}
+
 export function parseFrontAppLine(line: string): FrontAppFacts | undefined {
   const parts = line.trim().split(" ");
   if (parts[0] !== "FRONTAPP" || parts.length !== 7) return undefined;

@@ -9,7 +9,7 @@ import { OPEN_GATE, type GateAnswer, type JobGate, type StepEntry } from "../../
 import { JobManager } from "../../src/core/jobs/JobManager.ts";
 import { InMemoryJobStore } from "../../src/core/jobs/JobStore.ts";
 import { TaskLock, ONE_TASK_AT_A_TIME } from "../../src/core/task/lock.ts";
-import { TASK_NEEDS_POINTING } from "../../src/core/task/mode.ts";
+import { NOT_IN_OWN_WINDOWS, TASK_NEEDS_POINTING } from "../../src/core/task/mode.ts";
 import { REASK_LINE } from "../../src/core/task/request.ts";
 import {
   DECLINED_STEP,
@@ -32,7 +32,7 @@ import { notSetUpSentence } from "../../src/core/setup.ts";
 import { FakeTaskModel, FakeTaskWindow, call, fixtureWindow, taskTool, type TaskToolCall } from "../fakes/task.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
-const ON: TaskFacts = { pointing: true, english: true, browserInFront: false };
+const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
 const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A job gate that records what it was asked, can be stopped like the jobs notch's ×, and can make each step wait.
@@ -117,6 +117,18 @@ describe("starting a task", () => {
     expect((await w.planner.run("turn on word wrap")).result).toBe(TASK_NEEDS_POINTING);
     expect(w.model.calls).toBe(0);
     expect(w.lock.busy).toBe(false);
+  });
+
+  // M44 F11 (her 5.1).
+  it("is refused when the Voice Agent window was in front: no start line, no read, no model, no card, the lock free", async () => {
+    const w = world({ replies: [], facts: { ...ON, ownInFront: true } });
+    const outcome = await w.planner.run("turn on dark mode here");
+    expect(outcome.result).toBe(NOT_IN_OWN_WINDOWS);
+    expect(w.shell.spoken.join(" ")).not.toContain("one step at a time");
+    expect(w.window.reads).toBe(0);
+    expect(w.model.calls).toBe(0);
+    expect(w.lock.busy).toBe(false);
+    expect(w.shell.looks.at(-1)).not.toEqual({ kind: "notSetUp", features: ["pointing"] });
   });
 
   it("refuses a second task while one holds the lock, and releases it after a run", async () => {

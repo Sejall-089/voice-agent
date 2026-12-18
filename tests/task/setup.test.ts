@@ -56,6 +56,7 @@ function deps(over: Partial<TaskSetupDeps> = {}) {
       pressCombo: () => Promise.reject(new Error("not here")),
     },
     snapshot: () => HER,
+    ownInFront: () => false,
     ownWindows: () => [ISLAND],
     stepAside: () => stepped.push("island"),
     presses: { ready: () => Promise.resolve(), subscribe: () => () => undefined },
@@ -105,15 +106,20 @@ describe("createTaskSetup", () => {
 
   it("the facts: Pointing on, English from the language, a browser from the window in front", async () => {
     const plain = createTaskSetup(deps().d);
-    expect(await plain.facts()).toEqual({ pointing: true, english: true, browserInFront: false });
+    expect(await plain.facts()).toEqual({ pointing: true, english: true, browserInFront: false, ownInFront: false });
     const browser = deps();
     browser.d.elements.frontKind = async () => "browser";
     browser.d.english = () => false;
-    expect(await createTaskSetup(browser.d).facts()).toEqual({ pointing: true, english: false, browserInFront: true });
+    expect(await createTaskSetup(browser.d).facts()).toEqual({ pointing: true, english: false, browserInFront: true, ownInFront: false });
     // A front that cannot be read is not a browser: the facts never fail a task's start.
     const broken = deps();
     broken.d.elements.frontKind = () => Promise.reject(new Error("host gone"));
     expect((await createTaskSetup(broken.d).facts()).browserInFront).toBe(false);
+  });
+
+  it("passes on whether the Voice Agent window was in front at the hotkey (M44 F11)", async () => {
+    expect((await createTaskSetup(deps({ ownInFront: () => true }).d).facts()).ownInFront).toBe(true);
+    expect((await createTaskSetup(deps().d).facts()).ownInFront).toBe(false);
   });
 
   it("offers pointTo, the five act tools and the two key tools, and has hands and presses", () => {

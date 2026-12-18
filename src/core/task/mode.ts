@@ -2,6 +2,7 @@
 // "do" into "show" or refuse. "Do" is never chosen by code (docs/M44-plan.md, "Entry").
 import type { TaskFacts, TaskMode } from "./types.ts";
 import { notSetUpSentence } from "../setup.ts";
+import { notHereSentence } from "./targets.ts";
 
 // With Pointing off a task is not available at all (her answer: "Do it" comes with Pointing). M44e: the pointing
 // card's own not-set-up sentence, so the reply and its "Turn on" button match every other Pointing-off reply.
@@ -20,12 +21,18 @@ export function asksToBeShown(instruction: string): boolean {
   return SHOW_WORDS.test(instruction);
 }
 
+// M44 F11. A task asked for while the Voice Agent window was in front: the same fixed words as an act refused there.
+export const NOT_IN_OWN_WINDOWS = notHereSentence("own");
+
+// `setUp`: the refusal is Pointing being off, so the reply carries the pointing card's "Turn on" button.
 export type ModeDecision =
   | { kind: "run"; mode: TaskMode; note: string | null }
-  | { kind: "refuse"; sentence: string };
+  | { kind: "refuse"; sentence: string; setUp: boolean };
 
 export function decideMode(requested: TaskMode, instruction: string, facts: TaskFacts): ModeDecision {
-  if (!facts.pointing) return { kind: "refuse", sentence: TASK_NEEDS_POINTING };
+  if (!facts.pointing) return { kind: "refuse", sentence: TASK_NEEDS_POINTING, setUp: true };
+  // Before "show" too: the window she meant is ours, and the one behind it is not what she asked about.
+  if (facts.ownInFront) return { kind: "refuse", sentence: NOT_IN_OWN_WINDOWS, setUp: false };
   if (requested === "show" || asksToBeShown(instruction)) return { kind: "run", mode: "show", note: null };
   if (facts.browserInFront) return { kind: "run", mode: "show", note: SHOW_ONLY_BROWSER };
   if (!facts.english) return { kind: "run", mode: "show", note: SHOW_ONLY_LANGUAGE };

@@ -312,6 +312,12 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   so the task's first window was Claude, never ours, and the "I don't act in my own windows." check could not fire;
   the hand-back then brought Claude in front. The skip is right for pointing (the island may have the keyboard), and
   wrong for a task when the window she was looking at was the Voice Agent window: that should be refused.
+  **Fixed 2026-12-18** (her call): the host's snapshot now also reports the window truly in front before our own are
+  skipped (`FG <target> <front>`); when that was the Voice Agent window, a task is refused at once, in either mode,
+  with "I don't act in my own windows." (no start line, nothing read, no model call). Pointing still skips our
+  windows as before. 12 of 12 mutations caught, after the judge lost two guards that only repeated each other; the
+  real host reported the true front and moved the target past a window named ours (`scripts/fg-front-recon.ts`, handles
+  only). Re-watch: R.6.
 - **F12 (5.4: a browser walkthrough went wrong and would not end).** "Turn on dark mode in the browser settings": eight
   boxes, five on a text box, each pressed by her, until she stopped it. The settings are a web page; what the boxes
   were on is not logged (names never are). Open; acting or pointing inside web pages is M45's.
@@ -352,3 +358,7 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       Explorer window**, select it, and **say** "delete this file": a confirm before Delete, **approve**, and the file
       goes to the Recycle Bin (`tier dangerous | outcome ok`).
   *(Sejal, re-watch 2026-12-18: PASSED. Desktop: the task's start line ("I'll do it one step at a time…"), then `[task] round 1 | tool pressKeys | … | outcome refused | 7 ms` with **no** `confirm window shown`, then `cannot`; two more tries ended `cannot` in round 1. Explorer: in an Explorer window, a task: the confirm shown, approved, then `pressControl | control Button | tier dangerous | outcome ok`, "Deleted the sel…"; the file went to the Recycle Bin.)*
+- [ ] **R.6 (F11)** Restart the app. Open the **Voice Agent window** (Settings) over another app, click in it, and
+      **say** "turn on dark mode here". **Expect:** "I don't act in my own windows." and **nothing else**: no "I'll do it
+      one step at a time", no change in the app behind, the Voice Agent window stays in front. Log: `[main] refused`
+      with no `[task]` lines after it. Then click into Notepad and **say** "turn on word wrap": it runs as before.

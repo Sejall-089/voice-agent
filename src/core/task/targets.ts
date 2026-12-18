@@ -80,6 +80,15 @@ export function classifyTarget(facts: TargetFacts, ownPid: number): TargetKind {
 }
 
 // What she is told when a "Do it" step is refused for the window it would act in. Fixed sentences from code.
+// M44 F11. Was the window in front at the hotkey the Voice Agent window? `front` is what the host read before the
+// bar took the keyboard (null: not read); `voiceAgent` the Voice Agent window's handle (null or 0: not open). Only
+// that window: the island or the jobs notch in front means she pressed the hotkey again from our own bar, and the
+// window under it is still the one she means (M16.11).
+export function startedInVoiceAgent(front: number | null, voiceAgent: number | null): boolean {
+  // A real handle in front, and the same as the Voice Agent window's (so that one is real too).
+  return front !== null && front !== 0 && front === voiceAgent;
+}
+
 export function notHereSentence(kind: Exclude<TargetKind, "ordinary">): string {
   switch (kind) {
     case "own":

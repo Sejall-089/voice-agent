@@ -549,7 +549,7 @@ async function runLoop(testCase: LoopCase, model: TaskModel): Promise<LoopResult
     model,
     window: new WorldWindow(state),
     tools: [pointToTool, ...ACT_TOOLS, ...KEY_TOOLS],
-    facts: () => Promise.resolve({ pointing: true, english: true, browserInFront: false }),
+    facts: () => Promise.resolve({ pointing: true, english: true, browserInFront: false, ownInFront: false }),
     lock: new TaskLock(),
     log: (line) => lines.push(line),
     presses: new PressWaiter(feed, (then, ms) => {

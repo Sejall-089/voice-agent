@@ -109,4 +109,8 @@ export interface TaskFacts {
   english: boolean;
   // A browser is the window in front (websites are M45: show only).
   browserInFront: boolean;
+  // M44 F11. The window in front when she pressed the hotkey was the Voice Agent window. The hotkey's snapshot skips
+  // the app's own windows (M16.11), so without this the task would run in the window BEHIND it (live: dark mode was
+  // turned on in Claude). A task is refused instead.
+  ownInFront: boolean;
 }

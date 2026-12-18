@@ -25,7 +25,7 @@ import { FakeScreen } from "../FakeScreen.ts";
 import { FakeHands, FakePressFeed, FakeTaskModel, FakeTaskWindow, call, fixtureWindow } from "../fakes/task.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
-const ON: TaskFacts = { pointing: true, english: true, browserInFront: false };
+const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
 const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Her R1 Notepad, numbered as M44d lists it: 1 the text area, 8 "Close Tab", 12 "View".
