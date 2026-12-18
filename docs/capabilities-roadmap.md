@@ -162,6 +162,12 @@ All three tools are `safe`, and their text is marked as data. P12 is folded in.
   cheaper for simple requests.
 
 ### M45: task engine, part 2 (websites)
+
+> **Started 2026-12-18; `docs/M45-plan.md` is the plan.** It differs from this section on one point, her answer:
+> tasks run in **all her browsers**, not only the app's own Chrome. A Voice Agent extension (`chrome.debugger` with
+> native messaging, as HeyClicky does it) covers Chromium browsers, the agent's Chrome keeps its port, and UI
+> Automation is the fallback (Firefox), where every page button press is confirmed. The plan answers the questions
+> below.
 - **The same loop drives the app's own Chrome** (CDP, as Gmail and Notion already do):
   - it reads the page's accessibility tree, compacted to the elements you can act on;
   - it clicks, types, selects, scrolls, opens and switches tabs, and waits for the page to load.

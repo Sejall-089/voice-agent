@@ -417,13 +417,79 @@ Each line holds from the part that builds it (M44b to M44e); until then the OUT 
 - **The log:** no control name, window title, typed text or file name (a length at most).
 - **Still out:**
   - mouse clicks of any kind, and any point or coordinate from a model (M46);
-  - acting in web page content: a browser window gets "Show me" only (M45);
+  - acting in web page content: a browser window gets "Show me" only (M45). **Amended by M45 (see "Added after v0
+    (M45)" below), from the part that builds it:** nothing is acted on in a browser's own interface, a cross-origin
+    frame, a password, card, code or file field, Google's account pages or a private window;
   - acting in the app's own windows, an elevated window, a terminal or the Run box, the taskbar or the desktop;
   - typing into a password field, or reading one;
   - "Do it" under a non-English Windows display language, because the risky-name list is English and must fail
     closed;
   - asking the user questions mid-run, "next" and "back" by voice, drag and right-click;
   - several tasks at once, resuming after a restart, scheduling (M47) and routines.
+
+**Added after v0 (M45: the task engine, websites) — plan approved by Sejal 2026-12-18 (`docs/M45-plan.md`).** It
+amends M44's OUT line "acting in web page content". Each line holds from the part that builds it (M45b to M45g);
+until then M44's lines stand as written.
+- **"Do it" in web pages, in all her browsers**, through M44's task loop and its bounds (no second loop), by three
+  tiers:
+  - **CDP over the port:** the agent's own Chrome, as Gmail and Notion;
+  - **CDP through the Voice Agent extension:** Chrome, Brave, Edge, Vivaldi, Opera and Arc. The extension uses the
+    browser's `chrome.debugger` and talks only to the app on this PC, through native messaging. It attaches only
+    for a task, so the browser's own debugging bar shows for that time, and its Cancel stops the task;
+  - **UI Automation, the fallback:** Firefox and any browser without the extension. It acts on the page's part of
+    the window only, through M44's patterns.
+- **How it acts.**
+  - On the CDP tiers:
+    - a click is a CDP mouse event into the page at the centre of the element's own box, after a hit test shows
+      that very element is under that point;
+    - text goes in through focus and `Input.insertText`, and is read back;
+    - a `<select>` is set through the page, and keys are CDP key events from the closed list.
+  - On the UI Automation tier: M44's patterns.
+  - Never an OS mouse click, and never a point from a model.
+- **Found again before each act.**
+  - CDP: the same node (backend id) in the same document (loader id), with the same role and name, enabled and
+    connected, in the task's tab while its window is in front.
+  - UI Automation: M44's `FIND`, exactly once.
+- **Risk.** Tiers come from code facts, never from page text or an argument.
+  - **Confirmed (`dangerous`), on the CDP tiers:**
+    - M44's risky names, matched on the element's name, `id`, `name` attribute and `aria-label`;
+    - the web words: order, checkout, check out, subscribe, donate, book, reserve, renew, upgrade, confirm, agree,
+      accept, allow, authorize, approve, consent, publish, share, reply, comment, follow, like, vote, invite,
+      repost, upload, tweet, sign up, register, unsubscribe, deactivate, close account;
+    - a submit: a form's button whose type is `submit` or missing, an `<input type=submit|image>`, a
+      `form`-attributed submitter, and Enter;
+    - a link or button with `download`.
+  - **Confirmed, on the UI Automation tier:** every press of anything in the page that is not a link, plus the
+    risky names and keys.
+  - **Refused:**
+    - password, card (`autocomplete` cc-*), one-time-code and file fields;
+    - a cross-origin frame;
+    - the browser's own interface and pages;
+    - Google's account pages;
+    - a private window.
+  - **During a task:** downloads are stopped, and a page's own dialog stops the run and is never answered.
+- **A task may open** (`openSite`, `openApp`), and the tab or window it opened becomes the task's. **Out-of-view
+  controls** are listed and scrolled into view by `scrollTo`, in both modes. **A task that goes round** (the same
+  control a third time with nothing changed) is stopped.
+- **Keys (her "do what is best"; to be discussed after M45):**
+  - Ctrl+C is confirmed;
+  - in a browser, Ctrl+L, Ctrl+F, Ctrl+T, F5 and Ctrl+R are refused.
+- **What goes to OpenAI each round of a web task:**
+  - the site's host (never the path or query) and the page title;
+  - the elements' names, roles and states, with field values cut at 100 characters (none for password, card or
+    code fields);
+  - a screenshot, with "Let it see my screen" on.
+
+  Never stored or logged.
+- **Still out:**
+  - OS mouse clicks, and a point from a model (M46);
+  - downloads and uploads;
+  - answering a page's dialogs;
+  - back and forward, and closing tabs, by tool;
+  - drag, right-click and hover menus;
+  - several tasks at once;
+  - moving Gmail and Notion onto the engine;
+  - a Web Store listing.
 
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
@@ -12349,6 +12415,28 @@ Post-v0:
         Carried in from M44 (5.4, F12): a walkthrough of a browser's own settings went round between the menu
         button and the address bar, because the menu is taller than the screen and its Settings item is out of view
         (`scripts/browser-menu-recon.ts`); only the step and time bounds stop it.
+        - **Plan approved by Sejal 2026-12-18 in Plan Mode** (`docs/M45-plan.md`; the §2 change is "Added after v0
+          (M45)"). Her answers:
+          - all her browsers, the way HeyClicky does it: a Voice Agent extension using `chrome.debugger` with native
+            messaging in Chromium browsers, the agent's Chrome over its port, and UI Automation as the fallback
+            (Firefox, or no extension), where every page button press is confirmed;
+          - a hit-tested CDP click; her cursor never moves;
+          - a stop for a task that goes round;
+          - Show me may scroll a control into view;
+          - keys: Ctrl+C confirmed and five browser keys refused, "do what is best", to be discussed after M45;
+          - the web words, approved with the plan.
+        - Her research asks: HeyClicky, OpenAI's Skydive and four other ways compared (the plan's sources).
+        - **Build order:**
+          - M45a: docs, the local test site, recon W1 to W6 and X1;
+          - M45b: the page engine in core, against fakes;
+          - M45c: CDP acting on the agent's Chrome;
+          - M45d: entry and following (`openSite`, adopting what a task opened, `openApp` too);
+          - M45e: the extension;
+          - M45f: the UI Automation fallback;
+          - M45g: out of view and going round;
+          - M45h: words and docs;
+          - then the eval, on her say.
+        - **M45a started 2026-12-18.**
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.

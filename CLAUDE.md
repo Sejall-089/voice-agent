@@ -83,8 +83,13 @@ Pointing on and OpenAI, a stub saying why otherwise, one prompt line; 9 of 9) ar
 chat 45 of 45, Realtime 42 of 45 after the wording fix; loop 14 of 15). **M44 closed 2026-12-18 with named gaps**
 (`docs/M44-live-checklist.md`: 40 of 41 ticked; spec.md §9 M44): 5.4, a browser walkthrough going round (F12,
 measured: the menu is taller than her screen), carried to M45; R.7 and R.8's Notepad control not run; F3 still Show me
-about 1 in 3 on Realtime; F5 a hearing fault, queued; F13's wording deferred on her say. M45 gets its own Plan Mode
-plan and §2 change first; its handover, with the questions the plan must answer, is `docs/M45-handover.md`. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+about 1 in 3 on Realtime; F5 a hearing fault, queued; F13's wording deferred on her say. **M45 (task engine, websites, in all her browsers) is
+started, plan approved by Sejal 2026-12-18 in Plan Mode** (`docs/M45-plan.md`, from `docs/M45-handover.md`; the §2
+change is recorded, "Added after v0 (M45)"). It has one page engine in core and three tiers into a browser: CDP over
+the agent's Chrome port; CDP through a Voice Agent extension (`chrome.debugger` with native messaging, HeyClicky's way)
+in Chromium browsers; and UI Automation as the fallback (Firefox, or no extension), where every page button press is
+confirmed. Clicks are hit-tested CDP clicks, and her cursor never moves. Build order: M45a (docs, test site, recon) to
+M45h, then the eval on her say. M45a is started. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -101,7 +106,7 @@ plan and §2 change first; its handover, with the questions the plan must answer
   before starting the next.
 - **Respect the scope guardrails** (spec.md §2, which is the list — this is a summary of it).
   If a task seems to need anything still OUT of scope (mouse clicks, any vision-driven clicking
-  or a point from a model (M46), acting in web pages (M45), a Mac/Linux shell, an agent loop
+  or a point from a model (M46), acting in web pages beyond M45's tiers, a Mac/Linux shell, an agent loop
   beyond M44's bounded task loop, UI beyond the notch / pointing overlay / jobs notch (the M23 pill's
   window) / settings window / the app's own confirm dialog (M39) / Windows' open-file dialog on a press of
   "Choose a file…" (M43c), resuming a job after a
@@ -113,7 +118,11 @@ plan and §2 change first; its handover, with the questions the plan must answer
   recording sent to OpenAI Realtime with "How it hears you" on Realtime (M37b) are all built —
   do not stop for those. **M44's bounded task loop is in scope from the part that builds it**
   (spec.md §2, "Added after v0 (M44)"). It has "Show me" and "Do it", acts through UI Automation
-  patterns and a closed list of keys, and makes no mouse clicks.
+  patterns and a closed list of keys, and makes no mouse clicks. **M45's web tasks are in scope from the part that
+  builds each** (spec.md §2, "Added after v0 (M45)"). They act in web pages through CDP (the agent's Chrome, or the
+  Voice Agent extension) or UI Automation. A CDP click is hit-tested at the element's own box. There is no OS mouse
+  click, and nothing is acted on in a browser's own interface, a cross-origin frame, a password, card, code or file
+  field, Google's account pages or a private window. The extension and its native host are a surface she approved.
 - **Two process tiers (roadmap v2, 2026-12-10).** The **full process** (Plan Mode, recon, a
   mutation pass, a live checklist, her ticks) applies to anything that can send, delete, click,
   pay or run on its own. The **light process** (the typecheck, the suite, one person's look)
