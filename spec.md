@@ -12451,28 +12451,53 @@ Post-v0:
             - reads take 17 to 84 ms for the tree and 14 to 72 ms for the snapshot;
             - **the top frame's tree does not include its frames' content**: a same-origin frame needs its own read
               (M45b). The test site's other port is cross-origin by origin.
-            - Her run (`--agent`, her agent's Chrome, with a scroll between two reads) is owed.
+            - **Her run 2026-12-18** (`--agent --wait 20`, three tabs of her agent's Chrome, at 150%): 8, 110 and
+              3,115 actionable elements; the largest page had 32,181 tree nodes (3,084 of them links), an 11.7 MB tree
+              read in 977 ms and a 4.3 MB snapshot in 433 ms. Capped, its list was ~1,517 tokens (30 in view, 50 of
+              3,085 out of view), so a round ≈ $0.0034. **Element ids were kept 100% across the 20 s wait in which she
+              scrolled** (110 of 110, 8 of 8, 3,115 of 3,115). Two tabs had a same-origin frame. For M45b: a very long
+              page's full read takes about 1.4 s; the cap keeps what is sent small, but the read itself is the cost.
           - **W6 (`scripts/uia-web-recon.ps1`), dry run** on the Claude app (Chromium): the page is the largest
             Document under `Chrome_RenderWidgetHostHWND`, found by walking up the RAW view (the control view skips
-            that window, so the first version read every Document as under the frame). Her runs in Brave, Edge and
-            Firefox on the test site are owed.
-          - **W5 (`scripts/uia-offscreen-recon.ps1`)** runs, and found no menu, as expected with none open. Her run
-            with her browser's menu open is owed.
+            that window, so the first version read every Document as under the frame).
+            - **Her runs 2026-12-18, Brave and Edge** on form.html and fields.html: in both, the page is the one
+              Document one step under `Chrome_RenderWidgetHostHWND`; the page held 22 controls and the browser's own
+              interface 43 to 67, so the two are told apart. Every page control offered ScrollItem (22 of 22).
+              form.html: Invoke on 8 controls that are not links (each would be confirmed on this tier), Toggle 1,
+              SelectionItem 2, ExpandCollapse 1, Value 7.
+            - **fields.html: IsPassword was set on 1 of 7 fields**: the real password field. The field marked only by
+              `autocomplete` (new-password), the one-time-code field and the three card fields look like ordinary
+              Edits to UI Automation. So on the UI Automation tier only a `type=password` field can be refused by
+              kind (a decision for M45f, put to her).
+            - Firefox is not yet run.
+          - **W5 (`scripts/uia-offscreen-recon.ps1`)** runs, and found no menu, as expected with none open.
+            - **Her run 2026-12-18** (Chrome's main menu open, a 1920×1080 monitor): 52 menu items, **8 below the
+              screen's bottom edge, Settings among them. None of the 52 has IsOffscreen set**, and all 52 offer
+              ScrollItem. So F12's cause is confirmed: an item below the screen must be found by comparing its
+              rectangle with the monitor (not by IsOffscreen), and ScrollItem can bring it into view (M45g).
           - **W2 (`scripts/web-rect-recon.mjs`), dry run** on this PC (150% scale), in a throwaway Chrome 159 window on
             the test site: the CDP border box × `devicePixelRatio`, placed at the page Document's UI Automation
             top-left, lands **within 2 px of UI Automation's own rectangle for every element matched** (229 of 229
             across six pages, 55 on screen; max 1.0 px left, 0.5 top, 1.5 width, 1.0 height), and still after a 3,000 px
             scroll. The Document is exactly the viewport × the ratio (1629×965). So the brief box before a CDP act
-            (M45d) can be drawn from the CDP box. Her run (`--agent`, zoomed, and on another display if she has one) is
-            owed.
+            (M45d) can be drawn from the CDP box.
+            - **Her runs 2026-12-18** (`--agent`, the agent's Chrome at 150%): at normal zoom, 61 of 61 elements on
+              screen within 2 px (max 1.0 left, 1.0 top, 1.8 width, 1.3 height); zoomed to 125% (ratio 1.875), 42 of
+              42 within 2 px (max 2.0 width). The Document matched the viewport × the ratio both times. The ratio
+              carries the page zoom, so the mapping holds zoomed. One display only.
           - **W3 (`scripts/web-front-recon.mjs`), dry run**, a throwaway Chrome with two windows and five tabs, in five
             arrangements (overlapping, tab switches, one minimised, one covered exactly): `visibilityState` alone picks
             **two** tabs whenever both windows are on screen (one per window), so it is not enough; `hasFocus`, the
             window's bounds (`Browser.getWindowForTarget`, DIP, matched to the window in front) and the title each picked
             the right one tab every time. A covered window's tab reads `hidden` (Chrome's occlusion tracking).
             The rule for M45c: the visible tab whose window bounds match the window in front, with the title as a
-            check; `hasFocus` is not used, because the app's own windows can hold focus at the hotkey. Her run
-            (`--agent`, two windows of the agent's Chrome) is owed.
+            check; `hasFocus` is not used, because the app's own windows can hold focus at the hotkey.
+            - **Her runs 2026-12-18** (`--agent`, two windows of the agent's Chrome, five tabs): both windows
+              maximised, then one minimised. Each time every rule picked exactly one tab, the one in front. With both
+              maximised, **both windows had the same bounds**, and only the covered window's tabs reading `hidden`
+              told them apart. So for M45c: bounds alone can match two windows; the tab must be visible AND in a
+              window whose bounds match AND have the window's title, and **if not exactly one tab passes, the task
+              does not start** ("I can't tell which tab you're on.").
           - **W4 (`scripts/web-act-recon.mjs`) is written, not run** (it acts, so on her say): in its own headless
             throwaway Chrome on the local test site only, it measures a click after scrolling and a hit test, a covered
             button refused, typing read back, a `<select>`, keys, sends counted by the site (a no-type button, Enter,
