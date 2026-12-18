@@ -249,7 +249,8 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   F3 remains. Re-watch: R.2 below.
 - **F3, reworded 2026-12-18** (her call): `task`'s mode and the planner's line now say 'do' for any request that
   tells it to do something, however politely, and 'show' only when asked to be shown, walked through or taught, or
-  asked how. The eval is not re-run yet. Re-watch: R.3 below.
+  asked how. Eval on her say: chat 45 of 45, Realtime 39 of 45; searching Settings was still Show me 1 of 3 on Realtime,
+  as before, so the wording did not move it. It stays open, the safe way round. Re-watch: R.3 below.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".

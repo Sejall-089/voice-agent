@@ -12192,7 +12192,12 @@ Post-v0:
           'do' for any request that tells it to do something, however politely, and 'show' only when asked to be
           shown, walked through or taught, or asked how. Code still never turns a 'show' into 'do' (the safe way
           round). The eval expects Do it for searching Settings and adds two cases (69 in all), with
-          `M44_TASK_GROUPS` to re-run only some groups; not re-run yet.
+          `M44_TASK_GROUPS` to re-run only some groups. Re-run on her say (show, do, step; 45 calls each): chat 45 of 45; Realtime 39 of 45. "Search settings for mouse" was still Show me 1 of 3 on Realtime, as before the line,
+          so F3's wording did not move it (3 trials each, too few to tell a small change). "Find the word demo in this document"
+          was answered in words 0 of 3 on Realtime, from the screenshot ("I don't see the word demo…"): a fair reading of an
+          ambiguous case of mine, not a fault of the app's. Also once each: the status bar and night light's "can you tell me
+          how" in words. About $0.25 chat and at most $0.30 Realtime. F3 stays
+          open on Realtime, the safe way round (it shows instead of doing; it never does what it was asked to show).
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
         - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.

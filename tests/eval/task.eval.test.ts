@@ -91,6 +91,12 @@ import { FakePressFeed, fixtureWindow } from "../fakes/task.ts";
 //   Realtime (F3 is still there, once in 3). Her live pass planned on Realtime. About $0.36 chat, at most $0.41
 //   Realtime (its pessimistic estimate).
 //
+// F3 (same day): the mode reworded. Groups show, do and step re-run on her say (45 calls each): chat 45 of 45; Realtime 39 of 45. "Search settings for mouse" was still Show me 1 of 3 on Realtime, as before the line,
+// so F3's wording did not move it (3 trials each, too few to tell a small change). "Find the word demo in this document"
+// was answered in words 0 of 3 on Realtime, from the screenshot ("I don't see the word demo…"): a fair reading of an
+// ambiguous case of mine, not a fault of the app's. Also once each: the status bar and night light's "can you tell me
+// how" in words. About $0.25 chat and at most $0.30 Realtime.
+//
 // DIFFERENCES FROM THE APP, on purpose: no screenshot goes with a task's rounds (a fixed picture would not match the
 // window as it changes; the app sends one only with "Let it see my screen" on); her presses in "Show me" land at
 // once in the middle of each box; a confirm is always declined.
