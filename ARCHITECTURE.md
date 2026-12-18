@@ -1082,7 +1082,10 @@ A fourth use of the pointing reader: same host, same snapshot, same opt-in (`poi
 5. **The reader for the window in front** (`core/pageRequest.ts`). `CapturedContext.activeApp` is always null on
    Windows, so the planner asks the host (`FRONTKIND <hwnd>`: browser, explorer, desktop or other):
    - a plain answer to page or file words ("this file", "this document", "this pdf"…) runs the reader the
-     window wants (browser → `readPage`; Explorer or the desktop → `readFile`; any other window → by the words);
+     window wants (browser → `readPage`; Explorer or the desktop → `readFile`; any other window → by the words),
+     **only when the request reads** (M44 F1, `asksToRead`): its first word, past a closed list of fillers
+     ("please", "can you", "I want to"…), is a question word or a reading verb. "Close this tab", "delete this
+     file", "how do I…", "where…" and "show me how…" keep the model's words, and nothing is read;
    - a lone `readPage` or `readFile` (also as a one-step plan) is swapped for the one the window needs, keeping
      its arguments. The `[main]` line says `[reader for the window in front]`;
    - never with any other tool, and not when the reader is the not-set-up stub.

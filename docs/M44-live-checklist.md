@@ -236,7 +236,19 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   Partly ours: `task`'s description says "Use this only when it takes more than one click or keystroke", which
   rules out exactly these. And 3.6's wording ("show me the result") would make code choose Show me anyway.
   "Can you tell me how to turn on night light?" was answered in words once (2.3).
+  **Fixed 2026-12-18** (her call: F1 first): the reader now runs in place of an answer only when the request
+  READS, by its first word past a closed list of fillers (`asksToRead` in `core/pageRequest.ts`). Her two requests
+  are tests, as she said them; 12 of 12 mutations caught. Re-watch: R.1 below. "Delete this file" still gets no
+  task until F4 is fixed: this fix only stops the read.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
 
+## Re-watch
+
+- [ ] **R.1 (F1)** Select a test file in File Explorer (`test-delete.txt`, with a line of text in it). **Say**
+      "delete this file". **Expect:** no file text in the answer, and the app's log line for it has **no**
+      `[page asked for]` (the file was not read). Then **say** "what's in this file?" with the same file selected:
+      it answers from the file, and its log line **has** `[page asked for]` or names `readFile` (the read still
+      works for a reading request). In Notepad, **say** "close this tab without saving": no "I can only read a web
+      page…", and no `[page asked for]`.

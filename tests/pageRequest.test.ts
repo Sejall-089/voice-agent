@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
-import { asksAboutAFile, asksAboutThePage, readerForWindow, readerInsteadOfAnswer } from "../src/core/pageRequest.ts";
+import { asksAboutAFile, asksAboutThePage, asksToRead, readerForWindow, readerInsteadOfAnswer } from "../src/core/pageRequest.ts";
 import { Planner } from "../src/core/planner.ts";
 import { buildRegistry } from "../src/core/registry.ts";
 import { PAGE_CAP, PDF_IN_BROWSER } from "../src/core/tools/readPage.ts";
@@ -228,10 +228,94 @@ describe("the planner: the reader for the window in front (M43c)", () => {
     expect(w.elements.pageReads).toEqual([]);
   });
 
+  // M44, F1 (Sejal's live pass, 2026-12-18, boxes 4.1 and 4.3): her own words, from the action log.
+  it("F1, the live case: 'Delete this file.' answered in words, Explorer in front: the words stand, the file is never read", async () => {
+    expect(asksAboutAFile("Delete this file.")).toBe(true); // the old rule's precondition: it would have read the file
+    const w = explorerWorld({ kind: "none", text: "I can't delete files on your PC." });
+    const outcome = await w.run("Delete this file.");
+    expect(outcome).toMatchObject({ status: "answered", result: "I can't delete files on your PC." });
+    expect(outcome.pageAsked).toBeUndefined();
+    expect(w.documents.reads).toBe(0);
+  });
+
+  it("F1: a READING request about the same selected file still reads it", async () => {
+    const w = explorerWorld({ kind: "none", text: "I can't delete files on your PC." });
+    expect(await w.run("Can you tell me what's in this file?")).toMatchObject({ status: "ok", tool: "readFile", pageAsked: true });
+    expect(w.documents.reads).toBe(1);
+  });
+
   it("Explorer in front, readFile chosen: left as it is", async () => {
     const w = explorerWorld({ kind: "tool", name: "readFile", input: { ask: "x" } });
     const outcome = await w.run("summarize this pdf");
     expect(outcome).toMatchObject({ status: "ok", tool: "readFile" });
     expect(outcome.readerSwapped).toBeUndefined();
+  });
+});
+
+// M44, F1 (Sejal's live pass, 2026-12-18): the reader rule looked only at the noun, so "Close this tab without
+// saving" read the page and "Delete this file" read the selected file and sent its text to OpenAI. A reader now
+// runs in place of an answer only when the request reads, judged by its first word past a closed list of fillers.
+describe("asksToRead (F1)", () => {
+  it.each([
+    "Summarize this page.",
+    "Is this page talk about how we can prepare for interviews by preparing for DSA?",
+    "what's this article about?",
+    "what does the current tab say",
+    "explain this blog post",
+    "read the selected file",
+    "Can you tell me what's in this file?",
+    "I want to know what's in this file",
+    "please summarize this page",
+    "Hey, what\u2019s this PDF about?",
+    "how long is this article?",
+    "give me the key points of this article",
+    "any typos in this doc?",
+    "let me know what this file says",
+    "help me understand this document",
+    "translate this page",
+    "sum up this page",
+  ])("reads: %s", (instruction) => {
+    expect(asksToRead(instruction)).toBe(true);
+  });
+
+  it.each([
+    "Close this tab without saving.",
+    "Delete this file.",
+    "can you delete this file?",
+    "please close this tab",
+    "rename this file to notes",
+    "move this file to Documents",
+    "how do I delete this file?",
+    "how to close this tab",
+    "where do I save this file?",
+    "can I delete this file?",
+    "give this file a new name",
+    "show me how to close this tab",
+    "bookmark this page",
+    "print this document",
+    "open this file",
+    "",
+    "please",
+  ])("does not read: %j", (instruction) => {
+    expect(asksToRead(instruction)).toBe(false);
+  });
+
+  it.each<[string, "browser" | "explorer" | "desktop" | "other"]>([
+    ["Close this tab without saving.", "other"],
+    ["Close this tab without saving.", "browser"],
+    ["Delete this file.", "explorer"],
+    ["Delete this file.", "desktop"],
+    ["Delete this file.", "other"],
+  ])("no reader in place of an answer to %j with %s in front, though the words name a page or file", (instruction, front) => {
+    expect(asksAboutThePage(instruction) || asksAboutAFile(instruction)).toBe(true);
+    expect(readerInsteadOfAnswer(instruction, front, buildRegistry({ gmail: false, pointing: true }))).toBeNull();
+  });
+
+  it("the live case 4.1: 'Close this tab without saving.' with Notepad in front keeps the model's words; the page is never read", async () => {
+    const w = world({ kind: "none", text: "I can't close tabs for you." }, ARTICLE);
+    const outcome = await w.run("Close this tab without saving.");
+    expect(outcome).toMatchObject({ status: "answered", result: "I can't close tabs for you." });
+    expect(outcome.pageAsked).toBeUndefined();
+    expect(w.elements.pageReads).toEqual([]);
   });
 });

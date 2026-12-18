@@ -12175,6 +12175,11 @@ Post-v0:
         - **F1, code and privacy:** M43's reading rule (`core/pageRequest.ts`) turns an action into a read. "Close this
           tab without saving" became `readPage`; "delete this file" became `readFile` three times, and the third sent
           the selected Word file's text to OpenAI. The rule predates tasks and looks at the noun, not the verb.
+          **Fixed 2026-12-18** (her call, F1 first): a reader replaces an answer only when the request reads
+          (`asksToRead`: its first word past closed fillers is a question word or a reading verb; "how do I",
+          "where" and "show me" are not). A miss is the safe way round: an unknown reading request keeps the
+          model's words, as before M43b. A reader the MODEL chooses is still left as it is (M43's rule), a known
+          limit. 12 of 12 mutations caught; re-watch R.1 owed.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
         - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.

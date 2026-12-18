@@ -102,7 +102,8 @@ Some tools then make a second call with more:
   of the page open in Chrome, Edge or Brave, read from the window through Windows UI Automation (up to
   60,000 characters), its site's name, and what you asked. The app never fetches the page, so nothing goes to
   the site. The text is not saved or logged; your history keeps the answer.
-- **the file you selected, when you ask about it** (with pointing on): "what's in this file?" with one file
+- **the file you selected, when you ask about it** (with pointing on; asking to do something to it, like "delete
+  this file", never reads it): "what's in this file?" with one file
   selected in File Explorer or on the desktop sends the file's text (a text file, a PDF or a Word .docx, up to
   60,000 characters), its name without the folder, and what you asked. The same goes for a file you pick with
   **Choose a file…**, which opens Windows' file dialog only when you press it. The file is read on your PC only when
