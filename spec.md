@@ -12278,8 +12278,11 @@ Post-v0:
           (`toggleControl | control Button`) and from another page (a ListItem to Display, then the toggle), no box
           either time. **2.4 and 4.4 passed** (40 of 41): a walkthrough with no click ended after 120 s
           (`no-press`); after a confirm, the next key landed in Settings. **5.4 failed again (F12):** in the
-          browser the boxes went round between its menu button and the address bar, never an item in the menu; the
-          likely cause, not measured, is that the menu opens in a popup the round's read does not include. Four older evals (planChoice, realtimeH1,
+          browser the boxes went round between its menu button and the address bar, never an item in the menu. **Measured**
+          (`scripts/browser-menu-recon.ts`, read-only, counts only): the read has the menu's 25 items (the popup guess
+          was wrong) and 22 reach the model's list; the 3 dropped, Settings among them, are below the screen's edge
+          because the menu is taller than her screen and scrolls. So the model never had Settings and went round
+          between the menu button and the address bar. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

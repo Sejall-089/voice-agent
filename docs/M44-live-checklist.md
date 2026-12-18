@@ -344,10 +344,14 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   boxes, five on a text box, each pressed by her, until she stopped it. The settings are a web page; what the boxes
   were on is not logged (names never are). Open; acting or pointing inside web pages is M45's.
   Seen again 2026-12-18 with her photos: step 1 on the browser's menu button (right), and once she opened the menu,
-  step 2 on the address bar instead of an item in the menu; then the two in turn. Likely cause, not yet measured: the
-  browser's menu opens in a popup that the round's read does not include (the task reads its own window and the
-  windows it owns), so the model never sees the menu's items and falls back to the address bar, which a box
-  cannot explain (it needs typing).
+  step 2 on the address bar instead of an item in the menu; then the two in turn. The first guess (the menu opens in a
+  popup the round's read leaves out) was **wrong**. **Measured 2026-12-18** (`scripts/browser-menu-recon.ts`, read-only,
+  counts only, her three runs): the menu is a popup window of its own, but the browser also lists its 25 items under
+  its main window, so the round's read has them (121 controls closed, 164 open). 22 of the 25 reach the model's list.
+  The 3 dropped are outside the window: the menu is taller than her screen, so its last items, **Settings** among them,
+  sit below a scroll arrow and off the screen. Dropping them is right (a box there would be off the screen). So the
+  model never had "Settings", and fell back to the address bar, which a box cannot explain (it needs typing), and
+  went round. Screen-size dependent: on a taller screen the item would be listed.
 - **F13 (the Voice Agent window in front, the planner told another app).** In R.7, three of six tries were answered
   in words: "I can't directly toggle dark mode in Claude from here." Nothing ran, so it is safe, but the words name
   the app BEHIND: the planner's "App in front:" (F8) is read from the hotkey's snapshot, which skips our windows
