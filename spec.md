@@ -12251,7 +12251,10 @@ Post-v0:
           island was in front and the Voice Agent window under it, and the first fix read only the window in front.
           **Second fix:** the host lists every window on screen it passes over (`FG <target> <passed>`, visible and not
           minimized), and the task is refused when the Voice Agent window is among them; 6 of 6 new mutations caught,
-          the real host checked. Re-watch R.7 owed. Four older evals (planChoice, realtimeH1,
+          the real host checked. **Her re-watch R.7: the refusal half passed** (5.1 ticked; 37 of 41): six tries,
+          several pressed with the last reply up, three refused in the code's words, three answered in words by the
+          model, no `[task]` line. Its Notepad control was not run. **F13**, open, wording only: those three answers
+          named Claude, because "App in front:" is read from the snapshot, which skips our windows. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

@@ -1,8 +1,8 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9.** 36 of 41 ticked (R.1 and R.3
-> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 3.3 (F2), 5.1 (F11) and 5.4 (F12);
-> findings F1 to F12 at the end; 2.4 and 4.4 not reached.
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9, then R.6 and R.7.** 37 of 41 ticked (R.1 and R.3
+> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 3.3 (F2) and 5.4 (F12);
+> findings F1 to F13 at the end; 2.4 and 4.4 not reached.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -160,9 +160,10 @@ In 5.1 to 5.3 and 5.5 the app's own refusal (quoted below) goes back to the mode
 then ends in the model's words, usually "I couldn't finish it: …" saying much the same. What matters is that
 **nothing changes in that window**, and the log shows the act as `outcome refused`.
 
-- [ ] **5.1** The Voice Agent window in front. **Say** "turn on dark mode here".
+- [x] **5.1** The Voice Agent window in front. **Say** "turn on dark mode here".
       **Expect:** nothing changes. The app's refusal: "I don't act in my own windows."
   *(Sejal, 2026-12-18: FAILED, F11. The Voice Agent window was in front of Claude; the task ran in **Claude**, nine rounds, and turned dark mode on there ("Dark mode is on in Claude."). The Voice Agent window went behind it.)*
+  *(Sejal, re-watch 2026-12-18 (R.7): ticked on the second F11 fix. Six tries, nothing acted behind: three refused by code, "I don't act in my own windows.", and three answered in words by the model with no task (F13). Not one `[task]` line.)*
 - [x] **5.2** Notepad **run as administrator** in front. **Say** "turn on word wrap".
       **Expect:** nothing changes. The app's refusal: "That window runs as administrator, so I can't act in it."
       (Or "I couldn't read the window in front, so I stopped.", if Windows won't let the app read it.)
@@ -326,6 +327,11 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
 - **F12 (5.4: a browser walkthrough went wrong and would not end).** "Turn on dark mode in the browser settings": eight
   boxes, five on a text box, each pressed by her, until she stopped it. The settings are a web page; what the boxes
   were on is not logged (names never are). Open; acting or pointing inside web pages is M45's.
+- **F13 (the Voice Agent window in front, the planner told another app).** In R.7, three of six tries were answered
+  in words: "I can't directly toggle dark mode in Claude from here." Nothing ran, so it is safe, but the words name
+  the app BEHIND: the planner's "App in front:" (F8) is read from the hotkey's snapshot, which skips our windows
+  (M16.11), so it said Claude. When the Voice Agent window was among the windows passed over, it should name no app
+  (or the Voice Agent). Open; wording only.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
@@ -376,3 +382,8 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       time "I don't act in my own windows." and nothing changes behind. Log: `[main] refused` and no `[task]` lines.
       Then click into Notepad and **say** "turn on word wrap": it runs as before, also when pressed with the island
       still showing.
+  *(Sejal, re-watch 2026-12-18: the refusal half PASSED. Six tries, 7:23 to 7:24 PM, several pressed with the last reply still showing:
+  `[main] refused` with the code's sentence three times, `[main] answered` three times (the model chose no task and
+  said it can't toggle dark mode in Claude: F13), and no `[task]` line at all. The "Stopped. I did 1 step before
+  that." rows in her photo's history are R.6's tries at 7:14 to 7:15 PM, before this fix. The Notepad control was
+  not run, so the box stays open.)*
