@@ -22,6 +22,10 @@
 //   node scripts/extension-recon.mjs --install
 //   node scripts/extension-recon.mjs --run [--wait 120]     (the test site is started on 8745 by this run)
 //   node scripts/extension-recon.mjs --remove
+//
+// Run all three from an ORDINARY terminal (the Claude app's Terminal panel will do), never from a command the Claude
+// app runs for itself: those see a private copy of HKCU and %LOCALAPPDATA%, so an install from there reports success
+// and the browsers find nothing (2026-12-18, the first install; the same lesson as M42f).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
