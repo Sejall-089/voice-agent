@@ -11592,7 +11592,14 @@ Post-v0:
         - "Open Settings and turn on night light" in one request works from no window: a task cannot follow
           `openApp`.
         - Four older evals (planChoice, realtimeH1, screenTalk, webSearch) send window titles the app never sends.
-      - **Next:** M45 (websites) needs its own Plan Mode plan and §2 change first, and carries F12.
+      - **Next:** M45 (websites) needs its own Plan Mode plan and §2 change first, and carries F12. The handover,
+        with the prompt to start that session and the questions its plan must answer, is `docs/M45-handover.md`.
+      - **Future scope noted at the close** (not planned; each needs her say):
+        - a scroll step, so a task can reach controls out of view (F12's menu; Settings' rows expose ScrollItem);
+        - a task that starts by opening its app or site ("open Settings and turn on night light");
+        - a stop for a walkthrough that points at the same control a third time (offered, not taken in M44);
+        - the task phrases in the hearing prompt, against F5's "So, we have to…" (measure first);
+        - F13's clearer refusal and prompt line; the four older evals' titles.
     - **Started 2026-12-17; plan approved by Sejal** (`docs/M44-plan.md`, Plan Mode). The §2 change is recorded
       ("Added after v0 (M44)", with the two OUT lines amended). Nothing is built yet: building starts on her say.
     - **Her answers (2026-12-17):**

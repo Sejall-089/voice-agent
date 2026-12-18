@@ -173,6 +173,16 @@ All three tools are `safe`, and their text is marked as data. P12 is folded in.
 - **Gmail and Notion** move onto the generic engine over time. Their own scripts stay until then.
 - **Carried from M44 (F12):** a walkthrough of a browser's own settings went round between the menu button and the
   address bar: the menu is taller than the screen, so its Settings item is out of view and never listed.
+- **Questions from M44 for M45's plan** (in full in `docs/M45-handover.md`):
+  - which browser: the app's own Chrome only, or also her own browser through UI Automation;
+  - the browser's own menus and settings pages, or only web pages;
+  - a scroll step for controls out of view;
+  - a task that starts by opening or navigating ("go to YouTube and search for X");
+  - a stop for a walkthrough that goes round;
+  - the size and cost of a page's tree;
+  - what counts as a submit;
+  - a page that tries to redirect the run;
+  - what PRIVACY.md says about page text.
 
 ### M46: seeing where UI Automation is blind
 - **When it applies:** UI Automation and the DOM find nothing, as in Electron apps, canvases and

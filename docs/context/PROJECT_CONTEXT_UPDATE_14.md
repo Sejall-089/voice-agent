@@ -111,7 +111,9 @@ It is offered with Pointing on and OpenAI as the provider; otherwise a stub says
 
 ## What the next session needs
 
-1. **Start M45 in Plan Mode** from `docs/capabilities-roadmap.md` ("M45: task engine, part 2"). The same loop
+1. **Start M45 in Plan Mode** with `docs/M45-handover.md` (the prompt, the decisions and discussions it
+   carries, and the questions the plan must answer), from `docs/capabilities-roadmap.md` ("M45: task engine,
+   part 2"). The same loop
    would drive the app's own Chrome through CDP. It needs a §2 change (acting in web pages is OUT today) and
    carries F12. Full process.
 2. **Her live pass plans on Realtime** (`gpt-realtime-2.1-mini`). The task model is the chat model

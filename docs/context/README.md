@@ -387,7 +387,8 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
-2. `PROJECT_CONTEXT_UPDATE_14.md` — status through M44 (the task engine on the desktop), and what comes next (M45)
+2. `PROJECT_CONTEXT_UPDATE_14.md` — status through M44 (the task engine on the desktop), and what comes next (M45),
+   with `docs/M45-handover.md` (the prompt for the M45 session and the questions its plan must answer)
 3. `PROJECT_CONTEXT_UPDATE_13.md` — M40 to M43 (roadmap v2, hearing, the beta, web search and reading)
 4. `docs/capabilities-roadmap.md` — roadmap v2, M40 to M51
 5. `PROJECT_CONTEXT_UPDATE_12.md` — M38 and M39
