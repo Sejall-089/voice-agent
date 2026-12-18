@@ -399,3 +399,10 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   Voice Agent named with no host call. Three answers named no app; **one still said "Claude's theme settings"**. Not
   from "App in front:" or the previous answer (the one before it named no app): most likely the screenshot, which
   shows the window behind around the Voice Agent window. The Notepad control was not run. Open.)*
+  *(Deferred on her say, 2026-12-18 ("keep it for later"): from a person's point of view the varying words are unclear.
+  Proposed, not built: a refusal that says what to do ("I do tasks in the app in front, and that's my own window.
+  Click the app you want, or say 'open Settings' first, then ask again."), and one prompt line so a change asked for
+  with the Voice Agent window in front goes to `task` and gets it; checked by a small paid eval with questions,
+  taskbar pointing and "open Settings" as controls. Refusing in code before the model was rejected: questions and
+  taskbar pointing must still work from that window. Also found: "open Settings and turn on night light" in one
+  request works from no window (a task cannot follow openApp), a gap of its own.)*

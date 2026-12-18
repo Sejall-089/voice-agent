@@ -12260,7 +12260,13 @@ Post-v0:
           mutations caught. **Her re-watch R.8:** four tries, all answered in words, nothing acted; the fix's path ran
           each time (`app in front 0 ms (named)`); three named no app, one still said "Claude's theme settings", most
           likely read from the screenshot (the window behind shows around the Voice Agent window). The Notepad control
-          is still not run. Four older evals (planChoice, realtimeH1,
+          is still not run. Deferred on her say, 2026-12-18 ("keep it for later"): from a person's point of view the varying words are unclear.
+          Proposed, not built: a refusal that says what to do ("I do tasks in the app in front, and that's my own window.
+          Click the app you want, or say 'open Settings' first, then ask again."), and one prompt line so a change asked for
+          with the Voice Agent window in front goes to `task` and gets it; checked by a small paid eval with questions,
+          taskbar pointing and "open Settings" as controls. Refusing in code before the model was rejected: questions and
+          taskbar pointing must still work from that window. Also found: "open Settings and turn on night light" in one
+          request works from no window (a task cannot follow openApp), a gap of its own. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
