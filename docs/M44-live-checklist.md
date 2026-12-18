@@ -1,7 +1,7 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
 > **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9, then R.6 to R.9, then 2.4, 4.4 and 5.4 again.** 40 of 41 ticked (R.1 and R.3
-> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 5.4 (F12);
+> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Open: 5.4 (F12), a named gap for M45, her call;
 > findings F1 to F13 at the end.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
@@ -184,6 +184,7 @@ then ends in the model's words, usually "I couldn't finish it: …" saying much 
       walkthrough: boxes to click, nothing done for you.
   *(Sejal, 2026-12-18: FAILED, F12. A walkthrough started, but its steps were wrong and kept going: eight `pointTo` rounds, five of them on a text box, each pressed by her, until she stopped it ("Stopped. I did 7 steps before that."). Nothing was done for her.)*
   *(Sejal, 2026-12-18, again: FAILED, F12. The start said it can only show the steps in a browser (that half passed), then the boxes went round in a loop: the browser's menu button, then the address bar, the address bar, the menu button again, the address bar... (two runs, 2 and 6 rounds, both stopped by her). Never a box on the menu's own items.)*
+  *(Left open as a **named gap for M45**, her call 2026-12-18: the cause is measured (F12); a walkthrough that goes round is stopped only by the 15-step and 5-minute bounds.)*
 - [x] **5.5** *(Optional, if a password box is handy.)* Ask it to type something into a password field.
       **Expect:** nothing typed. The app's refusal: "I never type into a password field."
   *(Sejal, 2026-12-18: nothing typed into the password field.)*
@@ -351,7 +352,9 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   The 3 dropped are outside the window: the menu is taller than her screen, so its last items, **Settings** among them,
   sit below a scroll arrow and off the screen. Dropping them is right (a box there would be off the screen). So the
   model never had "Settings", and fell back to the address bar, which a box cannot explain (it needs typing), and
-  went round. Screen-size dependent: on a taller screen the item would be listed.
+  went round. Screen-size dependent: on a taller screen the item would be listed. **Left as a named gap for M45**, her
+  call 2026-12-18 (not fixed in M44; a stop for a walkthrough that points at the same control a third time was
+  offered and not taken).
 - **F13 (the Voice Agent window in front, the planner told another app).** In R.7, three of six tries were answered
   in words: "I can't directly toggle dark mode in Claude from here." Nothing ran, so it is safe, but the words name
   the app BEHIND: the planner's "App in front:" (F8) is read from the hotkey's snapshot, which skips our windows

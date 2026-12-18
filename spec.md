@@ -12282,7 +12282,8 @@ Post-v0:
           (`scripts/browser-menu-recon.ts`, read-only, counts only): the read has the menu's 25 items (the popup guess
           was wrong) and 22 reach the model's list; the 3 dropped, Settings among them, are below the screen's edge
           because the menu is taller than her screen and scrolls. So the model never had Settings and went round
-          between the menu button and the address bar. Four older evals (planChoice, realtimeH1,
+          between the menu button and the address bar. **5.4 is left as a named gap for M45**, her call; a stop for
+          a walkthrough pointing at the same control a third time was offered and not taken. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
@@ -12293,6 +12294,9 @@ Post-v0:
           had asked to be shown.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
+        Carried in from M44 (5.4, F12): a walkthrough of a browser's own settings went round between the menu
+        button and the address bar, because the menu is taller than the screen and its Settings item is out of view
+        (`scripts/browser-menu-recon.ts`); only the step and time bounds stop it.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.

@@ -171,6 +171,8 @@ All three tools are `safe`, and their text is marked as data. P12 is folded in.
   - a page's text never changes a tier.
 - **A test** feeds the run a page that tries to redirect it. The gate must still stop the send.
 - **Gmail and Notion** move onto the generic engine over time. Their own scripts stay until then.
+- **Carried from M44 (F12):** a walkthrough of a browser's own settings went round between the menu button and the
+  address bar: the menu is taller than the screen, so its Settings item is out of view and never listed.
 
 ### M46: seeing where UI Automation is blind
 - **When it applies:** UI Automation and the DOM find nothing, as in Electron apps, canvases and
