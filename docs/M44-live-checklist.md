@@ -271,7 +271,9 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   never the name. The prompt and `task` say that app is already open (no openApp), and that acting on a selected
   file in File Explorer is a task. 20 of 20 mutations caught. The real host named the app in front on this PC in
   9 ms after its first call; a Store app's frame (Calculator's) is checked by tests only, so R.4 watches it. The eval
-  now sends the app's name and no title, with "Delete this file."; not yet re-run. Re-watch: R.4 below.
+  now sends the app's name and no title, with "Delete this file.". Re-run on her say: chat 72 of 72, Realtime (what
+  her app plans on) 62 of 72; Realtime got Calculator 1 of 3 and "delete this file" 1 of 3, both sent with no
+  screenshot (none exists for the eval), where live one goes too. Re-watch: R.4 below.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".

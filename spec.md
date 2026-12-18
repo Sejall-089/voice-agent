@@ -12218,7 +12218,12 @@ Post-v0:
           the app in front in 9 ms after its first call (`scripts/front-app-recon.ts`); the Store frame path is
           tested only, so re-watch R.4 checks Calculator. PRIVACY.md said "the title of the window" was sent, which
           was never true on Windows; it now says the app's name, never the title. The task eval sends the name and
-          no title and gains "Delete this file."; not re-run yet. Four older evals (planChoice, realtimeH1,
+          no title and gains "Delete this file.". Re-run on her say, the whole set: chat 72 of 72; Realtime 62 of 72 (show 10/12, do 18/18, one step 10/18, controls 24/24). Realtime's misses, all
+          in cases sent as the app sends them with the screen setting off (no picture of Calculator, Settings or Explorer
+          exists for the eval): "type 12 times 7 into calculator" 1/3 (openApp once, systemVolume once), "delete this file"
+          1/3 (words: "no tool here that can delete files"), night light's "can you tell me how" 1/3 (words), search Settings
+          2/3 (words once), and "find the word demo" 0/3 (answered from the screenshot, the ambiguous case). Live, the
+          screenshot goes too, which the eval cannot reproduce for those windows. About $0.41 chat, at most $0.47 Realtime. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

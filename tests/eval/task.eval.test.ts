@@ -93,7 +93,13 @@ import { FakePressFeed, fixtureWindow } from "../fakes/task.ts";
 //
 // F8 and F9 (her re-watch, same day): the eval sent a window title the app never sends; it now sends what the app
 // does, the app's name and no title, and the cases in Settings, Calculator and Explorer go as with the screen setting
-// off. "Delete this file." added. Every result above this line was measured with the title; not yet re-run.
+// off. "Delete this file." added. Every result above this line was measured with the title. Re-run on her say,
+// whole set, 72 calls each (REAL_MODEL_ABOVE_CAP=1): chat 72 of 72; Realtime 62 of 72 (show 10/12, do 18/18, one step 10/18, controls 24/24). Realtime's misses, all
+// in cases sent as the app sends them with the screen setting off (no picture of Calculator, Settings or Explorer
+// exists for the eval): "type 12 times 7 into calculator" 1/3 (openApp once, systemVolume once), "delete this file"
+// 1/3 (words: "no tool here that can delete files"), night light's "can you tell me how" 1/3 (words), search Settings
+// 2/3 (words once), and "find the word demo" 0/3 (answered from the screenshot, the ambiguous case). Live, the
+// screenshot goes too, which the eval cannot reproduce for those windows. About $0.41 chat, at most $0.47 Realtime.
 // F3 (same day): the mode reworded. Groups show, do and step re-run on her say (45 calls each): chat 45 of 45; Realtime 39 of 45. "Search settings for mouse" was still Show me 1 of 3 on Realtime, as before the line,
 // so F3's wording did not move it (3 trials each, too few to tell a small change). "Find the word demo in this document"
 // was answered in words 0 of 3 on Realtime, from the screenshot ("I don't see the word demo…"): a fair reading of an
