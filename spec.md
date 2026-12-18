@@ -12274,7 +12274,9 @@ Post-v0:
           row. For a task a larger element now hides a nested one only when it can do all the nested one can
           (`core/task/controls.ts` `hidesForTask`, through `keptElements`' new `mayHide`); pointing is unchanged. It
           also lets through Bluetooth's switch, the Brightness slider and Settings' and Calculator's caption buttons.
-          7 of 7 mutations caught. Re-watch R.9 owed. Four older evals (planChoice, realtimeH1,
+          7 of 7 mutations caught. **Her re-watch R.9 passed** (3.3 ticked; 38 of 41): off from the Display page
+          (`toggleControl | control Button`) and from another page (a ListItem to Display, then the toggle), no box
+          either time. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

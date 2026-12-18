@@ -1,7 +1,7 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9, then R.6 and R.7.** 37 of 41 ticked (R.1 and R.3
-> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 3.3 (F2) and 5.4 (F12);
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9, then R.6 to R.9.** 38 of 41 ticked (R.1 and R.3
+> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 5.4 (F12);
 > findings F1 to F13 at the end; 2.4 and 4.4 not reached.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
@@ -109,7 +109,7 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
   *(Sejal, 2026-12-18: Word wrap on (it was already on from 1.2; "Word wrap is already on.").)*
 - [x] **3.2** **Say** "turn off word wrap". **Expect:** the same path, Word wrap off.
   *(Sejal, 2026-12-18: View, then Word wrap off, done.)*
-- [ ] **3.3** Settings in front. **Say** "turn on Night light".
+- [x] **3.3** Settings in front. **Say** "turn on Night light".
       **Expect:** it reaches Display and turns the Night light switch on (the screen goes warm). Then **say** "turn
       off Night light" and check it's off. Log: `tool toggleControl | control Button`.
   *(Sejal, 2026-12-18: FAILED, F2. "Turn on night light" pressed Display and said "Night light is already on."; "Can you turn off night light?" ran as Do it but pointed at the Night light row (a Group, no action) and waited for her click.)*
@@ -117,6 +117,7 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
   the screen went warm. "Turn off night light" (and "Can you turn off…?"), 2 of 2: the same `pressControl`, then
   `pointTo` on a Group (the Night light switch, no action UI Automation offers) for her to click. So F2 stands for
   turning it off; why the same press turned it on is unknown without the recon.)*
+  *(Sejal, re-watch 2026-12-18 (R.9): ticked. "Turn off night light" from the Display page: `toggleControl | control Button | outcome ok`, done; "Can you turn off night light?" from another page: `pressControl | control ListItem` (to Display), then `toggleControl | control Button`, done. No box either time. "Turn on" was watched earlier the same day (one press, the screen went warm).)*
 - [x] **3.4** Settings in front. **Say** "search Settings for mouse".
       **Expect:** "mouse" appears in Settings' search box. Log: `tool setText`. (Don't press Enter; 4.2 does.)
   *(Sejal, 2026-12-18: FAILED, F3. "Search settings for mouse" was started as Show me by the model, twice, so it pointed at the search box and waited.)*
@@ -418,7 +419,8 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   taskbar pointing and "open Settings" as controls. Refusing in code before the model was rejected: questions and
   taskbar pointing must still work from that window. Also found: "open Settings and turn on night light" in one
   request works from no window (a task cannot follow openApp), a gap of its own.)*
-- [ ] **R.9 (F2)** Restart the app. Settings in front, Night light **on**. **Say** "turn off night light".
+- [x] **R.9 (F2)** Restart the app. Settings in front, Night light **on**. **Say** "turn off night light".
       **Expect:** Night light goes off (the screen loses its warm tint) with **no** box for you to click. Log:
       `tool toggleControl | control Button | … | outcome ok`. Then **say** "turn on night light": it comes back on.
       Try once from the Display page and once from another Settings page.
+  *(Sejal, re-watch 2026-12-18: PASSED both cases, by the log above (3.3). Not re-watched after the fix: "turn on", seen working before it.)*
