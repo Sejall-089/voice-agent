@@ -79,8 +79,9 @@ once before each act (`FIND` then `DOACT`), typing checked against the focus, no
 (the focus recon, her four runs: Alt then `SetForegroundWindow` 8 of 8) and M44e-2 (a running task lives in the jobs
 notch, the hotkey pauses it; 19 mutations caught) are done. M44e-3 (the window reader by root owner, the focus
 hand-back as measured, main's `TaskSetup`; 33 of 34 mutations, the last equivalent) and M44e-4 (`task` offered with
-Pointing on and OpenAI, a stub saying why otherwise, one prompt line; 9 of 9) are built. Next: the eval on her say,
-then `docs/M44-live-checklist.md` and her live pass. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+Pointing on and OpenAI, a stub saying why otherwise, one prompt line; 9 of 9) are built. The eval ran on her say (spec.md §9 M44e:
+chat 45 of 45, Realtime 42 of 45 after the wording fix; loop 14 of 15). `docs/M44-live-checklist.md` is written
+(41 boxes); her live pass is next. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

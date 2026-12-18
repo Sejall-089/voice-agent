@@ -12164,6 +12164,11 @@ Post-v0:
           - **Cost.** The re-runs cost about $0.45, so the eval's total is about $0.65.
           - **A worker crash.** One Realtime re-run died with "Worker exited unexpectedly" after 24 calls, the same
             crash seen twice in the full suite. The eval now prints each case as it ends.
+      - **The live checklist, written 2026-12-18 before her pass** (`docs/M44-live-checklist.md`, 41 boxes): the
+        regression check, starting, Show me, Do it, confirms, refusals, bounds and Stop, the jobs notch, the hand-back
+        at the start, privacy and cost. Each box names the log line that proves its path ran. Writing it checked the
+        start's order against her recon: it too hid the window first and then sent Alt and `SetForegroundWindow`
+        (run 1: a hidden window still counts as in front), so the built order is the measured one.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
