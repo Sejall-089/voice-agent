@@ -26,7 +26,7 @@ import type { TaskFacts, TaskModelReply, TaskWindowRead } from "../../src/core/t
 import type { Tool } from "../../src/core/types.ts";
 import { FakeLLM } from "../FakeLLM.ts";
 import { NotBroughtBack, SwitchedAway } from "../../src/core/task/follow.ts";
-import { TASK_TOOL_NAME, TASKS_NEED_OPENAI, type TaskOff } from "../../src/core/task/meta.ts";
+import { TASK_TOOL, TASK_TOOL_NAME, TASKS_NEED_OPENAI, type TaskOff } from "../../src/core/task/meta.ts";
 import { CHOOSE_SYSTEM } from "../../src/core/llm/prompt.ts";
 import { notSetUpSentence } from "../../src/core/setup.ts";
 import { FakeTaskModel, FakeTaskWindow, call, fixtureWindow, taskTool, type TaskToolCall } from "../fakes/task.ts";
@@ -497,7 +497,13 @@ describe("offering task (M44e)", () => {
 
   it("the planning prompt sends how-do-I and several-click requests to task, and where-is to pointAt", () => {
     expect(CHOOSE_SYSTEM).toContain("call `task` when it is on the menu");
-    expect(CHOOSE_SYSTEM).toContain("A request that names no app means the app in front.");
+    expect(CHOOSE_SYSTEM).toContain("A request that names no app means the app in front, and");
     expect(CHOOSE_SYSTEM).toContain("is never a task: it is pointAt, even when getting there takes more than one click.");
+    // F4 (her live pass, 2026-12-18): one step that no other tool does is a task too, and an app in front is not reopened.
+    expect(CHOOSE_SYSTEM).toContain("press a key, select, type or choose something in it, that no other tool does, call `task` when");
+    expect(CHOOSE_SYSTEM).toContain("front, and an app that is already the active window is never opened again with openApp.");
+    expect(CHOOSE_SYSTEM).toContain("request to press, select or type something is not a WHERE question.");
+    expect(TASK_TOOL.description).not.toContain("only when it takes more than one click or keystroke");
+    expect(TASK_TOOL.description).toContain("a single step in that app that no other tool does");
   });
 });

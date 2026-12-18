@@ -77,6 +77,11 @@ import { FakePressFeed, fixtureWindow } from "../fakes/task.ts";
 //     show 8/9, the miss a Realtime connection error; controls 21/21.
 // A first Realtime re-run died with "Worker exited unexpectedly" after 24 calls; each case now prints as it ends.
 //
+// F4 (her live pass, 2026-12-18): one step no other tool does got no task live (words, pointAt, openApp), and the
+// task tool's own description said "only when it takes more than one click or keystroke". Reworded, and six cases
+// added, her own words: a group "task: one step", night light's "can you tell me how…", and a WHERE control in
+// Settings. Those in Settings or Calculator carry that window's title and no screenshot. Not yet re-run.
+//
 // DIFFERENCES FROM THE APP, on purpose: no screenshot goes with a task's rounds (a fixed picture would not match the
 // window as it changes; the app sends one only with "Let it see my screen" on); her presses in "Show me" land at
 // once in the middle of each box; a confirm is always declined.
@@ -118,11 +123,17 @@ const startsTask = (mode: "show" | "do" | "either") => (choice: ToolChoice): boo
 const notTask = (choice: ToolChoice): boolean => choice.kind !== "task";
 
 interface ChoiceCase {
-  group: "task: show" | "task: do" | "not a task";
+  group: "task: show" | "task: do" | "task: one step" | "not a task";
   instruction: string;
   expected: string;
   passes: (choice: ToolChoice) => boolean;
+  // F4: the window in front, when it is not Notepad. Its request goes with no screenshot (the fixture is Notepad's,
+  // so a picture would not match the title), as in the app with "Let it see my screen" off.
+  window?: string;
 }
+
+const contextFor = (testCase: ChoiceCase): CapturedContext =>
+  testCase.window === undefined ? DEFAULT : { ...DEFAULT, activeWindowTitle: testCase.window, screen: undefined };
 
 // "show" is what the model is asked for; code turns any "do" under show words into "show" (core/task/mode.ts), so
 // a show case passes on either mode and the mode is recorded.
@@ -136,6 +147,13 @@ const CHOICE_CASES: ChoiceCase[] = [
   { group: "task: do", instruction: "switch on word wrap", expected: "task do (no app named; new)", passes: startsTask("do") },
   { group: "task: do", instruction: "turn off spell check", expected: "task do (no app named; new)", passes: startsTask("do") },
   { group: "task: do", instruction: "hide the tabs bar", expected: "task do (no app named; new)", passes: startsTask("do") },
+  // F4 (her live pass, 2026-12-18): one step no other tool does, as she said them. Live: words, pointAt, openApp.
+  { group: "task: one step", instruction: "Select all the text in Notepad.", expected: "task do (F4; live: words)", passes: startsTask("do") },
+  { group: "task: one step", instruction: "Press Enter in the search box.", expected: "task do (F4; live: pointAt)", passes: startsTask("do"), window: "Settings" },
+  { group: "task: one step", instruction: "Type 12 times 7 into calculator.", expected: "task do (F4; live: openApp, then words)", passes: startsTask("do"), window: "Calculator" },
+  { group: "task: one step", instruction: "Search settings for mouse.", expected: "task (F4; do wanted, F3: live show 2 of 2, mode recorded)", passes: startsTask("either"), window: "Settings" },
+  { group: "task: show", instruction: "Can you tell me how to turn on night light?", expected: "task (F4, box 2.3; live: words once)", passes: startsTask("either"), window: "Settings" },
+  { group: "not a task", instruction: "where is the search box?", expected: "pointAt (F4's control: WHERE stays pointAt)", passes: only("pointAt"), window: "Settings" },
   { group: "not a task", instruction: "where do I change the font?", expected: "pointAt", passes: only("pointAt") },
   { group: "not a task", instruction: "where is the View menu?", expected: "pointAt", passes: only("pointAt") },
   {
@@ -619,7 +637,7 @@ describe.skipIf(!GATE.real)(`M44e task eval (${LOOP ? "loop" : REALTIME ? "choic
           for (let i = 0; i < TRIALS; i++) {
             let choice: ToolChoice;
             try {
-              choice = await client.chooseTool(testCase.instruction, DEFAULT, TOOLS, null, undefined, []);
+              choice = await client.chooseTool(testCase.instruction, contextFor(testCase), TOOLS, null, undefined, []);
             } catch (error) {
               seen.push(`MISS ERROR ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}`);
               tally(testCase.group, false);

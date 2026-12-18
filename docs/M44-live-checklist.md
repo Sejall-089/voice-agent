@@ -118,9 +118,9 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
 - [ ] **3.5** Notepad in front with a line of text typed in it. **Say** "select all the text in Notepad".
       **Expect:** the text is selected (Ctrl+A), with no confirm. Log: `tool pressKeys | tier caution`.
   *(Sejal, 2026-12-18: FAILED, F4. "Select all the text in Notepad" was answered in words, twice ("I can't directly select text…").)*
-- [ ] **3.6** Open Calculator. **Say** "type 12 times 7 into Calculator and show the result".
-      **Expect:** it presses 1, 2, ×, 7, = (each drawn first) and Calculator shows 84.
-  *(Sejal, 2026-12-18: FAILED, F4. First openApp (Calculator opened again), then "84" in words; nothing typed. The box's own wording is at fault too: "show me the result" makes code choose Show me.)*
+- [ ] **3.6** Open Calculator. **Say** "type 12 times 7 into Calculator" (nothing more: "show me…" anywhere in a
+      request asks for a walkthrough, on purpose). **Expect:** it presses 1, 2, ×, 7, = (each drawn first) and Calculator shows 84.
+  *(Sejal, 2026-12-18: FAILED, F4. First openApp (Calculator opened again), then "84" in words; nothing typed. Said as "…and show me the result": "show me" makes code choose Show me by design, so the box now says only "type 12 times 7 into Calculator".)*
 
 ## 4. Confirms
 
@@ -240,6 +240,11 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   READS, by its first word past a closed list of fillers (`asksToRead` in `core/pageRequest.ts`). Her two requests
   are tests, as she said them; 12 of 12 mutations caught. Re-watch: R.1 below. "Delete this file" still gets no
   task until F4 is fixed: this fix only stops the read.
+- **F4, fixed in wording 2026-12-18** (her call): `task`'s description no longer says "only when it takes more than
+  one click or keystroke"; it and the planner's line now say one step no other tool does (a key, a selection,
+  typing, choosing) is a task too, that pressing or typing is not a WHERE question, and that an app already the
+  active window is not opened again. Her six requests are in the eval's choice set; **the eval is not yet re-run**
+  (about $0.60 for chat and Realtime, on her say). Re-watch: R.2 below.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
@@ -252,3 +257,8 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       it answers from the file, and its log line **has** `[page asked for]` or names `readFile` (the read still
       works for a reading request). In Notepad, **say** "close this tab without saving": no "I can only read a web
       page…", and no `[page asked for]`.
+- [ ] **R.2 (F4)** In Notepad, **say** "select all the text in Notepad": a task starts (Do it) and the text is
+      selected (log: `[task] round 1 | tool pressKeys`, then `done`). In Settings, **say** "press Enter in the search
+      box": a task, with the confirm "Press Enter in Settings?" (**Press keys**), not a pointer. With Calculator in front, **say**
+      "type 12 times 7 into Calculator": Calculator shows 84, and no second Calculator opens (no `openApp` in the
+      log). Then redo 4.3 ("delete this file" on a test file): a task with a confirm before Delete.

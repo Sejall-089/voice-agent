@@ -12180,6 +12180,11 @@ Post-v0:
           "where" and "show me" are not). A miss is the safe way round: an unknown reading request keeps the
           model's words, as before M43b. A reader the MODEL chooses is still left as it is (M43's rule), a known
           limit. 12 of 12 mutations caught; re-watch R.1 owed.
+          **F4 reworded 2026-12-18** (light process, her call): `task`'s description dropped "only when it takes
+          more than one click or keystroke"; it and the `CHOOSE_SYSTEM` line now send one step no other tool does
+          (a key, a selection, typing, choosing) to `task`, say pressing or typing is not a WHERE question, and that
+          an app already the active window is not opened again. Her six requests added to the eval's choice set
+          (63 cases); the eval is not re-run yet (about $0.60, on her say). Re-watch R.2 owed.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
         - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.

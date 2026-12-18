@@ -87,7 +87,7 @@ cancels.
 | "Remember my dashboard is …" then "Open my dashboard" | It remembers, and you can correct it later |
 | "Where do I change the font?" | It points at the button. It never clicks |
 | "Show me how to turn on word wrap" / "Walk me through changing the font" | It shows you each step in the app in front, one box at a time: click inside the box and it shows the next. Up to 15 steps, with Pointing on |
-| "Turn on word wrap in Notepad" / "Turn on dark mode in Settings" | It does the steps itself, through Windows' own controls, never a mouse click. It asks first before anything like Delete, Send or Save. Press the hotkey to pause it. In a browser, or with Windows in another language, it only shows you |
+| "Turn on word wrap in Notepad" / "Turn on dark mode in Settings" / "Select all the text" | It does the steps itself, one or several, through Windows' own controls, never a mouse click. It asks first before anything like Delete, Send or Save. Press the hotkey to pause it. In a browser, or with Windows in another language, it only shows you |
 | "Summarize this page" / "What's the price on this page?" | It reads the web page in front of you (Chrome, Edge or Brave) and answers, with Pointing on. It reads the page from the screen and never fetches it, so pages you're signed in to work |
 | "What's in this file?" / "Summarize this PDF" | Select one file in File Explorer or on the desktop first, or press **Choose a file…** when it asks. It reads a text file, a PDF or a Word .docx and answers, with Pointing on. A file that's only in OneDrive is never downloaded: open it once first |
 

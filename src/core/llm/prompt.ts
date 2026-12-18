@@ -151,13 +151,21 @@ export const CHOOSE_SYSTEM = [
   // The eval (2026-12-18): Realtime answered "turn off the status bar" in words 3 of 3 ("there isn't a tool"), so the
   // line now says a request naming no app means the app in front, and that a task needs no tool of its own. No
   // example here is an eval case (M36: an example copied into the answer measures the copy).
+  // Her live pass (2026-12-18, F4): "select all the text in Notepad" was answered in words, "press Enter in the
+  // search box" became pointAt, and "type 12 times 7 into calculator" opened Calculator again, then answered "84".
+  // The task tool's own description had said "only when it takes more than one click or keystroke". So one step
+  // that no other tool does (a key, a selection, typing, choosing) is a task too, and an app already in front is
+  // not opened again.
   "When the user asks how to do something in an app on their screen ('how do I…', 'walk me",
-  "through…', 'show me how to…'), or asks you to change a setting, option or view there that no",
-  "other tool changes, call `task` when it is on the menu: the application shows or does each step",
-  "on screen through that app's own buttons and menus. A request that names no app means the app",
-  "in front. Never reply that you have no tool for such a change while `task` is on the menu. A",
-  "question that asks WHERE ('where is…', 'where do I…', 'which button…') is never a task: it is",
-  "pointAt, even when getting there takes more than one click.",
+  "through…', 'show me how to…'), or asks you to change a setting, option or view there, or to",
+  "press a key, select, type or choose something in it, that no other tool does, call `task` when",
+  "it is on the menu, for one step or several: the application shows or does each step on screen",
+  "through that app's own buttons, menus and keys. A request that names no app means the app in",
+  "front, and an app that is already the active window is never opened again with openApp. Never",
+  "reply that you have no tool for such a change, or that you cannot press, select or type there,",
+  "while `task` is on the menu. A question that asks WHERE ('where is…', 'where do I…', 'which",
+  "button…') is never a task: it is pointAt, even when getting there takes more than one click. A",
+  "request to press, select or type something is not a WHERE question.",
   "If no tool fits and the request is not a question you can answer: when you have something",
   "genuinely useful to say — a clarifying question needed before you could act, or a specific",
   "reason this particular request can't be done — reply with that, in one or two plain",

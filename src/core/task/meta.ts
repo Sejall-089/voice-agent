@@ -32,7 +32,9 @@ export const TASK_TOOL: ToolSchema = {
   description:
     "Start a task of several steps in the app in front: walk the user through it ('show me how to turn on word " +
     "wrap', 'how do I change the font', 'walk me through turning on dark mode'), or do it for them ('turn on word wrap', " +
-    "'turn on dark mode in Settings'). Use this only when it takes more than one click or keystroke in an app. " +
+    "'turn on dark mode in Settings'). It also covers a single step in that app that no other tool does: pressing " +
+    "a key, selecting text, typing into a box or into the app, or choosing an item in a list. When the app the " +
+    "request names is already the active window, this is the tool, not openApp. " +
     "It covers any setting, option, bar, panel or view inside that app: turning it on or off, showing or hiding it. " +
     "The application works through the app's own buttons and menus, so no tool of its own is needed for that " +
     "setting: never reply that there is no tool for it. A request that names no app means the app in front. " +
