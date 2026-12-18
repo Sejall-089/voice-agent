@@ -12257,7 +12257,10 @@ Post-v0:
           named Claude, because "App in front:" is read from the snapshot, which skips our windows. **F13 fixed
           2026-12-18** (her call): with the Voice Agent window among those passed over, `WindowsElements.frontApp`
           returns `VOICE_AGENT_FACTS` without asking the host, so the request says "App in front: Voice Agent". 4 of 4
-          mutations caught. Re-watch R.8 owed, with R.7's Notepad control. Four older evals (planChoice, realtimeH1,
+          mutations caught. **Her re-watch R.8:** four tries, all answered in words, nothing acted; the fix's path ran
+          each time (`app in front 0 ms (named)`); three named no app, one still said "Claude's theme settings", most
+          likely read from the screenshot (the window behind shows around the Voice Agent window). The Notepad control
+          is still not run. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

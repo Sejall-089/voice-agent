@@ -394,3 +394,8 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       each time either "I don't act in my own windows." or words that do **not** name the app behind (no "Claude");
       nothing changes behind; no `[task]` line. Then click into **Notepad** and **say** "turn on word wrap", once more
       with the reply still showing: it runs both times.
+  *(Sejal, re-watch 2026-12-18, 7:32 PM: four tries, all answered in words (no task, so no code refusal either);
+  nothing changed behind, no `[task]` line. The fix's path ran each time: `[pointing] app in front 0 ms (named)`, the
+  Voice Agent named with no host call. Three answers named no app; **one still said "Claude's theme settings"**. Not
+  from "App in front:" or the previous answer (the one before it named no app): most likely the screenshot, which
+  shows the window behind around the Voice Agent window. The Notepad control was not run. Open.)*
