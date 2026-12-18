@@ -28,6 +28,7 @@ import { createLLMClient, modelSettingsFor } from "../../src/core/llm/factory.ts
 import { PLANNER_MODEL as OPENAI_PLANNER_MODEL } from "../../src/core/llm/openai.ts";
 import { estimateCost, parsePriceTable, type PriceTable, type UsageSink } from "../../src/core/llm/usage.ts";
 import type { LLMClient } from "../../src/core/types.ts";
+import type { TaskModel } from "../../src/core/task/types.ts";
 
 export const RUN_FLAG = "REAL_MODEL";
 export const MAX_CALLS_FLAG = "REAL_MODEL_MAX_CALLS";
@@ -227,7 +228,7 @@ export function guardClient(options: {
   cap: number;
   prices: PriceTable;
   log: (line: string) => void;
-}): LLMClient {
+}): LLMClient & Partial<TaskModel> {
   const { counter, cap, prices, log } = options;
   let current = 0;
   const inner = options.makeClient((usage) => {
@@ -257,8 +258,20 @@ export function guardClient(options: {
       claim();
       return inner.complete(...args);
     },
+    // M44e. A task's rounds (OpenAILLMClient.nextTaskStep), counted and capped like every other call.
+    ...(hasTaskRounds(inner)
+      ? {
+          async nextTaskStep(...args: Parameters<TaskModel["nextTaskStep"]>) {
+            claim();
+            return inner.nextTaskStep(...args);
+          },
+        }
+      : {}),
   };
 }
+
+const hasTaskRounds = (client: LLMClient): client is LLMClient & TaskModel =>
+  typeof (client as Partial<TaskModel>).nextTaskStep === "function";
 
 // --- What each eval and script calls -------------------------------------------------------
 
@@ -267,7 +280,7 @@ export interface RealModelGate {
   // The dry-run line, or why a requested real run is not happening. Printed by the caller.
   line: string;
   // The client to use when `real`. Throws if called on a dry gate — a dry run has no client.
-  client(makeClient?: (sink: UsageSink) => LLMClient): LLMClient;
+  client(makeClient?: (sink: UsageSink) => LLMClient): LLMClient & Partial<TaskModel>;
 }
 
 const readOrNull = (path: string): string | null => {
