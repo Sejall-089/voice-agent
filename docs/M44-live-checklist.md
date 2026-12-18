@@ -113,6 +113,10 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
       **Expect:** it reaches Display and turns the Night light switch on (the screen goes warm). Then **say** "turn
       off Night light" and check it's off. Log: `tool toggleControl | control Button`.
   *(Sejal, 2026-12-18: FAILED, F2. "Turn on night light" pressed Display and said "Night light is already on."; "Can you turn off night light?" ran as Do it but pointed at the Night light row (a Group, no action) and waited for her click.)*
+  *(Sejal, again 2026-12-18: **on passed, off failed.** "Turn on night light": one `pressControl` on a ListItem, done,
+  the screen went warm. "Turn off night light" (and "Can you turn off…?"), 2 of 2: the same `pressControl`, then
+  `pointTo` on a Group (the Night light switch, no action UI Automation offers) for her to click. So F2 stands for
+  turning it off; why the same press turned it on is unknown without the recon.)*
 - [x] **3.4** Settings in front. **Say** "search Settings for mouse".
       **Expect:** "mouse" appears in Settings' search box. Log: `tool setText`. (Don't press Enter; 4.2 does.)
   *(Sejal, 2026-12-18: FAILED, F3. "Search settings for mouse" was started as Show me by the model, twice, so it pointed at the search box and waited.)*
@@ -258,7 +262,7 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
 - **F2 (Settings' Night light switch).** "Can you turn off night light?" ran as Do it, but the model pointed at
   the Night light row, a Group with no action, and waited for her click; "Turn on night light" pressed Display and
   said it was already on. How Settings' Display page exposes that switch is unknown: it needs a read-only recon of
-  the page (R1's script), on her say.
+  the page (R1's script), on her say. Seen again 2026-12-18 (3.3): on works, off points at the switch.
 - **F3 (Show me chosen for a plain request).** "Search settings for mouse" was started as Show me by the model,
   twice (3.4).
 - **F4 (no task for one key, a selection or typing).** "Select all the text in Notepad" (words, twice), "press

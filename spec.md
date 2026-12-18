@@ -12266,7 +12266,9 @@ Post-v0:
           with the Voice Agent window in front goes to `task` and gets it; checked by a small paid eval with questions,
           taskbar pointing and "open Settings" as controls. Refusing in code before the model was rejected: questions and
           taskbar pointing must still work from that window. Also found: "open Settings and turn on night light" in one
-          request works from no window (a task cannot follow openApp), a gap of its own. Four older evals (planChoice, realtimeH1,
+          request works from no window (a task cannot follow openApp), a gap of its own. **3.3 again, 2026-12-18:** "turn on night light" passed (one press
+          of a ListItem, done); "turn off" failed 2 of 2: the same press, then `pointTo` on a Group (the switch, no
+          action) for her to click. F2 stands for off; it needs the read-only recon of the page. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
