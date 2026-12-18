@@ -13,6 +13,7 @@ import { TASK_NEEDS_POINTING } from "../../src/core/task/mode.ts";
 import { REASK_LINE } from "../../src/core/task/request.ts";
 import {
   DECLINED_STEP,
+  FOCUS_NOT_BACK,
   MODEL_FAILED,
   READ_FAILED,
   STOPPED,
@@ -24,6 +25,7 @@ import {
 import type { TaskFacts, TaskModelReply, TaskWindowRead } from "../../src/core/task/types.ts";
 import type { Tool } from "../../src/core/types.ts";
 import { FakeLLM } from "../FakeLLM.ts";
+import { NotBroughtBack, SwitchedAway } from "../../src/core/task/follow.ts";
 import { FakeTaskModel, FakeTaskWindow, call, fixtureWindow, taskTool, type TaskToolCall } from "../fakes/task.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
@@ -396,5 +398,50 @@ describe("the task's place while it runs (M44e)", () => {
     const w = world({ gate, replies: [], facts: { ...ON, pointing: false } });
     await w.planner.run("turn on word wrap");
     expect(gate.holds).toEqual([]);
+  });
+});
+
+// M44e-3. The real reader (core/task/follow.ts) ends a run in two new ways: the keyboard not coming back to her
+// window, and another window being in front when a round reads.
+describe("the window reader's ends (M44e)", () => {
+  it("is told the task's mode before its first read", async () => {
+    const w = world({ mode: "show", replies: [call("done", { summary: "Done." })] });
+    await w.planner.run("show me how to turn on word wrap");
+    expect(w.window.started).toEqual(["show"]);
+  });
+
+  it("a read whose hand-back failed: \"couldn't bring that window back\", and the model is never asked", async () => {
+    const w = world({ replies: [call("done", { summary: "Done." })] });
+    w.window.readThrows = [new NotBroughtBack()];
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe(`${FOCUS_NOT_BACK} Nothing was done.`);
+    expect(w.model.calls).toBe(0);
+    expect(w.lines.some((line) => line.includes("outcome focus-lost"))).toBe(true);
+  });
+
+  it("a read that found another window in front: switched, not a read failure", async () => {
+    const w = world({ replies: [call("pressControl", { number: 12 }), call("done", { summary: "Done." })] });
+    w.window.readThrows = [undefined, new SwitchedAway()];
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe(`${SWITCHED} I did 1 step before that.`);
+    expect(outcome.result).not.toContain(READ_FAILED);
+  });
+
+  it("a step ended as switched because the keyboard did not come back: the focus sentence", async () => {
+    const ending = (lost: boolean) => {
+      const tool: Tool = {
+        ...taskTool("pressControl"),
+        handler: async (_input, deps) => {
+          deps.task?.end("switched");
+          return "Done.";
+        },
+      };
+      const w = world({ tools: [tool], replies: [call("pressControl", { number: 12 })] });
+      w.window.lost = lost;
+      return w;
+    };
+    expect((await ending(true).planner.run("turn on word wrap")).result).toBe(`${FOCUS_NOT_BACK} Nothing was done.`);
+    // CONTROL: the same step with the keyboard never lost is her switching.
+    expect((await ending(false).planner.run("turn on word wrap")).result).toBe(`${SWITCHED} Nothing was done.`);
   });
 });

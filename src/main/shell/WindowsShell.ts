@@ -1215,6 +1215,12 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
     }
   }
 
+  // M44e. A task's start has been shown and said: the island steps aside, so the keyboard can go back to her window
+  // (core/task/follow.ts). The ordinary hide: a question or a capture still open in it is over, as on Escape.
+  stepAsideForTask(): void {
+    if (this.window.isVisible()) this.hide();
+  }
+
   private hide(): void {
     this.cancelAutoHide();
     this.fileChoice = null;

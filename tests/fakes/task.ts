@@ -74,10 +74,26 @@ export class FakeTaskWindow implements TaskWindowReader {
     this.after = [...after];
   }
 
+  // M44e. What each read throws, in order (the real reader's NotBroughtBack and SwitchedAway); `undefined`: none.
+  public readThrows: (Error | undefined)[] = [];
+  // M44e. The modes `start` was called with, and what `focusLost` answers.
+  public readonly started: string[] = [];
+  public lost = false;
+
+  start(mode: "show" | "do"): void {
+    this.started.push(mode);
+  }
+
+  focusLost(): boolean {
+    return this.lost;
+  }
+
   async read(): Promise<TaskWindowRead> {
     await delay(2);
     this.reads += 1;
     if (this.failRead) throw new Error("the UIA host did not answer");
+    const thrown = this.readThrows.shift();
+    if (thrown !== undefined) throw thrown;
     return this.windows.length > 1 ? this.windows.shift()! : this.windows[0]!;
   }
 

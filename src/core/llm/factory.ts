@@ -5,6 +5,7 @@ import { AnthropicLLMClient } from "./anthropic.ts";
 import { readModelSettings, type ModelSettings } from "./modelSettings.ts";
 import { OpenAILLMClient } from "./openai.ts";
 import type { UsageSink } from "./usage.ts";
+import type { TaskModel } from "../task/types.ts";
 
 // The provider is an explicit choice, never inferred from which API key happens to be
 // present — set LLM_PROVIDER in .env. Missing/unrecognized values fail loudly at
@@ -18,6 +19,12 @@ import type { UsageSink } from "./usage.ts";
 // (another provider). Here rather than in main.ts, so it has a test.
 export function webSearchFor(llm: LLMClient, location: () => SearchLocation): WebSearchSurface | null {
   return llm instanceof OpenAILLMClient ? llm.webSearch(location) : null;
+}
+
+// M44e. The model a task's rounds go to: the OpenAI chat client (the Responses API), or none with another
+// provider. A task is never planned round by round on the per-press Realtime client.
+export function taskModelFor(llm: LLMClient): TaskModel | null {
+  return llm instanceof OpenAILLMClient ? llm : null;
 }
 
 export function createLLMClient(

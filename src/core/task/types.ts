@@ -73,6 +73,11 @@ export interface TaskWindowReader {
   // draws, so a box is never drawn over a window she has switched to (M15's asymmetry, pointAt.ts step 4). A
   // check that cannot say is false.
   stillInFront(): Promise<boolean>;
+  // M44e. A new task begins (core/task/follow.ts keeps which window is the task's between rounds).
+  start?(mode: TaskMode): void;
+  // M44e. The last "not in front" was the keyboard not coming back to the task's window (FOCUS_NOT_BACK), not her
+  // switching.
+  focusLost?(): boolean;
 }
 
 // What the task model answered in one round. Its calls' names and arguments are model text, read by

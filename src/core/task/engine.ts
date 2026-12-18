@@ -18,6 +18,7 @@ import { buildTaskRequest, type StepOutcome, type TaskHistoryEntry } from "./req
 import type { TaskControl, TaskFacts, TaskMode, TaskModel, TaskWindow, TaskWindowReader } from "./types.ts";
 import { NO_PRESSES, PRESS_WAIT_MS, type PressWatch } from "./press.ts";
 import { NO_HANDS, type TaskHands } from "./act.ts";
+import { NotBroughtBack, SwitchedAway } from "./follow.ts";
 
 // What main hands the planner to run tasks with (M44e wires it; without it a task is refused).
 export interface TaskSetup {
@@ -89,7 +90,7 @@ export type TaskEnd =
   | { kind: "declined"; steps: number }
   | { kind: "switched"; steps: number }
   | { kind: "no-press"; steps: number }
-  | { kind: "failed"; why: "read" | "model" | "answers" | "mode" | "presses"; steps: number };
+  | { kind: "failed"; why: "read" | "model" | "answers" | "mode" | "presses" | "focus"; steps: number };
 
 export const READ_FAILED = "I couldn't read the window in front, so I stopped.";
 export const MODEL_FAILED = "I couldn't reach the model, so I stopped.";
@@ -101,6 +102,8 @@ export const DECLINED_STEP = "You didn't approve that, so I stopped.";
 export const EXPIRED_TASK = "I waited for you too long, so I stopped.";
 export const NO_PRESS = `I waited ${PRESS_WAIT_MS / 60_000} minutes for your click, so I stopped.`;
 export const PRESSES_FAILED = "I couldn't watch for your clicks, so I stopped.";
+// M44e. The keyboard could not be given back to her window (core/task/follow.ts); nothing was acted on.
+export const FOCUS_NOT_BACK = "I couldn't bring that window back to the front, so I stopped.";
 
 function stepsDone(steps: number): string {
   if (steps === 0) return "Nothing was done.";
@@ -134,6 +137,7 @@ export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): str
         answers: TWO_BAD_ANSWERS,
         mode: NOT_IN_THIS_MODE,
         presses: PRESSES_FAILED,
+        focus: FOCUS_NOT_BACK,
       }[end.why];
       return `${why} ${stepsDone(end.steps)}`;
     }
@@ -189,9 +193,13 @@ export async function runTask(args: {
   const gate = clockedGate(args.gate, clock);
   const history: TaskHistoryEntry[] = [];
   let round = 0;
+  setup.window.start?.(mode);
 
   const log = (entry: Omit<TaskLogEntry, "round" | "calls">): void =>
     setup.log(taskLine({ ...entry, round, calls: budget.calls }));
+  // M44e. A window found not in front ends the run as switched, unless the reason was the keyboard not coming back.
+  const switched = (steps: number): TaskEnd =>
+    setup.window.focusLost?.() === true ? { kind: "failed", why: "focus", steps } : { kind: "switched", steps };
   const bound = (which: Bound): TaskEnd => {
     log({ tool: null, controlType: null, tier: null, outcome: "bound", detail: which, ms: 0 });
     return { kind: "bound", bound: which, steps: budget.steps };
@@ -208,7 +216,15 @@ export async function runTask(args: {
     let window: TaskWindow;
     try {
       window = taskWindow(await setup.window.read());
-    } catch {
+    } catch (error) {
+      if (error instanceof NotBroughtBack) {
+        log({ tool: null, controlType: null, tier: null, outcome: "focus-lost", ms: now() - readStarted });
+        return { kind: "failed", why: "focus", steps: budget.steps };
+      }
+      if (error instanceof SwitchedAway) {
+        log({ tool: null, controlType: null, tier: null, outcome: "switched", ms: now() - readStarted });
+        return { kind: "switched", steps: budget.steps };
+      }
       log({ tool: null, controlType: null, tier: null, outcome: "read-failed", ms: now() - readStarted });
       return { kind: "failed", why: "read", steps: budget.steps };
     }
@@ -306,7 +322,7 @@ export async function runTask(args: {
           return { kind: "failed", why: "presses", steps: done };
         case "switched":
           log({ tool: tool.name, controlType, tier, outcome: "switched", ms });
-          return { kind: "switched", steps: done };
+          return switched(done);
       }
     }
 

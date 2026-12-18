@@ -202,6 +202,9 @@ public static class VoiceAgentInput {
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetWindowTextLength(IntPtr hWnd);
 
@@ -443,6 +446,25 @@ while ($true) {
                 Write-Output "\${tag}TYPETO OK $sent"
             } else {
                 Write-Output "\${tag}TYPETO ERR $sent $expected $lastError"
+            }
+        } elseif ($line.StartsWith("HANDBACK ")) {
+            # M44e. "HANDBACK <hwnd> <this app's own windows, comma-separated>": give <hwnd> the keyboard back, the way
+            # her four focus-handback runs measured (scripts/ask-recon/focus-handback.ts: one Alt press and release,
+            # then SetForegroundWindow, 8 of 8). ONLY while one of the app's own windows is in front, so the Alt lands
+            # in a window of ours and nowhere else, and a window of hers or another app's is never pulled away from.
+            # Says what it did, never whether it worked: core/task/follow.ts reads the foreground back for that.
+            $parts = $line.Substring(9).Split(' ')
+            $target = [int64]$parts[0]
+            $own = @($parts[1].Split(',') | ForEach-Object { [int64]$_ })
+            $fg = [VoiceAgentInput]::GetForegroundWindow().ToInt64()
+            if ($fg -eq $target) {
+                Write-Output "\${tag}HANDBACK ALREADY"
+            } elseif ($own -notcontains $fg) {
+                Write-Output "\${tag}HANDBACK NOT-OURS"
+            } else {
+                $alt = [VoiceAgentInput]::Combo((New-Object 'System.UInt16[]' 0), [uint16]0x12, $false, $InputSize)
+                $answer = [int][VoiceAgentInput]::SetForegroundWindow([IntPtr]$target)
+                Write-Output "\${tag}HANDBACK SENT $alt $answer"
             }
         } elseif ($line.StartsWith("COMBO ")) {
             # M44d. "COMBO <hwnd> <modifier vks, comma-separated, or -> <vk> <0|1 extended>": one combination, sent
@@ -767,6 +789,16 @@ export class WindowsInputInjector implements InputInjector {
     return result;
   }
 
+  // M44e. Give `handle` the keyboard back (the host's HANDBACK). Only while one of `own` is in front.
+  async handBack(handle: number, own: readonly number[]): Promise<HandBackReply> {
+    const list = own.filter((h) => Number.isSafeInteger(h) && h > 0);
+    if (!Number.isSafeInteger(handle) || handle <= 0 || list.length === 0) return "not-ours";
+    const line = await this.request(`HANDBACK ${handle} ${list.join(",")}`, budgetFor(1));
+    const reply = parseHandBackReply(line);
+    if (reply === undefined) throw new Error(`The input host reported a failure: ${verbOf(line)}`);
+    return reply;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.child?.stdin.write("QUIT\n");
@@ -774,6 +806,17 @@ export class WindowsInputInjector implements InputInjector {
     this.child = null;
     this.ready = null;
   }
+}
+
+// M44e. What HANDBACK did. "sent" says the Alt and the call were made, not that they worked.
+export type HandBackReply = "already" | "not-ours" | "sent";
+
+export function parseHandBackReply(line: string): HandBackReply | undefined {
+  const text = line.trim();
+  if (text === "HANDBACK ALREADY") return "already";
+  if (text === "HANDBACK NOT-OURS") return "not-ours";
+  if (/^HANDBACK SENT \d+ [01]$/.test(text)) return "sent";
+  return undefined;
 }
 
 function encodeBase64Utf16(text: string): string {

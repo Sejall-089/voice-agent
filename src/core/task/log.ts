@@ -20,7 +20,9 @@ export type TaskLogOutcome =
   | "model-failed"
   // M44c: no press inside the box within the wait, or presses could not be watched.
   | "no-press"
-  | "no-presses";
+  | "no-presses"
+  // M44e: the keyboard could not be given back to the task's window (core/task/follow.ts).
+  | "focus-lost";
 
 export interface TaskLogEntry {
   round: number;

@@ -50,6 +50,8 @@ import { Updates } from "./updates.ts";
 import { createElectronUpdater, windowsAllowsNotices } from "./electronUpdater.ts";
 import { SpendLedger } from "../core/spend.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
+import type { TaskSetup } from "../core/task/engine.ts";
+import { createTaskSetup } from "./task/taskSetup.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
 import { PillController } from "./pill/PillController.ts";
@@ -88,7 +90,7 @@ import type { ConnectorDef } from "../core/mcp/types.ts";
 import { bearerHttpTransport } from "../core/mcp/transport.ts";
 import { SdkMcpConnection } from "../core/mcp/SdkConnection.ts";
 import { ownKeys } from "../core/credentials.ts";
-import { createLLMClient, modelSettingsFor, webSearchFor } from "../core/llm/factory.ts";
+import { createLLMClient, modelSettingsFor, taskModelFor, webSearchFor } from "../core/llm/factory.ts";
 import { describeModelSettings } from "../core/llm/modelSettings.ts";
 import { createUsageLog } from "../core/llm/usage.ts";
 import { createDatabase } from "../core/memory/db.ts";
@@ -1108,6 +1110,9 @@ app.whenReady().then(async () => {
   // (the model, the menu, memory, the surfaces). Through M22 there was one planner and one
   // chain state for the app; two instructions alive at once would have shared a step counter.
   // SqliteMemory is both the resolver and the action log.
+  // M44e. What runs a task, built further down once the press watcher exists (and only with Pointing on and
+  // OpenAI as the chat model). Read when each job's planner is built.
+  let taskSetup: TaskSetup | undefined;
   const buildPlanner = (parts: JobPlannerParts): Planner =>
     new Planner(
       // M37b. The instruction's own Realtime client when its press has a session; else the chat model.
@@ -1141,6 +1146,8 @@ app.whenReady().then(async () => {
       webSearch ?? new UnavailableWebSearch(),
       // M43c. The selected file's text, read in main. readFile is offered only with Pointing on.
       documents,
+      // M44e. Tasks (core/task/engine.ts). Absent: a task the model starts is refused.
+      taskSetup,
     );
 
   // The speech queue, wired both ways: the session plays THROUGH the shell, and the shell
@@ -1554,6 +1561,35 @@ app.whenReady().then(async () => {
   // M44c. One watcher for every listener (main/shell/sharedPresses.ts): the jobs notch now, and "Show me"'s
   // `sharedPresses.feed()` when M44e wires the task engine.
   const sharedPresses = new SharedPointerPresses(watcher);
+  // M44e-3. The task engine's real parts (main/task/taskSetup.ts): the window reader that follows her window and
+  // gives the keyboard back (core/task/follow.ts), the hands (UIA host and input host), her presses through the
+  // shared watcher. Only with Pointing on (her answer: "Do it" comes with Pointing) and OpenAI as the chat model.
+  const taskModel = taskModelFor(llm);
+  if (elements !== null && taskModel !== null) {
+    taskSetup = createTaskSetup({
+      model: taskModel,
+      elements,
+      injector,
+      snapshot: () => pointTarget,
+      // Every window of ours but the Voice Agent window, which she opens herself: going there is her moving on.
+      ownWindows: () => {
+        const voiceAgent = settingsWindow.window();
+        const hers = voiceAgent === null || voiceAgent.isDestroyed() ? 0 : handleOf(voiceAgent);
+        return BrowserWindow.getAllWindows().map(handleOf).filter((handle) => handle !== 0 && handle !== hers);
+      },
+      stepAside: () => shell.stepAsideForTask(),
+      presses: sharedPresses.feed(),
+      english: () => (app.getPreferredSystemLanguages()[0] ?? "").toLowerCase().startsWith("en"),
+      screenshot: grabScreen,
+      seeScreen: () => seeScreen(settings),
+      overSpend: () => spend.limit() !== null && spend.reached(),
+      log: (line) => console.log(line),
+      ownPid: process.pid,
+    });
+    console.log("[main] tasks: ready");
+  } else {
+    console.log(`[main] tasks: off (${elements === null ? "Pointing is off" : "not OpenAI"})`);
+  }
   const pillController = new PillController({
     manager: jobs,
     settings,

@@ -12059,6 +12059,42 @@ Post-v0:
           keeps its row, and its end goes there, silent.
         - **Checks:** 15 tests; mutation pass 19 of 19 caught; the suite 6384 passed.
         - **Not yet:** the island hiding at the start, and focus handed back (M44e-3).
+      - **M44e-3, the window reader, the hand-back and main's wiring, built 2026-12-18:**
+        - **Whose window (`core/task/follow.ts`, `judgeFront`):**
+          - the task's window is the one the hotkey snapshotted, plus every window it owns (the same ROOT OWNER:
+            a dialog an act opens, and the window again when the dialog closes). It is judged from the window in
+            front and its root owner, never by process alone: every Store app's frame shares one process;
+          - one of the app's own windows in front (the island, the confirm, the jobs notch, the marker; not the
+            Voice Agent window, which she opens herself) means the keyboard goes back to the task's window;
+          - any other window in front ends "Do it" as switched, and is followed in "Show me" (her own click
+            there may open something).
+        - **The reader (`FollowingTaskWindow`):**
+          - **round 1:** the island steps aside, the keyboard goes back to the snapshot window, then it is read;
+          - **later rounds:** read again until the control count and title hold for 300 ms, at most 3 s (R5);
+          - **`afterAct`:** waits until the window in front holds for 300 ms (at most 3 s), then judges it;
+          - **`stillInFront`:** hands the keyboard back first when one of ours is in front (a confirm just
+            closed), then compares the window and its rect (2 px of slack).
+        - **The hand-back, as her runs measured it:** the input host's `HANDBACK` sends one Alt press and
+          `SetForegroundWindow` only while one of the app's own windows is in front, and reports what it did,
+          never whether it worked. The reader watches the foreground for up to 600 ms. If her window is not
+          back, the run ends "I couldn't bring that window back to the front, so I stopped." (`FOCUS_NOT_BACK`)
+          and nothing is acted on. A window of hers or another app's in front is never pulled away from.
+        - **The hosts:** the UIA host's `TASKFRONT` (the window in front and its `GA_ROOTOWNER`) and `CHECK`'s rect
+          (`windowRect`). A read-only check on this PC: `TASKFRONT` read; `HANDBACK` refused with the window in
+          front not ours, sending nothing.
+        - **Main (`src/main/task/taskSetup.ts`, no electron):** one shared `TaskSetup` with:
+          - the OpenAI chat client as the model (`taskModelFor`; none with another provider);
+          - the reader above; the hands (`WindowsTaskHands`); her presses through the shared watcher;
+          - one `TaskLock`, and the monthly limit;
+          - a screenshot each round only with "Let it see my screen" on;
+          - facts: Pointing on, English from Windows' first language, a browser from the window in front.
+
+          Built only with Pointing on and OpenAI. The island steps aside through `WindowsShell.stepAsideForTask`.
+        - **Checks:** 41 tests (follow 32, setup 6, the engine's new ends 4, host replies 3); typecheck clean;
+          mutation pass 33 of 34 caught. The one left, "start does not reset the window", is equivalent: `start`
+          also clears the rect and the root, which every path checks. The suite: 6423 passed. In both full runs
+          `tests/VoiceDownloader.test.ts`'s worker exited under load (it passes alone, 16 of 16; not touched here).
+        - **Not yet:** nothing offers `task` to a model (M44e-4), so the wiring is not reachable from a request.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

@@ -12,7 +12,8 @@ import {
   parseTaskWindow,
   type DoActResult,
 } from "../src/main/uia/WindowsElements.ts";
-import { parseComboReply, parseTypeToReply, type SentResult } from "../src/main/shell/WindowsInputInjector.ts";
+import { parseComboReply, parseHandBackReply, parseTypeToReply, type SentResult } from "../src/main/shell/WindowsInputInjector.ts";
+import { parseCheckRect, parseTaskFrontLine } from "../src/main/uia/WindowsElements.ts";
 import { WindowsTaskHands, actOutcomeOf, keysOutcomeOf } from "../src/main/task/WindowsTaskHands.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
 import type { ActRequest, FindReply, FocusReply } from "../src/core/task/act.ts";
@@ -289,5 +290,33 @@ describe("the real hands, over fakes of the two hosts", () => {
     const hosts = new FakeHosts();
     hosts.sent = { kind: "moved", sent: 6 };
     expect(await new WindowsTaskHands(hosts, hosts).typeText(4242, "hello")).toBe("partial");
+  });
+});
+
+// M44e-3. The two host replies the window reader reads (core/task/follow.ts judges them).
+describe("M44e host replies: TASKFRONT, CHECK's rect, HANDBACK", () => {
+  it("TASKFRONT: the window in front and its root owner; anything else is not a reply", () => {
+    expect(parseTaskFrontLine("TASKFRONT 132456 132400")).toEqual({ handle: 132456, rootOwner: 132400 });
+    expect(parseTaskFrontLine("TASKFRONT 0 0\r")).toEqual({ handle: 0, rootOwner: 0 });
+    for (const bad of ["TASKFRONT 12", "TASKFRONT a b", "TASKFRONT -1 2", "FG 1 2", "ERR no target window", ""]) {
+      expect(parseTaskFrontLine(bad), bad).toBeUndefined();
+    }
+  });
+
+  it("CHECK: the rect after the window in front; a short or broken line is no rect", () => {
+    expect(parseCheckRect("CHECK 77 10 -8 800 600")).toEqual({ x: 10, y: -8, width: 800, height: 600 });
+    for (const bad of ["CHECK 77 10 20 800", "CHECK 77 10 20 800 x", "TASKFRONT 1 2", "ERR gone"]) {
+      expect(parseCheckRect(bad), bad).toBeNull();
+    }
+  });
+
+  it("HANDBACK: what the host did, never whether it worked; anything else is not a reply", () => {
+    expect(parseHandBackReply("HANDBACK ALREADY")).toBe("already");
+    expect(parseHandBackReply("HANDBACK NOT-OURS")).toBe("not-ours");
+    expect(parseHandBackReply("HANDBACK SENT 2 1")).toBe("sent");
+    expect(parseHandBackReply("HANDBACK SENT 2 0")).toBe("sent");
+    for (const bad of ["HANDBACK SENT", "HANDBACK SENT 2 5", "HANDBACK OK", "ERR unknown-command", ""]) {
+      expect(parseHandBackReply(bad), bad).toBeUndefined();
+    }
   });
 });

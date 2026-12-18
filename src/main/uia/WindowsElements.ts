@@ -8,6 +8,7 @@ import { isStillCurrent } from "./stillCurrent.ts";
 import { judgeSelection, type SelectionFacts } from "../../core/files/selection.ts";
 import type { ActRequest, FindReply, FocusReply, FoundElement } from "../../core/task/act.ts";
 import type { TargetFacts } from "../../core/task/targets.ts";
+import type { Front } from "../../core/task/follow.ts";
 import type { TaskElement } from "../../core/task/types.ts";
 import type {
   ElementSurface,
@@ -195,7 +196,10 @@ public static class VaTask {
     [DllImport("advapi32.dll", SetLastError = true)] public static extern bool GetTokenInformation(IntPtr t, int cls, IntPtr buf, int len, out int ret);
     [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthority(IntPtr sid, uint n);
     [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
     public static uint Pid(long h) { uint p; GetWindowThreadProcessId(new IntPtr(h), out p); return p; }
+    // M44e. GA_ROOTOWNER (3): the window itself when nothing owns it; for a dialog, the window it was opened from.
+    public static long RootOwner(long h) { return GetAncestor(new IntPtr(h), 3).ToInt64(); }
     public static string Cls(long h) { var s = new StringBuilder(256); GetClassName(new IntPtr(h), s, 256); return s.ToString(); }
     public static int IntegrityOfProcess(IntPtr process) {
         IntPtr token;
@@ -707,6 +711,14 @@ while ($true) {
       Write-Output ("TARGETFACTS {0} {1} {2} {3} {4} {5}" -f $procId, [VaTask]::IntegrityOfPid($procId), $OWN_LEVEL,
         (To-B64 ([VaTask]::Cls($h))), (To-B64 $procName), (To-B64 ([VaTask]::ImageOfPid($procId))))
     }
+    elseif ($cmd -eq "TASKFRONT") {
+      # M44e. The window in front and its root owner, REPORTED: core/task/follow.ts judges whose it is.
+      $fg = ([VaUia]::GetForegroundWindow()).ToInt64()
+      $root = 0
+      if ($fg -ne 0) { $root = [VaTask]::RootOwner($fg) }
+      if ($root -eq 0) { $root = $fg }
+      Write-Output ("TASKFRONT {0} {1}" -f $fg, $root)
+    }
     elseif ($cmd -eq "FIND") {
       # M44d. Every on-screen control of one type in the window, as TASKENUM reports them, with the window in front
       # and the window's rect: core/task/act.ts judges which (exactly one) is the control, by name, id and rect.
@@ -960,6 +972,23 @@ export class WindowsElements implements ElementSurface {
   }
 
   // What Windows says about a window (core/task/targets.ts judges it).
+  // M44e. The window in front and its root owner (core/task/follow.ts).
+  async taskFront(): Promise<Front> {
+    const line = await this.send("TASKFRONT 0", PROBE_TIMEOUT_MS);
+    const front = parseTaskFrontLine(line);
+    if (front === undefined) throw this.hostError(line);
+    return front;
+  }
+
+  // M44e. Where a window is now (the host's CHECK), or null when it cannot be read.
+  async windowRect(handle: number): Promise<NativeRect | null> {
+    try {
+      return parseCheckRect(await this.send(`CHECK ${handle}`, PROBE_TIMEOUT_MS));
+    } catch {
+      return null;
+    }
+  }
+
   async targetFacts(handle: number): Promise<TargetFacts> {
     const line = await this.send(`TARGETFACTS ${handle}`, PROBE_TIMEOUT_MS);
     const facts = parseTargetFactsLine(line);
@@ -1412,6 +1441,21 @@ export function parseTargetFactsLine(line: string): TargetFacts | undefined {
     processName: decode(processName!),
     image: decode(image!),
   };
+}
+
+// M44e. "TASKFRONT <window in front> <its root owner>".
+export function parseTaskFrontLine(line: string): Front | undefined {
+  const match = /^TASKFRONT (\d+) (\d+)$/.exec(line.trim());
+  if (match === null) return undefined;
+  return { handle: Number(match[1]), rootOwner: Number(match[2]) };
+}
+
+// M44e. "CHECK <window in front> <x> <y> <width> <height>": the window's rect, or null.
+export function parseCheckRect(line: string): NativeRect | null {
+  const parts = line.trim().split(" ");
+  if (parts[0] !== "CHECK" || parts.length !== 6 || !parts.slice(1).every((part) => WHOLE.test(part))) return null;
+  const [x, y, width, height] = parts.slice(2).map(Number) as [number, number, number, number];
+  return { x, y, width, height };
 }
 
 export function parseFindLine(line: string): FindReply | undefined {
