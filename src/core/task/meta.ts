@@ -50,8 +50,9 @@ export const TASK_TOOL: ToolSchema = {
         type: "string",
         enum: ["show", "do"],
         description:
-          "'show' when the user wants to be shown, walked through, or asks how or where; 'do' when they ask " +
-          "for it to be done.",
+          "'do' when the request tells you to do something, plainly or politely ('can you…', 'please…'), even " +
+          "when you will have to find the way there yourself; 'show' only when the user asks to be shown, walked " +
+          "through or taught, or asks how to do it or where something is.",
       },
     },
     required: ["goal", "mode"],

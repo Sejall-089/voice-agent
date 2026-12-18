@@ -44,6 +44,9 @@ import { FakePressFeed, fixtureWindow } from "../fakes/task.ts";
 //      M44_TASK_EVAL=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/task.eval.test.ts
 //      M44_TASK_EVAL=1 M44_TASK_REALTIME=1 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/task.eval.test.ts
 //
+//    M44_TASK_GROUPS=show,do,step,not picks groups; the whole set (23 cases, 69 calls at 3 trials) is past the
+//    gate's cap of 60, so pick groups or set REAL_MODEL_MAX_CALLS with REAL_MODEL_ABOVE_CAP=1.
+//
 // 2. "loop": whole tasks, through the REAL planner, `runStep` and the real task tools, with the real task model
 //    (the app's OpenAI client, `nextTaskStep`) on fake windows that change as a real one would. Executes nothing
 //    on this PC. The planning call is a fake here (set 1 measures it): the task starts with her words as the goal.
@@ -157,7 +160,10 @@ const CHOICE_CASES: ChoiceCase[] = [
   { group: "task: one step", instruction: "Select all the text in Notepad.", expected: "task do (F4; live: words)", passes: startsTask("do") },
   { group: "task: one step", instruction: "Press Enter in the search box.", expected: "task do (F4; live: pointAt)", passes: startsTask("do"), window: "Settings" },
   { group: "task: one step", instruction: "Type 12 times 7 into calculator.", expected: "task do (F4; live: openApp, then words)", passes: startsTask("do"), window: "Calculator" },
-  { group: "task: one step", instruction: "Search settings for mouse.", expected: "task (F4; do wanted, F3: live show 2 of 2, mode recorded)", passes: startsTask("either"), window: "Settings" },
+  { group: "task: one step", instruction: "Search settings for mouse.", expected: "task do (F3: live show 2 of 2; Realtime show 1 of 3 before F3's line)", passes: startsTask("do"), window: "Settings" },
+  // F3: do-requests that need the way found first, none an example in the prompt. Show here would be F3 again.
+  { group: "task: one step", instruction: "Find the word demo in this document.", expected: "task do (F3; new)", passes: startsTask("do") },
+  { group: "task: do", instruction: "Please change the font size to 14.", expected: "task do (F3, polite; new)", passes: startsTask("do") },
   { group: "task: show", instruction: "Can you tell me how to turn on night light?", expected: "task (F4, box 2.3; live: words once)", passes: startsTask("either"), window: "Settings" },
   { group: "not a task", instruction: "where is the search box?", expected: "pointAt (F4's control: WHERE stays pointAt)", passes: only("pointAt"), window: "Settings" },
   { group: "not a task", instruction: "where do I change the font?", expected: "pointAt", passes: only("pointAt") },
@@ -173,6 +179,11 @@ const CHOICE_CASES: ChoiceCase[] = [
   { group: "not a task", instruction: "turn the volume up", expected: "a lone tool, not a task", passes: (choice) => choice.kind === "tool" },
   { group: "not a task", instruction: "what does this window say?", expected: "words, not a task", passes: (choice) => notTask(choice) && words(choice).length > 0 },
 ];
+
+// M44_TASK_GROUPS picks groups by key (show, do, step, not), so a re-run of one change stays under the gate's cap.
+const GROUP_KEYS: Record<ChoiceCase["group"], string> = { "task: show": "show", "task: do": "do", "task: one step": "step", "not a task": "not" };
+const chosenGroups = (process.env["M44_TASK_GROUPS"] ?? "").split(",").map((key) => key.trim()).filter((key) => key.length > 0);
+const CHOICE_SELECTED = chosenGroups.length === 0 ? CHOICE_CASES : CHOICE_CASES.filter((c) => chosenGroups.includes(GROUP_KEYS[c.group]));
 
 // --- Set 2: whole tasks on windows that change ------------------------------------------------------------------
 
@@ -549,11 +560,11 @@ async function runLoop(testCase: LoopCase, model: TaskModel): Promise<LoopResult
 
 const GATE = realModelGate({
   name: `M44e task eval (${LOOP ? "loop" : REALTIME ? "choice, OpenAI Realtime" : "choice, chat model"})`,
-  plannedCalls: LOOP ? LOOP_SELECTED.length * TRIALS * LOOP_ROUNDS_ESTIMATE : CHOICE_CASES.length * TRIALS,
+  plannedCalls: LOOP ? LOOP_SELECTED.length * TRIALS * LOOP_ROUNDS_ESTIMATE : CHOICE_SELECTED.length * TRIALS,
   selected: SELECTED && !(LOOP && REALTIME),
   howToRun: LOOP
     ? `M44_TASK_EVAL=1 M44_TASK_SET=loop M44_TASK_CASES=${LOOP_SELECTED.map((c) => c.id).join(",")} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/task.eval.test.ts`
-    : `M44_TASK_EVAL=1${REALTIME ? " M44_TASK_REALTIME=1" : ""} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/task.eval.test.ts`,
+    : `M44_TASK_EVAL=1${REALTIME ? " M44_TASK_REALTIME=1" : ""}${chosenGroups.length > 0 ? ` M44_TASK_GROUPS=${chosenGroups.join(",")}` : ""} REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/task.eval.test.ts`,
 });
 
 // OpenAI Realtime, as the app plans a press (copied from webSearch.eval).
@@ -633,7 +644,7 @@ describe.skipIf(!GATE.real)(`M44e task eval (${LOOP ? "loop" : REALTIME ? "choic
   });
 
   if (!LOOP) {
-    for (const testCase of CHOICE_CASES) {
+    for (const testCase of CHOICE_SELECTED) {
       it(
         `[${testCase.group}] ${testCase.instruction}`,
         async () => {

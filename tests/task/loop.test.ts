@@ -505,5 +505,10 @@ describe("offering task (M44e)", () => {
     expect(CHOOSE_SYSTEM).toContain("request to press, select or type something is not a WHERE question.");
     expect(TASK_TOOL.description).not.toContain("only when it takes more than one click or keystroke");
     expect(TASK_TOOL.description).toContain("a single step in that app that no other tool does");
+    // F3: an instruction to act, however polite, is 'do'; 'show' only when asked to be shown or how.
+    expect(CHOOSE_SYSTEM).toContain("A task's mode is 'do' for any request that tells you to do something, however politely, and 'show' only when");
+    const mode = (TASK_TOOL.inputSchema.properties as Record<string, { description?: string }>)["mode"];
+    expect(mode?.description).toContain("'do' when the request tells you to do something, plainly or politely");
+    expect(mode?.description).not.toContain("'show' when the user wants to be shown, walked through, or asks how or where;");
   });
 });

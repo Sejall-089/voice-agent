@@ -155,7 +155,9 @@ export const CHOOSE_SYSTEM = [
   // search box" became pointAt, and "type 12 times 7 into calculator" opened Calculator again, then answered "84".
   // The task tool's own description had said "only when it takes more than one click or keystroke". So one step
   // that no other tool does (a key, a selection, typing, choosing) is a task too, and an app already in front is
-  // not opened again.
+  // not opened again. F3 (same pass): "search settings for mouse" was started as Show me 2 of 2 live and 1 of 3 in
+  // the eval on Realtime, so the line now says what each mode is for; showing is still what code picks when the
+  // words ask to be shown (core/task/mode.ts), and a request the model calls 'show' is never turned into 'do'.
   "When the user asks how to do something in an app on their screen ('how do I…', 'walk me",
   "through…', 'show me how to…'), or asks you to change a setting, option or view there, or to",
   "press a key, select, type or choose something in it, that no other tool does, call `task` when",
@@ -165,7 +167,9 @@ export const CHOOSE_SYSTEM = [
   "reply that you have no tool for such a change, or that you cannot press, select or type there,",
   "while `task` is on the menu. A question that asks WHERE ('where is…', 'where do I…', 'which",
   "button…') is never a task: it is pointAt, even when getting there takes more than one click. A",
-  "request to press, select or type something is not a WHERE question.",
+  "request to press, select or type something is not a WHERE question. A task's mode is 'do' for",
+  "any request that tells you to do something, however politely, and 'show' only when the user",
+  "asks to be shown, walked through or taught, or asks how.",
   "If no tool fits and the request is not a question you can answer: when you have something",
   "genuinely useful to say — a clarifying question needed before you could act, or a specific",
   "reason this particular request can't be done — reply with that, in one or two plain",

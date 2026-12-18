@@ -247,6 +247,9 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   of 63, Realtime (what her pass plans on) 60 of 63; each Realtime miss was an answer in words, once in 3 (Calculator,
   the status bar, "can you tell me how to turn on night light?"). Searching Settings was Do it 2 of 3 on Realtime:
   F3 remains. Re-watch: R.2 below.
+- **F3, reworded 2026-12-18** (her call): `task`'s mode and the planner's line now say 'do' for any request that
+  tells it to do something, however politely, and 'show' only when asked to be shown, walked through or taught, or
+  asked how. The eval is not re-run yet. Re-watch: R.3 below.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
@@ -264,3 +267,6 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
       box": a task, with the confirm "Press Enter in Settings?" (**Press keys**), not a pointer. With Calculator in front, **say**
       "type 12 times 7 into Calculator": Calculator shows 84, and no second Calculator opens (no `openApp` in the
       log). Then redo 4.3 ("delete this file" on a test file): a task with a confirm before Delete.
+- [ ] **R.3 (F3)** In Settings, **say** "search settings for mouse", three times (cancel between with Stop).
+      **Expect:** each starts "I'll do it one step at a time…" and types "mouse" into the search box itself; none
+      waits for your click. Log: `[task] round 1 | tool setText` (or `typeText`), never `tool pointTo`.

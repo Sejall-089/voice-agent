@@ -12188,6 +12188,11 @@ Post-v0:
           in words once: Calculator, the status bar, night light's "can you tell me how"). "Search settings for
           mouse" is a task 3 of 3 on both, Do it 3/3 on chat and 2/3 on Realtime, so F3 remains, once in 3. Her
           live pass plans on Realtime. About $0.36 chat and at most $0.41 Realtime. Re-watch R.2 owed.
+        - **F3 reworded 2026-12-18** (light process, her call): `task`'s `mode` and one `CHOOSE_SYSTEM` sentence now say
+          'do' for any request that tells it to do something, however politely, and 'show' only when asked to be
+          shown, walked through or taught, or asked how. Code still never turns a 'show' into 'do' (the safe way
+          round). The eval expects Do it for searching Settings and adds two cases (69 in all), with
+          `M44_TASK_GROUPS` to re-run only some groups; not re-run yet.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
         - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.
