@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { endSentence, runTask, startSentence, type TaskEnd, type TaskSetup, type TaskStepDeps } from "./task/engine.ts";
 import { decideMode } from "./task/mode.ts";
+import { TASK_TOOL, type TaskOff } from "./task/meta.ts";
 import { ONE_TASK_AT_A_TIME } from "./task/lock.ts";
 import type { OSShell } from "../main/shell/OSShell.ts";
 import { toToolSchemas } from "./registry.ts";
@@ -101,6 +102,7 @@ import type {
   DocumentReader,
   FrontKind,
   ToolInput,
+  ToolSchema,
 } from "./types.ts";
 
 function defaultSleep(ms: number): Promise<void> {
@@ -313,6 +315,10 @@ export class Planner {
     private readonly documents: DocumentReader = new UnavailableDocuments(),
     // M44b. What runs a task (core/task/engine.ts). Absent: a task the model starts is refused (TASK_NOT_AVAILABLE).
     private readonly tasks?: TaskSetup,
+    // M44e. Why there is no task engine, when there is none (Pointing off, or not OpenAI). With it, `task` is still
+    // offered, and a task the model starts is refused with this sentence and its "Set up" look. Absent with no
+    // engine: `task` is not offered at all.
+    private readonly taskOff?: TaskOff,
   ) {
     // M44d. Every row the planner writes goes through the tool's `loggedArgs` (core/loggedArgs.ts): a task's typed
     // text is kept as its length. Looked up by name in the registry and the task tools, at write time.
@@ -455,7 +461,7 @@ export class Planner {
     let choice = await this.ask(
       instruction,
       asked,
-      toToolSchemas(this.registry),
+      this.menu(),
       previousTurn,
       // No label: the first call is "planning" by default, and the usage log tells it from the
       // retry by the label's absence (tests/llmUsage.test.ts).
@@ -482,7 +488,7 @@ export class Planner {
       choice = await this.ask(
         withPlanRetry(instruction),
         asked,
-        toToolSchemas(this.registry),
+        this.menu(),
         previousTurn,
         "retry",
         earlierTurns,
@@ -613,6 +619,13 @@ export class Planner {
     return instead === null ? ran : { ...ran, linkAsked: true };
   }
 
+  // M44e. What the planning model is offered: the registry's tools, and `task` when this app can run one or can say
+  // why it can't (TaskOff). Never a plan step: `validatePlan` checks steps against the registry alone.
+  private menu(): ToolSchema[] {
+    const tools = toToolSchemas(this.registry);
+    return this.tasks !== undefined || this.taskOff !== undefined ? [...tools, TASK_TOOL] : tools;
+  }
+
   // M44b. A task: decide its mode in code, take the one-task lock, ask the job gate, then run the bounded loop
   // (core/task/engine.ts). Each step is `runStep`, as a chain's is: labelled "Step N: ", its result shown and not
   // spoken, a failure reported once at the end. Only the start, a confirm and the end are spoken (her answer).
@@ -623,9 +636,15 @@ export class Planner {
     context: CapturedContext,
   ): Promise<PlannerOutcome> {
     const setup = this.tasks;
-    if (setup === undefined) return await this.refuseLone(instruction, "task", TASK_NOT_AVAILABLE);
+    if (setup === undefined) {
+      const off = this.taskOff;
+      if (off === undefined) return await this.refuseLone(instruction, "task", TASK_NOT_AVAILABLE);
+      return await this.refuseLone(instruction, "task", off.sentence, notSetUpLook({ features: off.feature === undefined ? [] : [off.feature] }));
+    }
     const decided = decideMode(requested, instruction, await setup.facts());
-    if (decided.kind === "refuse") return await this.refuseLone(instruction, "task", decided.sentence);
+    if (decided.kind === "refuse") {
+      return await this.refuseLone(instruction, "task", decided.sentence, notSetUpLook({ features: ["pointing"] }));
+    }
     if (!setup.lock.tryAcquire()) return await this.refuseLone(instruction, "task", ONE_TASK_AT_A_TIME);
     try {
       const admitted = await this.gate.admit({ tools: ["task"], statusOnly: false });

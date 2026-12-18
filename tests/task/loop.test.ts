@@ -26,6 +26,9 @@ import type { TaskFacts, TaskModelReply, TaskWindowRead } from "../../src/core/t
 import type { Tool } from "../../src/core/types.ts";
 import { FakeLLM } from "../FakeLLM.ts";
 import { NotBroughtBack, SwitchedAway } from "../../src/core/task/follow.ts";
+import { TASK_TOOL_NAME, TASKS_NEED_OPENAI, type TaskOff } from "../../src/core/task/meta.ts";
+import { CHOOSE_SYSTEM } from "../../src/core/llm/prompt.ts";
+import { notSetUpSentence } from "../../src/core/setup.ts";
 import { FakeTaskModel, FakeTaskWindow, call, fixtureWindow, taskTool, type TaskToolCall } from "../fakes/task.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
@@ -70,6 +73,7 @@ function world(options: {
   noSetup?: boolean;
   now?: () => number;
   failRead?: boolean;
+  taskOff?: TaskOff;
 }) {
   const shell = new MockShell({ context: NO_CONTEXT, confirms: options.confirms ?? [] });
   const log = new InMemoryActionLog();
@@ -94,6 +98,7 @@ function world(options: {
     undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
     () => Promise.resolve(), undefined, undefined, gate, undefined, options.now ?? (() => Date.now()),
     undefined, undefined, undefined, options.noSetup === true ? undefined : setup,
+    options.taskOff,
   );
   return { shell, log, llm, model, window, calls, lines, lock, gate, planner };
 }
@@ -443,5 +448,55 @@ describe("the window reader's ends (M44e)", () => {
     expect((await ending(true).planner.run("turn on word wrap")).result).toBe(`${FOCUS_NOT_BACK} Nothing was done.`);
     // CONTROL: the same step with the keyboard never lost is her switching.
     expect((await ending(false).planner.run("turn on word wrap")).result).toBe(`${SWITCHED} Nothing was done.`);
+  });
+});
+
+// M44e-4. Offering `task`: with an engine, or as a stub saying why there is none; never otherwise, never as a step.
+describe("offering task (M44e)", () => {
+  const offered = (w: ReturnType<typeof world>): string[] => (w.llm.lastToolsOffered ?? []).map((tool) => tool.name);
+
+  it("is offered beside the registry's tools when the app can run one", async () => {
+    const w = world({ replies: [call("done", { summary: "Done." })] });
+    await w.planner.run("turn on word wrap");
+    expect(offered(w)).toContain(TASK_TOOL_NAME);
+  });
+
+  it("is offered as a stub when the app says why it can't, and is not offered with neither", async () => {
+    const stub = world({ replies: [], noSetup: true, taskOff: { sentence: TASKS_NEED_OPENAI } });
+    await stub.planner.run("turn on word wrap");
+    expect(offered(stub)).toContain(TASK_TOOL_NAME);
+    const none = world({ replies: [], noSetup: true });
+    await none.planner.run("turn on word wrap");
+    expect(offered(none)).not.toContain(TASK_TOOL_NAME);
+    expect(none.llm.lastToolsOffered).not.toBeUndefined();
+  });
+
+  it("Pointing off: the pointing card's sentence and its Turn on look; nothing read, no model asked", async () => {
+    const w = world({ replies: [], noSetup: true, taskOff: { sentence: notSetUpSentence("pointing", false), feature: "pointing" } });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome).toMatchObject({ status: "refused", result: "Pointing is off. Turn it on, then restart the app." });
+    expect(w.shell.looks.at(-1)).toEqual({ kind: "notSetUp", features: ["pointing"] });
+    expect(w.window.reads).toBe(0);
+    expect(w.model.calls).toBe(0);
+  });
+
+  it("not OpenAI: its sentence, grey with no button", async () => {
+    const w = world({ replies: [], noSetup: true, taskOff: { sentence: TASKS_NEED_OPENAI } });
+    const outcome = await w.planner.run("turn on word wrap");
+    expect(outcome.result).toBe(TASKS_NEED_OPENAI);
+    expect(w.shell.looks.at(-1)).toEqual({ kind: "cantDo" });
+    expect(w.window.reads).toBe(0);
+  });
+
+  it("the engine's own Pointing check speaks with the same sentence and look", async () => {
+    expect(TASK_NEEDS_POINTING).toBe(notSetUpSentence("pointing", false));
+    const w = world({ replies: [], facts: { ...ON, pointing: false } });
+    await w.planner.run("turn on word wrap");
+    expect(w.shell.looks.at(-1)).toEqual({ kind: "notSetUp", features: ["pointing"] });
+  });
+
+  it("the planning prompt sends how-do-I and several-click requests to task, and where-is to pointAt", () => {
+    expect(CHOOSE_SYSTEM).toContain("call `task` when it is on the menu");
+    expect(CHOOSE_SYSTEM).toContain("A question about where one thing is stays pointAt.");
   });
 });

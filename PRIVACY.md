@@ -108,6 +108,12 @@ Some tools then make a second call with more:
   **Choose a file…**, which opens Windows' file dialog only when you press it. The file is read on your PC only when
   you ask; a file that's only in OneDrive is refused, never downloaded. Its text and name are not saved or
   logged (the log keeps its extension and size); your history keeps the answer.
+- **a task, when you ask for one** (with pointing on, OpenAI only): "show me how to…" or "turn on word wrap" sends,
+  once a step, for up to 15 steps, what you asked, the steps so far and their results, and a fresh read of the
+  window in front: its title, its app's name, and its controls (their names and kinds, and whether each is on or
+  off, open or closed, selected, or read-only; never what is typed in a field). It sends the picture of the screen too, taken again each step, only while **Let
+  it see my screen when I ask** is on. None of it is saved or logged: the log keeps the tool each step used and how
+  it ended, and your history keeps the task's last line.
 
 ## What is sent when it searches the web
 
@@ -222,6 +228,12 @@ gets out.
   draws a marker and an arrow. It never clicks. With pointing on, it also reads the text of the web page in
   front when you ask about that page, and the one file selected in File Explorer or on the desktop when you
   ask about that file.
+- **Tasks** (with pointing on) show you steps one box at a time, or do them for you through Windows UI Automation
+  (pressing a button, ticking a box, choosing from a list, filling a field) and a fixed list of keys, in the window
+  in front only. They never click the mouse, and never act in the app's own windows, a window running as
+  administrator, a terminal, a browser page or a password field. Anything like Delete, Send, Save or Enter asks you
+  first. A task stops at 15 steps or 5 minutes. One doing the steps stops if you switch to another window; one
+  showing you follows the window you go to.
 - **Screen pictures** are taken only when you press the hotkey, one per instruction, and only
   while **Let it see my screen when I ask** is on.
 - **Gmail / Notion** automation happens only inside the agent's own Chrome profile. See

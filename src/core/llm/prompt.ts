@@ -146,6 +146,12 @@ export const CHOOSE_SYSTEM = [
   "on the menu.",
   "When the user asks WHERE something is on their screen, or which button or menu to use, call",
   "pointAt (with what to tell them) instead of describing the location in words.",
+  // M44e. Tasks (core/task/meta.ts), offered only where the app can run one or say why not. "Where is X" is one box,
+  // so it stays pointAt; a "how do I" in an app (M37 finding 2: answered in words) becomes a walkthrough.
+  "When the user asks how to do something in an app on their screen ('how do I…', 'walk me",
+  "through…', 'show me how to…'), or asks you to do something there that takes several clicks, call",
+  "`task` when it is on the menu: the application shows or does each step on screen. A question",
+  "about where one thing is stays pointAt.",
   "If no tool fits and the request is not a question you can answer: when you have something",
   "genuinely useful to say — a clarifying question needed before you could act, or a specific",
   "reason this particular request can't be done — reply with that, in one or two plain",

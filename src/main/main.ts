@@ -51,6 +51,7 @@ import { createElectronUpdater, windowsAllowsNotices } from "./electronUpdater.t
 import { SpendLedger } from "../core/spend.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
 import type { TaskSetup } from "../core/task/engine.ts";
+import { TASKS_NEED_OPENAI, type TaskOff } from "../core/task/meta.ts";
 import { createTaskSetup } from "./task/taskSetup.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
@@ -1113,6 +1114,8 @@ app.whenReady().then(async () => {
   // M44e. What runs a task, built further down once the press watcher exists (and only with Pointing on and
   // OpenAI as the chat model). Read when each job's planner is built.
   let taskSetup: TaskSetup | undefined;
+  // And why there is none, when there is none: `task` stays on the menu and refuses with it.
+  let taskOff: TaskOff | undefined;
   const buildPlanner = (parts: JobPlannerParts): Planner =>
     new Planner(
       // M37b. The instruction's own Realtime client when its press has a session; else the chat model.
@@ -1146,8 +1149,9 @@ app.whenReady().then(async () => {
       webSearch ?? new UnavailableWebSearch(),
       // M43c. The selected file's text, read in main. readFile is offered only with Pointing on.
       documents,
-      // M44e. Tasks (core/task/engine.ts). Absent: a task the model starts is refused.
+      // M44e. Tasks (core/task/engine.ts), or why there are none.
       taskSetup,
+      taskOff,
     );
 
   // The speech queue, wired both ways: the session plays THROUGH the shell, and the shell
@@ -1588,7 +1592,10 @@ app.whenReady().then(async () => {
     });
     console.log("[main] tasks: ready");
   } else {
-    console.log(`[main] tasks: off (${elements === null ? "Pointing is off" : "not OpenAI"})`);
+    // Not OpenAI first: turning Pointing on would not be enough.
+    taskOff =
+      taskModel === null ? { sentence: TASKS_NEED_OPENAI } : { sentence: notSetUp("pointing"), feature: "pointing" };
+    console.log(`[main] tasks: off (${taskModel === null ? "not OpenAI" : "Pointing is off"})`);
   }
   const pillController = new PillController({
     manager: jobs,

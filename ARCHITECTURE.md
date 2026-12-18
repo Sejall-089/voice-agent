@@ -1098,6 +1098,39 @@ A fourth use of the pointing reader: same host, same snapshot, same opt-in (`poi
      `FILEFACTS <base64 path>` gives the same disk facts as a selection, judged by the same `judgeSelection`, so a
      cloud-only file picked is still refused. The `[main]` line says `[file chosen]`.
 
+## 4n. Tasks — show me, or do it, one step at a time (M44)
+
+The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 steps, 5 minutes of its own time,
+20 model calls; `core/task/lock.ts`: one task at a time). Plan: `docs/M44-plan.md`.
+
+1. **Offering it (M44e-4).** The planner adds the `task` meta-tool (`core/task/meta.ts`) to the menu when it has a
+   `TaskSetup`, or when main gave it a `TaskOff` saying why there is none: Pointing off (the pointing card's own
+   sentence and "Turn on" look) or a provider other than OpenAI ("Tasks need OpenAI as the model provider."). Like
+   `plan`, it is not in the registry and never a plan step. One line in `CHOOSE_SYSTEM` sends "how do I…", "walk
+   me through…", "show me how to…" and a request taking several clicks to it; "where is X" stays `pointAt`.
+2. **The mode is code's (`core/task/mode.ts`).** The model asks for "show" or "do"; code can only turn "do" into
+   "show" (a browser in front, Windows not in English, words asking to be shown), or refuse.
+3. **Its place (M44e-2).** The start is said in the island; then the planner holds the job for the task
+   (`JobGate.holdForTask`): its row and words are in the jobs notch, it stays attached so foreground steps run, a
+   click elsewhere does not detach it, the hotkey does (it pauses before the next step; Resume carries on), and its
+   confirm opens at once. The end comes back to the island.
+4. **Each round (`core/task/engine.ts`).** The window reader (`core/task/follow.ts`, M44e-3) reads the task's
+   window; the task model (`OpenAILLMClient.nextTaskStep`, Responses API) gets the goal, her words, every earlier
+   result and that read (screen text as data, never logged), and picks one tool. Every step goes through the
+   planner's `runStep`: registry, validation, tier, narration, confirm.
+   - **Show me (M44c):** `pointTo` holds a box until her press lands inside it (judged in DIP, one shared click
+     watcher), for up to 2 minutes.
+   - **Do it (M44d):** UI Automation patterns and a closed list of keys through `WindowsTaskHands`; the host finds
+     the control again exactly once before each act (`FIND`, then `DOACT`); risky names and keys are `dangerous`
+     from fixed lists in core; never the app's own, elevated, terminal or browser windows, or a password field;
+     no mouse clicks.
+5. **Whose window (M44e-3).** The snapshot at the hotkey plus every window with its root owner
+   (`TASKFRONT`). One of ours in front: the input host's `HANDBACK` sends Alt then `SetForegroundWindow`, as her
+   recon measured (8 of 8), and the foreground is read back for 600 ms, else the run stops (`FOCUS_NOT_BACK`).
+   Another app's window: "Do it" stops as switched, "Show me" follows it. Reads after an act settle first (R5).
+6. **Main (`src/main/task/taskSetup.ts`).** One `TaskSetup` shared by every job's planner, built only with Pointing
+   on and OpenAI; a screenshot each round only with "Let it see my screen" on.
+
 ## 5. Memory data model
 
 Two tables. `facts` carries the epistemic metadata (confidence, version, active) so

@@ -12095,6 +12095,26 @@ Post-v0:
           also clears the rect and the root, which every path checks. The suite: 6423 passed. In both full runs
           `tests/VoiceDownloader.test.ts`'s worker exited under load (it passes alone, 16 of 16; not touched here).
         - **Not yet:** nothing offers `task` to a model (M44e-4), so the wiring is not reachable from a request.
+      - **M44e-4, offering `task`, built 2026-12-18 (light process for the words; the offer itself mutated):**
+        - **The menu:** the planner adds `TASK_TOOL` to both planning calls (the first and the multi-call retry)
+          when it has a `TaskSetup`, or when main gave it a `TaskOff`. With neither (tests, a planner built
+          without tasks) it is not offered, and a model naming it is still refused (`TASK_NOT_AVAILABLE`). Never
+          a plan step: `validatePlan` checks steps against the registry alone.
+        - **Why not, when not (`TaskOff`, from main):**
+          - a provider other than OpenAI: "Tasks need OpenAI as the model provider." (`TASKS_NEED_OPENAI`), grey;
+          - Pointing off: the pointing card's own sentence ("Pointing is off. Turn it on, then restart the app.")
+            and its "Turn on" look. `TASK_NEEDS_POINTING` is now that sentence, and the engine's own Pointing
+            refusal carries the same look.
+
+          Not OpenAI is checked first: turning Pointing on would not be enough.
+        - **One `CHOOSE_SYSTEM` line**, after `pointAt`'s: "how do I…", "walk me through…", "show me how to…" in an
+          app, or a request there taking several clicks, call `task` when it is on the menu; "where one thing is"
+          stays `pointAt`. `TASK_TOOL`'s own example "where do I turn on dark mode" became "walk me through turning
+          on dark mode", so the two never disagree. Unmeasured: the eval runs on her say (about $2).
+        - **Docs:** README "Things to say" (two rows), PRIVACY.md (what a task sends; what it can do on screen) and
+          `privacy.txt` regenerated, ARCHITECTURE.md §4n.
+        - **Checks:** 6 tests ("offering task (M44e)"); mutation pass 9 of 9 caught; typecheck clean.
+        - **Not yet:** the eval (her say, cost first), `docs/M44-live-checklist.md`, her live pass.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a

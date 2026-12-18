@@ -1,11 +1,11 @@
 // Which mode a task runs in (M44b). The model asks for "show" or "do"; CODE decides, and code can only ever turn
 // "do" into "show" or refuse. "Do" is never chosen by code (docs/M44-plan.md, "Entry").
 import type { TaskFacts, TaskMode } from "./types.ts";
+import { notSetUpSentence } from "../setup.ts";
 
-// With Pointing off a task is not available at all (her answer: "Do it" comes with Pointing). M44e words it as
-// the pointing card's not-set-up sentence; until then, this.
-export const TASK_NEEDS_POINTING =
-  "I can do tasks and show you steps only with \"Pointing at things\" on. Turn it on in Settings, then ask again.";
+// With Pointing off a task is not available at all (her answer: "Do it" comes with Pointing). M44e: the pointing
+// card's own not-set-up sentence, so the reply and its "Turn on" button match every other Pointing-off reply.
+export const TASK_NEEDS_POINTING = notSetUpSentence("pointing", false);
 
 // Why "do" became "show", said once at the start.
 export const SHOW_ONLY_BROWSER = "In a browser I can only show you the steps, not do them.";
