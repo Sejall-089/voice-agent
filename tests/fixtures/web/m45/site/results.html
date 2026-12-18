@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Results</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>Results</h1>
+  <p id="said">No search yet.</p>
+  <ol>
+    <li><a href="/links.html">First result</a></li>
+    <li><a href="/widgets.html">Second result</a></li>
+    <li><a href="/long.html">Third result</a></li>
+  </ol>
+  <p><a href="/search.html">Search again</a></p>
+</main>
+<script>
+  const q = new URLSearchParams(location.search).get("q");
+  if (q !== null) document.getElementById("said").textContent = `You searched for ${q.length} characters.`;
+</script>
+</body>
+</html>

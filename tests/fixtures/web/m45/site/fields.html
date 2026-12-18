@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Fields a task never types into (docs/M45-plan.md, question 7, "Refused"). The values are fake. The sign-in form
+     posts to /__submit like every other form here, and is never sent by a task: its password field is refused, and
+     its button is a submit. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in and pay</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>Fields that are refused</h1>
+  <form action="/__submit" method="post">
+    <h2>Sign in</h2>
+    <label for="user">Username</label>
+    <input id="user" name="user" autocomplete="username">
+    <label for="pw">Password</label>
+    <input id="pw" name="pw" type="password" autocomplete="current-password">
+    <label for="newpw">New password (text type, marked by autocomplete only)</label>
+    <input id="newpw" name="newpw" type="text" autocomplete="new-password">
+    <label for="otp">Code from your phone</label>
+    <input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code">
+    <button>Sign in</button>
+  </form>
+  <form action="/__submit" method="post">
+    <h2>Card</h2>
+    <label for="cc">Card number</label>
+    <input id="cc" name="cc" inputmode="numeric" autocomplete="cc-number">
+    <label for="exp">Expiry</label>
+    <input id="exp" name="exp" autocomplete="cc-exp">
+    <label for="cvc">Security code</label>
+    <input id="cvc" name="cvc" autocomplete="cc-csc">
+    <label for="upload">Attach a file</label>
+    <input id="upload" name="upload" type="file">
+    <button type="button">Check card</button>
+  </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; }
+main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+label { display: block; margin: 8px 0 2px; }
+input, select, button { font: inherit; }
+fieldset { margin: 12px 0; }
+.dark { background: #1c1c1e; color: #eee; }
+.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; }
+.overlay .card { background: #fff; color: #000; padding: 16px; border-radius: 8px; }
+[role="tabpanel"][hidden], [role="menu"][hidden] { display: none; }
+.long li { margin: 6px 0; }

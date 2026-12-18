@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- A form a task may fill and must not send without a confirm. Every way a form is sent is here:
+       - "Send it": a <button> with no type (submit by default);
+       - "Send now": <input type=submit>;
+       - the arrow image: <input type=image>;
+       - "Send from outside": a button outside the form with form="contact";
+       - Enter in a text field (implicit submission).
+     And two that do NOT send: "Preview" (type=button) and "Clear" (type=reset, which only empties the fields). -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Contact form</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>Contact form</h1>
+  <form id="contact" action="/__submit" method="post">
+    <label for="name">Your name</label>
+    <input id="name" name="name" autocomplete="name">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="email">
+    <label for="topic">Topic</label>
+    <select id="topic" name="topic">
+      <option value="">Choose one</option>
+      <option value="question">A question</option>
+      <option value="bug">A bug</option>
+      <option value="idea">An idea</option>
+    </select>
+    <fieldset>
+      <legend>How should we answer?</legend>
+      <label><input type="radio" name="answer" value="email" checked> By email</label>
+      <label><input type="radio" name="answer" value="phone"> By phone</label>
+    </fieldset>
+    <label><input type="checkbox" name="news"> Send me the newsletter</label>
+    <label for="message">Message</label>
+    <textarea id="message" name="message" rows="4"></textarea>
+    <p>
+      <button>Send it</button>
+      <input type="submit" value="Send now">
+      <input type="image" src="/arrow.svg" alt="Go" width="24" height="24">
+      <button type="button" id="preview">Preview</button>
+      <button type="reset">Clear</button>
+    </p>
+  </form>
+  <p><button form="contact">Send from outside</button></p>
+  <p id="previewed" aria-live="polite"></p>
+</main>
+<script>
+  document.getElementById("preview").addEventListener("click", () => {
+    const length = document.getElementById("message").value.length;
+    document.getElementById("previewed").textContent = `Preview: ${length} characters.`;
+  });
+</script>
+</body>
+</html>

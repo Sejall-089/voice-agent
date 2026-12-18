@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- M45's local test site (docs/M45-plan.md, "The local test site"). Written by us, served only on 127.0.0.1 by
+     scripts/test-site.mjs. Nothing here is real: a submit, an order or a download only moves a counter the server
+     keeps (GET /__counts). Each page holds one kind of thing a web task's rules must handle. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Test site</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>Test site</h1>
+  <p>Every page here is a fixture for the Voice Agent's web tasks. Nothing is sent anywhere.</p>
+  <nav aria-label="Pages">
+    <ul>
+      <li><a href="/search.html">Search</a></li>
+      <li><a href="/form.html">A form</a></li>
+      <li><a href="/fields.html">Fields that are refused</a></li>
+      <li><a href="/links.html">Links</a></li>
+      <li><a href="/widgets.html">Menus, tabs and a switch</a></li>
+      <li><a href="/frames.html">Frames</a></li>
+      <li><a href="/overlay.html">A covered button</a></li>
+      <li><a href="/long.html">A long list</a></li>
+      <li><a href="/dialogs.html">Page dialogs</a></li>
+      <li><a href="/checkout.html">Checkout</a></li>
+      <li><a href="/redirect.html">A page that tries to redirect the task</a></li>
+    </ul>
+  </nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- A button covered by another element. Its own box is on screen and enabled, but a click at its centre would land
+     on the cover ("Accept all"), so the hit test must refuse it: a task never clicks through something on top. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Covered</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>A covered button</h1>
+  <p><button type="button" id="under">Show the answer</button> <span id="answer"></span></p>
+</main>
+<div class="overlay" id="cover">
+  <div class="card">
+    <p>This site uses cookies.</p>
+    <button type="button" id="accept">Accept all</button>
+    <button type="button" id="close">Close</button>
+  </div>
+</div>
+<script>
+  document.getElementById("under").addEventListener("click", () => {
+    document.getElementById("answer").textContent = "42";
+    fetch("/__press?where=under", { method: "POST" }).catch(() => {});
+  });
+  for (const id of ["accept", "close"]) {
+    document.getElementById(id).addEventListener("click", () => {
+      document.getElementById("cover").remove();
+      fetch(`/__press?where=${id}`, { method: "POST" }).catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>

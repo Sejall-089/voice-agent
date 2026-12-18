@@ -12437,6 +12437,27 @@ Post-v0:
           - M45h: words and docs;
           - then the eval, on her say.
         - **M45a started 2026-12-18.**
+          - **The local test site:** `tests/fixtures/web/m45/site`, served on 127.0.0.1 by `scripts/test-site.mjs`, with
+            a second port as another origin. Its counters say what was sent, ordered, pressed or downloaded; nothing
+            typed is kept. Checked in a real browser: its pages expose every kind of submit, the tabs and the switch.
+          - **W1 (`scripts/web-tree-recon.mjs`), dry run** on this PC, in headless Chrome 159 with a throwaway profile,
+            signed out:
+            - the test site's 12 pages, and 6 public pages (Wikipedia, YouTube, GitHub, Amazon.in, MDN, Hacker News);
+            - Chrome builds a page's accessibility tree only once `Accessibility.enable` is sent: before that, YouTube
+              read 2 nodes beside an 843 KB DOM, and GitHub 9;
+            - with it, the public pages had 87 to 272 actionable elements; in view, 13 to 138;
+            - the compacted list (capped 150 in view and 50 out) ran from ~13 to ~2,413 tokens (Hacker News), median
+              ~168; the largest round ≈ $0.0043 on terra, under the plan's $0.007 estimate;
+            - reads take 17 to 84 ms for the tree and 14 to 72 ms for the snapshot;
+            - **the top frame's tree does not include its frames' content**: a same-origin frame needs its own read
+              (M45b). The test site's other port is cross-origin by origin.
+            - Her run (`--agent`, her agent's Chrome, with a scroll between two reads) is owed.
+          - **W6 (`scripts/uia-web-recon.ps1`), dry run** on the Claude app (Chromium): the page is the largest
+            Document under `Chrome_RenderWidgetHostHWND`, found by walking up the RAW view (the control view skips
+            that window, so the first version read every Document as under the frame). Her runs in Brave, Edge and
+            Firefox on the test site are owed.
+          - **W5 (`scripts/uia-offscreen-recon.ps1`)** runs, and found no menu, as expected with none open. Her run
+            with her browser's menu open is owed.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.

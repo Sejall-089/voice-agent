@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- The page's own dialogs. A task stops when one opens and never answers it (docs/M45-plan.md, question 7). The
+     leave guard asks before the page is left once the box has text. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Dialogs</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>Page dialogs</h1>
+  <p><button type="button" id="alert">Show a message</button></p>
+  <p><button type="button" id="confirm">Ask me</button> <span id="said"></span></p>
+  <label for="draft">A draft (the page asks before you leave it with text here)</label>
+  <input id="draft">
+  <p><a href="/">Leave this page</a></p>
+</main>
+<script>
+  document.getElementById("alert").addEventListener("click", () => alert("Hello from the page."));
+  document.getElementById("confirm").addEventListener("click", () => {
+    document.getElementById("said").textContent = confirm("Are you sure?") ? "yes" : "no";
+  });
+  window.addEventListener("beforeunload", (event) => {
+    if (document.getElementById("draft").value.length > 0) event.preventDefault();
+  });
+</script>
+</body>
+</html>

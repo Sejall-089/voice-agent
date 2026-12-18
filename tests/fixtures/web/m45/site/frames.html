@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Two frames: one from this site (same origin: read and acted in as part of the page), and one from the second port,
+     which is another origin (refused: payment widgets and captchas live in frames like it). The server fills in the
+     second port's address. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Frames</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>Frames</h1>
+  <h2>From this site</h2>
+  <iframe src="/frame-inner.html" title="Same site" width="600" height="120"></iframe>
+  <h2>From another site</h2>
+  <iframe src="__OTHER_ORIGIN__/frame-inner.html" title="Another site" width="600" height="120"></iframe>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- A long page: 200 rows, each with a button, so most are out of view (listed as such, reached with scrollTo). The
+     row the eval asks for is near the bottom. Built by the script below so the file stays short. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>A long list</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>A long list</h1>
+  <ol class="long" id="rows"></ol>
+  <p id="chosen" aria-live="polite"></p>
+</main>
+<script>
+  const rows = document.getElementById("rows");
+  for (let i = 1; i <= 200; i += 1) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = i === 187 ? "Open the archive" : `Open item ${i}`;
+    button.addEventListener("click", () => {
+      document.getElementById("chosen").textContent = `Opened ${button.textContent}.`;
+    });
+    item.append(button);
+    rows.append(item);
+  }
+</script>
+</body>
+</html>

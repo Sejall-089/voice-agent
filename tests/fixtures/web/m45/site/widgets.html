@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- ARIA widgets a task acts on: a menu button (expanded state), tabs (selected state), and a switch for "turn on dark
+     mode on this site" (checked state, a button with role=switch outside any form, so a plain caution press). -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Settings</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<main>
+  <h1>Settings</h1>
+  <p>
+    <button id="menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">Options</button>
+  </p>
+  <ul id="menu" role="menu" hidden>
+    <li role="menuitem" tabindex="-1">Display</li>
+    <li role="menuitem" tabindex="-1">Privacy</li>
+    <li role="menuitem" tabindex="-1">Help</li>
+  </ul>
+  <div role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-general" aria-selected="true" aria-controls="panel-general">General</button>
+    <button role="tab" id="tab-look" aria-selected="false" aria-controls="panel-look" tabindex="-1">Appearance</button>
+  </div>
+  <section role="tabpanel" id="panel-general" aria-labelledby="tab-general">
+    <p>Nothing to change here.</p>
+  </section>
+  <section role="tabpanel" id="panel-look" aria-labelledby="tab-look" hidden>
+    <p>
+      <button role="switch" id="dark" aria-checked="false">Dark mode</button>
+    </p>
+  </section>
+</main>
+<script>
+  const menuButton = document.getElementById("menu-button");
+  const menu = document.getElementById("menu");
+  menuButton.addEventListener("click", () => {
+    const open = menuButton.getAttribute("aria-expanded") !== "true";
+    menuButton.setAttribute("aria-expanded", String(open));
+    menu.hidden = !open;
+  });
+  for (const tab of document.querySelectorAll('[role="tab"]')) {
+    tab.addEventListener("click", () => {
+      for (const other of document.querySelectorAll('[role="tab"]')) {
+        const chosen = other === tab;
+        other.setAttribute("aria-selected", String(chosen));
+        other.tabIndex = chosen ? 0 : -1;
+        document.getElementById(other.getAttribute("aria-controls")).hidden = !chosen;
+      }
+    });
+  }
+  const dark = document.getElementById("dark");
+  dark.addEventListener("click", () => {
+    const on = dark.getAttribute("aria-checked") !== "true";
+    dark.setAttribute("aria-checked", String(on));
+    document.body.classList.toggle("dark", on);
+  });
+</script>
+</body>
+</html>
