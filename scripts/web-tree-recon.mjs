@@ -21,13 +21,8 @@
 //       closed. Found from its process command line (its profile folder and port), as core/browser/chromeHelper.ts
 //       does; its port must be loopback-only. With --wait, it reads twice, `wait` seconds apart: scroll the page in
 //       front between the two reads, to see whether element ids survive a scroll.
-import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createServer } from "node:net";
-import WebSocket from "ws";
 import { startTestSite } from "./test-site.mjs";
+import { agentChrome, connect, json, loopbackOnly, sleep, throwawayChrome } from "./recon-cdp.mjs";
 
 const argv = process.argv.slice(2);
 const has = (name) => argv.includes(name);
@@ -57,48 +52,6 @@ const ACTIONABLE = new Set([
 const CONTEXT = new Set(["heading", "navigation", "main", "banner", "contentinfo", "search", "form", "dialog", "alertdialog"]);
 const CAP_IN_VIEW = 150;
 const CAP_OUT_OF_VIEW = 50;
-
-// ---- a minimal CDP client (the recon must not depend on code it measures) ----
-async function connect(wsUrl) {
-  const socket = new WebSocket(wsUrl, { maxPayload: 256 * 1024 * 1024 });
-  await new Promise((resolve, reject) => {
-    socket.once("open", resolve);
-    socket.once("error", reject);
-  });
-  let next = 1;
-  const pending = new Map();
-  socket.on("message", (data) => {
-    const message = JSON.parse(data.toString("utf8"));
-    if (typeof message.id !== "number") return;
-    const waiter = pending.get(message.id);
-    if (waiter === undefined) return;
-    pending.delete(message.id);
-    if (message.error) waiter.reject(new Error(message.error.message));
-    else waiter.resolve(message.result);
-  });
-  return {
-    send(method, params = {}) {
-      const id = next++;
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          pending.delete(id);
-          reject(new Error(`${method} timed out`));
-        }, 30_000);
-        pending.set(id, {
-          resolve: (v) => { clearTimeout(timer); resolve(v); },
-          reject: (e) => { clearTimeout(timer); reject(e); },
-        });
-        socket.send(JSON.stringify({ id, method, params }));
-      });
-    },
-    close: () => socket.close(),
-  };
-}
-
-async function json(base, path, init) {
-  const response = await fetch(`${base}${path}`, init);
-  return response.json();
-}
 
 // ---- reading one page ----
 function bytesOf(value) {
@@ -237,77 +190,13 @@ async function measureTarget(target, label, again) {
   }
 }
 
-// ---- where Chrome is ----
-function freePort() {
-  return new Promise((resolve) => {
-    const server = createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
-
-function findChrome() {
-  const roots = [process.env.ProgramFiles, process.env.LOCALAPPDATA, process.env["ProgramFiles(x86)"]].filter(Boolean);
-  return roots.map((root) => join(root, "Google", "Chrome", "Application", "chrome.exe")).find((p) => existsSync(p)) ?? null;
-}
-
-async function waitFor(base, ms) {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    try {
-      await json(base, "/json/version");
-      return true;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-  }
-  return false;
-}
-
-// The agent's Chrome: the browser process (no --type=) whose --user-data-dir is the app's chrome-profile folder.
-function agentPort() {
-  const profile = join(process.env.APPDATA ?? "", "voice-agent", "chrome-profile").toLowerCase();
-  const out = execFileSync(
-    "powershell",
-    ["-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | ForEach-Object { $_.CommandLine }"],
-    { encoding: "utf8" },
-  );
-  for (const line of out.split(/\r?\n/)) {
-    const lower = line.toLowerCase();
-    if (lower.includes("--type=") || !lower.includes(profile)) continue;
-    const match = /--remote-debugging-port=(\d+)/.exec(line);
-    if (match) return Number(match[1]);
-  }
-  return null;
-}
-
-function loopbackOnly(port) {
-  const out = execFileSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8" });
-  const rows = out.split(/\r?\n/).filter((l) => /LISTENING/.test(l) && new RegExp(`:${port}\\s`).test(l));
-  return rows.length > 0 && rows.every((l) => /\s127\.0\.0\.1:/.test(l));
-}
-
 // ---- runs ----
 async function dryRun(withPublic) {
-  const chrome = findChrome();
-  if (chrome === null) throw new Error("Google Chrome is not installed where Chrome installs itself.");
   const site = await startTestSite({ port: 0, other: 0 });
-  const profile = mkdtempSync(join(tmpdir(), "va-web-recon-"));
-  const port = await freePort();
-  const child = spawn(
-    chrome,
-    [
-      "--headless=new", `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, "--no-first-run",
-      "--no-default-browser-check", "--window-size=1366,900", "about:blank",
-    ],
-    { stdio: "ignore" },
-  );
-  const base = `http://127.0.0.1:${port}`;
+  const chrome = await throwawayChrome({ headless: true, extra: ["--window-size=1366,900"] });
+  const base = chrome.base;
   const tokens = [];
   try {
-    if (!(await waitFor(base, 15_000))) throw new Error("the headless Chrome did not start in time");
     const version = await json(base, "/json/version");
     console.log(`Headless Chrome ${String(version.Browser).replace(/^HeadlessChrome\//, "")}, a temporary profile.`);
     const pages = [
@@ -316,26 +205,20 @@ async function dryRun(withPublic) {
     ];
     for (const [label, url] of pages) {
       const target = await json(base, `/json/new?${encodeURIComponent(url)}`, { method: "PUT" });
-      await new Promise((resolve) => setTimeout(resolve, label.startsWith("public") ? 4000 : 800));
+      await sleep(label.startsWith("public") ? 4000 : 800);
       const t = await measureTarget(target, label, 0);
       if (t !== null) tokens.push(t);
       await fetch(`${base}/json/close/${target.id}`).catch(() => {});
     }
   } finally {
-    child.kill();
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    try {
-      rmSync(profile, { recursive: true, force: true });
-    } catch {
-      console.log("(The temporary profile is still in use; Windows will clear the temp folder.)");
-    }
+    await chrome.close();
     await site.close();
   }
   summary(tokens);
 }
 
 async function agentRun(again) {
-  const port = agentPort();
+  const port = agentChrome()?.port ?? null;
   if (port === null) throw new Error("The agent's Chrome isn't open with a debugging port. Launch it from Settings first.");
   if (!loopbackOnly(port)) throw new Error("The agent's Chrome port is not loopback-only, so it is not read.");
   const base = `http://127.0.0.1:${port}`;

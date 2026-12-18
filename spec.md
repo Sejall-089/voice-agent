@@ -12458,6 +12458,21 @@ Post-v0:
             Firefox on the test site are owed.
           - **W5 (`scripts/uia-offscreen-recon.ps1`)** runs, and found no menu, as expected with none open. Her run
             with her browser's menu open is owed.
+          - **W2 (`scripts/web-rect-recon.mjs`), dry run** on this PC (150% scale), in a throwaway Chrome 159 window on
+            the test site: the CDP border box × `devicePixelRatio`, placed at the page Document's UI Automation
+            top-left, lands **within 2 px of UI Automation's own rectangle for every element matched** (229 of 229
+            across six pages, 55 on screen; max 1.0 px left, 0.5 top, 1.5 width, 1.0 height), and still after a 3,000 px
+            scroll. The Document is exactly the viewport × the ratio (1629×965). So the brief box before a CDP act
+            (M45d) can be drawn from the CDP box. Her run (`--agent`, zoomed, and on another display if she has one) is
+            owed.
+          - **W3 (`scripts/web-front-recon.mjs`), dry run**, a throwaway Chrome with two windows and five tabs, in five
+            arrangements (overlapping, tab switches, one minimised, one covered exactly): `visibilityState` alone picks
+            **two** tabs whenever both windows are on screen (one per window), so it is not enough; `hasFocus`, the
+            window's bounds (`Browser.getWindowForTarget`, DIP, matched to the window in front) and the title each picked
+            the right one tab every time. A covered window's tab reads `hidden` (Chrome's occlusion tracking).
+            The rule for M45c: the visible tab whose window bounds match the window in front, with the title as a
+            check; `hasFocus` is not used, because the app's own windows can hold focus at the hotkey. Her run
+            (`--agent`, two windows of the agent's Chrome) is owed.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
