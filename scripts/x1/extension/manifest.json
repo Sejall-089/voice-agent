@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Voice Agent recon X1 (test only)",
+  "version": "0.0.1",
+  "description": "M45a recon X1, a prototype. It talks only to the recon running on this PC, through native messaging.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0OJUjm3YCPdBy5pcwU57TDx2neYH1KP6LFr0rrLfLVUBTDAmEhCEe6ew27+DQf/1TN8unqPf0y616MNvG3vCVTJ8cubmC8Z/8MxbztzEs+usXyR3TS00RFyeUPc2WG+/GkaHDLoJhZzVZEVm8TyJhQ80bSq0cI5S6+0CZPt3Y4lUdpOgA7zVWdoju2/iM1z8kGU8ee0XwsQDlkv8nIGiqsPRWJ4MsLy0dyN8BVhkN3zM3UorW1HMKINlm5SYkd210u7gXF1eG1qRQCjZOAj83FxMNKE9zlnfoUP0EVsSrJVn/N0eOi7QRrFiaSpabPtjMeg6Ny08m8JtG2yQRZafjQIDAQAB",
+  "permissions": ["debugger", "nativeMessaging", "tabs", "downloads"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Voice Agent recon X1: click to reconnect" },
+  "minimum_chrome_version": "125"
+}

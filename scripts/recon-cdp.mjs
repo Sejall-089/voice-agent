@@ -18,8 +18,13 @@ export async function connect(wsUrl) {
   });
   let next = 1;
   const pending = new Map();
+  const listeners = new Map();
   socket.on("message", (data) => {
     const message = JSON.parse(data.toString("utf8"));
+    if (typeof message.method === "string") {
+      for (const fn of listeners.get(message.method) ?? []) fn(message.params ?? {}, message.sessionId);
+      return;
+    }
     if (typeof message.id !== "number") return;
     const waiter = pending.get(message.id);
     if (waiter === undefined) return;
@@ -40,6 +45,26 @@ export async function connect(wsUrl) {
           reject: (e) => { clearTimeout(timer); reject(e); },
         });
         socket.send(JSON.stringify({ id, method, params }));
+      });
+    },
+    // Events: on() returns a function that removes the listener; once() resolves with the next one, or null after ms.
+    on(method, fn) {
+      const list = listeners.get(method) ?? [];
+      list.push(fn);
+      listeners.set(method, list);
+      return () => listeners.set(method, (listeners.get(method) ?? []).filter((f) => f !== fn));
+    },
+    once(method, ms) {
+      return new Promise((resolve) => {
+        const off = this.on(method, (params) => {
+          clearTimeout(timer);
+          off();
+          resolve(params);
+        });
+        const timer = setTimeout(() => {
+          off();
+          resolve(null);
+        }, ms);
       });
     },
     close: () => socket.close(),

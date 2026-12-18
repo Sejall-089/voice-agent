@@ -12473,6 +12473,19 @@ Post-v0:
             The rule for M45c: the visible tab whose window bounds match the window in front, with the title as a
             check; `hasFocus` is not used, because the app's own windows can hold focus at the hotkey. Her run
             (`--agent`, two windows of the agent's Chrome) is owed.
+          - **W4 (`scripts/web-act-recon.mjs`) is written, not run** (it acts, so on her say): in its own headless
+            throwaway Chrome on the local test site only, it measures a click after scrolling and a hit test, a covered
+            button refused, typing read back, a `<select>`, keys, sends counted by the site (a no-type button, Enter,
+            and Preview sending nothing), load and settle times, a `target=_blank` tab's opener, downloads denied and
+            put back, the page's dialogs, and per-frame reads.
+          - **X1 (`scripts/extension-recon.mjs`, with `scripts/x1/`) is written, not run** (it writes HKCU keys, on her
+            say): a prototype MV3 extension (debugger, nativeMessaging, tabs, downloads; a fixed key, id
+            `gjgiaolnilcbkplmcfkaapgkhmjnfofd`) and a node host behind a `.bat`, relaying to a named pipe. `--install`
+            writes ten keys (`com.voiceagent.x1*` under the five browsers' NativeMessagingHosts) and a folder;
+            `--run` answers which key each browser reads, the host's start time, attach and the bar, the tree and
+            snapshot through the extension, which commands are refused, a download cancelled, a browser page refused,
+            and the bar's Cancel; `--remove` deletes both and checks. The host's relay was checked here without a
+            browser (frames both ways, a 200 KB frame, the probe).
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
