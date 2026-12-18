@@ -12268,7 +12268,13 @@ Post-v0:
           taskbar pointing must still work from that window. Also found: "open Settings and turn on night light" in one
           request works from no window (a task cannot follow openApp), a gap of its own. **3.3 again, 2026-12-18:** "turn on night light" passed (one press
           of a ListItem, done); "turn off" failed 2 of 2: the same press, then `pointTo` on a Group (the switch, no
-          action) for her to click. F2 stands for off; it needs the read-only recon of the page. Four older evals (planChoice, realtimeH1,
+          action) for her to click. F2 stands for off; it needs the read-only recon of the page. **F2 fixed 2026-12-18**
+          (her read of the Display page, Night light on, now a fixture): the switch (toggle) and the arrow (invoke)
+          sit inside the same-named row (a Group, no action), and pointing's dedup hid them, so the model saw only the
+          row. For a task a larger element now hides a nested one only when it can do all the nested one can
+          (`core/task/controls.ts` `hidesForTask`, through `keptElements`' new `mayHide`); pointing is unchanged. It
+          also lets through Bluetooth's switch, the Brightness slider and Settings' and Calculator's caption buttons.
+          7 of 7 mutations caught. Re-watch R.9 owed. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

@@ -100,12 +100,18 @@ export function buildCandidates(window: WindowElements, firstNumber = 1): Candid
 //
 // M44d. `allowLarge` lets a caller keep an element that fails ONLY the size rule: a task's text field (Notepad's
 // whole page is one Document "Text editor", which the size rule drops) is a place to set text, not to point.
+//
+// M44 F2. `mayHide(outer, inner)` lets a caller keep an element the dedup rule below would hide. Pointing hides
+// every nested same-named element (the place on screen is the same); a task keeps one that can do something its
+// hider cannot. Live: Settings' "Night light" row is a Group with no action, and the switch inside it, also named
+// "Night light", was hidden, so the task could only point at the row.
 export function keptElements<E extends UiElement>(
   window: { elements: readonly E[]; windowRect: NativeRect },
   allowLarge: (element: E) => boolean = () => false,
+  mayHide: (outer: E, inner: E) => boolean = () => true,
 ): E[] {
   const kept = window.elements.filter((element) => isPointable(element, window.windowRect, allowLarge(element)));
-  return kept.filter((element, index) => !isRedundant(element, index, kept));
+  return kept.filter((element, index) => !isRedundant(element, index, kept, mayHide));
 }
 
 // One kept element as the numbered candidate the model is shown.
@@ -223,7 +229,12 @@ function isPointable(element: UiElement, windowRect: NativeRect, large = false):
 // The name test is what stops all of this from being over-eager. Containment alone would
 // collapse a toolbar into its first button. Requiring that one name contain the other means it
 // only fires where the two elements are describing the SAME thing.
-function isRedundant(element: UiElement, index: number, all: UiElement[]): boolean {
+function isRedundant<E extends UiElement>(
+  element: E,
+  index: number,
+  all: readonly E[],
+  mayHide: (outer: E, inner: E) => boolean,
+): boolean {
   const area = element.rect.width * element.rect.height;
   const name = element.name.trim().toLowerCase();
 
@@ -238,7 +249,7 @@ function isRedundant(element: UiElement, index: number, all: UiElement[]): boole
 
     if (!contains(other.rect, element.rect)) return false;
     const otherName = other.name.trim().toLowerCase();
-    return otherName.includes(name) || name.includes(otherName);
+    return (otherName.includes(name) || name.includes(otherName)) && mayHide(other, element);
   });
 }
 

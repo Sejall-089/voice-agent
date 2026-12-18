@@ -30,6 +30,7 @@ import { TASK_TOOL, TASK_TOOL_NAME, TASKS_NEED_OPENAI, type TaskOff } from "../.
 import { APP_IN_FRONT_LABEL, CHOOSE_SYSTEM } from "../../src/core/llm/prompt.ts";
 import { notSetUpSentence } from "../../src/core/setup.ts";
 import { FakeTaskModel, FakeTaskWindow, call, fixtureWindow, taskTool, type TaskToolCall } from "../fakes/task.ts";
+import { taskWindow } from "../../src/core/task/controls.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
 const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
@@ -251,7 +252,10 @@ describe("bad answers", () => {
     const second = fixtureWindow("calculator");
     const w = world({ windows: [first, second], replies: [call("pressControl", { number: 12 }), call("pressControl", { number: 12 }), call("done", { summary: "Done." })] });
     await w.planner.run("turn on word wrap");
-    expect(w.calls.map((entry) => entry.deps.task?.control?.name)).toEqual(["View", "Open memory flyout"]);
+    // Number 12 in each window as that round read it, and they differ (F2 moved Calculator's 12, so it is read here).
+    const twelfth = taskWindow(second).controls[11]!.name;
+    expect(twelfth).not.toBe("View");
+    expect(w.calls.map((entry) => entry.deps.task?.control?.name)).toEqual(["View", twelfth]);
   });
 });
 

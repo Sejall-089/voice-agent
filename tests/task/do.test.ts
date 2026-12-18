@@ -13,11 +13,12 @@ import { DECLINED_STEP, SWITCHED, type TaskSetup } from "../../src/core/task/eng
 import { PressWaiter } from "../../src/core/task/press.ts";
 import type { ActOutcome, KeysOutcome } from "../../src/core/task/act.ts";
 import type { TargetKind } from "../../src/core/task/targets.ts";
-import type { TaskFacts, TaskModelReply, TaskWindowRead } from "../../src/core/task/types.ts";
+import type { TaskElement, TaskFacts, TaskModelReply, TaskWindowRead } from "../../src/core/task/types.ts";
 import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
 import { ACT_TOOLS } from "../../src/core/tools/task/act.ts";
 import { KEY_TOOLS } from "../../src/core/tools/task/keys.ts";
-import { taskWindow } from "../../src/core/task/controls.ts";
+import { hidesForTask, taskWindow } from "../../src/core/task/controls.ts";
+import { buildCandidates } from "../../src/core/screen/elements.ts";
 import { isRiskyControl } from "../../src/core/task/riskyNames.ts";
 import { ACT_BOX_MS } from "../../src/core/tools/task/shared.ts";
 import { FakeLLM } from "../FakeLLM.ts";
@@ -150,6 +151,60 @@ describe("an ordinary act (caution)", () => {
     await w.planner.run("turn it off");
     expect(w.gate.said).toEqual(['Step 1: Turning "View" off.']);
     expect(w.hands.calls[0]).toMatchObject({ request: { action: "toggle" } });
+  });
+});
+
+// M44 F2 (her 3.3, 2026-12-18): "turn off night light" pointed at the Night light row for her to click. Her read of
+// Settings' Display page with Night light on (tests/fixtures/uia/m44/settings-display-controls.json) has the row (a
+// Group, no action) and, inside it with the same name, the switch (toggle, On) and the arrow to its page (invoke).
+// Pointing's dedup rule hid both, so the model was offered only the row.
+describe("F2: a nested control that can do more than its row is kept for a task", () => {
+  const display = fixtureWindow("settings-display", "Settings");
+  const nightLight = (window: TaskWindowRead) => taskWindow(window).controls.filter((control) => control.name === "Night light");
+
+  it("offers the Night light row, its switch (on) and its arrow, where before only the row was offered", () => {
+    const rows = nightLight(display);
+    expect(rows.map((control) => [control.controlType, control.actions, control.toggled ?? null])).toEqual([
+      ["Group", [], null],
+      ["Button", ["toggle"], "on"],
+      ["Button", ["invoke"], null],
+    ]);
+    // Pointing's own list is unchanged: one "Night light", the row.
+    expect(buildCandidates({ ...display, elements: [...display.elements], windowTitle: display.title, windowClass: "" }).filter((candidate) => candidate.name === "Night light").map((c) => c.controlType)).toEqual(["Group"]);
+  });
+
+  it("the live case: 'turn off night light' toggles the switch, with its line, and no box for her to click", async () => {
+    const switchNumber = nightLight(display).find((control) => control.actions.includes("toggle"))!.number;
+    const w = world({ windows: [display], replies: [call("toggleControl", { number: switchNumber }), call("done", { summary: "Night light is off." })] });
+    const outcome = await w.planner.run("Turn off night light.");
+    expect(outcome.result).toBe("Night light is off.");
+    expect(w.gate.said).toEqual(['Step 1: Turning "Night light" off.']);
+    expect(w.hands.calls).toHaveLength(1);
+    expect(w.hands.calls[0]).toMatchObject({ request: { action: "toggle" } });
+    expect(w.hands.calls[0]!.control).toMatchObject({ name: "Night light", controlType: "Button" });
+  });
+
+  it("still hides a label and a same-named child its hider can already act as (hidesForTask)", () => {
+    const element = (controlType: string, actions: string[]): TaskElement => ({
+      name: "Night light", controlType, automationId: "", rect: { x: 0, y: 0, width: 10, height: 10 },
+      enabled: true, offscreen: false, focusable: true, actions, states: {}, password: false,
+    }) as TaskElement;
+    const row = element("Group", ["scrollItem"]);
+    // A label (no task action) is hidden by anything, as pointing does.
+    expect(hidesForTask(row, element("Text", ["scrollItem"]))).toBe(true);
+    // A switch or an arrow is not hidden by a row that cannot do it.
+    expect(hidesForTask(row, element("Button", ["toggle", "scrollItem"]))).toBe(false);
+    expect(hidesForTask(row, element("Button", ["invoke"]))).toBe(false);
+    // A hider that does the same thing still hides it (a tab and the label button inside it).
+    expect(hidesForTask(element("TabItem", ["invoke", "select"]), element("Button", ["invoke"]))).toBe(true);
+    // Both actions are needed, not one.
+    expect(hidesForTask(element("Button", ["invoke"]), element("Button", ["invoke", "toggle"]))).toBe(false);
+    // A title bar's Value is not a task action, so it hides nothing that acts (F2 let the caption buttons through).
+    expect(hidesForTask(element("Window", ["value"]), element("Button", ["invoke"]))).toBe(false);
+    // ...nor a text field: the title bar's Value is not a task's, so it cannot stand in for one.
+    expect(hidesForTask(element("Window", ["value"]), element("Edit", ["value"]))).toBe(false);
+    // A text field's Value is.
+    expect(hidesForTask(element("Edit", ["value"]), element("Edit", ["value"]))).toBe(true);
   });
 });
 
@@ -425,7 +480,9 @@ describe("setText", () => {
   it("is never confirmed, whatever the field is called (it presses nothing)", async () => {
     const read = fixtureWindow("settings", "Settings");
     const named = { ...read, elements: read.elements.map((element) => (element.controlType === "Edit" ? { ...element, name: "Send" } : element)) };
-    const w = world({ windows: [named], replies: [call("setText", { number: 3, text: "dark" }), call("done", { summary: "x" })] });
+    // The search box's number, found by its type (F2 let Settings' caption buttons into the list, before it).
+    const search = taskWindow(named).controls.find((control) => control.controlType === "Edit")!.number;
+    const w = world({ windows: [named], replies: [call("setText", { number: search, text: "dark" }), call("done", { summary: "x" })] });
     await w.planner.run("search dark");
     expect(w.shell.confirmMessages).toEqual([]);
     expect(w.hands.calls[0]).toMatchObject({ request: { action: "value", text: "dark" } });
@@ -438,7 +495,8 @@ describe("setText", () => {
       [{ states: { readOnly: "True" } }, "That field can't be changed."],
     ] as const) {
       const field = { ...read, elements: read.elements.map((element) => (element.controlType === "Edit" ? { ...element, ...over } : element)) };
-      const w = world({ windows: [field], replies: [call("setText", { number: 3, text: "dark" }), call("cannot", { reason: "x" })] });
+      const search = taskWindow(field).controls.find((control) => control.controlType === "Edit")!.number;
+      const w = world({ windows: [field], replies: [call("setText", { number: search, text: "dark" }), call("cannot", { reason: "x" })] });
       await w.planner.run("search dark");
       expect(w.hands.calls).toEqual([]);
       expect(w.model.requests[1]).toContain(sentence);

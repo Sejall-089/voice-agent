@@ -18,16 +18,29 @@ function isTextField(element: TaskElement): boolean {
   return offersValue(element) && element.states["readOnly"] === "False" && !element.password;
 }
 
+// The actions a task can take on this element.
+function taskActions(element: TaskElement): ControlAction[] {
+  return CONTROL_ACTIONS.filter(
+    (action: ControlAction) => element.actions.includes(action) && (action !== "value" || offersValue(element)),
+  );
+}
+
+// M44 F2 (her 3.3 and the read of Settings' Display page, 2026-12-18): a larger same-named element hides a nested
+// one only when it can do everything the nested one can. Settings' "Night light" row (a Group, no action) hid its
+// own switch (toggle) and the arrow that opens its page (invoke). A label (no action) is still hidden as before.
+export function hidesForTask(outer: TaskElement, inner: TaskElement): boolean {
+  const can = taskActions(outer);
+  return taskActions(inner).every((action) => can.includes(action));
+}
+
 export function taskWindow(read: TaskWindowRead): TaskWindow {
-  const controls = keptElements(read, isTextField).map((element, index): TaskControl => {
+  const controls = keptElements(read, isTextField, hidesForTask).map((element, index): TaskControl => {
     const states = element.states;
     const toggle = states["toggle"];
     const expand = states["expand"];
     const selected = states["selected"];
     const readOnly = states["readOnly"];
-    const actions = CONTROL_ACTIONS.filter(
-      (action: ControlAction) => element.actions.includes(action) && (action !== "value" || offersValue(element)),
-    );
+    const actions = taskActions(element);
     return {
       ...candidateOf(element, index + 1, read.windowRect),
       automationId: element.automationId,

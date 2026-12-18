@@ -38,7 +38,7 @@ interface FixtureElement {
 }
 
 // One of her R1 windows, as the host would hand it to the engine.
-export function fixtureWindow(which: "notepad" | "settings" | "calculator", title = "A window"): TaskWindowRead {
+export function fixtureWindow(which: "notepad" | "settings" | "settings-display" | "calculator", title = "A window"): TaskWindowRead {
   const raw = JSON.parse(readFileSync(join(FIXTURES, `${which}-controls.json`), "utf8").replace(/^﻿/, "")) as {
     windowRect: { x: number; y: number; width: number; height: number };
     elements: FixtureElement[];
@@ -55,7 +55,7 @@ export function fixtureWindow(which: "notepad" | "settings" | "calculator", titl
     states: element.states,
     password: element.password,
   }));
-  const app = { notepad: "Notepad", settings: "Settings", calculator: "Calculator" }[which];
+  const app = { notepad: "Notepad", settings: "Settings", "settings-display": "Settings", calculator: "Calculator" }[which];
   return { handle: 4242, target: "ordinary", app, title, windowRect: raw.windowRect, elements };
 }
 

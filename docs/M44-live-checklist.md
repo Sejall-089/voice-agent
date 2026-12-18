@@ -263,6 +263,14 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   the Night light row, a Group with no action, and waited for her click; "Turn on night light" pressed Display and
   said it was already on. How Settings' Display page exposes that switch is unknown: it needs a read-only recon of
   the page (R1's script), on her say. Seen again 2026-12-18 (3.3): on works, off points at the switch.
+  **Cause found and fixed 2026-12-18** (her read of the Display page with Night light on, saved as
+  `tests/fixtures/uia/m44/settings-display-controls.json`): the row is a Group with no action, and inside it, with the
+  same name, sit the switch (toggle, On) and the arrow to its page (invoke). Pointing's dedup rule (a nested element
+  whose name matches a larger one is the same place) hid both, so the model was shown only the row. For a task, a
+  larger element now hides a nested one only when it can do everything the nested one can (`hidesForTask`);
+  pointing's list is unchanged. The same fix lets through Settings' Bluetooth switch, the Brightness slider and the
+  caption buttons (Minimize, Restore, Close) a title bar hid, as Notepad's already were. 7 of 7 mutations caught.
+  Why "turn on" worked by pressing a list item is still not known. Re-watch: R.9.
 - **F3 (Show me chosen for a plain request).** "Search settings for mouse" was started as Show me by the model,
   twice (3.4).
 - **F4 (no task for one key, a selection or typing).** "Select all the text in Notepad" (words, twice), "press
@@ -410,3 +418,7 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   taskbar pointing and "open Settings" as controls. Refusing in code before the model was rejected: questions and
   taskbar pointing must still work from that window. Also found: "open Settings and turn on night light" in one
   request works from no window (a task cannot follow openApp), a gap of its own.)*
+- [ ] **R.9 (F2)** Restart the app. Settings in front, Night light **on**. **Say** "turn off night light".
+      **Expect:** Night light goes off (the screen loses its warm tint) with **no** box for you to click. Log:
+      `tool toggleControl | control Button | … | outcome ok`. Then **say** "turn on night light": it comes back on.
+      Try once from the Display page and once from another Settings page.
