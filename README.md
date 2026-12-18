@@ -135,7 +135,13 @@ to update**, or quit from the Status page. It never updates in the middle of som
 - It isn't signed, so Windows warns you when you install it.
 - It can be wrong, like any AI. Read what it shows you before you approve it.
 - Windows only. No Mac or Linux yet.
-- It does up to three steps for one request, then stops. It never clicks around your screen by itself.
+- A request runs up to three steps, or one task of up to 15 steps (5 minutes), then stops. It never clicks the
+  mouse for you: a task works through Windows' own controls and keys.
+- Tasks work in the app in front, never in the app's own window: click the app you mean first. Opening an app
+  and changing something in it in one request ("open Settings and turn on night light") doesn't work yet: open the
+  app first, then ask.
+- In a browser a task only shows you the steps, and a menu taller than your screen can send it round in circles.
+  Press the × on its row to stop it.
 - The dictation hotkey can't be changed, and the app doesn't show it if it had to take other keys. The main
   one can be changed, on the Status page.
 - Alt+Space normally opens a window's own menu (move, minimise, close). While the app runs, it doesn't.

@@ -1,8 +1,24 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9, then R.6 to R.9, then 2.4, 4.4 and 5.4 again.** 40 of 41 ticked (R.1 and R.3
-> passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Open: 5.4 (F12), a named gap for M45, her call;
-> findings F1 to F13 at the end.
+> **CLOSED 2026-12-18 with named gaps** (her call), after Sejal's live pass: sections 0 to 9, then re-watches R.1 to
+> R.9, then 2.4, 4.4 and 5.4 again. **40 of 41 ticked**; re-watches 5 of 9 ticked (R.1, R.3, R.4, R.5, R.9).
+> Named gaps (spec.md §9 M44):
+> - **5.4 failed (F12):** a browser walkthrough of its own settings goes round between the menu button and the address
+>   bar; the cause is measured (the menu is taller than her screen, so Settings is out of view); left for M45.
+> - **R.2** stays open as written; its two failed parts (Calculator, delete) were watched passing in R.4 and R.5.
+> - **R.6** failed (F11's first fix); the second fix was watched in R.7.
+> - **R.7 and R.8:** their Notepad control (word wrap, also pressed with the island showing) was not run.
+> - **F3:** on Realtime the eval still starts "search settings for mouse" as Show me about 1 in 3 (the safe way
+>   round); live it was Do it 3 of 3.
+> - **F5:** speech heard wrong ("Show me how to…" as "So, we have to…"), and once that acted when she asked to be
+>   shown (word wrap, a harmless step through the same gates). Not fixed: a hearing fault, queued with the
+>   transcription work.
+> - **F13's wording follow-up** is deferred on her say; one answer still named the app behind, likely from the
+>   screenshot.
+> - "Open Settings and turn on night light" in one request works from no window (a task cannot follow `openApp`).
+> - Four older evals (planChoice, realtimeH1, screenTalk, webSearch) still send window titles the app never sends.
+>
+> Findings F1 to F5 and F8 to F13 at the end (no F6 or F7).
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.

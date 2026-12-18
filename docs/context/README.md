@@ -5,7 +5,8 @@ philosophy, and design principles — those are still accurate and don't go
 stale. Everything else is a dated log; later files supersede earlier ones
 for *status*, not for reasoning or philosophy.
 
-**Current status (as of 2026-12-10): M0-M34, M36, M37, taskbar pointing, M38 and M39 shipped. M39
+**Current status (as of 2026-12-18): M0-M39 (M35 finished inside M42), taskbar pointing, M42, M43 and M44
+shipped; M40 and M41 are started, their live boxes waiting on her say. M39
 (the notch) closed 2026-12-10 after two live passes, 91 of 97 ticked (`docs/M39-live-checklist.md`),
 with named gaps (1.6 waits on F8, 2.4 the installed build, 5.7 and 7.15 optional, 6.4 by chance, 8.3
 on her say; spec.md §9 M39). The capabilities roadmap v1 (M40 to M49) was approved 2026-12-10, and
@@ -23,7 +24,7 @@ doing tasks by voice (`docs/capabilities-roadmap.md`, top half). The v2 order:
 - M51 Mac.
 
 M40 is started, plan approved 2026-12-10 (`docs/M40-plan.md`): `gpt-transcribe` chosen, M40c
-built, the app-path eval 12 of 12. Her live pass is owed (`docs/M40-live-checklist.md`). M41 (hear faster) is started, plan approved 2026-12-10 (`docs/M41-plan.md`); M41c (send while I speak), M41d (hold-to-talk), M41e (your words, off by default) and M41f (cloud dictation) are built; live pass 2026-12-14, 24 of 32 ticked (`docs/M41-live-checklist.md`). M42 (beta for other people) closed 2026-12-16 (`docs/M42-plan.md`): M42a to M42g built, M35's C1 to C7 passed, her live pass `docs/M42-live-checklist.md` 23 of 26 ticked with named gaps (5.3 the demo video and 5.5 testers, both hers for later; 1.4 only if it recurs), findings F1 to F8 fixed or measured, re-watches R1 to R7 passed on the published betas up to beta.5, and the SignPath application drafted (`docs/signpath-application.md`). 5647 tests passed, 156 skipped, 237 files. M43 (web search and reading) closed 2026-12-17 with six named gaps (spec.md §9 M43; plan approved 2026-12-16, `docs/M43-plan.md`): `webSearch`, then `readPage` through UI Automation, then `readFile`; recon first. M43a (`webSearch`, links a tool vouches for, P12) is built 2026-12-16 with a 20-mutation pass; its eval ran the same day (chat 30 of 33, Realtime 32 of 33, P12 9 of 9); quick and careful searches followed (spec.md §9 M43a); her live pass 2026-12-16 ticked 18 of 22 (`docs/M43-live-checklist.md`); F3 and F5 are built as `giveLink` with a link rule in the planner, re-watched, and F6 fixed and re-watched (§8 6 of 6; the checklist 24 of 28). M43b (`readPage`, with Pointing on) is built and live-passed 7 of 9 (§9); F7 and F8 are fixed and re-watched (§10, 4 of 4; the checklist 35 of 41). M43c's recon is done; M43c part 1 (`readFile`, the file selected in Explorer or on the desktop) is built 2026-12-16 with a 14-mutation pass and a packaged check; part 2 ("Choose a file…", Windows' open-file dialog on that press only) is built the same day with a 12-mutation pass. Her live pass 2026-12-17 ticked §11 15 of 15, no findings (the checklist 50 of 56). M44 (task engine, desktop) was started 2026-12-17, with the plan approved by Sejal (`docs/M44-plan.md`) and the §2 change recorded ("Added after v0 (M44)"). It is a bounded loop with "Show me" and "Do it", acting through UI Automation patterns and a closed list of keys, with no mouse clicks. M44a (recon) is done, R1 to R5 run by her. M44b (the engine against fakes, `core/task/`) is built, with 27 mutations caught; nothing is offered to a model until M44e. M44c (Show me: `pointTo`, a held box, her press judged in DIP, one shared click watcher, the notch row) is built, with 28 mutations caught; a step's line is shown, not spoken (her answer); its real-shell check passed 3 of 3 on her run. M44d (Do it: the do tools through `runStep`, the risky names and closed keys in core, ordinary windows only, the control found again exactly once before each act, no mouse clicks) is built; its real-shell check (`ask-recon task-act`) runs on her say. M44e (wiring and words) has its own plan, approved 2026-12-17: M44e-1 (the focus recon, her four runs: Alt then `SetForegroundWindow` 8 of 8) is done; M44e-2 (a running task lives in the jobs notch, the hotkey pauses it), M44e-3 (the window reader, the focus hand-back, main's wiring) and M44e-4 (`task` offered to the model with Pointing on and OpenAI) are built with their mutation passes. The eval ran on her say 2026-12-18 (chat 45 of 45, Realtime 42 of 45 after a wording fix; whole tasks 14 of 15), and `docs/M44-live-checklist.md` is written (41 boxes): her live pass is next. 6179 tests passed, 167 skipped, 257 files. The chat model is `gpt-6.1-terra`
+built, the app-path eval 12 of 12. Her live pass is owed (`docs/M40-live-checklist.md`). M41 (hear faster) is started, plan approved 2026-12-10 (`docs/M41-plan.md`); M41c (send while I speak), M41d (hold-to-talk), M41e (your words, off by default) and M41f (cloud dictation) are built; live pass 2026-12-14, 24 of 32 ticked (`docs/M41-live-checklist.md`). M42 (beta for other people) closed 2026-12-16 (`docs/M42-plan.md`): M42a to M42g built, M35's C1 to C7 passed, her live pass `docs/M42-live-checklist.md` 23 of 26 ticked with named gaps (5.3 the demo video and 5.5 testers, both hers for later; 1.4 only if it recurs), findings F1 to F8 fixed or measured, re-watches R1 to R7 passed on the published betas up to beta.5, and the SignPath application drafted (`docs/signpath-application.md`). 5647 tests passed, 156 skipped, 237 files. M43 (web search and reading) closed 2026-12-17 with six named gaps (spec.md §9 M43; plan approved 2026-12-16, `docs/M43-plan.md`): `webSearch`, then `readPage` through UI Automation, then `readFile`; recon first. M43a (`webSearch`, links a tool vouches for, P12) is built 2026-12-16 with a 20-mutation pass; its eval ran the same day (chat 30 of 33, Realtime 32 of 33, P12 9 of 9); quick and careful searches followed (spec.md §9 M43a); her live pass 2026-12-16 ticked 18 of 22 (`docs/M43-live-checklist.md`); F3 and F5 are built as `giveLink` with a link rule in the planner, re-watched, and F6 fixed and re-watched (§8 6 of 6; the checklist 24 of 28). M43b (`readPage`, with Pointing on) is built and live-passed 7 of 9 (§9); F7 and F8 are fixed and re-watched (§10, 4 of 4; the checklist 35 of 41). M43c's recon is done; M43c part 1 (`readFile`, the file selected in Explorer or on the desktop) is built 2026-12-16 with a 14-mutation pass and a packaged check; part 2 ("Choose a file…", Windows' open-file dialog on that press only) is built the same day with a 12-mutation pass. Her live pass 2026-12-17 ticked §11 15 of 15, no findings (the checklist 50 of 56). M44 (task engine, desktop) was started 2026-12-17, with the plan approved by Sejal (`docs/M44-plan.md`) and the §2 change recorded ("Added after v0 (M44)"). It is a bounded loop with "Show me" and "Do it", acting through UI Automation patterns and a closed list of keys, with no mouse clicks. M44a (recon) is done, R1 to R5 run by her. M44b (the engine against fakes, `core/task/`) is built, with 27 mutations caught; nothing is offered to a model until M44e. M44c (Show me: `pointTo`, a held box, her press judged in DIP, one shared click watcher, the notch row) is built, with 28 mutations caught; a step's line is shown, not spoken (her answer); its real-shell check passed 3 of 3 on her run. M44d (Do it: the do tools through `runStep`, the risky names and closed keys in core, ordinary windows only, the control found again exactly once before each act, no mouse clicks) is built; its real-shell check (`ask-recon task-act`) runs on her say. M44e (wiring and words) has its own plan, approved 2026-12-17: M44e-1 (the focus recon, her four runs: Alt then `SetForegroundWindow` 8 of 8) is done; M44e-2 (a running task lives in the jobs notch, the hotkey pauses it), M44e-3 (the window reader, the focus hand-back, main's wiring) and M44e-4 (`task` offered to the model with Pointing on and OpenAI) are built with their mutation passes. The eval ran on her say 2026-12-18 (chat 45 of 45, Realtime 42 of 45 after a wording fix; whole tasks 14 of 15), and `docs/M44-live-checklist.md` was written (41 boxes). **M44 closed 2026-12-18 with named gaps** after her live pass: 40 of 41 ticked, re-watches 5 of 9; findings F1 to F5 and F8 to F13, all fixed and re-watched except F5 (a hearing fault, queued), F12 (5.4, a browser walkthrough going round, measured and carried to M45) and F13's wording follow-up (deferred on her say); spec.md §9 M44. 6557 tests passed, 191 skipped, 263 of 264 files. M45 (websites) needs its own plan first. The chat model is `gpt-6.1-terra`
 since 2026-12-14, through OpenAI's Responses API (spec.md §3f): its paid evals are 83 of 85 and her live look is 3 of 3. M35, the
 public beta release, was finished inside M42 (`docs/M35-release-checklist.md`: B8 to B10 and H-B7b done
 there; H7, the demo video, is M42's open 5.3). M36, screen talk (screenshots sent with an
@@ -42,8 +43,9 @@ shows the sentence as written) is built and its re-watch is owed (`docs/caption-
 re-watched (`docs/notepad-font-live-checklist.md`, 3 of 4 ticked). Its F3 (the island covered
 what was pointed at) is fixed and re-watched; its F4 (a tall island has no clear place) is
 left as a known limit on her say.**
-The newest context file is `PROJECT_CONTEXT_UPDATE_12.md` (2026-12-10), a summary of M38 and M39
-and what comes next. `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07) summarizes M37 and taskbar
+The newest context file is `PROJECT_CONTEXT_UPDATE_14.md` (2026-12-18), a summary of M44 and what
+comes next (M45); `PROJECT_CONTEXT_UPDATE_13.md` (2026-12-17) covers M40 to M43, and
+`PROJECT_CONTEXT_UPDATE_12.md` (2026-12-10) M38 and M39. `PROJECT_CONTEXT_UPDATE_11.md` (2026-12-07) summarizes M37 and taskbar
 pointing, and `PROJECT_CONTEXT_UPDATE_10.md` (2026-12-05) M20 to M36. The detail for M20 to M37 and taskbar pointing lives in `spec.md` (§9's entry for
 each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live checklist:
 
@@ -365,6 +367,11 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   all three re-watched and working, and 1.13 and 1.15 then worked, then 9.12, 2.1 and 2.2, then 10.4 and 2.3, then 10.5 and 10.6 then 10.7, then 1.14 and 3.1–3.5 (46 of 95 ticked); P9 (Enter did not finish dictation over an elevated Notepad) is fixed and re-watched; section 4 worked, the chime too once logged and run quietly (P10); P11 (the list's scroll bar) is fixed and re-watched; P7 (the marker over the Voice Agent window) is fixed and re-watched, with its re-check at the draw; P8 (a near-empty read) did not reproduce; P6 (a switch `.env` held still moved) is fixed and re-watched; P3 is queued with M34; P4 was the transcript, not the notch, and is
   left as it is. `npm test`: 5132 across 216 files (215 run), 143 skipped.
 
+- **M44 (task engine, desktop: Show me and Do it).** Closed 2026-12-18 with named gaps (`docs/M44-plan.md`, M44a to
+  M44e). `docs/M44-live-checklist.md`: 40 of 41 ticked, re-watches 5 of 9; 5.4 (F12) is left for M45. Mutation passes
+  249 of 251 (the two left an equivalent and a deliberate duplicate). `npm test`: 6557 across 263 of 264 files, 191
+  skipped.
+
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.
 
@@ -380,15 +387,16 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 
 ## Read order for a fresh session
 1. `PROJECT_CONTEXT.md` — philosophy, still current
-2. `PROJECT_CONTEXT_UPDATE_13.md` — status through M43 (roadmap v2, hearing, the beta, web search and reading), and what comes next (M44)
-3. `docs/capabilities-roadmap.md` — roadmap v2, M40 to M51
-4. `PROJECT_CONTEXT_UPDATE_12.md` — M38 and M39
-5. `PROJECT_CONTEXT_UPDATE_11.md` — M37 and taskbar pointing
-6. `PROJECT_CONTEXT_UPDATE_10.md` — M20 to M36
-7. `spec.md` §9 (M20 to M43) and the checklists above — the detail behind them
-8. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
-9. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
-   through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus
+2. `PROJECT_CONTEXT_UPDATE_14.md` — status through M44 (the task engine on the desktop), and what comes next (M45)
+3. `PROJECT_CONTEXT_UPDATE_13.md` — M40 to M43 (roadmap v2, hearing, the beta, web search and reading)
+4. `docs/capabilities-roadmap.md` — roadmap v2, M40 to M51
+5. `PROJECT_CONTEXT_UPDATE_12.md` — M38 and M39
+6. `PROJECT_CONTEXT_UPDATE_11.md` — M37 and taskbar pointing
+7. `PROJECT_CONTEXT_UPDATE_10.md` — M20 to M36
+8. `spec.md` §9 (M20 to M44) and the checklists above — the detail behind them
+9. `PROJECT_CONTEXT_UPDATE_9.md` — M17 to M19, if you need them
+10. Only if you need the history of *how* we got here: `PROJECT_CONTEXT_UPDATE.md`
+    through `PROJECT_CONTEXT_UPDATE_8.md` in numeric order, plus
    `future_scope_post_m14.md`
 
 ## What's superseded (don't treat these as current status)
@@ -421,3 +429,7 @@ This index is re-checked at every milestone close-out (`.claude/skills/milestone
 - `PROJECT_CONTEXT_UPDATE_11.md`: M37 and taskbar pointing - still accurate about them, but its
   status and "what the next session needs" (M38) are done. M38 and M39 are covered by
   `PROJECT_CONTEXT_UPDATE_12.md`.
+- `PROJECT_CONTEXT_UPDATE_12.md`: M38 and M39 - still accurate about them, but its status and "what the next
+  session needs" are done. M40 to M43 are covered by `PROJECT_CONTEXT_UPDATE_13.md`.
+- `PROJECT_CONTEXT_UPDATE_13.md`: M40 to M43 - still accurate about them, but its status and "what the next
+  session needs" (start M44) are done. M44 is covered by `PROJECT_CONTEXT_UPDATE_14.md`.

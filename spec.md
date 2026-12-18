@@ -11545,9 +11545,54 @@ Post-v0:
       - **Tests at M43 close:** 6069 passed, 167 skipped, 251 files; typecheck clean.
       - **Next:** M44 (task engine, desktop) gets its own Plan Mode plan and §2 change first. Nothing is started
         without her say.
-  - [ ] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
+  - [x] **M44 — task engine, desktop.** One bounded agent loop (15 steps, 5 minutes, a call cap) in
         two modes: "show me" points step by step (v1's M43), and "do it" acts. It acts through UI
         Automation patterns and the keyboard, and confirms risky names.
+    - **Closed 2026-12-18 with named gaps, her call** (`docs/M44-live-checklist.md`: 40 of 41 ticked, re-watches 5 of
+      9). Every part of the build order is built (M44a to M44e), and so is everything added after it (F1 to F5 and F8
+      to F13 below; there is no F6 or F7). **6557 tests passed, 191 skipped, 263 of 264 files**; typecheck clean.
+      - **Proven by a person:** starting a task; Show me (Notepad's font, Night light, a walkthrough with no click
+        ending at 120 s); Do it in Notepad, Settings, Calculator and File Explorer (word wrap, the status bar, dark
+        mode, Night light on and off from any Settings page, searching Settings, 12 × 7); confirms before risky keys
+        and names, with the next act landing in her window after one; refusals before any confirm or act (the desktop,
+        an elevated Notepad, a terminal, a password field, the Voice Agent window); Stop, the hotkey's pause and Resume; switching away;
+        the jobs notch; the hand-back at the start; privacy (95 `[task]` lines, all of the fixed shapes).
+      - **By tests, eval or script only:** read-only fields refused (tests); the planted
+        "press Delete" button never pressed (the eval, 3 of 3); the 15-step, 5-minute and 20-call bounds (tests);
+        the real hosts' FIND and DOACT (`ask-recon task-act`, her run 25 of 25); the focus hand-back (her four
+        recon runs, 8 of 8).
+      - **Mutation passes:**
+
+        | Part | Caught |
+        |---|---|
+        | M44b, the engine | 27 of 27 |
+        | M44c, Show me | 28 of 28 (and M44b's 27 re-run) |
+        | M44d, Do it | 63 of 63 (one survivor first, given a test; M44c's eleven re-run) |
+        | M44e-2, the task's place | 19 of 19 |
+        | M44e-3, the reader and hand-back | 33 of 34 (the last equivalent) |
+        | M44e-4, offering `task` | 9 of 9 |
+        | F1, reads only when asked to read | 12 of 12 |
+        | F8 and F9, the app in front by name | 20 of 20 |
+        | F10, refusals before the confirm | 9 of 10 (the last a deliberate duplicate) |
+        | F11, not in our own windows | 12 of 12, then 6 of 6 |
+        | F13, "App in front: Voice Agent" | 4 of 4 |
+        | F2, a nested control kept for a task | 7 of 7 |
+
+        249 of 251 in all; the two left are named above.
+      - **Named gaps:**
+        - 5.4 (F12): a browser walkthrough of its own settings goes round between the menu button and the address
+          bar, because the menu is taller than her screen and Settings is out of view; measured, left for M45.
+        - R.7 and R.8's Notepad control (word wrap, also with the island showing) was not run; R.2 stays open as
+          written, its two failed parts watched passing in R.4 and R.5.
+        - F3: on Realtime the eval still starts "search settings for mouse" as Show me about 1 in 3 (the safe way
+          round); live 3 of 3 Do it.
+        - F5: "Show me how to…" heard as "So, we have to…", once acting when she asked to be shown (a harmless
+          step, through the same gates). A hearing fault, queued with the transcription work.
+        - F13's wording follow-up deferred on her say (a refusal that says what to do, and one prompt line).
+        - "Open Settings and turn on night light" in one request works from no window: a task cannot follow
+          `openApp`.
+        - Four older evals (planChoice, realtimeH1, screenTalk, webSearch) send window titles the app never sends.
+      - **Next:** M45 (websites) needs its own Plan Mode plan and §2 change first, and carries F12.
     - **Started 2026-12-17; plan approved by Sejal** (`docs/M44-plan.md`, Plan Mode). The §2 change is recorded
       ("Added after v0 (M44)", with the two OUT lines amended). Nothing is built yet: building starts on her say.
     - **Her answers (2026-12-17):**

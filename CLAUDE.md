@@ -66,7 +66,7 @@ truth for scope, stack, and decisions.
   caught; the packaged check passed; spec.md §9 M43c). **M43c part 2 is built** (2026-12-16: "Choose a file…" on
   the no-file reply opens Windows' open-file dialog on that press only; the file picked runs as a job; 12 mutations
   caught). Her live pass 2026-12-17: §11 15 of 15 ticked, no findings
-  (the checklist 50 of 56). **M44 (task engine, desktop) is started, plan approved by Sejal 2026-12-17**
+  (the checklist 50 of 56). **M44 (task engine, desktop) closed 2026-12-18, plan approved by Sejal 2026-12-17**
   (`docs/M44-plan.md`). The §2 change is recorded. **M44a (recon) is done** (R1 to R5 run by her,
   `docs/M44a-recon-runs.md`; fixtures in `tests/fixtures/uia/m44`). **M44b (the engine against fakes) is built**
   (2026-12-17: `core/task/`, every step through `runStep`; 27 mutations caught; nothing offered to a model until
@@ -80,8 +80,11 @@ once before each act (`FIND` then `DOACT`), typing checked against the focus, no
 notch, the hotkey pauses it; 19 mutations caught) are done. M44e-3 (the window reader by root owner, the focus
 hand-back as measured, main's `TaskSetup`; 33 of 34 mutations, the last equivalent) and M44e-4 (`task` offered with
 Pointing on and OpenAI, a stub saying why otherwise, one prompt line; 9 of 9) are built. The eval ran on her say (spec.md §9 M44e:
-chat 45 of 45, Realtime 42 of 45 after the wording fix; loop 14 of 15). `docs/M44-live-checklist.md` is written
-(41 boxes); her live pass is next. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+chat 45 of 45, Realtime 42 of 45 after the wording fix; loop 14 of 15). **M44 closed 2026-12-18 with named gaps**
+(`docs/M44-live-checklist.md`: 40 of 41 ticked; spec.md §9 M44): 5.4, a browser walkthrough going round (F12,
+measured: the menu is taller than her screen), carried to M45; R.7 and R.8's Notepad control not run; F3 still Show me
+about 1 in 3 on Realtime; F5 a hearing fault, queued; F13's wording deferred on her say. M45 gets its own Plan Mode
+plan and §2 change first. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -572,6 +575,25 @@ patterns behind them — each cost a real debugging session.
   installer into `%LOCALAPPDATA%\voice-agent-updater` for smaller updates, and its uninstaller never removes it:
   126 MB left on every PC, in no file of this repo. Only C3's real install and uninstall, run from an ordinary
   terminal, found it. The fix had to skip an update's uninstall, and `update-recon` now checks both ways.
+
+### M44
+
+- **A filter written for one feature decides what the next feature can do (F2).** Pointing's dedup rule hides a
+  nested control whose name matches a larger one: right for a box, which covers both, and wrong for acting. Settings'
+  Night light switch sits inside a same-named row that can do nothing, and the task reused pointing's list whole, so
+  "turn off night light" could only point at the row: two live failures and a recon of the page. M24's lesson again,
+  for a filter instead of a bound: when a feature reuses another's list, ask what each filter in it was for, and give
+  the new feature its own rule where the purpose differs (`hidesForTask`).
+- **"Which window was she in" has as many answers as the app has windows that stack (F11).** The hotkey's snapshot
+  skips the app's own windows (right for pointing), so a task ran in the app behind the Voice Agent window. The first
+  fix read the window truly in front, and the re-watch still went behind about half the time: pressed while the
+  island showed the last reply, the island was in front and the Voice Agent window under it. List every window passed
+  over, and re-watch in each state the app can be in at the press (the island up and hidden).
+- **A refusal the handler would make belongs before the confirm (F10).** On the desktop, "delete this file" asked
+  "Press Delete…?", she approved, and only then did the handler refuse, because the desktop is never acted on.
+  Nothing was pressed, but she approved an act that could not happen: M21's lesson, met this time by a check placed
+  after the gate rather than by a reformat. Judge every refusal an act can meet in what runs before the dialog (its
+  narration and confirm summary), and again in the handler.
 
 ## Scope added mid-milestone
 

@@ -1293,7 +1293,7 @@ Step 6 — recall reveals it        🧠 target:dashboard → https://new… (co
 `instanceof` checks fail at random (M35). The launcher starts vitest in the real spelling, and a
 bare `npx vitest` from a mis-cased folder stops with a message saying so.
 
-`npm test` runs everything (3624 tests across 154 files, plus 96 opt-in checks that skip themselves — the real-model evals and one real-Piper check): the planner, each tool, the memory engine, the risk gates,
+`npm test` runs everything (6557 tests across 263 files at M44's close, plus 191 that skip themselves, among them the real-model evals and one real-Piper check): the planner, each tool, the memory engine, the risk gates,
 the LLM-provider factory, the voice state machine, the dictation state machine, the Gmail reply
 flow, the Notion page-writing flow, the calendar tools, and both eval suites. All headless against `MockShell`, a
 `MockInputInjector` standing in for real `SendInput`, fake Gmail/Notion tabs, a fake calendar and a fake Google token endpoint, and jsdom
@@ -1464,6 +1464,14 @@ and leaves a **draft** release; a person publishes it (`release.yml`). An instal
 A real install was taken from one version to the next on this PC (`scripts/update-recon.mjs`).
 **5603 tests green across 233 files (143 skipped).**
 
+**Tasks: Show me and Do it (M44, closed 18 Dec 2026).** With Pointing on and OpenAI, "show me how to…" walks you
+through a task in the app in front, one box at a time, and "turn on…" does it through UI Automation patterns and a
+closed list of keys, never a mouse click. One bounded loop (`src/core/task/`): 15 steps, 5 minutes, 20 model calls,
+one task at a time, every step through `runStep`; risky names and keys are always confirmed; never in the app's own,
+elevated, terminal or browser windows, or a password field. Plan `docs/M44-plan.md`; live checklist
+`docs/M44-live-checklist.md`, 40 of 41 ticked, with named gaps in spec.md §9 M44 (5.4, a browser walkthrough, goes to
+M45). **6557 tests green across 263 files (191 skipped).**
+
 **To release a version:** change `version` in `package.json`, commit and push, then
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
 Releases. Read it, then press **Publish**.
@@ -1475,7 +1483,7 @@ things: the app used by many people, and doing tasks by voice. In order:
 3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
    with each user bringing their own key (M42, closed 2026-12-16; signing waits on SignPath Foundation).
 4. Web search and reading files and pages (M43, closed 2026-12-17).
-5. A task engine that does things for you, in desktop apps (M44) and on websites (M45).
+5. A task engine that does things for you, in desktop apps (M44, closed 2026-12-18) and on websites (M45).
 6. Pointing and clicking where Windows exposes no controls (M46).
 7. Routines (M47), more apps (M48) and learned preferences (M49).
 8. Hosted accounts (M50), then Mac (M51).

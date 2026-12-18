@@ -1129,6 +1129,14 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    window; the task model (`OpenAILLMClient.nextTaskStep`, Responses API) gets the goal, her words, every earlier
    result and that read (screen text as data, never logged), and picks one tool. Every step goes through the
    planner's `runStep`: registry, validation, tier, narration, confirm.
+   - **The control list (`core/task/controls.ts` `taskWindow`)** is pointing's list (`keptElements`, M16) with one
+     change (F2): a larger element hides a nested one with a matching name only when it can do everything the
+     nested one can (`hidesForTask`). Pointing's rule hid Settings' Night light switch inside its same-named row,
+     which can do nothing. Controls outside the window are dropped, as for pointing: a browser menu taller than the
+     screen loses its last items (F12, a gap for M45).
+   - **Refusals come first (F10):** an act's narration and confirm summary judge every refusal it could meet (the
+     window's kind, an unsupported action, greyed out, a password or read-only field) before any line or dialog;
+     the handler judges them again.
    - **Show me (M44c):** `pointTo` holds a box until her press lands inside it (judged in DIP, one shared click
      watcher), for up to 2 minutes.
    - **Do it (M44d):** UI Automation patterns and a closed list of keys through `WindowsTaskHands`; the host finds
