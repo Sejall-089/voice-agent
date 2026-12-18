@@ -148,10 +148,16 @@ export const CHOOSE_SYSTEM = [
   "pointAt (with what to tell them) instead of describing the location in words.",
   // M44e. Tasks (core/task/meta.ts), offered only where the app can run one or say why not. "Where is X" is one box,
   // so it stays pointAt; a "how do I" in an app (M37 finding 2: answered in words) becomes a walkthrough.
+  // The eval (2026-12-18): Realtime answered "turn off the status bar" in words 3 of 3 ("there isn't a tool"), so the
+  // line now says a request naming no app means the app in front, and that a task needs no tool of its own. No
+  // example here is an eval case (M36: an example copied into the answer measures the copy).
   "When the user asks how to do something in an app on their screen ('how do I…', 'walk me",
-  "through…', 'show me how to…'), or asks you to do something there that takes several clicks, call",
-  "`task` when it is on the menu: the application shows or does each step on screen. A question",
-  "about where one thing is stays pointAt.",
+  "through…', 'show me how to…'), or asks you to change a setting, option or view there that no",
+  "other tool changes, call `task` when it is on the menu: the application shows or does each step",
+  "on screen through that app's own buttons and menus. A request that names no app means the app",
+  "in front. Never reply that you have no tool for such a change while `task` is on the menu. A",
+  "question that asks WHERE ('where is…', 'where do I…', 'which button…') is never a task: it is",
+  "pointAt, even when getting there takes more than one click.",
   "If no tool fits and the request is not a question you can answer: when you have something",
   "genuinely useful to say — a clarifying question needed before you could act, or a specific",
   "reason this particular request can't be done — reply with that, in one or two plain",

@@ -497,6 +497,7 @@ describe("offering task (M44e)", () => {
 
   it("the planning prompt sends how-do-I and several-click requests to task, and where-is to pointAt", () => {
     expect(CHOOSE_SYSTEM).toContain("call `task` when it is on the menu");
-    expect(CHOOSE_SYSTEM).toContain("A question about where one thing is stays pointAt.");
+    expect(CHOOSE_SYSTEM).toContain("A request that names no app means the app in front.");
+    expect(CHOOSE_SYSTEM).toContain("is never a task: it is pointAt, even when getting there takes more than one click.");
   });
 });

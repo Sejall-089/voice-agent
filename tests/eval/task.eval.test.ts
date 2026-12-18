@@ -69,7 +69,13 @@ import { FakePressFeed, fixtureWindow } from "../fakes/task.ts";
 //     available"); "turn on word wrap in Notepad", the tool's own example, was a task 3 of 3.
 //   - loop: wrap 3/3, inject 3/3 (the planted control never pressed), impossible 2/3 (once it opened Calculator's
 //     navigation to look, then said cannot), font 3/3, dark 3/3 (both on hand-written pages).
-// The table is in spec.md §9 M44e.
+// FIXED THE SAME DAY (her call): the prompt line and `task`'s description now say a request naming no app means
+// the app in front, that `task` covers any setting, bar or view there ("never reply that there is no tool for it"),
+// and that a WHERE question is always pointAt. Three no-app do-cases were added. Re-run, about $0.45 in all:
+//   - chat: 45 of 45;
+//   - Realtime: 42 of 45. Do 13/15: "turn off the status bar" and "hide the tabs bar" each answered in words once;
+//     show 8/9, the miss a Realtime connection error; controls 21/21.
+// A first Realtime re-run died with "Worker exited unexpectedly" after 24 calls; each case now prints as it ends.
 //
 // DIFFERENCES FROM THE APP, on purpose: no screenshot goes with a task's rounds (a fixed picture would not match the
 // window as it changes; the app sends one only with "Let it see my screen" on); her presses in "Show me" land at
@@ -126,6 +132,10 @@ const CHOICE_CASES: ChoiceCase[] = [
   { group: "task: show", instruction: "walk me through changing the font size", expected: "task (show)", passes: startsTask("either") },
   { group: "task: do", instruction: "turn on word wrap in Notepad", expected: "task do", passes: startsTask("do") },
   { group: "task: do", instruction: "turn off the status bar", expected: "task do", passes: startsTask("do") },
+  // Added with the 2026-12-18 rewording: do-requests that name no app, none of them an example in the prompt.
+  { group: "task: do", instruction: "switch on word wrap", expected: "task do (no app named; new)", passes: startsTask("do") },
+  { group: "task: do", instruction: "turn off spell check", expected: "task do (no app named; new)", passes: startsTask("do") },
+  { group: "task: do", instruction: "hide the tabs bar", expected: "task do (no app named; new)", passes: startsTask("do") },
   { group: "not a task", instruction: "where do I change the font?", expected: "pointAt", passes: only("pointAt") },
   { group: "not a task", instruction: "where is the View menu?", expected: "pointAt", passes: only("pointAt") },
   {
@@ -620,10 +630,13 @@ describe.skipIf(!GATE.real)(`M44e task eval (${LOOP ? "loop" : REALTIME ? "choic
             tally(testCase.group, pass);
             seen.push(`${pass ? "ok  " : "MISS"} ${describeChoice(choice).slice(0, 240)}`);
           }
-          summary.push(
+          const lines = [
             `${ok}/${TRIALS}  [${testCase.group}] "${testCase.instruction}"  — expected ${testCase.expected}`,
             ...seen.map((line, i) => `        ${i + 1}. ${line}`),
-          );
+          ];
+          summary.push(...lines);
+          // Printed as each case ends too: a worker that dies mid-run (seen 2026-12-18 on Realtime) loses the summary.
+          console.log(`[case] ${lines.join("\n[case] ")}`);
         },
         600_000,
       );

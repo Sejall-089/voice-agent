@@ -12109,7 +12109,7 @@ Post-v0:
           Not OpenAI is checked first: turning Pointing on would not be enough.
         - **One `CHOOSE_SYSTEM` line**, after `pointAt`'s: "how do I…", "walk me through…", "show me how to…" in an
           app, or a request there taking several clicks, call `task` when it is on the menu; "where one thing is"
-          stays `pointAt`. `TASK_TOOL`'s own example "where do I turn on dark mode" became "walk me through turning
+          stays `pointAt` (reworded after the eval, below). `TASK_TOOL`'s own example "where do I turn on dark mode" became "walk me through turning
           on dark mode", so the two never disagree. Unmeasured: the eval runs on her say (about $2).
         - **Docs:** README "Things to say" (two rows), PRIVACY.md (what a task sends; what it can do on screen) and
           `privacy.txt` regenerated, ARCHITECTURE.md §4n.
@@ -12139,8 +12139,31 @@ Post-v0:
         - **Differences from the app:** no screenshot with a task's rounds; her presses land at once; a confirm is
           declined.
         - **The gate now counts task rounds** (`guardClient` wraps `nextTaskStep`), so the cap covers them.
-        - **Open, her call:** the Realtime refusal of a do-request that names no app (a prompt wording change, light
-          process), and the chat model's one "where" sent to a task.
+        - **Fixed the same day, her call ("Fix it first"; light process, prompt wording):**
+          - **The wording.** `CHOOSE_SYSTEM`'s task line now covers changing "a setting, option or view there that no
+            other tool changes". It adds: "A request that names no app means the app in front. Never reply that you
+            have no tool for such a change while `task` is on the menu." It also says a question that asks WHERE ("where
+            is…", "where do I…", "which button…") is never a task, even when getting there takes more than one click.
+          - **Why the WHERE line.** The first rewording sent "where do I change the font?" to a task 2 of 3 on the chat
+            model.
+          - **`task`'s own description** now says it covers any setting, option, bar, panel or view in the app, works
+            through the app's own buttons and menus, "never reply that there is no tool for it", and that a request
+            naming no app means the app in front. It was the prompt line alone that left Realtime at 10 of 15 do.
+          - **New eval cases.** Three do-cases that name no app were added: "switch on word wrap", "turn off spell
+            check" and "hide the tabs bar". None of them is an example in the prompt.
+          - **Results:**
+
+            | Planner | Do | Show | Not a task | All |
+            |---|---|---|---|---|
+            | Chat model | 15 of 15 | 9 of 9 | 21 of 21 | 45 of 45 |
+            | Realtime | 13 of 15 | 8 of 9 | 21 of 21 | 42 of 45 |
+
+            Realtime's do misses: "turn off the status bar" and "hide the tabs bar" were each answered in words once
+            ("there isn't a supported tool"). Its show miss was a Realtime connection error, not a choice.
+          - **Caveat.** "where do I…" is now named in the prompt, so that case partly measures the wording.
+          - **Cost.** The re-runs cost about $0.45, so the eval's total is about $0.65.
+          - **A worker crash.** One Realtime re-run died with "Worker exited unexpectedly" after 24 calls, the same
+            crash seen twice in the full suite. The eval now prints each case as it ends.
   - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
