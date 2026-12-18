@@ -31,6 +31,14 @@ export interface FrontAppFacts {
 }
 
 const FRAME_HOST = "applicationframehost";
+
+// M44 F13. The app itself, told by name when the Voice Agent window was the one in front at the hotkey: the
+// snapshot skips our own windows (M16.11), so the host would otherwise name the app behind it (her R.7: "I can't
+// directly toggle dark mode in Claude"). Fixed words, read through the same rules as any other app.
+export const VOICE_AGENT_FACTS: FrontAppFacts = {
+  own: { process: "voice-agent", description: "Voice Agent", product: "Voice Agent" },
+  hosted: null,
+};
 export const FRONT_APP_MAX = 40;
 // Letters and digits of any script, spaces, and . & + ' ( ) - only.
 const PLAIN = /^[\p{L}\p{N} .&+'()-]+$/u;

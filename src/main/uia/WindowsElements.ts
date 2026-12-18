@@ -8,7 +8,7 @@ import { isStillCurrent } from "./stillCurrent.ts";
 import { judgeSelection, type SelectionFacts } from "../../core/files/selection.ts";
 import type { ActRequest, FindReply, FocusReply, FoundElement } from "../../core/task/act.ts";
 import type { TargetFacts } from "../../core/task/targets.ts";
-import type { FrontAppFacts } from "../../core/screen/frontApp.ts";
+import { VOICE_AGENT_FACTS, type FrontAppFacts } from "../../core/screen/frontApp.ts";
 import type { Front } from "../../core/task/follow.ts";
 import type { TaskElement } from "../../core/task/types.ts";
 import type {
@@ -873,6 +873,9 @@ export interface WindowsElementsOptions {
   // Returning null means "whatever is in the foreground now", which is right only for a caller
   // that has not stolen focus.
   target: () => number | null;
+  // M44 F13. The Voice Agent window was in front at the hotkey (core/task/targets.ts `startedInVoiceAgent`). The
+  // target skips it (M16.11), so `frontApp` would name the app behind it; it names the Voice Agent instead.
+  voiceAgentInFront?: () => boolean;
 }
 
 export class WindowsElements implements ElementSurface {
@@ -1008,6 +1011,8 @@ export class WindowsElements implements ElementSurface {
 
   // M44 F8. What the snapshotted window's program says about itself; null with no snapshot (no app to name).
   async frontApp(): Promise<FrontAppFacts | null> {
+    // F13 (her R.7): with the Voice Agent window in front, the answer named Claude, the window behind it.
+    if (this.options.voiceAgentInFront?.() === true) return VOICE_AGENT_FACTS;
     if (this.options.target() === null) return null;
     const line = await this.send(`FRONTAPP ${this.handle()}`, PROBE_TIMEOUT_MS);
     const facts = parseFrontAppLine(line);

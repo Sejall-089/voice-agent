@@ -331,7 +331,9 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   in words: "I can't directly toggle dark mode in Claude from here." Nothing ran, so it is safe, but the words name
   the app BEHIND: the planner's "App in front:" (F8) is read from the hotkey's snapshot, which skips our windows
   (M16.11), so it said Claude. When the Voice Agent window was among the windows passed over, it should name no app
-  (or the Voice Agent). Open; wording only.
+  (or the Voice Agent). **Fixed 2026-12-18** (her call): with the Voice Agent window among the windows passed over
+  (the same judge as F11), the reader names "Voice Agent" without asking the host about the window behind, so the
+  request says `App in front: Voice Agent`. 4 of 4 mutations caught. Re-watch: R.8.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
@@ -387,3 +389,8 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   said it can't toggle dark mode in Claude: F13), and no `[task]` line at all. The "Stopped. I did 1 step before
   that." rows in her photo's history are R.6's tries at 7:14 to 7:15 PM, before this fix. The Notepad control was
   not run, so the box stays open.)*
+- [ ] **R.8 (F13, and R.7's control)** Restart the app. With the **Voice Agent window** in front of another app, **say**
+      "can you turn on dark mode?" three times, pressing the hotkey while the last reply is still showing. **Expect:**
+      each time either "I don't act in my own windows." or words that do **not** name the app behind (no "Claude");
+      nothing changes behind; no `[task]` line. Then click into **Notepad** and **say** "turn on word wrap", once more
+      with the reply still showing: it runs both times.

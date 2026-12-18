@@ -4,9 +4,9 @@ import { APP_IN_FRONT_LABEL, renderRequest } from "../src/core/llm/prompt.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { Planner } from "../src/core/planner.ts";
 import { buildRegistry } from "../src/core/registry.ts";
-import { FRONT_APP_MAX, frontAppName, type FrontAppFacts, type ProcessLabel } from "../src/core/screen/frontApp.ts";
+import { FRONT_APP_MAX, VOICE_AGENT_FACTS, frontAppName, type FrontAppFacts, type ProcessLabel } from "../src/core/screen/frontApp.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
-import { parseFgLine, parseFrontAppLine } from "../src/main/uia/WindowsElements.ts";
+import { WindowsElements, parseFgLine, parseFrontAppLine } from "../src/main/uia/WindowsElements.ts";
 import type { CapturedContext } from "../src/core/types.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { FakeElements } from "./FakeElements.ts";
@@ -145,3 +145,40 @@ describe("parseFgLine (the host's FG reply)", () => {
     expect(parseFgLine("ERR host")).toEqual({ target: null, passed: [] });
   });
 });
+
+// M44 F13 (her R.7): with the Voice Agent window in front, three answers said "I can't directly toggle dark mode in
+// Claude": the snapshot skips our windows, so the app named was the one behind.
+describe("the Voice Agent window in front is named as the Voice Agent (F13)", () => {
+  function reader(voiceAgentInFront: boolean) {
+    const r = new WindowsElements({ target: () => 4242, ownWindows: () => [], voiceAgentInFront: () => voiceAgentInFront });
+    const sent: string[] = [];
+    (r as unknown as { send: (command: string) => Promise<string> }).send = async (command: string) => {
+      sent.push(command);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return `FRONTAPP ${b64("claude")} ${b64("Claude")} - - - -`;
+    };
+    return { r, sent };
+  }
+
+  it("names the Voice Agent, through the same rules as any app, and never asks the host about the window behind", async () => {
+    expect(frontAppName(VOICE_AGENT_FACTS)).toBe("Voice Agent");
+    const inFront = reader(true);
+    expect(frontAppName(await inFront.r.frontApp())).toBe("Voice Agent");
+    expect(inFront.sent).toEqual([]);
+  });
+
+  it("names the app the snapshot found otherwise, as before", async () => {
+    const behind = reader(false);
+    expect(frontAppName(await behind.r.frontApp())).toBe("Claude");
+    expect(behind.sent).toEqual(["FRONTAPP 4242"]);
+  });
+
+  it("the planner tells the model 'App in front: Voice Agent'", async () => {
+    const elements = new FakeElements({ trees: [], app: VOICE_AGENT_FACTS });
+    const w = world(elements);
+    await w.run("Can you turn on dark mode?");
+    expect(w.llm.lastContext?.activeApp).toBe("Voice Agent");
+    expect(renderRequest("Can you turn on dark mode?", w.llm.lastContext as CapturedContext, null)).toContain(`\n${APP_IN_FRONT_LABEL} Voice Agent`);
+  });
+});
+

@@ -12254,7 +12254,10 @@ Post-v0:
           the real host checked. **Her re-watch R.7: the refusal half passed** (5.1 ticked; 37 of 41): six tries,
           several pressed with the last reply up, three refused in the code's words, three answered in words by the
           model, no `[task]` line. Its Notepad control was not run. **F13**, open, wording only: those three answers
-          named Claude, because "App in front:" is read from the snapshot, which skips our windows. Four older evals (planChoice, realtimeH1,
+          named Claude, because "App in front:" is read from the snapshot, which skips our windows. **F13 fixed
+          2026-12-18** (her call): with the Voice Agent window among those passed over, `WindowsElements.frontApp`
+          returns `VOICE_AGENT_FACTS` without asking the host, so the request says "App in front: Voice Agent". 4 of 4
+          mutations caught. Re-watch R.8 owed, with R.7's Notepad control. Four older evals (planChoice, realtimeH1,
           screenTalk, webSearch) still send titles the app never sends: queued.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.

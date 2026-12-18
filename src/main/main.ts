@@ -786,6 +786,11 @@ app.whenReady().then(async () => {
   // M44 F11. The windows on screen passed over at the hotkey (all ours): a task refuses when the Voice Agent window
   // was among them.
   let passedAtHotkey: readonly number[] = [];
+  // M44 F11 and F13: one judge, read by the task (refused) and by the app's name the planner is told ("Voice Agent").
+  const voiceAgentWasInFront = (): boolean => {
+    const voiceAgent = settingsWindow.window();
+    return startedInVoiceAgent(passedAtHotkey, voiceAgent === null || voiceAgent.isDestroyed() ? null : handleOf(voiceAgent));
+  };
 
   const handleOf = (w: BrowserWindow): number => {
     try {
@@ -807,6 +812,7 @@ app.whenReady().then(async () => {
           const voiceAgent = settingsWindow.window();
           return voiceAgent === null || voiceAgent.isDestroyed() ? [] : [handleOf(voiceAgent)];
         },
+        voiceAgentInFront: voiceAgentWasInFront,
       })
     : null;
   elementsSurface = elements;
@@ -1582,10 +1588,7 @@ app.whenReady().then(async () => {
       elements,
       injector,
       snapshot: () => pointTarget,
-      ownInFront: () => {
-        const voiceAgent = settingsWindow.window();
-        return startedInVoiceAgent(passedAtHotkey, voiceAgent === null || voiceAgent.isDestroyed() ? null : handleOf(voiceAgent));
-      },
+      ownInFront: voiceAgentWasInFront,
       // Every window of ours but the Voice Agent window, which she opens herself: going there is her moving on.
       ownWindows: () => {
         const voiceAgent = settingsWindow.window();
