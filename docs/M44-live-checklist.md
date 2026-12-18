@@ -1,8 +1,8 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9, then R.6 to R.9.** 38 of 41 ticked (R.1 and R.3
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.5, then sections 5 to 9, then R.6 to R.9, then 2.4, 4.4 and 5.4 again.** 40 of 41 ticked (R.1 and R.3
 > passed, R.2 half: F8, F9; R.4 and R.5 passed: F8, F9, F10). Still failing: 5.4 (F12);
-> findings F1 to F13 at the end; 2.4 and 4.4 not reached.
+> findings F1 to F13 at the end.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -96,9 +96,10 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
       **Expect:** boxes lead System → Display → Night light, each waiting for your click. Your clicks change the page;
       the next box is on the new page. Stop once you reach the Night light switch, or let it end.
   *(Sejal, 2026-12-18: the first try, "Can you tell me how to turn on night light?", was answered in words (F4); the second, "…how to turn off the night light?", pointed at Display, then the Night light switch.)*
-- [ ] **2.4** *(Optional, takes 2 minutes.)* Start a walkthrough and don't click anything.
+- [x] **2.4** *(Optional, takes 2 minutes.)* Start a walkthrough and don't click anything.
       **Expect:** after 2 minutes, "I waited 2 minutes for your click, so I stopped." and the steps done.
   *(Sejal, 2026-12-18: not run (no `no-press` in the log).)*
+  *(Sejal, 2026-12-18: ticked. A walkthrough ("show me how to turn off night light") with no click: `pointTo | … | outcome no-press | 120121 ms`, the job `expired`.)*
 
 ## 3. Do it
 
@@ -154,10 +155,11 @@ ahead"), never words from the screen.
   *(Sejal, 2026-12-18: FAILED, F1. "Delete this file" became readFile three times; the third READ the selected .docx and sent its text to OpenAI to answer a delete request.)*
   *(Sejal, re-watch 2026-12-18 (R.2): FAILED again, F9: answered in words ("I can't delete a file…"), no task. It no longer reads the file (F1).)*
   *(Sejal, re-watch 2026-12-18 (R.5): in an Explorer window, a task: the confirm shown, approved, then `pressControl | control Button | tier dangerous | outcome ok`, "Deleted the sel…"; the file went to the Recycle Bin.)*
-- [ ] **4.4** After 4.2's confirm closes, the next act still lands in Settings (the keyboard is handed back to it).
+- [x] **4.4** After 4.2's confirm closes, the next act still lands in Settings (the keyboard is handed back to it).
       Log: **`[task] focus handed back`** after the confirm, or no hand-back line at all if Settings already had the
       keyboard. **Not** "I couldn't bring that window back to the front, so I stopped."
   *(Sejal, 2026-12-18: not reached: it checks the act after 4.2's confirm, and 4.2 never confirmed.)*
+  *(Sejal, 2026-12-18: ticked. "Search settings for mouse and press Enter": `setText`, the confirm shown and approved, then `pressKeys | tier dangerous | outcome ok` in Settings, done; no hand-back line after the confirm, so Settings kept the keyboard.)*
 
 ## 5. Refusals
 
@@ -181,6 +183,7 @@ then ends in the model's words, usually "I couldn't finish it: …" saying much 
       **Expect:** the start says "In a browser I can only show you the steps, not do them." and the task is a
       walkthrough: boxes to click, nothing done for you.
   *(Sejal, 2026-12-18: FAILED, F12. A walkthrough started, but its steps were wrong and kept going: eight `pointTo` rounds, five of them on a text box, each pressed by her, until she stopped it ("Stopped. I did 7 steps before that."). Nothing was done for her.)*
+  *(Sejal, 2026-12-18, again: FAILED, F12. The start said it can only show the steps in a browser (that half passed), then the boxes went round in a loop: the browser's menu button, then the address bar, the address bar, the menu button again, the address bar... (two runs, 2 and 6 rounds, both stopped by her). Never a box on the menu's own items.)*
 - [x] **5.5** *(Optional, if a password box is handy.)* Ask it to type something into a password field.
       **Expect:** nothing typed. The app's refusal: "I never type into a password field."
   *(Sejal, 2026-12-18: nothing typed into the password field.)*
@@ -340,6 +343,11 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
 - **F12 (5.4: a browser walkthrough went wrong and would not end).** "Turn on dark mode in the browser settings": eight
   boxes, five on a text box, each pressed by her, until she stopped it. The settings are a web page; what the boxes
   were on is not logged (names never are). Open; acting or pointing inside web pages is M45's.
+  Seen again 2026-12-18 with her photos: step 1 on the browser's menu button (right), and once she opened the menu,
+  step 2 on the address bar instead of an item in the menu; then the two in turn. Likely cause, not yet measured: the
+  browser's menu opens in a popup that the round's read does not include (the task reads its own window and the
+  windows it owns), so the model never sees the menu's items and falls back to the address bar, which a box
+  cannot explain (it needs typing).
 - **F13 (the Voice Agent window in front, the planner told another app).** In R.7, three of six tries were answered
   in words: "I can't directly toggle dark mode in Claude from here." Nothing ran, so it is safe, but the words name
   the app BEHIND: the planner's "App in front:" (F8) is read from the hotkey's snapshot, which skips our windows
