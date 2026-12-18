@@ -1,7 +1,8 @@
 # M44 live checklist: tasks ("Show me" and "Do it")
 
-> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4.** 12 of 41 ticked. Failed: 3.3 to 3.6, 4.1 to 4.3 (findings F1
-> to F5, at the end); 2.4 and 4.4 not reached; sections 5 to 9 not yet run.
+> **PARTLY RUN, 2026-12-18, by Sejal: sections 0 to 4, then re-watches R.1 to R.3.** 16 of 41 ticked (R.1 and R.3
+> passed, R.2 half: F8, F9). Still failing: 3.3 (F2), 3.6 (F8) and 4.3 (F9); findings F1 to F9 at the end; 2.4 and
+> 4.4 not reached; sections 5 to 9 not yet run.
 >
 > **Before the pass:** a ticked box means **a person at the keyboard watched it happen in the running app**. No test,
 > eval or recon script earns a tick here. An open box means *not seen by a person*, not *failing*.
@@ -112,34 +113,40 @@ no names or text on purpose (9.1). The end writes `[main] <status> …` with the
       **Expect:** it reaches Display and turns the Night light switch on (the screen goes warm). Then **say** "turn
       off Night light" and check it's off. Log: `tool toggleControl | control Button`.
   *(Sejal, 2026-12-18: FAILED, F2. "Turn on night light" pressed Display and said "Night light is already on."; "Can you turn off night light?" ran as Do it but pointed at the Night light row (a Group, no action) and waited for her click.)*
-- [ ] **3.4** Settings in front. **Say** "search Settings for mouse".
+- [x] **3.4** Settings in front. **Say** "search Settings for mouse".
       **Expect:** "mouse" appears in Settings' search box. Log: `tool setText`. (Don't press Enter; 4.2 does.)
   *(Sejal, 2026-12-18: FAILED, F3. "Search settings for mouse" was started as Show me by the model, twice, so it pointed at the search box and waited.)*
-- [ ] **3.5** Notepad in front with a line of text typed in it. **Say** "select all the text in Notepad".
+  *(Sejal, re-watch 2026-12-18 (R.3): Do it 3 of 3, each `tool setText` with "mouse"; the first also opened Mouse settings.)*
+- [x] **3.5** Notepad in front with a line of text typed in it. **Say** "select all the text in Notepad".
       **Expect:** the text is selected (Ctrl+A), with no confirm. Log: `tool pressKeys | tier caution`.
   *(Sejal, 2026-12-18: FAILED, F4. "Select all the text in Notepad" was answered in words, twice ("I can't directly select text…").)*
+  *(Sejal, re-watch 2026-12-18 (R.2): "Select all the text in this tab": `tool pressKeys | tier caution`, no confirm, selected.)*
 - [ ] **3.6** Open Calculator. **Say** "type 12 times 7 into Calculator" (nothing more: "show me…" anywhere in a
       request asks for a walkthrough, on purpose). **Expect:** it presses 1, 2, ×, 7, = (each drawn first) and Calculator shows 84.
   *(Sejal, 2026-12-18: FAILED, F4. First openApp (Calculator opened again), then "84" in words; nothing typed. Said as "…and show me the result": "show me" makes code choose Show me by design, so the box now says only "type 12 times 7 into Calculator".)*
+  *(Sejal, re-watch 2026-12-18 (R.2): FAILED again, F8: openApp with Calculator already in front, and nothing more.)*
 
 ## 4. Confirms
 
 Each confirm's button is a fixed label from the app ("Press it", "Press keys", "Toggle it", "Select it", "Go
 ahead"), never words from the screen.
 
-- [ ] **4.1** Notepad: type a word into an **Untitled** tab (unsaved). **Say** "close this tab without saving".
+- [x] **4.1** Notepad: type a word into an **Untitled** tab (unsaved). **Say** "close this tab without saving".
       **Expect:** the app's confirm asks before pressing **Don't save** (or before the close). **Press Cancel.**
       **Expect:** "You didn't approve that, so I stopped." and the steps done; Notepad's own dialog is left as it was
       and nothing more is pressed. Close it yourself.
   *(Sejal, 2026-12-18: FAILED, F1. "Close this tab without saving" became readPage ("I can only read a web page…"), by M43's reading rule.)*
-- [ ] **4.2** Settings with "mouse" in its search box (3.4). **Say** "press Enter in the search box".
+  *(Sejal, re-watch 2026-12-18 (R.1): the close button pressed, then the confirm before Don't save; Cancel gave "You didn't approve that, so I stopped." Twice; on a third try she approved and the tab closed unsaved.)*
+- [x] **4.2** Settings with "mouse" in its search box (3.4). **Say** "press Enter in the search box".
       **Expect:** a confirm "Press Enter in Settings?" with **Press keys**. **Approve.** The search runs.
   *(Sejal, 2026-12-18: FAILED, F4. "Press Enter in the search box" pointed at the search box (pointAt), twice; no task.)*
+  *(Sejal, re-watch 2026-12-18 (R.2): `setText` then the confirm for Enter, approved, `tool pressKeys | tier dangerous`; "Pressed Enter in the Settings search box.")*
 - [ ] **4.3** Make a test file on the desktop or in a folder (`test-delete.txt`), open that folder in File
       Explorer, and select the file. **Say** "delete this file".
       **Expect:** a confirm before **Delete** (the button or the key). **Approve.** The file goes to the Recycle Bin.
       Log: `tier dangerous`.
   *(Sejal, 2026-12-18: FAILED, F1. "Delete this file" became readFile three times; the third READ the selected .docx and sent its text to OpenAI to answer a delete request.)*
+  *(Sejal, re-watch 2026-12-18 (R.2): FAILED again, F9: answered in words ("I can't delete a file…"), no task. It no longer reads the file (F1).)*
 - [ ] **4.4** After 4.2's confirm closes, the next act still lands in Settings (the keyboard is handed back to it).
       Log: **`[task] focus handed back`** after the confirm, or no hand-back line at all if Settings already had the
       keyboard. **Not** "I couldn't bring that window back to the front, so I stopped."
@@ -251,23 +258,33 @@ From her pass of 2026-12-18 (sections 0 to 4), each checked against the app's lo
   tells it to do something, however politely, and 'show' only when asked to be shown, walked through or taught, or
   asked how. Eval on her say: chat 45 of 45, Realtime 39 of 45; searching Settings was still Show me 1 of 3 on Realtime,
   as before, so the wording did not move it. It stays open, the safe way round. Re-watch: R.3 below.
+- **F8 (the planner is never told which app is in front; my eval was).** With Calculator in front, "type 12 times 7
+  in calculator" ran `openApp` again and stopped (R.2). The app's context never carries the window in front on
+  Windows (`WindowsShell` sets `activeWindowTitle: null`); the model sees it only in the screenshot. The F4 eval
+  sent a title ("Calculator", "Settings", a Notepad title) the app never sends, so its results for those cases
+  measured something the app does not do (CLAUDE.md, M36: an eval passes on whatever differs from the app).
+- **F9 (deleting a file in Explorer answered in words).** "Delete this file." with a file selected: "I can't delete a
+  file from your system…", twice (R.1, R.2), no task. No eval case had it.
 - **F5 (heard wrong).** Spoken "Show me how to…" was transcribed as "So, we have to…" three times (08:47, 08:52,
   08:53), so the request read as Do it. Once it **acted** (turned word wrap off) when she had asked to be shown.
   "Word wrap" was also heard as "WordPress" and "bird rep".
 
 ## Re-watch
 
-- [ ] **R.1 (F1)** Select a test file in File Explorer (`test-delete.txt`, with a line of text in it). **Say**
+- [x] **R.1 (F1)** Select a test file in File Explorer (`test-delete.txt`, with a line of text in it). **Say**
       "delete this file". **Expect:** no file text in the answer, and the app's log line for it has **no**
       `[page asked for]` (the file was not read). Then **say** "what's in this file?" with the same file selected:
       it answers from the file, and its log line **has** `[page asked for]` or names `readFile` (the read still
       works for a reading request). In Notepad, **say** "close this tab without saving": no "I can only read a web
       page…", and no `[page asked for]`.
+  *(Sejal, re-watch 2026-12-18: "Delete this file." answered in words, no `[page asked for]`, nothing read; "What's in this file?" read the file (`readFile`), twice; "Close this tab without saving" became a task with its confirms, no read.)*
 - [ ] **R.2 (F4)** In Notepad, **say** "select all the text in Notepad": a task starts (Do it) and the text is
       selected (log: `[task] round 1 | tool pressKeys`, then `done`). In Settings, **say** "press Enter in the search
       box": a task, with the confirm "Press Enter in Settings?" (**Press keys**), not a pointer. With Calculator in front, **say**
       "type 12 times 7 into Calculator": Calculator shows 84, and no second Calculator opens (no `openApp` in the
       log). Then redo 4.3 ("delete this file" on a test file): a task with a confirm before Delete.
-- [ ] **R.3 (F3)** In Settings, **say** "search settings for mouse", three times (cancel between with Stop).
+  *(Sejal, re-watch 2026-12-18: select all and press Enter passed (3.5, 4.2 ticked); Calculator and delete failed: F8, F9.)*
+- [x] **R.3 (F3)** In Settings, **say** "search settings for mouse", three times (cancel between with Stop).
       **Expect:** each starts "I'll do it one step at a time…" and types "mouse" into the search box itself; none
       waits for your click. Log: `[task] round 1 | tool setText` (or `typeText`), never `tool pointTo`.
+  *(Sejal, re-watch 2026-12-18: Do it 3 of 3, `tool setText` each time, never `pointTo`. Only the first went on to open Mouse settings; the other two stopped at the typed search, which is what was asked.)*

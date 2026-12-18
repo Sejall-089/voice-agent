@@ -12198,6 +12198,15 @@ Post-v0:
           ambiguous case of mine, not a fault of the app's. Also once each: the status bar and night light's "can you tell me
           how" in words. About $0.25 chat and at most $0.30 Realtime. F3 stays
           open on Realtime, the safe way round (it shows instead of doing; it never does what it was asked to show).
+      - **Her re-watch, 2026-12-18 (R.1 to R.3): 16 of 41 ticked.** R.1 (F1) passed: "delete this file" read nothing,
+        "what's in this file?" still read it, "close this tab without saving" became a task with its confirms (4.1
+        ticked). R.3 (F3) passed: searching Settings was Do it 3 of 3 (3.4 ticked). R.2 (F4) half: select all and
+        press Enter passed (3.5, 4.2 ticked). Two new findings:
+        - **F8:** with Calculator in front, "type 12 times 7 in calculator" ran `openApp` again. The planner is never
+          told which app is in front (`WindowsShell` sends `activeWindowTitle: null`), only the screenshot shows it,
+          and **the F4 eval sent a window title the app never sends**, so its Calculator and Settings results
+          measured something the app does not do.
+        - **F9:** "delete this file" in Explorer was answered in words, twice; no eval case had it.
         - **F2:** Settings' Night light switch: in Do it the model pointed at its row (a Group, no action). Unknown how
           the page exposes the switch; needs a read-only recon on her say.
         - **F3:** "search settings for mouse" was started as Show me by the model, 2 of 2.
