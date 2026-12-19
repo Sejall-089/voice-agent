@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TaskStepDeps } from "../../src/core/task/engine.ts";
 import { buildTaskRequest } from "../../src/core/task/request.ts";
 import type { TaskWindow } from "../../src/core/task/types.ts";
-import { requireOrdinary } from "../../src/core/tools/task/shared.ts";
+import { requireActable } from "../../src/core/tools/task/shared.ts";
 import { buildWebPage, type RawPage } from "../../src/core/web/page.ts";
 import type { WebElement, WebPage } from "../../src/core/web/types.ts";
 import { webWindow } from "../../src/core/web/webControls.ts";
@@ -171,6 +171,11 @@ describe("the caps", () => {
   });
 });
 
-it("an act is still refused on a web page: only M45c's hands may act in one", () => {
-  expect(() => requireOrdinary({ window: windowOf("form") } as TaskStepDeps)).toThrow();
+it("an act is allowed on a page read over CDP, and refused in a browser whose page was not", () => {
+  const { web, ...unread } = windowOf("form");
+  expect(web).toBeDefined();
+  expect(() => requireActable({ window: windowOf("form") } as TaskStepDeps)).not.toThrow();
+  expect(() => requireActable({ window: unread } as TaskStepDeps)).toThrow("I can only show you the steps in a browser");
+  // Read over CDP is no pass for any other kind of window.
+  expect(() => requireActable({ window: { ...windowOf("form"), target: "elevated" } } as TaskStepDeps)).toThrow("administrator");
 });

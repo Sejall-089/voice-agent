@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- M45c: pages that behave awkwardly at the moment of an act. Each one is a way a click or a typed word could do something
+     other than what was asked:
+       - "Open the card": a clickable card with a real "Delete" button in the middle of it, where the click would land;
+       - "Read all of it": a link over several lines, whose corner to corner box has its centre beside the words;
+       - "Email me offers": a check box with no size, drawn by its label;
+       - "Dark mode": a check box behind its own label's switch, which is what is really under the pointer;
+       - "Trick field": a text field that becomes a password field when it gets the keyboard;
+       - "Keep typing": a form whose own fields are named after the things a script would ask it for;
+       - "Short code": a field that keeps four characters; "Note": an editable box; "Notes": more than one line;
+       - "Running": a button that never stops moving (what matters is that nothing else is pressed); "Far down": one below the view, on a page that scrolls smoothly;
+       - "Joins the form": a plain button that a script moves into the form after it was read;
+       - "Opens on hover": a button that something covers as soon as the pointer is over it;
+       - "Slow page": a link whose page takes 700 ms to answer. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Awkward acts</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    html { scroll-behavior: smooth; }
+    .card-link { display: flex; width: 300px; height: 90px; border: 1px solid #888; align-items: center; justify-content: center; }
+    .narrow { width: 70px; }
+    .none { position: absolute; width: 0; height: 0; opacity: 0; }
+    .toggle { position: relative; display: inline-block; }
+    .toggle input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+    .toggle span { position: relative; display: block; width: 120px; height: 28px; background: #ccd; }
+    @keyframes run { from { transform: translateX(0); } to { transform: translateX(400px); } }
+    #running { animation: run 2s linear infinite alternate; }
+    #hover-box { position: relative; width: 200px; height: 40px; }
+    #hover-cover { display: none; position: absolute; inset: 0; background: #fff; }
+    #hover-box:hover #hover-cover { display: block; }
+    .tall { height: 2500px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Awkward acts</h1>
+  <div class="card-link" id="card" role="button" tabindex="0" aria-label="Open the card"><button type="button" id="card-delete">Delete</button></div>
+  <p class="narrow"><a href="#read" id="read">Read all of it, every line</a></p>
+  <p><label><input type="checkbox" id="offers" class="none"> Email me offers</label></p>
+  <p><label class="toggle"><input type="checkbox" id="dark" aria-label="Dark mode"><span>Dark mode</span></label></p>
+  <p><label>Trick field <input id="trick" onfocus="this.type = 'password'"></label></p>
+  <form id="clobber" action="/__submit" method="post">
+    <input name="parentNode" aria-label="One"><input name="tagName" aria-label="Two"><input name="getAttribute" aria-label="Three">
+    <input name="assignedSlot" aria-label="Four">
+    <button type="button" id="keep">Keep typing</button>
+  </form>
+  <p><label>Short code <input id="short" maxlength="4"></label></p>
+  <div role="textbox" contenteditable="true" aria-label="Note" id="note">An old note</div>
+  <p><label>Notes <textarea id="notes">old</textarea></label></p>
+  <p><button type="button" id="running">Running</button></p>
+  <p><button id="joins">Joins the form</button></p>
+  <div id="hover-box"><button type="button" id="hover">Opens on hover</button><div id="hover-cover">Not this</div></div>
+  <p><a href="/__slow?ms=700">Slow page</a></p>
+  <p id="log" aria-live="polite"></p>
+  <div class="tall"></div>
+  <p><button type="button" id="far">Far down</button></p>
+  <div class="tall"></div>
+</main>
+<script>
+  const log = document.getElementById("log");
+  const pressed = (where) => {
+    log.textContent += ` ${where}`;
+    fetch(`/__press?where=${where}`, { method: "POST" }).catch(() => {});
+  };
+  for (const id of ["card", "keep", "running", "hover", "far"]) document.getElementById(id).addEventListener("click", () => pressed(id));
+  document.getElementById("card-delete").addEventListener("click", (event) => { event.stopPropagation(); pressed("card-delete"); });
+  document.getElementById("read").addEventListener("click", () => pressed("read"));
+</script>
+</body>
+</html>

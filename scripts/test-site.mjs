@@ -87,6 +87,11 @@ function handler(counts, otherOrigin) {
           "content-disposition": "attachment; filename=\"test-download.txt\"",
         });
       }
+      // A page that takes its time to answer (at most 5 s).
+      if (url.pathname === "/__slow") {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(5000, Number(url.searchParams.get("ms")) || 0)));
+        return send(200, TYPES[".html"], "<!doctype html><title>Slow page</title><p>Here at last.</p>");
+      }
       if (url.pathname === "/results.html" && url.searchParams.has("q")) counts.searches += 1;
       const path = sitePath(url.pathname);
       if (path === null) return send(404, "text/plain", "not found");

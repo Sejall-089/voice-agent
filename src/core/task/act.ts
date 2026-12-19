@@ -19,6 +19,8 @@ import { candidateName } from "../screen/elements.ts";
 import type { NativeRect } from "../types.ts";
 import type { KeyCombo } from "./keys.ts";
 import type { ControlAction, TaskControl } from "./types.ts";
+import type { WebSurface } from "../web/types.ts";
+import { fieldRefusalSentence } from "../web/risk.ts";
 
 export const ACT_RECT_SLACK = 4;
 
@@ -47,11 +49,35 @@ export type ActRefusal =
   // The host's reply could not be read, or the pattern call threw.
   | "failed"
   // Nothing can act (no host): the planner was built without hands.
-  | "unavailable";
+  | "unavailable"
+  | WebRefusal;
+
+// M45c. Why an act in a web page was not done, or did not do what was asked (core/web/act.ts judges them).
+export type WebRefusal =
+  // The page went to another document since this round's read.
+  | "page-changed"
+  // Something else is under the point the click would land on.
+  | "covered"
+  // It would send, download or do something the round's read did not say, so it was not confirmed as that.
+  | "unconfirmed"
+  // It was still moving.
+  | "moving"
+  // Another site's frame.
+  | "another-site"
+  | "card"
+  | "code"
+  | "file"
+  // Nothing in the page that takes text has the keyboard.
+  | "no-focus"
+  // What the field holds is not what was typed.
+  | "different"
+  // All the press did was start a download, which was stopped.
+  | "downloaded";
 
 // "late": the pattern call had not returned within the host's bound (a Win32 Invoke that opens a modal dialog can
 // block until the dialog closes). It was sent, so it is reported as done, and the next round reads what it did.
-export type ActOutcome = "ok" | "late" | ActRefusal;
+// M45c. "asked": the page opened a dialog of its own, which is left for her; the run ends.
+export type ActOutcome = "ok" | "late" | "asked" | ActRefusal;
 
 export type KeysRefusal =
   | "not-front"
@@ -61,16 +87,25 @@ export type KeysRefusal =
   // Some characters went and some did not (Windows refused the rest, or she switched windows partway).
   | "partial"
   | "failed"
-  | "unavailable";
+  | "unavailable"
+  | WebRefusal;
 
-export type KeysOutcome = "ok" | KeysRefusal;
+export type KeysOutcome = "ok" | "asked" | KeysRefusal;
+
+// The window read this round, as the hands are told it.
+export interface ActWindow {
+  handle: number;
+  windowRect: NativeRect;
+  // M45c. Set when it is a web page read over CDP.
+  web?: WebSurface;
+}
 
 // What acts, in main (the UIA host and the input host); a fake in tests. Every method checks the window it is given
 // is still the one in front before it does anything.
 export interface TaskHands {
-  act(window: { handle: number; windowRect: NativeRect }, control: TaskControl, request: ActRequest): Promise<ActOutcome>;
-  typeText(handle: number, text: string): Promise<KeysOutcome>;
-  pressKeys(handle: number, combo: KeyCombo): Promise<KeysOutcome>;
+  act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome>;
+  typeText(window: ActWindow, text: string): Promise<KeysOutcome>;
+  pressKeys(window: ActWindow, combo: KeyCombo): Promise<KeysOutcome>;
 }
 
 export const NO_HANDS: TaskHands = {
@@ -188,5 +223,25 @@ export function actRefusalSentence(refusal: ActRefusal | KeysRefusal): string {
       return "The app didn't accept that.";
     case "unavailable":
       return "I can't act in windows here.";
+    case "page-changed":
+      return "The page changed before I could act, so nothing was done.";
+    case "covered":
+      return "Something else on the page is on top of that, so I didn't press it.";
+    case "unconfirmed":
+      return "That would do more than I had checked, so I didn't press it.";
+    case "moving":
+      return "That was still moving on the page, so I didn't press it.";
+    case "another-site":
+      return "That part of the page belongs to another site, so I don't act in it.";
+    case "card":
+    case "code":
+    case "file":
+      return fieldRefusalSentence(refusal);
+    case "no-focus":
+      return "Nothing on the page is ready to be typed into.";
+    case "different":
+      return "The page didn't keep exactly what I put there.";
+    case "downloaded":
+      return "That started a download, and I stopped it: no file was saved.";
   }
 }

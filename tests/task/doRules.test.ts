@@ -103,6 +103,14 @@ describe("the closed list of keys", () => {
     expect(parsed).toMatchObject({ label, risky });
   });
 
+  // M45c (2026-12-19): it replaces what she had on her clipboard, so it is confirmed. And a browser's own keys stay off
+  // the list.
+  it("confirms Ctrl+C, and knows none of the browser's own keys", () => {
+    expect(parseKeys("ctrl+c")).toMatchObject({ label: "Ctrl+C", risky: true });
+    expect(ALLOWED_KEYS).not.toContain("Ctrl+C");
+    for (const keys of ["Ctrl+L", "Ctrl+F", "Ctrl+T", "Ctrl+R", "F5", "Alt+Left", "Ctrl+Tab"]) expect(isCombo(parseKeys(keys)), keys).toBe(false);
+  });
+
   it("orders modifiers Ctrl, Shift, Alt whatever order they were written in", () => {
     expect(parseKeys("Delete+Shift")).toEqual({ refused: "unknown" });
     expect(parseKeys("shift+ctrl+tab")).toEqual({ refused: "not-allowed" });

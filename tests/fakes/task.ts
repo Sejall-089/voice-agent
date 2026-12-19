@@ -15,14 +15,14 @@ import type {
   TaskElement,
   TaskModel,
   TaskModelReply,
+  TaskWindow,
   TaskWindowRead,
   TaskWindowReader,
 } from "../../src/core/task/types.ts";
 import type { PressFeed, PressPoint } from "../../src/core/task/press.ts";
-import type { ActOutcome, ActRequest, KeysOutcome, TaskHands } from "../../src/core/task/act.ts";
+import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands } from "../../src/core/task/act.ts";
 import type { KeyCombo } from "../../src/core/task/keys.ts";
 import type { TaskControl } from "../../src/core/task/types.ts";
-import type { NativeRect } from "../../src/core/types.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "fixtures", "uia", "m44");
 
@@ -64,12 +64,12 @@ const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export class FakeTaskWindow implements TaskWindowReader {
   public reads = 0;
   public afterActs = 0;
-  private readonly windows: TaskWindowRead[];
+  private readonly windows: (TaskWindowRead | TaskWindow)[];
   private readonly after: ("same" | "switched")[];
 
   // `windows`: what each read returns, in order; the last is repeated. `after`: each afterAct's answer, "same"
   // when the queue is empty.
-  constructor(windows: TaskWindowRead[], after: ("same" | "switched")[] = [], private readonly failRead = false) {
+  constructor(windows: (TaskWindowRead | TaskWindow)[], after: ("same" | "switched")[] = [], private readonly failRead = false) {
     this.windows = [...windows];
     this.after = [...after];
   }
@@ -88,7 +88,7 @@ export class FakeTaskWindow implements TaskWindowReader {
     return this.lost;
   }
 
-  async read(): Promise<TaskWindowRead> {
+  async read(): Promise<TaskWindowRead | TaskWindow> {
     await delay(2);
     this.reads += 1;
     if (this.failRead) throw new Error("the UIA host did not answer");
@@ -259,6 +259,8 @@ export class FakePressFeed implements PressFeed {
 export interface HandsCall {
   kind: "act" | "type" | "keys";
   handle: number;
+  // M45c. The document a page's act is for.
+  loaderId?: string;
   control?: TaskControl;
   request?: ActRequest;
   text?: string;
@@ -276,20 +278,20 @@ export class FakeHands implements TaskHands {
     private readonly keys: KeysOutcome[] = [],
   ) {}
 
-  async act(window: { handle: number; windowRect: NativeRect }, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
-    this.calls.push({ kind: "act", handle: window.handle, control, request, seen: this.probe() });
+  async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+    this.calls.push({ kind: "act", handle: window.handle, loaderId: window.web?.loaderId, control, request, seen: this.probe() });
     await delay(2);
     return this.acts.shift() ?? "ok";
   }
 
-  async typeText(handle: number, text: string): Promise<KeysOutcome> {
-    this.calls.push({ kind: "type", handle, text, seen: this.probe() });
+  async typeText({ handle, web }: ActWindow, text: string): Promise<KeysOutcome> {
+    this.calls.push({ kind: "type", handle, loaderId: web?.loaderId, text, seen: this.probe() });
     await delay(2);
     return this.keys.shift() ?? "ok";
   }
 
-  async pressKeys(handle: number, combo: KeyCombo): Promise<KeysOutcome> {
-    this.calls.push({ kind: "keys", handle, combo, seen: this.probe() });
+  async pressKeys({ handle, web }: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
+    this.calls.push({ kind: "keys", handle, loaderId: web?.loaderId, combo, seen: this.probe() });
     await delay(2);
     return this.keys.shift() ?? "ok";
   }

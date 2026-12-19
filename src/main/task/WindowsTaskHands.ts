@@ -8,11 +8,10 @@
 //   3. DOACT: that element, by its place in FIND's report, while FIND's window is still in front (checked again by
 //      the host at the moment of acting).
 // The text of a set or a typing goes only into the host's pipe, as base64. It is never logged here.
-import type { ActOutcome, ActRequest, KeysOutcome, TaskHands } from "../../core/task/act.ts";
+import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands } from "../../core/task/act.ts";
 import { judgeFind, judgeFocus } from "../../core/task/act.ts";
 import { modifierVk, type KeyCombo } from "../../core/task/keys.ts";
 import type { TaskControl } from "../../core/task/types.ts";
-import type { NativeRect } from "../../core/types.ts";
 import type { DoActResult, WindowsElements } from "../uia/WindowsElements.ts";
 import type { SentResult, WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
 
@@ -57,7 +56,7 @@ export class WindowsTaskHands implements TaskHands {
     private readonly typist: Typist,
   ) {}
 
-  async act(window: { handle: number; windowRect: NativeRect }, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+  async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
     try {
       const found = await this.reader.findForAct(window.handle, control.controlType);
       const judged = judgeFind(found, { handle: window.handle, windowRect: window.windowRect, control, action: request.action });
@@ -68,7 +67,7 @@ export class WindowsTaskHands implements TaskHands {
     }
   }
 
-  async typeText(handle: number, text: string): Promise<KeysOutcome> {
+  async typeText({ handle }: ActWindow, text: string): Promise<KeysOutcome> {
     try {
       const focus = judgeFocus(await this.reader.focusIn(handle), handle);
       if (focus !== "ok") return focus;
@@ -78,7 +77,7 @@ export class WindowsTaskHands implements TaskHands {
     }
   }
 
-  async pressKeys(handle: number, combo: KeyCombo): Promise<KeysOutcome> {
+  async pressKeys({ handle }: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
     try {
       const modifiers = combo.modifiers.map(modifierVk);
       return keysOutcomeOf(await this.typist.pressCombo(handle, { modifiers, vk: combo.key.vk, extended: combo.key.extended }));

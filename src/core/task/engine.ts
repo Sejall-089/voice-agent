@@ -46,8 +46,9 @@ export interface TaskSetup {
 //   no-press:   she did not press inside the box within the wait;
 //   no-presses: her presses cannot be watched;
 //   switched:   the window read this round is no longer in front, so nothing was drawn;
-//   stopped:    the job was stopped while the step waited on her.
-export type StepEnd = "no-press" | "no-presses" | "switched" | "stopped";
+//   stopped:    the job was stopped while the step waited on her;
+//   asked:      the page opened a dialog of its own (M45c), which is hers to answer.
+export type StepEnd = "no-press" | "no-presses" | "switched" | "stopped" | "asked";
 
 // What a step's tool is told about the task it is part of (`ToolDeps.task`). Set by the engine, never by a model.
 export interface TaskStepDeps {
@@ -90,6 +91,7 @@ export type TaskEnd =
   | { kind: "declined"; steps: number }
   | { kind: "switched"; steps: number }
   | { kind: "no-press"; steps: number }
+  | { kind: "asked"; steps: number }
   | { kind: "failed"; why: "read" | "model" | "answers" | "mode" | "presses" | "focus"; steps: number };
 
 export const READ_FAILED = "I couldn't read the window in front, so I stopped.";
@@ -102,6 +104,8 @@ export const DECLINED_STEP = "You didn't approve that, so I stopped.";
 export const EXPIRED_TASK = "I waited for you too long, so I stopped.";
 export const NO_PRESS = `I waited ${PRESS_WAIT_MS / 60_000} minutes for your click, so I stopped.`;
 export const PRESSES_FAILED = "I couldn't watch for your clicks, so I stopped.";
+// M45c. A page's alert, confirm or "leave this page?" is never answered.
+export const PAGE_ASKED = "The page asked you something, so I stopped.";
 // M44e. The keyboard could not be given back to her window (core/task/follow.ts); nothing was acted on.
 export const FOCUS_NOT_BACK = "I couldn't bring that window back to the front, so I stopped.";
 
@@ -130,6 +134,8 @@ export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): str
       return `${SWITCHED} ${stepsDone(end.steps)}`;
     case "no-press":
       return `${NO_PRESS} ${stepsDone(end.steps)}`;
+    case "asked":
+      return `${PAGE_ASKED} ${stepsDone(end.steps)}`;
     case "failed": {
       const why = {
         read: READ_FAILED,
@@ -215,7 +221,8 @@ export async function runTask(args: {
     const readStarted = now();
     let window: TaskWindow;
     try {
-      window = taskWindow(await setup.window.read());
+      const read = await setup.window.read();
+      window = "controls" in read ? read : taskWindow(read);
     } catch (error) {
       if (error instanceof NotBroughtBack) {
         log({ tool: null, controlType: null, tier: null, outcome: "focus-lost", ms: now() - readStarted });
@@ -323,6 +330,9 @@ export async function runTask(args: {
         case "switched":
           log({ tool: tool.name, controlType, tier, outcome: "switched", ms });
           return switched(done);
+        case "asked":
+          log({ tool: tool.name, controlType, tier, outcome: "asked", ms });
+          return { kind: "asked", steps: done };
       }
     }
 

@@ -8,6 +8,7 @@
 //
 //   node scripts/web-capture.mjs            capture every page, and check the facts below
 //   node scripts/web-capture.mjs --check    the checks only; nothing is written
+//   node scripts/web-capture.mjs --only acts    one page, so the others' node numbers stay as they are
 //
 // The checks it prints: that a snapshot's boxes are DEVICE pixels (found 2026-12-19: at a device scale of 1.5 none was
 // equal to DOM.getBoxModel's CSS one until divided by the scale), and which form each button really belongs to (the page's own `form` property).
@@ -20,8 +21,8 @@ import { connect, json, sleep, throwawayChrome } from "./recon-cdp.mjs";
 const OUT = fileURLToPath(new URL("../tests/fixtures/web/m45/captures/", import.meta.url));
 const PAGES = [
   ["search"], ["form"], ["fields"], ["links"], ["widgets"], ["frames"], ["overlay"], ["checkout"], ["redirect"],
-  ["dialogs"], ["odd"], ["more"], ["long"], ["long-scrolled", "long", "window.scrollTo(0, 3000)"],
-];
+  ["dialogs"], ["odd"], ["more"], ["acts"], ["long"], ["long-scrolled", "long", "window.scrollTo(0, 3000)"],
+].filter(([name]) => !process.argv.includes("--only") || name === process.argv[process.argv.indexOf("--only") + 1]);
 const checkOnly = process.argv.includes("--check");
 
 // The InlineTextBox nodes (one per line of text) and the AX bookkeeping the engine never reads are left out: they

@@ -91,7 +91,9 @@ in Chromium browsers; and UI Automation as the fallback (Firefox, or no extensio
 confirmed. Clicks are hit-tested CDP clicks, and her cursor never moves. Build order: M45a (docs, test site, recon) to
 M45h, then the eval on her say. M45a is done; Firefox is not measured (she has none), so M45f puts that to her. **M45b is
 built** (2026-12-19: `core/web/`, against captures of the local test site; nothing acts in a browser yet; 40 mutations
-caught). M45c (CDP acting) waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+caught). **M45c (acting in a page over CDP) is built** (2026-12-19: `core/browser/CdpTaskHands.ts` acts, `core/web/act.ts`
+judges; checked in a throwaway Chrome by `scripts/web-act-check.ts`; 48 mutations caught; Ctrl+C is confirmed now, on the
+desktop too). The app can't reach it until M45d (entry and following), which waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -605,6 +607,15 @@ patterns behind them — each cost a real debugging session.
   Nothing was pressed, but she approved an act that could not happen: M21's lesson, met this time by a check placed
   after the gate rather than by a reformat. Judge every refusal an act can meet in what runs before the dialog (its
   narration and confirm summary), and again in the handler.
+
+### M45
+
+- **What a page is asked must be the last thing before the act (M45c).** The field was checked, then her window was asked
+  about, then the text was sent: a page that moved the keyboard in between got the text in its other field. Order the
+  checks so that the one the page can change comes last, and write the test so that the page changes during the wait.
+- **A form can hide its own properties (M45c).** A field named `parentNode` makes `form.parentNode` that field, in an
+  isolated world too. Read an ancestor through the prototype's getter. jsdom does not do this, so a test with the real
+  markup passes with the rule broken: the test has to hide them itself.
 
 ## Scope added mid-milestone
 

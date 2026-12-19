@@ -52,6 +52,8 @@ export interface WebFacts {
   frameId: string;
   loaderId: string;
   backendNodeId: number;
+  // The accessibility role exactly as Chrome said it: the same node must still have it when it is acted on.
+  axRole: string;
   // The HTML tag, in capitals ("BUTTON").
   tag: string;
   idAttr: string;
@@ -99,6 +101,8 @@ export interface WebContext {
 export interface WebPage {
   // The site: host and port. NEVER the path or the query (PRIVACY.md).
   host: string;
+  // M45c. The document that was read: typing and keys go only to this one.
+  loaderId: string;
   title: string;
   // The page's view in CSS pixels, from (0, 0).
   view: NativeRect;
@@ -113,6 +117,7 @@ export interface WebPage {
 // What a round's window carries when it is a web page (TaskWindow.web).
 export interface WebSurface {
   host: string;
+  loaderId: string;
   // Headings and landmarks, each said just before control number `before`.
   outline: readonly { before: number; role: string; name: string }[];
   // Controls left out by the caps.

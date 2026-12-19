@@ -3,10 +3,11 @@
 // confirmed; the rest are `caution` (shown in the notch before they are pressed). Which is which is decided here,
 // from the parsed combination, and never from a model's argument.
 //
-// Risky: Enter, Space, Ctrl+Enter, Delete, Shift+Delete, Ctrl+S, Alt+F4, Ctrl+W, Ctrl+Q. Each can send, submit,
-// press the focused button, delete, save over a file or close a window.
+// Risky: Enter, Space, Ctrl+Enter, Delete, Shift+Delete, Ctrl+S, Alt+F4, Ctrl+W, Ctrl+Q, and Ctrl+C since M45c (her "do
+// what is best", 2026-12-18). Each can send, submit, press the focused button, delete, save over a file, close a window
+// or replace what she had on her clipboard.
 // Allowed without a confirm: Tab, Shift+Tab, the four arrows, Escape, Home, End, Page Up, Page Down, Backspace,
-// Ctrl+A, Ctrl+C, Ctrl+Z, and Alt on its own (it moves focus to a menu bar).
+// Ctrl+A, Ctrl+Z, and Alt on its own (it moves focus to a menu bar).
 //
 // Each combination goes to the OS as ONE SendInput (modifiers down, the key down and up, modifiers up in reverse):
 // her R5 run measured Ctrl+Z that way (3 ms, the window read back as expected). The virtual-key codes are here, in
@@ -78,6 +79,7 @@ export const RISKY_KEYS: readonly string[] = [
   "Alt+F4",
   "Ctrl+W",
   "Ctrl+Q",
+  "Ctrl+C",
 ];
 
 export const ALLOWED_KEYS: readonly string[] = [
@@ -94,7 +96,6 @@ export const ALLOWED_KEYS: readonly string[] = [
   "Page Down",
   "Backspace",
   "Ctrl+A",
-  "Ctrl+C",
   "Ctrl+Z",
   "Alt",
 ];

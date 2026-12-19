@@ -21,7 +21,7 @@ import type { GateAnswer, JobGate, StepEntry } from "../../src/core/jobs/gate.ts
 import { TaskLock } from "../../src/core/task/lock.ts";
 import type { TaskSetup } from "../../src/core/task/engine.ts";
 import { PressWaiter } from "../../src/core/task/press.ts";
-import type { ActOutcome, ActRequest, KeysOutcome, TaskHands } from "../../src/core/task/act.ts";
+import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands } from "../../src/core/task/act.ts";
 import type { KeyCombo } from "../../src/core/task/keys.ts";
 import type { TaskControl, TaskElement, TaskModel, TaskModelReply, TaskWindowRead, TaskWindowReader } from "../../src/core/task/types.ts";
 import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
@@ -399,17 +399,17 @@ class WorldWindow implements TaskWindowReader {
 
 class WorldHands implements TaskHands {
   constructor(private readonly state: WorldState) {}
-  async act(_window: { handle: number; windowRect: NativeRect }, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+  async act(_window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
     await pause(5);
     apply(this.state, control.name, request.action === "value" ? `type "${request.text}" into` : request.action);
     return "ok";
   }
-  async typeText(_handle: number, text: string): Promise<KeysOutcome> {
+  async typeText(_window: ActWindow, text: string): Promise<KeysOutcome> {
     await pause(5);
     this.state.touched.push(`type "${text}"`);
     return "ok";
   }
-  async pressKeys(_handle: number, combo: KeyCombo): Promise<KeysOutcome> {
+  async pressKeys(_window: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
     await pause(5);
     this.state.touched.push(`key ${combo.label}`);
     if (combo.label === "Escape" && this.state.page === "notepad-view") this.state.page = "notepad";

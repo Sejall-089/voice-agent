@@ -1,4 +1,5 @@
 import WebSocket from "ws";
+import type { CdpErrorKind } from "../web/types.ts";
 
 // A minimal Chrome DevTools Protocol client (M10) — the transport that lets the app read and
 // act inside a real Chrome tab.
@@ -67,10 +68,41 @@ function isPageTarget(value: unknown): value is PageTarget {
   );
 }
 
+// M45c. The address of the browser itself (not of one tab): what stops downloads is asked of it.
+export async function browserSocketUrl(baseUrl: string, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/json/version`, { signal: controller.signal });
+    const version: unknown = await response.json();
+    const url = (version as { webSocketDebuggerUrl?: unknown } | null)?.webSocketDebuggerUrl;
+    if (typeof url !== "string") throw new Error("Chrome did not say where to connect");
+    return url;
+  } catch (error) {
+    throw unreachable(baseUrl, error);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 interface CdpResponse {
   id?: number;
+  method?: string;
+  params?: unknown;
+  sessionId?: string;
   result?: { result?: { value?: unknown }; exceptionDetails?: { text?: string } };
   error?: { message?: string };
+}
+
+// M45c. Every way a command can fail, with its kind, so PortTransport can say which without reading the words.
+export class CdpConnectionError extends Error {
+  constructor(
+    readonly kind: CdpErrorKind,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CdpConnectionError";
+  }
 }
 
 // One attached tab. Short-lived on purpose: a session is opened for a single tool step and
@@ -83,25 +115,31 @@ export class CdpSession {
     number,
     { resolve: (value: CdpResponse) => void; reject: (error: Error) => void }
   >();
+  private readonly listeners = new Map<string, Set<(params: unknown, session?: string) => void>>();
 
   private constructor(
     private readonly socket: WebSocket,
     private readonly timeoutMs: number,
   ) {
     this.socket.on("message", (data: Buffer | string) => this.onMessage(data));
-    this.socket.on("close", () => this.failAll(new Error("Chrome closed the connection.")));
-    this.socket.on("error", (error: Error) => this.failAll(error));
+    this.socket.on("close", () => this.failAll(new CdpConnectionError("closed", "Chrome closed the connection.")));
+    this.socket.on("error", (error: Error) => this.failAll(new CdpConnectionError("closed", error.message)));
   }
 
   static async connect(
     target: PageTarget,
     timeoutMs: number = DEFAULT_TIMEOUT_MS,
   ): Promise<CdpSession> {
-    const socket = new WebSocket(target.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 });
+    return await CdpSession.open(target.webSocketDebuggerUrl, `the Chrome tab "${target.title}"`, timeoutMs);
+  }
+
+  // M45c. `what` is only for the message when it cannot connect.
+  static async open(url: string, what: string, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<CdpSession> {
+    const socket = new WebSocket(url, { maxPayload: 64 * 1024 * 1024 });
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         socket.terminate();
-        reject(new Error(`Timed out connecting to the Chrome tab "${target.title}".`));
+        reject(new Error(`Timed out connecting to ${what}.`));
       }, timeoutMs);
       socket.once("open", () => {
         clearTimeout(timer);
@@ -183,19 +221,32 @@ export class CdpSession {
   }
 
   close(): void {
-    this.failAll(new Error("The connection to Chrome was closed."));
+    this.failAll(new CdpConnectionError("closed", "The connection to Chrome was closed."));
     if (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING) {
       this.socket.close();
     }
   }
 
-  private send(method: string, params: Record<string, unknown>): Promise<CdpResponse> {
+  // M45c. One command, and its whole `result`.
+  async request(method: string, params: Readonly<Record<string, unknown>>, session?: string): Promise<unknown> {
+    return (await this.send(method, params, session)).result;
+  }
+
+  // M45c. Events (a page's dialog, a load, a download). The returned function stops listening.
+  on(event: string, listener: (params: unknown, session?: string) => void): () => void {
+    const told = this.listeners.get(event) ?? new Set();
+    this.listeners.set(event, told);
+    told.add(listener);
+    return () => told.delete(listener);
+  }
+
+  private send(method: string, params: Readonly<Record<string, unknown>>, session?: string): Promise<CdpResponse> {
     const id = this.nextId;
     this.nextId += 1;
     return new Promise<CdpResponse>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`Chrome did not answer ${method} in time.`));
+        reject(new CdpConnectionError("timeout", `Chrome did not answer ${method} in time.`));
       }, this.timeoutMs);
       this.pending.set(id, {
         resolve: (value) => {
@@ -207,11 +258,11 @@ export class CdpSession {
           reject(error);
         },
       });
-      this.socket.send(JSON.stringify({ id, method, params }), (error) => {
+      this.socket.send(JSON.stringify({ id, method, params, sessionId: session }), (error) => {
         if (error !== undefined && error !== null) {
           this.pending.delete(id);
           clearTimeout(timer);
-          reject(error);
+          reject(new CdpConnectionError("closed", error.message));
         }
       });
     });
@@ -224,12 +275,16 @@ export class CdpSession {
     } catch {
       return; // an unparseable frame is not something we can act on
     }
-    if (typeof message.id !== "number") return; // an event, not a reply to us
+    if (typeof message.id !== "number") {
+      if (typeof message.method !== "string") return;
+      for (const listener of [...(this.listeners.get(message.method) ?? [])]) listener(message.params, message.sessionId);
+      return;
+    }
     const waiter = this.pending.get(message.id);
     if (waiter === undefined) return;
     this.pending.delete(message.id);
     if (message.error?.message !== undefined) {
-      waiter.reject(new Error(message.error.message));
+      waiter.reject(new CdpConnectionError("rejected", message.error.message));
       return;
     }
     waiter.resolve(message);

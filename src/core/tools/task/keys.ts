@@ -16,10 +16,11 @@
 // (`loggedArgs`), and the `[task]` line never holds it.
 import { UserFixableError } from "../../errors.ts";
 import type { RiskPolicy } from "../../risk.ts";
-import { actRefusalSentence } from "../../task/act.ts";
+import type { TaskStepDeps } from "../../task/engine.ts";
 import { isCombo, parseKeys, type KeyCombo } from "../../task/keys.ts";
 import type { Tool, ToolDeps, ToolInput } from "../../types.ts";
-import { requireOrdinary, taskOf, windowWords } from "./shared.ts";
+import { NOT_IN_A_PAGE, NOT_IN_A_PAGE_SENTENCE } from "../../web/keys.ts";
+import { notDone, placeWords, requireActable, taskOf } from "./shared.ts";
 import { ACTED } from "./act.ts";
 
 export const MAX_TYPE_CHARS = 500;
@@ -51,7 +52,7 @@ export const typeTextTool: Tool = {
   resolvesReferences: false,
   // F10: the window's kind is judged before the line is shown, not only in the handler.
   narrate: (input: ToolInput, deps: ToolDeps): string => {
-    requireOrdinary(taskOf(deps, "typeText"));
+    requireActable(taskOf(deps, "typeText"));
     const text = input["text"];
     const count = typeof text === "string" ? text.length : 0;
     return count === 1 ? "Typing 1 character." : `Typing ${count} characters.`;
@@ -63,11 +64,11 @@ export const typeTextTool: Tool = {
   },
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const task = taskOf(deps, "typeText");
-    requireOrdinary(task);
+    requireActable(task);
     const text = typedText(input);
-    const outcome = await task.hands.typeText(task.window.handle, text);
+    const outcome = await task.hands.typeText(task.window, text);
     if (outcome === "ok") return ACTED;
-    throw new UserFixableError(actRefusalSentence(outcome));
+    throw notDone(task, outcome);
   },
 };
 
@@ -79,6 +80,14 @@ function comboOf(input: ToolInput): KeyCombo {
   const parsed = parseKeys(keys);
   if (!isCombo(parsed)) throw new UserFixableError("I can't press that key. I only press a short list of keys.");
   return parsed;
+}
+
+// M45c. The combination where this task is: some on the list are for the window around a web page, and a key sent into the
+// page never reaches it (core/web/keys.ts).
+function comboHere(input: ToolInput, task: TaskStepDeps): KeyCombo {
+  const combo = comboOf(input);
+  if (task.window.web !== undefined && NOT_IN_A_PAGE.includes(combo.label)) throw new UserFixableError(NOT_IN_A_PAGE_SENTENCE);
+  return combo;
 }
 
 const keysRisk: RiskPolicy<ToolInput, ToolDeps> = {
@@ -108,21 +117,21 @@ export const pressKeysTool: Tool = {
   // Delete…?" was asked, approved, and then refused.
   confirmSummary: (input: ToolInput, deps: ToolDeps): string => {
     const task = taskOf(deps, "pressKeys");
-    requireOrdinary(task);
-    return `Press ${comboOf(input).label} in ${windowWords(task)}?`;
+    requireActable(task);
+    return `Press ${comboHere(input, task).label} ${placeWords(task)}?`;
   },
   narrate: (input: ToolInput, deps: ToolDeps): string => {
-    requireOrdinary(taskOf(deps, "pressKeys"));
-    return `Pressing ${comboOf(input).label}.`;
+    const task = taskOf(deps, "pressKeys");
+    requireActable(task);
+    return `Pressing ${comboHere(input, task).label}.`;
   },
   narrateAs: "shown",
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const task = taskOf(deps, "pressKeys");
-    requireOrdinary(task);
-    const combo = comboOf(input);
-    const outcome = await task.hands.pressKeys(task.window.handle, combo);
+    requireActable(task);
+    const outcome = await task.hands.pressKeys(task.window, comboHere(input, task));
     if (outcome === "ok") return ACTED;
-    throw new UserFixableError(actRefusalSentence(outcome));
+    throw notDone(task, outcome);
   },
 };
 

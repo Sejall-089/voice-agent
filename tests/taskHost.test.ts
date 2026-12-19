@@ -267,7 +267,7 @@ describe("the real hands, over fakes of the two hosts", () => {
     ] as const) {
       const hosts = new FakeHosts();
       hosts.focus = focus;
-      expect(await new WindowsTaskHands(hosts, hosts).typeText(4242, "hello")).toBe(expected);
+      expect(await new WindowsTaskHands(hosts, hosts).typeText({ handle: 4242, windowRect: WINDOW() }, "hello")).toBe(expected);
       expect(hosts.typed).toHaveLength(typed);
       if (typed === 1) expect(hosts.calls).toEqual(["focus 4242", "type 4242"]);
     }
@@ -276,9 +276,9 @@ describe("the real hands, over fakes of the two hosts", () => {
   it("sends a combination's codes from the closed list: modifiers, the key, and its extended flag", async () => {
     const hosts = new FakeHosts();
     const hands = new WindowsTaskHands(hosts, hosts);
-    await hands.pressKeys(4242, parseKeys("Shift+Tab") as KeyCombo);
-    await hands.pressKeys(4242, parseKeys("Ctrl+S") as KeyCombo);
-    await hands.pressKeys(4242, parseKeys("Down") as KeyCombo);
+    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Shift+Tab") as KeyCombo);
+    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Ctrl+S") as KeyCombo);
+    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Down") as KeyCombo);
     expect(hosts.combos).toEqual([
       { modifiers: [0x10], vk: 0x09, extended: false },
       { modifiers: [0x11], vk: 0x53, extended: false },
@@ -289,7 +289,7 @@ describe("the real hands, over fakes of the two hosts", () => {
   it("reports a typing that another window cut short as partial", async () => {
     const hosts = new FakeHosts();
     hosts.sent = { kind: "moved", sent: 6 };
-    expect(await new WindowsTaskHands(hosts, hosts).typeText(4242, "hello")).toBe("partial");
+    expect(await new WindowsTaskHands(hosts, hosts).typeText({ handle: 4242, windowRect: WINDOW() }, "hello")).toBe("partial");
   });
 });
 

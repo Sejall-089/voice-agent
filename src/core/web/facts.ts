@@ -41,20 +41,23 @@ function isSubmitter(doc: SnapshotDocument, index: number, stray: boolean): bool
   return false;
 }
 
-// What an input is for. `autocomplete` is a list of words in any case ("section-a Billing CC-Number").
-function fieldOf(doc: SnapshotDocument, index: number): RefusedField | null {
-  const tag = doc.tag(index);
+// What an input is for. `autocomplete` is a list of words in any case ("section-a Billing CC-Number"). Asked of the
+// snapshot here, and again of the live page just before an act (act.ts): one rule for both.
+export function refusedFieldOf(tag: string, type: string, autocomplete: string): RefusedField | null {
   if (tag === "INPUT") {
-    const type = typeOf(doc, index);
     if (type === "file") return "file";
     if (type === "password") return "password";
   }
   if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return null;
-  const words = (doc.attribute(index, "autocomplete") ?? "").toLowerCase().split(/\s+/);
+  const words = autocomplete.toLowerCase().split(/\s+/);
   if (words.includes("current-password") || words.includes("new-password")) return "password";
   if (words.includes("one-time-code")) return "code";
   if (words.some((word) => word.startsWith("cc-"))) return "card";
   return null;
+}
+
+function fieldOf(doc: SnapshotDocument, index: number): RefusedField | null {
+  return refusedFieldOf(doc.tag(index), typeOf(doc, index), doc.attribute(index, "autocomplete") ?? "");
 }
 
 export interface ClickFacts {

@@ -2,7 +2,7 @@
 // client (the recons must not depend on the code they measure), finding Chrome, a throwaway Chrome, finding the
 // agent's Chrome, and a UI Automation read through PowerShell. Nothing here clicks, types, scrolls or sends a key.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -105,11 +105,15 @@ export async function waitFor(base, ms) {
 }
 
 // A throwaway Chrome: a temporary profile, deleted after. `headless` false opens a real window (UI Automation can
-// read only a real one); `extra` adds switches. Returns { base, pid, close }.
-export async function throwawayChrome({ headless, extra = [] }) {
+// read only a real one); `extra` adds switches, `prefs` the profile's starting preferences. Returns { base, pid, close }.
+export async function throwawayChrome({ headless, extra = [], prefs = null }) {
   const chrome = findChrome();
   if (chrome === null) throw new Error("Google Chrome is not installed where Chrome installs itself.");
   const profile = mkdtempSync(join(tmpdir(), "va-web-recon-"));
+  if (prefs !== null) {
+    mkdirSync(join(profile, "Default"));
+    writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(prefs));
+  }
   const port = await freePort();
   const child = spawn(
     chrome,

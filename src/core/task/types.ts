@@ -70,8 +70,9 @@ export interface TaskWindow {
 
 // Reads the window in front (main: the UIA host; tests: a fake from the R1 fixtures).
 export interface TaskWindowReader {
-  // The window in front, after the settle wait. Throws when it cannot be read.
-  read(): Promise<TaskWindowRead>;
+  // The window in front, after the settle wait. Throws when it cannot be read. A web page read over CDP comes already
+  // numbered (core/web/webControls.ts), since what it lists is chosen by the page's own rules.
+  read(): Promise<TaskWindowRead | TaskWindow>;
   // After an act: wait for the window to settle (recon R5: up to 3 s), then say whether the window in front is
   // still the one acted in, or one that appeared because of the act ("same"), or one she switched to
   // ("switched"). Never called in show mode, where her own click moves things on.

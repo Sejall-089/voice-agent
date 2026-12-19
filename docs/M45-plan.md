@@ -304,6 +304,10 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - **Since approval (M45b):** the re-find reads the button's live `form`, and refuses a send that was not confirmed as
     one; a hit on a sizeless control's label counts as a hit on it; dates, times and colours are shown to her to set
     unless setting them through the page proves safe.
+  - **Since approval (built 2026-12-19; spec.md §9 M45):** also `pageScripts.ts`, `settle.ts`, `watch.ts`,
+    `downloads.ts` and `keys.ts` in `core/web/`. Alt, Alt+F4, Ctrl+W and Ctrl+Q are refused in a page, where they do
+    nothing. A link over several lines is pressed on its largest line. Dates, times and colours stay hers to set. The
+    app can't reach any of it until M45d.
 - **M45d, entry and following:**
   - the surface decision and the `mode.ts` change;
   - `openSite`, and adopting a tab or window the task opened (`openApp` too);

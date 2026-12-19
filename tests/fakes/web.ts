@@ -17,7 +17,7 @@ const CAPTURES = join(import.meta.dirname, "..", "fixtures", "web", "m45", "capt
 
 export type CaptureName =
   | "search" | "form" | "fields" | "links" | "widgets" | "frames" | "overlay" | "checkout" | "redirect" | "dialogs"
-  | "odd" | "more" | "long" | "long-scrolled";
+  | "odd" | "more" | "acts" | "long" | "long-scrolled";
 
 // A fresh copy each time, so a test may change it.
 export function capture(name: CaptureName): RawPage {

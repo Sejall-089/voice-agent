@@ -1149,6 +1149,15 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    Another app's window: "Do it" stops as switched, "Show me" follows it. Reads after an act settle first (R5).
 6. **Main (`src/main/task/taskSetup.ts`).** One `TaskSetup` shared by every job's planner, built only with Pointing
    on and OpenAI; a screenshot each round only with "Let it see my screen" on.
+7. **Web pages (M45, being built; the app can't reach this yet).** The same loop with a window that carries `web`
+   (`core/web/types.ts`). `core/web/read.ts` reads the page over a `CdpTransport` (M45b); `core/browser/CdpTaskHands.ts`
+   acts in it (M45c).
+   - **The page reports, core judges.** `core/web/pageScripts.ts` runs in the page's isolated world and only says what
+     is there; `core/web/act.ts` decides. Just before each act the control is found again, and the page is asked what
+     is under the point. Anything that would do more than the confirm said is refused.
+   - **Around an act:** `watch.ts` (a page's dialog ends the run, unanswered), `downloads.ts` (stopped for the task, put
+     back after), `settle.ts` (a load, then 300 ms of quiet), `keys.ts` (key events into the page only).
+   - **Checked by** `scripts/web-act-check.ts`: the real hands, a throwaway Chrome, the local test site.
 
 ## 5. Memory data model
 

@@ -1,0 +1,209 @@
+// M45c: "Do it" in a web page, end to end, on the REAL pieces: PortTransport, the page's read (core/web/read.ts), the
+// numbered list, CdpTaskHands with its judges, the dialog watch, the settle wait and the download stop. Tests run the
+// same hands on a fake page; only a real Chrome can say whether a click lands and a frame's box is where it says.
+//
+//   node node_modules/vite-node/vite-node.mjs scripts/web-act-check.ts
+//
+// IT ACTS, but only in its OWN headless throwaway Chrome (a temporary profile, deleted after) and only on the local test
+// site, which counts what reached it. It never touches her browsers, her mouse, her keyboard or her clipboard, and what
+// it downloads to show that downloads work again goes into the temporary folder. Nothing of hers is read.
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { listPages } from "../src/core/browser/CdpClient.ts";
+import { CdpTaskHands } from "../src/core/browser/CdpTaskHands.ts";
+import { PortTransport } from "../src/core/browser/PortTransport.ts";
+import { parseKeys, type KeyCombo } from "../src/core/task/keys.ts";
+import type { ActOutcome, ActRequest, KeysOutcome } from "../src/core/task/act.ts";
+import type { TaskControl, TaskWindow } from "../src/core/task/types.ts";
+import { withDownloadsStopped, type StoppedDownloads } from "../src/core/web/downloads.ts";
+import { readWebPage } from "../src/core/web/read.ts";
+import { PageWatch } from "../src/core/web/watch.ts";
+import { webWindow } from "../src/core/web/webControls.ts";
+// @ts-expect-error a plain script with no types
+import { startTestSite } from "./test-site.mjs";
+// @ts-expect-error a plain script with no types
+import { throwawayChrome } from "./recon-cdp.mjs";
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+let failures = 0;
+function check(what: string, got: unknown, wanted: unknown): void {
+  const ok = JSON.stringify(got) === JSON.stringify(wanted);
+  if (!ok) failures += 1;
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : `: got ${JSON.stringify(got)}, wanted ${JSON.stringify(wanted)}`}`);
+}
+
+const downloadsTo = mkdtempSync(join(tmpdir(), "va-web-downloads-"));
+const site = await startTestSite({ port: 0, other: 0 });
+const chrome = await throwawayChrome({
+  headless: true,
+  extra: ["--window-size=1100,820", "--force-device-scale-factor=1.5"],
+  prefs: { download: { default_directory: downloadsTo, prompt_for_download: false } },
+});
+
+type Counts = { submits: number; presses: Record<string, number>; downloads: number };
+const counts = async (): Promise<Counts> => (await (await fetch(`${site.origin}/__counts`)).json()) as Counts;
+const reset = (): Promise<unknown> => fetch(`${site.origin}/__reset`, { method: "POST" });
+
+try {
+  const target = (await listPages(chrome.base))[0]!;
+  const tab = await PortTransport.toTab(target);
+  let inFront = true;
+
+  // What the page says, for checking only: the app never asks these.
+  const page = async (expression: string): Promise<unknown> =>
+    ((await tab.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })) as { result: { value?: unknown } }).result.value;
+  const read = async (wanted = ""): Promise<TaskWindow> =>
+    webWindow(await readWebPage(tab, { privateWindow: false, sleep }), {
+      handle: 1, target: "browser", app: "Chrome", windowRect: { x: 0, y: 0, width: 1100, height: 820 }, wanted,
+    });
+  const go = async (path: string, wanted = ""): Promise<TaskWindow> => {
+    await tab.send("Page.enable");
+    const loaded = new Promise<void>((resolve) => {
+      const off = tab.on("Page.loadEventFired", () => {
+        off();
+        resolve();
+      });
+    });
+    await tab.send("Page.navigate", { url: `${site.origin}/${path}` });
+    await loaded;
+    await sleep(150);
+    return await read(wanted);
+  };
+  const named = (window: TaskWindow, name: string): TaskControl => {
+    const found = window.controls.filter((control) => control.name === name);
+    if (found.length !== 1) throw new Error(`${found.length} controls called ${name}`);
+    return found[0]!;
+  };
+  // A fresh watch for each act, as a run has one.
+  const doing = async <T>(stopped: StoppedDownloads, work: (hands: CdpTaskHands) => Promise<T>): Promise<T> => {
+    const watch = await PageWatch.start(tab);
+    try {
+      return await work(new CdpTaskHands({ cdp: tab, watch, downloads: stopped, inFront: async () => inFront, sleep, now: Date.now }));
+    } finally {
+      watch.stop();
+    }
+  };
+
+  const browser = await PortTransport.toBrowser(chrome.base);
+  await withDownloadsStopped(browser, async (stopped) => {
+    const act = (window: TaskWindow, name: string, request: ActRequest = { action: "invoke" }): Promise<ActOutcome> =>
+      doing(stopped, (hands) => hands.act(window, named(window, name), request));
+    const type = (window: TaskWindow, text: string): Promise<KeysOutcome> => doing(stopped, (hands) => hands.typeText(window, text));
+    const press = (window: TaskWindow, keys: string): Promise<KeysOutcome> =>
+      doing(stopped, (hands) => hands.pressKeys(window, parseKeys(keys) as KeyCombo));
+
+    // Pressing.
+    let window = await go("widgets.html");
+    check("a menu button opens", [await act(window, "Options", { action: "expand", open: true }), await page("document.getElementById('menu').hidden")], ["ok", false]);
+    check("already open: left alone", [await act(await read(), "Options", { action: "expand", open: true }), await page("document.getElementById('menu').hidden")], ["ok", false]);
+    check("a tab is chosen, then the switch in it turned on", [
+      await act(await read(), "Appearance", { action: "select" }), await act(await read(), "Dark mode", { action: "toggle" }), await page("document.body.classList.contains('dark')"),
+    ], ["ok", "ok", true]);
+
+    window = await go("long.html", "open the archive");
+    check("a button far out of view is scrolled to and pressed", [await act(window, "Open the archive"), await page("document.getElementById('chosen').textContent")], ["ok", "Opened Open the archive."]);
+
+    await reset();
+    window = await go("overlay.html");
+    check("a covered button is not pressed", [await act(window, "Show the answer"), (await counts()).presses], ["covered", {}]);
+
+    await reset();
+    window = await go("frames.html");
+    const inner = window.controls.filter((control) => control.name === "Press me in the frame");
+    check("only this site's frame is in the list, and its button is pressed", [
+      inner.length, await doing(stopped, (hands) => hands.act(window, inner[0]!, { action: "invoke" })), (await counts()).presses,
+    ], [1, "ok", { frame: 1 }]);
+
+    // The awkward page.
+    await reset();
+    window = await go("acts.html");
+    check("a card with a Delete button in the middle: not pressed", [await act(window, "Open the card"), (await counts()).presses], ["covered", {}]);
+    check("a link over several lines", [await act(window, "Read all of it, every line"), (await counts()).presses], ["ok", { read: 1 }]);
+    check("a check box with no size, through its label", [await act(window, "Email me offers", { action: "toggle" }), await page("document.getElementById('offers').checked")], ["ok", true]);
+    check("a check box behind its own label's switch", [await act(window, "Dark mode", { action: "toggle" }), await page("document.getElementById('dark').checked")], ["ok", true]);
+    check("a form that hides its own properties", [await act(window, "Keep typing"), (await counts()).presses["keep"]], ["ok", 1]);
+    const running = `${await act(window, "Running")}, pressed ${(await counts()).presses["running"] ?? 0}`;
+    check("a button that never stops moving is pressed itself, or not at all", ["ok, pressed 1", "moving, pressed 0"].includes(running), true);
+    check("something opens over it under the pointer", [await act(window, "Opens on hover"), (await counts()).presses["hover"] ?? 0], ["covered", 0]);
+    check("below the view on a page that scrolls smoothly", [await act(window, "Far down"), (await counts()).presses["far"]], ["ok", 1]);
+    window = await read();
+    await page("document.getElementById('clobber').append(document.getElementById('joins'))");
+    check("a button that became a send after it was read", [await act(window, "Joins the form"), (await counts()).submits], ["unconfirmed", 0]);
+    inFront = false;
+    check("her window not in front", [await act(window, "Keep typing"), (await counts()).presses["keep"]], ["not-front", 1]);
+    inFront = true;
+
+    // Text.
+    check("a field that turns into a password field on focus", [await act(window, "Trick field", { action: "value", text: "hello" }), await page("document.getElementById('trick').value")], ["password", ""]);
+    check("a field that keeps less than it was given", await act(window, "Short code", { action: "value", text: "123456" }), "different");
+    check("an editable box is replaced whole", [await act(window, "Note", { action: "value", text: "A new note" }), await page("document.getElementById('note').textContent")], ["ok", "A new note"]);
+    check("several lines", [await act(window, "Notes", { action: "value", text: "one\ntwo" }), await page("document.getElementById('notes').value")], ["ok", "one\ntwo"]);
+    check("a field cleared", [await act(window, "Notes", { action: "value", text: "" }), await page("document.getElementById('notes').value")], ["ok", ""]);
+    check("a slow page is waited for", [await act(window, "Slow page"), await page("document.title")], ["ok", "Slow page"]);
+    check("a control of the page before", await act(window, "Keep typing"), "page-changed");
+    check("typing meant for the page before", await type(window, "x"), "page-changed");
+
+    await reset();
+    window = await go("form.html");
+    check("nothing has the keyboard", await type(window, "x"), "no-focus");
+    check("text set in a field, and a line break in it sends nothing", [
+      await act(window, "Your name", { action: "value", text: "Test\nname" }), await page("document.getElementById('name').value"), (await counts()).submits,
+    ], ["ok", "Test name", 0]);
+    check("typed where the keyboard is", [await type(window, " two"), await page("document.getElementById('name').value")], ["ok", "Test name two"]);
+    check("Ctrl+A, then Backspace", [await press(window, "Ctrl+A"), await press(window, "Backspace"), await page("document.getElementById('name').value")], ["ok", "ok", ""]);
+    check("Tab moves on", [await press(window, "Tab"), await page("document.activeElement.id")], ["ok", "email"]);
+    check("an option chosen, and the page told", [
+      await page("window.told = []; for (const t of ['input', 'change']) document.getElementById('topic').addEventListener(t, (e) => told.push(t + ':' + e.target.value))"),
+      await act(window, "A bug", { action: "select" }), await page("told"),
+    ], [null, "ok", ["input:bug", "change:bug"]].map((v) => v ?? undefined));
+    check("a send is waited for, page load and all", [await act(window, "Send it"), (await counts()).submits, await page("document.title")], ["ok", 1, "Sent"]);
+    window = await go("form.html");
+    check("Enter in a field sends", [await act(window, "Your name", { action: "value", text: "x" }), await press(window, "Enter"), (await counts()).submits], ["ok", "ok", 2]);
+
+    window = await go("fields.html");
+    await page("document.getElementById('pw').focus()");
+    check("typing with the keyboard in a password field", [await type(window, "x"), await press(window, "Enter"), await press(window, "Tab"), (await counts()).submits], ["password", "password", "ok", 2]);
+    window = await go("frames.html");
+    await page("document.querySelectorAll('iframe')[1].focus()");
+    check("the keyboard in another site's frame", [await type(window, "x"), await press(window, "Space")], ["another-site", "another-site"]);
+
+    // Downloads and dialogs.
+    window = await go("links.html");
+    check("a download link", [await act(window, "Get the notes"), readdirSync(downloadsTo)], ["downloaded", []]);
+    check("a link the server answers with a download", [await act(window, "Get the report (the server says it is a download)"), readdirSync(downloadsTo)], ["downloaded", []]);
+
+    window = await go("dialogs.html");
+    const watch = await PageWatch.start(tab);
+    const hands = new CdpTaskHands({ cdp: tab, watch, downloads: stopped, inFront: async () => true, sleep, now: Date.now });
+    const began = Date.now();
+    check("the page's own message ends it", await hands.act(window, named(window, "Show a message"), { action: "invoke" }), "asked");
+    check("...at once, not at a timeout", Date.now() - began < 3000, true);
+    await tab.send("Page.handleJavaScriptDialog", { accept: false });
+    check("nothing more is sent after she closes it", [await hands.act(window, named(window, "Ask me"), { action: "invoke" }), await page("document.getElementById('said').textContent")], ["asked", ""]);
+    watch.stop();
+  });
+
+  // Put back: by the work's end, and by the connection closing alone (an app that stops mid-task).
+  const saved = async (what: string): Promise<void> => {
+    await go("links.html");
+    await page("document.querySelector('a[download]').click()");
+    for (let waited = 0; waited < 5000 && readdirSync(downloadsTo).length === 0; waited += 100) await sleep(100);
+    check(what, readdirSync(downloadsTo).length, 1);
+    for (const file of readdirSync(downloadsTo)) rmSync(join(downloadsTo, file), { force: true });
+  };
+  await saved("downloads work again after the task");
+  const second = await PortTransport.toBrowser(chrome.base);
+  await second.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true });
+  second.close();
+  await sleep(500);
+  await saved("downloads work again when the connection just closed");
+  browser.close();
+  tab.close();
+} finally {
+  await chrome.close();
+  await site.close();
+  if (existsSync(downloadsTo)) rmSync(downloadsTo, { recursive: true, force: true });
+}
+console.log(failures === 0 ? "ALL PASSED" : `${failures} FAILED`);
+process.exitCode = failures === 0 ? 0 : 1;

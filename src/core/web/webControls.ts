@@ -171,6 +171,7 @@ export function webWindow(
     controls: listed.map((element, index) => controlOf(element, index + 1, page.view)),
     web: {
       host: page.host,
+      loaderId: page.loaderId,
       outline: outlineFor(page.context, listed),
       notListed: { inView: left(inView) + left(options), outOfView: left(outOfView), unnamed: page.unnamed },
       framesNotRead: page.framesNotRead,

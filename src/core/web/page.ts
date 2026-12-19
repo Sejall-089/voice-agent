@@ -94,11 +94,16 @@ const ROLE_ACTIONS: Readonly<Record<string, readonly ControlAction[]>> = {
   InputTime: [],
   ColorWell: [],
 };
+// Something that can be pressed or typed into in its own right, by its role.
+export function isControlRole(role: string): boolean {
+  return ROLE_ACTIONS[role] !== undefined;
+}
+
 // The ones whose value is worth saying beside their name.
 const VALUE_ROLES = ["slider", "Date", "DateTime", "InputTime", "ColorWell"];
 const CONTEXT_ROLES = ["heading", "navigation", "main", "banner", "contentinfo", "search", "form", "dialog", "alertdialog"];
 
-interface AxNode {
+export interface AxNode {
   backendNodeId: number;
   role: string;
   name: string;
@@ -112,7 +117,8 @@ function axText(value: unknown): string {
   return typeof held === "string" ? held : typeof held === "number" ? String(held) : "";
 }
 
-function axNodes(raw: unknown): AxNode[] {
+// Also the one node asked for again just before an act (core/browser/CdpTaskHands.ts).
+export function axNodes(raw: unknown): AxNode[] {
   return list(raw).flatMap((entry) => {
     const node = record(entry);
     if (node["ignored"] === true || typeof node["backendDOMNodeId"] !== "number") return [];
@@ -134,7 +140,7 @@ function axNodes(raw: unknown): AxNode[] {
 }
 
 // "true", "false" and "mixed" arrive as words (a button's `pressed`) or as booleans (`selected`).
-function tristate(value: unknown): "on" | "off" | "mixed" | null {
+export function tristate(value: unknown): "on" | "off" | "mixed" | null {
   if (value === true || value === "true") return "on";
   if (value === false || value === "false") return "off";
   return value === "mixed" ? "mixed" : null;
@@ -302,6 +308,7 @@ class PageBuilder {
         frameId: frame.id,
         loaderId: frame.loaderId,
         backendNodeId: node.backendNodeId,
+        axRole: node.role,
         tag,
         idAttr: doc.attribute(index, "id") ?? "",
         nameAttr: doc.attribute(index, "name") ?? "",
@@ -342,6 +349,7 @@ export function buildWebPage(raw: RawPage, host: string): WebPage {
   builder.addDocument(place, top, { x: -doc.scrollX, y: -doc.scrollY }, view);
   return {
     host,
+    loaderId: top.loaderId,
     // Cut like a name: a page writes its own title, at any length.
     title: candidateName(doc.title),
     view,

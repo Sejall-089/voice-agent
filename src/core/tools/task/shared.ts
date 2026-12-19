@@ -2,10 +2,10 @@
 // before an act, and the check that "Do it" acts only in an ordinary window.
 import { UserFixableError } from "../../errors.ts";
 import { toScreenRect } from "../../screen/geometry.ts";
-import type { TaskStepDeps } from "../../task/engine.ts";
+import { PAGE_ASKED, type TaskStepDeps } from "../../task/engine.ts";
 import { PRESS_WAIT_MS } from "../../task/press.ts";
 import { notHereSentence } from "../../task/targets.ts";
-import { actRefusalSentence } from "../../task/act.ts";
+import { actRefusalSentence, type ActRefusal, type KeysRefusal } from "../../task/act.ts";
 import type { TaskControl } from "../../task/types.ts";
 import type { ToolDeps } from "../../types.ts";
 
@@ -29,17 +29,25 @@ export function controlOf(task: TaskStepDeps, tool: string): TaskControl {
   return task.control;
 }
 
-// "Do it" acts only in an ordinary window (core/task/targets.ts). Refused in the tool's own words otherwise; the
-// sentence goes back to the model as this step's outcome.
-export function requireOrdinary(task: TaskStepDeps): void {
+// "Do it" acts only in an ordinary window (core/task/targets.ts), and, from M45c, in a web page that was read over CDP
+// (`window.web`), where every act is judged against the page itself (core/web/act.ts). A browser whose page was not read
+// that way is still refused. Refused in the tool's own words otherwise; the sentence goes back to the model as this
+// step's outcome.
+export function requireActable(task: TaskStepDeps): void {
   const kind = task.window.target;
+  if (kind === "browser" && task.window.web !== undefined) return;
   if (kind !== "ordinary") throw new UserFixableError(notHereSentence(kind));
 }
+
+// M45c. A web control's rect is in the page's own pixels, so nothing is drawn from it until it is mapped to the screen
+// (M45d).
+export const NOT_POINTED_IN_A_PAGE = "I can't point at that in the page, so click it yourself.";
 
 // "Show me", and "Do it" on a control with no action (her answer: pointed at, never clicked). Draws the held box on
 // the control, labelled "Step N: <its name from UI Automation>", and waits for HER press inside it (M44c,
 // pointTo.ts says why each part is so).
 export async function pointAndWait(task: TaskStepDeps, control: TaskControl, deps: ToolDeps): Promise<string> {
+  if (control.web !== undefined) throw new UserFixableError(NOT_POINTED_IN_A_PAGE);
   // Never a box over a window she has switched to: the rect means something only in the window it was read in.
   if (!(await task.stillInFront())) {
     task.end("switched");
@@ -77,6 +85,7 @@ export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, 
     task.end("switched");
     throw new UserFixableError(actRefusalSentence("not-front"));
   }
+  if (control.web !== undefined) return await act();
   const display = await deps.screen.displayForNative(control.rect);
   const rect = toScreenRect(control.rect, display);
   await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
@@ -88,10 +97,31 @@ export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, 
   }
 }
 
-// A window title for a confirm's sentence: one line, at most 80 characters, the app's name when it has none.
-export function windowWords(task: TaskStepDeps): string {
+const MAX_PLACE_CHARS = 80;
+
+// Where an act lands, for a confirm's sentence. On a web page: "on www.example.com", the site from its address, never
+// the title, which the page writes. A site too long to show keeps its END, which is the part that says whose it is
+// ("www.bank.example.evil.test" must not be cut to the bank). In a window: "in <its title>", on one line, at most 80
+// characters, or the app's name when it has none.
+export function placeWords(task: TaskStepDeps): string {
+  const host = task.window.web?.host;
+  if (host !== undefined) return `on ${host.length > MAX_PLACE_CHARS ? `…${host.slice(-MAX_PLACE_CHARS)}` : host}`;
+  return `in ${windowWords(task)}`;
+}
+
+function windowWords(task: TaskStepDeps): string {
   const title = task.window.title.replace(/\s+/g, " ").trim();
   const words = title.length > 0 ? title : task.window.app.trim();
   if (words.length === 0) return "the window in front";
-  return words.length > 80 ? `${words.slice(0, 80)}…` : words;
+  return words.length > MAX_PLACE_CHARS ? `${words.slice(0, MAX_PLACE_CHARS)}…` : words;
+}
+
+// M45c. An act or a key that did not go as asked. A page that opened a dialog of its own ends the whole run; anything else
+// goes back to the model in fixed words.
+export function notDone(task: TaskStepDeps, outcome: "asked" | ActRefusal | KeysRefusal): UserFixableError {
+  if (outcome === "asked") {
+    task.end("asked");
+    return new UserFixableError(PAGE_ASKED);
+  }
+  return new UserFixableError(actRefusalSentence(outcome));
 }

@@ -12611,6 +12611,68 @@ Post-v0:
             - take the click point from the control's own box, because what is in a frame reads a few pixels off;
             - accept a hit on a control's label when the control has no size;
             - a web control's `rect` is in the page's pixels: map it before drawing anything.
+        - **M45c (acting in a page over CDP, on the agent's Chrome port) built 2026-12-19.** It acts on the local test site
+          in a throwaway Chrome. **The app can't reach it yet:** nothing gives a task a web page until M45d, so a browser
+          window still gets "Show me" only. One change is live now, in desktop tasks too: **Ctrl+C is confirmed**.
+          - **Asked of Chrome first** (2026-12-19, headless, the test site):
+            - one control asked for by itself has the same role and name as in the whole tree (160 of 160);
+            - a link over 5 lines has 5 boxes, and a check box with no size has one box that is a single point;
+            - a form with fields named `parentNode`, `tagName` or `getAttribute` hides its own properties of those
+              names, even from a script in its own isolated world. Prototype getters still work;
+            - an empty `insertText` over a selection clears it, and a text field can turn into a password field as it
+              gets the keyboard;
+            - while a page's dialog is up, every command that asks the page something waits.
+          - **How an act goes** (`core/browser/CdpTaskHands.ts` asks and acts, `core/web/act.ts` judges):
+            - the same document, the same node with the same role and name, enabled and connected, and the page asked
+              again what a click on it does now. A send, a download or a risky word the read did not have is refused;
+            - scrolled into view, and its point the same twice running;
+            - the pointer moved there first, then her window asked about, then what is under the point. It must be the
+              control, something plain inside it, or its label. Another control inside it is refused;
+            - text: the field selected, looked at again as the last thing before the text goes, then read back. An option
+              of a drop-down is chosen through the page, never clicked;
+            - typing and keys go where the keyboard is, only in the tab that is showing. In a password, card, code or file
+              field only Tab, Shift+Tab and Escape are pressed. Nothing goes into another site's frame.
+          - **After it:** a load is waited for, then 300 ms with no change. A dialog of the page's ends the run ("The page
+            asked you something, so I stopped.") and is never answered. Downloads are stopped for the length of the task
+            and put back after, and an act that only started one says so. A lost answer is never called "not done".
+          - **Confirms** name the site from its address, never the page's title; a long one keeps its end. They add "It
+            can send a form." or "I stop downloads during a task, so no file will be saved.".
+          - **Decided while building:**
+            - Alt, Alt+F4, Ctrl+W and Ctrl+Q are refused in a page: sent into one they do nothing;
+            - the five browser keys (Ctrl+L, Ctrl+F, Ctrl+T, F5, Ctrl+R) were never on the list, so they stay refused
+              everywhere;
+            - a link over several lines is pressed on its largest line.
+          - **Found by the tests and the real Chrome:**
+            - a key could go into a tab she had switched away from;
+            - a page moving the keyboard while her window was being asked about got the text in its other field. The look
+              at the field is now last. One round trip to Chrome is left between the look and the text;
+            - a password field with the keyboard was refused with the wrong reason.
+          - **Checks:** `scripts/web-act-check.ts` in a headless throwaway Chrome, all passed; 118 new tests (the suite 6,837 passed, 191
+            skipped). **Mutation pass: 48, with the Edit tool, one at a time.** Three were not caught at first (commands
+            sent after the page asked something; a frame over the control; a form's field named `parentNode`). Two tests
+            were added and one made stronger, and all 48 are caught.
+
+            | What was broken | Caught |
+            |---|---|
+            | Her window: not asked about before a press, text, an option, typing or a key; a tab not showing | 6 of 6 |
+            | The hit test: not judged, the scroll left out, another frame, another control inside, still moving, hidden or gone, the first line of a link | 7 of 7 |
+            | The same control: the address, the document, the name, the role | 4 of 4 |
+            | What it does now: more than was confirmed, a field behind a label, the words of what only holds it | 3 of 3 |
+            | Fields: not looked at again, not looked at last, read-only, typing, keys or Enter in a password field | 6 of 6 |
+            | Where it goes: another site's frame, an option clicked, an open menu clicked shut | 3 of 3 |
+            | After: a lost answer, a download called done, a dialog missed (3 ways), a load not waited for (2 ways) | 7 of 7 |
+            | Downloads: the work run though they could not be stopped, not put back | 2 of 2 |
+            | A form's own field names: `parentNode`, `assignedSlot` | 2 of 2 |
+            | The tools: the desktop's tier, card and code fields, a long site cut at its end, the run going on, a box from page pixels, a browser not read over CDP, a browser's key, Ctrl+C unasked | 8 of 8 |
+
+          - **Named gaps:**
+            - not measured: that a page's dialog stays up for her in an ordinary window once the app lets go, and Ctrl+C
+              in a page (it would touch her clipboard). Both go on the live checklist;
+            - dates, times, colours and sliders are still shown to her to set;
+            - a web control can't be pointed at yet, and no box is drawn before an act (M45d).
+          - **For M45d:** build `CdpTaskHands` with the watch and the stopped downloads for the length of a task, and give
+            it an `inFront` check by W3's rule (a visible tab, in a window that is not minimised, whose bounds and title
+            match the one in front).
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
