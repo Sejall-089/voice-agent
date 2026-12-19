@@ -12,6 +12,7 @@ import { SqliteSettings } from "../../core/settings.ts";
 import { WindowsElements } from "../uia/WindowsElements.ts";
 import { WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
 import { describeFailure } from "../runInstruction.ts";
+import { comesWith } from "../browser/BrowserSetup.ts";
 import { runSmoke, type SmokeDeps } from "./runSmoke.ts";
 import { readSpeechDefaults } from "../speech/VoiceDownloader.ts";
 import { exitCodeFor, formatReport, POLICY_PROBE } from "./smokeReport.ts";
@@ -31,6 +32,7 @@ export function realSmokeDeps(options: { resolveAsInstalled: boolean }): SmokeDe
   const box = electronSecretBox((line) => console.log(line));
   return {
     appPath: app.getAppPath(),
+    forBrowsers: comesWith({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
     exists: (path) => existsSync(path),
     size: (path) => {
       try {

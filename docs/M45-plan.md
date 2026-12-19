@@ -325,6 +325,10 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - installer keys, removed on uninstall, plus `update-recon`'s check;
   - the Settings "Browsers" card;
   - the packaged check.
+  - **Since approval (built 2026-12-19; spec.md §9 M45):** the app registers the native host when she presses "Add to your
+    browser", not the installer, and runs it from a copy in its data folder, so an open browser never blocks an update. The
+    host is a small C# program built with Windows' own compiler. Two more permissions: `webNavigation` and `alarms`. The
+    pipe's server is that same program, started by the app, because Node can't limit a pipe to one Windows user.
 - **M45f, the UI Automation fallback:**
   - Do it in a browser's page subtree only, with the stricter tiers;
   - the browser interface refused, password refused;

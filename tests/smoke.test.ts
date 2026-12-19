@@ -168,6 +168,7 @@ describe("the report and the exit code", () => {
 
 // The orchestrator, with every effect faked. The fakes fail the way the real effects were MEASURED
 // to (or, for the native module, the way Node reports a binary built for the wrong runtime).
+const BROWSER_FILES = ["extension\\manifest.json", "extension\\background.js", "extension\\agent.js", "voice-agent-bridge.exe"].map((file) => `C:\\res\\browser\\${file}`);
 function deps(overrides: Partial<SmokeDeps> = {}, settings: Partial<SettingsRead> = {}) {
   const ran: string[] = [];
   const config: Record<string, string> = {
@@ -181,9 +182,11 @@ function deps(overrides: Partial<SmokeDeps> = {}, settings: Partial<SettingsRead
     ...APP_FILES.map((file) => `C:\\app\\${file.replace(/\//g, "\\")}`),
     ...Object.values(config).filter((value) => value.startsWith("C:\\")),
     "C:\\voice\\en_US-ljspeech-medium.onnx.json",
+    ...BROWSER_FILES,
   ]);
   const base: SmokeDeps = {
     appPath: "C:\\app",
+    forBrowsers: { extension: "C:\\res\\browser\\extension", bridge: "C:\\res\\browser\\voice-agent-bridge.exe" },
     exists: (path) => files.has(path),
     size: (path) => (files.has(path) ? 1000 : null),
     readText: (path) => (path.endsWith("connectors.json") ? '{"connectors":{}}' : path.endsWith("llm-prices.json") ? '{"models":{}}' : null),
@@ -232,6 +235,12 @@ describe("runSmoke", () => {
     ]);
     expect(ran).toEqual(["database", "run whisper-cli.exe", "run piper.exe", "typing helper", "window reader", "policies"]);
     expect(exitCodeFor(checks)).toBe(0);
+  });
+
+  it.each(BROWSER_FILES)("an install without %s fails (M45e)", async (file) => {
+    const { deps: d, files } = deps();
+    files.delete(file);
+    expect(byName(await runSmoke(d))["App files"]).toMatchObject({ status: "fail", detail: "the files for your browsers are missing. Reinstall." });
   });
 
   it("never puts a key's value in the report — only how many are saved", async () => {

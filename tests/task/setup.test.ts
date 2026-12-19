@@ -60,7 +60,8 @@ function deps(over: Partial<TaskSetupDeps> = {}) {
       pressCombo: () => Promise.reject(new Error("not here")),
       bringForward: () => Promise.reject(new Error("not here")),
     },
-    browser: null,
+    agentBrowser: null,
+    links: { forProcess: () => [], usable: () => [] },
     toDip: (rect) => rect,
     snapshot: () => HER,
     ownInFront: () => false,
@@ -129,7 +130,7 @@ describe("createTaskSetup", () => {
     const chrome = new FakeChrome();
     chrome.window(HER);
     const tab = chrome.tab(HER, "form");
-    const { d } = deps({ browser: () => chrome.connect(), toDip: (rect) => ({ x: rect.x / SCALE, y: rect.y / SCALE, width: rect.width / SCALE, height: rect.height / SCALE }) });
+    const { d } = deps({ agentBrowser: () => chrome.connect(), toDip: (rect) => ({ x: rect.x / SCALE, y: rect.y / SCALE, width: rect.width / SCALE, height: rect.height / SCALE }) });
     d.elements.frontKind = async () => "browser";
     d.elements.openWindows = async () => chrome.list();
     d.elements.targetFacts = async () => ({ ...notepad, pid: chrome.pid, processName: "chrome", image: CHROME, className: "Chrome_WidgetWin_1" });

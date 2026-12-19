@@ -377,7 +377,8 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   not measured (she has none), which M45f must settle. M45b (the page engine in core, `src/core/web/`, against fakes) is built 2026-12-19. M45c
   (clicking, typing, choosing and keys in a page over CDP, checked on the local test site) is built the same day, and so is
   M45d (which tab is hers, `openSite`, following what a task opens): the app acts in web pages now, in the agent's own
-  Chrome only. M45e (the extension, for her other browsers) is next. No live pass yet.
+  Chrome. M45e (the Voice Agent extension and its bridge program, for her other browsers) is built 2026-12-19 and checked in
+  a throwaway Chrome. M45f (the UI Automation fallback) is next. No live pass yet.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

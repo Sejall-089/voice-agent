@@ -11,6 +11,7 @@
 // An EMPTY TAB is the one page of the browser's own a task may start from: its list is empty, so there is nothing to act
 // on, and the only way on is `openSite`.
 import { CdpTaskHands } from "../browser/CdpTaskHands.ts";
+import { UserFixableError } from "../errors.ts";
 import type { ActWindow, TaskHands } from "../task/act.ts";
 import { SwitchedAway } from "../task/follow.ts";
 import { SITE_DOWNLOADED, SITE_NOT_FOUND, type OpenWindow } from "../task/open.ts";
@@ -37,8 +38,9 @@ export const ADDRESS_LIMIT_MS = 5000;
 const POLL_MS = 100;
 
 export interface TaskPagesDeps {
-  // The browser a task can use, or a rejection: a UserFixableError says what she can do.
-  connect(): Promise<TaskBrowser>;
+  // The browser a task can use in this window, or from no browser's window (null): core/browser/pickBrowser.ts. A
+  // rejection that is a UserFixableError says what she can do.
+  connect(window: OpenWindow | null): Promise<TaskBrowser>;
   // The windows on screen, top first.
   windows(): Promise<readonly OpenWindow[]>;
   // A rectangle of the screen's pixels in the units browsers measure their windows in.
@@ -68,6 +70,8 @@ export class TaskPages {
   private known: ReadonlySet<string> = new Set();
   // The tab she was on when she asked, when the task began in a page.
   private first: string | null = null;
+  // M45e. She pressed Cancel on the browser's bar during this task.
+  private bar = new AbortController();
 
   constructor(private readonly deps: TaskPagesDeps) {}
 
@@ -75,7 +79,7 @@ export class TaskPages {
   async look(handle: number): Promise<{ browser: BrowserFront; tab: string | null }> {
     let browser: TaskBrowser;
     try {
-      browser = await this.deps.connect();
+      browser = await this.deps.connect(await this.windowAt(handle));
     } catch {
       return { browser: "unreached", tab: null };
     }
@@ -83,6 +87,7 @@ export class TaskPages {
       const found = await this.tabIn(browser, handle);
       if (found === "not-its") return { browser: "unreached", tab: null };
       if (found === null) return { browser: "unclear", tab: null };
+      if (found === "unseen") return { browser: "unseen", tab: null };
       return { browser: frontOf(found.tab), tab: found.tab.id };
     } catch {
       return { browser: "unreached", tab: null };
@@ -95,16 +100,28 @@ export class TaskPages {
     this.first = tab;
     this.tab = null;
     this.known = new Set();
+    this.bar = new AbortController();
+  }
+
+  get cancelled(): AbortSignal {
+    return this.bar.signal;
   }
 
   // This round's page in that window, or null when the window is not the browser's. Throws PageRefused, TabUnclear,
   // SwitchedAway (she is on another tab), PageAsked, and what the reader throws.
   async read(handle: number, about: { app: string; wanted: string }): Promise<TaskWindow | null> {
     if (this.link?.watch.asked === true) throw new PageAsked();
-    const browser = await this.reach();
+    let browser: TaskBrowser;
+    try {
+      browser = await this.reach(handle);
+    } catch (error) {
+      // No browser of hers can be worked in, so this window isn't one.
+      if (error instanceof UserFixableError) return null;
+      throw error;
+    }
     const found = await this.tabIn(browser, handle);
     if (found === "not-its") return null;
-    if (found === null) throw new TabUnclear();
+    if (found === null || found === "unseen") throw new TabUnclear();
     const { window, tabs } = found;
     const tab = this.follows(found.tab, tabs) ? await this.withAddress(browser, found.tab) : found.tab;
     if (!this.mayGoOn(tab, tabs)) throw new SwitchedAway();
@@ -134,7 +151,7 @@ export class TaskPages {
   async wentTo(handle: number): Promise<boolean> {
     if (this.browser === null || this.tab === null) return false;
     const found = await this.tabIn(this.browser, handle).catch(() => null);
-    return found !== null && found !== "not-its" && mayGoOnIn(found.tab, this.tab, this.known, found.tabs);
+    return found !== null && typeof found !== "string" && mayGoOnIn(found.tab, this.tab, this.known, found.tabs);
   }
 
   // Is the task's tab the one showing? True while the page holds a dialog: the hands will say so.
@@ -156,7 +173,7 @@ export class TaskPages {
   // Opens the address in a new tab, which becomes the task's. On a failure the tab it made is closed again and the task
   // stays where it was.
   async open(url: string): Promise<"ok" | "asked" | { refused: string }> {
-    const browser = await this.reach();
+    const browser = await this.reach(null);
     const id = await browser.newTab().catch(() => null);
     if (id === null) return { refused: SITE_NOT_FOUND };
     let link: Link | null = null;
@@ -235,10 +252,12 @@ export class TaskPages {
     return outcome;
   }
 
-  // The browser, with downloads stopped. Without that there is no browser.
-  private async reach(): Promise<TaskBrowser> {
+  // The browser, with downloads stopped. Without that there is no browser. The one the task began in, to its end.
+  private async reach(handle: number | null): Promise<TaskBrowser> {
     if (this.browser !== null) return this.browser;
-    const browser = await this.deps.connect();
+    const { bar } = this;
+    const browser = await this.deps.connect(handle === null ? null : await this.windowAt(handle));
+    browser.cancelled?.addEventListener("abort", () => bar.abort(), { once: true });
     try {
       this.downloads = await browser.stopDownloads();
     } catch (error) {
@@ -249,11 +268,22 @@ export class TaskPages {
     return browser;
   }
 
-  // "not-its": the window is not this browser's. Null: not exactly one tab can be the one in it.
+  private async windowAt(handle: number): Promise<OpenWindow | null> {
+    for (let attempt = 0; attempt < FIND_TRIES; attempt += 1) {
+      if (attempt > 0) await this.deps.sleep(FIND_WAIT_MS);
+      const window = (await this.deps.windows()).find((entry) => entry.handle === handle);
+      if (window !== undefined) return window;
+    }
+    return null;
+  }
+
+  // "not-its": the window is not this browser's. "unseen": it is, and the browser tells of no tab that could be in it (a
+  // private window, another profile's). Null: not exactly one tab can be the one in it.
   private async tabIn(
     browser: TaskBrowser,
     handle: number,
-  ): Promise<{ tab: BrowserTab; window: OpenWindow; tabs: readonly BrowserTab[] } | "not-its" | null> {
+  ): Promise<{ tab: BrowserTab; window: OpenWindow; tabs: readonly BrowserTab[] } | "not-its" | "unseen" | null> {
+    let none = false;
     for (let attempt = 0; attempt < FIND_TRIES; attempt += 1) {
       if (attempt > 0) await this.deps.sleep(FIND_WAIT_MS);
       const window = (await this.deps.windows()).find((entry) => entry.handle === handle);
@@ -261,11 +291,12 @@ export class TaskPages {
       if (window.pid !== browser.pid) return "not-its";
       const tabs = await browser.tabs();
       const fit = tabsThatFit(tabs, { title: window.title, bounds: this.deps.toDip(window.rect) });
+      none = fit.length === 0;
       const showing = await Promise.all(fit.map(({ id }) => browser.showing(id)));
       const seen = fit.filter((_, at) => showing[at]);
       if (seen.length === 1) return { tab: seen[0]!, window, tabs };
     }
-    return null;
+    return none && !browser.seesEveryWindow ? "unseen" : null;
   }
 
   private follows(tab: BrowserTab, tabs: readonly BrowserTab[]): boolean {

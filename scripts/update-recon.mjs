@@ -254,6 +254,21 @@ try {
     fs.writeFileSync(path.join(os.tmpdir(), "update-recon.log"), log());
     console.log(`\nIts log: ${path.join(os.tmpdir(), "update-recon.log")}`);
   }
+  // M45e: what "Add to your browser" leaves on a PC. The keys have one name on every PC, so one that is another install's
+  // (hers) is never touched here, and must still be there afterwards.
+  const HOSTS = ["Google\\Chrome", "Microsoft\\Edge"].map((browser) => `HKCU\\Software\\${browser}\\NativeMessagingHosts\\io.github.voiceagent.browser`);
+  const hostOf = (key) => {
+    try {
+      return execFileSync("reg.exe", ["query", key, "/ve"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      return null;
+    }
+  };
+  const before = HOSTS.map(hostOf);
+  const added = path.join(DATA, "browser");
+  fs.mkdirSync(added, { recursive: true });
+  fs.writeFileSync(path.join(added, "host.json"), "{}");
+  HOSTS.forEach((key, at) => before[at] === null && execFileSync("reg.exe", ["add", key, "/ve", "/t", "REG_SZ", "/d", path.join(added, "host.json"), "/f"], { stdio: "ignore" }));
   const uninstaller = path.join(APP, `Uninstall ${NAME}.exe`);
   if (fs.existsSync(uninstaller)) execFileSync(uninstaller, ["/S"], { env });
   await until(() => !fs.existsSync(exe), 60_000);
@@ -261,6 +276,8 @@ try {
   // M42g (C3): a real uninstall removes the 126 MB stored installer too, and keeps the person's data.
   check(!fs.existsSync(CACHE), "the uninstaller removed the stored installer");
   check(fs.existsSync(path.join(DATA, "memory.db")), "and left the person's data");
+  check(!fs.existsSync(added), "and removed what was added for the browsers");
+  check(HOSTS.every((key, at) => hostOf(key) === before[at]), "and its own entries for the browsers, and no other install's");
   for (const folder of [APP, DATA, CACHE]) fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   check(![APP, DATA, CACHE].some((folder) => fs.existsSync(folder)), "the test app and its data are gone");
 }

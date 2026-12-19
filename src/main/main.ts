@@ -55,6 +55,8 @@ import { TASKS_NEED_OPENAI, type TaskOff } from "../core/task/meta.ts";
 import { startedInVoiceAgent } from "../core/task/targets.ts";
 import { createTaskSetup } from "./task/taskSetup.ts";
 import { PortBrowser } from "../core/browser/PortBrowser.ts";
+import { Browsers } from "./browser/Browsers.ts";
+import { BrowserSetup, comesWith } from "./browser/BrowserSetup.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
 import { PillController } from "./pill/PillController.ts";
@@ -211,6 +213,8 @@ let settingsConfirmRef: ConfirmWindow<BrowserWindow, BrowserWindow | undefined> 
 let historyDeletesRef: HistoryDeletes | null = null;
 // M27. Watches mouse presses while the pill's list is open; a PowerShell host, disposed at quit.
 let pointerWatcher: RevivingPointerWatch | null = null;
+// M45e. The bridge to her browsers, ended at quit.
+let browsersRef: Browsers | null = null;
 // M41d. The hold-to-talk key watcher: a persistent host like the pointer watcher, released at quit.
 let keyWatcher: RevivingKeyWatch | null = null;
 let holdToTalkRef: HoldToTalk | null = null;
@@ -758,6 +762,18 @@ app.whenReady().then(async () => {
   const chromeLauncher = new ChromeLauncher(chromeProfile, settings);
   const chromeEndpoint = createChromeEndpoint(config, chromeVerified(settings), chromeLauncher);
   const gmail = createGmail(chromeEndpoint);
+  // M45e. Her own browsers, through the Voice Agent extension. Nothing is started unless she added it in Settings.
+  const forBrowsers = comesWith({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() });
+  const browsers = new Browsers({
+    setup: new BrowserSetup({ ...forBrowsers, folder: join(userDataFolder, "browser") }),
+    version: (JSON.parse(nodeFs.readFileSync(join(forBrowsers.extension, "manifest.json"), "utf8")) as { version: string }).version,
+    folders: [process.env["ProgramFiles"], process.env["ProgramFiles(x86)"], process.env["LOCALAPPDATA"]],
+    exists: (path) => nodeFs.existsSync(path),
+    log: (line) => console.log(line),
+    now: Date.now,
+  });
+  browsersRef = browsers;
+  void browsers.start();
   const notion = createNotion(chromeEndpoint);
   // M13: same idea, a different gate — not a browser to drive but a connected Google account.
   // The check is synchronous and offline (is there a refresh token?), so nothing on the network
@@ -994,6 +1010,7 @@ app.whenReady().then(async () => {
         // instruction (spec §2).
         chrome: chromeLauncher,
         chromeActive: chromeEndpoint !== null,
+        browsers,
         // relaunch + QUIT, not exit: `app.exit` skips will-quit, which is where the PowerShell hosts,
         // the warm Piper process and the overlay are released — they would have outlived the restart.
         // The new copy starts once this one has exited, after its single-instance lock is gone.
@@ -1596,7 +1613,8 @@ app.whenReady().then(async () => {
         const hers = voiceAgent === null || voiceAgent.isDestroyed() ? 0 : handleOf(voiceAgent);
         return BrowserWindow.getAllWindows().map(handleOf).filter((handle) => handle !== 0 && handle !== hers);
       },
-      browser: chromeEndpoint === null ? null : () => PortBrowser.connect(chromeEndpoint),
+      agentBrowser: chromeEndpoint === null ? null : () => PortBrowser.connect(chromeEndpoint),
+      links: browsers.links,
       toDip: (rect) => screen.screenToDipRect(null, rect),
       stepAside: () => shell.stepAsideForTask(),
       presses: sharedPresses.feed(),
@@ -1913,6 +1931,7 @@ app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   // Release the persistent PowerShell input host (M12), or it outlives the app.
   inputInjector?.dispose();
+  browsersRef?.dispose();
   // Release the warm Piper process (post-M14 cold-start fix), or the ONNX model host outlives
   // the app the same way the input host would.
   speechEngine?.dispose();

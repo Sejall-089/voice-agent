@@ -187,6 +187,11 @@ function world(
         },
       },
       chromeActive: options.chromeActive ?? false,
+      browsers: {
+        view: () => BROWSERS,
+        add: async () => ({ view: (calls.push("browsers:add"), BROWSERS), sentence: null }),
+        remove: async () => ({ view: (calls.push("browsers:remove"), BROWSERS), sentence: "Removed." }),
+      },
       relaunch: () => {
         relaunched += 1;
         calls.push("relaunch");
@@ -333,6 +338,25 @@ const historyJob = (id: string, createdAt: number, over: Partial<JobRecord> = {}
 const secretRows = (store: InMemorySettings): (string | null)[] =>
   ["OPENAI_API_KEY", "SLACK_BOT_TOKEN", "LINEAR_API_KEY", "GITHUB_TOKEN"].map((k) => store.get(`secret.${k}`));
 
+// M45e.
+const BROWSERS = { on: true, folder: "C:\\data\\browser\\extension", browsers: [{ id: "brave", name: "Brave", extensions: "brave://extensions", state: "none" as const }] };
+
+describe("the browsers card's calls", () => {
+  it("adds and removes, and copies only the app's own addresses, by name", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).browsers).toEqual(BROWSERS);
+    await w.call("settings:browsers-add");
+    await w.call("settings:browsers-remove");
+    expect(w.calls).toEqual(["browsers:add", "browsers:remove"]);
+    expect(await w.call("settings:browsers-copy", "brave")).toEqual({ copied: true });
+    expect(await w.call("settings:browsers-copy", "folder")).toEqual({ copied: true });
+    for (const other of ["https://evil.example", "msedge", 4, undefined, "__proto__"]) {
+      expect(await w.call("settings:browsers-copy", other)).toEqual({ copied: false });
+    }
+    expect(w.copied).toEqual(["brave://extensions", "C:\\data\\browser\\extension"]);
+  });
+});
+
 describe("every channel answers the settings window only", () => {
   it.each([
     ["settings:get", []],
@@ -369,6 +393,11 @@ describe("every channel answers the settings window only", () => {
     ["settings:setup-step", ["done"]],
     ["settings:set-hotkey", ["Alt+Space"]],
     ["settings:quit", [true]],
+    // M45e
+    ["settings:browsers", []],
+    ["settings:browsers-add", []],
+    ["settings:browsers-remove", []],
+    ["settings:browsers-copy", ["folder"]],
   ])("%s from another window does nothing", async (channel, args) => {
     const w = world({ confirm: true, logs: [`2026 INFO [main] ok: ⁣${SENTINEL}`], jobs: [historyJob("j1", 1000)] });
     w.navigation.request({ page: "accounts", card: "openai" });
@@ -393,6 +422,10 @@ describe("every channel answers the settings window only", () => {
 
   it("lists exactly these channels", () => {
     expect(Object.keys(world().ipc).sort()).toEqual([
+      "settings:browsers",
+      "settings:browsers-add",
+      "settings:browsers-copy",
+      "settings:browsers-remove",
       "settings:check-updates",
       "settings:chrome-check",
       "settings:chrome-launch",

@@ -12,6 +12,7 @@ import { TaskLock, ONE_TASK_AT_A_TIME } from "../../src/core/task/lock.ts";
 import { NOT_IN_OWN_WINDOWS, TASK_NEEDS_POINTING } from "../../src/core/task/mode.ts";
 import { REASK_LINE } from "../../src/core/task/request.ts";
 import {
+  BAR_CANCELLED,
   DECLINED_STEP,
   FOCUS_NOT_BACK,
   MODEL_FAILED,
@@ -331,6 +332,39 @@ describe("Stop, a switched window, and failures", () => {
     expect(w.model.calls).toBe(1);
     // Nothing more is read from the screen once she has stopped it.
     expect(w.window.reads).toBe(1);
+  });
+
+  // M45e. Cancel on the browser's own bar, which takes the page away from whatever was under way.
+  it("Cancel on the browser's bar cuts off a model call, and says who stopped it", async () => {
+    const bar = new AbortController();
+    const w = world({ replies: [call("pressControl", { number: 12 }), "hang"] });
+    Object.assign(w.window, { cancelled: () => bar.signal });
+    const running = w.planner.run("turn on word wrap");
+    while (w.model.calls < 2) await tick();
+    bar.abort();
+    expect((await running).result).toBe(`${BAR_CANCELLED} I did 1 step before that.`);
+    expect(w.calls.length).toBe(1);
+  });
+
+  it("the read it broke is not called a window that can't be read; the notch's Stop and a finished task keep their own words", async () => {
+    const bar = AbortSignal.abort();
+    const broken = world({ failRead: true, replies: [] });
+    Object.assign(broken.window, { cancelled: () => bar });
+    expect((await broken.planner.run("turn on word wrap")).result).toBe(`${BAR_CANCELLED} Nothing was done.`);
+    const gate = new RecordingGate();
+    const second = new AbortController();
+    const both = world({ gate, replies: ["hang"] });
+    Object.assign(both.window, { cancelled: () => second.signal });
+    const running = both.planner.run("turn on word wrap");
+    while (both.model.calls < 1) await tick();
+    gate.stop.abort();
+    second.abort();
+    expect((await running).result).toBe(`${STOPPED} Nothing was done.`);
+    // Cancel pressed as the last answer came in.
+    const late = new AbortController();
+    const done = world({ replies: [call("done", { summary: "All done." })], setup: { log: () => late.abort() } });
+    Object.assign(done.window, { cancelled: () => late.signal });
+    expect((await done.planner.run("turn on word wrap")).result).toBe("All done.");
   });
 
   it("stops when she switched windows after an act", async () => {

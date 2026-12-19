@@ -106,7 +106,8 @@ export async function waitFor(base, ms) {
 
 // A throwaway Chrome: a temporary profile, deleted after. `headless` false opens a real window (UI Automation can
 // read only a real one); `extra` adds switches, `prefs` the profile's starting preferences. Returns { base, pid, close }.
-export async function throwawayChrome({ headless, extra = [], prefs = null }) {
+// `load`: an unpacked extension's folder (M45e). Chrome takes one at its start only over a debugging PIPE, with this switch.
+export async function throwawayChrome({ headless, extra = [], prefs = null, load = null }) {
   const chrome = findChrome();
   if (chrome === null) throw new Error("Google Chrome is not installed where Chrome installs itself.");
   const profile = mkdtempSync(join(tmpdir(), "va-web-recon-"));
@@ -120,9 +121,10 @@ export async function throwawayChrome({ headless, extra = [], prefs = null }) {
     [
       ...(headless ? ["--headless=new"] : []),
       `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, "--no-first-run", "--no-default-browser-check",
+      ...(load === null ? [] : ["--remote-debugging-pipe", "--enable-unsafe-extension-debugging"]),
       ...extra, "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: load === null ? "ignore" : ["ignore", "ignore", "ignore", "pipe", "pipe"] },
   );
   const base = `http://127.0.0.1:${port}`;
   const close = async () => {
@@ -137,6 +139,14 @@ export async function throwawayChrome({ headless, extra = [], prefs = null }) {
   if (!(await waitFor(base, 15_000))) {
     await close();
     throw new Error("the throwaway Chrome did not start in time");
+  }
+  if (load !== null) {
+    const answer = new Promise((resolve) => child.stdio[4].once("data", (bytes) => resolve(String(bytes))));
+    child.stdio[3].write(`${JSON.stringify({ id: 1, method: "Extensions.loadUnpacked", params: { path: load } })}\0`);
+    if (!(await answer).includes('"result"')) {
+      await close();
+      throw new Error("the throwaway Chrome did not take the extension");
+    }
   }
   return { base, pid: child.pid, close };
 }

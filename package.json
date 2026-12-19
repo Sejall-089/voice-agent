@@ -7,10 +7,10 @@
   "license": "MIT",
   "main": "out/main/main.js",
   "scripts": {
-    "dev": "install-electron && electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "install-electron && node scripts/build-bridge.mjs && electron-vite dev",
+    "build": "electron-vite build && node scripts/build-bridge.mjs",
     "preview": "electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p extension/tsconfig.json",
     "test": "node scripts/vitest.mjs run",
     "calendar:connect": "node scripts/calendar-connect.mjs",
     "spotify:connect": "node scripts/spotify-connect.mjs",

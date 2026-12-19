@@ -16,6 +16,7 @@ import { KEY_TOOLS } from "../../core/tools/task/keys.ts";
 import { OPEN_TOOLS } from "../../core/tools/task/open.ts";
 import type { NativeRect } from "../../core/types.ts";
 import type { TaskBrowser } from "../../core/web/tabs.ts";
+import { pickBrowser, type PickDeps } from "../../core/browser/pickBrowser.ts";
 import { TaskPages } from "../../core/web/taskPages.ts";
 import type { WindowsElements } from "../uia/WindowsElements.ts";
 import type { WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
@@ -29,8 +30,10 @@ export interface TaskSetupDeps {
     | "openWindows" | "pageRect"
   >;
   injector: Pick<WindowsInputInjector, "handBack" | "typeInto" | "pressCombo" | "bringForward">;
-  // M45d. The browser a task can work in (the agent's Chrome), or null when there is none.
-  browser: (() => Promise<TaskBrowser>) | null;
+  // M45d. The agent's Chrome, or null when it isn't set up.
+  agentBrowser: (() => Promise<TaskBrowser>) | null;
+  // M45e. Her browsers with the Voice Agent extension (core/browser/browserLinks.ts).
+  links: PickDeps["links"];
   // A rectangle of the screen's pixels in DIP, the units a browser measures its windows in.
   toDip(rect: NativeRect): NativeRect;
   // The window the hotkey snapshotted for the instruction being run (main's `pointTarget`).
@@ -56,18 +59,17 @@ export interface TaskSetupDeps {
 export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
   const { elements, injector } = deps;
   const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-  const pages =
-    deps.browser === null
-      ? null
-      : new TaskPages({
-          connect: deps.browser,
-          windows: () => elements.openWindows(),
-          toDip: (rect) => deps.toDip(rect),
-          inFront: () => window.stillInFront(),
-          pageRect: (handle) => elements.pageRect(handle),
-          sleep,
-          now: Date.now,
-        });
+  const windows = (): ReturnType<typeof elements.openWindows> => elements.openWindows();
+  const toDip = (rect: NativeRect): NativeRect => deps.toDip(rect);
+  const pages = new TaskPages({
+    connect: (at) => pickBrowser(at, { links: deps.links, agent: deps.agentBrowser, windows, toDip }),
+    windows,
+    toDip,
+    inFront: () => window.stillInFront(),
+    pageRect: (handle) => elements.pageRect(handle),
+    sleep,
+    now: Date.now,
+  });
   const window: FollowingTaskWindow = new FollowingTaskWindow({
     snapshot: () => deps.snapshot(),
     front: () => elements.taskFront(),
@@ -100,7 +102,7 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
   const front = async (): Promise<{ browser: BrowserFront; tab: string | null }> => {
     if ((await elements.frontKind().catch(() => "other" as const)) !== "browser") return { browser: "none", tab: null };
     const handle = deps.snapshot();
-    return pages === null || handle === null ? { browser: "unreached", tab: null } : await pages.look(handle);
+    return handle === null ? { browser: "unreached", tab: null } : await pages.look(handle);
   };
   const desktop = new WindowsTaskHands(elements, injector);
   return {
@@ -119,7 +121,7 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
     overSpend: deps.overSpend,
     screenshot: () => (deps.seeScreen() ? deps.screenshot() : Promise.resolve(null)),
     presses: new PressWaiter(deps.presses),
-    hands: pages === null ? desktop : handsFor(pages.hands, desktop),
+    hands: handsFor(pages.hands, desktop),
     opens: window,
   };
 }

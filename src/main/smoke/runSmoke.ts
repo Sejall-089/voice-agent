@@ -14,6 +14,8 @@ const { join } = win32;
 
 export interface SmokeDeps {
   appPath: string;
+  // M45e: what "Add to your browser" puts in place (BrowserSetup.ts `comesWith`).
+  forBrowsers: { extension: string; bridge: string };
   exists(path: string): boolean;
   size(path: string): number | null;
   readText(path: string): string | null;
@@ -44,6 +46,8 @@ export const APP_FILES: readonly string[] = [
   "llm-prices.json",
 ];
 
+const EXTENSION_FILES = ["manifest.json", "background.js", "agent.js"];
+
 export interface SettingsRead {
   config: Config;
   unreadable: string[];
@@ -65,6 +69,10 @@ async function step(name: string, run: () => Promise<SmokeCheck> | SmokeCheck): 
 function appFiles(deps: SmokeDeps): SmokeCheck {
   const missing = APP_FILES.filter((file) => !deps.exists(join(deps.appPath, ...file.split("/"))));
   if (missing.length > 0) return { name: "App files", status: "fail", detail: `missing: ${missing.join(", ")}. Reinstall.` };
+  const { extension, bridge } = deps.forBrowsers;
+  if (![bridge, ...EXTENSION_FILES.map((file) => join(extension, file))].every((file) => (deps.size(file) ?? 0) > 0)) {
+    return { name: "App files", status: "fail", detail: "the files for your browsers are missing. Reinstall." };
+  }
   const connectors = parseConnectorsConfig(deps.readText(join(deps.appPath, "connectors.json")));
   const prices = parsePriceTable(deps.readText(join(deps.appPath, "llm-prices.json")));
   const problems = [...connectors.notes.filter((note) => /not valid JSON|no "connectors"/.test(note)), ...prices.problems];

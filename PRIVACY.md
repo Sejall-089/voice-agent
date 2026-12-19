@@ -238,11 +238,18 @@ gets out.
   (pressing a button, ticking a box, choosing from a list, filling a field) and a fixed list of keys, in the window
   in front only. They can open an app from a fixed list, or a website, and go on there; a site you didn't name asks you
   first, with its whole address. In the agent's own Chrome they also work in the web page, through Chrome's debugging
-  port. They never move your mouse, and never act in the app's own windows, a window running as administrator, a
-  terminal, your own browser, a private window, Google's account pages, or a password, card or one-time-code field the
-  page marks as one. Downloads are stopped in that Chrome while a task works in it. Anything like Delete, Send, Save or
+  port. In your own browser they do that only if you add the Voice Agent extension to it (below). They never move your
+  mouse, and never act in the app's own windows, a window running as administrator, a
+  terminal, a browser's own menus and pages, a private window, Google's account pages, or a password, card or one-time-code
+  field the page marks as one. Downloads are stopped in that browser while a task works in it. Anything like Delete, Send, Save or
   Enter asks you first. A task stops at 15 steps or 5 minutes. One doing the steps stops if you switch to another window; one
   showing you follows the window you go to.
+- **The Voice Agent extension** (only if you add it to a browser: Settings → Accounts → **Your browsers**) sends nothing
+  anywhere but to the app on this PC. When a task begins in that browser it tells the app each window's place, and the
+  address and title of the tab showing in it, not of your other tabs. While a task runs it passes on the page the task is
+  in. The app keeps none of that. What goes to OpenAI from a page is the same as in the agent's Chrome (above).
+  **Remove**, or uninstalling the app, deletes its files and its two entries in the Windows registry; you remove the
+  extension on the browser's own page.
 - **Screen pictures** are taken only when you press the hotkey, one per instruction, and only
   while **Let it see my screen when I ask** is on.
 - **Gmail / Notion** automation happens only inside the agent's own Chrome profile. See

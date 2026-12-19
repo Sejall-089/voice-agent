@@ -7,8 +7,27 @@
 ; NOT during an update: an update runs the old version's uninstaller with --updated, and the new installer
 ; then stores its own copy. ${isUpdated} skips this then. The folder is derived from electron-builder's own
 ; define, so a build under another package name (scripts/update-recon.mjs) removes its own folder.
+;
+; M45e. "Add to your browser" (src/main/browser/BrowserSetup.ts) writes two registry keys and a folder in the data folder.
+; A real uninstall removes them; the keys only when they are this app's own, since the update check installs a second app.
+; An open browser keeps the bridge program in that folder running: the file named "leave" ends it within half a second.
 !macro customUnInstall
   ${ifNot} ${isUpdated}
+    ReadRegStr $R9 HKCU "Software\Google\Chrome\NativeMessagingHosts\io.github.voiceagent.browser" ""
+    ${if} $R9 == "$APPDATA\${APP_PACKAGE_NAME}\browser\host.json"
+      DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\io.github.voiceagent.browser"
+    ${endIf}
+    ReadRegStr $R9 HKCU "Software\Microsoft\Edge\NativeMessagingHosts\io.github.voiceagent.browser" ""
+    ${if} $R9 == "$APPDATA\${APP_PACKAGE_NAME}\browser\host.json"
+      DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\io.github.voiceagent.browser"
+    ${endIf}
+    ${if} ${FileExists} "$APPDATA\${APP_PACKAGE_NAME}\browser\*.*"
+      Delete "$APPDATA\${APP_PACKAGE_NAME}\browser\host.json"
+      FileOpen $R9 "$APPDATA\${APP_PACKAGE_NAME}\browser\leave" w
+      FileClose $R9
+      Sleep 1500
+      RMDir /r "$APPDATA\${APP_PACKAGE_NAME}\browser"
+    ${endIf}
     ${StdUtils.GetParentPath} $R9 "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
     ${if} $R9 != ""
     ${andIf} $R9 != "$LOCALAPPDATA"

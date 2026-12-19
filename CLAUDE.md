@@ -96,7 +96,9 @@ judges; checked in a throwaway Chrome by `scripts/web-act-check.ts`; 48 mutation
 desktop too). **M45d (entry and following) is built** (2026-12-19: `core/web/taskPages.ts`, `openSite`, `openApp` in a task,
 Settings added to the apps; `scripts/web-task-check.ts` and `scripts/task-windows-check.ts` passed; mutations in spec.md §9
 M45d). The app acts in web pages now, in the agent's own Chrome only. `openSite` is confirmed when her words don't name the
-site. Bringing a window forward is unseen on her desktop. M45e (the extension) waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+site. Bringing a window forward is unseen on her desktop. **M45e (the extension) is built** (2026-12-19: `extension/`, `bridge/Bridge.cs`, `core/browser/` and
+`main/browser/`; she adds it in Settings → Accounts, "Your browsers"; Cancel on the browser's bar ends the task; `scripts/extension-check.ts --window`
+passed on a throwaway Chrome; 86 mutations caught). She has not added it to a browser yet. M45f (the UI Automation fallback) waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -625,6 +627,11 @@ patterns behind them — each cost a real debugging session.
 - **What a model may be talked into includes where to go (M45d).** Opening a site looked harmless, so the plan left it
   unconfirmed; an address can carry what a page showed to anyone. Ask of each new tool what it could send, not only what
   it changes.
+
+- **A check that fails once after passing is a finding, not noise (M45e).** The extension's real-browser check passed, then
+  failed one line. Run 40 times with every step traced, that line was a race that broke opening any site about 1 time in 20:
+  the browser hands over a new tab before its page is there. The fake handed it over ready. Loop the failing step and trace
+  it before running the check again.
 
 ## Scope added mid-milestone
 

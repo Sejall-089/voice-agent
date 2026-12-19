@@ -12,6 +12,10 @@ export const TASK_NEEDS_POINTING = notSetUpSentence("pointing", false);
 
 // Why "do" became "show", said once at the start.
 export const SHOW_ONLY_BROWSER = "In this browser I can only show you the steps, not do them.";
+// M45e. The extension is told of no private window, and of no window of a profile it isn't in: which of the two it is
+// can't be known.
+export const SHOW_ONLY_UNSEEN =
+  "This window is private, or in a profile without the Voice Agent extension, so I can only show you the steps, not do them.";
 // M45d. The pages nothing is ever done in (core/web/pages.ts).
 export const SHOW_ONLY_PAGE: Readonly<Record<PageRefusal, string>> = {
   private: "In a private window I can only show you the steps, not do them.",
@@ -53,6 +57,8 @@ export function decideMode(requested: TaskMode, instruction: string, facts: Task
       return { kind: "refuse", sentence: TAB_UNCLEAR, setUp: false };
     case "unreached":
       return { kind: "run", mode: "show", note: SHOW_ONLY_BROWSER };
+    case "unseen":
+      return { kind: "run", mode: "show", note: SHOW_ONLY_UNSEEN };
     default:
       return { kind: "run", mode: "show", note: SHOW_ONLY_PAGE[browser] };
   }

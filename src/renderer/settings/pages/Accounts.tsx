@@ -10,6 +10,7 @@ import {
 } from "../../../core/settingsForm.ts";
 import type { Feature } from "../../../core/setup.ts";
 import { ServiceLogo } from "../../notch/ServiceLogo.tsx";
+import { BrowsersCard } from "../BrowsersCard.tsx";
 import { Card, type Spot } from "../Card.tsx";
 import { Field, SaveRow } from "../Field.tsx";
 import { useCardForm } from "../useCardForm.ts";
@@ -60,6 +61,7 @@ export function Accounts(props: {
         <SectionCard key={section.id} section={section} {...props} />
       ))}
       <ChromeCard {...props} />
+      <BrowsersCard first={payload.browsers} spot={spot} />
       <CalendarCard payload={payload} spot={spot} />
     </>
   );

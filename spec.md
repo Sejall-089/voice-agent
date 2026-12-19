@@ -435,7 +435,8 @@ until then M44's lines stand as written.
   - **CDP over the port:** the agent's own Chrome, as Gmail and Notion;
   - **CDP through the Voice Agent extension:** Chrome, Brave, Edge, Vivaldi, Opera and Arc. The extension uses the
     browser's `chrome.debugger` and talks only to the app on this PC, through native messaging. It attaches only
-    for a task, so the browser's own debugging bar shows for that time, and its Cancel stops the task;
+    for a task, so the browser's own debugging bar shows for that time, and its Cancel stops the task. Nothing of it is
+    on her PC until she presses "Add to your browser" in Settings, and Remove or uninstalling takes it away (M45e);
   - **UI Automation, the fallback:** Firefox and any browser without the extension. It acts on the page's part of
     the window only, through M44's patterns.
 - **How it acts.**
@@ -12732,6 +12733,67 @@ Post-v0:
           - **Not run:** the eval. The model has never been asked to use `openSite` (M45h's words come first).
           - **For M45e:** `TaskBrowser` (`core/web/tabs.ts`) is what the extension must offer, and `chrome.debugger` has no
             `Browser` or `SystemInfo`, so its process, bounds and private flag must come from `chrome.windows` and the host.
+        - **M45e (the extension) built 2026-12-19. A task can do its steps in her own browsers now**, where she has added the
+          Voice Agent extension: Chrome, Brave, Edge, Vivaldi or Opera. Checked in a throwaway Chrome only; she has not added
+          it to a browser yet.
+          - **The parts:**
+            - `extension/` does only what is on its own list: the debugger commands the app uses, on http and https pages. It
+              tells the app the address and title of the tab showing in each window, and of no other tab. It closes only a tab it
+              opened. It has no access to private windows, no network, and no way for a page to talk to it;
+            - `bridge/Bridge.cs` is the small program between the two, built with the C# compiler that comes with Windows. A
+              browser can only talk to a program it starts itself, so one end is the browser's and one the app's, over a named
+              pipe for this Windows user only. Each end asks Windows which program the other is, and goes on only if it is the
+              same file. The browser's process comes from Windows too, never from the extension;
+            - `core/browser/ExtensionBrowser.ts` is the browser a task works in; `browserLinks.ts` says which are connected and
+              `pickBrowser.ts` which one a task uses.
+          - **Which browser:** in a browser window, that browser. From the desktop, the connected browser nearest the front, then
+            the agent's Chrome, then a connected one with no window open. With two profiles connected, the one whose tab it is.
+          - **Cancel on the browser's bar** ends the task at once: "You stopped it from the browser's bar." Nothing more is done
+            in that browser, and downloads work again.
+          - **A private window,** or one of a profile without the extension, gets Show me. The extension is told of neither, so
+            the app says it is one of the two.
+          - **Settings → Accounts → Your browsers** has the steps, which browsers are connected, and Remove.
+          - **Different from the plan:**
+            - the app puts it in place when she presses "Add to your browser", not the installer. So nothing is there for a
+              person who never wants it. Uninstalling still removes it;
+            - both files run from a copy in the app's data folder. An open browser keeps the bridge running, and from the app's own
+              folder that would stop every update;
+            - two more permissions: `webNavigation` (which tab opened a new one) and `alarms` (to try the app again each minute).
+          - **Measured** (throwaway Chromium and Chrome 159, the test site):
+            - connected in about 0.5 s; a small command takes 1 ms, attaching 4 ms;
+            - a page of 12,000 buttons is 35.6 MB and takes 6.5 to 6.8 s to read;
+            - the bridge kept about 100 MB after such a page until it was told to let go: 22 MB now;
+            - a stopped download saved nothing, and the next one after the task did.
+          - **Checks:**
+            - `scripts/extension-check.ts --window`, a throwaway copy of the real Chrome: all passed. The real extension, bridge and
+              hands: opening, reading, typing, links, a followed tab, downloads, a page's dialog, a private window, the window's
+              place on screen normal and maximised, Cancel pressed on the real bar, the app going and coming back, and Remove with
+              the browser open;
+            - `tests/browser/bridge.test.ts` runs the real bridge: another program on the pipe, or one that took the pipe's name,
+              gets nothing;
+            - the packaged build: the installer builds, carries the same four files, and its `--smoke-test` (which now looks for them) passed. Built before the last fix below, and not installed;
+            - the suite: 7,115 passed, 191 skipped (96 new tests).
+          - **A bug only the real browser showed:** the check failed on its second full run, after passing. A new tab is handed
+            over before its empty page is there, and the extension then refused its own tab, or the opening was lost: about 1 in
+            20, for any site. Now it waits for the page (2 s at most). 200 of 200 opened after it, and the check opens 40.
+            The fake gave new tabs their page at once; it doesn't now. The agent's Chrome never had it (100 of 100).
+          - **Mutation pass: 86, one at a time, on copies of the repo, with an unbroken control run before and after.** 81 were
+            caught by the first run. The other five got a sharper test and were run again: all caught.
+
+            | What was broken | Caught |
+            |---|---|
+            | The bridge: who may connect, what it passes on | 10 of 10 |
+            | What the extension may do and tell | 18 of 18 |
+            | Downloads, letting go, Cancel | 11 of 11 |
+            | The link, and which browsers count | 13 of 13 |
+            | Which browser a task uses | 4 of 4 |
+            | Adding, removing, uninstalling, the packaged files | 14 of 14 |
+            | The task's end, her window, Settings | 16 of 16 |
+
+          - **Named gaps, for the live checklist:** adding it to Brave and Edge through Settings; a real private window; an
+            update, and an uninstall, with a browser open (`update-recon` checks the uninstall now, and was not run); Vivaldi and
+            Opera (their makers say they read Chrome's entry; not measured). Arc is not on the list: nothing is known of it here.
+          - **For M45f:** a browser without the extension still gets Show me.
       - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
         `tests/VoiceDownloader.test.ts`, and 6 to 12 tests went missing from the count.
           - **Reproduced:** that file run over and over, 5 or 6 at a time: 12 of 360 runs died. Every sync file call,

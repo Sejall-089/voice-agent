@@ -52,6 +52,15 @@ extraFiles:
   - from: out/THIRD_PARTY_LICENSES.txt
     to: THIRD_PARTY_LICENSES.txt
 
+# M45e: what "Add to your browser" puts in place: the extension, and the program between it and the app
+# (src/main/browser/BrowserSetup.ts copies both into the data folder).
+extraResources:
+  - from: extension
+    to: browser/extension
+    filter: ["manifest.json", "*.js"]
+  - from: out/bridge/voice-agent-bridge.exe
+    to: browser/voice-agent-bridge.exe
+
 # The native SQLite module cannot load from inside an asar.
 asarUnpack:
   - "**/*.node"

@@ -54,6 +54,9 @@ export class FakeChrome {
   // Failures, in the shapes the port gives.
   refuseDownloads = false;
   gone = false;
+  // M45e, as the extension is: told of no private window. And Cancel on the browser's bar.
+  seesEveryWindow = true;
+  readonly bar = new AbortController();
   private made = 0;
 
   window(handle: number, bounds: NativeRect = { x: 40, y: 40, width: 1100, height: 820 }): Win {
@@ -114,11 +117,15 @@ export class FakeChrome {
 
 class Connection implements TaskBrowser {
   readonly pid: number;
+  readonly seesEveryWindow: boolean;
+  readonly cancelled: AbortSignal;
   private closed = false;
   private stopped = false;
 
   constructor(private readonly chrome: FakeChrome) {
     this.pid = chrome.pid;
+    this.seesEveryWindow = chrome.seesEveryWindow;
+    this.cancelled = chrome.bar.signal;
   }
 
   private async turn(): Promise<void> {

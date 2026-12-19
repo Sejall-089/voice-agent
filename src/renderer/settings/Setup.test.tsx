@@ -45,6 +45,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     hearMyNames: false,
     crashReports: true,
     chrome: { active: false, fromEnv: false, verified: false },
+    browsers: { on: false, folder: "C:\\data\\browser\\extension", browsers: [] },
     data: { folder: "C:\\x", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
     hotkeys: [{ label: "Open the notch and listen", keys: "Alt+Space" }],

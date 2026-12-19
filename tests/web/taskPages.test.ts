@@ -3,6 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { SwitchedAway } from "../../src/core/task/follow.ts";
 import type { TaskWindow } from "../../src/core/task/types.ts";
+import { UserFixableError } from "../../src/core/errors.ts";
+import type { TaskBrowser } from "../../src/core/web/tabs.ts";
+import { CdpError } from "../../src/core/web/types.ts";
 import { TabUnclear } from "../../src/core/web/pages.ts";
 import { TaskPages } from "../../src/core/web/taskPages.ts";
 import { PageAsked } from "../../src/core/web/watch.ts";
@@ -16,7 +19,7 @@ function world() {
   chrome.window(HERS);
   let clock = 0;
   const deps = {
-    connect: () => chrome.connect(),
+    connect: (_window?: { handle: number } | null): Promise<TaskBrowser> => chrome.connect(),
     windows: async () => {
       await new Promise((resolve) => setImmediate(resolve));
       return chrome.list();
@@ -91,6 +94,68 @@ describe("before a task: what is the window in front?", () => {
     chrome.tab(2, "form");
     expect(await pages.look(HERS)).toEqual({ browser: "unclear", tab: null });
     expect(chrome.open).toBe(0);
+  });
+
+  // M45e: the extension is told of no private window.
+  it("a window the browser tells nothing of is unseen, unless the browser tells of every window", async () => {
+    const { chrome, pages, deps } = world();
+    chrome.tab(HERS, "form");
+    const list = deps.windows;
+    deps.windows = async () => (await list()).map((window) => ({ ...window, title: "Something else - Google Chrome" }));
+    expect((await pages.look(HERS)).browser).toBe("unclear");
+    chrome.seesEveryWindow = false;
+    expect(await pages.look(HERS)).toEqual({ browser: "unseen", tab: null });
+    pages.start(null);
+    await expect(pages.read(HERS, ABOUT)).rejects.toThrow(TabUnclear);
+    await pages.finish();
+    // Two that could both be it are told of: that is not a private window.
+    deps.windows = list;
+    chrome.window(2);
+    chrome.tab(2, "form");
+    expect((await pages.look(HERS)).browser).toBe("unclear");
+  });
+
+  it("the browser is chosen by the window she is in, and by none from the desktop", async () => {
+    const { chrome, pages, deps } = world();
+    chrome.tab(HERS, "form");
+    const asked: (number | null)[] = [];
+    deps.connect = (window?: { handle: number } | null) => {
+      asked.push(window?.handle ?? null);
+      return chrome.connect();
+    };
+    await pages.look(HERS);
+    pages.start(null);
+    await pages.read(HERS, ABOUT);
+    await pages.read(HERS, ABOUT);
+    await pages.finish();
+    pages.start(null);
+    await pages.open("https://www.example.com/search");
+    await pages.finish();
+    expect(asked).toEqual([HERS, HERS, null]);
+  });
+
+  it("no browser to work in: the window is read as any other", async () => {
+    const { chrome, pages, deps } = world();
+    chrome.tab(HERS, "form");
+    deps.connect = () => Promise.reject(new UserFixableError("I have no browser I can open that in."));
+    pages.start(null);
+    expect(await pages.read(HERS, ABOUT)).toBeNull();
+    deps.connect = () => Promise.reject(new CdpError("closed", "connect"));
+    await expect(pages.read(HERS, ABOUT)).rejects.toThrow(CdpError);
+  });
+
+  it("Cancel on the browser's bar is this task's, not the next one's", async () => {
+    const { chrome, pages } = world();
+    chrome.tab(HERS, "form");
+    pages.start(null);
+    const first = pages.cancelled;
+    await pages.read(HERS, ABOUT);
+    expect(first.aborted).toBe(false);
+    chrome.bar.abort();
+    expect(first.aborted).toBe(true);
+    await pages.finish();
+    pages.start(null);
+    expect(pages.cancelled.aborted).toBe(false);
   });
 
   it("a title that is changing is asked for again", async () => {

@@ -18,6 +18,8 @@ import { CdpError, type CdpTransport } from "../web/types.ts";
 export const SHOWING_LIMIT_MS = 2000;
 
 export class PortBrowser implements TaskBrowser {
+  readonly seesEveryWindow = true;
+
   constructor(
     readonly pid: number,
     private readonly browser: CdpTransport,

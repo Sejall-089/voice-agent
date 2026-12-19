@@ -48,6 +48,8 @@ import {
   type HistoryCopyReply,
   type HistoryDeleteReply,
   type VoiceReply,
+  type BrowsersReply,
+  type BrowsersView,
   type HelpId,
   type SaveReply,
   type SettingsPayload,
@@ -118,6 +120,8 @@ export interface SettingsDeps {
   // Notion are on THIS run's menu already (so a passing check needs no restart).
   chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> };
   chromeActive: boolean;
+  // M45e. The Voice Agent extension in her browsers (src/main/browser/Browsers.ts).
+  browsers: { view(): BrowsersView; add(): Promise<BrowsersReply>; remove(): Promise<BrowsersReply> };
   relaunch: () => void;
   openExternal: (url: string) => void;
   log: (line: string) => void;
@@ -300,6 +304,7 @@ export function createSettingsIpc(
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
         verified: chromeVerified(deps.store),
       },
+      browsers: deps.browsers.view(),
       data: { folder: deps.data.folder, wiped: takeWiped() },
       voice: { state: deps.voice.status(), sizeLabel: packSizeLabel() },
       hotkeys: deps.hotkeys(),
@@ -514,6 +519,22 @@ export function createSettingsIpc(
     "settings:chrome-launch": guarded("chrome-launch", async () => chromeAnswer(await deps.chrome.launch())),
 
     "settings:chrome-check": guarded("chrome-check", async () => chromeAnswer(await deps.chrome.check())),
+
+    // M45e. The page names a browser by id, or nothing: what is copied is the app's own.
+    "settings:browsers": guarded("browsers", async () => deps.browsers.view()),
+    "settings:browsers-add": guarded("browsers-add", async () => await deps.browsers.add()),
+    "settings:browsers-remove": guarded("browsers-remove", async () => await deps.browsers.remove()),
+    "settings:browsers-copy": guarded("browsers-copy", async (what) => {
+      const { folder, browsers } = deps.browsers.view();
+      const text = what === "folder" ? folder : browsers.find(({ id }) => id === what)?.extensions;
+      if (text === undefined) return { copied: false };
+      try {
+        await deps.history.copy(text);
+      } catch {
+        return { copied: false };
+      }
+      return { copied: true };
+    }),
 
     // M42 F3: `from` is where the page was, so the next start opens the window there.
     "settings:restart": guarded("restart", async (from) => {

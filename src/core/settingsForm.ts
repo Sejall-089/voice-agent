@@ -38,6 +38,8 @@ export interface SettingsPayload {
   // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
   // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };
+  // M45e. Her browsers, and the Voice Agent extension in them.
+  browsers: BrowsersView;
   // M35 (B5). Where the app keeps its data, and — once, right after "Delete all my data" — the
   // sentence saying what was deleted (null otherwise).
   data: { folder: string; wiped: string | null };
@@ -54,6 +56,21 @@ export interface SettingsPayload {
   // M42c. The guided setup's step, or null when it is finished, skipped or was never needed.
   setup: SetupStep | null;
 }
+
+// M45e. `on`: she added it to this PC. `folder`: where the extension is, for "Load unpacked".
+export interface BrowsersView {
+  on: boolean;
+  folder: string;
+  browsers: readonly BrowserRow[];
+}
+// old: connected, with another version of the extension than this app's.
+export interface BrowserRow {
+  id: string;
+  name: string;
+  extensions: string;
+  state: "none" | "connected" | "old";
+}
+export type BrowsersReply = { view: BrowsersView; sentence: string | null };
 
 // M42c. The setup's key step: checked, then saved and the app restarted, in one go. `canSaveAnyway`: the
 // check couldn't tell (core/keyCheck.ts openAiKeyVerdict).

@@ -139,6 +139,7 @@ describe("deciding the mode (code can only turn do into show)", () => {
   // M45d: what used to be "a browser is show only" is now a question of which page it is.
   it.each<[BrowserFront, string]>([
     ["unreached", SHOW_ONLY_BROWSER],
+    ["unseen", "This window is private, or in a profile without the Voice Agent extension, so I can only show you the steps, not do them."],
     ["private", "In a private window I can only show you the steps, not do them."],
     ["browser-page", "On the browser's own pages I can only show you the steps, not do them."],
     ["google-account", "On Google's account pages I can only show you the steps, not do them."],

@@ -1150,7 +1150,7 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    Another app's window: "Do it" stops as switched, "Show me" follows it. Reads after an act settle first (R5).
 6. **Main (`src/main/task/taskSetup.ts`).** One `TaskSetup` shared by every job's planner, built only with Pointing
    on and OpenAI; a screenshot each round only with "Let it see my screen" on.
-7. **Web pages (M45, being built; the agent's own Chrome so far).** The same loop with a window that carries `web`
+7. **Web pages (M45, being built; the agent's own Chrome, and her browsers with the extension).** The same loop with a window that carries `web`
    (`core/web/types.ts`). `core/web/read.ts` reads the page over a `CdpTransport` (M45b); `core/browser/CdpTaskHands.ts`
    acts in it (M45c).
    - **The page reports, core judges.** `core/web/pageScripts.ts` runs in the page's isolated world and only says what
@@ -1160,13 +1160,20 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
      back after), `settle.ts` (a load, then 300 ms of quiet), `keys.ts` (key events into the page only).
    - **Which page, and where next (M45d).** `core/web/taskPages.ts` holds one task's way through a browser: her tab by
      window bounds, title and showing (`tabs.ts`), the tabs its page opens, pop-ups, and back. It sees the browser as a
-     `TaskBrowser` (`core/browser/PortBrowser.ts` now, the extension in M45e). `core/task/follow.ts` asks it when the
+     `TaskBrowser` (`core/browser/PortBrowser.ts` over the port, `ExtensionBrowser.ts` through the extension; `pickBrowser.ts`
+     chooses). `core/task/follow.ts` asks it when the
      window in front is a browser's, and keeps M44's rules for every other window. `finish()` runs however a task ends.
    - **Opening (M45d).** `openSite` and the task's `openApp` (`core/tools/task/open.ts`) go through `TaskOpener`; what they
      open becomes the task's window. `core/web/sites.ts` says whether her own words named the site; if not, it is confirmed
      with the whole address.
+   - **Her own browsers (M45e).** `extension/` (what it may do is its own short list) ↔ the browser's end of
+     `bridge/Bridge.cs` ↔ a named pipe ↔ the app's end of it, run by `main/browser/BridgeHost.ts` ↔ `core/browser/
+     bridgeFrames.ts` and `browserLinks.ts` ↔ `ExtensionBrowser.ts`. The browser's process and program are Windows' answer. Cancel on the
+     browser's bar is an abort signal (`TaskBrowser.cancelled`) the engine listens to beside the notch's Stop.
+     `main/browser/BrowserSetup.ts` puts both in the data folder on her press, and takes them away; `host.json` there is
+     what says it is on. The extension's and the app's `PROTOCOL` must match.
    - **The box on a page's control** comes from `TaskHands.boxOf` (`core/web/onScreen.ts`), or there is none.
-   - **Checked by** `scripts/web-act-check.ts` (the real hands), `scripts/web-task-check.ts` (tabs, opening, following) and
+   - **Checked by** `scripts/extension-check.ts` (the real extension and bridge), `scripts/web-act-check.ts` (the real hands), `scripts/web-task-check.ts` (tabs, opening, following) and
      `scripts/task-windows-check.ts` (the Windows half): a throwaway Chrome and the local test site.
 
 ## 5. Memory data model

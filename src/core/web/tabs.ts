@@ -28,6 +28,11 @@ export interface BrowserTab {
 export interface TaskBrowser {
   // The process that owns its windows.
   readonly pid: number;
+  // M45e. False when it has windows it doesn't tell of: an extension is told of no private window, and of none of another
+  // profile's.
+  readonly seesEveryWindow: boolean;
+  // M45e. Aborted when she pressed Cancel on the browser's own "is debugging this browser" bar. It does nothing after.
+  readonly cancelled?: AbortSignal;
   tabs(): Promise<readonly BrowserTab[]>;
   // Is this tab the one its window is showing? False when it cannot say.
   showing(id: string): Promise<boolean>;

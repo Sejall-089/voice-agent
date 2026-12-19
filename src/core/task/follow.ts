@@ -123,6 +123,8 @@ function near(a: NativeRect, b: NativeRect): boolean {
   );
 }
 
+const NEVER = new AbortController().signal;
+
 export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   private mode: TaskMode = "show";
   private wanted = "";
@@ -158,6 +160,10 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
 
   async finish(): Promise<void> {
     await this.pages?.finish();
+  }
+
+  cancelled(): AbortSignal {
+    return this.pages?.cancelled ?? NEVER;
   }
 
   async read(): Promise<TaskWindowRead | TaskWindow> {

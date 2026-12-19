@@ -96,6 +96,8 @@ export type TaskEnd =
   | { kind: "cannot"; reason: string; steps: number }
   | { kind: "bound"; bound: Bound; steps: number }
   | { kind: "stopped"; steps: number }
+  // M45e. She pressed Cancel on the browser's own bar.
+  | { kind: "cancelled"; steps: number }
   | { kind: "expired"; steps: number }
   | { kind: "declined"; steps: number }
   | { kind: "switched"; steps: number }
@@ -111,6 +113,7 @@ export const TWO_BAD_ANSWERS = "I couldn't work out the next step, so I stopped.
 export const NOT_IN_THIS_MODE = "I was only showing you the steps, so I stopped instead of doing one.";
 export const SWITCHED = "You switched windows, so I stopped.";
 export const STOPPED = "Stopped.";
+export const BAR_CANCELLED = "You stopped it from the browser's bar.";
 export const DECLINED_STEP = "You didn't approve that, so I stopped.";
 export const EXPIRED_TASK = "I waited for you too long, so I stopped.";
 export const NO_PRESS = `I waited ${PRESS_WAIT_MS / 60_000} minutes for your click, so I stopped.`;
@@ -137,6 +140,8 @@ export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): str
       return boundSentence(end.bound, limits, end.steps);
     case "stopped":
       return `${STOPPED} ${stepsDone(end.steps)}`;
+    case "cancelled":
+      return `${BAR_CANCELLED} ${stepsDone(end.steps)}`;
     case "expired":
       return `${EXPIRED_TASK} ${stepsDone(end.steps)}`;
     case "declined":
@@ -209,7 +214,11 @@ interface RunArgs {
 
 export async function runTask(args: RunArgs): Promise<TaskEnd> {
   try {
-    return await runRounds(args);
+    const end = await runRounds(args);
+    // M45e. Cancel on the browser's bar takes the page away from whatever was under way, so it comes back as a failed
+    // read, a switch or a stop, by what that was. Whichever it was, she stopped it.
+    const cancelled = args.setup.window.cancelled?.().aborted === true && args.gate.stopped?.aborted !== true;
+    return cancelled && end.kind !== "done" ? { kind: "cancelled", steps: end.steps } : end;
   } finally {
     await args.setup.window.finish?.();
   }
@@ -220,11 +229,13 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
   const limits = setup.limits ?? TASK_LIMITS;
   const clock = new TaskClock(now);
   const budget = new TaskBudget(clock, limits, setup.overSpend ?? (() => false));
-  const signal = args.gate.stopped ?? NEVER_STOPPED;
   const gate = clockedGate(args.gate, clock);
   const history: TaskHistoryEntry[] = [];
   let round = 0;
   setup.window.start?.(mode, { tab: args.tab ?? null, wanted: `${instruction} ${goal}` });
+  // The notch's Stop, or Cancel on the browser's bar: both end a model's answer and a wait on her at once.
+  const stops = [args.gate.stopped, setup.window.cancelled?.()].filter((stop) => stop !== undefined);
+  const signal = stops.length === 0 ? NEVER_STOPPED : AbortSignal.any(stops);
 
   const log = (entry: Omit<TaskLogEntry, "round" | "calls">): void =>
     setup.log(taskLine({ ...entry, round, calls: budget.calls }));

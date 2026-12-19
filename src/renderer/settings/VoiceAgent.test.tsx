@@ -63,6 +63,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     hearMyNames: false,
     crashReports: true,
     chrome: { active: false, fromEnv: false, verified: false },
+    browsers: { on: false, folder: "C:\\data\\browser\\extension", browsers: [] },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
     hotkeys: [

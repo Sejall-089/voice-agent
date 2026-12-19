@@ -19,7 +19,7 @@ the security surface.
 | Type into any window | Dictation sends keystrokes through Windows `SendInput` | Only on its own hotkey, and only the words you just spoke. |
 | Read the controls of one window, and the taskbar | Windows UI Automation, for "where's the X button?" (pointing) | Off unless you turn it on. It reads the names of the controls, and **never clicks**: it draws a marker and you click. Where the marker goes comes from Windows, never from the picture. |
 | Read and act in Gmail and Notion | Chrome DevTools Protocol, in a separate Chrome it launches for you | Only that Chrome profile. See the next section. |
-| Do a task in a web page | The same, in the same Chrome | Off unless pointing is on. Sending a form, and anything named like Delete, Buy or Send, asks you first. It never fills in a field the page marks as a password, card or one-time code, never answers a page's own dialog, and stops downloads while it works. A button that a page gives a harmless name is not caught. |
+| Do a task in a web page | The same, in the same Chrome, and in your own browser if you add the Voice Agent extension to it | Off unless pointing is on. Sending a form, and anything named like Delete, Buy or Send, asks you first. It never fills in a field the page marks as a password, card or one-time code, never answers a page's own dialog, and stops downloads while it works. A button that a page gives a harmless name is not caught. |
 | Post to Slack, create Linear and GitHub issues, reply to email | Your own tokens | Every such action is `dangerous`-tier: it always shows a confirm dialog with the exact text first, and nothing is sent until you press the button. |
 | Open apps and websites | A closed list of apps, plus links | It never runs a command or a path a model wrote. |
 | Copy text to the clipboard | `rewrite`, `summarize` | `reversible`-tier: it may run without asking. |
@@ -55,6 +55,24 @@ that Chrome is running:
 - **What you should do:** sign in to that Chrome only with accounts you are comfortable an
   assistant using. Use a test account first, because replies really are sent. Close that Chrome
   when you are not using it. Don't use it for everyday browsing.
+
+## The browser extension: residual risk
+
+You can add the Voice Agent extension to your own browser (Settings → Accounts → **Your browsers**). It is not there
+unless you add it. It lets a task work in the pages you have open, **signed in as you**.
+
+- **What limits the extension itself:** it works only while a task of yours runs, and the browser shows a bar saying so
+  for all of that time. **Cancel** on the bar stops the task. It works on http and https pages only, with a short fixed
+  list of commands: none reads cookies, saved passwords or network traffic. It gets no private window, makes no network
+  connection, and no web page can talk to it.
+- **What limits who can use it:** it talks to one small program on your PC, which passes messages to the app. The two
+  ends of that program accept only each other, for your Windows user only, and never over the network.
+- **What that does not stop:** another program already running as you on this PC could start that same program itself and
+  use the extension while the app is closed, or take its place. The bar would show. Such a program could also read your files and
+  watch your keys, so the extension adds to what it could do, and is not the only way in.
+- **What you should do:** add it only to a browser where you are comfortable with an assistant acting in your accounts.
+  If the bar shows when you asked for nothing, press Cancel and remove the extension. **Remove** in Settings takes the app's
+  side away, and you remove the extension on the browser's own extensions page.
 
 ## Other things to know
 

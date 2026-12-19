@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Voice Agent",
+  "version": "1.0.0",
+  "description": "Lets the Voice Agent app on this PC do tasks in this browser, only while you ask it to. It talks to that app and to nothing else.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtSZ0LHT5/W256T7xVlyFRLH9HQFZ2UdtVB5USzfr/Ya3fvszAyno0kobpnku52N38yx9mONFx1ucJOM7bGfwwgBssX7jgWdUZLulq9g3GTLWW2oRgwjTStchNWo79Dfsl+CvXIXQ5Lo/Xm3iVal/g6TiZIsu7YKjIp2Ipl0Zaa8a73dj/3rZxNlS7zsWSHymhV6bY3V8rMCEKG4h7Zn0g13FUguJJLBa1/WjNvDPmuQFODsCX6eNDZBqFMjGU1j73al7bkI+69MpsUCQ6zJ/atJYETW+mK2GSd74f4ZneHhYSytKT74552/hzix7o5Oxc8HZhr/WriuuEfZuuX2QlQIDAQAB",
+  "minimum_chrome_version": "125",
+  "incognito": "not_allowed",
+  "permissions": [
+    "debugger",
+    "nativeMessaging",
+    "tabs",
+    "downloads",
+    "webNavigation",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'"
+  }
+}

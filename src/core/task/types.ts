@@ -90,6 +90,8 @@ export interface TaskWindowReader {
   // M44e. The last "not in front" was the keyboard not coming back to the task's window (FOCUS_NOT_BACK), not her
   // switching.
   focusLost?(): boolean;
+  // M45e. Aborted when she pressed Cancel on the browser's own bar during this task. Asked once `start` was called.
+  cancelled?(): AbortSignal;
 }
 
 // M45d. What a reader is told as a task begins.
@@ -123,12 +125,13 @@ export interface TaskModel {
 
 // M45d. The window in front, as a place for a task:
 //   none:      not a browser;
-//   page:      a web page a task can act in (the agent's Chrome);
+//   page:      a web page a task can act in (the agent's Chrome, or a browser with the extension);
 //   blank:     an empty tab: nothing to act on, but a site can be opened from it;
-//   unreached: a browser it can't reach (M45e and M45f add the others);
+//   unreached: a browser it can't reach (M45f adds the others);
+//   unseen:    a browser with the extension, in a window the extension is told nothing of (M45e);
 //   unclear:   not exactly one tab could be the one she is on;
 //   the rest:  a page never acted in (core/web/pages.ts).
-export type BrowserFront = "none" | "page" | "blank" | "unreached" | "unclear" | PageRefusal;
+export type BrowserFront = "none" | "page" | "blank" | "unreached" | "unseen" | "unclear" | PageRefusal;
 
 // What the engine knows about the PC when a task starts.
 export interface TaskFacts {

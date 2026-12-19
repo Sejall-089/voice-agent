@@ -175,7 +175,7 @@ export function buttonFor(look: ResultLook, packaged: boolean): SetupButton | nu
 
 // A settings target sent back over IPC by the renderer, checked: only the pages and cards this
 // file can produce.
-const CARDS = new Set(["calendar", "pointing", "chrome", "slack", "linear", "github", "openai", "spending"]);
+const CARDS = new Set(["calendar", "pointing", "chrome", "browsers", "slack", "linear", "github", "openai", "spending"]);
 export function readSettingsTarget(value: unknown): SettingsTarget | null {
   if (typeof value !== "object" || value === null) return null;
   const { page, card } = value as Record<string, unknown>;

@@ -17,6 +17,8 @@ import type {
   TestReply,
   TestSection,
   VoiceReply,
+  BrowsersReply,
+  BrowsersView,
 } from "../core/settingsForm.ts";
 import type { HistoryItem } from "../core/history.ts";
 import type { SettingsTarget } from "../core/notch/look.ts";
@@ -107,6 +109,19 @@ const settings = {
   },
   chromeCheck(): Promise<ChromeReply> {
     return ipcRenderer.invoke("settings:chrome-check");
+  },
+  // M45e. The Voice Agent extension in her browsers. `browsersCopy`: "folder", or a browser's id for its extensions page.
+  browsers(): Promise<BrowsersView | null> {
+    return ipcRenderer.invoke("settings:browsers");
+  },
+  browsersAdd(): Promise<BrowsersReply | null> {
+    return ipcRenderer.invoke("settings:browsers-add");
+  },
+  browsersRemove(): Promise<BrowsersReply | null> {
+    return ipcRenderer.invoke("settings:browsers-remove");
+  },
+  browsersCopy(what: string): Promise<{ copied: boolean } | null> {
+    return ipcRenderer.invoke("settings:browsers-copy", what);
   },
   // M42 F3. `from`: the page (and card) Restart now was pressed on, opened again after the restart.
   restart(from?: { page: string; card?: string }): Promise<RestartReply> {
