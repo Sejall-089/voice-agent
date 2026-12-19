@@ -1291,7 +1291,9 @@ Step 6 — recall reveals it        🧠 target:dashboard → https://new… (co
 `npx vitest`.** On Windows a terminal can start in `c:\…` while the folder's real spelling is
 `C:\…`, and vitest started from the other spelling occasionally loads a module twice, so
 `instanceof` checks fail at random (M35). The launcher starts vitest in the real spelling, and a
-bare `npx vitest` from a mis-cased folder stops with a message saying so.
+bare `npx vitest` from a mis-cased folder stops with a message saying so. On Windows with Node
+before 24.16, which can crash on a network connection, the launcher also runs the tests on the repo's
+own Electron and says so (spec.md §9, 2026-12-19).
 
 `npm test` runs everything (6557 tests across 263 files at M44's close, plus 191 that skip themselves, among them the real-model evals and one real-Piper check): the planner, each tool, the memory engine, the risk gates,
 the LLM-provider factory, the voice state machine, the dictation state machine, the Gmail reply

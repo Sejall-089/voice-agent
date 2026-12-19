@@ -18,6 +18,11 @@ starts vitest in the real spelling. A bare `npx vitest` from a folder spelled wi
 letter case stops with a message explaining this. Symlinks, junctions and `subst` drives are not
 affected.
 
+On Windows, Node before 24.16 sometimes crashes when it opens a network connection, and vitest then
+says only "Worker exited unexpectedly", with tests missing from the count. On such a Node the
+launcher runs the tests on the repo's own Electron instead, and prints a line saying so. If Electron
+isn't downloaded yet it prints a warning: update Node, or run `npm run dev` once.
+
 You can run the tests while the app is running from source. Close the app before `npm install`,
 though: Windows won't replace files a running app has open.
 

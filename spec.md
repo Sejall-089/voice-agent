@@ -12673,6 +12673,27 @@ Post-v0:
           - **For M45d:** build `CdpTaskHands` with the watch and the stopped downloads for the length of a task, and give
             it an `inFront` check by W3's rule (a visible tab, in a window that is not minimised, whose bounds and title
             match the one in front).
+      - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
+        `tests/VoiceDownloader.test.ts`, and 6 to 12 tests went missing from the count.
+          - **Reproduced:** that file run over and over, 5 or 6 at a time: 12 of 360 runs died. Every sync file call,
+            file handle, socket and fetch was logged: in all 6 fully traced deaths the last thing done was a `connect`
+            to the test's own server. Plain Node with no vitest and none of our code died too (4 of 12 processes).
+          - **Cause: a fault in Node 24.15.0 on Windows, not in our code.** Run under a debugger, the process ends with
+            0xC0000409, code 2 (its stack was overwritten), inside `uv_tcp_connect`. On each connection libuv asks
+            Windows for its version (`RtlGetVersion`) and never sets the struct's size, so what was left on the stack
+            decides how much Windows writes. At 284 it writes past the end: measured here, past the end at 284 and not at
+            0, 276 or 12345. It can hit any outgoing connection; this file makes the most new ones. Known as libuv #5107 and
+            #5394, and fixed in Node 24.16.0 and 26.1.0 (read in Node's source; 22.23, 25.9 and 26.0 still have it).
+          - **The app is not affected:** Electron 45.7 carries Node 24.23.0, which has the fix.
+          - **Fix:** on a Node with the fault, `scripts/vitest.mjs` runs the tests on the repo's own Electron as Node, and
+            says so. With no Electron downloaded yet it warns and runs anyway. The versions are in `tests/nodeChoice.mts`
+            (18 tests). Nothing is retried or skipped. On Node 24.16 or newer the launcher does nothing extra.
+          - **After it:** the same load, 0 of 150 runs died. Five full `npm test` runs in a row: 6,855 passed, 191 skipped, 7,046 in
+            all each time (7,028 plus the 18 new).
+          - **Not proved:** that the Realtime evals' "Worker exited unexpectedly" (M43, M44) was this too. It fits, since they
+            open many connections, and they go through the same launcher now.
+          - **Seen on the way, not changed:** the file's 150 ms stall limit can fail a good download when the PC is very
+            busy (2 of the first 60 runs, 5 at a time).
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.

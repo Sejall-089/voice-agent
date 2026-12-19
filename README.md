@@ -173,7 +173,7 @@ npm install
 npm run dev
 ```
 
-You need Node 24. The app opens its setup, and you can paste a key there.
+You need Node 24 (24.16 or newer is best on Windows: older ones can crash on a network connection). The app opens its setup, and you can paste a key there.
 
 - [docs/DEVELOPER.md](docs/DEVELOPER.md): how it's put together, every feature in detail, running it from
   source, connecting each service, and what has and hasn't been proved.
