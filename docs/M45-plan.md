@@ -321,6 +321,8 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - Do it in a browser's page subtree only, with the stricter tiers;
   - the browser interface refused, password refused;
   - Firefox included.
+  - **Since approval (2026-12-19):** she has no Firefox, so W6 was not run there. Nothing acts in Firefox until it is
+    measured; what to do about it is put to her at M45f.
 - **M45g, out of view and going round:**
   - `scrollTo` on every surface;
   - out-of-view entries in the UI Automation list (F12);

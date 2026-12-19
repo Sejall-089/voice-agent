@@ -12472,7 +12472,8 @@ Post-v0:
               `autocomplete` (new-password), the one-time-code field and the three card fields look like ordinary
               Edits to UI Automation. So on the UI Automation tier only a `type=password` field can be refused by
               kind (a decision for M45f, put to her).
-            - Firefox is not yet run.
+            - **Firefox is not measured:** she has no Firefox (2026-12-19). So nothing is known about how its pages read
+              through UI Automation. M45f must measure it before Do it acts there; what to do about it is put to her then.
           - **W5 (`scripts/uia-offscreen-recon.ps1`)** runs, and found no menu, as expected with none open.
             - **Her run 2026-12-18** (Chrome's main menu open, a 1920×1080 monitor): 52 menu items, **8 below the
               screen's bottom edge, Settings among them. None of the 52 has IsOffscreen set**, and all 52 offer
@@ -12551,6 +12552,7 @@ Post-v0:
               chosen, with its start time measured.
             - **An install trap:** run from a command the Claude app runs for itself, `--install` reports success
               into a private copy of HKCU that no browser reads (M42f's lesson). It must run in an ordinary terminal.
+            - **Cleaned up:** the prototype extension is removed from Brave and Edge (her word, 2026-12-19).
         - **M45b (the page engine, against fakes) built 2026-12-19** (`src/core/web/`). Nothing acts in a browser yet:
           no code calls the reader outside the tests, and an act on a browser window is still refused.
           - **Fixtures are Chrome's own answers.** `scripts/web-capture.mjs` reads the test site's pages in a headless
