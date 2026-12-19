@@ -12457,6 +12457,9 @@ Post-v0:
               3,085 out of view), so a round ≈ $0.0034. **Element ids were kept 100% across the 20 s wait in which she
               scrolled** (110 of 110, 8 of 8, 3,115 of 3,115). Two tabs had a same-origin frame. For M45b: a very long
               page's full read takes about 1.4 s; the cap keeps what is sent small, but the read itself is the cost.
+            - **Corrected 2026-12-19 (M45b):** a snapshot's boxes are device pixels, and W1 compared them with the view
+              in CSS pixels. At 150% its "in view" counts are therefore approximate (too few). Its totals, sizes and
+              times stand.
           - **W6 (`scripts/uia-web-recon.ps1`), dry run** on the Claude app (Chromium): the page is the largest
             Document under `Chrome_RenderWidgetHostHWND`, found by walking up the RAW view (the control view skips
             that window, so the first version read every Document as under the frame).
@@ -12548,6 +12551,64 @@ Post-v0:
               chosen, with its start time measured.
             - **An install trap:** run from a command the Claude app runs for itself, `--install` reports success
               into a private copy of HKCU that no browser reads (M42f's lesson). It must run in an ordinary terminal.
+        - **M45b (the page engine, against fakes) built 2026-12-19** (`src/core/web/`). Nothing acts in a browser yet:
+          no code calls the reader outside the tests, and an act on a browser window is still refused.
+          - **Fixtures are Chrome's own answers.** `scripts/web-capture.mjs` reads the test site's pages in a headless
+            throwaway Chrome at a device scale of 1.5 (14 captures, `tests/fixtures/web/m45/captures`). Two pages were
+            added to the site: `odd.html` (controls that are not what they look like) and `more.html` (the other kinds
+            of field).
+          - **What it does:**
+            - `pages.ts` judges the address before anything of the page is asked for: only http and https, no private
+              window, no Google account page, no extension store. The host is kept, never the path or query;
+            - `read.ts` reads the trees of this site's own frames, the snapshot and the view. It checks the page is
+              still the same document, reads once more if not, and then gives up. It waits up to 3 s for a tree still
+              being built;
+            - `facts.ts` reads what a click would do from the page's structure: a send, a download, or a password,
+              card, code or file field. It judges everything the control sits in, and a label's field;
+            - `risk.ts` holds the approved web words beside M44's, matched on the name, `aria-label`, `id` and `name`;
+            - `webControls.ts` lists 150 controls in view, 50 out of view and 20 options of a drop-down. Over a cap,
+              the ones her words name come first, then the nearest. What is left out is counted;
+            - `buildTaskRequest` writes the page inside the `<screen>` block: host, title, controls, headings.
+          - **Found while building:**
+            - **snapshot boxes are device pixels.** At 1.5, no box matched `DOM.getBoxModel` until divided by the scale;
+              then all 153 did. The scale comes from the visual viewport: the layout viewport's width is rounded, and
+              that error grows with the scroll (2 px at 3,000);
+            - **the snapshot holds every field's text, a typed password included.** That part is never read; values
+              come from the accessibility tree, and none for a refused field;
+            - **a button can send a form it is not inside** (a form placed straight in a table). Caught for tables;
+              other broken markup needs M45c's check of the button's real `form`;
+            - **a name could close the `<screen>` block** (`</scr</screen>een>` was cleaned into `</screen>`), in M44's
+              desktop requests too. The tag is now removed until none is left;
+            - `<summary>`, date, time and colour fields have roles of their own, and a switch drawn by its label has a
+              box with no size. Both would have been missing from the list.
+          - **Tests:** 152 new (the suite 6,719 passed, 191 skipped). **Mutation pass: 40 of 40 caught**, with the Edit tool, one at a
+            time, each run printing what was broken. One (an unknown control kept) was first broken in a way that
+            changed nothing, and was repeated.
+
+            | What was broken | Caught |
+            |---|---|
+            | Sends: an image button, a typeless button, the `form` attribute, a table's stray form, the button around a control | 5 of 5 |
+            | Fields: a label's field, password, file, code, card, new-password, capitals in `autocomplete` | 7 of 7 |
+            | Values and actions: a card's value kept, a refused field's actions kept, unnamed controls not counted | 3 of 3 |
+            | Frames and boxes: another site's frame read, boxes taken as CSS pixels, a rounded scale, a control the snapshot does not know | 4 of 4 |
+            | Risk: the web words, M44's words, `aria-label`, `name`, `id`, a sending switch, a download | 7 of 7 |
+            | Pages: a private window, a closed list of browser pages, a trailing dot, the path kept, read before refused | 5 of 5 |
+            | Reading: a changed page accepted, a lost connection taken as a change, no wait | 3 of 3 |
+            | The list: out-of-view dropped, no cap, her words ignored, the chosen option lost | 4 of 4 |
+            | The request: the tag removed once, an unread frame not said | 2 of 2 |
+
+          - **Named gaps:**
+            - a clickable `<div>` with no role is not listed;
+            - a control cut off by a scrolling box inside the page can read as in view (M45c's hit test catches it);
+            - the page's own text and messages are not sent, only its controls and headings;
+            - a card or code field with no `autocomplete` mark looks like any field, and its value is sent like one. It
+              goes with the same question for M45f;
+            - a date, time, colour or slider is shown to her to set (M45c may set it through the page).
+          - **For M45c:**
+            - read the button's live `form` just before a click, and refuse one that was not confirmed as a send;
+            - take the click point from the control's own box, because what is in a frame reads a few pixels off;
+            - accept a hit on a control's label when the control has no size;
+            - a web control's `rect` is in the page's pixels: map it before drawing anything.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.

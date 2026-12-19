@@ -69,7 +69,8 @@ export function idWords(id: string): string[] {
   return wordsOf(spaced);
 }
 
-function containsPhrase(words: readonly string[], phrase: readonly string[]): boolean {
+// Also core/web/risk.ts (M45b): a page's controls are matched the same way, against this list and the web words.
+export function containsPhrase(words: readonly string[], phrase: readonly string[]): boolean {
   for (let start = 0; start + phrase.length <= words.length; start += 1) {
     if (phrase.every((word, offset) => words[start + offset] === word)) return true;
   }

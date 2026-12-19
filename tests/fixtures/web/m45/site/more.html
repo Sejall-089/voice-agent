@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>More controls</title>
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <!-- M45b: the controls the other pages don't have, so core knows the roles Chrome really gives them. -->
+    <main>
+      <h1>More controls</h1>
+      <details>
+        <summary>More about this</summary>
+        <p>Hidden until it is opened. <button type="button">Inside the details</button></p>
+      </details>
+      <p><label>Arrival <input type="date" name="arrival" value="2026-12-24" /></label></p>
+      <p><label>Meeting <input type="datetime-local" name="meeting" /></label></p>
+      <p><label>Wake up at <input type="time" name="wake" /></label></p>
+      <p><label>Month <input type="month" name="month" /></label></p>
+      <p><label>Colour <input type="color" name="colour" /></label></p>
+      <p><label>Volume <input type="range" name="volume" /></label></p>
+      <p><label>Guests <input type="number" name="guests" value="2" /></label></p>
+      <p><label>Town <input list="towns" name="town" /></label></p>
+      <datalist id="towns"><option value="Pune"></option><option value="Delhi"></option></datalist>
+      <p>
+        <label>Toppings
+          <select name="toppings" multiple size="3"><option>Olives</option><option selected>Basil</option><option>Corn</option></select>
+        </label>
+      </p>
+      <div contenteditable="true">A plain editable box</div>
+      <p><span role="switch" aria-checked="true" tabindex="0" aria-label="Dark mode">On</span></p>
+      <!-- A switch as sites often draw one: the real box has no size, and its label is what shows and is clicked. -->
+      <p>
+        <label><input type="checkbox" name="offers" style="position: absolute; width: 0; height: 0; opacity: 0" /> Email me offers</label>
+      </p>
+      <p><a>A link with nowhere to go</a></p>
+      <!-- The same id twice: the label's box is the file one. -->
+      <div id="twice"></div>
+      <label for="twice" role="button" tabindex="0">Add a photo</label>
+      <input id="twice" type="file" hidden />
+    </main>
+  </body>
+</html>

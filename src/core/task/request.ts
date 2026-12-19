@@ -2,6 +2,7 @@
 // control's name) goes inside one tagged block, with the rule that it is data and never instructions (M43's
 // rule, as `readPage` does with <page>). The history is the engine's own record: a tool, a number, the control's
 // name as UI Automation gave it, and an outcome in a fixed sentence from code.
+import type { RefusedField, WebSurface } from "../web/types.ts";
 import type { TaskControl, TaskMode, TaskWindow } from "./types.ts";
 
 export const TASK_SYSTEM = [
@@ -47,17 +48,23 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
 
 // Text from the screen, made safe for one line inside the block: no closing tag, no line breaks, no quotes that
 // would end ours.
+//
+// M45b. The tag is taken out until none is left: once over, "</scr</screen>een>" left a whole "</screen>" behind, and a
+// web page writes its own names.
 function screenText(text: string): string {
-  return text
-    .replace(/<\/?\s*screen\s*>/gi, "")
+  let clean = text;
+  for (let before = ""; before !== clean; ) {
+    before = clean;
+    clean = clean.replace(/<\s*\/?\s*screen[^>]*>/gi, "");
+  }
+  return clean
     .replace(/[\r\n]+/g, " ")
     .replace(/"/g, "'")
     .trim();
 }
 
-export function controlLine(control: TaskControl): string {
-  const can = control.actions.map((action) => ACTION_WORDS[action] ?? action);
-  const states = [
+function stateWords(control: TaskControl): string[] {
+  return [
     ...(control.toggled === undefined ? [] : [`toggled ${control.toggled}`]),
     ...(control.expanded === undefined ? [] : [control.expanded ? "expanded" : "collapsed"]),
     ...(control.selected === true ? ["selected"] : []),
@@ -65,11 +72,75 @@ export function controlLine(control: TaskControl): string {
     ...(control.password ? ["password field"] : []),
     ...(control.enabled ? [] : ["greyed out"]),
   ];
+}
+
+export function controlLine(control: TaskControl): string {
+  const can = control.actions.map((action) => ACTION_WORDS[action] ?? action);
+  const states = stateWords(control);
   const what = can.length === 0 ? "can do nothing (point at it)" : `can: ${can.join(", ")}`;
   return (
     `${control.number}. ${control.controlType} "${screenText(control.name)}" (${control.position}); ${what}` +
     (states.length === 0 ? "" : `; ${states.join(", ")}`)
   );
+}
+
+const FIELD_WORDS: Readonly<Record<RefusedField, string>> = {
+  password: "a password field",
+  card: "a card field",
+  code: "a one-time code field",
+  file: "a file picker",
+};
+
+// M45b. One control of a web page. A refused field says only what it is and that she fills it in: no value, and
+// nothing it can do. An option says which drop-down it belongs to, because two can hold the same one.
+function webControlLine(control: TaskControl, controls: readonly TaskControl[]): string {
+  const web = control.web;
+  if (web === undefined) return controlLine(control);
+  const named = `${control.number}. ${control.controlType} "${screenText(control.name)}"`;
+  if (web.field !== null) return `${named} (${control.position}); ${FIELD_WORDS[web.field]}: only the user fills this in`;
+  if (web.optionOf !== null) {
+    const of = controls.find((other) => other.web?.backendNodeId === web.optionOf && other.web.frameId === web.frameId);
+    const states = stateWords(control);
+    return `${named} of "${screenText(of?.name ?? "")}"; can: select${states.length === 0 ? "" : `; ${states.join(", ")}`}`;
+  }
+  const can = control.actions.map((action) => ACTION_WORDS[action] ?? action);
+  const details = [
+    ...(web.value === null ? [] : [`now "${screenText(web.value)}"`]),
+    ...stateWords(control),
+    ...(web.submits ? ["sends a form"] : []),
+    ...(web.downloads ? ["downloads a file"] : []),
+  ];
+  const hasOptions = controls.some((other) => other.web?.optionOf === web.backendNodeId && other.web.frameId === web.frameId);
+  const what = hasOptions
+    ? "select one of its options below"
+    : can.length === 0
+      ? "can do nothing (point at it)"
+      : `can: ${can.join(", ")}`;
+  return `${named} (${control.position}); ${what}${details.length === 0 ? "" : `; ${details.join(", ")}`}`;
+}
+
+const LANDMARK_WORDS: Readonly<Record<string, string>> = { banner: "header", contentinfo: "footer", alertdialog: "dialog" };
+
+// The page between the block's tags: the site's host (never its path), the title, then the controls in the page's own
+// order under its headings and parts, then what was left out, in code's words.
+function webLines(window: TaskWindow, web: WebSurface): string[] {
+  const { controls } = window;
+  const outlineAt = (before: number): string[] =>
+    web.outline
+      .filter((entry) => entry.before === before)
+      .map((entry) => `[${LANDMARK_WORDS[entry.role] ?? entry.role}${entry.name.length === 0 ? "" : ` "${screenText(entry.name)}"`}]`);
+  const left = web.notListed;
+  return [
+    `Site: ${screenText(web.host)}`,
+    `Page title: ${screenText(window.title)}`,
+    ...(controls.length === 0 ? ["(no controls can be read)"] : []),
+    ...controls.flatMap((control) => [...outlineAt(control.number), webControlLine(control, controls)]),
+    ...outlineAt(controls.length + 1),
+    ...(left.inView === 0 ? [] : [`(${left.inView} more in view are not listed)`]),
+    ...(left.outOfView === 0 ? [] : [`(${left.outOfView} more out of view are not listed)`]),
+    ...(left.unnamed === 0 ? [] : [`(${left.unnamed} with no name are not listed)`]),
+    ...(web.framesNotRead === 0 ? [] : [`(${web.framesNotRead} part(s) of the page belong to another site and can't be read or used)`]),
+  ];
 }
 
 function outcomeWords(outcome: StepOutcome): string {
@@ -107,12 +178,16 @@ export function buildTaskRequest(args: {
       : "Mode: do. Act on the controls with the tools.",
     "Steps so far:",
     ...(history.length === 0 ? ["(none yet)"] : history.map((entry, index) => historyLine(index + 1, entry))),
-    "The window in front now:",
+    window.web === undefined ? "The window in front now:" : "The web page in front now:",
     "<screen>",
-    // The reader before M44d's TARGETFACTS has no process name: said, not left blank.
-    `App: ${window.app.trim().length > 0 ? screenText(window.app) : "(not known)"}`,
-    `Title: ${screenText(window.title)}`,
-    ...(window.controls.length === 0 ? ["(no controls can be read)"] : window.controls.map(controlLine)),
+    ...(window.web !== undefined
+      ? webLines(window, window.web)
+      : [
+          // The reader before M44d's TARGETFACTS has no process name: said, not left blank.
+          `App: ${window.app.trim().length > 0 ? screenText(window.app) : "(not known)"}`,
+          `Title: ${screenText(window.title)}`,
+          ...(window.controls.length === 0 ? ["(no controls can be read)"] : window.controls.map(controlLine)),
+        ]),
     "</screen>",
     ...(reask ? [REASK_LINE] : []),
   ].join("\n");

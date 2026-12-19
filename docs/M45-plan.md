@@ -291,13 +291,19 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
 
   The fake transport is built from the test site's captures: async with delays, and failing with the real error
   types.
+  - **Since approval (built 2026-12-19; spec.md §9 M45):** also `snapshot.ts`, `page.ts`, `read.ts` and `risk.ts`. A
+    snapshot's boxes are device pixels. A drop-down lists at most 20 options. Over a cap, the controls her words name
+    come first.
 - **M45c, CDP acting, on the agent's Chrome port:**
   - typed calls on `PortTransport`;
   - `core/web/act.ts` (the re-find and hit-test judge);
   - `CdpTaskHands`;
   - the tools' tiers and summaries from web facts;
   - settle, downloads stopped, dialogs stop;
-  - the key changes (Ctrl+C confirmed; browser keys refused).
+  - the key changes (Ctrl+C confirmed; browser keys refused);
+  - **Since approval (M45b):** the re-find reads the button's live `form`, and refuses a send that was not confirmed as
+    one; a hit on a sizeless control's label counts as a hit on it; dates, times and colours are shown to her to set
+    unless setting them through the page proves safe.
 - **M45d, entry and following:**
   - the surface decision and the `mode.ts` change;
   - `openSite`, and adopting a tab or window the task opened (`openApp` too);

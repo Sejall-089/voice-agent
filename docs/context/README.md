@@ -373,7 +373,9 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   skipped.
 
 - **M45 (task engine, websites, in all her browsers).** Started 2026-12-18, plan approved (`docs/M45-plan.md`,
-  M45a to M45h). M45a (docs, the local test site, recon W1 to W6 and X1) is started.
+  M45a to M45h). M45a (docs, the local test site, recon W1 to W6 and X1) is done but for W6 in Firefox,
+  hers, before M45f. M45b (the page engine in core, `src/core/web/`, against fakes) is built 2026-12-19; nothing acts
+  in a browser yet. M45c is next.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

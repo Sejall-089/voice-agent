@@ -7,6 +7,7 @@
 import type { Candidate, NativeRect, ToolSchema, UiElement } from "../types.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
 import type { TargetKind } from "./targets.ts";
+import type { WebFacts, WebSurface } from "../web/types.ts";
 
 export type TaskMode = "show" | "do";
 
@@ -49,6 +50,10 @@ export interface TaskControl extends Candidate {
   selected?: boolean;
   readOnly?: boolean;
   password: boolean;
+  // M45b. Set on a web page's control, read over CDP (core/web): what code knows about it, and which node it is. Its
+  // `rect` is then CSS pixels in the page's view, NOT screen pixels: nothing may draw or act from it without M45c's
+  // mapping.
+  web?: WebFacts;
 }
 
 // One round's view of the window: the list the model is shown, numbered from 1.
@@ -59,6 +64,8 @@ export interface TaskWindow {
   app: string;
   title: string;
   controls: readonly TaskControl[];
+  // M45b. Set when this is a web page read over CDP (core/web/webControls.ts).
+  web?: WebSurface;
 }
 
 // Reads the window in front (main: the UIA host; tests: a fake from the R1 fixtures).
