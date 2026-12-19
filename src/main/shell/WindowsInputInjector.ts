@@ -466,6 +466,24 @@ while ($true) {
                 $answer = [int][VoiceAgentInput]::SetForegroundWindow([IntPtr]$target)
                 Write-Output "\${tag}HANDBACK SENT $alt $answer"
             }
+        } elseif ($line.StartsWith("BRINGFORWARD ")) {
+            # M45d. "BRINGFORWARD <hwnd> <from>": put a window the task opened in front, while <from> is the window in
+            # front. Windows lets only the program that had the last input do that, and <from> may be her app, where
+            # HANDBACK's Alt would open its menus: so the input is an EMPTY mouse event, which moves nothing and presses
+            # nothing (how PowerToys does it). Says what it did, never whether it worked.
+            $parts = $line.Substring(13).Split(' ')
+            $target = [int64]$parts[0]
+            $fg = [VoiceAgentInput]::GetForegroundWindow().ToInt64()
+            if ($fg -eq $target) {
+                Write-Output "\${tag}BRINGFORWARD ALREADY"
+            } elseif ($fg -ne [int64]$parts[1]) {
+                Write-Output "\${tag}BRINGFORWARD MOVED"
+            } else {
+                $empty = New-Object 'VoiceAgentInput+INPUT[]' 1
+                $took = [VoiceAgentInput]::SendInput(1, $empty, $InputSize)
+                $answer = [int][VoiceAgentInput]::SetForegroundWindow([IntPtr]$target)
+                Write-Output "\${tag}BRINGFORWARD SENT $took $answer"
+            }
         } elseif ($line.StartsWith("COMBO ")) {
             # M44d. "COMBO <hwnd> <modifier vks, comma-separated, or -> <vk> <0|1 extended>": one combination, sent
             # only while that window is in front. The codes come from core/task/keys.ts's closed list.
@@ -799,6 +817,15 @@ export class WindowsInputInjector implements InputInjector {
     return reply;
   }
 
+  // M45d. Put `handle` in front, while `from` is (the host's BRINGFORWARD).
+  async bringForward(handle: number, from: number): Promise<BringForwardReply> {
+    if (![handle, from].every((h) => Number.isSafeInteger(h) && h > 0)) return "moved";
+    const line = await this.request(`BRINGFORWARD ${handle} ${from}`, budgetFor(1));
+    const reply = parseBringForwardReply(line);
+    if (reply === undefined) throw new Error(`The input host reported a failure: ${verbOf(line)}`);
+    return reply;
+  }
+
   dispose(): void {
     this.disposed = true;
     this.child?.stdin.write("QUIT\n");
@@ -816,6 +843,17 @@ export function parseHandBackReply(line: string): HandBackReply | undefined {
   if (text === "HANDBACK ALREADY") return "already";
   if (text === "HANDBACK NOT-OURS") return "not-ours";
   if (/^HANDBACK SENT \d+ [01]$/.test(text)) return "sent";
+  return undefined;
+}
+
+// M45d. What BRINGFORWARD did. "moved": another window was in front by then, and nothing was done.
+export type BringForwardReply = "already" | "moved" | "sent";
+
+export function parseBringForwardReply(line: string): BringForwardReply | undefined {
+  const text = line.trim();
+  if (text === "BRINGFORWARD ALREADY") return "already";
+  if (text === "BRINGFORWARD MOVED") return "moved";
+  if (/^BRINGFORWARD SENT \d+ [01]$/.test(text)) return "sent";
   return undefined;
 }
 

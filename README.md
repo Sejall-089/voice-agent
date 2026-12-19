@@ -83,11 +83,11 @@ cancels.
 | "What does this chart show?" | It looks at your screen and answers |
 | "What's the weather today?" / "Latest news on the iPhone" / "Who won the race?" | It searches the web, answers, and names where it found it. Click a site name to open the page |
 | "Summarize this" / "Make this friendlier" | It works on the text you copied, and a rewrite goes back on your clipboard |
-| "Open Spotify" / "Turn the volume up" / "Next track" | It does it. So far it opens Spotify, Notepad, Calculator and File Explorer, and any website |
+| "Open Spotify" / "Turn the volume up" / "Next track" | It does it. So far it opens Spotify, Notepad, Calculator, File Explorer and Settings, and any website |
 | "Remember my dashboard is …" then "Open my dashboard" | It remembers, and you can correct it later |
 | "Where do I change the font?" | It points at the button. It never clicks |
 | "Show me how to turn on word wrap" / "Walk me through changing the font" | It shows you each step in the app in front, one box at a time: click inside the box and it shows the next. Up to 15 steps, with Pointing on |
-| "Turn on word wrap in Notepad" / "Turn on dark mode in Settings" / "Select all the text" | It does the steps itself, one or several, through Windows' own controls, never a mouse click. It asks first before anything like Delete, Send or Save. Press the hotkey to pause it. In a browser, or with Windows in another language, it only shows you |
+| "Turn on word wrap in Notepad" / "Turn on dark mode in Settings" / "Select all the text" | It does the steps itself, one or several, through Windows' own controls, never a mouse click. It asks first before anything like Delete, Send or Save. Press the hotkey to pause it. In your own browser, or with Windows in another language, it only shows you |
 | "Summarize this page" / "What's the price on this page?" | It reads the web page in front of you (Chrome, Edge or Brave) and answers, with Pointing on. It reads the page from the screen and never fetches it, so pages you're signed in to work |
 | "What's in this file?" / "Summarize this PDF" | Select one file in File Explorer or on the desktop first, or press **Choose a file…** when it asks. It reads a text file, a PDF or a Word .docx and answers, with Pointing on. A file that's only in OneDrive is never downloaded: open it once first |
 
@@ -137,11 +137,11 @@ to update**, or quit from the Status page. It never updates in the middle of som
 - Windows only. No Mac or Linux yet.
 - A request runs up to three steps, or one task of up to 15 steps (5 minutes), then stops. It never clicks the
   mouse for you: a task works through Windows' own controls and keys.
-- Tasks work in the app in front, never in the app's own window: click the app you mean first. Opening an app
-  and changing something in it in one request ("open Settings and turn on night light") doesn't work yet: open the
-  app first, then ask.
-- In a browser a task only shows you the steps, and a menu taller than your screen can send it round in circles.
-  Press the × on its row to stop it.
+- Tasks work in the app in front, never in the app's own window: click the app you mean first. One request can also open
+  an app and go on in it ("open Settings and turn on night light"). That part is new and lightly tested.
+- In your own browser a task only shows you the steps, and a menu taller than your screen can send it round in circles.
+  Press the × on its row to stop it. It does the steps itself only in the separate Chrome it uses for Gmail and Notion.
+  There it never fills in passwords, card numbers or codes, and never downloads.
 - The dictation hotkey can't be changed, and the app doesn't show it if it had to take other keys. The main
   one can be changed, on the Status page.
 - Alt+Space normally opens a window's own menu (move, minimise, close). While the app runs, it doesn't.

@@ -18,10 +18,10 @@ import { readTaskAnswer } from "../../src/core/task/answer.ts";
 import { TaskBudget, TaskClock, boundSentence, TASK_LIMITS } from "../../src/core/task/bounds.ts";
 import { taskLine } from "../../src/core/task/log.ts";
 import { TaskLock } from "../../src/core/task/lock.ts";
-import type { TaskFacts, TaskWindow } from "../../src/core/task/types.ts";
+import type { BrowserFront, TaskFacts, TaskWindow } from "../../src/core/task/types.ts";
 import { call, fixtureWindow, taskTool } from "../fakes/task.ts";
 
-const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
+const ON: TaskFacts = { pointing: true, english: true, browser: "none", tab: null, ownInFront: false };
 
 describe("the task meta-tool", () => {
   it("reads a goal and a mode", () => {
@@ -85,7 +85,7 @@ describe("deciding the mode (code can only turn do into show)", () => {
       }
     }
     // Before the browser and language notes: neither turns it into a walkthrough of the window behind.
-    expect(decideMode("do", "turn on dark mode", { ...ON, ownInFront: true, browserInFront: true, english: false })).toMatchObject({ kind: "refuse" });
+    expect(decideMode("do", "turn on dark mode", { ...ON, ownInFront: true, browser: "unclear", english: false })).toMatchObject({ kind: "refuse" });
     // Pointing off still says Pointing first, with its button.
     expect(decideMode("do", "x", { ...ON, pointing: false, ownInFront: true })).toEqual({ kind: "refuse", sentence: TASK_NEEDS_POINTING, setUp: true });
     // Not in front: runs as before.
@@ -136,8 +136,30 @@ describe("deciding the mode (code can only turn do into show)", () => {
     expect(decideMode("show", "turn on word wrap", ON)).toEqual({ kind: "run", mode: "show", note: null });
   });
 
-  it("shows only, and says why, in a browser or under another display language", () => {
-    expect(decideMode("do", "turn on dark mode", { ...ON, browserInFront: true, ownInFront: false })).toEqual({ kind: "run", mode: "show", note: SHOW_ONLY_BROWSER });
+  // M45d: what used to be "a browser is show only" is now a question of which page it is.
+  it.each<[BrowserFront, string]>([
+    ["unreached", SHOW_ONLY_BROWSER],
+    ["private", "In a private window I can only show you the steps, not do them."],
+    ["browser-page", "On the browser's own pages I can only show you the steps, not do them."],
+    ["google-account", "On Google's account pages I can only show you the steps, not do them."],
+    ["extension-store", "In an extension store I can only show you the steps, not do them."],
+  ])("shows only, and says why: %s", (browser, note) => {
+    expect(decideMode("do", "turn on dark mode", { ...ON, browser })).toEqual({ kind: "run", mode: "show", note });
+    // Asked to be shown, it is what she asked for: nothing to explain.
+    expect(decideMode("show", "turn on dark mode", { ...ON, browser })).toEqual({ kind: "run", mode: "show", note: null });
+  });
+
+  it("does it in a page it can reach, and from an empty tab; does not guess which tab is hers", () => {
+    for (const browser of ["page", "blank"] as const) {
+      expect(decideMode("do", "turn on dark mode", { ...ON, browser, tab: "T1" })).toEqual({ kind: "run", mode: "do", note: null });
+    }
+    expect(decideMode("do", "turn on dark mode", { ...ON, browser: "unclear" })).toEqual({
+      kind: "refuse", sentence: "I can't tell which tab you're on.", setUp: false,
+    });
+    expect(decideMode("do", "turn on dark mode", { ...ON, browser: "page", english: false })).toMatchObject({ mode: "show", note: SHOW_ONLY_LANGUAGE });
+  });
+
+  it("shows only, and says why, under another display language", () => {
     expect(decideMode("do", "turn on dark mode", { ...ON, english: false })).toEqual({ kind: "run", mode: "show", note: SHOW_ONLY_LANGUAGE });
   });
 });

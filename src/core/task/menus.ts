@@ -10,7 +10,7 @@ export const CANNOT_TOOL_NAME = "cannot";
 // and she clicks it (her answer: M44 makes no mouse clicks).
 export const SHOW_TOOLS: readonly string[] = ["pointTo"];
 
-// Tools that act. "Do it" only (M44d builds them; openApp is the existing tool, unchanged).
+// Tools that act. "Do it" only (M44d builds them; M45d adds the two that open something: core/tools/task/open.ts).
 export const DO_TOOLS: readonly string[] = [
   "pressControl",
   "toggleControl",
@@ -20,6 +20,7 @@ export const DO_TOOLS: readonly string[] = [
   "typeText",
   "pressKeys",
   "openApp",
+  "openSite",
 ];
 
 export const MAX_SUMMARY_CHARS = 300;

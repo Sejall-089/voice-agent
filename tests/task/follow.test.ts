@@ -15,6 +15,7 @@ import {
   type FollowHost,
   type Front,
 } from "../../src/core/task/follow.ts";
+import type { OpenWindow } from "../../src/core/task/open.ts";
 import type { TargetFacts } from "../../src/core/task/targets.ts";
 import type { TaskElement } from "../../src/core/task/types.ts";
 import type { NativeRect } from "../../src/core/types.ts";
@@ -60,7 +61,7 @@ class FakeHost implements FollowHost {
   readonly calls: string[] = [];
   readonly lines: string[] = [];
   readonly ownPid = OWN_PID;
-  readonly windows = new Map<number, FakeWindow>([
+  readonly all = new Map<number, FakeWindow>([
     [NOTEPAD, { rootOwner: NOTEPAD, facts: facts("notepad", 10), title: "Untitled - Notepad", rect: { x: 10, y: 10, width: 800, height: 600 }, reads: [[element("File"), element("View")]] }],
     [FONT_DIALOG, { rootOwner: NOTEPAD, facts: facts("notepad", 10), title: "Font", rect: { x: 50, y: 50, width: 300, height: 200 }, reads: [[element("OK")]] }],
     [OTHER, { rootOwner: OTHER, facts: facts("mspaint", 20), title: "Paint", rect: { x: 0, y: 0, width: 500, height: 500 }, reads: [[element("Brush")]] }],
@@ -74,7 +75,7 @@ class FakeHost implements FollowHost {
     await tick();
     this.land();
     const handle = this.foreground;
-    return { handle, rootOwner: this.windows.get(handle)?.rootOwner ?? handle };
+    return { handle, rootOwner: this.all.get(handle)?.rootOwner ?? handle };
   }
   ownWindows(): readonly number[] {
     return [ISLAND, CONFIRM];
@@ -82,26 +83,40 @@ class FakeHost implements FollowHost {
   async read(handle: number) {
     await tick();
     this.calls.push(`read ${handle}`);
-    const window = this.windows.get(handle);
+    const window = this.all.get(handle);
     if (window === undefined) throw new Error("gone");
     const elements = window.reads.length > 1 ? window.reads.shift()! : window.reads[0]!;
     return { title: window.title, windowRect: window.rect, elements };
   }
   async facts(handle: number): Promise<TargetFacts> {
     await tick();
-    const window = this.windows.get(handle);
+    const window = this.all.get(handle);
     if (window === undefined) throw new Error("gone");
     return window.facts;
   }
   async rectOf(handle: number): Promise<NativeRect | null> {
     await tick();
-    return this.windows.get(handle)?.rect ?? null;
+    return this.all.get(handle)?.rect ?? null;
   }
   async handBack(target: number, own: readonly number[]): Promise<void> {
     await tick();
     this.calls.push(`handBack ${target}`);
     // The input host's own rule: the Alt and the call only while one of ours is in front.
     if (!own.includes(this.foreground)) return;
+    if (this.handBackWorks) this.landsAt = { at: this.clock + this.handBackLagMs, handle: target };
+  }
+  // What Windows lists: the windows there are, owned ones left out. Which is in front says nothing about the order here.
+  async windows(): Promise<readonly OpenWindow[]> {
+    await tick();
+    return [...this.all]
+      .filter(([handle, window]) => window.rootOwner === handle && window.title !== "")
+      .map(([handle, window]) => ({ handle, pid: window.facts.pid, title: window.title, image: window.facts.image, rect: window.rect }));
+  }
+  // The input host's own rule: only while the window it was told of is the one in front.
+  async bringForward(target: number, from: number): Promise<void> {
+    await tick();
+    this.calls.push(`bringForward ${target}`);
+    if (this.foreground !== from) return;
     if (this.handBackWorks) this.landsAt = { at: this.clock + this.handBackLagMs, handle: target };
   }
   async stepAside(): Promise<void> {
@@ -247,9 +262,9 @@ describe("later rounds", () => {
 
   it("waits for the window to settle: the control count changing is read again until it holds for 300 ms", async () => {
     const { host, window } = await afterFirst("do");
-    host.windows.get(NOTEPAD)!.reads = [[element("a")], [element("a"), element("b")], [element("a"), element("b"), element("c")], [element("a"), element("b"), element("c")]];
+    host.all.get(NOTEPAD)!.reads = [[element("a")], [element("a"), element("b")], [element("a"), element("b"), element("c")], [element("a"), element("b"), element("c")]];
     const read = await window.read();
-    expect(read.elements.length).toBe(3);
+    expect("elements" in read && read.elements.length).toBe(3);
     expect(host.calls.filter((call) => call === `read ${NOTEPAD}`).length).toBe(4);
   });
 
@@ -257,7 +272,7 @@ describe("later rounds", () => {
     const { host, window } = await afterFirst("do");
     const always: (readonly TaskElement[])[] = [];
     for (let n = 1; n <= 40; n += 1) always.push(Array.from({ length: n }, (_, i) => element(String(i))));
-    host.windows.get(NOTEPAD)!.reads = always;
+    host.all.get(NOTEPAD)!.reads = always;
     const started = host.clock;
     await window.read();
     expect(host.clock - started).toBeLessThanOrEqual(3_000);
@@ -266,9 +281,9 @@ describe("later rounds", () => {
 
   it("round 1 does not wait to settle (the window has been still since the hotkey)", async () => {
     const { host, window } = reader();
-    host.windows.get(NOTEPAD)!.reads = [[element("a")], [element("a"), element("b")]];
+    host.all.get(NOTEPAD)!.reads = [[element("a")], [element("a"), element("b")]];
     const read = await window.read();
-    expect(read.elements.length).toBe(1);
+    expect("elements" in read && read.elements.length).toBe(1);
   });
 
   it("start() begins a new task: the next read is round 1 again", async () => {
@@ -333,13 +348,13 @@ describe("stillInFront: just before a box or an act", () => {
 
   it("false once it has moved by more than 2", async () => {
     const { host, window } = await afterFirst();
-    host.windows.get(NOTEPAD)!.rect = { x: 13, y: 10, width: 800, height: 600 };
+    host.all.get(NOTEPAD)!.rect = { x: 13, y: 10, width: 800, height: 600 };
     expect(await window.stillInFront()).toBe(false);
   });
 
   it("2 or less is rounding, not a move", async () => {
     const { host, window } = await afterFirst();
-    host.windows.get(NOTEPAD)!.rect = { x: 12, y: 8, width: 802, height: 598 };
+    host.all.get(NOTEPAD)!.rect = { x: 12, y: 8, width: 802, height: 598 };
     expect(await window.stillInFront()).toBe(true);
   });
 

@@ -95,10 +95,14 @@ export class FakeTab implements CdpTransport {
   readonly sent: { method: string; params: Readonly<Record<string, unknown>> }[] = [];
   // The next answer to this command fails this way.
   readonly failing = new Map<string, CdpErrorKind>();
+  // 1: the page's timers run at their own speed, for a test that changes the page while it is waited for.
+  faster = FASTER;
   // Run just before this command is carried out: the page changing under the hands.
   readonly before = new Map<string, () => void>();
   // Another site's frame lies over the page: Chrome answers with the node inside it, and that frame's id.
   frameOnTop = false;
+  // What the browser says about going to this address, beyond the frame it is in.
+  navigated: (url: string) => object = () => ({});
   // Sends of a form that reached the page.
   sends = 0;
   readonly document: Doc;
@@ -134,7 +138,7 @@ export class FakeTab implements CdpTransport {
       beforeParse: (window: Win) => {
         const real = (window.setTimeout as (then: () => void, ms?: number) => number).bind(window);
         Object.assign(window, {
-          setTimeout: (then: () => void, ms = 0) => real(then, ms / FASTER),
+          setTimeout: (then: () => void, ms = 0) => real(then, ms / this.faster),
           fetch: () => Promise.resolve({}),
           alert: () => this.ask("alert"),
           confirm: () => {
@@ -302,8 +306,17 @@ export class FakeTab implements CdpTransport {
         return params["frameId"] === this.frame.id ? { executionContextId: this.world } : refuse();
       case "Page.getLayoutMetrics": {
         const { width, height } = this.view;
-        return { cssVisualViewport: { clientWidth: width, clientHeight: height, pageX: 0, pageY: this.scrollY } };
+        return { ...(this.page.metrics as object), cssVisualViewport: { clientWidth: width, clientHeight: height, pageX: 0, pageY: this.scrollY } };
       }
+      case "Accessibility.getFullAXTree": {
+        const nodes = this.page.ax[String(params["frameId"])];
+        return Array.isArray(nodes) ? { nodes: structuredClone(nodes) } : refuse();
+      }
+      case "DOMSnapshot.captureSnapshot":
+        return structuredClone(this.page.snapshot);
+      // Answers before the page has loaded (probed 2026-12-19: 43 ms, the load at 79).
+      case "Page.navigate":
+        return { frameId: this.frame.id, loaderId: this.frame.loaderId, ...this.navigated(String(params["url"])) };
       case "Accessibility.getPartialAXTree": {
         const id = this.ids.get(nodeOf());
         return { nodes: structuredClone((this.page.ax[this.frame.id] as RawAx[]).filter((node) => node.backendDOMNodeId === id)) };

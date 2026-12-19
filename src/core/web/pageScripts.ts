@@ -77,8 +77,10 @@ declare const document: {
   activeElement: PageElement | null;
   body: PageElement | null;
   visibilityState: string;
+  readyState: string;
   createRange(): { selectNodeContents(node: PageElement): void };
 };
+declare const window: { devicePixelRatio: number; innerWidth: number; innerHeight: number };
 declare const getSelection: () => { removeAllRanges(): void; addRange(range: object): void } | null;
 declare const Node: PageType<PageNode>;
 declare const Element: PageType<PageElement>;
@@ -203,6 +205,17 @@ export function pickOption(this: PageElement): Picked {
 // Is this tab the one showing in its window?
 export function isShowing(): boolean {
   return document.visibilityState === "visible";
+}
+
+// M45d. Has this document finished loading?
+export function isLoaded(): boolean {
+  return document.readyState === "complete";
+}
+
+// M45d. How many screen pixels one of the page's pixels is (its zoom times the screen's scale), and the page's whole view,
+// scroll bar included: what maps a box in the page to the screen (recon W2).
+export function viewOnScreen(): { ratio: number; width: number; height: number } {
+  return { ratio: window.devicePixelRatio, width: window.innerWidth, height: window.innerHeight };
 }
 
 // Where the keyboard is in THIS document: the innermost focused element, through any shadow tree. A frame that holds

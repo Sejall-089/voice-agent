@@ -299,7 +299,7 @@ describe("createAppLauncher", () => {
 
     expect(result.ok).toBe(false);
     expect(result.error).toBe(
-      "I can't open Photoshop — I can only open: Spotify, Notepad, Calculator and File Explorer.",
+      "I can't open Photoshop — I can only open: Spotify, Notepad, Calculator, File Explorer and Settings.",
     );
     expect(io.spawned).toEqual([]);
     expect(io.opened).toEqual([]);

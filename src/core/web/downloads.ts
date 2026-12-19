@@ -2,30 +2,33 @@
 // Over the port this is asked of the browser itself; the extension has its own way (M45e). "Stopped" means no file is
 // saved: the request still reaches the site (W4).
 //
-// FAILS CLOSED: when the browser will not stop them, the work is not run.
+// FAILS CLOSED: when the browser will not stop them, this rejects, and the caller does nothing in the browser.
 import type { CdpTransport } from "./types.ts";
 
-// How many downloads have been stopped since the task began: the hands compare it before and after an act, so a press
-// that only started a download is never reported as done.
 export interface StoppedDownloads {
+  // How many have been stopped so far: the hands compare it before and after an act, so a press that only started a
+  // download is never reported as done.
   count(): number;
+  // Downloads work again. Never rejects.
+  putBack(): Promise<void>;
 }
 
-export async function withDownloadsStopped<T>(
-  browser: CdpTransport,
-  work: (stopped: StoppedDownloads) => Promise<T>,
-): Promise<T> {
+export async function stopDownloads(browser: CdpTransport): Promise<StoppedDownloads> {
   let begun = 0;
   const off = browser.on("Browser.downloadWillBegin", () => {
     begun += 1;
   });
+  const putBack = async (): Promise<void> => {
+    off();
+    // If the browser does not answer, closing this connection puts it back too (checked: scripts/web-act-check.ts).
+    await browser.send("Browser.setDownloadBehavior", { behavior: "default" }).catch(() => undefined);
+  };
   try {
     await browser.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true });
-    return await work({ count: () => begun });
-  } finally {
-    off();
-    // Put back whatever happened above, and also when it may never have been set: asking twice harms nothing. If the
-    // browser does not answer, closing this connection puts it back too (checked: scripts/web-act-check.ts).
-    await browser.send("Browser.setDownloadBehavior", { behavior: "default" }).catch(() => undefined);
+  } catch (error) {
+    // It may have been set all the same: asking twice harms nothing.
+    await putBack();
+    throw error;
   }
+  return { count: () => begun, putBack };
 }

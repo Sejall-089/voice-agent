@@ -20,7 +20,8 @@ export interface AppEntry {
   aliases: readonly string[];
 }
 
-// The four that ship. Three of them are part of Windows, so they are present on every machine
+// The five that ship. Four of them are part of Windows (Settings since M45d: "open Settings and turn on night light" is a
+// task), so they are present on every machine
 // this runs on; Spotify is the one that may not be installed, which is why `openApp` reports
 // what the OS said rather than claiming success (see appLaunch.ts).
 //
@@ -38,6 +39,7 @@ export const BUILT_IN_APPS: readonly AppEntry[] = [
     label: "File Explorer",
     aliases: ["files", "file manager", "windows explorer"],
   },
+  { id: "settings", label: "Settings", aliases: ["windows settings", "system settings", "pc settings"] },
 ];
 
 // Trailing nouns people add that carry no information: "open the Spotify app" names the same

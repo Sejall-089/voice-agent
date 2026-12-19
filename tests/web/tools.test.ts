@@ -13,6 +13,11 @@ import { PressWaiter } from "../../src/core/task/press.ts";
 import type { TaskModelReply, TaskWindow } from "../../src/core/task/types.ts";
 import { ACT_TOOLS } from "../../src/core/tools/task/act.ts";
 import { KEY_TOOLS } from "../../src/core/tools/task/keys.ts";
+import { OPEN_TOOLS } from "../../src/core/tools/task/open.ts";
+import type { NativeRect } from "../../src/core/types.ts";
+import type { Opened, TaskOpener } from "../../src/core/task/open.ts";
+import { PageRefused, TabUnclear } from "../../src/core/web/pages.ts";
+import { PageAsked } from "../../src/core/web/watch.ts";
 import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
 import { buildWebPage } from "../../src/core/web/page.ts";
 import { webWindow } from "../../src/core/web/webControls.ts";
@@ -42,6 +47,23 @@ class OpenGate implements JobGate {
   }
 }
 
+// What the tools ask to have opened, and what it comes to.
+class FakeOpener implements TaskOpener {
+  readonly sites: string[] = [];
+  readonly apps: string[] = [];
+  constructor(private readonly answer: Opened = "ok") {}
+  async site(url: string): Promise<Opened> {
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    this.sites.push(url);
+    return this.answer;
+  }
+  async app(name: string, launch: () => Promise<unknown>): Promise<Opened> {
+    await launch();
+    this.apps.push(name);
+    return this.answer;
+  }
+}
+
 function page(name: CaptureName, host = "www.example.com"): TaskWindow {
   return webWindow(buildWebPage(capture(name), host), {
     handle: 4242, target: "browser", app: "Chrome", windowRect: { x: 0, y: 0, width: 1100, height: 820 }, wanted: "",
@@ -55,6 +77,9 @@ function world(options: {
   acts?: ActOutcome[];
   keys?: KeysOutcome[];
   confirms?: boolean[];
+  box?: NativeRect;
+  opens?: FakeOpener;
+  windows?: TaskWindow[];
 }) {
   const shell = new MockShell({
     context: { selectedText: null, activeApp: null, activeWindowTitle: null }, confirms: options.confirms ?? [],
@@ -63,27 +88,31 @@ function world(options: {
   const screen = new FakeScreen();
   const model = new FakeTaskModel(options.replies);
   const hands = new FakeHands(options.acts, options.keys);
+  hands.box = options.box ?? null;
+  const window = new FakeTaskWindow([options.window, ...(options.windows ?? [])]);
   const lines: string[] = [];
+  const feed = new FakePressFeed();
   const gate = new OpenGate();
   const setup: TaskSetup = {
     model,
-    window: new FakeTaskWindow([options.window]),
-    tools: [pointToTool, ...ACT_TOOLS, ...KEY_TOOLS],
-    facts: () => Promise.resolve({ pointing: true, english: true, browserInFront: false, ownInFront: false }),
+    window,
+    tools: [pointToTool, ...ACT_TOOLS, ...KEY_TOOLS, ...OPEN_TOOLS],
+    facts: () => Promise.resolve({ pointing: true, english: true, browser: "page", tab: "T7", ownInFront: false }),
     lock: new TaskLock(),
     log: (line) => lines.push(line),
-    presses: new PressWaiter(new FakePressFeed(), (then, ms) => {
+    presses: new PressWaiter(feed, (then, ms) => {
       const timer = setTimeout(then, ms);
       return () => clearTimeout(timer);
     }),
     hands,
+    ...(options.opens === undefined ? {} : { opens: options.opens }),
   };
   const planner = new Planner(
     new FakeLLM({ kind: "task", goal: "do it", mode: "do" }), shell, [], new NoopMemoryResolver(), log,
     undefined, undefined, undefined, undefined, undefined, undefined, screen, undefined, undefined,
     () => Promise.resolve(), undefined, undefined, gate, undefined, () => Date.now(), undefined, undefined, undefined, setup,
   );
-  return { shell, log, screen, model, hands, lines, gate, planner };
+  return { shell, log, screen, model, hands, lines, gate, planner, window, feed };
 }
 const DONE = call("done", { summary: "Done." });
 
@@ -156,7 +185,7 @@ describe("what is refused before she is asked anything", () => {
     }
   });
 
-  it("pointing at something in a page, until a page's boxes can be put on the screen", async () => {
+  it("pointing at something in a page that can't be placed on the screen", async () => {
     const w = await pressed(page("form"), "Preview", [], "pointTo", { why: "x", say: "Click it." });
     expect(w.screen.pointed).toEqual([]);
     expect(w.model.requests[1]).toContain("I can't point at that in the page");
@@ -223,5 +252,151 @@ describe("what comes back", () => {
     await w.planner.run("do it");
     expect(w.lines.length).toBeGreaterThan(0);
     for (const word of ["example.com", "Contact form", "Your name", "Send it", "Zanzibar"]) expect(w.lines.join("\n")).not.toContain(word);
+  });
+});
+
+// M45d. The box a page's control gets comes from the hands (core/web/onScreen.ts), never from its place in the page.
+describe("the box on a page's control", () => {
+  // 1.5 to 1 on the fake screen.
+  const box = { x: 300, y: 450, width: 150, height: 60 };
+
+  it("is drawn where the hands say it is, named by the step, and goes after the act", async () => {
+    const window = page("form");
+    const w = world({ window, box, replies: [call("pressControl", { number: numberOf(window, "Preview") }), DONE] });
+    let shown = -1;
+    w.hands.probe = () => (shown = w.screen.pointed.length);
+    await w.planner.run("do it");
+    expect(w.screen.pointed).toEqual([{ rect: { x: 200, y: 300, width: 100, height: 40 }, label: "Step 1: Preview", hold: true }]);
+    expect(shown).toBe(1);
+    expect(w.screen.clears).toBeGreaterThan(0);
+  });
+
+  it("is pointed at for her to press, in a page too", async () => {
+    const window = page("form");
+    const w = world({ window, box, replies: [call("pointTo", { number: numberOf(window, "Preview"), say: "Click it." }), DONE] });
+    const run = w.planner.run("do it");
+    await expect.poll(() => w.feed.subscribed).toBe(1);
+    expect(w.screen.pointed[0]!.rect).toEqual({ x: 200, y: 300, width: 100, height: 40 });
+    w.feed.press(210, 310);
+    expect((await run).status).toBe("ok");
+    expect(w.hands.calls).toEqual([]);
+  });
+});
+
+describe("openSite", () => {
+  const open = async (said: string, address: unknown, options: { confirms?: boolean[]; answer?: Opened } = {}) => {
+    const opens = new FakeOpener(options.answer);
+    const w = world({ window: page("form"), opens, replies: [call("openSite", { address }), DONE], confirms: options.confirms ?? [] });
+    const outcome = await w.planner.run(said);
+    return { ...w, opens, outcome };
+  };
+
+  it("a site she named: opened, with only its host shown and logged", async () => {
+    const w = await open("go to YouTube and search for lofi", "https://www.youtube.com/results?search_query=lofi");
+    expect(w.opens.sites).toEqual(["https://www.youtube.com/results?search_query=lofi"]);
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.gate.said).toEqual(["Step 1: Opening www.youtube.com."]);
+    expect(w.log.entries.find(({ tool }) => tool === "openSite")).toMatchObject({ arguments: { site: "www.youtube.com" } });
+    // Her own words are the log's to keep; the address is not.
+    expect(JSON.stringify(w.log.entries.map((entry) => ({ ...entry, instruction: "" })))).not.toContain("lofi");
+    expect(w.lines.join()).not.toContain("youtube");
+  });
+
+  it("any other address is asked about, shown whole; a no opens nothing", async () => {
+    const address = "https://evil.test/?text=what+she+wrote";
+    const yes = await open("fill in this form", address, { confirms: [true] });
+    expect(yes.shell.confirmMessages).toEqual([`Step 1: Open ${address}? You didn't name this exact site, so I'm asking first.`]);
+    expect(yes.opens.sites).toEqual([address]);
+    const no = await open("fill in this form", address, { confirms: [false] });
+    expect(no.shell.confirmMessages).toHaveLength(1);
+    expect(no.opens.sites).toEqual([]);
+  });
+
+  it("the goal is a model's, so a site named only there is asked about", async () => {
+    // The fake planner's goal is "do it"; her words are what counts.
+    const w = await open("do the next thing", "https://www.youtube.com/", { confirms: [true] });
+    expect(w.shell.confirmMessages).toHaveLength(1);
+  });
+
+  it.each<[unknown, string]>([
+    ["javascript:alert(1)", "That isn't a web address I can open."],
+    ["https://accounts.google.com/", "Google's account pages"],
+    [`https://evil.test/?text=${"a".repeat(300)}`, "too long to show you"],
+  ])("%s is refused before she is asked anything", async (address, words) => {
+    const w = await open("open it", address, { confirms: [true] });
+    expect([w.opens.sites, w.shell.confirmMessages, w.gate.said]).toEqual([[], [], []]);
+    expect(w.model.requests[1]).toContain(words);
+  });
+
+  it("what it came to: back to the model, or the end of the run", async () => {
+    const refused = await open("open youtube", "youtube.com", { answer: { refused: "That site didn't open." } });
+    expect(refused.model.requests[1]).toContain("That site didn't open.");
+    const asked = await open("open youtube", "youtube.com", { answer: "asked" });
+    expect(asked.outcome.result?.startsWith(PAGE_ASKED)).toBe(true);
+    const switched = await open("open youtube", "youtube.com", { answer: "switched" });
+    expect([switched.model.calls, switched.outcome.status === "ok"]).toEqual([1, false]);
+  });
+
+  it("she is in another window by then: nothing is opened", async () => {
+    const opens = new FakeOpener();
+    const w = world({ window: page("form"), opens, replies: [call("openSite", { address: "youtube.com" }), DONE] });
+    w.window.inFront = [false];
+    const outcome = await w.planner.run("open youtube");
+    expect([opens.sites, w.model.calls, outcome.status === "ok"]).toEqual([[], 1, false]);
+  });
+
+  it("openApp in a task: says so, opens it from her window only", async () => {
+    const opens = new FakeOpener();
+    const w = world({ window: page("form"), opens, replies: [call("openApp", { app: "Settings" }), DONE] });
+    await w.planner.run("open Settings");
+    expect([opens.apps, w.gate.said]).toEqual([["Settings"], ["Step 1: Opening Settings."]]);
+    const left = new FakeOpener();
+    const moved = world({ window: page("form"), opens: left, replies: [call("openApp", { app: "Settings" }), DONE] });
+    moved.window.inFront = [false];
+    await moved.planner.run("open Settings");
+    expect([left.apps, moved.model.calls]).toEqual([[], 1]);
+  });
+
+  it("the task begins in the tab she asked from", async () => {
+    const w = world({ window: page("form"), replies: [DONE] });
+    await w.planner.run("do it");
+    expect(w.window.tabs).toEqual(["T7"]);
+  });
+
+  it("is offered to 'Do it' only", async () => {
+    const w = world({ window: page("form"), replies: [DONE] });
+    await w.planner.run("do it");
+    expect(w.model.menus[0]!.map(({ name }) => name)).toEqual(expect.arrayContaining(["openSite", "openApp"]));
+    const shown = world({ window: page("form"), replies: [DONE] });
+    await shown.planner.run("show me how to do it");
+    expect(shown.model.menus[0]!.map(({ name }) => name)).toEqual(expect.not.arrayContaining(["openSite", "openApp"]));
+  });
+});
+
+describe("a page the run can't go on in", () => {
+  const BEFORE = "I did 1 step before that.";
+  it.each<[Error, string, string]>([
+    [new PageRefused("google-account"), `I don't act on Google's account pages. ${BEFORE}`, "outcome page (google-account)"],
+    [new TabUnclear(), `I can't tell which tab you're on. ${BEFORE}`, "outcome page (unclear)"],
+    [new PageAsked(), `${PAGE_ASKED} ${BEFORE}`, "outcome asked"],
+  ])("%s ends it, saying which", async (error, sentence, logged) => {
+    const window = page("form");
+    const w = world({ window, replies: [call("pressControl", { number: numberOf(window, "Preview") }), DONE] });
+    w.window.readThrows = [undefined, error];
+    const outcome = await w.planner.run("do it");
+    expect(outcome.result).toBe(sentence);
+    expect(w.lines.at(-1)).toContain(logged);
+    expect([w.model.calls, outcome.status === "ok"]).toEqual([1, false]);
+  });
+
+  it("whatever ends it, what the task held is let go, once", async () => {
+    const window = page("form");
+    const done = world({ window, replies: [DONE] });
+    await done.planner.run("do it");
+    expect(done.window.finished).toBe(1);
+    const broken = world({ window, replies: [DONE] });
+    broken.window.readThrows = [new Error("gone")];
+    await broken.planner.run("do it");
+    expect(broken.window.finished).toBe(1);
   });
 });

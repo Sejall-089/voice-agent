@@ -26,7 +26,7 @@ import { FakeScreen } from "../FakeScreen.ts";
 import { FakeHands, FakePressFeed, FakeTaskModel, FakeTaskWindow, call, fixtureWindow } from "../fakes/task.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
-const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
+const ON: TaskFacts = { pointing: true, english: true, browser: "none", tab: null, ownInFront: false };
 const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Her R1 Notepad, numbered as M44d lists it: 1 the text area, 8 "Close Tab", 12 "View".
@@ -291,7 +291,7 @@ describe("refusals before anything is acted on", () => {
     ["terminal", "I don't type or press anything in a terminal or the Run box."],
     ["elevated", "That window runs as administrator, so I can't act in it."],
     ["own", "I don't act in my own windows."],
-    ["browser", "I can only show you the steps in a browser, not do them."],
+    ["browser", "I can only show you the steps in this browser, not do them."],
     ["desktop", "I don't act on the taskbar or the desktop."],
     ["unreadable", "I couldn't tell what that window is, so I won't act in it."],
   ])("refuses to act in a %s window, and tells the model why", async (target, sentence) => {

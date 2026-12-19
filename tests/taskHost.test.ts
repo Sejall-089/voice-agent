@@ -12,8 +12,8 @@ import {
   parseTaskWindow,
   type DoActResult,
 } from "../src/main/uia/WindowsElements.ts";
-import { parseComboReply, parseHandBackReply, parseTypeToReply, type SentResult } from "../src/main/shell/WindowsInputInjector.ts";
-import { parseCheckRect, parseTaskFrontLine } from "../src/main/uia/WindowsElements.ts";
+import { parseBringForwardReply, parseComboReply, parseHandBackReply, parseTypeToReply, type SentResult } from "../src/main/shell/WindowsInputInjector.ts";
+import { parseCheckRect, parseOpenWindowsLine, parsePageRectLine, parseTaskFrontLine } from "../src/main/uia/WindowsElements.ts";
 import { WindowsTaskHands, actOutcomeOf, keysOutcomeOf } from "../src/main/task/WindowsTaskHands.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
 import type { ActRequest, FindReply, FocusReply } from "../src/core/task/act.ts";
@@ -317,6 +317,37 @@ describe("M44e host replies: TASKFRONT, CHECK's rect, HANDBACK", () => {
     expect(parseHandBackReply("HANDBACK SENT 2 0")).toBe("sent");
     for (const bad of ["HANDBACK SENT", "HANDBACK SENT 2 5", "HANDBACK OK", "ERR unknown-command", ""]) {
       expect(parseHandBackReply(bad), bad).toBeUndefined();
+    }
+  });
+});
+
+describe("M45d host replies: TASKWINDOWS, PAGERECT, BRINGFORWARD", () => {
+  const line = (json: string): string => `TASKWINDOWS ${b64(json)}`;
+
+  it("TASKWINDOWS: the windows in the order they came, one or many", () => {
+    const notepad = '{"rect":{"x":10,"y":-8,"width":800,"height":600},"title":"caf\u00e9.txt - Notepad","handle":132456,"image":"C:\\\\Windows\\\\notepad.exe","pid":10}';
+    const locked = '{"rect":{"x":0,"y":0,"width":5,"height":5},"title":"x","handle":7,"image":"","pid":4}';
+    expect(parseOpenWindowsLine(line(`{"windows":[${notepad},${locked}]}`))).toEqual([
+      { handle: 132456, pid: 10, title: "caf\u00e9.txt - Notepad", image: "C:\\Windows\\notepad.exe", rect: { x: 10, y: -8, width: 800, height: 600 } },
+      { handle: 7, pid: 4, title: "x", image: "", rect: { x: 0, y: 0, width: 5, height: 5 } },
+    ]);
+    // PowerShell's JSON can write a one-item array as the item itself, and none as null.
+    expect(parseOpenWindowsLine(line(`{"windows":${locked}}`))).toHaveLength(1);
+    expect(parseOpenWindowsLine(line('{"windows":[{"handle":"7"}]}'))).toEqual([]);
+    for (const bad of ["TASKWINDOWS", "TASKWINDOWS a b", "TASKFRONT 1 2", "ERR gone"]) expect(parseOpenWindowsLine(bad), bad).toBeUndefined();
+  });
+
+  it("PAGERECT: where the page is, or nothing", () => {
+    expect(parsePageRectLine("PAGERECT -8 131 1650 1024\r")).toEqual({ x: -8, y: 131, width: 1650, height: 1024 });
+    for (const bad of ["PAGERECT none", "PAGERECT 1 2 3", "PAGERECT 1 2 -3 4", "ERR gone", ""]) expect(parsePageRectLine(bad), bad).toBeNull();
+  });
+
+  it("BRINGFORWARD: what the host did, never whether it worked", () => {
+    expect(parseBringForwardReply("BRINGFORWARD ALREADY")).toBe("already");
+    expect(parseBringForwardReply("BRINGFORWARD MOVED\r")).toBe("moved");
+    expect(parseBringForwardReply("BRINGFORWARD SENT 1 0")).toBe("sent");
+    for (const bad of ["BRINGFORWARD SENT", "BRINGFORWARD OK", "HANDBACK ALREADY", "ERR unknown-command", ""]) {
+      expect(parseBringForwardReply(bad), bad).toBeUndefined();
     }
   });
 });

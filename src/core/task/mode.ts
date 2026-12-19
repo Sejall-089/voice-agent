@@ -1,5 +1,7 @@
 // Which mode a task runs in (M44b). The model asks for "show" or "do"; CODE decides, and code can only ever turn
 // "do" into "show" or refuse. "Do" is never chosen by code (docs/M44-plan.md, "Entry").
+import type { PageRefusal } from "../web/pages.ts";
+import { TAB_UNCLEAR } from "../web/pages.ts";
 import type { TaskFacts, TaskMode } from "./types.ts";
 import { notSetUpSentence } from "../setup.ts";
 import { notHereSentence } from "./targets.ts";
@@ -9,7 +11,14 @@ import { notHereSentence } from "./targets.ts";
 export const TASK_NEEDS_POINTING = notSetUpSentence("pointing", false);
 
 // Why "do" became "show", said once at the start.
-export const SHOW_ONLY_BROWSER = "In a browser I can only show you the steps, not do them.";
+export const SHOW_ONLY_BROWSER = "In this browser I can only show you the steps, not do them.";
+// M45d. The pages nothing is ever done in (core/web/pages.ts).
+export const SHOW_ONLY_PAGE: Readonly<Record<PageRefusal, string>> = {
+  private: "In a private window I can only show you the steps, not do them.",
+  "browser-page": "On the browser's own pages I can only show you the steps, not do them.",
+  "google-account": "On Google's account pages I can only show you the steps, not do them.",
+  "extension-store": "In an extension store I can only show you the steps, not do them.",
+};
 export const SHOW_ONLY_LANGUAGE = "With Windows in a language other than English I can only show you the steps.";
 
 // Words that ask to be shown or taught, whatever the model chose. Whole words, any case. "how do I" and "how can
@@ -34,7 +43,19 @@ export function decideMode(requested: TaskMode, instruction: string, facts: Task
   // Before "show" too: the window she meant is ours, and the one behind it is not what she asked about.
   if (facts.ownInFront) return { kind: "refuse", sentence: NOT_IN_OWN_WINDOWS, setUp: false };
   if (requested === "show" || asksToBeShown(instruction)) return { kind: "run", mode: "show", note: null };
-  if (facts.browserInFront) return { kind: "run", mode: "show", note: SHOW_ONLY_BROWSER };
+  const { browser } = facts;
+  switch (browser) {
+    case "none":
+    case "page":
+    case "blank":
+      break;
+    case "unclear":
+      return { kind: "refuse", sentence: TAB_UNCLEAR, setUp: false };
+    case "unreached":
+      return { kind: "run", mode: "show", note: SHOW_ONLY_BROWSER };
+    default:
+      return { kind: "run", mode: "show", note: SHOW_ONLY_PAGE[browser] };
+  }
   if (!facts.english) return { kind: "run", mode: "show", note: SHOW_ONLY_LANGUAGE };
   return { kind: "run", mode: "do", note: null };
 }

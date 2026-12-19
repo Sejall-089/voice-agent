@@ -16,7 +16,7 @@ import { PortTransport } from "../src/core/browser/PortTransport.ts";
 import { parseKeys, type KeyCombo } from "../src/core/task/keys.ts";
 import type { ActOutcome, ActRequest, KeysOutcome } from "../src/core/task/act.ts";
 import type { TaskControl, TaskWindow } from "../src/core/task/types.ts";
-import { withDownloadsStopped, type StoppedDownloads } from "../src/core/web/downloads.ts";
+import { stopDownloads, type StoppedDownloads } from "../src/core/web/downloads.ts";
 import { readWebPage } from "../src/core/web/read.ts";
 import { PageWatch } from "../src/core/web/watch.ts";
 import { webWindow } from "../src/core/web/webControls.ts";
@@ -79,14 +79,15 @@ try {
   const doing = async <T>(stopped: StoppedDownloads, work: (hands: CdpTaskHands) => Promise<T>): Promise<T> => {
     const watch = await PageWatch.start(tab);
     try {
-      return await work(new CdpTaskHands({ cdp: tab, watch, downloads: stopped, inFront: async () => inFront, sleep, now: Date.now }));
+      return await work(new CdpTaskHands({ cdp: tab, watch, downloads: stopped, inFront: async () => inFront, pageRect: async () => null, sleep, now: Date.now }));
     } finally {
       watch.stop();
     }
   };
 
   const browser = await PortTransport.toBrowser(chrome.base);
-  await withDownloadsStopped(browser, async (stopped) => {
+  const stopped = await stopDownloads(browser);
+  {
     const act = (window: TaskWindow, name: string, request: ActRequest = { action: "invoke" }): Promise<ActOutcome> =>
       doing(stopped, (hands) => hands.act(window, named(window, name), request));
     const type = (window: TaskWindow, text: string): Promise<KeysOutcome> => doing(stopped, (hands) => hands.typeText(window, text));
@@ -175,14 +176,15 @@ try {
 
     window = await go("dialogs.html");
     const watch = await PageWatch.start(tab);
-    const hands = new CdpTaskHands({ cdp: tab, watch, downloads: stopped, inFront: async () => true, sleep, now: Date.now });
+    const hands = new CdpTaskHands({ cdp: tab, watch, downloads: stopped, inFront: async () => true, pageRect: async () => null, sleep, now: Date.now });
     const began = Date.now();
     check("the page's own message ends it", await hands.act(window, named(window, "Show a message"), { action: "invoke" }), "asked");
     check("...at once, not at a timeout", Date.now() - began < 3000, true);
     await tab.send("Page.handleJavaScriptDialog", { accept: false });
     check("nothing more is sent after she closes it", [await hands.act(window, named(window, "Ask me"), { action: "invoke" }), await page("document.getElementById('said').textContent")], ["asked", ""]);
     watch.stop();
-  });
+  }
+  await stopped.putBack();
 
   // Put back: by the work's end, and by the connection closing alone (an app that stops mid-task).
   const saved = async (what: string): Promise<void> => {

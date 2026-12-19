@@ -1117,7 +1117,8 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    `plan`, it is not in the registry and never a plan step. One line in `CHOOSE_SYSTEM` sends "how do I…", "walk
    me through…", "show me how to…" and a request taking several clicks to it; "where is X" stays `pointAt`.
 2. **The mode is code's (`core/task/mode.ts`).** The model asks for "show" or "do"; code can only turn "do" into
-   "show" (a browser in front, Windows not in English, words asking to be shown), or refuse. It refuses with
+   "show" (a browser it can't act in, or a page it won't; Windows not in English; words asking to be shown), or refuse. It
+   refuses when it can't tell her tab (M45d), with
    Pointing off, and (F11) when the Voice Agent window was among the windows the hotkey's snapshot passed over:
    the snapshot skips our own windows (M16.11), so without this the task ran in the window behind. `FG` lists the
    windows it passed over, because the island may be in front of the Voice Agent window (her re-watch R.6).
@@ -1149,7 +1150,7 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    Another app's window: "Do it" stops as switched, "Show me" follows it. Reads after an act settle first (R5).
 6. **Main (`src/main/task/taskSetup.ts`).** One `TaskSetup` shared by every job's planner, built only with Pointing
    on and OpenAI; a screenshot each round only with "Let it see my screen" on.
-7. **Web pages (M45, being built; the app can't reach this yet).** The same loop with a window that carries `web`
+7. **Web pages (M45, being built; the agent's own Chrome so far).** The same loop with a window that carries `web`
    (`core/web/types.ts`). `core/web/read.ts` reads the page over a `CdpTransport` (M45b); `core/browser/CdpTaskHands.ts`
    acts in it (M45c).
    - **The page reports, core judges.** `core/web/pageScripts.ts` runs in the page's isolated world and only says what
@@ -1157,7 +1158,16 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
      is under the point. Anything that would do more than the confirm said is refused.
    - **Around an act:** `watch.ts` (a page's dialog ends the run, unanswered), `downloads.ts` (stopped for the task, put
      back after), `settle.ts` (a load, then 300 ms of quiet), `keys.ts` (key events into the page only).
-   - **Checked by** `scripts/web-act-check.ts`: the real hands, a throwaway Chrome, the local test site.
+   - **Which page, and where next (M45d).** `core/web/taskPages.ts` holds one task's way through a browser: her tab by
+     window bounds, title and showing (`tabs.ts`), the tabs its page opens, pop-ups, and back. It sees the browser as a
+     `TaskBrowser` (`core/browser/PortBrowser.ts` now, the extension in M45e). `core/task/follow.ts` asks it when the
+     window in front is a browser's, and keeps M44's rules for every other window. `finish()` runs however a task ends.
+   - **Opening (M45d).** `openSite` and the task's `openApp` (`core/tools/task/open.ts`) go through `TaskOpener`; what they
+     open becomes the task's window. `core/web/sites.ts` says whether her own words named the site; if not, it is confirmed
+     with the whole address.
+   - **The box on a page's control** comes from `TaskHands.boxOf` (`core/web/onScreen.ts`), or there is none.
+   - **Checked by** `scripts/web-act-check.ts` (the real hands), `scripts/web-task-check.ts` (tabs, opening, following) and
+     `scripts/task-windows-check.ts` (the Windows half): a throwaway Chrome and the local test site.
 
 ## 5. Memory data model
 

@@ -7,6 +7,7 @@
 import type { Candidate, NativeRect, ToolSchema, UiElement } from "../types.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
 import type { TargetKind } from "./targets.ts";
+import type { PageRefusal } from "../web/pages.ts";
 import type { WebFacts, WebSurface } from "../web/types.ts";
 
 export type TaskMode = "show" | "do";
@@ -82,10 +83,21 @@ export interface TaskWindowReader {
   // check that cannot say is false.
   stillInFront(): Promise<boolean>;
   // M44e. A new task begins (core/task/follow.ts keeps which window is the task's between rounds).
-  start?(mode: TaskMode): void;
+  start?(mode: TaskMode, from?: TaskStart): void;
+  // M45d. The task is over, however it ended: what was held for its length is let go (the browser's connection, its
+  // stopped downloads). Never rejects.
+  finish?(): Promise<void>;
   // M44e. The last "not in front" was the keyboard not coming back to the task's window (FOCUS_NOT_BACK), not her
   // switching.
   focusLost?(): boolean;
+}
+
+// M45d. What a reader is told as a task begins.
+export interface TaskStart {
+  // The tab she was on when she asked (TaskFacts.tab).
+  tab: string | null;
+  // Her words and the goal: they only choose which of a long page's controls are listed (core/web/webControls.ts).
+  wanted: string;
 }
 
 // What the task model answered in one round. Its calls' names and arguments are model text, read by
@@ -109,14 +121,26 @@ export interface TaskModel {
   ): Promise<TaskModelReply>;
 }
 
+// M45d. The window in front, as a place for a task:
+//   none:      not a browser;
+//   page:      a web page a task can act in (the agent's Chrome);
+//   blank:     an empty tab: nothing to act on, but a site can be opened from it;
+//   unreached: a browser it can't reach (M45e and M45f add the others);
+//   unclear:   not exactly one tab could be the one she is on;
+//   the rest:  a page never acted in (core/web/pages.ts).
+export type BrowserFront = "none" | "page" | "blank" | "unreached" | "unclear" | PageRefusal;
+
 // What the engine knows about the PC when a task starts.
 export interface TaskFacts {
   // "Pointing at things" is on (her answer: "Do it" comes with Pointing).
   pointing: boolean;
   // The Windows display language is English (the risky-name list is English: M44d).
   english: boolean;
-  // A browser is the window in front (websites are M45: show only).
-  browserInFront: boolean;
+  // What the window in front is, when it is a browser.
+  browser: BrowserFront;
+  // The tab she is on, when it is one a task can start from. A task that finds her on another one by its first round
+  // stops: what she asked was about this page.
+  tab: string | null;
   // M44 F11. The window in front when she pressed the hotkey was the Voice Agent window. The hotkey's snapshot skips
   // the app's own windows (M16.11), so without this the task would run in the window BEHIND it (live: dark mode was
   // turned on in Claude). A task is refused instead.

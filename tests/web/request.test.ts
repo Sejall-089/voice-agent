@@ -175,7 +175,7 @@ it("an act is allowed on a page read over CDP, and refused in a browser whose pa
   const { web, ...unread } = windowOf("form");
   expect(web).toBeDefined();
   expect(() => requireActable({ window: windowOf("form") } as TaskStepDeps)).not.toThrow();
-  expect(() => requireActable({ window: unread } as TaskStepDeps)).toThrow("I can only show you the steps in a browser");
+  expect(() => requireActable({ window: unread } as TaskStepDeps)).toThrow("I can only show you the steps in this browser");
   // Read over CDP is no pass for any other kind of window.
   expect(() => requireActable({ window: { ...windowOf("form"), target: "elevated" } } as TaskStepDeps)).toThrow("administrator");
 });

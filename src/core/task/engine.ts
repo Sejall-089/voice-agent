@@ -19,6 +19,9 @@ import type { TaskControl, TaskFacts, TaskMode, TaskModel, TaskWindow, TaskWindo
 import { NO_PRESSES, PRESS_WAIT_MS, type PressWatch } from "./press.ts";
 import { NO_HANDS, type TaskHands } from "./act.ts";
 import { NotBroughtBack, SwitchedAway } from "./follow.ts";
+import { NOTHING_OPENS, type TaskOpener } from "./open.ts";
+import { PageRefused, TabUnclear } from "../web/pages.ts";
+import { PageAsked } from "../web/watch.ts";
 
 // What main hands the planner to run tasks with (M44e wires it; without it a task is refused).
 export interface TaskSetup {
@@ -40,6 +43,8 @@ export interface TaskSetup {
   // M44d. What acts, for "Do it" (core/task/act.ts): main's UIA host and input host. Without it every act is
   // refused ("I can't act in windows here.").
   hands?: TaskHands;
+  // M45d. What opens a site or an app for the task, and moves the task there.
+  opens?: TaskOpener;
 }
 
 // M44c. Why a step ended the whole run from inside its tool (`TaskStepDeps.end`):
@@ -52,6 +57,8 @@ export type StepEnd = "no-press" | "no-presses" | "switched" | "stopped" | "aske
 
 // What a step's tool is told about the task it is part of (`ToolDeps.task`). Set by the engine, never by a model.
 export interface TaskStepDeps {
+  // M45d. Her own words: which site she named is judged from them, never from the goal or the address a model wrote.
+  instruction: string;
   // The control the model named, resolved by code from this round's list. Null for a tool that takes no number.
   control: TaskControl | null;
   window: TaskWindow;
@@ -70,6 +77,8 @@ export interface TaskStepDeps {
   end(why: StepEnd): void;
   // M44d. What acts in the window read this round (TaskSetup.hands, or one that refuses).
   hands: TaskHands;
+  // M45d. What opens a site or an app, and moves the task there.
+  opens: TaskOpener;
   // M44d. This "Do it" step pointed at a control with no action, and she clicked it herself: its outcome is "the
   // user clicked it", not "it worked", and nothing of ours acted, so there is no settle wait after it.
   handedToHer(): void;
@@ -92,6 +101,8 @@ export type TaskEnd =
   | { kind: "switched"; steps: number }
   | { kind: "no-press"; steps: number }
   | { kind: "asked"; steps: number }
+  // M45d. A page nothing is done in, or a tab that could not be told: `sentence` is one of core/web/pages.ts's.
+  | { kind: "page"; sentence: string; steps: number }
   | { kind: "failed"; why: "read" | "model" | "answers" | "mode" | "presses" | "focus"; steps: number };
 
 export const READ_FAILED = "I couldn't read the window in front, so I stopped.";
@@ -136,6 +147,8 @@ export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): str
       return `${NO_PRESS} ${stepsDone(end.steps)}`;
     case "asked":
       return `${PAGE_ASKED} ${stepsDone(end.steps)}`;
+    case "page":
+      return `${end.sentence} ${stepsDone(end.steps)}`;
     case "failed": {
       const why = {
         read: READ_FAILED,
@@ -182,15 +195,27 @@ export function clockedGate(gate: JobGate, clock: TaskClock): JobGate {
 
 const NEVER_STOPPED: AbortSignal = new AbortController().signal;
 
-export async function runTask(args: {
+interface RunArgs {
   instruction: string;
   goal: string;
   mode: TaskMode;
+  // M45d. The tab she was on when she asked (TaskFacts.tab).
+  tab?: string | null;
   setup: TaskSetup;
   gate: JobGate;
   runStep: TaskStepRunner;
   now: () => number;
-}): Promise<TaskEnd> {
+}
+
+export async function runTask(args: RunArgs): Promise<TaskEnd> {
+  try {
+    return await runRounds(args);
+  } finally {
+    await args.setup.window.finish?.();
+  }
+}
+
+async function runRounds(args: RunArgs): Promise<TaskEnd> {
   const { instruction, goal, mode, setup, runStep, now } = args;
   const limits = setup.limits ?? TASK_LIMITS;
   const clock = new TaskClock(now);
@@ -199,7 +224,7 @@ export async function runTask(args: {
   const gate = clockedGate(args.gate, clock);
   const history: TaskHistoryEntry[] = [];
   let round = 0;
-  setup.window.start?.(mode);
+  setup.window.start?.(mode, { tab: args.tab ?? null, wanted: `${instruction} ${goal}` });
 
   const log = (entry: Omit<TaskLogEntry, "round" | "calls">): void =>
     setup.log(taskLine({ ...entry, round, calls: budget.calls }));
@@ -231,6 +256,15 @@ export async function runTask(args: {
       if (error instanceof SwitchedAway) {
         log({ tool: null, controlType: null, tier: null, outcome: "switched", ms: now() - readStarted });
         return { kind: "switched", steps: budget.steps };
+      }
+      if (error instanceof PageAsked) {
+        log({ tool: null, controlType: null, tier: null, outcome: "asked", ms: now() - readStarted });
+        return { kind: "asked", steps: budget.steps };
+      }
+      if (error instanceof PageRefused || error instanceof TabUnclear) {
+        const detail = error instanceof PageRefused ? error.kind : "unclear";
+        log({ tool: null, controlType: null, tier: null, outcome: "page", detail, ms: now() - readStarted });
+        return { kind: "page", sentence: error.message, steps: budget.steps };
       }
       log({ tool: null, controlType: null, tier: null, outcome: "read-failed", ms: now() - readStarted });
       return { kind: "failed", why: "read", steps: budget.steps };
@@ -289,6 +323,7 @@ export async function runTask(args: {
       index: budget.steps,
       gate,
       task: {
+        instruction,
         control: answer.control,
         window,
         mode,
@@ -301,6 +336,7 @@ export async function runTask(args: {
           ended = why;
         },
         hands: setup.hands ?? NO_HANDS,
+        opens: setup.opens ?? NOTHING_OPENS,
         handedToHer: () => {
           handed = true;
         },

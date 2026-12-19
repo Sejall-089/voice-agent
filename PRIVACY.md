@@ -114,7 +114,10 @@ Some tools then make a second call with more:
 - **a task, when you ask for one** (with pointing on, OpenAI only): "show me how to…" or "turn on word wrap" sends,
   once a step, for up to 15 steps, what you asked, the steps so far and their results, and a fresh read of the
   window in front: its title, its app's name, and its controls (their names and kinds, and whether each is on or
-  off, open or closed, selected, or read-only; never what is typed in a field). It sends the picture of the screen too, taken again each step, only while **Let
+  off, open or closed, selected, or read-only; never what is typed in a field). In a web page in the agent's own
+  Chrome it sends the site's name (never the rest of the address), the page's title, and its headings and controls,
+  with the first 100 characters of what is in a field, but nothing from a field the page marks as a password, a card
+  number or a one-time code. It sends the picture of the screen too, taken again each step, only while **Let
   it see my screen when I ask** is on. None of it is saved or logged: the log keeps the tool each step used and how
   it ended, and your history keeps the task's last line.
 
@@ -233,9 +236,12 @@ gets out.
   ask about that file.
 - **Tasks** (with pointing on) show you steps one box at a time, or do them for you through Windows UI Automation
   (pressing a button, ticking a box, choosing from a list, filling a field) and a fixed list of keys, in the window
-  in front only. They never click the mouse, and never act in the app's own windows, a window running as
-  administrator, a terminal, a browser page or a password field. Anything like Delete, Send, Save or Enter asks you
-  first. A task stops at 15 steps or 5 minutes. One doing the steps stops if you switch to another window; one
+  in front only. They can open an app from a fixed list, or a website, and go on there; a site you didn't name asks you
+  first, with its whole address. In the agent's own Chrome they also work in the web page, through Chrome's debugging
+  port. They never move your mouse, and never act in the app's own windows, a window running as administrator, a
+  terminal, your own browser, a private window, Google's account pages, or a password, card or one-time-code field the
+  page marks as one. Downloads are stopped in that Chrome while a task works in it. Anything like Delete, Send, Save or
+  Enter asks you first. A task stops at 15 steps or 5 minutes. One doing the steps stops if you switch to another window; one
   showing you follows the window you go to.
 - **Screen pictures** are taken only when you press the hotkey, one per instruction, and only
   while **Let it see my screen when I ask** is on.

@@ -106,6 +106,20 @@ export interface TaskHands {
   act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome>;
   typeText(window: ActWindow, text: string): Promise<KeysOutcome>;
   pressKeys(window: ActWindow, combo: KeyCombo): Promise<KeysOutcome>;
+  // M45d. Where a web page's control is on the screen now, scrolled into view, or null when that can't be said. A desktop
+  // control's rect is already the screen's.
+  boxOf?(window: ActWindow, control: TaskControl): Promise<NativeRect | null>;
+}
+
+// M45d. The hands for wherever this round's window is: a web page has its own, and everything else has Windows'.
+export function handsFor(web: TaskHands, desktop: TaskHands): TaskHands {
+  const of = (window: ActWindow): TaskHands => (window.web === undefined ? desktop : web);
+  return {
+    act: (window, control, request) => of(window).act(window, control, request),
+    typeText: (window, text) => of(window).typeText(window, text),
+    pressKeys: (window, combo) => of(window).pressKeys(window, combo),
+    boxOf: async (window, control) => (await of(window).boxOf?.(window, control)) ?? null,
+  };
 }
 
 export const NO_HANDS: TaskHands = {

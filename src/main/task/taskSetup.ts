@@ -7,11 +7,16 @@ import type { TaskSetup } from "../../core/task/engine.ts";
 import { FollowingTaskWindow } from "../../core/task/follow.ts";
 import { TaskLock } from "../../core/task/lock.ts";
 import { PressWaiter, type PressFeed } from "../../core/task/press.ts";
-import type { TaskFacts, TaskModel } from "../../core/task/types.ts";
+import { handsFor } from "../../core/task/act.ts";
+import type { BrowserFront, TaskFacts, TaskModel } from "../../core/task/types.ts";
 import type { Screenshot } from "../../core/screen/screenshot.ts";
 import { pointToTool } from "../../core/tools/task/pointTo.ts";
 import { ACT_TOOLS } from "../../core/tools/task/act.ts";
 import { KEY_TOOLS } from "../../core/tools/task/keys.ts";
+import { OPEN_TOOLS } from "../../core/tools/task/open.ts";
+import type { NativeRect } from "../../core/types.ts";
+import type { TaskBrowser } from "../../core/web/tabs.ts";
+import { TaskPages } from "../../core/web/taskPages.ts";
 import type { WindowsElements } from "../uia/WindowsElements.ts";
 import type { WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
 import { WindowsTaskHands } from "./WindowsTaskHands.ts";
@@ -20,9 +25,14 @@ export interface TaskSetupDeps {
   model: TaskModel;
   elements: Pick<
     WindowsElements,
-    "taskFront" | "windowRect" | "readTaskWindow" | "targetFacts" | "frontKind" | "findForAct" | "doAct" | "focusIn"
+    | "taskFront" | "windowRect" | "readTaskWindow" | "targetFacts" | "frontKind" | "findForAct" | "doAct" | "focusIn"
+    | "openWindows" | "pageRect"
   >;
-  injector: Pick<WindowsInputInjector, "handBack" | "typeInto" | "pressCombo">;
+  injector: Pick<WindowsInputInjector, "handBack" | "typeInto" | "pressCombo" | "bringForward">;
+  // M45d. The browser a task can work in (the agent's Chrome), or null when there is none.
+  browser: (() => Promise<TaskBrowser>) | null;
+  // A rectangle of the screen's pixels in DIP, the units a browser measures its windows in.
+  toDip(rect: NativeRect): NativeRect;
   // The window the hotkey snapshotted for the instruction being run (main's `pointTarget`).
   snapshot(): number | null;
   // M44 F11. The window in front at that hotkey was the Voice Agent window (main judges it with
@@ -45,7 +55,20 @@ export interface TaskSetupDeps {
 
 export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
   const { elements, injector } = deps;
-  const window = new FollowingTaskWindow({
+  const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+  const pages =
+    deps.browser === null
+      ? null
+      : new TaskPages({
+          connect: deps.browser,
+          windows: () => elements.openWindows(),
+          toDip: (rect) => deps.toDip(rect),
+          inFront: () => window.stillInFront(),
+          pageRect: (handle) => elements.pageRect(handle),
+          sleep,
+          now: Date.now,
+        });
+  const window: FollowingTaskWindow = new FollowingTaskWindow({
     snapshot: () => deps.snapshot(),
     front: () => elements.taskFront(),
     ownWindows: () => deps.ownWindows(),
@@ -60,24 +83,35 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
       // What the host did, never a name: "sent", "already" or "not-ours".
       deps.log(`[task] hand-back ${did}`);
     },
+    windows: () => elements.openWindows(),
+    bringForward: async (target, from) => {
+      deps.log(`[task] bring-forward ${await injector.bringForward(target, from)}`);
+    },
     stepAside: () => {
       deps.stepAside();
       return Promise.resolve();
     },
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    sleep,
     now: Date.now,
     ownPid: deps.ownPid,
     log: deps.log,
-  });
+  }, pages);
+  // What a task would be in, at her snapshotted window.
+  const front = async (): Promise<{ browser: BrowserFront; tab: string | null }> => {
+    if ((await elements.frontKind().catch(() => "other" as const)) !== "browser") return { browser: "none", tab: null };
+    const handle = deps.snapshot();
+    return pages === null || handle === null ? { browser: "unreached", tab: null } : await pages.look(handle);
+  };
+  const desktop = new WindowsTaskHands(elements, injector);
   return {
     model: deps.model,
     window,
-    tools: [pointToTool, ...ACT_TOOLS, ...KEY_TOOLS],
+    tools: [pointToTool, ...ACT_TOOLS, ...KEY_TOOLS, ...OPEN_TOOLS],
     facts: async (): Promise<TaskFacts> => ({
       // Built only with Pointing on.
       pointing: true,
       english: deps.english(),
-      browserInFront: (await elements.frontKind().catch(() => "other" as const)) === "browser",
+      ...(await front()),
       ownInFront: deps.ownInFront(),
     }),
     lock: new TaskLock(),
@@ -85,6 +119,7 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
     overSpend: deps.overSpend,
     screenshot: () => (deps.seeScreen() ? deps.screenshot() : Promise.resolve(null)),
     presses: new PressWaiter(deps.presses),
-    hands: new WindowsTaskHands(elements, injector),
+    hands: pages === null ? desktop : handsFor(pages.hands, desktop),
+    opens: window,
   };
 }

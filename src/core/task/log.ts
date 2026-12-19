@@ -24,7 +24,9 @@ export type TaskLogOutcome =
   // M44e: the keyboard could not be given back to the task's window (core/task/follow.ts).
   | "focus-lost"
   // M45c: the page opened a dialog of its own.
-  | "asked";
+  | "asked"
+  // M45d: a page nothing is done in, or a tab that could not be told.
+  | "page";
 
 export interface TaskLogEntry {
   round: number;

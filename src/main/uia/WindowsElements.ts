@@ -10,6 +10,7 @@ import type { ActRequest, FindReply, FocusReply, FoundElement } from "../../core
 import type { TargetFacts } from "../../core/task/targets.ts";
 import { VOICE_AGENT_FACTS, type FrontAppFacts } from "../../core/screen/frontApp.ts";
 import type { Front } from "../../core/task/follow.ts";
+import type { OpenWindow } from "../../core/task/open.ts";
 import type { TaskElement } from "../../core/task/types.ts";
 import type {
   ElementSurface,
@@ -92,6 +93,8 @@ import type {
 //   DOACT <index> <base64 json {action, open, text}>
 //                 -> "DOACT <ok|late|unsupported|disabled|none|failed|stale|not-front>"
 //   FOCUS <hwnd>  -> "FOCUS <fgHwnd> <0|1 inside> <0|1 password>"
+//   TASKWINDOWS 0 -> "TASKWINDOWS <base64 json {windows[]: handle, pid, title, image, rect}>", top first  (M45d)
+//   PAGERECT <hwnd> -> "PAGERECT <x> <y> <w> <h>" or "PAGERECT none"                                       (M45d)
 //
 // `<hwnd>` of 0 means "whatever is in the foreground right now", which is only correct before
 // this app's own window takes focus — M16.9 supplies the snapshot taken at hotkey time.
@@ -204,6 +207,29 @@ public static class VaTask {
     [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthority(IntPtr sid, uint n);
     [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out int value, int size);
+    delegate bool EachWindow(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow f, IntPtr l);
+    public static string Title(long h) { var s = new StringBuilder(1024); GetWindowText(new IntPtr(h), s, 1024); return s.ToString(); }
+    // M45d. The windows a person would call open, top first (EnumWindows' order): shown, not minimised, with a title,
+    // owned by no other, not a tool window (the desktop is one), and not cloaked (a Store app's window that was closed
+    // stays, shown to nobody: DWMWA_CLOAKED, 14).
+    public static long[] OpenWindows() {
+        var found = new System.Collections.Generic.List<long>();
+        EnumWindows((h, l) => {
+            int cloaked;
+            if (IsWindowVisible(h) && !IsIconic(h) && GetWindowTextLength(h) > 0 && RootOwner(h.ToInt64()) == h.ToInt64()
+                && (GetWindowLong(h, -20) & 0x80) == 0
+                && (DwmGetWindowAttribute(h, 14, out cloaked, 4) != 0 || cloaked == 0)) found.Add(h.ToInt64());
+            return true;
+        }, IntPtr.Zero);
+        return found.ToArray();
+    }
     public static uint Pid(long h) { uint p; GetWindowThreadProcessId(new IntPtr(h), out p); return p; }
     // M44e. GA_ROOTOWNER (3): the window itself when nothing owns it; for a dialog, the window it was opened from.
     public static long RootOwner(long h) { return GetAncestor(new IntPtr(h), 3).ToInt64(); }
@@ -771,6 +797,57 @@ while ($true) {
       if ($root -eq 0) { $root = $fg }
       Write-Output ("TASKFRONT {0} {1}" -f $fg, $root)
     }
+    elseif ($cmd -eq "TASKWINDOWS") {
+      # M45d. The open windows, REPORTED, top first: core/web/tabs.ts and core/task/open.ts judge them. The rect is UI
+      # Automation's, the one recon W3 compared with the browser's.
+      $rows = New-Object System.Collections.ArrayList
+      foreach ($h in [VaTask]::OpenWindows()) {
+        try {
+          $procId = [VaTask]::Pid($h)
+          [void]$rows.Add(@{
+            handle = $h; pid = $procId; title = [VaTask]::Title($h); image = [VaTask]::ImageOfPid($procId)
+            rect = (Rect-Of $AE::FromHandle([IntPtr]$h).Current.BoundingRectangle)
+          })
+        } catch { }
+      }
+      Write-Output ("TASKWINDOWS {0}" -f (To-B64 (@{ windows = $rows.ToArray() } | ConvertTo-Json -Depth 6 -Compress)))
+    }
+    elseif ($cmd -eq "PAGERECT") {
+      # M45d. Where the web page is in a browser's window: the RAW-view Document whose parent is the
+      # Chrome_RenderWidgetHostHWND pane (PAGETEXT says how that was found), with the rect recon W2 measured boxes from.
+      # A window nobody had read gives it no size at first: asked again for up to 1 s.
+      $el = Get-Target $arg
+      $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+      $docType = [System.Windows.Automation.ControlType]::Document
+      $clock = [Diagnostics.Stopwatch]::StartNew()
+      $rect = $null
+      while ($true) {
+        $page = $null
+        $queue = New-Object System.Collections.Queue
+        $queue.Enqueue(@($el, 0))
+        $seen = 0
+        while ($null -eq $page -and $queue.Count -gt 0 -and $seen -lt 4000) {
+          $item = $queue.Dequeue(); $node = $item[0]; $depth = $item[1]
+          $child = $null
+          try { $child = $walker.GetFirstChild($node) } catch { }
+          while ($null -ne $child -and $null -eq $page) {
+            $seen++
+            $kind = $null
+            try { $kind = $child.Current.ControlType } catch { }
+            if ($kind -eq $docType) {
+              try { if ($node.Current.ClassName -eq "Chrome_RenderWidgetHostHWND") { $page = $child } } catch { }
+            }
+            elseif ($depth -lt 16) { $queue.Enqueue(@($child, ($depth + 1))) }
+            try { $child = $walker.GetNextSibling($child) } catch { $child = $null }
+          }
+        }
+        if ($null -ne $page) { try { $rect = Rect-Of $page.Current.BoundingRectangle } catch { } }
+        if (($null -ne $rect -and $rect.width -gt 0) -or $clock.ElapsedMilliseconds -ge 1000) { break }
+        Start-Sleep -Milliseconds 100
+      }
+      if ($null -eq $rect -or $rect.width -le 0) { Write-Output "PAGERECT none" }
+      else { Write-Output ("PAGERECT {0} {1} {2} {3}" -f $rect.x, $rect.y, $rect.width, $rect.height) }
+    }
     elseif ($cmd -eq "FIND") {
       # M44d. Every on-screen control of one type in the window, as TASKENUM reports them, with the window in front
       # and the window's rect: core/task/act.ts judges which (exactly one) is the control, by name, id and rect.
@@ -1046,6 +1123,23 @@ export class WindowsElements implements ElementSurface {
     const front = parseTaskFrontLine(line);
     if (front === undefined) throw this.hostError(line);
     return front;
+  }
+
+  // M45d. The windows on screen, top first (core/task/open.ts).
+  async openWindows(): Promise<OpenWindow[]> {
+    const line = await this.send("TASKWINDOWS 0", ACT_TIMEOUT_MS);
+    const windows = parseOpenWindowsLine(line);
+    if (windows === undefined) throw this.hostError(line);
+    return windows;
+  }
+
+  // M45d. Where the web page is in a browser's window, or null when it can't be found.
+  async pageRect(handle: number): Promise<NativeRect | null> {
+    try {
+      return parsePageRectLine(await this.send(`PAGERECT ${handle}`, ACT_TIMEOUT_MS));
+    } catch {
+      return null;
+    }
   }
 
   // M44e. Where a window is now (the host's CHECK), or null when it cannot be read.
@@ -1559,6 +1653,26 @@ export function parseTaskFrontLine(line: string): Front | undefined {
   const match = /^TASKFRONT (\d+) (\d+)$/.exec(line.trim());
   if (match === null) return undefined;
   return { handle: Number(match[1]), rootOwner: Number(match[2]) };
+}
+
+// M45d. "TASKWINDOWS <base64 json>". An entry that is not whole is left out.
+export function parseOpenWindowsLine(line: string): OpenWindow[] | undefined {
+  const match = /^TASKWINDOWS ([A-Za-z0-9+/]+=*)$/.exec(line.trim());
+  if (match === null) return undefined;
+  const { windows } = JSON.parse(decode(match[1]!)) as { windows?: unknown };
+  return rawList(windows).flatMap((raw): OpenWindow[] => {
+    const { handle, pid, title, image, rect } = raw as Record<string, unknown>;
+    if (typeof handle !== "number" || typeof pid !== "number" || typeof title !== "string") return [];
+    return [{ handle, pid, title, image: typeof image === "string" ? image : "", rect: asRect(rect) }];
+  });
+}
+
+// M45d. "PAGERECT <x> <y> <width> <height>", or null ("PAGERECT none", and any other line).
+export function parsePageRectLine(line: string): NativeRect | null {
+  const match = /^PAGERECT (-?\d+) (-?\d+) (\d+) (\d+)$/.exec(line.trim());
+  if (match === null) return null;
+  const [x, y, width, height] = match.slice(1).map(Number) as [number, number, number, number];
+  return { x, y, width, height };
 }
 
 // M44e. "CHECK <window in front> <x> <y> <width> <height>": the window's rect, or null.

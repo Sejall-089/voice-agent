@@ -24,6 +24,7 @@
 // No text, name or address is ever logged here.
 import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands, WebRefusal } from "../task/act.ts";
 import type { KeyCombo } from "../task/keys.ts";
+import type { NativeRect } from "../types.ts";
 import type { ControlAction, TaskControl } from "../task/types.ts";
 import {
   gained,
@@ -42,8 +43,11 @@ import {
 } from "../web/act.ts";
 import type { StoppedDownloads } from "../web/downloads.ts";
 import { keyEventsFor, LEAVES_A_FIELD } from "../web/keys.ts";
+import { around, onScreen } from "../web/onScreen.ts";
 import { readableFrames } from "../web/page.ts";
-import { focusedElement, isShowing, labelOf, pickOption, selectAllIn, textIn, whatIsThere, type LiveReport, type Picked } from "../web/pageScripts.ts";
+import {
+  focusedElement, isShowing, labelOf, pickOption, selectAllIn, textIn, viewOnScreen, whatIsThere, type LiveReport, type Picked,
+} from "../web/pageScripts.ts";
 import { settlePage, worldOf } from "../web/settle.ts";
 import { numeric, record } from "../web/snapshot.ts";
 import type { CdpTransport } from "../web/types.ts";
@@ -62,6 +66,8 @@ export interface CdpHandsDeps {
   downloads: StoppedDownloads;
   // Is the window that holds this tab the one in front? A check that cannot say is false.
   inFront(): Promise<boolean>;
+  // M45d. Where the page is on the screen, in its own window (UI Automation's rectangle of it), or null.
+  pageRect(window: number): Promise<NativeRect | null>;
   sleep(ms: number): Promise<void>;
   now(): number;
 }
@@ -131,6 +137,26 @@ export class CdpTaskHands implements TaskHands {
     })) as KeysOutcome;
   }
 
+  // M45d. Where this control is on the screen, scrolled into view first; null when that can't be said. It acts on nothing,
+  // so a password field has a box too: she may have to be shown it.
+  async boxOf(window: ActWindow, control: TaskControl): Promise<NativeRect | null> {
+    if (control.web === undefined || window.web === undefined || control.web.optionOf !== null) return null;
+    try {
+      const { element } = await this.same({ ...control, web: control.web });
+      await this.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: element.backendNodeId });
+      const pressed = await this.pressedBy(element);
+      await this.stillPoint(pressed);
+      const box = around(await this.send("DOM.getContentQuads", { backendNodeId: pressed }));
+      const page = await this.deps.watch.race(this.deps.pageRect(window.handle));
+      if (box === null || page === null) return null;
+      return onScreen(box, await this.call<{ ratio: number; width: number; height: number }>(element.objectId, viewOnScreen), page);
+    } catch {
+      return null;
+    } finally {
+      void this.deps.cdp.send("Runtime.releaseObjectGroup", { objectGroup: OBJECTS }).catch(() => undefined);
+    }
+  }
+
   // Runs one act: `sent` is called just before the first thing that reaches the page. Then waits for the page to settle.
   private async guarded(
     unsure: "late" | "partial",
@@ -198,11 +224,8 @@ export class CdpTaskHands implements TaskHands {
     return holds(await this.call<string>(element.objectId, textIn), text, field.tag) ? "ok" : "different";
   }
 
-  // Steps 1 and 2: the control itself, still what it was.
-  private async find(
-    control: WebControl,
-    action: ControlAction,
-  ): Promise<{ element: Held; report: LiveReport; expanded: boolean | null }> {
+  // Step 1: the control itself, still what it was.
+  private async same(control: WebControl): Promise<{ element: Held; expanded: boolean | null }> {
     const { frameId, loaderId, backendNodeId } = control.web;
     must(judgeDocument(record(await this.send("Page.getFrameTree"))["frameTree"], { frameId, loaderId }));
     const { judged, expanded } = judgeNode(
@@ -210,7 +233,15 @@ export class CdpTaskHands implements TaskHands {
       control,
     );
     must(judged);
-    const element = await this.hold(backendNodeId, await worldOf(this.ask, frameId)).catch(gone);
+    return { element: await this.hold(backendNodeId, await worldOf(this.ask, frameId)).catch(gone), expanded };
+  }
+
+  // Steps 1 and 2.
+  private async find(
+    control: WebControl,
+    action: ControlAction,
+  ): Promise<{ element: Held; report: LiveReport; expanded: boolean | null }> {
+    const { element, expanded } = await this.same(control);
     const report = await this.look(element.objectId);
     if (!report.connected) throw new Refused("none");
     must(judgePath(report.path, control, action));

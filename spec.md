@@ -468,7 +468,8 @@ until then M44's lines stand as written.
     - Google's account pages;
     - a private window.
   - **During a task:** downloads are stopped, and a page's own dialog stops the run and is never answered.
-- **A task may open** (`openSite`, `openApp`), and the tab or window it opened becomes the task's. **Out-of-view
+- **A task may open** (`openSite`, `openApp`), and the tab or window it opened becomes the task's. `openSite` is
+  confirmed, with the whole address, when her own words don't name the site (M45d). **Out-of-view
   controls** are listed and scrolled into view by `scrollTo`, in both modes. **A task that goes round** (the same
   control a third time with nothing changed) is stopped.
 - **Keys (her "do what is best"; to be discussed after M45):**
@@ -12673,6 +12674,64 @@ Post-v0:
           - **For M45d:** build `CdpTaskHands` with the watch and the stopped downloads for the length of a task, and give
             it an `inFront` check by W3's rule (a visible tab, in a window that is not minimised, whose bounds and title
             match the one in front).
+        - **M45d (entry and following) built 2026-12-19. The app can reach web pages now**, in the agent's own Chrome only:
+          a task started there, or one that opens a site, does its steps in the page. Any other browser still gets Show me,
+          until the extension (M45e) and the fallback (M45f).
+          - **Asked of Chrome first** (headless, Chrome 159, the test site):
+            - `SystemInfo.getProcessInfo` gives the browser's process, and `Target.getBrowserContexts` its ordinary
+              context: a tab in another one is private;
+            - a new tab takes 35 ms and shows at once; the address is answered in 43 ms. A failure comes as `errorText`, a
+              download as `isDownload`;
+            - every kind of new tab or pop-up a page opens names its opener, within 72 ms.
+          - **Which tab is hers** (`core/web/tabs.ts`, W3's rule): the window in front belongs to the browser's process, its
+            bounds and the start of its title match the tab's, and the tab is showing. Exactly one must pass, or the task
+            is refused ("I can't tell which tab you're on.").
+          - **Where a task may go on:** the tab it is in, a tab that one opened during the task, and back to the opener once
+            the opened tab closes. Anything else is her switching, and ends the run. A pop-up window counts the same way.
+            Before every act both are asked: is that window in front, is that tab showing.
+          - **`openSite`** opens an http or https address in a new tab of the agent's Chrome (from a desktop window too). One
+            that fails or is a download has its tab closed and hers shown again. The notch and the log get the host only.
+          - **`openApp` in a task** goes on in the app's window: its new one, or the open one if none comes in 2.5 s. This is
+            for "open Settings and turn on night light". Settings is on the list of apps now.
+          - **An opened window is brought to the front** only while the window the task left is still in front; another one
+            there means she switched. Windows lets a program do this only after some input, so the host sends an
+            **empty** mouse event (no movement, no button) first. Stop pressed while it is opening: nothing comes forward.
+          - **The box** is drawn on a page's control, by W2's way: the page's rectangle from UI Automation, checked against
+            the size the page gives. `pointTo` works in a page in the same way. No sure place, no box.
+          - **Decided while building, different from or beyond the plan:**
+            - **`openSite` is confirmed when she didn't name the site**, with the whole address shown ("Open it"). The plan had
+              it as never confirmed. A page's text can talk the model into an address, and an address can carry what it read
+              to any site. Named means her own words hold the site's address, or its name with a .com, .org or .net ending.
+              An address over 200 characters is refused;
+            - an empty new tab starts in Do it, with only opening on the menu (it is how "go to YouTube and…" starts). The
+              plan had every page of the browser's own as Show me only;
+            - Google's account pages, a private window and the browser's own pages give Show me, each saying which.
+          - **Checks:**
+            - `scripts/web-task-check.ts`, headless throwaway Chrome: 21 of 21 (tabs, opening, failures, a followed tab, a
+              pop-up, a private context, downloads back on);
+            - `scripts/task-windows-check.ts`, read-only, one throwaway window at 150%: the window found by process, its bounds
+              within 1 DIP, and 13 controls' boxes within 1 px of UI Automation's. The page's rectangle took 415 ms, then 197 ms;
+            - `scripts/web-act-check.ts` again: all passed;
+            - the suite: 7,019 passed, 191 skipped (164 new tests).
+          - **Mutation pass: 82, one at a time, on copies of the repo, each with an unbroken control run before and after.** 69 were caught by the
+            first run. Nine were not, and each got a test. Four were caught only by a settling test that failed when the PC was
+            busy, which proves nothing: that test no longer depends on speed, and all 13 were run again and caught.
+
+            | What was broken | Caught |
+            |---|---|
+            | Which tab is hers (W3) | 8 of 8 |
+            | Where it may go on | 12 of 12 |
+            | Pages it refuses or only shows | 12 of 12 |
+            | Ending and putting back | 10 of 10 |
+            | Opening a site | 17 of 17 |
+            | Opening an app, and coming forward | 14 of 14 |
+            | The box on the screen, and whose hands | 9 of 9 |
+
+          - **Named gaps, for the live checklist:** bringing a window forward, and Settings opened by a task, on her desktop;
+            a real private window (only a separate context was tried); a maximised window; the box over Chrome by eye.
+          - **Not run:** the eval. The model has never been asked to use `openSite` (M45h's words come first).
+          - **For M45e:** `TaskBrowser` (`core/web/tabs.ts`) is what the extension must offer, and `chrome.debugger` has no
+            `Browser` or `SystemInfo`, so its process, bounds and private flag must come from `chrome.windows` and the host.
       - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
         `tests/VoiceDownloader.test.ts`, and 6 to 12 tests went missing from the count.
           - **Reproduced:** that file run over and over, 5 or 6 at a time: 12 of 360 runs died. Every sync file call,

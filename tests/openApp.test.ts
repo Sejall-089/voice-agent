@@ -78,7 +78,7 @@ describe("openApp — refusals", () => {
     // The whole closed list reaches the user, so the refusal is actionable rather than a dead
     // end (spec.md §8). Asserted as the literal sentence: this is what a person reads.
     expect(shell.results[0]).toBe(
-      "I can't open Photoshop — I can only open: Spotify, Notepad, Calculator and File Explorer.",
+      "I can't open Photoshop — I can only open: Spotify, Notepad, Calculator, File Explorer and Settings.",
     );
     expect(shell.results[0]).not.toMatch(/something went wrong/i);
     // Nothing was started.

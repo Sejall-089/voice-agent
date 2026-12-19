@@ -6,7 +6,7 @@
 //   - an elevated window (its integrity level above ours: R3, an elevated Notepad read 12288 against 8192), or one
 //     whose level cannot be read (fail closed: R3 found none unreadable in 22 windows, so this costs nothing seen);
 //   - a terminal (Windows Terminal, cmd, PowerShell, pwsh, conhost) or the Run box;
-//   - a browser (websites are M45: "Show me" only);
+//   - a browser, unless its page was read over CDP (M45c: `TaskWindow.web`); its own interface never;
 //   - the taskbar or the desktop;
 //   - the touch keyboard and emoji panel (TextInputHost's CoreWindow): acting in it is not a task.
 //
@@ -103,7 +103,7 @@ export function notHereSentence(kind: Exclude<TargetKind, "ordinary">): string {
     case "run-box":
       return "I don't type or press anything in a terminal or the Run box.";
     case "browser":
-      return "I can only show you the steps in a browser, not do them.";
+      return "I can only show you the steps in this browser, not do them.";
     case "taskbar":
       return "I don't act on the taskbar or the desktop.";
     case "desktop":

@@ -6,7 +6,7 @@
 // takes the quiet's answer away with the old document, which is why a failed wait is simply tried again.
 import { quiet } from "./pageScripts.ts";
 import { record } from "./snapshot.ts";
-import type { CdpTransport } from "./types.ts";
+import { CdpError, type CdpTransport } from "./types.ts";
 import { PageAsked, type PageWatch } from "./watch.ts";
 
 export const QUIET_MS = 300;
@@ -51,6 +51,8 @@ export async function settlePage(
       if (!watch.loading && watch.navigations === before) return "settled";
     } catch (error) {
       if (error instanceof PageAsked) return "asked";
+      // M45d. The tab itself is gone (a pop-up that closed): there is nothing left to wait for.
+      if (error instanceof CdpError && error.kind === "closed") return "settled";
       await time.sleep(POLL_MS);
     }
   }

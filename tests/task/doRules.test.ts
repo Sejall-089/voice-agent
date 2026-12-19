@@ -186,7 +186,7 @@ describe("what kind of window is in front (her R3 runs)", () => {
   });
 
   it("has a fixed sentence for every refused kind", () => {
-    expect(notHereSentence("browser")).toBe("I can only show you the steps in a browser, not do them.");
+    expect(notHereSentence("browser")).toBe("I can only show you the steps in this browser, not do them.");
     expect(notHereSentence("elevated")).toBe("That window runs as administrator, so I can't act in it.");
     expect(notHereSentence("own")).toBe("I don't act in my own windows.");
   });

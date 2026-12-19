@@ -6,7 +6,7 @@ import { WebSocketServer } from "ws";
 import { afterEach, describe, expect, it } from "vitest";
 import { PortTransport } from "../../src/core/browser/PortTransport.ts";
 import { ALLOWED_KEYS, parseKeys, RISKY_KEYS, type KeyCombo } from "../../src/core/task/keys.ts";
-import { withDownloadsStopped } from "../../src/core/web/downloads.ts";
+import { stopDownloads } from "../../src/core/web/downloads.ts";
 import { keyEventsFor, NOT_IN_A_PAGE } from "../../src/core/web/keys.ts";
 import { LOAD_LIMIT_MS, settlePage } from "../../src/core/web/settle.ts";
 import { CdpError } from "../../src/core/web/types.ts";
@@ -56,28 +56,30 @@ describe("the watch", () => {
 describe("downloads", () => {
   const behaviours = (tab: FakeTab): unknown[] => tab.sent.map(({ params }) => params["behavior"]);
 
-  it("are stopped for the work, counted, and put back whatever the work does", async () => {
+  it("are stopped, counted, and put back", async () => {
     const tab = new FakeTab("links");
-    const counts = await withDownloadsStopped(tab, async (stopped) => {
-      const before = stopped.count();
-      tab.tell("Browser.downloadWillBegin", {});
-      return [before, stopped.count()];
-    });
-    expect(counts).toEqual([0, 1]);
-    await expect(withDownloadsStopped(tab, () => Promise.reject(new Error("x")))).rejects.toThrow("x");
-    expect(behaviours(tab)).toEqual(["deny", "default", "deny", "default"]);
+    const stopped = await stopDownloads(tab);
+    expect(stopped.count()).toBe(0);
+    tab.tell("Browser.downloadWillBegin", {});
+    expect(stopped.count()).toBe(1);
+    expect(behaviours(tab)).toEqual(["deny"]);
+    await stopped.putBack();
+    expect(behaviours(tab)).toEqual(["deny", "default"]);
+    tab.tell("Browser.downloadWillBegin", {});
+    expect(stopped.count()).toBe(1);
   });
 
-  it("cannot be stopped: the work is not run", async () => {
+  it("cannot be stopped: it says so, so the caller does nothing in the browser", async () => {
     const tab = new FakeTab("links");
     tab.failing.set("Browser.setDownloadBehavior", "rejected");
-    let ran = false;
-    await expect(
-      withDownloadsStopped(tab, async () => {
-        ran = true;
-      }),
-    ).rejects.toBeInstanceOf(CdpError);
-    expect(ran).toBe(false);
+    await expect(stopDownloads(tab)).rejects.toBeInstanceOf(CdpError);
+  });
+
+  it("the browser not answering does not stop the end of a task", async () => {
+    const tab = new FakeTab("links");
+    const stopped = await stopDownloads(tab);
+    tab.close();
+    await stopped.putBack();
   });
 });
 
@@ -95,15 +97,26 @@ describe("settling", () => {
 
   it("waits for a page that keeps changing, then goes on", async () => {
     const tab = new FakeTab("form");
+    // At its own speed: the changes go on for longer than the 300 ms of quiet, each well inside it even on a busy PC.
+    tab.faster = 1;
     const watch = await PageWatch.start(tab);
     let changes = 0;
     const timer = setInterval(() => {
       changes += 1;
       tab.element("#previewed").textContent = String(changes);
-      if (changes === 6) clearInterval(timer);
-    }, 4);
+      if (changes === 4) clearInterval(timer);
+    }, 100);
     expect(await settlePage(tab, watch, timed())).toBe("settled");
-    expect(changes).toBe(6);
+    expect(changes).toBe(4);
+  });
+
+  it("a tab that has gone is not waited for", async () => {
+    const tab = new FakeTab("form");
+    const watch = await PageWatch.start(tab);
+    tab.failing.set("Runtime.callFunctionOn", "closed");
+    const time = timed();
+    expect(await settlePage(tab, watch, time)).toBe("settled");
+    expect([time.now(), tab.sent.filter(({ method }) => method === "Runtime.callFunctionOn").length]).toEqual([0, 1]);
   });
 
   it("a page that loads for ever is read as it is after the limit", async () => {

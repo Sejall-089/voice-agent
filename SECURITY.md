@@ -19,6 +19,7 @@ the security surface.
 | Type into any window | Dictation sends keystrokes through Windows `SendInput` | Only on its own hotkey, and only the words you just spoke. |
 | Read the controls of one window, and the taskbar | Windows UI Automation, for "where's the X button?" (pointing) | Off unless you turn it on. It reads the names of the controls, and **never clicks**: it draws a marker and you click. Where the marker goes comes from Windows, never from the picture. |
 | Read and act in Gmail and Notion | Chrome DevTools Protocol, in a separate Chrome it launches for you | Only that Chrome profile. See the next section. |
+| Do a task in a web page | The same, in the same Chrome | Off unless pointing is on. Sending a form, and anything named like Delete, Buy or Send, asks you first. It never fills in a field the page marks as a password, card or one-time code, never answers a page's own dialog, and stops downloads while it works. A button that a page gives a harmless name is not caught. |
 | Post to Slack, create Linear and GitHub issues, reply to email | Your own tokens | Every such action is `dangerous`-tier: it always shows a confirm dialog with the exact text first, and nothing is sent until you press the button. |
 | Open apps and websites | A closed list of apps, plus links | It never runs a command or a path a model wrote. |
 | Copy text to the clipboard | `rewrite`, `summarize` | `reversible`-tier: it may run without asking. |

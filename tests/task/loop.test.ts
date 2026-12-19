@@ -33,7 +33,7 @@ import { FakeTaskModel, FakeTaskWindow, call, fixtureWindow, taskTool, type Task
 import { taskWindow } from "../../src/core/task/controls.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
-const ON: TaskFacts = { pointing: true, english: true, browserInFront: false, ownInFront: false };
+const ON: TaskFacts = { pointing: true, english: true, browser: "none", tab: null, ownInFront: false };
 const tick = (ms = 1): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A job gate that records what it was asked, can be stopped like the jobs notch's ×, and can make each step wait.

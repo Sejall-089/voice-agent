@@ -54,6 +54,7 @@ import type { TaskSetup } from "../core/task/engine.ts";
 import { TASKS_NEED_OPENAI, type TaskOff } from "../core/task/meta.ts";
 import { startedInVoiceAgent } from "../core/task/targets.ts";
 import { createTaskSetup } from "./task/taskSetup.ts";
+import { PortBrowser } from "../core/browser/PortBrowser.ts";
 import { PillWindow } from "./pill/PillWindow.ts";
 import { ConfirmWindow, type ConfirmWindowOptions } from "./confirm/ConfirmWindow.ts";
 import { PillController } from "./pill/PillController.ts";
@@ -1595,6 +1596,8 @@ app.whenReady().then(async () => {
         const hers = voiceAgent === null || voiceAgent.isDestroyed() ? 0 : handleOf(voiceAgent);
         return BrowserWindow.getAllWindows().map(handleOf).filter((handle) => handle !== 0 && handle !== hers);
       },
+      browser: chromeEndpoint === null ? null : () => PortBrowser.connect(chromeEndpoint),
+      toDip: (rect) => screen.screenToDipRect(null, rect),
       stepAside: () => shell.stepAsideForTask(),
       presses: sharedPresses.feed(),
       english: () => (app.getPreferredSystemLanguages()[0] ?? "").toLowerCase().startsWith("en"),

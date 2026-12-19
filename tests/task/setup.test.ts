@@ -8,6 +8,8 @@ import { AnthropicLLMClient } from "../../src/core/llm/anthropic.ts";
 import { OpenAILLMClient } from "../../src/core/llm/openai.ts";
 import { createTaskSetup, type TaskSetupDeps } from "../../src/main/task/taskSetup.ts";
 import type { TargetFacts } from "../../src/core/task/targets.ts";
+import type { TaskWindow } from "../../src/core/task/types.ts";
+import { CHROME, FakeChrome, SCALE } from "../fakes/webBrowser.ts";
 import type { Screenshot } from "../../src/core/screen/screenshot.ts";
 
 const delay = (ms = 2): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -45,6 +47,8 @@ function deps(over: Partial<TaskSetupDeps> = {}) {
       findForAct: () => Promise.reject(new Error("not here")),
       doAct: () => Promise.reject(new Error("not here")),
       focusIn: () => Promise.reject(new Error("not here")),
+      openWindows: async () => [],
+      pageRect: async () => null,
     },
     injector: {
       handBack: async (target) => {
@@ -54,7 +58,10 @@ function deps(over: Partial<TaskSetupDeps> = {}) {
       },
       typeInto: () => Promise.reject(new Error("not here")),
       pressCombo: () => Promise.reject(new Error("not here")),
+      bringForward: () => Promise.reject(new Error("not here")),
     },
+    browser: null,
+    toDip: (rect) => rect,
     snapshot: () => HER,
     ownInFront: () => false,
     ownWindows: () => [ISLAND],
@@ -106,15 +113,44 @@ describe("createTaskSetup", () => {
 
   it("the facts: Pointing on, English from the language, a browser from the window in front", async () => {
     const plain = createTaskSetup(deps().d);
-    expect(await plain.facts()).toEqual({ pointing: true, english: true, browserInFront: false, ownInFront: false });
+    expect(await plain.facts()).toEqual({ pointing: true, english: true, browser: "none", tab: null, ownInFront: false });
     const browser = deps();
     browser.d.elements.frontKind = async () => "browser";
     browser.d.english = () => false;
-    expect(await createTaskSetup(browser.d).facts()).toEqual({ pointing: true, english: false, browserInFront: true, ownInFront: false });
+    expect(await createTaskSetup(browser.d).facts()).toEqual({ pointing: true, english: false, browser: "unreached", tab: null, ownInFront: false });
     // A front that cannot be read is not a browser: the facts never fail a task's start.
     const broken = deps();
     broken.d.elements.frontKind = () => Promise.reject(new Error("host gone"));
-    expect((await createTaskSetup(broken.d).facts()).browserInFront).toBe(false);
+    expect((await createTaskSetup(broken.d).facts()).browser).toBe("none");
+  });
+
+  // M45d.
+  it("with the agent's Chrome in front: which page, which tab, and the page's own hands", async () => {
+    const chrome = new FakeChrome();
+    chrome.window(HER);
+    const tab = chrome.tab(HER, "form");
+    const { d } = deps({ browser: () => chrome.connect(), toDip: (rect) => ({ x: rect.x / SCALE, y: rect.y / SCALE, width: rect.width / SCALE, height: rect.height / SCALE }) });
+    d.elements.frontKind = async () => "browser";
+    d.elements.openWindows = async () => chrome.list();
+    d.elements.targetFacts = async () => ({ ...notepad, pid: chrome.pid, processName: "chrome", image: CHROME, className: "Chrome_WidgetWin_1" });
+    const setup = createTaskSetup(d);
+    expect(await setup.facts()).toEqual({ pointing: true, english: true, browser: "page", tab: tab.id, ownInFront: false });
+    setup.window.start?.("do", { tab: tab.id, wanted: "" });
+    const window = (await setup.window.read()) as TaskWindow;
+    const send = window.controls.find(({ name }) => name === "Preview")!;
+    expect(await setup.hands!.act(window, send, { action: "invoke" })).toBe("ok");
+    expect(tab.page.clicks()).toBe(1);
+    // Her window is no longer in front: the page's hands ask the same question the engine does.
+    d.elements.taskFront = async () => ({ handle: 5, rootOwner: 5 });
+    expect(await setup.hands!.act(window, send, { action: "invoke" })).toBe("not-front");
+    expect(tab.page.clicks()).toBe(1);
+    await setup.window.finish?.();
+    expect(chrome.open).toBe(0);
+    // Windows' hands for anything else.
+    const { web, ...desktop } = window;
+    expect(web).toBeDefined();
+    await expect(setup.hands!.act(desktop, send, { action: "invoke" })).resolves.not.toBe("ok");
+    expect(tab.page.clicks()).toBe(1);
   });
 
   it("passes on whether the Voice Agent window was in front at the hotkey (M44 F11)", async () => {
@@ -122,7 +158,7 @@ describe("createTaskSetup", () => {
     expect((await createTaskSetup(deps().d).facts()).ownInFront).toBe(false);
   });
 
-  it("offers pointTo, the five act tools and the two key tools, and has hands and presses", () => {
+  it("offers pointTo, the five act tools, the two key tools and the two that open something, and has hands and presses", () => {
     const setup = createTaskSetup(deps().d);
     expect(setup.tools.map((tool) => tool.name)).toEqual([
       "pointTo",
@@ -133,6 +169,8 @@ describe("createTaskSetup", () => {
       "setText",
       "typeText",
       "pressKeys",
+      "openApp",
+      "openSite",
     ]);
     expect(setup.hands).toBeDefined();
     expect(setup.presses).toBeDefined();

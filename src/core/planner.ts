@@ -647,7 +647,8 @@ export class Planner {
       if (off === undefined) return await this.refuseLone(instruction, "task", TASK_NOT_AVAILABLE);
       return await this.refuseLone(instruction, "task", off.sentence, notSetUpLook({ features: off.feature === undefined ? [] : [off.feature] }));
     }
-    const decided = decideMode(requested, instruction, await setup.facts());
+    const facts = await setup.facts();
+    const decided = decideMode(requested, instruction, facts);
     if (decided.kind === "refuse") {
       return decided.setUp
         ? await this.refuseLone(instruction, "task", decided.sentence, notSetUpLook({ features: ["pointing"] }))
@@ -671,6 +672,7 @@ export class Planner {
         instruction,
         goal,
         mode: decided.mode,
+        tab: facts.tab,
         setup,
         gate: this.gate,
         now: this.now,

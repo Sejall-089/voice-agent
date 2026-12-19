@@ -93,7 +93,10 @@ M45h, then the eval on her say. M45a is done; Firefox is not measured (she has n
 built** (2026-12-19: `core/web/`, against captures of the local test site; nothing acts in a browser yet; 40 mutations
 caught). **M45c (acting in a page over CDP) is built** (2026-12-19: `core/browser/CdpTaskHands.ts` acts, `core/web/act.ts`
 judges; checked in a throwaway Chrome by `scripts/web-act-check.ts`; 48 mutations caught; Ctrl+C is confirmed now, on the
-desktop too). The app can't reach it until M45d (entry and following), which waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+desktop too). **M45d (entry and following) is built** (2026-12-19: `core/web/taskPages.ts`, `openSite`, `openApp` in a task,
+Settings added to the apps; `scripts/web-task-check.ts` and `scripts/task-windows-check.ts` passed; mutations in spec.md §9
+M45d). The app acts in web pages now, in the agent's own Chrome only. `openSite` is confirmed when her words don't name the
+site. Bringing a window forward is unseen on her desktop. M45e (the extension) waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -616,6 +619,12 @@ patterns behind them — each cost a real debugging session.
 - **A form can hide its own properties (M45c).** A field named `parentNode` makes `form.parentNode` that field, in an
   isolated world too. Read an ancestor through the prototype's getter. jsdom does not do this, so a test with the real
   markup passes with the rule broken: the test has to hide them itself.
+
+- **Stopping a mutation run can leave the rule broken (M45d).** The runner was stopped mid-step, so its restore never ran
+  and `src` kept a loosened rule. Break rules in a copy of the repo, or compare `src` with the baseline after any stop.
+- **What a model may be talked into includes where to go (M45d).** Opening a site looked harmless, so the plan left it
+  unconfirmed; an address can carry what a page showed to anyone. Ask of each new tool what it could send, not only what
+  it changes.
 
 ## Scope added mid-milestone
 

@@ -7,7 +7,7 @@ import { PRESS_WAIT_MS } from "../../task/press.ts";
 import { notHereSentence } from "../../task/targets.ts";
 import { actRefusalSentence, type ActRefusal, type KeysRefusal } from "../../task/act.ts";
 import type { TaskControl } from "../../task/types.ts";
-import type { ToolDeps } from "../../types.ts";
+import type { NativeRect, ToolDeps } from "../../types.ts";
 
 // What a pointing step returns. Not shown or spoken (a task step reports nothing); it is what the action log keeps.
 export const POINTED_AND_CLICKED = "She clicked it.";
@@ -39,22 +39,28 @@ export function requireActable(task: TaskStepDeps): void {
   if (kind !== "ordinary") throw new UserFixableError(notHereSentence(kind));
 }
 
-// M45c. A web control's rect is in the page's own pixels, so nothing is drawn from it until it is mapped to the screen
-// (M45d).
+// M45c. A web control's rect is in the page's own pixels, so nothing is ever drawn from it. M45d: the hands say where it is
+// on the screen now (core/web/onScreen.ts); when they can't, she is told, and nothing is drawn.
+async function boxOf(task: TaskStepDeps, control: TaskControl): Promise<NativeRect | null> {
+  if (control.web === undefined) return control.rect;
+  return (await task.hands.boxOf?.(task.window, control)) ?? null;
+}
+
 export const NOT_POINTED_IN_A_PAGE = "I can't point at that in the page, so click it yourself.";
 
 // "Show me", and "Do it" on a control with no action (her answer: pointed at, never clicked). Draws the held box on
 // the control, labelled "Step N: <its name from UI Automation>", and waits for HER press inside it (M44c,
 // pointTo.ts says why each part is so).
 export async function pointAndWait(task: TaskStepDeps, control: TaskControl, deps: ToolDeps): Promise<string> {
-  if (control.web !== undefined) throw new UserFixableError(NOT_POINTED_IN_A_PAGE);
   // Never a box over a window she has switched to: the rect means something only in the window it was read in.
   if (!(await task.stillInFront())) {
     task.end("switched");
     return NOT_DRAWN_SWITCHED;
   }
-  const display = await deps.screen.displayForNative(control.rect);
-  const rect = toScreenRect(control.rect, display);
+  const box = await boxOf(task, control);
+  if (box === null) throw new UserFixableError(NOT_POINTED_IN_A_PAGE);
+  const display = await deps.screen.displayForNative(box);
+  const rect = toScreenRect(box, display);
   await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
   try {
     const result = await task.clock.waitingOnUser(() => task.presses.waitForPressIn(rect, PRESS_WAIT_MS, task.signal));
@@ -85,9 +91,11 @@ export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, 
     task.end("switched");
     throw new UserFixableError(actRefusalSentence("not-front"));
   }
-  if (control.web !== undefined) return await act();
-  const display = await deps.screen.displayForNative(control.rect);
-  const rect = toScreenRect(control.rect, display);
+  // A page's control that can't be placed on the screen is acted on with no box: the notch still says what is happening.
+  const box = await boxOf(task, control);
+  if (box === null) return await act();
+  const display = await deps.screen.displayForNative(box);
+  const rect = toScreenRect(box, display);
   await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
   try {
     await deps.sleep(ACT_BOX_MS);

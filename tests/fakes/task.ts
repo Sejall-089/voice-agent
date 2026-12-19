@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Screenshot } from "../../src/core/screen/screenshot.ts";
 import type { Risk } from "../../src/core/risk.ts";
-import type { Tool, ToolDeps, ToolInput, ToolSchema } from "../../src/core/types.ts";
+import type { NativeRect, Tool, ToolDeps, ToolInput, ToolSchema } from "../../src/core/types.ts";
 import type {
   TaskElement,
   TaskModel,
@@ -80,12 +80,24 @@ export class FakeTaskWindow implements TaskWindowReader {
   public readonly started: string[] = [];
   public lost = false;
 
-  start(mode: "show" | "do"): void {
+  // M45d. The tab it was told to begin in.
+  public readonly tabs: (string | null)[] = [];
+
+  start(mode: "show" | "do", from?: { tab: string | null }): void {
     this.started.push(mode);
+    this.tabs.push(from?.tab ?? null);
   }
 
   focusLost(): boolean {
     return this.lost;
+  }
+
+  // M45d.
+  public finished = 0;
+
+  async finish(): Promise<void> {
+    await delay(2);
+    this.finished += 1;
   }
 
   async read(): Promise<TaskWindowRead | TaskWindow> {
@@ -272,6 +284,13 @@ export interface HandsCall {
 export class FakeHands implements TaskHands {
   public readonly calls: HandsCall[] = [];
   public probe: () => unknown = () => undefined;
+  // M45d. Where a page's control is on the screen; null as a real one is when that can't be said.
+  public box: NativeRect | null = null;
+
+  async boxOf(): Promise<NativeRect | null> {
+    await delay(2);
+    return this.box;
+  }
 
   constructor(
     private readonly acts: ActOutcome[] = [],

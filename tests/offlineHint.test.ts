@@ -30,7 +30,7 @@ afterEach(() => {
 describe("what the offline voice is told (F3)", () => {
   it("the apps it can open, as the measured list", () => {
     expect(offlineHint(BUILT_IN_APPS.map((app) => app.label))).toBe(
-      "Names and words that may come up: Spotify, Notepad, Calculator, File Explorer.",
+      "Names and words that may come up: Spotify, Notepad, Calculator, File Explorer, Settings.",
     );
   });
 

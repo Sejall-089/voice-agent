@@ -314,6 +314,10 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - the window brought to the front (M44e's hand-back);
   - the brief box if W2 allows;
   - the notch row shows the site's host only.
+  - **Since approval (built 2026-12-19; spec.md §9 M45):** `openSite` is confirmed, with the whole address, when her own
+    words don't name the site, because a page could talk the model into an address that carries what it read. An empty new
+    tab starts in Do it with only opening on the menu. A window is brought forward after an empty mouse event (no movement,
+    no button), only while the window the task left is in front. Settings joined the apps it can open.
 - **M45e, the extension:**
   - `extension/` and the native host;
   - the pipe server in main and `ExtensionTransport`;

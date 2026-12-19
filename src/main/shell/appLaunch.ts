@@ -31,6 +31,7 @@ const BUILT_IN_LAUNCH: Record<string, LaunchSpec> = {
   notepad: { kind: "exe", command: "notepad.exe" },
   calculator: { kind: "exe", command: "calc.exe" },
   explorer: { kind: "exe", command: "explorer.exe" },
+  settings: { kind: "protocol", uri: "ms-settings:" },
 };
 
 // The built-in catalog, joined at module load.

@@ -36,10 +36,28 @@ export function judgePage(page: { url: string; privateWindow: boolean }): { host
   return { host: url.host };
 }
 
+// M45d. An empty tab: the one kind of the browser's own pages a task may START from, because "go to YouTube and..." is
+// often said there. Nothing on it is read or acted on; only `openSite` works (core/web/taskPages.ts).
+const BLANK_TABS = ["about:blank", "chrome://newtab", "chrome://new-tab-page", "edge://newtab", "brave://newtab"];
+
+export function isBlankTab(url: string): boolean {
+  return url === "" || BLANK_TABS.includes(url.replace(/\/$/, ""));
+}
+
 export class PageRefused extends Error {
   constructor(readonly kind: PageRefusal) {
     super(pageRefusalSentence(kind));
     this.name = "PageRefused";
+  }
+}
+
+// M45d. Not exactly one tab could be the one she is on (core/web/tabs.ts).
+export const TAB_UNCLEAR = "I can't tell which tab you're on.";
+
+export class TabUnclear extends Error {
+  constructor() {
+    super(TAB_UNCLEAR);
+    this.name = "TabUnclear";
   }
 }
 

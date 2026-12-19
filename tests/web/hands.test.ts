@@ -6,7 +6,8 @@ import { CdpTaskHands } from "../../src/core/browser/CdpTaskHands.ts";
 import { parseKeys, type KeyCombo } from "../../src/core/task/keys.ts";
 import type { ActOutcome, ActRequest, KeysOutcome } from "../../src/core/task/act.ts";
 import type { TaskControl } from "../../src/core/task/types.ts";
-import { withDownloadsStopped } from "../../src/core/web/downloads.ts";
+import type { NativeRect } from "../../src/core/types.ts";
+import { stopDownloads } from "../../src/core/web/downloads.ts";
 import { PageWatch } from "../../src/core/web/watch.ts";
 import { FakeTab } from "../fakes/webAct.ts";
 import type { CaptureName } from "../fakes/web.ts";
@@ -17,20 +18,22 @@ const YES = (): Promise<boolean> => Promise.resolve(true);
 const NO = (): Promise<boolean> => Promise.resolve(false);
 
 // One run in one tab: the watch, the stopped downloads and the hands, as a task has them.
-async function run<T>(tab: FakeTab, work: (hands: CdpTaskHands) => Promise<T>, inFront = YES): Promise<T> {
+async function run<T>(tab: FakeTab, work: (hands: CdpTaskHands) => Promise<T>, inFront = YES, pageRect: NativeRect | null = null): Promise<T> {
   const watch = await PageWatch.start(tab);
   let clock = 0;
-  return await withDownloadsStopped(tab, (downloads) =>
-    work(
-      new CdpTaskHands({
-        cdp: tab, watch, downloads, inFront,
-        sleep: async (ms) => {
-          clock += ms;
-          await sleep(1);
-        },
-        now: () => clock,
-      }),
-    ),
+  return await work(
+    new CdpTaskHands({
+      cdp: tab, watch, downloads: await stopDownloads(tab), inFront,
+      pageRect: async () => {
+        await sleep(1);
+        return pageRect;
+      },
+      sleep: async (ms) => {
+        clock += ms;
+        await sleep(1);
+      },
+      now: () => clock,
+    }),
   );
 }
 
@@ -525,7 +528,58 @@ describe("after something was sent", () => {
   it("a press that only started a download is not 'done'", async () => {
     const { tab, control } = onPage("links", "Get the notes");
     expect(await act(tab, control, PRESS)).toBe("downloaded");
-    const behaviours = tab.sent.filter(({ method }) => method === "Browser.setDownloadBehavior").map(({ params }) => params["behavior"]);
-    expect(behaviours).toEqual(["deny", "default"]);
+  });
+});
+
+// M45d. The page is drawn at 1 to 1 from (100, 200) on the fake screen; jsdom's own ratio is 1.
+describe("where a control is on the screen", () => {
+  const PAGE = { x: 100, y: 200, width: 1024, height: 768 };
+  const where = (tab: FakeTab, control: TaskControl, page: NativeRect | null = PAGE): Promise<NativeRect | null> => {
+    const window = tab.window();
+    return run(tab, (hands) => hands.boxOf(window, control), YES, page);
+  };
+
+  it("its box in the page, from the page's corner; nothing is pressed or focused", async () => {
+    const { tab, control } = onPage("form", "Preview");
+    const { x, y, width, height } = tab.boxOf(tab.element("#preview"));
+    const box = await where(tab, control);
+    expect(box).toEqual({ x: Math.round(100 + x), y: Math.round(200 + y), width: Math.round(width), height: Math.round(height) });
+    expect(tab.inputs()).toEqual([]);
+    expect(tab.sent.some(({ method }) => method === "DOM.focus")).toBe(false);
+  });
+
+  it("is scrolled into view first", async () => {
+    const tab = new FakeTab("long");
+    const window = tab.window("open the archive");
+    const control = window.controls.find(({ name }) => name === "Open the archive")!;
+    const box = await run(tab, (hands) => hands.boxOf(window, control), YES, PAGE);
+    expect(box!.y).toBeGreaterThanOrEqual(200);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(200 + 768);
+  });
+
+  it("a password field has one too: she may have to be shown it", async () => {
+    const { tab, control } = onPage("fields", "Password");
+    expect(await where(tab, control)).not.toBeNull();
+  });
+
+  it.each<[string, (tab: FakeTab) => void]>([
+    ["the page went elsewhere", (tab) => tab.goElsewhere()],
+    ["it is called something else now", (tab) => (tab.ax(tab.element("#preview")).name = { value: "Pay now" })],
+    ["the page asks her something", (tab) => tab.before.set("DOM.scrollIntoViewIfNeeded", () => tab.ask("alert"))],
+    ["the browser does not answer", (tab) => tab.failing.set("DOM.getContentQuads", "timeout")],
+  ])("none when %s", async (_, change) => {
+    const { tab, control } = onPage("form", "Preview");
+    const window = tab.window();
+    const box = await run(tab, async (hands) => {
+      change(tab);
+      return hands.boxOf(window, control);
+    }, YES, PAGE);
+    expect(box).toBeNull();
+  });
+
+  it("none when the page can't be found on the screen, or what was found is not this page", async () => {
+    const { tab, control } = onPage("form", "Preview");
+    expect(await where(tab, control, null)).toBeNull();
+    expect(await where(tab, control, { ...PAGE, width: 700 })).toBeNull();
   });
 });

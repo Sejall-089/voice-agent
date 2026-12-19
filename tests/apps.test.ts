@@ -130,7 +130,7 @@ describe("describeCatalog", () => {
   // The literal sentence the refusal message is built from. Pinned as a string rather than
   // computed, because this is what a person reads when the app says no.
   it("names the built-in apps the way a person would", () => {
-    expect(describeCatalog(BUILT_IN_APPS)).toBe("Spotify, Notepad, Calculator and File Explorer");
+    expect(describeCatalog(BUILT_IN_APPS)).toBe("Spotify, Notepad, Calculator, File Explorer and Settings");
   });
 
   it("handles one, two and none", () => {
