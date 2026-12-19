@@ -12523,14 +12523,31 @@ Post-v0:
                 `Input.dispatchMouseEvent` (and `Page.navigate`) that opened it does not return. An act must
                 race its reply against `Page.javascriptDialogOpening`, or a task would hang to the call's timeout
                 instead of stopping with "The page asked you something".
-          - **X1 (`scripts/extension-recon.mjs`, with `scripts/x1/`) is written, not run** (it writes HKCU keys, on her
-            say): a prototype MV3 extension (debugger, nativeMessaging, tabs, downloads; a fixed key, id
-            `gjgiaolnilcbkplmcfkaapgkhmjnfofd`) and a node host behind a `.bat`, relaying to a named pipe. `--install`
-            writes ten keys (`com.voiceagent.x1*` under the five browsers' NativeMessagingHosts) and a folder;
-            `--run` answers which key each browser reads, the host's start time, attach and the bar, the tree and
-            snapshot through the extension, which commands are refused, a download cancelled, a browser page refused,
-            and the bar's Cancel; `--remove` deletes both and checks. The host's relay was checked here without a
-            browser (frames both ways, a 200 KB frame, the probe).
+          - **X1 (`scripts/extension-recon.mjs`, with `scripts/x1/`), run by her 2026-12-18 in Brave and Edge** (both
+            Chromium 159), on the local test site: a prototype MV3 extension (debugger, nativeMessaging, tabs,
+            downloads; a fixed key, id `gjgiaolnilcbkplmcfkaapgkhmjnfofd`) and a node host behind a `.bat`, relaying to
+            a named pipe. Every step answered in both:
+            - **Registry keys read** (a probe host registered under one key each): Brave reads **Chrome's** and
+              Chromium's, **not its own** `BraveSoftware` key; Edge reads its own, Chrome's and Chromium's. Neither
+              reads Vivaldi's. So one key under `Google\Chrome` reaches both. Chrome, Vivaldi, Opera and Arc were not
+              run, so what they read is not known;
+            - **the host:** a `.bat` starting node works; it reached the pipe 4 ms (Brave) and 2 ms (Edge) after the
+              host's own script began. **That does not include the time node takes to start**, which the recon does
+              not measure. The id is the fixed one, and the host is told the caller's origin;
+            - attaching took 12 and 10 ms. Through the extension, the test page's tree was 32 nodes, 12 KB, in 38 and
+              10 ms, and its snapshot 5 KB in 13 and 4 ms. That page is tiny: a big page through the extension is not
+              measured (W1's largest was an 11.7 MB tree and a 4.3 MB snapshot over the port, under the 64 MiB limit);
+            - `Browser.setDownloadBehavior` is refused (`-32601`, not found), as expected;
+              `Target.setAutoAttach` (flat) is allowed, so cross-site frames can be reached;
+            - a download was created and cancelled by the `downloads` API, 1 of 1 in each; the server still answered;
+            - attaching to the browser's own settings page was refused in both;
+            - the bar's Cancel ended the session, and the extension was told `canceled_by_user`.
+            - Not captured: whether the bar takes a moment to leave after a detach (the script asks her to watch).
+            - **For M45e:** register under Chrome's key and Edge's own, not Brave's; downloads go through the
+              extension's `downloads` API; the host's shape (the `.bat` with node, or a small exe) is still to be
+              chosen, with its start time measured.
+            - **An install trap:** run from a command the Claude app runs for itself, `--install` reports success
+              into a private copy of HKCU that no browser reads (M42f's lesson). It must run in an ordinary terminal.
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.

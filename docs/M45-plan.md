@@ -179,6 +179,9 @@ No paid run, and no recon that acts or installs, unless she says so, with the co
   - the host relays frames to a named pipe that the app listens on, ACL'd to her user; the app checks the pipe
     client is its own host executable;
   - the host's shape (the app's exe in node mode behind a small launcher, or a tiny exe) is decided by recon X1.
+  - **Since approval (recon X1, 2026-12-18):** Brave reads Chrome's key, not its own, and Edge reads both its own and
+    Chrome's. So the installer registers under Chrome's and Edge's keys. A `.bat` launcher works in both. The host's
+    shape stays open until its start time is measured (M45e).
 - **Which tab:** the extension reports the focused window's active tab and its bounds. The window in front (UI
   Automation) must match: the same browser process and the same bounds.
 - **Installing:**

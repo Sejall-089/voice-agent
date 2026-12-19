@@ -108,7 +108,14 @@ function remove() {
       }
     }
   }
-  rmSync(FOLDER, { recursive: true, force: true });
+  // Windows can hold the folder for a moment (her first --remove stopped here with EPERM, after the keys were gone):
+  // try for a while, and whatever happens go on to say what is left.
+  let folderError = "";
+  try {
+    rmSync(FOLDER, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch (error) {
+    folderError = ` (${error.code ?? "failed"}: delete ${FOLDER} by hand)`;
+  }
   let left = 0;
   for (const key of Object.values(KEYS)) {
     try {
@@ -117,7 +124,7 @@ function remove() {
       // the key itself is not there
     }
   }
-  console.log(`Removed ${removed} registry keys; com.voiceagent.x1 keys left: ${left}; the folder is gone: ${yes(!existsSync(FOLDER))}.`);
+  console.log(`Removed ${removed} registry keys; com.voiceagent.x1 keys left: ${left}; the folder is gone: ${yes(!existsSync(FOLDER))}${folderError}.`);
   console.log("Remove the extension from each browser's extensions page too (its Remove button).");
 }
 
