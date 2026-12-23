@@ -381,8 +381,9 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   a throwaway Chrome. M45f (the UI Automation fallback: Chrome, Brave and Edge without the extension, a risky name
   asked about, her call) is built 2026-12-23 and checked in throwaway Chrome and Brave. M45g (controls out of view listed,
   `scrollTo`, the going-round stop) is built the same day and checked in throwaway Chrome, Brave and Edge. M45h (the
-  prompt's web lines, ARCHITECTURE.md §4o, the docs) is done the same day. Next, on her say: the eval (about $1.50) and
-  the live checklist, then her live pass. No live pass yet.
+  prompt's web lines, ARCHITECTURE.md §4o, the docs) is done the same day. The eval ran 2026-12-23, and Realtime's three
+  wrong picks it found got guards in code. The live checklist is written (`docs/M45-live-checklist.md`, 40 boxes; every
+  check script passed on the final tree). Next: her live pass, on her say. No live pass yet.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

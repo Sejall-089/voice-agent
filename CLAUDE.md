@@ -107,7 +107,8 @@ in both modes by ScrollItem or CDP, nothing out of view pointed at or acted on t
 the task prompt's web lines, the chooser's line for sites, ARCHITECTURE.md §4o; its eval ran 2026-12-23 on her say: chat 42 of 42, Realtime 21 of 42 with the screen off and 33 of 42 with it on, whole
 tasks 23 of 24). Realtime's R1 to R3 have guards in code (2026-12-23, plan approved by her: `core/webRequest.ts` and
 `readerInsteadOfSummary`; 28 of 28 mutations; the eval scored on what the app runs: Realtime 36 of 42 screen off, 39 of 42 on,
-chat 42 of 42; spec.md §9 M45). The live checklist waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+chat 42 of 42; spec.md §9 M45). The live checklist is written (`docs/M45-live-checklist.md`, 40 boxes; every check script
+passed on the final tree); her live pass waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
