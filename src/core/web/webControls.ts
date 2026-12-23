@@ -26,9 +26,10 @@ const COMMON_WORDS = new Set([
 
 // How well each control's name matches her words: the sum, over the words they share, of one over how many controls
 // hold that word.
-function scores(elements: readonly WebElement[], wanted: string): Map<WebElement, number> {
+// M45f: any list of named things (the UI Automation tier ranks its controls the same way).
+export function scores<T extends { name: string }>(elements: readonly T[], wanted: string): Map<T, number> {
   const asked = new Set(wordsOf(wanted).filter((word) => !COMMON_WORDS.has(word)));
-  const shared = new Map<WebElement, string[]>();
+  const shared = new Map<T, string[]>();
   const holders = new Map<string, number>();
   for (const element of elements) {
     const words = [...new Set(wordsOf(element.name))].filter((word) => asked.has(word));

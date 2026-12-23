@@ -6,6 +6,9 @@ import type { KeyCombo, Modifier } from "../task/keys.ts";
 // confirm for one would be asking her to approve something that could not happen (CLAUDE.md, F10). Closing tabs by tool
 // is out of M45's scope as well.
 export const NOT_IN_A_PAGE: readonly string[] = ["Alt", "Alt+F4", "Ctrl+W", "Ctrl+Q"];
+// M45f. Without the extension a key goes to the browser's whole window, as if typed: Ctrl+S there opens the browser's own
+// "Save as". The rest of the list reaches the page, or is confirmed.
+export const NOT_IN_A_PLAIN_PAGE: readonly string[] = [...NOT_IN_A_PAGE, "Ctrl+S"];
 export const NOT_IN_A_PAGE_SENTENCE = "That key is for the browser, not the page, so I don't press it here.";
 
 // What may be pressed while a password, card, code or file field has the keyboard: only what leaves it.

@@ -87,7 +87,7 @@ cancels.
 | "Remember my dashboard is …" then "Open my dashboard" | It remembers, and you can correct it later |
 | "Where do I change the font?" | It points at the button. It never clicks |
 | "Show me how to turn on word wrap" / "Walk me through changing the font" | It shows you each step in the app in front, one box at a time: click inside the box and it shows the next. Up to 15 steps, with Pointing on |
-| "Turn on word wrap in Notepad" / "Turn on dark mode in Settings" / "Select all the text" | It does the steps itself, one or several, through Windows' own controls, never a mouse click. It asks first before anything like Delete, Send or Save. Press the hotkey to pause it. In your own browser it needs the Voice Agent extension (below); without it, or with Windows in another language, it only shows you |
+| "Turn on word wrap in Notepad" / "Turn on dark mode in Settings" / "Select all the text" | It does the steps itself, one or several, through Windows' own controls, never a mouse click. It asks first before anything like Delete, Send or Save. Press the hotkey to pause it. In your own browser it works best with the Voice Agent extension (below). Without it, Chrome, Brave and Edge ask you before every button it presses; other browsers, and Windows in another language, only get shown |
 | "Summarize this page" / "What's the price on this page?" | It reads the web page in front of you (Chrome, Edge or Brave) and answers, with Pointing on. It reads the page from the screen and never fetches it, so pages you're signed in to work |
 | "What's in this file?" / "Summarize this PDF" | Select one file in File Explorer or on the desktop first, or press **Choose a file…** when it asks. It reads a text file, a PDF or a Word .docx and answers, with Pointing on. A file that's only in OneDrive is never downloaded: open it once first |
 
@@ -144,8 +144,9 @@ to update**, or quit from the Status page. It never updates in the middle of som
   mouse for you: a task works through Windows' own controls and keys.
 - Tasks work in the app in front, never in the app's own window: click the app you mean first. One request can also open
   an app and go on in it ("open Settings and turn on night light"). That part is new and lightly tested.
-- A task does its steps in web pages only in the separate Chrome it uses for Gmail and Notion, and in a browser with the
-  Voice Agent extension. It never fills in passwords, card numbers or codes there, and never downloads. In any other
+- A task does its steps in web pages in the separate Chrome it uses for Gmail and Notion, and in a browser with the
+  Voice Agent extension. It never fills in passwords, card numbers or codes there, and never downloads. In Chrome, Brave
+  or Edge without the extension it asks you before every button, and it can't stop a download there. In any other
   browser, and in a private window, it only shows you the steps, and a menu taller than your screen can send it round in
   circles: press the × on its row to stop it.
 - The dictation hotkey can't be changed, and the app doesn't show it if it had to take other keys. The main

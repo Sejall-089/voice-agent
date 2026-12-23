@@ -43,7 +43,11 @@ function deps(over: Partial<TaskSetupDeps> = {}) {
         return { windowTitle: "notes.txt - Notepad", windowClass: "Notepad", windowRect: { x: 0, y: 0, width: 800, height: 600 }, elements: [] };
       },
       targetFacts: async () => notepad,
-      frontKind: async () => "other",
+      webLook: () => Promise.reject(new Error("not here")),
+      webRead: () => Promise.reject(new Error("not here")),
+      webFind: () => Promise.reject(new Error("not here")),
+      webFocus: () => Promise.reject(new Error("not here")),
+      readBack: () => Promise.reject(new Error("not here")),
       findForAct: () => Promise.reject(new Error("not here")),
       doAct: () => Promise.reject(new Error("not here")),
       focusIn: () => Promise.reject(new Error("not here")),
@@ -116,13 +120,28 @@ describe("createTaskSetup", () => {
     const plain = createTaskSetup(deps().d);
     expect(await plain.facts()).toEqual({ pointing: true, english: true, browser: "none", tab: null, ownInFront: false });
     const browser = deps();
-    browser.d.elements.frontKind = async () => "browser";
+    browser.d.elements.targetFacts = async () => ({ ...notepad, processName: "brave", className: "Chrome_WidgetWin_1" });
     browser.d.english = () => false;
     expect(await createTaskSetup(browser.d).facts()).toEqual({ pointing: true, english: false, browser: "unreached", tab: null, ownInFront: false });
     // A front that cannot be read is not a browser: the facts never fail a task's start.
     const broken = deps();
-    broken.d.elements.frontKind = () => Promise.reject(new Error("host gone"));
+    broken.d.elements.targetFacts = () => Promise.reject(new Error("host gone"));
     expect((await createTaskSetup(broken.d).facts()).browser).toBe("none");
+  });
+
+  // M45f.
+  it("a browser with no extension and no agent's Chrome is looked at through UI Automation; one not measured is not", async () => {
+    const brave = deps();
+    brave.d.elements.targetFacts = async () => ({ ...notepad, processName: "brave", className: "Chrome_WidgetWin_1" });
+    brave.d.elements.webLook = async () => ({
+      foreground: HER, windowRect: { x: 0, y: 0, width: 800, height: 600 }, name: "Test page - Brave",
+      tabs: [{ id: "42.1", selected: true }], pages: [{ id: "p1", address: "http://127.0.0.1:4100/form", title: "Test page", rect: { x: 0, y: 80, width: 800, height: 520 } }], asking: false,
+    });
+    expect(await createTaskSetup(brave.d).facts()).toMatchObject({ browser: "plain", tab: "uia:42.1" });
+    const firefox = deps();
+    firefox.d.elements.targetFacts = async () => ({ ...notepad, processName: "firefox", className: "MozillaWindowClass" });
+    firefox.d.elements.webLook = brave.d.elements.webLook;
+    expect(await createTaskSetup(firefox.d).facts()).toMatchObject({ browser: "unreached", tab: null });
   });
 
   // M45d.
@@ -131,7 +150,6 @@ describe("createTaskSetup", () => {
     chrome.window(HER);
     const tab = chrome.tab(HER, "form");
     const { d } = deps({ agentBrowser: () => chrome.connect(), toDip: (rect) => ({ x: rect.x / SCALE, y: rect.y / SCALE, width: rect.width / SCALE, height: rect.height / SCALE }) });
-    d.elements.frontKind = async () => "browser";
     d.elements.openWindows = async () => chrome.list();
     d.elements.targetFacts = async () => ({ ...notepad, pid: chrome.pid, processName: "chrome", image: CHROME, className: "Chrome_WidgetWin_1" });
     const setup = createTaskSetup(d);

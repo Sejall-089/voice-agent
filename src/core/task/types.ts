@@ -8,7 +8,7 @@ import type { Candidate, NativeRect, ToolSchema, UiElement } from "../types.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
 import type { TargetKind } from "./targets.ts";
 import type { PageRefusal } from "../web/pages.ts";
-import type { WebFacts, WebSurface } from "../web/types.ts";
+import type { PlainFacts, PlainSurface, WebFacts, WebSurface } from "../web/types.ts";
 
 export type TaskMode = "show" | "do";
 
@@ -55,6 +55,8 @@ export interface TaskControl extends Candidate {
   // `rect` is then CSS pixels in the page's view, NOT screen pixels: nothing may draw or act from it without M45c's
   // mapping.
   web?: WebFacts;
+  // M45f. Set on a control of a page seen through UI Automation only (core/web/plain.ts). Its rect is the screen's.
+  plain?: PlainFacts;
 }
 
 // One round's view of the window: the list the model is shown, numbered from 1.
@@ -67,6 +69,8 @@ export interface TaskWindow {
   controls: readonly TaskControl[];
   // M45b. Set when this is a web page read over CDP (core/web/webControls.ts).
   web?: WebSurface;
+  // M45f. Set when this is a page seen through UI Automation only, in a browser without the extension.
+  plain?: PlainSurface;
 }
 
 // Reads the window in front (main: the UIA host; tests: a fake from the R1 fixtures).
@@ -127,11 +131,12 @@ export interface TaskModel {
 //   none:      not a browser;
 //   page:      a web page a task can act in (the agent's Chrome, or a browser with the extension);
 //   blank:     an empty tab: nothing to act on, but a site can be opened from it;
-//   unreached: a browser it can't reach (M45f adds the others);
+//   unreached: a browser it can't reach (a browser not measured, a window that is not an ordinary one);
+//   plain:     a web page in a measured browser without the extension, seen through UI Automation only (M45f);
 //   unseen:    a browser with the extension, in a window the extension is told nothing of (M45e);
 //   unclear:   not exactly one tab could be the one she is on;
 //   the rest:  a page never acted in (core/web/pages.ts).
-export type BrowserFront = "none" | "page" | "blank" | "unreached" | "unseen" | "unclear" | PageRefusal;
+export type BrowserFront = "none" | "page" | "plain" | "blank" | "unreached" | "unseen" | "unclear" | PageRefusal;
 
 // What the engine knows about the PC when a task starts.
 export interface TaskFacts {

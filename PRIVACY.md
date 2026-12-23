@@ -117,7 +117,8 @@ Some tools then make a second call with more:
   off, open or closed, selected, or read-only; never what is typed in a field). In a web page in the agent's own
   Chrome it sends the site's name (never the rest of the address), the page's title, and its headings and controls,
   with the first 100 characters of what is in a field, but nothing from a field the page marks as a password, a card
-  number or a one-time code. It sends the picture of the screen too, taken again each step, only while **Let
+  number or a one-time code. In Chrome, Brave or Edge without the extension it sends the site's name, the page's
+  title and its controls, and nothing of what is in a field. It sends the picture of the screen too, taken again each step, only while **Let
   it see my screen when I ask** is on. None of it is saved or logged: the log keeps the tool each step used and how
   it ended, and your history keeps the task's last line.
 
@@ -238,10 +239,12 @@ gets out.
   (pressing a button, ticking a box, choosing from a list, filling a field) and a fixed list of keys, in the window
   in front only. They can open an app from a fixed list, or a website, and go on there; a site you didn't name asks you
   first, with its whole address. In the agent's own Chrome they also work in the web page, through Chrome's debugging
-  port. In your own browser they do that only if you add the Voice Agent extension to it (below). They never move your
+  port. In your own browser they do that if you add the Voice Agent extension to it (below); in Chrome, Brave or Edge
+  without it, through Windows UI Automation, asking you before every button. They never move your
   mouse, and never act in the app's own windows, a window running as administrator, a
   terminal, a browser's own menus and pages, a private window, Google's account pages, or a password, card or one-time-code
-  field the page marks as one. Downloads are stopped in that browser while a task works in it. Anything like Delete, Send, Save or
+  field the page marks as one. Downloads are stopped in that browser while a task works in it (not without the
+  extension). Anything like Delete, Send, Save or
   Enter asks you first. A task stops at 15 steps or 5 minutes. One doing the steps stops if you switch to another window; one
   showing you follows the window you go to.
 - **The Voice Agent extension** (only if you add it to a browser: Settings → Accounts → **Your browsers**) sends nothing

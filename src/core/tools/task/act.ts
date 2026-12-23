@@ -28,6 +28,7 @@ import { isRiskyControl } from "../../task/riskyNames.ts";
 import type { ControlAction, TaskControl } from "../../task/types.ts";
 import type { Tool, ToolDeps, ToolInput, ToolSchema } from "../../types.ts";
 import { fieldRefusalSentence, webRiskOf, webTier } from "../../web/risk.ts";
+import { plainRiskOf } from "../../web/plain.ts";
 import { controlOf, notDone, placeWords, pointAndWait, requireActable, taskOf, withBriefBox } from "./shared.ts";
 
 // What an act step returns. Not shown or spoken; it is the action log row's result.
@@ -71,6 +72,8 @@ function riskOf(spec: ControlToolSpec): RiskPolicy<ToolInput, ToolDeps> {
       // M45c. A web page's control: what the page's own structure says a click on it does, and the web words beside
       // M44's (core/web/risk.ts).
       if (control.web !== undefined) return webTier({ name: control.name, facts: control.web }, spec.action);
+      // M45f. Without the extension, nothing says what a button does: every press of one is confirmed.
+      if (control.plain !== undefined) return plainRiskOf({ ...control, facts: control.plain }, spec.action) === null ? "caution" : "dangerous";
       return isRiskyControl(control) ? "dangerous" : "caution";
     },
   };
@@ -86,7 +89,7 @@ function refuseUnlessActable(task: TaskStepDeps, control: TaskControl, spec: Con
   requireActable(task);
   // M45c. Before anything else is said of it: a password, card, code or file field is never touched, and "click it
   // yourself" would not say why.
-  const field = control.web?.field ?? null;
+  const field = control.web?.field ?? control.plain?.field ?? null;
   if (field !== null) throw new UserFixableError(fieldRefusalSentence(field));
   if (control.actions.length === 0) return;
   if (!control.actions.includes(spec.action)) throw new UserFixableError(actRefusalSentence("unsupported"));
@@ -97,9 +100,15 @@ function refuseUnlessActable(task: TaskStepDeps, control: TaskControl, spec: Con
   if (spec.action === "value" && control.readOnly !== false) throw new UserFixableError(actRefusalSentence("readonly"));
 }
 
+// M45f. In a browser without the extension, what a button does can't be seen.
+export const PLAIN_PRESS_WORDS = "In this browser I can't see what a button does, so I ask before each one.";
+
 // M45c. What the confirm adds about a web control, beyond its name: what a press of it does that the name may not say. A
 // download is stopped during a task, so she is never asked to approve a file that will not arrive.
 function alsoDoes(control: TaskControl, spec: ControlToolSpec): string {
+  if (control.plain !== undefined) {
+    return plainRiskOf({ ...control, facts: control.plain }, spec.action) === "press" ? ` ${PLAIN_PRESS_WORDS}` : "";
+  }
   if (control.web === undefined) return "";
   switch (webRiskOf({ name: control.name, facts: control.web }, spec.action)) {
     case "submits":

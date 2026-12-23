@@ -438,7 +438,8 @@ until then M44's lines stand as written.
     for a task, so the browser's own debugging bar shows for that time, and its Cancel stops the task. Nothing of it is
     on her PC until she presses "Add to your browser" in Settings, and Remove or uninstalling takes it away (M45e);
   - **UI Automation, the fallback:** Firefox and any browser without the extension. It acts on the page's part of
-    the window only, through M44's patterns.
+    the window only, through M44's patterns. **As built (M45f):** Chrome, Brave and Edge only, the browsers measured.
+    Firefox, Opera, Vivaldi and Arc get Show me until they are measured, and so does a guest window.
 - **How it acts.**
   - On the CDP tiers:
     - a click is a CDP mouse event into the page at the centre of the element's own box, after a hit test shows
@@ -461,7 +462,10 @@ until then M44's lines stand as written.
       `form`-attributed submitter, and Enter;
     - a link or button with `download`.
   - **Confirmed, on the UI Automation tier:** every press of anything in the page that is not a link, plus the
-    risky names and keys.
+    risky names and keys. **As built (M45f):** every act on a button (pressed, turned over or opened), a link with no
+    web address, and a tick, option or link whose name or id holds a risky word. A field is refused by its words or id
+    too ("Card number", `id="otp"`), because UI Automation knows only `type=password`; Ctrl+S is refused there, since a
+    key goes to the browser's window.
   - **Refused:**
     - password, card (`autocomplete` cc-*), one-time-code and file fields;
     - a cross-origin frame;
@@ -12794,6 +12798,76 @@ Post-v0:
             update, and an uninstall, with a browser open (`update-recon` checks the uninstall now, and was not run); Vivaldi and
             Opera (their makers say they read Chrome's entry; not measured). Arc is not on the list: nothing is known of it here.
           - **For M45f:** a browser without the extension still gets Show me.
+        - **M45f (the UI Automation fallback) built 2026-12-23. A task can do its steps in Chrome, Brave or Edge without the
+          extension now**, through UI Automation, with every press of a button asked about first. Checked in throwaway
+          Chrome, Brave and Edge only.
+          - **The parts:**
+            - `core/web/plain.ts` judges what the host reports: which window, which tab, which page, which frame is the
+              page's own, what a control is, and what is asked about or refused;
+            - `core/web/plainPages.ts` keeps the task's tab and acts in it: the control found again in the same page, then
+              the act, then a short watch of the page;
+            - five commands in the app's UI Automation host (`WEBLOOK`, `WEBENUM`, `WEBFIND`, `WEBFOCUS`, `READBACK`).
+              They report and never decide; their replies are parsed and tested from literal lines.
+          - **What UI Automation can tell, measured on the test site on 2026-12-19** (`scripts/uia-page-recon.mjs`, Chrome 159, Brave,
+            Edge 159 as a guest):
+            - **the page's address** is its document's own value, exact, and not the address bar (she may be typing
+              there). about:blank gives "", a browser's page its chrome:// address;
+            - **the page** is the document under the tab area (a class ending in `MultiContentsView`). A dialog's, a side
+              panel's or a bubble's document is elsewhere. The first document found is not always the page: Edge's sync
+              dialog came first;
+            - **which tab:** each tab keeps its id from page to page, and says if it is the one showing;
+            - **another site's frame** is a document with that site's address, with its controls inside it;
+            - **a private window** has the same title as an ordinary one; only the frame's own name ends in
+              "(Incognito)", "(Private)" or "(InPrivate)". A guest window ends in "(Guest)" and is treated as private;
+            - **a page's dialog** (alert, confirm) takes the page's document out of the tree and puts a
+              `JavaScript…Dialog` in the browser's window, which stays in front;
+            - **a password field** only with `type=password`. A field marked only by `autocomplete` looks like any
+              other, so its words or id say what it is. A file field is a button that takes a value;
+            - **an HTML id** comes as the automation id, and a link's address as its value;
+            - **nothing in the browser says a page is loading**, so after an act the page is watched for up to 3 s after
+              a link and 0.8 s after anything else, until it changes;
+            - setting a `<select>`'s value reports success and changes nothing, so every text set is read back.
+          - **Which tab is the task's:** the one showing at the start. A new tab is followed only if it appears just
+            after an act, and was not there before it. Anything else is her moving on, and the task stops.
+          - **Settled with the stricter choice, for her to change if she wants (put to her at this part's end):**
+            - every act on a button is asked about, a menu button too;
+            - a field is refused by its words, so "Name on card" is refused;
+            - Firefox, Opera, Vivaldi and Arc stay Show me until measured;
+            - a guest window is treated as private;
+            - downloads can't be stopped on this tier (SECURITY.md says so).
+          - **How a task starts in a browser is now read from the window's program** (`core/task/targets.ts`), not from
+            three names. Before, a Firefox window went to Do it and every act in it was refused.
+          - **Checks:**
+            - `scripts/plain-task-check.ts`, the app's real host and the real core in a throwaway browser on the test
+              site, with UI Automation patterns only (no key, no mouse, no window brought forward): Chrome all 32 passed,
+              Brave all 32 passed, Edge (guest only) refused as private, as designed. It read a page of 13 controls in
+              about 1 s; one look at the window takes about 0.6 s;
+            - the suite: 7,264 passed, 191 skipped (149 new tests).
+          - **Two bugs the tests found before any live run:**
+            - a private window with a profile's name after the browser's ("- Google Chrome - Work (Incognito)") would have
+              passed as ordinary. Now any bracketed ending counts as private;
+            - an empty field read back as no answer at all; now it reads as empty.
+          - **One the real browser showed:** a field below the fold is not listed (out of view is M45g); Brave's taller
+            bar hides one more field than Chrome's. The check scrolls first.
+          - **Mutation pass: 64, one at a time, on copies of the repo, with an unbroken control run before and
+            after.** 63 in the tests and one in the host, which only the real-browser check can reach. 62 were caught by the first run; the other (that this tier's hands are used, not the desktop's) got a test of its own and was run again: caught.
+
+            | What was broken | Caught |
+            |---|---|
+            | Which windows and pages (private, a window with no browser's name, a dialog, two pages or tabs, a browser's page, a browser not measured) | 8 of 8 |
+            | Another site's frames | 3 of 3 |
+            | The fields she fills in (by type, words, id, a file field) | 6 of 6 |
+            | What is asked about, and said, before an act | 11 of 11 |
+            | The keys for the browser | 2 of 2 |
+            | Finding the control again, and the act | 10 of 10 |
+            | Where text and keys go | 7 of 7 |
+            | Which tab is the task's, the round's read, whose hands | 12 of 12 |
+            | What the model is shown, the host's replies | 4 of 4 |
+            | The host's dialog rule (PowerShell), through `scripts/plain-task-check.ts` | 1 of 1 |
+
+          - **Named gaps, for the live checklist:** a task in her own Brave and Edge without the extension; a real private
+            window; a site's own dialog in her browser; the host's two rules that live in PowerShell (the page found under
+            the tab area, and a page's dialog seen) are checked by the real-browser check only, not by a test.
       - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
         `tests/VoiceDownloader.test.ts`, and 6 to 12 tests went missing from the count.
           - **Reproduced:** that file run over and over, 5 or 6 at a time: 12 of 360 runs died. Every sync file call,

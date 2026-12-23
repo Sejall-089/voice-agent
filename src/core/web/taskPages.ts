@@ -115,7 +115,7 @@ export class TaskPages {
     try {
       browser = await this.reach(handle);
     } catch (error) {
-      // No browser of hers can be worked in, so this window isn't one.
+      // No browser of hers can be worked in, so this window isn't one (M45f: it is read the stricter way instead).
       if (error instanceof UserFixableError) return null;
       throw error;
     }

@@ -151,7 +151,8 @@ describe("deciding the mode (code can only turn do into show)", () => {
   });
 
   it("does it in a page it can reach, and from an empty tab; does not guess which tab is hers", () => {
-    for (const browser of ["page", "blank"] as const) {
+    // M45f: "plain" is a page in a browser without the extension, done through UI Automation.
+    for (const browser of ["page", "plain", "blank"] as const) {
       expect(decideMode("do", "turn on dark mode", { ...ON, browser, tab: "T1" })).toEqual({ kind: "run", mode: "do", note: null });
     }
     expect(decideMode("do", "turn on dark mode", { ...ON, browser: "unclear" })).toEqual({

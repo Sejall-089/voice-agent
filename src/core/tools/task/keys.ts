@@ -19,7 +19,7 @@ import type { RiskPolicy } from "../../risk.ts";
 import type { TaskStepDeps } from "../../task/engine.ts";
 import { isCombo, parseKeys, type KeyCombo } from "../../task/keys.ts";
 import type { Tool, ToolDeps, ToolInput } from "../../types.ts";
-import { NOT_IN_A_PAGE, NOT_IN_A_PAGE_SENTENCE } from "../../web/keys.ts";
+import { NOT_IN_A_PAGE, NOT_IN_A_PAGE_SENTENCE, NOT_IN_A_PLAIN_PAGE } from "../../web/keys.ts";
 import { notDone, placeWords, requireActable, taskOf } from "./shared.ts";
 import { ACTED } from "./act.ts";
 
@@ -87,6 +87,8 @@ function comboOf(input: ToolInput): KeyCombo {
 function comboHere(input: ToolInput, task: TaskStepDeps): KeyCombo {
   const combo = comboOf(input);
   if (task.window.web !== undefined && NOT_IN_A_PAGE.includes(combo.label)) throw new UserFixableError(NOT_IN_A_PAGE_SENTENCE);
+  // M45f. Without the extension a key goes to the browser's window, not into the page alone.
+  if (task.window.plain !== undefined && NOT_IN_A_PLAIN_PAGE.includes(combo.label)) throw new UserFixableError(NOT_IN_A_PAGE_SENTENCE);
   return combo;
 }
 

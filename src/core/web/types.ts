@@ -114,6 +114,25 @@ export interface WebPage {
   framesNotRead: number;
 }
 
+// M45f. What code knows of a control in a page seen through UI Automation only (core/web/plain.ts).
+export interface PlainFacts {
+  // A field she fills in herself, by the words of its name or its id (UI Automation knows only `type=password`).
+  field: RefusedField | null;
+  // A link's address, or null when it has none (a button that says it is a link).
+  address: string | null;
+}
+
+// M45f. What a round's window carries when it is a page seen through UI Automation only (TaskWindow.plain).
+export interface PlainSurface {
+  host: string;
+  // UI Automation's id of the page's document: an act is refused once it is another.
+  page: string;
+  // Left out by the cap, and with no name.
+  notListed: number;
+  // Parts of the page from another site, never read or acted in.
+  framesNotRead: number;
+}
+
 // What a round's window carries when it is a web page (TaskWindow.web).
 export interface WebSurface {
   host: string;

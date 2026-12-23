@@ -33,9 +33,10 @@ export function controlOf(task: TaskStepDeps, tool: string): TaskControl {
 // (`window.web`), where every act is judged against the page itself (core/web/act.ts). A browser whose page was not read
 // that way is still refused. Refused in the tool's own words otherwise; the sentence goes back to the model as this
 // step's outcome.
+// M45f: or one seen through UI Automation only (`window.plain`), with its own stricter rules (core/web/plain.ts).
 export function requireActable(task: TaskStepDeps): void {
   const kind = task.window.target;
-  if (kind === "browser" && task.window.web !== undefined) return;
+  if (kind === "browser" && (task.window.web !== undefined || task.window.plain !== undefined)) return;
   if (kind !== "ordinary") throw new UserFixableError(notHereSentence(kind));
 }
 
@@ -112,7 +113,7 @@ const MAX_PLACE_CHARS = 80;
 // ("www.bank.example.evil.test" must not be cut to the bank). In a window: "in <its title>", on one line, at most 80
 // characters, or the app's name when it has none.
 export function placeWords(task: TaskStepDeps): string {
-  const host = task.window.web?.host;
+  const host = task.window.web?.host ?? task.window.plain?.host;
   if (host !== undefined) return `on ${host.length > MAX_PLACE_CHARS ? `…${host.slice(-MAX_PLACE_CHARS)}` : host}`;
   return `in ${windowWords(task)}`;
 }

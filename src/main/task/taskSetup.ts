@@ -18,16 +18,18 @@ import type { NativeRect } from "../../core/types.ts";
 import type { TaskBrowser } from "../../core/web/tabs.ts";
 import { pickBrowser, type PickDeps } from "../../core/browser/pickBrowser.ts";
 import { TaskPages } from "../../core/web/taskPages.ts";
+import { PlainPages } from "../../core/web/plainPages.ts";
+import { classifyTarget } from "../../core/task/targets.ts";
 import type { WindowsElements } from "../uia/WindowsElements.ts";
 import type { WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
-import { WindowsTaskHands } from "./WindowsTaskHands.ts";
+import { actOutcomeOf, keysOutcomeOf, virtualKeysOf, WindowsTaskHands } from "./WindowsTaskHands.ts";
 
 export interface TaskSetupDeps {
   model: TaskModel;
   elements: Pick<
     WindowsElements,
-    | "taskFront" | "windowRect" | "readTaskWindow" | "targetFacts" | "frontKind" | "findForAct" | "doAct" | "focusIn"
-    | "openWindows" | "pageRect"
+    | "taskFront" | "windowRect" | "readTaskWindow" | "targetFacts" | "findForAct" | "doAct" | "focusIn"
+    | "openWindows" | "pageRect" | "webLook" | "webRead" | "webFind" | "webFocus" | "readBack"
   >;
   injector: Pick<WindowsInputInjector, "handBack" | "typeInto" | "pressCombo" | "bringForward">;
   // M45d. The agent's Chrome, or null when it isn't set up.
@@ -70,6 +72,19 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
     sleep,
     now: Date.now,
   });
+  // M45f. A browser without the extension: its page through UI Automation, with the stricter rules (core/web/plain.ts).
+  const plain = new PlainPages({
+    look: (handle) => elements.webLook(handle),
+    read: (handle, page) => elements.webRead(handle, page),
+    find: (handle, query) => elements.webFind(handle, query),
+    focus: (handle, page) => elements.webFocus(handle, page),
+    doAct: async (index, request) => actOutcomeOf(await elements.doAct(index, request)),
+    readBack: () => elements.readBack(),
+    typeInto: async (handle, text) => keysOutcomeOf(await injector.typeInto(handle, text)),
+    pressCombo: async (handle, combo) => keysOutcomeOf(await injector.pressCombo(handle, virtualKeysOf(combo))),
+    sleep,
+    now: Date.now,
+  });
   const window: FollowingTaskWindow = new FollowingTaskWindow({
     snapshot: () => deps.snapshot(),
     front: () => elements.taskFront(),
@@ -97,12 +112,17 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
     now: Date.now,
     ownPid: deps.ownPid,
     log: deps.log,
-  }, pages);
+  }, pages, plain);
   // What a task would be in, at her snapshotted window.
+  // M45f: told from her window's program (core/task/targets.ts), so a browser that was not measured is one too, and gets
+  // Show me. One the extension or the agent's Chrome can't reach is looked at through UI Automation.
   const front = async (): Promise<{ browser: BrowserFront; tab: string | null }> => {
-    if ((await elements.frontKind().catch(() => "other" as const)) !== "browser") return { browser: "none", tab: null };
     const handle = deps.snapshot();
-    return handle === null ? { browser: "unreached", tab: null } : await pages.look(handle);
+    if (handle === null) return { browser: "none", tab: null };
+    const facts = await elements.targetFacts(handle).catch(() => null);
+    if (facts === null || classifyTarget(facts, deps.ownPid) !== "browser") return { browser: "none", tab: null };
+    const linked = await pages.look(handle);
+    return linked.browser === "unreached" ? await plain.look(handle, facts.processName) : linked;
   };
   const desktop = new WindowsTaskHands(elements, injector);
   return {
@@ -121,7 +141,7 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
     overSpend: deps.overSpend,
     screenshot: () => (deps.seeScreen() ? deps.screenshot() : Promise.resolve(null)),
     presses: new PressWaiter(deps.presses),
-    hands: handsFor(pages.hands, desktop),
+    hands: handsFor(pages.hands, desktop, plain.hands),
     opens: window,
   };
 }

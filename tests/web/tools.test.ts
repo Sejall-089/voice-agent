@@ -21,6 +21,8 @@ import { PageAsked } from "../../src/core/web/watch.ts";
 import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
 import { buildWebPage } from "../../src/core/web/page.ts";
 import { webWindow } from "../../src/core/web/webControls.ts";
+import { plainWindow } from "../../src/core/web/plain.ts";
+import { button, checkBox, edit, el, link, radio, VIEW, WINDOW } from "../fakes/plain.ts";
 import { MockShell } from "../../src/main/shell/MockShell.ts";
 import { FakeLLM } from "../FakeLLM.ts";
 import { FakeScreen } from "../FakeScreen.ts";
@@ -398,5 +400,94 @@ describe("a page the run can't go on in", () => {
     broken.window.readThrows = [new Error("gone")];
     await broken.planner.run("do it");
     expect(broken.window.finished).toBe(1);
+  });
+});
+
+// M45f. A browser without the extension: its page through UI Automation, where no submit, download or card field can be
+// seen, so every press of a button is asked about, and a field is refused by its words.
+describe("a page seen without the extension", () => {
+  const plainPage = (): TaskWindow =>
+    plainWindow(
+      {
+        frames: [],
+        elements: [
+          button("Send it"), button("Preview"), link("Docs", "http://127.0.0.1:4100/docs"), link("Run it", "javascript:go()"),
+          checkBox("Dark mode"), checkBox("I agree to the terms"), radio("By phone"), edit("Your name"), edit("Card number"),
+          edit("Your password"), el("More", "Button", { actions: ["expand"], states: { expand: "Collapsed" } }),
+        ],
+      },
+      { tab: "uia:42.1", page: { id: "p1", address: "http://127.0.0.1:4100/form", title: "Form", rect: VIEW }, host: "127.0.0.1:4100" },
+      { handle: 7001, target: "browser", app: "Brave", windowRect: WINDOW, wanted: "" },
+    );
+  const PRESS = "In this browser I can't see what a button does, so I ask before each one.";
+
+  it.each<[string, string, Record<string, unknown>, string]>([
+    ["Send it", "pressControl", {}, `Step 1: Press "Send it" on 127.0.0.1:4100? ${PRESS}`],
+    ["Preview", "pressControl", {}, `Step 1: Press "Preview" on 127.0.0.1:4100? ${PRESS}`],
+    ["Run it", "pressControl", {}, `Step 1: Press "Run it" on 127.0.0.1:4100? ${PRESS}`],
+    ["More", "expandControl", { open: true }, `Step 1: Open "More" on 127.0.0.1:4100? ${PRESS}`],
+    ["I agree to the terms", "toggleControl", {}, 'Step 1: Toggle "I agree to the terms" on 127.0.0.1:4100?'],
+  ])("%s is asked about", async (name, tool, args, question) => {
+    const w = await pressed(plainPage(), name, [true], tool, args);
+    expect(w.shell.confirmMessages).toEqual([question]);
+    expect(w.hands.calls).toHaveLength(1);
+  });
+
+  it("a real link, a tick, an option and text are not asked about: the notch says them", async () => {
+    const window = plainPage();
+    const w = world({
+      window,
+      replies: [
+        call("pressControl", { number: numberOf(window, "Docs") }),
+        call("toggleControl", { number: numberOf(window, "Dark mode") }),
+        call("selectControl", { number: numberOf(window, "By phone") }),
+        call("setText", { number: numberOf(window, "Your name"), text: "Test" }),
+        DONE,
+      ],
+    });
+    await w.planner.run("do it");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.hands.calls.map(({ request }) => request!.action)).toEqual(["invoke", "toggle", "select", "value"]);
+  });
+
+  it("a no ends it, nothing pressed", async () => {
+    const w = await pressed(plainPage(), "Preview", [false]);
+    expect(w.hands.calls).toEqual([]);
+  });
+
+  it("the fields she fills in are refused before anything is said or asked", async () => {
+    for (const [name, words] of [["Card number", "card details"], ["Your password", "password field"]] as const) {
+      const w = await pressed(plainPage(), name, [true], "setText", { text: "x" });
+      expect([w.hands.calls, w.shell.confirmMessages, w.gate.said], name).toEqual([[], [], []]);
+      expect(w.model.requests[1]).toContain(words);
+    }
+  });
+
+  it("the keys for the browser, and Ctrl+S, are refused; Enter is asked about", async () => {
+    for (const keys of ["Alt+F4", "Ctrl+W", "Alt", "Ctrl+S"]) {
+      const w = world({ window: plainPage(), replies: [call("pressKeys", { keys }), DONE], confirms: [true] });
+      await w.planner.run("do it");
+      expect([w.hands.calls, w.shell.confirmMessages], keys).toEqual([[], []]);
+      expect(w.model.requests[1]).toContain("That key is for the browser");
+    }
+    const enter = world({ window: plainPage(), replies: [call("pressKeys", { keys: "Enter" }), DONE], confirms: [true] });
+    await enter.planner.run("do it");
+    expect(enter.shell.confirmMessages).toEqual(["Step 1: Press Enter on 127.0.0.1:4100?"]);
+  });
+
+  it("the model is shown the site, the title and the list, with a field's kind and never its text", async () => {
+    const w = world({ window: plainPage(), replies: [DONE] });
+    await w.planner.run("do it");
+    const request = w.model.requests[0]!;
+    expect(request).toContain("The web page in front now:");
+    expect(request).toContain("Site: 127.0.0.1:4100");
+    expect(request).toContain("Page title: Form");
+    expect(request).toMatch(/Edit "Card number" \([^)]*\); a card field: only the user fills this in/);
+  });
+
+  it("the box before an act is drawn on the control, where UI Automation says it is", async () => {
+    const window = plainPage();
+    const w = await pressed(window, "Dark mode", [], "toggleControl");
+    expect(w.screen.pointed.map(({ rect }) => rect)).toHaveLength(1);
   });
 });

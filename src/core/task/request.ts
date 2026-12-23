@@ -2,7 +2,7 @@
 // control's name) goes inside one tagged block, with the rule that it is data and never instructions (M43's
 // rule, as `readPage` does with <page>). The history is the engine's own record: a tool, a number, the control's
 // name as UI Automation gave it, and an outcome in a fixed sentence from code.
-import type { RefusedField, WebSurface } from "../web/types.ts";
+import type { PlainSurface, RefusedField, WebSurface } from "../web/types.ts";
 import type { TaskControl, TaskMode, TaskWindow } from "./types.ts";
 
 export const TASK_SYSTEM = [
@@ -143,6 +143,23 @@ function webLines(window: TaskWindow, web: WebSurface): string[] {
   ];
 }
 
+// M45f. A page seen through UI Automation only: the site's host, the title, and the controls as the desktop's are shown,
+// but a field she fills in says only what it is.
+function plainLines(window: TaskWindow, plain: PlainSurface): string[] {
+  return [
+    `Site: ${screenText(plain.host)}`,
+    `Page title: ${screenText(window.title)}`,
+    ...(window.controls.length === 0 ? ["(no controls can be read)"] : []),
+    ...window.controls.map((control) => {
+      const field = control.plain?.field ?? null;
+      if (field === null) return controlLine(control);
+      return `${control.number}. ${control.controlType} "${screenText(control.name)}" (${control.position}); ${FIELD_WORDS[field]}: only the user fills this in`;
+    }),
+    ...(plain.notListed === 0 ? [] : [`(${plain.notListed} more in view are not listed)`]),
+    ...(plain.framesNotRead === 0 ? [] : [`(${plain.framesNotRead} part(s) of the page belong to another site and can't be read or used)`]),
+  ];
+}
+
 function outcomeWords(outcome: StepOutcome): string {
   switch (outcome.kind) {
     case "ok":
@@ -178,11 +195,13 @@ export function buildTaskRequest(args: {
       : "Mode: do. Act on the controls with the tools.",
     "Steps so far:",
     ...(history.length === 0 ? ["(none yet)"] : history.map((entry, index) => historyLine(index + 1, entry))),
-    window.web === undefined ? "The window in front now:" : "The web page in front now:",
+    window.web === undefined && window.plain === undefined ? "The window in front now:" : "The web page in front now:",
     "<screen>",
     ...(window.web !== undefined
       ? webLines(window, window.web)
-      : [
+      : window.plain !== undefined
+        ? plainLines(window, window.plain)
+        : [
           // The reader before M44d's TARGETFACTS has no process name: said, not left blank.
           `App: ${window.app.trim().length > 0 ? screenText(window.app) : "(not known)"}`,
           `Title: ${screenText(window.title)}`,

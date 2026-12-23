@@ -37,6 +37,11 @@ export function actOutcomeOf(result: DoActResult): ActOutcome {
 
 // The input host's answer as a key outcome: another window in front before anything went is a clean "not-front";
 // anything that went only in part, or could not be confirmed, is "partial" (never retried: it may have landed).
+// The combo as the injector presses it.
+export function virtualKeysOf(combo: KeyCombo): { modifiers: number[]; vk: number; extended: boolean } {
+  return { modifiers: combo.modifiers.map(modifierVk), vk: combo.key.vk, extended: combo.key.extended };
+}
+
 export function keysOutcomeOf(result: SentResult): KeysOutcome {
   switch (result.kind) {
     case "ok":
@@ -79,8 +84,7 @@ export class WindowsTaskHands implements TaskHands {
 
   async pressKeys({ handle }: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
     try {
-      const modifiers = combo.modifiers.map(modifierVk);
-      return keysOutcomeOf(await this.typist.pressCombo(handle, { modifiers, vk: combo.key.vk, extended: combo.key.extended }));
+      return keysOutcomeOf(await this.typist.pressCombo(handle, virtualKeysOf(combo)));
     } catch {
       return "failed";
     }

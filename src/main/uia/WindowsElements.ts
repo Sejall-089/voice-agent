@@ -12,6 +12,7 @@ import { VOICE_AGENT_FACTS, type FrontAppFacts } from "../../core/screen/frontAp
 import type { Front } from "../../core/task/follow.ts";
 import type { OpenWindow } from "../../core/task/open.ts";
 import type { TaskElement } from "../../core/task/types.ts";
+import type { BrowserLook, PlainElement, PlainFind, PlainFocus, PlainRead } from "../../core/web/plain.ts";
 import type {
   ElementSurface,
   InnerQuery,
@@ -414,6 +415,132 @@ function Task-Row($e) {
   if ($row.actions -contains "value") { Add-CachedState $row $e "readOnly" $ValuePat::IsReadOnlyProperty }
   return $row
 }
+
+# M45f. A browser's window as the UI Automation tier sees it, REPORTED: core/web/plain.ts judges it. Measured in Chrome,
+# Brave and Edge (scripts/uia-page-recon.mjs, 2026-12-19). ONE raw walk of the browser's own interface, never into a page:
+#   - the frame's name (its BrowserRootView: "... - Google Chrome (Incognito)" in a private window);
+#   - every tab (a TabItem whose class ends in Tab) and whether it is the one showing;
+#   - the documents where a tab's page goes: under a Chrome_RenderWidgetHostHWND inside the tab area (a class ending in
+#     MultiContentsView). A dialog's, a side panel's or a bubble's document is elsewhere;
+#   - a page's own dialog (alert, confirm): its class starts JavaScript...Dialog, and its page's document is gone meanwhile.
+# Nothing in a page is read here. A cold window gives its page no size at first, so it is looked at again for up to 2 s.
+$RAW = [System.Windows.Automation.TreeWalker]::RawViewWalker
+$LOOK_CACHE = New-Object System.Windows.Automation.CacheRequest
+$LOOK_CACHE.Add($AE::ControlTypeProperty)
+$LOOK_CACHE.Add($AE::ClassNameProperty)
+$LOOK_CACHE.TreeFilter = [System.Windows.Automation.Automation]::RawViewCondition
+$DOC_TYPE = [System.Windows.Automation.ControlType]::Document
+$TAB_TYPE = [System.Windows.Automation.ControlType]::TabItem
+$DOC_COND = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $DOC_TYPE)
+
+function Value-Of($e) { try { return [string]$e.GetCurrentPattern($ValuePat::Pattern).Current.Value } catch { return $null } }
+function Id-Of($e) { return ($e.GetRuntimeId() -join ".") }
+
+function Look-Once($top) {
+  $name = $null; $asking = $false; $seen = 0
+  $tabs = New-Object System.Collections.ArrayList
+  $pages = New-Object System.Collections.ArrayList
+  $els = New-Object System.Collections.ArrayList
+  $queue = New-Object System.Collections.Queue
+  $queue.Enqueue(@($top, 0, $false, ""))
+  while ($queue.Count -gt 0 -and $seen -lt 6000) {
+    $item = $queue.Dequeue(); $node = $item[0]; $depth = $item[1]; $inTabArea = $item[2]; $nodeClass = $item[3]
+    $child = $null
+    try { $child = $RAW.GetFirstChild($node, $LOOK_CACHE) } catch { }
+    while ($null -ne $child) {
+      $seen++
+      $kind = $null; $cls = ""
+      try { $kind = $child.Cached.ControlType; $cls = [string]$child.Cached.ClassName } catch { }
+      if ($cls -match '^JavaScript[A-Za-z]*Dialog') { $asking = $true }
+      if ($kind -eq $DOC_TYPE) {
+        if ($inTabArea -and $nodeClass -eq "Chrome_RenderWidgetHostHWND") {
+          try {
+            $c = $child.Current
+            [void]$pages.Add(@{ id = (Id-Of $child); address = (Value-Of $child); title = [string]$c.Name; rect = (Rect-Of $c.BoundingRectangle) })
+            [void]$els.Add($child)
+          } catch { }
+        }
+      }
+      elseif ($kind -eq $TAB_TYPE -and $cls -match 'Tab$') {
+        $selected = $false
+        try { $selected = [bool]$child.GetCurrentPattern($SelectPat::Pattern).Current.IsSelected } catch { }
+        try { [void]$tabs.Add(@{ id = (Id-Of $child); selected = $selected }) } catch { }
+      }
+      else {
+        if ($depth -eq 0 -and $cls -match 'BrowserRootView$') { try { $name = [string]$child.Current.Name } catch { } }
+        if ($depth -lt 18) { $queue.Enqueue(@($child, ($depth + 1), ($inTabArea -or ($cls -match 'MultiContentsView$')), $cls)) }
+      }
+      try { $child = $RAW.GetNextSibling($child, $LOOK_CACHE) } catch { $child = $null }
+    }
+  }
+  return @{ name = $name; tabs = $tabs.ToArray(); pages = $pages.ToArray(); asking = $asking; els = $els.ToArray() }
+}
+
+function Look-Browser($top) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($true) {
+    $look = Look-Once $top
+    $ready = @($look.pages | Where-Object { $_.rect.width -gt 0 }).Count -gt 0
+    if ($ready -or $look.asking -or $clock.ElapsedMilliseconds -ge 2000) { return $look }
+    Start-Sleep -Milliseconds 100
+  }
+}
+
+function Look-Payload($top, $look) {
+  return @{ foreground = ([VaUia]::GetForegroundWindow()).ToInt64(); windowRect = (Rect-Of $top.Current.BoundingRectangle)
+            name = $look.name; tabs = @($look.tabs); pages = @($look.pages); asking = $look.asking }
+}
+
+# The page's element with this id, or null.
+function Page-Of($look, [string]$id) {
+  for ($i = 0; $i -lt $look.pages.Count; $i++) { if ($look.pages[$i].id -eq $id) { return $look.els[$i] } }
+  return $null
+}
+
+# M45f. The page's elements as TASKENUM's rows, plus the frames each is in (their addresses, outermost first), and a link's
+# address or a button's value. What a field holds is never reported.
+$WEB_CACHE = $TASK_CACHE.Clone()
+$WEB_CACHE.Add($AE::RuntimeIdProperty)
+$WEB_CACHE.Add($ValuePat::ValueProperty)
+function Key-Of($e) { return ($e.GetCachedPropertyValue($AE::RuntimeIdProperty) -join ".") }
+function Web-Rows($page, $cond) {
+  $frames = New-Object System.Collections.ArrayList
+  $member = @{}
+  $docs = @()
+  try { $docs = @(Find-Retrying $page $DOC_COND) } catch { }
+  for ($i = 0; $i -lt $docs.Count; $i++) {
+    [void]$frames.Add((Value-Of $docs[$i]))
+    $inside = @()
+    $WEB_CACHE.Push()
+    try { $inside = @(Find-Retrying $docs[$i] $isControl) } catch { } finally { $WEB_CACHE.Pop() }
+    foreach ($e in $inside) {
+      try { $k = Key-Of $e; if (-not $member.ContainsKey($k)) { $member[$k] = New-Object System.Collections.ArrayList }; [void]$member[$k].Add($i) } catch { }
+    }
+  }
+  $items = @()
+  $WEB_CACHE.Push()
+  try { $items = @(Find-Retrying $page $cond) } finally { $WEB_CACHE.Pop() }
+  $rows = New-Object System.Collections.ArrayList
+  foreach ($e in $items) {
+    $row = $null
+    try {
+      $row = Task-Row $e
+      $row.value = $null
+      if ($row.controlType -eq "Hyperlink" -or $row.controlType -eq "Button") {
+        $v = $e.GetCachedPropertyValue($ValuePat::ValueProperty)
+        if ($v -is [string]) { $row.value = $v }
+      }
+      $k = Key-Of $e
+      $row.frames = $(if ($member.ContainsKey($k)) { @($member[$k].ToArray()) } else { @() })
+    } catch { $row = $null }
+    if ($null -eq $row) { $row = @{ name = ""; controlType = ""; automationId = ""; rect = @{ x = 0; y = 0; width = 0; height = 0 }; enabled = $false; password = $true; actions = @(); states = @{}; value = $null; frames = @() } }
+    [void]$rows.Add($row)
+  }
+  return @{ frames = $frames.ToArray(); rows = $rows.ToArray(); items = $items }
+}
+
+# What DOACT acted on last, for READBACK.
+$script:acted = $null
 
 # What FIND last found, for DOACT: the elements in their reported order, and the window they were found in. Cleared by
 # every DOACT and every FIND, so an act can only ever name an element from the FIND just before it.
@@ -885,13 +1012,97 @@ while ($true) {
       $h = $script:foundHandle
       $script:found = @()
       $script:foundHandle = 0
+      $script:acted = $null
       $i = [int]$arg
       $q = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[2])) | ConvertFrom-Json
       if ($h -eq 0 -or $i -lt 0 -or $i -ge $items.Count) { Write-Output "DOACT stale"; continue }
       if (([VaUia]::GetForegroundWindow()).ToInt64() -ne $h) { Write-Output "DOACT not-front"; continue }
       $text = ""
       if ($null -ne $q.text) { $text = [string]$q.text }
+      $script:acted = $items[$i]
       Write-Output ("DOACT {0}" -f [VaTask]::Run($items[$i], [string]$q.action, [bool]$q.open, $text, 3000))
+    }
+    elseif ($cmd -eq "WEBLOOK") {
+      # M45f. The browser's window as the UI Automation tier sees it (Look-Browser says what is read).
+      $top = Get-Target $arg
+      $look = Look-Browser $top
+      Write-Output ("WEBLOOK {0}" -f (To-B64 ((Look-Payload $top $look) | ConvertTo-Json -Depth 6 -Compress)))
+    }
+    elseif ($cmd -eq "WEBENUM") {
+      # M45f. The page's on-screen controls, if that page (by id) is still one in the window; "WEBENUM gone" if not.
+      $q = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[2])) | ConvertFrom-Json
+      $top = Get-Target $arg
+      $page = Page-Of (Look-Once $top) ([string]$q.page)
+      if ($null -eq $page) { Write-Output "WEBENUM gone"; continue }
+      $read = Web-Rows $page $NARROW
+      Write-Output ("WEBENUM {0}" -f (To-B64 (@{ frames = @($read.frames); elements = @($read.rows) } | ConvertTo-Json -Depth 7 -Compress)))
+    }
+    elseif ($cmd -eq "WEBFIND") {
+      # M45f. FIND inside the page only, with the look and the frames: core/web/plainPages.ts judges. Kept for DOACT.
+      $script:found = @()
+      $script:foundHandle = 0
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      $q = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[2])) | ConvertFrom-Json
+      $fg = ([VaUia]::GetForegroundWindow()).ToInt64()
+      $top = Get-Target $arg
+      $look = Look-Once $top
+      $page = Page-Of $look ([string]$q.page)
+      $payload = @{ windowRect = (Rect-Of $top.Current.BoundingRectangle); found = @(); frames = @(); look = (Look-Payload $top $look) }
+      $field = [System.Windows.Automation.ControlType].GetField([string]$q.controlType)
+      if ($null -ne $page -and $null -ne $field) {
+        $typeCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $field.GetValue($null))
+        $read = Web-Rows $page (New-Object System.Windows.Automation.AndCondition($NARROW, $typeCond))
+        $payload.found = @($read.rows)
+        $payload.frames = @($read.frames)
+        $script:found = @($read.items)
+        $script:foundHandle = $h
+      }
+      Write-Output ("WEBFIND {0} {1}" -f $fg, (To-B64 ($payload | ConvertTo-Json -Depth 7 -Compress)))
+    }
+    elseif ($cmd -eq "WEBFOCUS") {
+      # M45f. Before keys: where the keyboard is. The page (by id) the focused element is in, the frames between (their
+      # addresses, outermost first), the element as a row, and the look. REPORTED; core judges.
+      $h = [int64]$arg
+      if ($h -eq 0) { throw "no target window" }
+      $fg = ([VaUia]::GetForegroundWindow()).ToInt64()
+      $top = Get-Target $arg
+      $look = Look-Once $top
+      $inside = $false; $password = $true; $pageId = $null; $row = $null
+      $frames = New-Object System.Collections.ArrayList
+      $focused = $null
+      try { $focused = $AE::FocusedElement } catch { }
+      if ($null -ne $focused) {
+        try { $password = [bool]$focused.Current.IsPassword } catch { $password = $true }
+        $docs = New-Object System.Collections.ArrayList
+        $node = $focused; $depth = 0
+        while ($null -ne $node -and $depth -lt 400) {
+          if ([System.Windows.Automation.Automation]::Compare($node, $top)) { $inside = $true; break }
+          $parent = $null
+          try { $parent = $RAW.GetParent($node) } catch { }
+          try {
+            if ($node.Current.ControlType -eq $DOC_TYPE) {
+              if ($null -ne $parent -and $parent.Current.ClassName -eq "Chrome_RenderWidgetHostHWND") { $pageId = Id-Of $node }
+              else { [void]$docs.Insert(0, (Value-Of $node)) }
+            }
+          } catch { }
+          $node = $parent; $depth++
+        }
+        if ($null -ne $pageId) { foreach ($d in $docs) { [void]$frames.Add($d) } }
+        try {
+          $row = Task-Row ($focused.GetUpdatedCache($WEB_CACHE))
+          $row.value = $null
+          $row.frames = @(for ($i = 0; $i -lt $frames.Count; $i++) { $i })
+        } catch { $row = $null }
+      }
+      $payload = @{ foreground = $fg; inside = $inside; password = $password; page = $pageId; frames = @($frames.ToArray()); element = $row; look = (Look-Payload $top $look) }
+      Write-Output ("WEBFOCUS {0}" -f (To-B64 ($payload | ConvertTo-Json -Depth 7 -Compress)))
+    }
+    elseif ($cmd -eq "READBACK") {
+      # M45f. What the element DOACT acted on last holds now: read back after a set, never logged.
+      $v = $null
+      if ($null -ne $script:acted) { $v = Value-Of $script:acted }
+      if ($null -eq $v) { Write-Output "READBACK none" } else { Write-Output ("READBACK {0}" -f (To-B64 $v)) }
     }
     elseif ($cmd -eq "FOCUS") {
       # M44d. Before text is typed: the window in front, whether the focused element is inside the given window (one
@@ -1181,6 +1392,45 @@ export class WindowsElements implements ElementSurface {
     const result = parseDoActLine(line);
     if (result === undefined) throw this.hostError(line);
     return result;
+  }
+
+  // --- M45f, a page in a browser without the extension (core/web/plainPages.ts). Main-only, as above. ---
+
+  async webLook(handle: number): Promise<BrowserLook> {
+    const line = await this.send(`WEBLOOK ${handle}`, ACT_TIMEOUT_MS);
+    const look = parseWebLookLine(line);
+    if (look === undefined) throw this.hostError(line);
+    return look;
+  }
+
+  // That page's on-screen controls, or null when it is no longer one in the window.
+  async webRead(handle: number, page: string): Promise<PlainRead | null> {
+    const line = await this.send(`WEBENUM ${handle} ${encodeQuery({ page })}`, ENUM_TIMEOUT_MS);
+    const read = parseWebEnumLine(line);
+    if (read === undefined) throw this.hostError(line);
+    return read;
+  }
+
+  async webFind(handle: number, query: { controlType: string; page: string }): Promise<PlainFind> {
+    const line = await this.send(`WEBFIND ${handle} ${encodeQuery(query)}`, ACT_TIMEOUT_MS);
+    const found = parseWebFindLine(line);
+    if (found === undefined) throw this.hostError(line);
+    return found;
+  }
+
+  async webFocus(handle: number, page: string): Promise<PlainFocus> {
+    const line = await this.send(`WEBFOCUS ${handle} ${encodeQuery({ page })}`, ACT_TIMEOUT_MS);
+    const focus = parseWebFocusLine(line);
+    if (focus === undefined) throw this.hostError(line);
+    return focus;
+  }
+
+  // What the element acted on last holds now. Never logged.
+  async readBack(): Promise<string | null> {
+    const line = await this.send("READBACK 0", PROBE_TIMEOUT_MS);
+    const value = parseReadBackLine(line);
+    if (value === undefined) throw this.hostError(line);
+    return value;
   }
 
   // Where the focus is, before text is typed (core's judgeFocus).
@@ -1726,4 +1976,126 @@ export function parseFocusLine(line: string): FocusReply | undefined {
   const [inside, password] = [parts[2], parts[3]];
   if ((inside !== "0" && inside !== "1") || (password !== "0" && password !== "1")) return undefined;
   return { foreground: Number(parts[1]), inside: inside === "1", password: password === "1" };
+}
+
+// --- M45f parsers: a browser's window and its page, for the UI Automation tier (core/web/plain.ts). Pure, as above. ---
+
+function encodeQuery(query: Readonly<Record<string, string>>): string {
+  return Buffer.from(JSON.stringify(query), "utf8").toString("base64");
+}
+
+function asObject(raw: unknown): Record<string, unknown> {
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+}
+
+function jsonOf(b64: string): Record<string, unknown> | undefined {
+  if (!isBase64(b64)) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(decode(b64));
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// A frame's address: a string, or null for none (PowerShell writes null, or leaves it out).
+function asAddresses(raw: unknown): (string | null)[] {
+  return rawListOrStrings(raw).map((entry) => (typeof entry === "string" ? entry : null));
+}
+
+// A list that may hold strings and nulls (rawList keeps objects only).
+function rawListOrStrings(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  return raw === undefined || raw === null ? [] : [raw];
+}
+
+function asPlaces(raw: unknown): number[] {
+  return rawListOrStrings(raw).filter((entry): entry is number => typeof entry === "number" && Number.isInteger(entry) && entry >= 0);
+}
+
+function asPlainElement(raw: unknown): PlainElement {
+  const r = asObject(raw);
+  return { ...asTaskElement(raw), value: typeof r["value"] === "string" ? r["value"] : null, frames: asPlaces(r["frames"]) };
+}
+
+export function asBrowserLook(raw: unknown): BrowserLook {
+  const r = asObject(raw);
+  return {
+    foreground: asNumber(r["foreground"]),
+    windowRect: asRect(r["windowRect"]),
+    name: typeof r["name"] === "string" ? r["name"] : null,
+    tabs: rawList(r["tabs"]).flatMap((entry) => {
+      const tab = asObject(entry);
+      return typeof tab["id"] === "string" && tab["id"].length > 0 ? [{ id: tab["id"], selected: tab["selected"] === true }] : [];
+    }),
+    pages: rawList(r["pages"]).flatMap((entry) => {
+      const page = asObject(entry);
+      if (typeof page["id"] !== "string" || page["id"].length === 0) return [];
+      return [{ id: page["id"], address: typeof page["address"] === "string" ? page["address"] : null, title: asString(page["title"]), rect: asRect(page["rect"]) }];
+    }),
+    // Anything but a plain false says a dialog may be up: nothing is acted on under one.
+    asking: r["asking"] !== false,
+  };
+}
+
+export function parseWebLookLine(line: string): BrowserLook | undefined {
+  const match = /^WEBLOOK (\S+)$/.exec(line.trim());
+  const payload = match === null ? undefined : jsonOf(match[1]!);
+  return payload === undefined ? undefined : asBrowserLook(payload);
+}
+
+export function parseWebEnumLine(line: string): PlainRead | null | undefined {
+  const trimmed = line.trim();
+  if (trimmed === "WEBENUM gone") return null;
+  const match = /^WEBENUM (\S+)$/.exec(trimmed);
+  const payload = match === null ? undefined : jsonOf(match[1]!);
+  if (payload === undefined) return undefined;
+  return { frames: asAddresses(payload["frames"]), elements: rawList(payload["elements"]).map(asPlainElement) };
+}
+
+export function parseWebFindLine(line: string): PlainFind | undefined {
+  const match = /^WEBFIND (\d+) (\S+)$/.exec(line.trim());
+  const payload = match === null ? undefined : jsonOf(match[2]!);
+  if (payload === undefined) return undefined;
+  const elements = rawList(payload["found"]).map(asPlainElement);
+  return {
+    foreground: Number(match![1]),
+    windowRect: asRect(payload["windowRect"]),
+    // judgeFind's own view of each; core/web/plainPages.ts builds the rows it judges from `elements`.
+    found: elements.map((element) => {
+      const readOnly = element.states["readOnly"];
+      return {
+        name: element.name, controlType: element.controlType, automationId: element.automationId, rect: element.rect, enabled: element.enabled,
+        password: element.password, readOnly: readOnly === "True" ? true : readOnly === "False" ? false : null, actions: element.actions,
+      };
+    }),
+    look: asBrowserLook(payload["look"]),
+    frames: asAddresses(payload["frames"]),
+    elements,
+  };
+}
+
+export function parseWebFocusLine(line: string): PlainFocus | undefined {
+  const match = /^WEBFOCUS (\S+)$/.exec(line.trim());
+  const payload = match === null ? undefined : jsonOf(match[1]!);
+  if (payload === undefined) return undefined;
+  return {
+    foreground: asNumber(payload["foreground"]),
+    inside: payload["inside"] === true,
+    // A password flag that is not plainly false is true, as for a control.
+    password: payload["password"] !== false,
+    page: typeof payload["page"] === "string" && payload["page"].length > 0 ? payload["page"] : null,
+    frames: asAddresses(payload["frames"]),
+    element: payload["element"] === null || payload["element"] === undefined ? null : asPlainElement(payload["element"]),
+    look: asBrowserLook(payload["look"]),
+  };
+}
+
+export function parseReadBackLine(line: string): string | null | undefined {
+  const trimmed = line.trim();
+  if (trimmed === "READBACK none") return null;
+  // An empty field: the line ends after the word, once trimmed.
+  const match = /^READBACK ?(\S*)$/.exec(trimmed);
+  if (match === null || !isBase64(match[1]!)) return undefined;
+  return decode(match[1]!);
 }

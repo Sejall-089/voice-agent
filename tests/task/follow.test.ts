@@ -6,6 +6,9 @@
 //   and lands a little later, as the real one does (her runs read it 400 ms after the call);
 // - every call is async with a delay (CLAUDE.md: an async fake must have one).
 import { describe, expect, it } from "vitest";
+import { PLAIN_TAB, PlainPages } from "../../src/core/web/plainPages.ts";
+import { PageAsked } from "../../src/core/web/watch.ts";
+import { BRAVE as PLAIN_BRAVE, button as plainButton, FakePlainHost, look as plainLook, WINDOW as PLAIN_WINDOW } from "../fakes/plain.ts";
 import {
   FollowingTaskWindow,
   NotBroughtBack,
@@ -17,7 +20,7 @@ import {
 } from "../../src/core/task/follow.ts";
 import type { OpenWindow } from "../../src/core/task/open.ts";
 import type { TargetFacts } from "../../src/core/task/targets.ts";
-import type { TaskElement } from "../../src/core/task/types.ts";
+import type { TaskElement, TaskWindow } from "../../src/core/task/types.ts";
 import type { NativeRect } from "../../src/core/types.ts";
 
 const ISLAND = 900;
@@ -408,5 +411,61 @@ describe("appNameOf", () => {
     expect(appNameOf(facts("ApplicationFrameHost", 1), "Calculator")).toBe("Calculator");
     expect(appNameOf(facts("ApplicationFrameHost", 1), "")).toBe("An app");
     expect(appNameOf(facts("", 1), "")).toBe("An app");
+  });
+});
+
+// M45f. A browser without the extension: the round's page is read by the UI Automation tier, and stays the task's only
+// while the browser's own frame is in front with the task's tab showing.
+describe("a page seen without the extension", () => {
+  const BUBBLE = 7002;
+  function inBrave(mode: "show" | "do" = "do") {
+    const host = new FakeHost();
+    const browser = new FakePlainHost({ frames: [], elements: [plainButton("Send it")] });
+    host.all.set(PLAIN_BRAVE, { rootOwner: PLAIN_BRAVE, facts: { ...facts("brave", 30), className: "Chrome_WidgetWin_1" }, title: "Test page - Brave", rect: PLAIN_WINDOW, reads: [[element("Address and search bar")]] });
+    host.all.set(BUBBLE, { rootOwner: PLAIN_BRAVE, facts: { ...facts("brave", 30), className: "Chrome_WidgetWin_1" }, title: "", rect: { x: 900, y: 40, width: 300, height: 200 }, reads: [[element("Save")]] });
+    host.snapshotHandle = PLAIN_BRAVE;
+    host.foreground = PLAIN_BRAVE;
+    const window = new FollowingTaskWindow(host, null, new PlainPages(browser));
+    window.start(mode, { tab: `${PLAIN_TAB}42.1`, wanted: "" });
+    return { host, browser, window };
+  }
+
+  it("Do it reads the page's own controls, never the browser's", async () => {
+    const { window, host } = inBrave();
+    const read = (await window.read()) as TaskWindow;
+    expect(read.controls.map(({ name }) => name)).toEqual(["Send it"]);
+    expect(read.plain?.page).toBe("p1");
+    expect(host.calls.filter((call) => call.startsWith("read"))).toEqual([]);
+  });
+
+  it("Show me walks the browser's window as before", async () => {
+    const { window } = inBrave("show");
+    const read = await window.read();
+    expect("plain" in read).toBe(false);
+  });
+
+  it("it is the task's while the browser's frame is in front with the task's tab showing", async () => {
+    const { window, browser, host } = inBrave();
+    await window.read();
+    expect(await window.stillInFront()).toBe(true);
+    browser.current = plainLook({ tabs: [{ id: "42.1", selected: false }, { id: "42.2", selected: true }] });
+    expect(await window.stillInFront()).toBe(false);
+    browser.current = plainLook();
+    host.bringUp(BUBBLE);
+    expect(await window.stillInFront()).toBe(false);
+  });
+
+  it("a window of the browser's over its frame stops the run", async () => {
+    const { window, host } = inBrave();
+    await window.read();
+    host.bringUp(BUBBLE);
+    await expect(window.read()).rejects.toBeInstanceOf(PageAsked);
+  });
+
+  it("after a site is opened elsewhere it is read as a desktop window again", async () => {
+    const { window, browser } = inBrave();
+    browser.current = plainLook({ name: "Test page" });
+    const read = await window.read();
+    expect("plain" in read).toBe(false);
   });
 });

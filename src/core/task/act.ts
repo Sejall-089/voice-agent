@@ -19,7 +19,7 @@ import { candidateName } from "../screen/elements.ts";
 import type { NativeRect } from "../types.ts";
 import type { KeyCombo } from "./keys.ts";
 import type { ControlAction, TaskControl } from "./types.ts";
-import type { WebSurface } from "../web/types.ts";
+import type { PlainSurface, WebSurface } from "../web/types.ts";
 import { fieldRefusalSentence } from "../web/risk.ts";
 
 export const ACT_RECT_SLACK = 4;
@@ -98,6 +98,8 @@ export interface ActWindow {
   windowRect: NativeRect;
   // M45c. Set when it is a web page read over CDP.
   web?: WebSurface;
+  // M45f. Set when it is a page seen through UI Automation only.
+  plain?: PlainSurface;
 }
 
 // What acts, in main (the UIA host and the input host); a fake in tests. Every method checks the window it is given
@@ -111,9 +113,10 @@ export interface TaskHands {
   boxOf?(window: ActWindow, control: TaskControl): Promise<NativeRect | null>;
 }
 
-// M45d. The hands for wherever this round's window is: a web page has its own, and everything else has Windows'.
-export function handsFor(web: TaskHands, desktop: TaskHands): TaskHands {
-  const of = (window: ActWindow): TaskHands => (window.web === undefined ? desktop : web);
+// M45d. The hands for wherever this round's window is: a web page has its own, and everything else has Windows'. M45f: a
+// page seen through UI Automation only has its own too.
+export function handsFor(web: TaskHands, desktop: TaskHands, plain: TaskHands = NO_HANDS): TaskHands {
+  const of = (window: ActWindow): TaskHands => (window.web !== undefined ? web : window.plain !== undefined ? plain : desktop);
   return {
     act: (window, control, request) => of(window).act(window, control, request),
     typeText: (window, text) => of(window).typeText(window, text),

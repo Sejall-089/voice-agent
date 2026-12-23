@@ -19,7 +19,7 @@ the security surface.
 | Type into any window | Dictation sends keystrokes through Windows `SendInput` | Only on its own hotkey, and only the words you just spoke. |
 | Read the controls of one window, and the taskbar | Windows UI Automation, for "where's the X button?" (pointing) | Off unless you turn it on. It reads the names of the controls, and **never clicks**: it draws a marker and you click. Where the marker goes comes from Windows, never from the picture. |
 | Read and act in Gmail and Notion | Chrome DevTools Protocol, in a separate Chrome it launches for you | Only that Chrome profile. See the next section. |
-| Do a task in a web page | The same, in the same Chrome, and in your own browser if you add the Voice Agent extension to it | Off unless pointing is on. Sending a form, and anything named like Delete, Buy or Send, asks you first. It never fills in a field the page marks as a password, card or one-time code, never answers a page's own dialog, and stops downloads while it works. A button that a page gives a harmless name is not caught. |
+| Do a task in a web page | The same, in the same Chrome, and in your own browser if you add the Voice Agent extension to it. In Chrome, Brave or Edge without it, Windows UI Automation | Off unless pointing is on. Sending a form, and anything named like Delete, Buy or Send, asks you first. It never fills in a field the page marks as a password, card or one-time code, never answers a page's own dialog, and stops downloads while it works. A button that a page gives a harmless name is not caught. Without the extension: see below. |
 | Post to Slack, create Linear and GitHub issues, reply to email | Your own tokens | Every such action is `dangerous`-tier: it always shows a confirm dialog with the exact text first, and nothing is sent until you press the button. |
 | Open apps and websites | A closed list of apps, plus links | It never runs a command or a path a model wrote. |
 | Copy text to the clipboard | `rewrite`, `summarize` | `reversible`-tier: it may run without asking. |
@@ -73,6 +73,22 @@ unless you add it. It lets a task work in the pages you have open, **signed in a
 - **What you should do:** add it only to a browser where you are comfortable with an assistant acting in your accounts.
   If the bar shows when you asked for nothing, press Cancel and remove the extension. **Remove** in Settings takes the app's
   side away, and you remove the extension on the browser's own extensions page.
+
+## A task in a browser without the extension: residual risk
+
+In Chrome, Brave or Edge without the Voice Agent extension, a task acts through Windows UI Automation, as it does in
+any app. It sees less of the page there, so:
+
+- **Every button it would press asks you first,** whatever the button says, because it can't tell which one sends a
+  form or pays.
+- **A field is refused by what it is called.** It can tell a password field only by its type; a card or code field it
+  knows by its name or id ("Card number", "otp"). A field with a harmless name that asks for a card is not caught.
+- **It can't stop downloads.** A link that downloads a file can be followed without asking, like any link.
+- **A page could name a button like a link.** It is still asked about: only a link with a web address is not.
+- **Text goes in as typing,** to the field that has the keyboard, checked just before. Something that moves the
+  keyboard in the moment between the check and the typing could catch the text.
+- **It never acts** in a private or guest window, a browser's own pages or menus, Google's account pages, another
+  site's frame, or a password, card, code or file field it can see.
 
 ## Other things to know
 

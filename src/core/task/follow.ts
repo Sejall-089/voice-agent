@@ -18,6 +18,9 @@
 // A WEB PAGE (M45d, "Do it" only): a browser window's tab is found and read by core/web/taskPages.ts, which also says
 // whether a pop-up in front came from the task's own tab. "Show me" reads a browser as any other window.
 //
+// M45f: a browser that is neither of those (no extension in it, and not the agent's Chrome) is read and acted in through UI
+// Automation instead (core/web/plainPages.ts), when it is one that was measured.
+//
 // WHAT THE TASK OPENS BECOMES THE TASK'S (M45d): a site in a new tab, or an app's window (open.ts). Windows often leaves
 // such a window behind the one in front, so it is brought forward, but only from the task's own window, one of ours, or a
 // window the launch itself put up: never over something she went to meanwhile.
@@ -25,6 +28,7 @@
 // The host only reports and acts; every decision here is TypeScript with tests (CLAUDE.md, M27).
 import type { NativeRect } from "../types.ts";
 import type { TaskPages } from "../web/taskPages.ts";
+import type { PlainPages } from "../web/plainPages.ts";
 import { launchedWindow, NO_BROWSER, WINDOW_NOT_FOUND, type Opened, type OpenWindow, type TaskOpener } from "./open.ts";
 import { classifyTarget, type TargetFacts } from "./targets.ts";
 import type { TaskElement, TaskMode, TaskStart, TaskWindow, TaskWindowRead, TaskWindowReader } from "./types.ts";
@@ -136,18 +140,25 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   private lost = false;
   // M45d. What was read last is a web page of `pages`.
   private onPage = false;
+  // M45f. What was read last is a page of `plain`; and the window that was, so `pages` is not asked of it every round.
+  private onPlain = false;
+  private plainRoot: number | null = null;
 
   // `pages`: null when there is no browser to work in.
   constructor(
     private readonly host: FollowHost,
     private readonly pages: TaskPages | null = null,
+    private readonly plain: PlainPages | null = null,
   ) {}
 
   start(mode: TaskMode, from: TaskStart = { tab: null, wanted: "" }): void {
     this.mode = mode;
     this.wanted = from.wanted;
     this.onPage = false;
+    this.onPlain = false;
+    this.plainRoot = null;
     this.pages?.start(from.tab);
+    this.plain?.start(from.tab);
     this.root = null;
     this.current = null;
     this.currentRect = null;
@@ -159,6 +170,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   }
 
   async finish(): Promise<void> {
+    this.plain?.finish();
     await this.pages?.finish();
   }
 
@@ -224,15 +236,25 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     const facts = await this.host.facts(handle);
     const target = classifyTarget(facts, this.host.ownPid);
     this.onPage = false;
-    if (target === "browser" && this.mode === "do" && this.pages !== null) {
+    this.onPlain = false;
+    if (target === "browser" && this.mode === "do") {
       // The browser's window, not a bubble or a list of its that may be in front of it.
       const root = this.root!;
-      const page = await this.pages.read(root, { app: appNameOf(facts, ""), wanted: this.wanted });
+      const about = { app: appNameOf(facts, ""), wanted: this.wanted };
+      const page = this.plainRoot === root || this.pages === null ? null : await this.pages.read(root, about);
       if (page !== null) {
         this.onPage = true;
         this.current = root;
         this.currentRect = page.windowRect;
         return page;
+      }
+      const plain = this.plain === null ? null : await this.plain.read(root, handle, { ...about, program: facts.processName });
+      if (plain !== null) {
+        this.onPlain = true;
+        this.plainRoot = root;
+        this.current = root;
+        this.currentRect = plain.windowRect;
+        return plain;
       }
     }
     let raw = await this.host.read(handle);
@@ -301,6 +323,8 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     // M45d. A page: its own window in front, and its tab the one showing. Where the window is does not matter, because
     // nothing in a page is found by its place on the screen.
     if (this.onPage) return front.rootOwner === current && (await this.pages!.showing());
+    // M45f. The browser's own frame in front (not a dialog of it), and the task's tab showing.
+    if (this.onPlain) return front.handle === current && (await this.plain!.showing());
     if (front.handle !== current) return false;
     const now = await this.host.rectOf(current);
     return now !== null && near(now, rect);
@@ -369,6 +393,8 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     this.current = handle;
     this.currentRect = window.rect;
     this.onPage = false;
+    this.onPlain = false;
+    this.plainRoot = null;
     return "ok";
   }
 }
