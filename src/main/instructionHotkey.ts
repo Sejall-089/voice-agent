@@ -119,6 +119,9 @@ export interface InstructionHotkeyDeps {
   // press, after every guard and before the bar is touched. Absent before M23 and in any
   // install without jobs. Told it was THIS hotkey (M25), for the detach log line.
   detach?: (trigger: "hotkey" | "island") => void;
+  // M45 F18. The job holding the foreground is a task: it pauses once its step is over, and `press` is made again then
+  // (JobManager.pauseAfterStep). Absent, or "no": the press is refused, as before.
+  pauseAfterStep?: (press: () => void) => "taken" | "already" | "no";
   // M34. Told which path the instruction took — the typed text or the transcript — so the job's
   // record can say so. That is for a person reading the log (M33's missing "#": the log could
   // not say whether the bar was typed into or spoken to); nothing passes it to the planner.
@@ -172,8 +175,10 @@ export interface PressLike {
 // True when nothing blocked; when something did, it has already said so (or refocused) and
 // logged why, naming `who`.
 function passesGuards(
-  deps: Pick<InstructionHotkeyDeps, "shell" | "dictation" | "voice" | "speech" | "chain" | "overLimit">,
+  deps: Pick<InstructionHotkeyDeps, "shell" | "dictation" | "voice" | "speech" | "chain" | "pauseAfterStep" | "overLimit">,
   who: "instruction hotkey" | "island instruction" | "ask again",
+  // Make this press again, once a task's step is over.
+  again?: () => void,
 ): boolean {
   const { shell, dictation, voice, speech, chain } = deps;
   // 1. Dictation and the instruction bar share one microphone AND, while dictation is
@@ -265,6 +270,9 @@ function passesGuards(
   //    one. Blocking it (rather than queueing it) is the conservative reading: the plan the
   //    user already approved of finishes, and they repeat themselves once.
   if (chain?.isRunning() === true) {
+    const kept = again === undefined ? "no" : (deps.pauseAfterStep?.(again) ?? "no");
+    if (kept === "taken") console.log(`[main] ${who} kept: the task pauses after this step`);
+    if (kept !== "no") return false;
     console.log(`[main] ${who} ignored - a chain is still running`);
     shell.narrate(CHAIN_RUNNING);
     speech?.speak(toSpokenLine(CHAIN_RUNNING));
@@ -287,10 +295,10 @@ function passesGuards(
 export function createOnInstructionHotkey(deps: InstructionHotkeyDeps): (options?: { prefill?: string }) => void {
   const { shell, voice, speech, detach, runInstruction, now, submitted, realtime, hold } = deps;
 
-  return (options?: { prefill?: string }): void => {
+  return function press(options?: { prefill?: string }): void {
     const prefill = options?.prefill;
     const asking = prefill !== undefined;
-    if (!passesGuards(deps, asking ? "ask again" : "instruction hotkey")) return;
+    if (!passesGuards(deps, asking ? "ask again" : "instruction hotkey", () => press(options))) return;
 
     // 4a. (M23) Nothing blocked the press. The job that had the bar — if one is still working —
     //     is detached HERE, before the bar is reset for the new instruction: from this line on

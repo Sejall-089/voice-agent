@@ -462,6 +462,15 @@ until then M44's lines stand as written.
     - a submit: a form's button whose type is `submit` or missing, an `<input type=submit|image>`, a
       `form`-attributed submitter, and Enter;
     - a link or button with `download`.
+  - **Not asked about any more, on the CDP tiers (her calls, 2026-12-24, after the live pass; F3 and F4).** Both are read
+    from the page's structure, and again from the live page just before the click. A risky name on a send's button still asks.
+    - **A search's own button,** when her words ask to search, find or look something up, and the form can only fetch: GET,
+      nothing on the button changing that, one text box, which is a search box, and no password, card, code, file or
+      long-text field. Enter still asks, because it acts wherever the keyboard is.
+    - **A check box or radio button in a form with its own send button,** whatever its name: it counts only once the form
+      is sent, and the send still asks. It asks as before outside a form, as a switch, or when the markup says it acts on
+      change (`onchange`, `oninput`, `onclick`). A page that acts on a tick from its script alone can't be told apart
+      (SECURITY.md).
   - **Confirmed, on the UI Automation tier:** every press of anything in the page that is not a link, plus the
     risky names and keys. **As built (M45f), changed on her call 2026-12-23:** an act on anything whose name or HTML id
     holds a risky word (M44's names and the web words), as on the other tiers; it was every button at first. A button
@@ -13028,6 +13037,53 @@ Post-v0:
             scroll, so the model said truthfully that the archive was still out of view; 0 of 3 before). Impossible 2 of 3
             `cannot`; the third pressed the page's Options menu button three times and the going-round stop ended it: the
             fake does not open that menu, so it is a limit of the fake, and the stop did what it is for.
+      - **Her live pass, 2026-12-24: 26 of 40 boxes ticked** (`docs/M45-live-checklist.md`), findings F1 to F18.
+      - **The fixes for F1 to F18, built 2026-12-24. Plan approved by Sejal in Plan Mode. Full process.** Her answers: pressing
+        Search and ticking a box in a form stop asking (F3, F4; §2 changed); a plain "search for…" stays on the site in
+        front, for a short list of sites (F14); a sign-in page gets the username only (F9); the browser's own settings stay
+        Show me (F11, nothing built). Not seen by her yet: the re-watch is §11 of the checklist.
+          - **F18, pausing.** The keyboard is never handed back while a task is paused: the pause is asked about before each
+            look, after the model answers and just before the hand-back (`JobGate.waitIfPaused`, `isPaused`), and a list
+            read before a pause is never acted on after it. A press during a step is kept: the step ends, the task pauses,
+            and the bar opens (`JobManager.pauseAfterStep`). Resume brings the task's window back, or says it couldn't.
+          - **F1, no extension.** Only "nothing is listening there" (`ECONNREFUSED`) sends a task on to UI Automation. A
+            timeout or a dropped connection still ends it, because that tier can't see a form's send.
+          - **F6, F10, F12 to F15: her words reach the right tool** (`core/webRequest.ts`, beside G1 to G3; each only when the
+            task engine runs, and every gate stays):
+            - a plan made only of tasks, or an open and then tasks, is one task with her whole request;
+            - "search this site…" and "search here…" picked as `readPage` are a task;
+            - a plain search on YouTube, Wikipedia, Amazon, GitHub, Reddit or Spotify is a task there, unless her words say
+              the web or name another of them. The site is compared on the PC; nothing new is sent;
+            - an act on the page in front, answered in words, read, or about to be refused, is a task. Never for "my…"/"our…";
+            - `pointAt` under "show me how to…" or "walk me through…" is a walkthrough, and a browser's open tabs are listed
+              as "open tab";
+            - a request that is only a key the app never presses is refused before a task starts.
+          - **F2, F5, F7, F8, F9, F16, F17:**
+            - a task's question stops being read out once she answers, and is read without the site's address or the number;
+            - the box goes when the click is sent;
+            - the end line is asked for in ten words;
+            - the username is filled, and the password and signing in are left to her;
+            - a click outside the box that changes the window in front makes the walkthrough look again;
+            - a refused plan's log keeps a task's goal as a length.
+          - **Tests:** 7,491 passed, 205 skipped, 289 files. **Mutation passes in copies: 160 of 164 caught**, after tests
+            were added for the ones that first survived. Of the other four, two are equivalent ("stopped" told as "paused",
+            and a press inside the box also being followed: the wait is already over), and two broke a condition that did
+            nothing, which was then removed.
+          - **Check scripts, throwaway browsers and the local test site:** all passed on the final code: `web-act-check` 52,
+            `web-task-check` 21, `plain-task-check` 37 in Chrome and Brave and 36 in Edge, `extension-check` 23 and 29 with a
+            window, `task-windows-check` 7. The box goes about 0.1 s after the click where the page took 1.2 s to settle.
+          - **The eval, about $1.09 of the $1.10 approved** (scored on what the app runs; the model alone in brackets):
+            - **the nine phrases from her pass, three tries each:** Realtime 27 of 27 with the screen off (15) and 25 of 27
+              with it on (13); chat 27 of 27 (24). Both misses are "open the Options menu", pointed at instead of pressed;
+            - **the 14 old cases:** Realtime 28 of 28 with the screen off (16) and 28 of 28 on (21), two tries each; chat 14
+              of 14, one try each. The two forms refused in words on 2026-12-23 now run;
+            - **whole tasks:** the search 2 of 2, with no question; the sign-in page 2 of 2, only the username filled. All
+              four end lines were ten words or fewer.
+          - **Gaps, named:**
+            - **F16's second half is not reproduced.** In a throwaway Brave, in two window sizes, Settings read as in view and
+              in its right place after `scrollTo`. Why her box was on the menu's arrow is still unknown;
+            - a page that acts on a tick from its script alone can't be told from one that waits for the form's send;
+            - "open the bookmarks" in a browser can become a task that ends "I couldn't finish it".
       - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
         `tests/VoiceDownloader.test.ts`, and 6 to 12 tests went missing from the count.
           - **Reproduced:** that file run over and over, 5 or 6 at a time: 12 of 360 runs died. Every sync file call,

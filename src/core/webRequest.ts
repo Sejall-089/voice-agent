@@ -1,5 +1,5 @@
-import { OPENER } from "./linkRequest.ts";
-import { pastFillers, wordsOf } from "./pageRequest.ts";
+import { asksForOwnLink, OPENER } from "./linkRequest.ts";
+import { PAGE_READER, pastFillers, wordsOf } from "./pageRequest.ts";
 import type { FrontKind } from "./types.ts";
 
 // A request to act on a site must not be cut down to opening it, or to a web search (M45 eval, R1 and R2).
@@ -54,11 +54,6 @@ export function taskInsteadOfOpen(instruction: string, chosen: string, taskRuns:
   return taskRuns && chosen === OPENER && opensThenActs(instruction);
 }
 
-// R1's plan shape: exactly `openTarget` then `task` (names already canonical), under the same words.
-export function chainOpensThenTask(instruction: string, steps: readonly { tool: string }[], taskRuns: boolean): boolean {
-  return taskRuns && steps.length === 2 && steps[0]?.tool === OPENER && steps[1]?.tool === TASK && opensThenActs(instruction);
-}
-
 const SEARCH_VERBS: readonly (readonly string[])[] = [["search"], ["look", "up"]];
 const SCOPE_LEADS: ReadonlySet<string> = new Set(["this", "the", "current"]);
 const SCOPES: ReadonlySet<string> = new Set(["site", "website", "page", "webpage", "tab"]);
@@ -71,6 +66,133 @@ export function searchesThisSite(instruction: string): boolean {
   if (!searches) return false;
   if (words.includes("here")) return true;
   return words.some((word, i) => SCOPE_LEADS.has(word) && SCOPES.has(words[i + 1] ?? ""));
+}
+
+// --- M45's live pass (Sejal, 2026-12-24, docs/M45-live-checklist.md F6, F10, F13 to F15) ---------------------------------
+//
+// More shapes of the same fault: what she asked for was an act, and the planner picked something that can't do it. Same
+// terms as above: her own words decide, a task must really be able to run, and the task keeps every gate.
+
+const startsWithAny = (words: readonly string[], at: number, phrases: readonly (readonly string[])[]): boolean =>
+  phrases.some((phrase) => startsWith(words, at, phrase));
+
+// The request's own words, and where they begin.
+function request(instruction: string): { words: string[]; at: number } {
+  const words = wordsOf(instruction);
+  return { words, at: pastFillers(words) };
+}
+
+// F10. A plan that is only tasks, or that opens something and is then only tasks, is ONE task: it is what a task does.
+// After `openTarget` her words must ask for an act (as R1); `openApp` needs no such check, because the app it opens is where
+// the task then works. "task" alone in a plan is the same shape.
+export function planIsOneTask(instruction: string, tools: readonly string[], taskRuns: boolean): boolean {
+  const [first, ...rest] = tools;
+  if (first === undefined || rest.some((tool) => tool !== TASK)) return false;
+  // Whether or not one can run here: when it can't, `startTask` is what says why.
+  if (first === TASK) return true;
+  if (!taskRuns || rest.length === 0) return false;
+  return first === APP_OPENER || (first === OPENER && opensThenActs(instruction));
+}
+
+export const APP_OPENER = "openApp";
+// A task beside anything else in one plan (M44: a task is never a step). Said without the tool's name.
+export const TASK_IN_A_PLAN = "I can't do that together with the rest in one go, so I didn't start. Ask me for one thing at a time.";
+
+// F15. Her words BEGIN with the search and name the site, not the page: "search this site for lofi", "search here for
+// lofi". "Search this page for the price" reads the page, so it is left alone.
+const SITES: ReadonlySet<string> = new Set(["site", "website"]);
+export function searchesTheSite(instruction: string): boolean {
+  const { words, at } = request(instruction);
+  if (!startsWithAny(words, at, SEARCH_VERBS)) return false;
+  return words.includes("here") || words.some((word, i) => SCOPE_LEADS.has(word) && SITES.has(words[i + 1] ?? ""));
+}
+
+// F14 (her call, 2026-12-24). A plain "search for lofi" or "look up lofi", with nothing in it that says the web.
+const WEB_WORDS: ReadonlySet<string> = new Set(["web", "internet", "online", "google", "bing", "net"]);
+export function searchesPlainly(instruction: string): boolean {
+  const { words, at } = request(instruction);
+  return startsWithAny(words, at, SEARCH_VERBS) && !words.some((word) => WEB_WORDS.has(word));
+}
+
+// The sites a plain search stays on, by exact host: each has a search of its own that people mean when they are on it.
+// Closed on purpose; anywhere else a plain search is the web's.
+const SEARCHED_SITES: Readonly<Record<string, RegExp>> = {
+  youtube: /^((www|m|music)\.)?youtube\.com$/,
+  wikipedia: /^([a-z-]+\.)?(m\.)?wikipedia\.org$/,
+  amazon: /^((www|m)\.)?amazon\.(com|in|co\.uk|ca|com\.au|de|fr|it|es|nl|pl|se|ie|co\.jp|com\.mx|com\.br|ae|sa|sg|com\.tr|com\.be|eg)$/,
+  github: /^(www\.)?github\.com$/,
+  reddit: /^((www|old|new|m)\.)?reddit\.com$/,
+  spotify: /^open\.spotify\.com$/,
+};
+// Is the page in front one of them, and do her words not name another ("search YouTube for lofi", on Amazon)?
+export function searchStaysOn(instruction: string, host: string | null | undefined): boolean {
+  if (typeof host !== "string") return false;
+  const words = wordsOf(instruction);
+  const sites = Object.entries(SEARCHED_SITES);
+  const here = sites.find(([, site]) => site.test(host.toLowerCase()))?.[0];
+  return here !== undefined && !sites.some(([name]) => name !== here && words.includes(name));
+}
+
+// F6b. An act on the page in front, by her first word. Some words are an act by themselves; others only with something on
+// the page named after them ("print the recipe", never "print money", "open the archive", never "open YouTube").
+const ALWAYS_ACTS: readonly (readonly string[])[] = [["press"], ["click"], ["tick"], ["untick"]];
+const ACTS_ON: readonly (readonly string[])[] = [
+  ["open"], ["print"], ["fill"], ["fill", "in"], ["fill", "out"], ["select"], ["choose"], ["turn", "on"], ["turn", "off"],
+];
+const POINTED: ReadonlySet<string> = new Set(["the", "this", "that"]);
+export function asksForAPageAct(instruction: string): boolean {
+  const { words, at } = request(instruction);
+  if (startsWithAny(words, at, ALWAYS_ACTS)) return words[at + 1] !== undefined;
+  if (ACTS_ON.some((verb) => startsWith(words, at, verb) && POINTED.has(words[at + verb.length] ?? ""))) return true;
+  const end = words.length - 1;
+  return words[at] === "add" && words[end - 2] === "to" && ["my", "the"].includes(words[end - 1]!) && ["basket", "cart"].includes(words[end]!);
+}
+
+// F6a. Her first word asks for an act of any kind. Used only where the tool the model picked has just REFUSED, so what is
+// replaced is a refusal. Never for something of her own ("open my dashboard"): that refusal says how to teach it.
+const LOOKS: ReadonlySet<string> = new Set(["search", "look", "find", "watch"]);
+export function asksForAnAct(instruction: string): boolean {
+  const { words, at } = request(instruction);
+  if (words[at + 1] === undefined || LOOKS.has(words[at]!) || asksForOwnLink(instruction)) return false;
+  return startsWithAny(words, at, ACT_VERBS) || startsWithAny(words, at, [["print"], ["launch"]]);
+}
+
+// F13a. To be shown HOW is to be walked through it, not pointed at one thing. "Where is…" and "how do I…" point once.
+const TEACH_LEADS: readonly (readonly string[])[] = [["show", "me", "how", "to"], ["show", "me", "how", "i"], ["walk", "me", "through"], ["teach", "me"], ["guide", "me"]];
+export function asksToBeWalkedThrough(instruction: string): boolean {
+  const { words, at } = request(instruction);
+  return startsWithAny(words, at, TEACH_LEADS);
+}
+
+// Why a task ran in place of what the model picked (PlannerOutcome.taskInstead).
+export type TaskInstead = "open" | "search" | "several" | "site" | "act" | "shown" | "refused";
+
+export const POINTER = "pointAt";
+
+// The one place the lone-call rules are put together. `chosen` is null when the model answered in words. The site rule
+// (F14) needs the page's address, so it is the planner's to ask last (`needsSite`, `searchStaysOn`).
+export function taskInsteadOf(instruction: string, chosen: string | null, front: FrontKind): { why: TaskInstead; mode: "show" | "do" } | null {
+  if (chosen !== null && taskInsteadOfOpen(instruction, chosen, true)) return { why: "open", mode: "do" };
+  if (chosen === POINTER && asksToBeWalkedThrough(instruction)) return { why: "shown", mode: "show" };
+  if (front !== "browser") return null;
+  if (chosen !== null && taskInsteadOfSearch(instruction, chosen, front, true)) return { why: "search", mode: "do" };
+  if (chosen !== null && chosen !== PAGE_READER) return null;
+  if (searchesTheSite(instruction)) return { why: "search", mode: "do" };
+  return asksForAPageAct(instruction) ? { why: "act", mode: "do" } : null;
+}
+
+// Whether words alone, with no tool, could be one of these: the window in front is read only then.
+export function mayActOnThePage(instruction: string): boolean {
+  return searchesTheSite(instruction) || asksForAPageAct(instruction);
+}
+
+export function needsSite(instruction: string, chosen: string, front: FrontKind): boolean {
+  return chosen === WEB_SEARCHER && front === "browser" && searchesPlainly(instruction);
+}
+
+// F6a: may a refusal of this tool become a task?
+export function actsAfterRefusal(instruction: string, chosen: string, front: FrontKind): boolean {
+  return (chosen === OPENER || chosen === POINTER) && front === "browser" && asksForAnAct(instruction);
 }
 
 // R2: a lone `webSearch` to run as a task instead. Only with a browser in front: with no site there, "this site" names

@@ -157,8 +157,10 @@ describe("MockShell uses the same queue, and counts what was actually on screen"
 describe("JobShell.confirm — which dialog a job may open, if any", () => {
   function harness(permit: "attached" | "detached" | "none", attached: boolean, cancelled = false) {
     const asked: { message: string; detached: boolean; label: string | undefined }[] = [];
+    const aloud: (boolean | undefined)[] = [];
     const real = {
-      confirm: (message: string, options?: { detached?: boolean; approveLabel?: string }) => {
+      confirm: (message: string, options?: { detached?: boolean; approveLabel?: string; readAloud?: boolean }) => {
+        aloud.push(options?.readAloud);
         asked.push({ message, detached: options?.detached === true, label: options?.approveLabel });
         return Promise.resolve(true);
       },
@@ -172,7 +174,7 @@ describe("JobShell.confirm — which dialog a job may open, if any", () => {
       inTask: () => false,
     };
     const context = Promise.resolve({ selectedText: null, activeApp: null, activeWindowTitle: null });
-    return { shell: new JobShell(real, job, context), asked };
+    return { shell: new JobShell(real, job, context), asked, aloud };
   }
 
   it("attached permit: the ordinary dialog, label passed through", async () => {
@@ -185,6 +187,14 @@ describe("JobShell.confirm — which dialog a job may open, if any", () => {
     const { shell, asked } = harness("detached", false);
     await expect(shell.confirm("Send?", { approveLabel: "Create issue" })).resolves.toBe(true);
     expect(asked).toEqual([{ message: "Send?", detached: true, label: "Create issue" }]);
+  });
+
+  it("F2: a task's (detached dialog, job in front) was read aloud; a background job's was not", async () => {
+    const task = harness("detached", true);
+    await task.shell.confirm("Press it?");
+    const background = harness("detached", false);
+    await background.shell.confirm("Send?");
+    expect([task.aloud, background.aloud]).toEqual([[true], [false]]);
   });
 
   it("NO PERMIT: no dialog is opened at all, and the answer is no", async () => {

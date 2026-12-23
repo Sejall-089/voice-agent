@@ -94,6 +94,9 @@ export interface TaskWindowReader {
   // draws, so a box is never drawn over a window she has switched to (M15's asymmetry, pointAt.ts step 4). A
   // check that cannot say is false.
   stillInFront(): Promise<boolean>;
+  // M45 F16. Has the window in front changed since it was read: another one, or this one under a new title? Asked after she
+  // clicked outside the box. One of the app's own in front is no change.
+  movedOn?(): Promise<boolean>;
   // M44e. A new task begins (core/task/follow.ts keeps which window is the task's between rounds).
   start?(mode: TaskMode, from?: TaskStart): void;
   // M45d. The task is over, however it ended: what was held for its length is let go (the browser's connection, its
@@ -102,6 +105,9 @@ export interface TaskWindowReader {
   // M44e. The last "not in front" was the keyboard not coming back to the task's window (FOCUS_NOT_BACK), not her
   // switching.
   focusLost?(): boolean;
+  // M45 F18. She pressed Resume: the next read brings the task's window (and its tab) back to the front first, from
+  // wherever she went meanwhile.
+  resumed?(): void;
   // M45e. Aborted when she pressed Cancel on the browser's own bar during this task. Asked once `start` was called.
   cancelled?(): AbortSignal;
 }
@@ -112,6 +118,8 @@ export interface TaskStart {
   tab: string | null;
   // Her words and the goal: they only choose which of a long page's controls are listed (core/web/webControls.ts).
   wanted: string;
+  // M45 F18. Has she paused the task? The keyboard is not given back to its window then (JobGate.isPaused).
+  paused?(): boolean;
 }
 
 // What the task model answered in one round. Its calls' names and arguments are model text, read by
@@ -157,6 +165,9 @@ export interface TaskFacts {
   // The tab she is on, when it is one a task can start from. A task that finds her on another one by its first round
   // stops: what she asked was about this page.
   tab: string | null;
+  // M45 F14. The site of the page she is on, from its address (never its title); absent when there is none to work in.
+  // Compared on this PC with a short list; never logged, and not sent by this.
+  site?: string;
   // M44 F11. The window in front when she pressed the hotkey was the Voice Agent window. The hotkey's snapshot skips
   // the app's own windows (M16.11), so without this the task would run in the window BEHIND it (live: dark mode was
   // turned on in Claude). A task is refused instead.

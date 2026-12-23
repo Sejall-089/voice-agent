@@ -707,6 +707,21 @@ describe("a task under way (M44e)", () => {
     expect(manager.views().map((job) => job.id)).toEqual([id]);
   });
 
+  it("M45 F18: a press kept for the end of the step is made once, the first one, however often the key repeats", async () => {
+    const { manager, gate } = await taskJob();
+    gate.holdForTask?.(true);
+    await gate.enterStep(step("pressControl", true));
+    const made: string[] = [];
+    expect(manager.pauseAfterStep(() => made.push("first"))).toBe("taken");
+    expect(manager.pauseAfterStep(() => made.push("second"))).toBe("already");
+    expect(made).toEqual([]);
+    gate.leaveStep();
+    expect(made).toEqual(["first"]);
+    await gate.enterStep(step("pressControl", true));
+    gate.leaveStep();
+    expect(made).toEqual(["first"]);
+  });
+
   it("an ordinary job is never a task", async () => {
     const { manager } = harness();
     const id = manager.submit("summarize this");

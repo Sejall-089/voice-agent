@@ -23,6 +23,28 @@ import { call, fixtureWindow, taskTool } from "../fakes/task.ts";
 
 const ON: TaskFacts = { pointing: true, english: true, browser: "none", tab: null, ownInFront: false };
 
+describe("a browser's open tabs (M45 F13)", () => {
+  const tabsIn = (target: TaskWindow["target"]): string => {
+    const base = taskWindow(fixtureWindow("notepad"));
+    const one = base.controls[0]!;
+    const at = (number: number, name: string, y: number, controlType = "TabItem") =>
+      ({ ...one, number, name, controlType, rect: { x: 300, y: base.windowRect.y + y, width: 120, height: 40 } });
+    const window = { ...base, target, controls: [at(1, "Settings - Shop", 9), at(2, "Details", 140), at(3, "Settings", 9, "Button")] };
+    return buildTaskRequest({ instruction: "x", goal: "x", mode: "show", window, history: [], reask: false });
+  };
+
+  it("are said to be that; a tab inside the page, and a button beside them, are not", () => {
+    const text = tabsIn("browser");
+    expect(text).toContain('1. open tab "Settings - Shop"');
+    expect(text).toContain('2. TabItem "Details"');
+    expect(text).toContain('3. Button "Settings"');
+  });
+
+  it("in any other app a tab is a tab", () => {
+    expect(tabsIn("ordinary")).toContain('1. TabItem "Settings - Shop"');
+  });
+});
+
 describe("the task meta-tool", () => {
   it("reads a goal and a mode", () => {
     expect(parseTask({ goal: " turn on  word wrap ", mode: "do" })).toEqual({ goal: "turn on word wrap", mode: "do" });

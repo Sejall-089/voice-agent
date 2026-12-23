@@ -416,6 +416,26 @@ describe("runInstruction prints what the model sent when it was refused", () => 
     expect(line).toContain('"title":"T"');
   });
 
+  it("F17: a task in a refused plan is printed without what it was for", async () => {
+    const lines = await run({
+      status: "refused",
+      tool: null,
+      result: "no",
+      chain: { completed: 0, total: 2 },
+      proposed: {
+        plan: [
+          { tool: "functions.task", arguments: { goal: "press the Otters link", mode: "do" }, describe: "open Otters" },
+          { tool: "task", arguments: { goal: 7, mode: "the Badgers link" }, describe: "and Badgers" },
+          { tool: "summarize", arguments: { text: "kept" }, describe: "kept too" },
+        ],
+      },
+    });
+    const line = lines.find((entry) => entry.startsWith("[main] refused plan, as sent: "))!;
+    expect(line).not.toMatch(/Otters|Badgers/);
+    expect(line).toContain('{"tool":"functions.task","goalChars":21,"mode":"do"},{"tool":"task","goalChars":0,"mode":null}');
+    expect(line).toContain("kept too");
+  });
+
   it("prints a refused single tool name", async () => {
     const lines = await run({
       status: "no_tool",

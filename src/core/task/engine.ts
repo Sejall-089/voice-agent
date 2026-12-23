@@ -54,7 +54,8 @@ export interface TaskSetup {
 //   switched:   the window read this round is no longer in front, so nothing was drawn;
 //   stopped:    the job was stopped while the step waited on her;
 //   asked:      the page opened a dialog of its own (M45c), which is hers to answer.
-export type StepEnd = "no-press" | "no-presses" | "switched" | "stopped" | "asked";
+//   paused:     she pressed the hotkey while the step waited for her click (M45 F18). The run waits for Resume.
+export type StepEnd = "no-press" | "no-presses" | "switched" | "stopped" | "asked" | "paused";
 
 // What a step's tool is told about the task it is part of (`ToolDeps.task`). Set by the engine, never by a model.
 export interface TaskStepDeps {
@@ -70,9 +71,15 @@ export interface TaskStepDeps {
   index: number;
   // M44c. The job's Stop (the notch's ×): a wait on her ends when it is aborted.
   signal: AbortSignal;
+  // M45 F18. She pressed the hotkey during this step (JobGate.pausing): a wait on her click ends too.
+  pausing: AbortSignal;
   presses: PressWatch;
   // M44c. Is the window read this round still in front? (TaskWindowReader.stillInFront)
   stillInFront(): Promise<boolean>;
+  // M45 F16. Has the window in front changed since this round's read? (TaskWindowReader.movedOn)
+  movedOn(): Promise<boolean>;
+  // M45 F16. She clicked something else and the window changed: the step's outcome is that, and the next round looks again.
+  wentElsewhere(): void;
   // M44c. End the whole run after this step, for a reason only the step can see. The step's own outcome is
   // still returned; the engine reads this first.
   end(why: StepEnd): void;
@@ -182,12 +189,17 @@ export function startSentence(mode: TaskMode, note: string | null): string {
   return note === null ? lead : `${note} ${lead}`;
 }
 
-// The job's gate, with the clock stopped while the run waits on her: a paused job (enterStep) and a confirm
-// (from beforeConfirm until the handler starts, or the step ends).
-export function clockedGate(gate: JobGate, clock: TaskClock): JobGate {
+const NEVER_STOPPED: AbortSignal = new AbortController().signal;
+
+// The job's gate, with the clock stopped while the run waits on her: a paused job (waitIfPaused, enterStep) and a
+// confirm (from beforeConfirm until the handler starts, or the step ends). A gate that can't be paused never is.
+export function clockedGate(gate: JobGate, clock: TaskClock): JobGate & Required<Pick<JobGate, "waitIfPaused" | "isPaused" | "pausing">> {
   return {
     ...(gate.stopped === undefined ? {} : { stopped: gate.stopped }),
     admit: (plan) => gate.admit(plan),
+    waitIfPaused: () => clock.waitingOnUser(() => gate.waitIfPaused?.() ?? Promise.resolve({ answer: "go", waited: false })),
+    isPaused: () => gate.isPaused?.() ?? false,
+    pausing: () => gate.pausing?.() ?? NEVER_STOPPED,
     enterStep: (step) => clock.waitingOnUser(() => gate.enterStep(step)),
     leaveStep: () => gate.leaveStep(),
     beforeConfirm: () => {
@@ -202,8 +214,6 @@ export function clockedGate(gate: JobGate, clock: TaskClock): JobGate {
     ...(gate.stepSays === undefined ? {} : { stepSays: (text: string) => gate.stepSays?.(text) }),
   };
 }
-
-const NEVER_STOPPED: AbortSignal = new AbortController().signal;
 
 interface RunArgs {
   instruction: string;
@@ -239,7 +249,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
   // M45g. Every step run, as the going-round rules compare them.
   const past: PastStep[] = [];
   let round = 0;
-  setup.window.start?.(mode, { tab: args.tab ?? null, wanted: `${instruction} ${goal}` });
+  setup.window.start?.(mode, { tab: args.tab ?? null, wanted: `${instruction} ${goal}`, paused: () => gate.isPaused() });
   // The notch's Stop, or Cancel on the browser's bar: both end a model's answer and a wait on her at once.
   const stops = [args.gate.stopped, setup.window.cancelled?.()].filter((stop) => stop !== undefined);
   const signal = stops.length === 0 ? NEVER_STOPPED : AbortSignal.any(stops);
@@ -254,9 +264,20 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     return { kind: "bound", bound: which, steps: budget.steps };
   };
 
+  // M45 F18. Wait for Resume if she has paused the task. "waited": what was read or asked before it is old.
+  const resumed = async (): Promise<"going" | "waited" | TaskEnd> => {
+    const { answer, waited } = await gate.waitIfPaused();
+    if (answer !== "go") return { kind: answer === "expired" ? "expired" : "stopped", steps: budget.steps };
+    if (waited) setup.window.resumed?.();
+    return waited ? "waited" : "going";
+  };
+
   for (;;) {
     round += 1;
     if (signal.aborted) return { kind: "stopped", steps: budget.steps };
+    // Before anything looks at her window: the look itself gives it the keyboard.
+    const before = await resumed();
+    if (typeof before === "object") return before;
     const stepBound = budget.beforeStep();
     if (stepBound !== null) return bound(stepBound);
 
@@ -267,6 +288,8 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
       const read = await setup.window.read();
       window = "controls" in read ? read : taskWindow(read);
     } catch (error) {
+      // She paused it during the look, so what the look ran into says nothing. (`Paused` is thrown only then.)
+      if (gate.isPaused()) continue;
       if (error instanceof NotBroughtBack) {
         log({ tool: null, controlType: null, tier: null, outcome: "focus-lost", ms: now() - readStarted });
         return { kind: "failed", why: "focus", steps: budget.steps };
@@ -325,6 +348,12 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
       log({ tool: "cannot", controlType: null, tier: null, outcome: "cannot", ms: 0 });
       return { kind: "cannot", reason: answer.reason, steps: budget.steps };
     }
+    // The step was picked from a window she has had back since. From here to `runStep`'s own `enterStep` nothing is
+    // awaited, so no press can come between.
+    const after = await resumed();
+    if (typeof after === "object") return after;
+    if (after === "waited") continue;
+
     // The engine's own check, behind the menu's: an acting tool never runs in "Show me".
     const chosen = answer.tool;
     const tool = setup.tools.find((entry) => entry.name === chosen);
@@ -345,6 +374,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     const started = now();
     let ended: StepEnd | null = null;
     let handed = false;
+    let elsewhere = false;
     const ran = await runStep(tool, answer.input, {
       index: budget.steps,
       gate,
@@ -356,8 +386,13 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
         clock,
         index: budget.steps,
         signal,
+        pausing: gate.pausing(),
         presses: setup.presses ?? NO_PRESSES,
         stillInFront: () => setup.window.stillInFront().catch(() => false),
+        movedOn: async () => (await setup.window.movedOn?.()) ?? false,
+        wentElsewhere: () => {
+          elsewhere = true;
+        },
         end: (why) => {
           ended = why;
         },
@@ -383,6 +418,12 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
         return { kind: "stopped", steps: done };
       }
       switch (endedBy) {
+        case "paused":
+          // Not a step: the same one may be picked again after Resume, so it is not counted as going round either.
+          log({ tool: tool.name, controlType, tier, outcome: "paused", ms });
+          budget.steps = done;
+          past.pop();
+          continue;
         case "no-press":
           log({ tool: tool.name, controlType, tier, outcome: "no-press", ms });
           return { kind: "no-press", steps: done };
@@ -401,7 +442,8 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     let outcome: StepOutcome;
     switch (ran.status) {
       case "ok":
-        outcome = SHOW_TOOLS.includes(tool.name) || (handed as boolean) ? { kind: "clicked" } : { kind: "ok" };
+        if (elsewhere as boolean) outcome = { kind: "elsewhere" };
+        else outcome = SHOW_TOOLS.includes(tool.name) || (handed as boolean) ? { kind: "clicked" } : { kind: "ok" };
         break;
       case "cancelled": {
         // Stop pressed (the job's signal) or the job's gate said so: stopped. Otherwise she declined a confirm.
@@ -423,8 +465,9 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
 
     // After an act in "Do it": wait for the window to settle, and stop if she has switched windows.
     if (mode === "do" && outcome.kind === "ok") {
-      const after = await setup.window.afterAct();
-      if (after === "switched") {
+      const settled = await setup.window.afterAct();
+      // Paused as the step ended: where she is now is not her leaving the task.
+      if (settled === "switched" && !gate.isPaused()) {
         log({ tool: tool.name, controlType, tier, outcome: "switched", ms: 0 });
         return { kind: "switched", steps: budget.steps };
       }

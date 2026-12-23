@@ -108,7 +108,11 @@ the task prompt's web lines, the chooser's line for sites, ARCHITECTURE.md §4o;
 tasks 23 of 24). Realtime's R1 to R3 have guards in code (2026-12-23, plan approved by her: `core/webRequest.ts` and
 `readerInsteadOfSummary`; 28 of 28 mutations; the eval scored on what the app runs: Realtime 36 of 42 screen off, 39 of 42 on,
 chat 42 of 42; spec.md §9 M45). The live checklist is written (`docs/M45-live-checklist.md`, 40 boxes; every check script
-passed on the final tree); her live pass waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+passed on the final tree). **Her live pass 2026-12-24: 26 of 40 ticked, findings F1 to F18. The fixes are built the same day, plan approved
+by her** (spec.md §9 M45): pausing never hands the keyboard back; no extension no longer fails; her words reach a task in more shapes
+(`core/webRequest.ts`); a search she asked for and a tick in a form don't ask (§2 changed, her call); F11 is not to be built. 160 of 164 mutations
+caught (2 equivalent, 2 in dead conditions since removed); the eval: Realtime 27 of 27 and 25 of 27 on her pass's phrases, every old case held; F16's box on the
+menu's arrow is unexplained. **Her re-watch is owed** (the checklist's §11, 16 boxes). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

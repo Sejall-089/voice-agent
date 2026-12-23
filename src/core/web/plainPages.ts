@@ -160,7 +160,7 @@ export class PlainPages {
   constructor(private readonly host: PlainHost) {}
 
   // Before a task: what is this browser window showing? Nothing of the page is read.
-  async look(handle: number, program: string): Promise<{ browser: BrowserFront; tab: string | null }> {
+  async look(handle: number, program: string): Promise<{ browser: BrowserFront; tab: string | null; site?: string }> {
     if (!isPlainBrowser(program)) return { browser: "unreached", tab: null };
     let seen;
     try {
@@ -172,7 +172,7 @@ export class PlainPages {
     if (seen === "unclear") return { browser: "unclear", tab: null };
     if ("refused" in seen) return { browser: seen.refused, tab: null };
     if ("blank" in seen) return { browser: "blank", tab: PLAIN_TAB + seen.blank };
-    return { browser: "plain", tab: PLAIN_TAB + seen.tab };
+    return { browser: "plain", tab: PLAIN_TAB + seen.tab, site: seen.host };
   }
 
   start(tab: string | null): void {

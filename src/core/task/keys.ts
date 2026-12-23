@@ -132,6 +132,34 @@ export function parseKeys(raw: string): KeyCombo | { refused: KeyRefusal } {
   return { label, modifiers: ordered, key: { label: key.label, vk: key.vk, extended: key.extended }, risky };
 }
 
+// M45 F12. What is said about a key off the list, whether a step named it or the whole request did.
+export const KEY_NOT_PRESSED = "I can't press that key. I only press a short list of keys.";
+
+const KEY_VERBS: ReadonlySet<string> = new Set(["press", "hit"]);
+const NEVER_ALONE = /^(f([1-9]|1[0-9]|2[0-4])|caps ?lock|num ?lock|scroll ?lock|print ?screen|prtsc)$/;
+const WINDOWS_KEY: ReadonlySet<string> = new Set(["win", "windows"]);
+
+// Her whole request is one key or combination the app never presses ("press F5", "hit ctrl+t"), so it can be refused before
+// a task starts. `words` are the request's own, lower case, past its fillers. Anything that could name a button ("press
+// Send", "press control panel") is not one: a task then finds out what it is.
+export function asksForAKeyNeverPressed(words: readonly string[]): boolean {
+  if (!KEY_VERBS.has(words[0] ?? "")) return false;
+  const rest = words.slice(words[1] === "the" ? 2 : 1);
+  const saysKey = ["key", "keys"].includes(rest[rest.length - 1] ?? "");
+  if (saysKey) rest.pop();
+  const parts = rest.flatMap((word) => word.split("+")).filter((part) => part.length > 0 && part !== "plus" && part !== "and");
+  if (NEVER_ALONE.test(parts.join(" "))) return true;
+  let at = 0;
+  while (parts[at] !== undefined && (MODIFIER_NAMES[parts[at]!] !== undefined || WINDOWS_KEY.has(parts[at]!))) at += 1;
+  const windows = parts.slice(0, at).some((part) => WINDOWS_KEY.has(part));
+  const last = parts.slice(at).join(" ");
+  if (at === 0) return false;
+  if (last === "") return windows && saysKey && at === 1;
+  const isKey = /^[a-z0-9]$/.test(last) || NEVER_ALONE.test(last) || KEYS.some(({ names }) => names.includes(last));
+  if (!isKey) return false;
+  return !isCombo(parseKeys(parts.slice(0, at).concat(last).join("+")));
+}
+
 export function isCombo(parsed: KeyCombo | { refused: KeyRefusal }): parsed is KeyCombo {
   return !("refused" in parsed);
 }

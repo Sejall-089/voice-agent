@@ -117,7 +117,7 @@ export class JobShell implements OSShell {
     if (permit === "detached") {
       // Opened by a click in the pill: not parented to the bar, and the bar is left alone.
       return this.real
-        .confirm(message, { ...options, detached: true })
+        .confirm(message, { ...options, detached: true, readAloud: this.job.isAttached() })
         .then(this.unlessCancelled);
     }
     // No permit: the job was detached without being resumed for this confirm. A dialog must

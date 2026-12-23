@@ -383,7 +383,9 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   `scrollTo`, the going-round stop) is built the same day and checked in throwaway Chrome, Brave and Edge. M45h (the
   prompt's web lines, ARCHITECTURE.md §4o, the docs) is done the same day. The eval ran 2026-12-23, and Realtime's three
   wrong picks it found got guards in code. The live checklist is written (`docs/M45-live-checklist.md`, 40 boxes; every
-  check script passed on the final tree). Next: her live pass, on her say. No live pass yet.
+  check script passed on the final tree). Her live pass
+  2026-12-24 ticked 26 of 40 and found F1 to F18; the fixes are built the same day (plan approved by her; spec.md §9 M45), with 7,491 tests
+  passed. Next: her re-watch, the checklist's §11 (16 boxes).
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

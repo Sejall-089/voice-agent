@@ -16,6 +16,7 @@ import type { FrontAppFacts } from "./screen/frontApp.ts";
 import type { LLMPurpose } from "./llm/usage.ts";
 import type { SpokenText } from "./speech.ts";
 import type { SpeechStore } from "./speechStore.ts";
+import type { TaskInstead } from "./webRequest.ts";
 import type { Risk, ToolRisk } from "./risk.ts";
 import type { Feature } from "./setup.ts";
 import type { TaskStepDeps } from "./task/engine.ts";
@@ -1275,7 +1276,9 @@ export interface PlannerOutcome {
   // M45 eval, R1 and R2. Present only when the model chose openTarget for "go to <site> and <act>" ("open") or
   // webSearch for "search this site" in a browser ("search"), so the task ran instead (core/webRequest.ts). The
   // `[main]` line says "[task for open then act]" or "[task for a site search]".
-  taskInstead?: "open" | "search";
+  // M45's live pass: and "several" (a plan of tasks), "site" (a plain search on a site with its own), "act" (words or a
+  // read for an act on the page), "shown" (a walkthrough for "show me how"), "refused" (after a refusal).
+  taskInstead?: TaskInstead;
   // M43c part 2. Present only for a run of the file picked in the open-file dialog (Planner.readChosenFile).
   // The `[main]` line says "[file chosen]".
   fileChosen?: true;

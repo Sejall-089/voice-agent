@@ -92,6 +92,10 @@ export interface ConfirmOptions {
   // a question that is open in it, and does not stop the app speaking.
   // Set by the job's shell from where the job stands, never by a tool or a model.
   detached?: boolean;
+  // M45 F2. A detached confirm whose own question is being read aloud: a task's, which is under way in front of her while
+  // the island has stepped aside. Once it is answered the reading stops, as an attached one's does. A background job
+  // says nothing, so what is being spoken then belongs to something else and is left alone. Set by the job's shell.
+  readAloud?: boolean;
   // M39e. The registered name of the tool asking, so the confirm window can show its service's
   // icon (core/notch/confirm.ts). The planner passes `tool.name`, the name the registry holds:
   // it picks an icon and nothing else, and it is never shown as text.

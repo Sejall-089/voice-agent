@@ -47,7 +47,7 @@ describe("before a task: what is the window in front?", () => {
     const { chrome, pages } = world();
     chrome.tab(HERS, "links");
     const tab = chrome.tab(HERS, "form");
-    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: tab.id });
+    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: tab.id, site: "www.example.com" });
     expect([chrome.open, chrome.downloads]).toEqual([0, "on"]);
     // The page itself was not connected to.
     expect(tab.page.sent).toEqual([]);
@@ -57,9 +57,9 @@ describe("before a task: what is the window in front?", () => {
     const { chrome, pages } = world();
     const hidden = chrome.tab(HERS, "links", { title: "Same" });
     const tab = chrome.tab(HERS, "form", { title: "Same" });
-    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: tab.id });
+    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: tab.id, site: "www.example.com" });
     chrome.show(hidden.id);
-    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: hidden.id });
+    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: hidden.id, site: "www.example.com" });
   });
 
   it.each([
@@ -167,7 +167,7 @@ describe("before a task: what is the window in front?", () => {
       reads += 1;
       return (await list()).map((window) => (reads < 3 ? { ...window, title: "Loading - Google Chrome" } : window));
     };
-    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: tab.id });
+    expect(await pages.look(HERS)).toEqual({ browser: "page", tab: tab.id, site: "www.example.com" });
   });
 });
 
@@ -186,6 +186,39 @@ describe("a task's page", () => {
     expect(chrome.connections).toBe(1);
     await pages.finish();
     expect([chrome.open, chrome.downloads, chrome.putBacks]).toEqual([0, "on", 1]);
+  });
+
+  // M45 F18.
+  it("after Resume its tab is put in front again; one she closed is not opened again", async () => {
+    const { chrome, pages } = world();
+    const tab = chrome.tab(HERS, "links", { title: "Same" });
+    const other = chrome.tab(HERS, "form", { title: "Other" });
+    chrome.show(tab.id);
+    pages.start(tab.id);
+    await pages.read(HERS, ABOUT);
+    chrome.show(other.id);
+    await expect(pages.read(HERS, ABOUT)).rejects.toThrow(SwitchedAway);
+    await pages.comeBack();
+    expect(names(await pages.read(HERS, ABOUT)).length).toBeGreaterThan(0);
+    chrome.show(other.id);
+    chrome.closeTab(tab.id);
+    await pages.comeBack();
+    await expect(pages.read(HERS, ABOUT)).rejects.toThrow(SwitchedAway);
+  });
+
+  it("after Resume a tab that is showing is left alone", async () => {
+    const { chrome, pages } = world();
+    const tab = chrome.tab(HERS, "links");
+    pages.start(tab.id);
+    await pages.read(HERS, ABOUT);
+    const shown: string[] = [];
+    const show = chrome.show.bind(chrome);
+    chrome.show = (id) => {
+      shown.push(id);
+      show(id);
+    };
+    await pages.comeBack();
+    expect(shown).toEqual([]);
   });
 
   // M45g. scrollTo's scroll goes to the hands of the task's tab, as an act does.

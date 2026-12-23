@@ -82,6 +82,17 @@ describe("pressing", () => {
     expect(tab.sends).toBe(1);
   });
 
+  it("F7: says it was sent just before the press, and never when nothing was", async () => {
+    const { tab, control } = onPage("form", "Send it");
+    const seen: number[] = [];
+    const told = (on: FakeTab, of: TaskControl) => run(on, (hands) => hands.act(on.window(), of, PRESS, () => void seen.push(on.clicks())));
+    expect(await told(tab, control)).toBe("ok");
+    expect(seen).toEqual([0]);
+    const covered = onPage("overlay", "Show the answer");
+    expect(await told(covered.tab, covered.control)).toBe("covered");
+    expect(seen).toEqual([0]);
+  });
+
   it("scrolls to a control out of view, and looks under the point in the PAGE's coordinates", async () => {
     const { tab, control } = onPage("acts", "Far down");
     expect(control.web!.outOfView).toBe("below");
@@ -251,6 +262,78 @@ describe("no more than was confirmed", () => {
     const button = onPage("form", "Preview");
     button.tab.element("#preview").setAttribute("name", "delete-account");
     expect(await act(button.tab, button.control, PRESS)).toBe("unconfirmed");
+  });
+});
+
+describe("not asked about, so it must still be that (F3, F4)", () => {
+  const SEARCH: ActRequest = { action: "invoke", searching: true };
+
+  it("a search is sent; one that has become something else is not", async () => {
+    const search = onPage("search", "Search");
+    expect(search.control.web!.searches).toBe(true);
+    expect(await act(search.tab, search.control, SEARCH)).toBe("ok");
+    expect(search.tab.sends).toBe(1);
+    const changes: ((tab: FakeTab) => void)[] = [
+      (tab) => tab.element("form").setAttribute("method", "post"),
+      (tab) => tab.element("form button").setAttribute("formmethod", "POST"),
+      (tab) => tab.element("form button").setAttribute("formaction", "/order"),
+      (tab) => tab.element("#q").setAttribute("type", "password"),
+      (tab) => tab.element("form button").setAttribute("id", "place-order"),
+      (tab) => tab.element("form p, form label").setAttribute("contenteditable", "true"),
+      // More controls than are looked at.
+      (tab) => {
+        const box = tab.element("#q") as unknown as { cloneNode(): { setAttribute(name: string, value: string): void }; after(node: unknown): void };
+        for (let i = 0; i < 200; i += 1) {
+          const hidden = box.cloneNode();
+          hidden.setAttribute("type", "hidden");
+          box.after(hidden);
+        }
+      },
+      // A field called "method" answers for the form in a browser; jsdom has to be told to.
+      (tab) => {
+        tab.element("form").setAttribute("method", "post");
+        Object.defineProperty(tab.element("form"), "method", { value: "get" });
+      },
+    ];
+    for (const [at, change] of changes.entries()) {
+      const { tab, control } = onPage("search", "Search");
+      change(tab);
+      expect(await act(tab, control, SEARCH), String(at)).toBe("unconfirmed");
+      expect(tab.sends).toBe(0);
+      // Changed only as the pointer arrives: the hit test's own look sees it.
+      const late = onPage("search", "Search");
+      late.tab.before.set("Input.dispatchMouseEvent", () => change(late.tab));
+      expect(await act(late.tab, late.control, SEARCH), `late ${at}`).toBe("unconfirmed");
+      expect(late.tab.sends).toBe(0);
+    }
+  });
+
+  it("asked about, it is sent as approved", async () => {
+    const { tab, control } = onPage("search", "Search");
+    tab.element("form").setAttribute("method", "post");
+    expect(await act(tab, control, PRESS)).toBe("ok");
+    expect(tab.sends).toBe(1);
+  });
+
+  it("a tick in a form is made; one that acts by itself now, or has left the form, is not", async () => {
+    const risky = (tab: FakeTab): TaskControl => ({ ...tab.control("Send me the newsletter") });
+    const ok = new FakeTab("form");
+    expect(risky(ok).web!.waits).toBe(true);
+    expect(await act(ok, risky(ok), { action: "toggle" })).toBe("ok");
+    expect(ok.element("[name=news]").checked).toBe(true);
+    // Its name is harmless, so only a risky one shows the difference: the page's name for it is read as it is now.
+    for (const change of [
+      (tab: FakeTab) => tab.element("form").setAttribute("onchange", "send()"),
+      (tab: FakeTab) => tab.element("[name=news]").setAttribute("onclick", "send()"),
+      (tab: FakeTab) => tab.element("body").append(tab.element("[name=news]").closest("label")!),
+    ]) {
+      const tab = new FakeTab("form");
+      const control = risky(tab);
+      tab.element("[name=news]").setAttribute("id", "agree");
+      change(tab);
+      expect(await act(tab, control, { action: "toggle" })).toBe("unconfirmed");
+      expect(tab.element("[name=news]").checked).toBe(false);
+    }
   });
 });
 

@@ -26,7 +26,8 @@ export const ACT_RECT_SLACK = 4;
 
 // What an act asks for. The text of `value` is data typed into her app; it is never logged.
 export type ActRequest =
-  | { action: "invoke" }
+  // `searching`, M45 F3: a search she was not asked about, because her words ask for one. The page is held to it.
+  | { action: "invoke"; searching?: true }
   | { action: "toggle" }
   | { action: "expand"; open: boolean }
   | { action: "select" }
@@ -109,7 +110,9 @@ export interface ActWindow {
 // What acts, in main (the UIA host and the input host); a fake in tests. Every method checks the window it is given
 // is still the one in front before it does anything.
 export interface TaskHands {
-  act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome>;
+  // M45 F7. `sent` is told just before the act reaches a web page, when it can be said; the act returns once the page has
+  // settled.
+  act(window: ActWindow, control: TaskControl, request: ActRequest, sent?: () => void): Promise<ActOutcome>;
   typeText(window: ActWindow, text: string): Promise<KeysOutcome>;
   pressKeys(window: ActWindow, combo: KeyCombo): Promise<KeysOutcome>;
   // M45d. Where a web page's control is on the screen now, scrolled into view, or null when that can't be said. A desktop
@@ -124,7 +127,7 @@ export interface TaskHands {
 export function handsFor(web: TaskHands, desktop: TaskHands, plain: TaskHands = NO_HANDS): TaskHands {
   const of = (window: ActWindow): TaskHands => (window.web !== undefined ? web : window.plain !== undefined ? plain : desktop);
   return {
-    act: (window, control, request) => of(window).act(window, control, request),
+    act: (window, control, request, sent) => of(window).act(window, control, request, sent),
     typeText: (window, text) => of(window).typeText(window, text),
     pressKeys: (window, combo) => of(window).pressKeys(window, combo),
     boxOf: async (window, control) => (await of(window).boxOf?.(window, control)) ?? null,

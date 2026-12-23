@@ -1,4 +1,5 @@
 import { content } from "../core/logRedact.ts";
+import { planForLog } from "../core/task/log.ts";
 import { formatTiming } from "../core/timing.ts";
 import type { Clock } from "../core/timing.ts";
 import type { ActionLog, PlannerOutcome } from "../core/types.ts";
@@ -168,6 +169,12 @@ export function createRunInstruction(
         // M45 eval, R1 to R3: a task or the page reader ran where the model chose openTarget, webSearch or summarize.
         (outcome.taskInstead === "open" ? " [task for open then act]" : "") +
         (outcome.taskInstead === "search" ? " [task for a site search]" : "") +
+        // M45's live pass, F10, F14, F6 and F13.
+        (outcome.taskInstead === "several" ? " [one task for several]" : "") +
+        (outcome.taskInstead === "site" ? " [task on the site in front]" : "") +
+        (outcome.taskInstead === "act" ? " [task for an act on the page]" : "") +
+        (outcome.taskInstead === "shown" ? " [walkthrough for show me how]" : "") +
+        (outcome.taskInstead === "refused" ? " [task after a refusal]" : "") +
         (outcome.summaryRead === true ? " [page reader for summarize]" : "");
       // M37a. Where this run's time went: heard, plan, run. Durations only.
       const timed =
@@ -189,7 +196,7 @@ export function createRunInstruction(
       // Describes included, on purpose (M29): this records what the model sent, and nothing ran.
       if (outcome.proposed?.plan !== undefined) {
         // The plan's arguments and describes are the model's words about the user's content.
-        console.log(`[main] refused plan, as sent: ${content(JSON.stringify(outcome.proposed.plan))}`);
+        console.log(`[main] refused plan, as sent: ${content(JSON.stringify(planForLog(outcome.proposed.plan)))}`);
       }
       if (outcome.proposed?.calls !== undefined) {
         // Names only: a multi-call answer's arguments are never decoded (core/llm/openai.ts).

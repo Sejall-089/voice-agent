@@ -13,6 +13,7 @@ import type { NativeRect, ToolDeps } from "../../types.ts";
 export const POINTED_AND_CLICKED = "She clicked it.";
 export const NOT_DRAWN_SWITCHED = "The window changed before I could point, so nothing was drawn.";
 export const WAIT_ENDED = "The wait for her click ended.";
+export const WENT_ELSEWHERE = "She clicked something else, and the window changed.";
 
 // How long the box is up on a control before "Do it" acts on it (her answer: about half a second), so she sees
 // where each act lands. Counted in the task's time: it is the run's, not hers.
@@ -73,15 +74,18 @@ export async function pointAndWait(task: TaskStepDeps, control: TaskControl, dep
   const rect = toScreenRect(box, display);
   await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
   try {
-    const result = await task.clock.waitingOnUser(() => task.presses.waitForPressIn(rect, PRESS_WAIT_MS, task.signal));
+    const result = await task.clock.waitingOnUser(() => task.presses.waitForPressIn(rect, PRESS_WAIT_MS, AbortSignal.any([task.signal, task.pausing]), task.movedOn));
     switch (result) {
       case "pressed":
         return POINTED_AND_CLICKED;
+      case "elsewhere":
+        task.wentElsewhere();
+        return WENT_ELSEWHERE;
       case "timeout":
         task.end("no-press");
         return WAIT_ENDED;
       case "stopped":
-        task.end("stopped");
+        task.end(task.signal.aborted ? "stopped" : "paused");
         return WAIT_ENDED;
       case "unavailable":
         task.end("no-presses");
@@ -96,22 +100,31 @@ export async function pointAndWait(task: TaskStepDeps, control: TaskControl, dep
 // The box on the control for ACT_BOX_MS, then the act, then the box goes. Drawn only while the round's window is
 // still in front, as pointAndWait's is: a window she switched to ends the run with nothing drawn and nothing acted
 // on. (The act itself checks again, in the host, at the moment it acts.)
-export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, deps: ToolDeps, act: () => Promise<T>): Promise<T> {
+//
+// M45 F7. The act says when it has been sent, and the box goes then: a page's act returns only once the page has settled,
+// and the box stood over the page that came next for a second or more.
+export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, deps: ToolDeps, act: (sent: () => void) => Promise<T>): Promise<T> {
   if (!(await task.stillInFront())) {
     task.end("switched");
     throw new UserFixableError(actRefusalSentence("not-front"));
   }
   // A page's control that can't be placed on the screen is acted on with no box: the notch still says what is happening.
   const box = await boxOf(task, control);
-  if (box === null) return await act();
+  if (box === null) return await act(() => undefined);
   const display = await deps.screen.displayForNative(box);
   const rect = toScreenRect(box, display);
   await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
+  let drawn = true;
+  const clear = (): void => {
+    if (!drawn) return;
+    drawn = false;
+    deps.screen.clearPointer();
+  };
   try {
     await deps.sleep(ACT_BOX_MS);
-    return await act();
+    return await act(clear);
   } finally {
-    deps.screen.clearPointer();
+    clear();
   }
 }
 
@@ -125,6 +138,11 @@ export function placeWords(task: TaskStepDeps): string {
   const host = task.window.web?.host ?? task.window.plain?.host;
   if (host !== undefined) return `on ${host.length > MAX_PLACE_CHARS ? `…${host.slice(-MAX_PLACE_CHARS)}` : host}`;
   return `in ${windowWords(task)}`;
+}
+
+// M45 F5 (her request, 2026-12-24). The same as it is said aloud: a site's address is left to the dialog, where it is read.
+export function spokenPlace(task: TaskStepDeps): string {
+  return task.window.web !== undefined || task.window.plain !== undefined ? "" : ` ${placeWords(task)}`;
 }
 
 function windowWords(task: TaskStepDeps): string {

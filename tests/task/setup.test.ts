@@ -153,7 +153,7 @@ describe("createTaskSetup", () => {
     d.elements.openWindows = async () => chrome.list();
     d.elements.targetFacts = async () => ({ ...notepad, pid: chrome.pid, processName: "chrome", image: CHROME, className: "Chrome_WidgetWin_1" });
     const setup = createTaskSetup(d);
-    expect(await setup.facts()).toEqual({ pointing: true, english: true, browser: "page", tab: tab.id, ownInFront: false });
+    expect(await setup.facts()).toEqual({ pointing: true, english: true, browser: "page", tab: tab.id, site: "www.example.com", ownInFront: false });
     setup.window.start?.("do", { tab: tab.id, wanted: "" });
     const window = (await setup.window.read()) as TaskWindow;
     const send = window.controls.find(({ name }) => name === "Preview")!;

@@ -59,6 +59,15 @@ export interface JobGate {
   // opens in its detached form. Released before the end is shown, so the end comes back to the island. Absent on a
   // gate with no notch.
   holdForTask?(held: boolean): void;
+  // M45 F18. Has she paused this job (the hotkey, for something else)? Then it waits here, at "Needs you", until
+  // Resume. Asked by the task loop before it looks at or touches a window, so the keyboard is never taken from the bar
+  // she is typing in. `waited`: whatever was known before is old.
+  waitIfPaused?(): Promise<{ answer: GateAnswer; waited: boolean }>;
+  // The same question, answered at once.
+  isPaused?(): boolean;
+  // Aborted when she presses the hotkey during the step under way (JobManager.pauseAfterStep): a step that only waits
+  // for her click ends its wait. One per step, asked for just before it.
+  pausing?(): AbortSignal;
 }
 
 export const OPEN_GATE: JobGate = {

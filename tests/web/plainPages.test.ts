@@ -44,7 +44,7 @@ const actWindow = (window: TaskWindow): ActWindow => ({ handle: window.handle, w
 describe("before a task: what is this browser window?", () => {
   it("a page: done this way, from its tab", async () => {
     const { pages } = world();
-    expect(await pages.look(BRAVE, "brave")).toEqual({ browser: "plain", tab: `${PLAIN_TAB}42.1` });
+    expect(await pages.look(BRAVE, "brave")).toEqual({ browser: "plain", tab: `${PLAIN_TAB}42.1`, site: "127.0.0.1:4100" });
   });
 
   it("an empty tab, a private window, a browser's page, a tab that can't be told", async () => {
@@ -55,7 +55,7 @@ describe("before a task: what is this browser window?", () => {
     expect(await pages.look(BRAVE, "brave")).toEqual({ browser: "private", tab: null });
     // A guest window is worked in (her call, 2026-12-23).
     host.current = look({ name: "Test page - Microsoft Edge (Guest)" });
-    expect(await pages.look(BRAVE, "msedge")).toEqual({ browser: "plain", tab: `${PLAIN_TAB}42.1` });
+    expect(await pages.look(BRAVE, "msedge")).toEqual({ browser: "plain", tab: `${PLAIN_TAB}42.1`, site: "127.0.0.1:4100" });
     host.current = look({ pages: [page("p1", "brave://settings/")] });
     expect(await pages.look(BRAVE, "brave")).toEqual({ browser: "browser-page", tab: null });
     host.current = look({ tabs: [] });

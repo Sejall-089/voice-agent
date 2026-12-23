@@ -17,10 +17,10 @@
 import { UserFixableError } from "../../errors.ts";
 import type { RiskPolicy } from "../../risk.ts";
 import type { TaskStepDeps } from "../../task/engine.ts";
-import { isCombo, parseKeys, type KeyCombo } from "../../task/keys.ts";
+import { isCombo, KEY_NOT_PRESSED, parseKeys, type KeyCombo } from "../../task/keys.ts";
 import type { Tool, ToolDeps, ToolInput } from "../../types.ts";
 import { NOT_IN_A_PAGE, NOT_IN_A_PAGE_SENTENCE, NOT_IN_A_PLAIN_PAGE } from "../../web/keys.ts";
-import { notDone, placeWords, requireActable, taskOf } from "./shared.ts";
+import { notDone, placeWords, requireActable, spokenPlace, taskOf } from "./shared.ts";
 import { ACTED } from "./act.ts";
 
 export const MAX_TYPE_CHARS = 500;
@@ -78,7 +78,7 @@ function comboOf(input: ToolInput): KeyCombo {
   const keys = input["keys"];
   if (typeof keys !== "string") throw new UserFixableError("Say which keys to press.");
   const parsed = parseKeys(keys);
-  if (!isCombo(parsed)) throw new UserFixableError("I can't press that key. I only press a short list of keys.");
+  if (!isCombo(parsed)) throw new UserFixableError(KEY_NOT_PRESSED);
   return parsed;
 }
 
@@ -121,6 +121,10 @@ export const pressKeysTool: Tool = {
     const task = taskOf(deps, "pressKeys");
     requireActable(task);
     return `Press ${comboHere(input, task).label} ${placeWords(task)}?`;
+  },
+  speakConfirm: (input: ToolInput, deps: ToolDeps): string => {
+    const task = taskOf(deps, "pressKeys");
+    return `Press ${comboHere(input, task).label}${spokenPlace(task)}?`;
   },
   narrate: (input: ToolInput, deps: ToolDeps): string => {
     const task = taskOf(deps, "pressKeys");

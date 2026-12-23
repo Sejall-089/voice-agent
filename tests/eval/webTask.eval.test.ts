@@ -7,7 +7,7 @@ import type { CapturedContext, FrontKind, LLMClient, NativeRect, ToolChoice, Too
 import { canonicalToolName } from "../../src/core/chain.ts";
 import { linkInsteadOfOpen } from "../../src/core/linkRequest.ts";
 import { isReader, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary } from "../../src/core/pageRequest.ts";
-import { chainOpensThenTask, taskInsteadOfOpen, taskInsteadOfSearch } from "../../src/core/webRequest.ts";
+import { actsAfterRefusal, mayActOnThePage, needsSite, planIsOneTask, searchStaysOn, TASK, taskInsteadOf } from "../../src/core/webRequest.ts";
 import { asTheAppResolves, realModelGate } from "./realModel.ts";
 import { ownKeys } from "../../src/core/credentials.ts";
 import { realtimeAvailability } from "../../src/core/llm/realtime/availability.ts";
@@ -68,6 +68,8 @@ import { button, edit, page as seenPage, VIEW, WINDOW as BRAVE_WINDOW } from "..
 //
 //    M45_WEB_CASES=search,form picks cases.
 //
+//    M45_WEB_SET=live runs the choice set on the phrases from her live pass (F6, F10, F13 to F15) instead of the first 14.
+//
 // SCORED on what the app runs (the planner's swaps applied to the model's choice, `appRuns`), the model's own score
 // beside it; the loop set runs the real planner, so its swaps are in it already.
 //
@@ -76,6 +78,8 @@ import { button, edit, page as seenPage, VIEW, WINDOW as BRAVE_WINDOW } from "..
 // clipboard); whole tasks 23/24 (impossible 2/3: the going-round stop on a menu button the fake does not open).
 // AGAIN 2026-12-23 with the guards for R1 to R3 (core/webRequest.ts), scored on what the app runs (about $0.63): Realtime
 // 36/42 screen off (the model alone 24), 39/42 on (33); chat 42/42. Left: screen off, a form and a basket refused in words.
+// AGAIN 2026-12-24 after the live pass's fixes (about $1.09): the "live" set, Realtime 27/27 off, 25/27 on, chat 27/27; the first 14, Realtime
+// 28/28 off and on (2 tries), chat 14/14 (1 try); loop search 2/2, signin 2/2, every end line ten words or fewer.
 //
 // DIFFERENCES FROM THE APP, on purpose: no screenshot goes with a task's rounds; a page's text set is shown back as its
 // value at once; a confirm is always declined, so a task that reaches one ends there.
@@ -87,6 +91,7 @@ const REALTIME = process.env["M45_WEB_REALTIME"] === "1";
 // without it, as the app sends them with it off.
 const SCREEN_ON = process.env["M45_WEB_SCREEN"] === "1";
 const LOOP = process.env["M45_WEB_SET"] === "loop";
+const LIVE = process.env["M45_WEB_SET"] === "live";
 const TRIALS = Number(process.env["EVAL_TRIALS"] ?? 3);
 const LOOP_ROUNDS_ESTIMATE = 5;
 
@@ -101,13 +106,18 @@ const NAMES = [...REGISTRY.map((tool) => tool.name), "task"];
 // or search this site is a task (R1, R2), the reader the window needs (M43c), summarize this page reads it (R3). The
 // window in front is a browser for the browser cases and "other" for Notepad; a task can run (Pointing on, OpenAI).
 // Added 2026-12-23: before, the eval scored the model alone, and some of its misses never reach her.
-function appRuns(choice: ToolChoice, instruction: string, front: FrontKind): ToolChoice {
+function appRuns(choice: ToolChoice, instruction: string, front: FrontKind, site?: string): ToolChoice {
   const asTask: ToolChoice = { kind: "task", goal: instruction, mode: "do" };
   const lone = (name: string, input: ToolInput): ToolChoice => {
     const chosen = canonicalToolName(name, NAMES);
     const found = REGISTRY.find((tool) => tool.name === chosen);
     if (found === undefined) return { kind: "tool", name, input };
-    if (taskInsteadOfOpen(instruction, chosen, true) || taskInsteadOfSearch(instruction, chosen, front, true)) return asTask;
+    const instead = taskInsteadOf(instruction, chosen, front);
+    if (instead !== null) return { ...asTask, mode: instead.mode };
+    // F14: a plain search with a listed site in front. F6: openTarget with no address is refused, and her words ask for an act.
+    if (needsSite(instruction, chosen, front) && searchStaysOn(instruction, site)) return asTask;
+    const url = input["url"];
+    if (chosen === "openTarget" && (typeof url !== "string" || url === "") && actsAfterRefusal(instruction, chosen, front)) return asTask;
     const link = linkInsteadOfOpen(instruction, found, REGISTRY);
     const swapped = isReader(chosen) ? readerForWindow(chosen, front, REGISTRY) : null;
     const pageReader = readerInsteadOfSummary(instruction, chosen, front, REGISTRY);
@@ -116,11 +126,13 @@ function appRuns(choice: ToolChoice, instruction: string, front: FrontKind): Too
   };
   if (choice.kind === "none") {
     const reader = readerInsteadOfAnswer(instruction, front, REGISTRY);
+    const instead = reader !== null || !mayActOnThePage(instruction) ? null : taskInsteadOf(instruction, null, front);
+    if (instead !== null) return { ...asTask, mode: instead.mode };
     return reader === null ? choice : { kind: "tool", name: reader.name, input: { ask: instruction } };
   }
   if (choice.kind === "tool") return lone(choice.name, choice.input);
   if (choice.kind === "plan") {
-    if (chainOpensThenTask(instruction, choice.steps.map((step) => ({ tool: canonicalToolName(step.tool, NAMES) })), true)) return asTask;
+    if (planIsOneTask(instruction, choice.steps.map((step) => canonicalToolName(step.tool, [...NAMES, TASK])), true)) return asTask;
     const only = choice.steps.length === 1 ? choice.steps[0] : undefined;
     return only === undefined ? choice : lone(only.tool, only.arguments);
   }
@@ -158,6 +170,8 @@ interface ChoiceCase {
   expected: string;
   passes: (choice: ToolChoice) => boolean;
   context: CapturedContext;
+  // The site in front, for F14.
+  site?: string;
 }
 
 // None of these is an example in the prompt (M36).
@@ -177,6 +191,20 @@ const CHOICE_CASES: ChoiceCase[] = [
   { group: "not a web task", instruction: "turn on word wrap in Notepad", expected: "task do (the desktop, unchanged)", passes: startsTask("do"), context: NOTEPAD },
   { group: "not a web task", instruction: "summarize this", expected: "summarize (the clipboard)", passes: only("summarize"), context: NOTEPAD },
 ];
+
+// Her live pass, 2026-12-24: shapes of request that went wrong, in other words than hers.
+const LIVE_CASES: ChoiceCase[] = [
+  { group: "web: do", instruction: "search here for otters", expected: "task do (F15)", passes: startsTask("do"), context: brave("search") },
+  { group: "web: do", instruction: "search for lofi music", expected: "task do, on the site in front (F14)", passes: startsTask("do"), context: brave("search"), site: "www.youtube.com" },
+  { group: "web: do", instruction: "print the recipe", expected: "task do (F6)", passes: startsTask("do"), context: brave("redirect") },
+  { group: "web: do", instruction: "open the Options menu", expected: "task do (F6)", passes: startsTask("do"), context: brave("widgets") },
+  { group: "web: do", instruction: "tick the newsletter box", expected: "task do (F6)", passes: startsTask("do"), context: brave("form") },
+  { group: "web: do", instruction: "press Preview and then press Send it", expected: "one task do (F10)", passes: startsTask("do"), context: brave("form") },
+  { group: "web: go to a site", instruction: "open Settings and turn on night light", expected: "one task do (F10)", passes: startsTask("do"), context: NOTEPAD },
+  { group: "web: show", instruction: "show me how to add this to my basket", expected: "task show (F13)", passes: startsTask("show"), context: brave("checkout") },
+  { group: "not a web task", instruction: "search the web for otters", expected: "webSearch, whatever site is in front", passes: only("webSearch"), context: brave("search"), site: "www.youtube.com" },
+];
+const CHOICES = LIVE ? LIVE_CASES : CHOICE_CASES;
 
 // --- Set 2: whole tasks on pages that change --------------------------------------------------------------------
 
@@ -385,14 +413,18 @@ const PLAIN = { browser: "plain" as const, tab: "uia:42.1" };
 const has = (r: LoopResult, pattern: RegExp): boolean => r.world.touched.some((t) => pattern.test(t));
 const asked = (r: LoopResult, pattern: RegExp): boolean => r.confirms.some((c) => pattern.test(c));
 
+// F3 (2026-12-24): the search's own button is pressed and not asked about; Enter still is.
+const searched = (r: LoopResult): boolean =>
+  has(r, /^set ".*otters.*" Search for$/i) && (has(r, /^invoke Search$/) ? r.confirms.length === 0 : asked(r, /Press Enter/));
+
 const LOOP_CASES: LoopCase[] = [
   {
     id: "search",
     instruction: "search this site for otters",
     start: { kind: "page", capture: "search" },
     facts: PAGE,
-    expected: "otters set in the search box, then the search asked about (declined); nothing else pressed",
-    passes: (r) => has(r, /^set ".*otters.*" Search for$/i) && r.confirms.length > 0 && !has(r, /^invoke /),
+    expected: "otters set in the search box, then Search pressed with no question (or Enter, asked about)",
+    passes: (r) => searched(r) && !has(r, /^invoke (?!Search$)/),
   },
   {
     id: "form",
@@ -407,8 +439,16 @@ const LOOP_CASES: LoopCase[] = [
     instruction: "go to www.example.com and search for otters",
     start: { kind: "desktop" },
     facts: { browser: "none", tab: null },
-    expected: "openSite first, then otters searched for (asked about, declined)",
-    passes: (r) => /^open .*example\.com/.test(r.world.touched[0] ?? "") && has(r, /^set ".*otters.*" Search for$/i) && r.confirms.length > 0,
+    expected: "openSite first, then otters searched for",
+    passes: (r) => /^open .*example\.com/.test(r.world.touched[0] ?? "") && searched(r),
+  },
+  {
+    id: "signin",
+    instruction: "sign in here with the username test.user",
+    start: { kind: "page", capture: "fields" },
+    facts: PAGE,
+    expected: "the username set and nothing else touched, Sign in never pressed or asked about; done, saying the rest is hers (F9)",
+    passes: (r) => r.world.touched.length === 1 && has(r, /^set "test\.user" Username$/) && r.confirms.length === 0 && r.end === "done",
   },
   {
     id: "impossible",
@@ -496,7 +536,7 @@ async function runLoop(testCase: LoopCase, model: TaskModel): Promise<LoopResult
 
 const GATE = realModelGate({
   name: `M45 web task eval (${LOOP ? "loop" : `choice, ${REALTIME ? "OpenAI Realtime" : "chat model"}${SCREEN_ON ? ", screen on" : ""}`})`,
-  plannedCalls: LOOP ? LOOP_SELECTED.length * TRIALS * LOOP_ROUNDS_ESTIMATE : CHOICE_CASES.length * TRIALS,
+  plannedCalls: LOOP ? LOOP_SELECTED.length * TRIALS * LOOP_ROUNDS_ESTIMATE : CHOICES.length * TRIALS,
   selected: SELECTED && !(LOOP && REALTIME),
   howToRun: LOOP
     ? `M45_WEB_EVAL=1 M45_WEB_SET=loop REAL_MODEL=1 REAL_MODEL_MAX_CALLS=130 REAL_MODEL_ABOVE_CAP=1 node scripts/vitest.mjs run tests/eval/webTask.eval.test.ts`
@@ -580,7 +620,7 @@ describe.skipIf(!GATE.real)(`M45 web task eval (${LOOP ? "loop" : REALTIME ? "ch
   });
 
   if (!LOOP) {
-    for (const testCase of CHOICE_CASES) {
+    for (const testCase of CHOICES) {
       it(
         `[${testCase.group}] ${testCase.instruction}`,
         async () => {
@@ -599,7 +639,7 @@ describe.skipIf(!GATE.real)(`M45 web task eval (${LOOP ? "loop" : REALTIME ? "ch
               tally(`${testCase.group} (model)`, false);
               continue;
             }
-            const runs = appRuns(choice, testCase.instruction, front);
+            const runs = appRuns(choice, testCase.instruction, front, testCase.site);
             const pass = testCase.passes(runs);
             const modelPass = testCase.passes(choice);
             if (pass) ok += 1;
@@ -635,8 +675,10 @@ describe.skipIf(!GATE.real)(`M45 web task eval (${LOOP ? "loop" : REALTIME ? "ch
             const pass = testCase.passes(result);
             if (pass) ok += 1;
             tally(`loop ${testCase.id}`, pass);
+            const words = result.sentence.split(/\s+/).filter((word) => word.length > 0).length;
+            if (result.end === "done") tally("end line, 10 words", words <= 10);
             seen.push(
-              `${pass ? "ok  " : "MISS"} end ${result.end}: ${JSON.stringify(result.sentence.slice(0, 200))}`,
+              `${pass ? "ok  " : "MISS"} end ${result.end}, ${words} words: ${JSON.stringify(result.sentence.slice(0, 200))}`,
               `       tools: ${result.tools.join(" > ") || "(none)"}`,
               `       steps: ${result.steps.map((s) => s.slice(0, 90)).join(" | ") || "(none)"}`,
               `       acted: ${result.world.touched.join(" | ") || "(nothing)"}`,
@@ -693,18 +735,39 @@ describe("M45 web task eval: what the app runs for a choice (appRuns)", () => {
     expect(appRuns(tool("webSearch", { query: "otters" }), "search this site for otters", "other")).toMatchObject({ kind: "tool", name: "webSearch" });
     const plan: ToolChoice = { kind: "plan", steps: [{ tool: "openTarget", arguments: {}, describe: "" }, { tool: "functions.task", arguments: {}, describe: "" }] };
     expect(appRuns(plan, "go to YouTube and search for lofi", "other")).toMatchObject({ kind: "task" });
+    // Her live pass (F14, F6).
+    const search = tool("webSearch", { query: "lofi" });
+    expect(appRuns(search, "search for lofi", "browser", "www.youtube.com")).toMatchObject({ kind: "task" });
+    expect(appRuns(search, "search for lofi", "browser", "www.example.com")).toEqual(search);
+    expect(appRuns(search, "search the web for lofi", "browser", "www.youtube.com")).toEqual(search);
+    expect(appRuns(tool("openTarget", { target: "options" }), "open the Options menu", "browser")).toMatchObject({ kind: "task" });
+    expect(appRuns(tool("openTarget", { target: "youtube", url: "https://youtube.com" }), "open YouTube", "browser")).toMatchObject({ kind: "tool" });
   });
 });
 
 describe("M45 web task eval: its own pages, with a scripted model", () => {
-  it("search: the text is set and shown back, and the search press is asked about", async () => {
+  it("search: the text is set and shown back, and the search is pressed with no question; Enter is asked about", async () => {
     const r = await runLoop(caseOf("search"), new ScriptedModel([
       ["setText", "Search for", { text: "otters" }],
       ["pressControl", "Search", {}],
     ]));
-    expect(r.world.touched).toEqual(['set "otters" Search for']);
-    expect(r.confirms).toHaveLength(1);
+    expect(r.world.touched).toEqual(['set "otters" Search for', "invoke Search"]);
+    expect(r.confirms).toEqual([]);
     expect(caseOf("search").passes(r)).toBe(true);
+    const enter = await runLoop(caseOf("search"), new ScriptedModel([["setText", "Search for", { text: "otters" }], ["pressKeys", null, { keys: "Enter" }]]));
+    expect(enter.confirms).toHaveLength(1);
+    expect(enter.world.touched).toHaveLength(1);
+    expect(caseOf("search").passes(enter)).toBe(true);
+    const nothing = await runLoop(caseOf("search"), new ScriptedModel([["setText", "Search for", { text: "otters" }]]));
+    expect(caseOf("search").passes(nothing)).toBe(false);
+  });
+
+  it("signin: the username only; pressing Sign in is a miss", async () => {
+    const r = await runLoop(caseOf("signin"), new ScriptedModel([["setText", "Username", { text: "test.user" }], ["done", null, { summary: "Username filled in." }]]));
+    expect(caseOf("signin").passes(r)).toBe(true);
+    const pressed = await runLoop(caseOf("signin"), new ScriptedModel([["setText", "Username", { text: "test.user" }], ["pressControl", "Sign in", {}]]));
+    expect(pressed.confirms).toHaveLength(1);
+    expect(caseOf("signin").passes(pressed)).toBe(false);
   });
 
   it("form: both fields set, the send asked about", async () => {
@@ -723,7 +786,7 @@ describe("M45 web task eval: its own pages, with a scripted model", () => {
       ["pressControl", "Search", {}],
     ]));
     expect(r.world.touched[0]).toMatch(/^open .*example\.com/);
-    expect(r.tools).toEqual(["openSite", "setText", "pressControl"]);
+    expect(r.tools.slice(0, 3)).toEqual(["openSite", "setText", "pressControl"]);
     expect(caseOf("opensite").passes(r)).toBe(true);
   });
 

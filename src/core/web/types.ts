@@ -61,8 +61,14 @@ export interface WebFacts {
   ariaLabel: string;
   // Clicking it sends a form.
   submits: boolean;
+  // M45 F3. What it sends is a plain search: a form that only fetches a page, with one text box, which is a search box
+  // (facts.ts, isSearchForm). False when it sends nothing.
+  searches: boolean;
   // Clicking it downloads (a `download` attribute).
   downloads: boolean;
+  // M45 F4. A check box or radio button in a form with a send button of its own, and nothing in the page's markup that acts
+  // when it changes: what it says is only sent with the form (facts.ts, waitsForSend).
+  waits: boolean;
   field: RefusedField | null;
   // An <option> of a <select>: the select's node. It is chosen through the page, never clicked.
   optionOf: number | null;

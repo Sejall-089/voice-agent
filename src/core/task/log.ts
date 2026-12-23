@@ -1,11 +1,15 @@
 // The `[task]` console line (M44b). Built ONLY from fields that cannot hold her content: a round number, a tool
 // name from the menu, a control TYPE, a tier, an outcome code, times and counts. Never a control's name, a window
 // title, typed text, a goal or a file name: those are screen text and her words (CLAUDE.md, the task loop).
-import type { Risk } from "../types.ts";
+import { canonicalToolName } from "../chain.ts";
+import type { PlannedStep, Risk } from "../types.ts";
+import { TASK_TOOL_NAME } from "./meta.ts";
 
 export type TaskLogOutcome =
   | "ok"
   | "clicked"
+  // M45 F16: she clicked something else and the window changed, so it looks again.
+  | "elsewhere"
   | "refused"
   | "failed"
   | "declined"
@@ -28,7 +32,19 @@ export type TaskLogOutcome =
   // M45d: a page nothing is done in, or a tab that could not be told.
   | "page"
   // M45g: the step picked would have gone round in circles, so it was not run.
-  | "circles";
+  | "circles"
+  // M45 F18: she pressed the hotkey while the step waited for her click, so the wait was given up.
+  | "paused";
+
+// M45 F17. A refused plan is printed as the model sent it, and a task in it held what she asked for in its goal and its
+// line. PRIVACY.md says none of a task is logged, so those are lengths here.
+export function planForLog(plan: readonly PlannedStep[]): unknown[] {
+  return plan.map((step) => {
+    if (canonicalToolName(step.tool, [TASK_TOOL_NAME]) !== TASK_TOOL_NAME) return step;
+    const { goal, mode } = step.arguments;
+    return { tool: step.tool, goalChars: typeof goal === "string" ? goal.length : 0, mode: mode === "show" || mode === "do" ? mode : null };
+  });
+}
 
 export interface TaskLogEntry {
   round: number;

@@ -91,7 +91,7 @@ try {
 
   check("an empty tab", (await pages.look(window)).browser, "blank");
   await goTo(first, "links.html");
-  check("her page, and which tab", await pages.look(window), { browser: "page", tab: first });
+  check("her page, which tab, and its site (M45 F14)", await pages.look(window), { browser: "page", tab: first, site: new URL(site.origin).host });
 
   // From an empty tab to a site, as "go to ... and ..." starts.
   pages.start(first);

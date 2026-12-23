@@ -27,9 +27,9 @@ import type { TaskStepDeps } from "../../task/engine.ts";
 import { isRiskyControl } from "../../task/riskyNames.ts";
 import type { ControlAction, TaskControl } from "../../task/types.ts";
 import type { Tool, ToolDeps, ToolInput, ToolSchema } from "../../types.ts";
-import { fieldRefusalSentence, webRiskOf, webTier } from "../../web/risk.ts";
+import { asksToSearch, fieldRefusalSentence, webRiskOf, webTier } from "../../web/risk.ts";
 import { isPlainRisky } from "../../web/plain.ts";
-import { controlOf, notDone, placeWords, pointAndWait, requireActable, requireInView, taskOf, withBriefBox } from "./shared.ts";
+import { controlOf, notDone, placeWords, pointAndWait, requireActable, requireInView, spokenPlace, taskOf, withBriefBox } from "./shared.ts";
 
 // What an act step returns. Not shown or spoken; it is the action log row's result.
 export const ACTED = "Done.";
@@ -48,8 +48,8 @@ interface ControlToolSpec {
   confirmLabel?: string;
   // What is about to happen, for the notch: `Pressing "Save".`
   doing(control: TaskControl, input: ToolInput): string;
-  // The confirm's question, for a risky control: `Press "Delete" in Untitled - Notepad?` `place` is "in <window>", or
-  // "on <site>" for a web page.
+  // The confirm's question, for a risky control: `Press "Delete" in Untitled - Notepad?` `place` is " in <window>", or
+  // " on <site>" for a web page; empty for a page's question as it is said aloud.
   asking?(control: TaskControl, input: ToolInput, place: string): string;
   // The pattern call, from the input (validated here, never by the host).
   request(input: ToolInput): ActRequest;
@@ -71,7 +71,7 @@ function riskOf(spec: ControlToolSpec): RiskPolicy<ToolInput, ToolDeps> {
       if (!control.actions.includes(spec.action)) return "caution";
       // M45c. A web page's control: what the page's own structure says a click on it does, and the web words beside
       // M44's (core/web/risk.ts).
-      if (control.web !== undefined) return webTier({ name: control.name, facts: control.web }, spec.action);
+      if (control.web !== undefined) return webTier({ name: control.name, facts: control.web }, spec.action, asksToSearch(deps.task!.instruction));
       // M45f. Without the extension, only a risky word in its name or id can say (her call, 2026-12-23).
       if (control.plain !== undefined) return isPlainRisky(control, spec.action) ? "dangerous" : "caution";
       return isRiskyControl(control) ? "dangerous" : "caution";
@@ -106,9 +106,8 @@ function refuseUnlessActable(task: TaskStepDeps, control: TaskControl, spec: Con
 // download is stopped during a task, so she is never asked to approve a file that will not arrive.
 function alsoDoes(control: TaskControl, spec: ControlToolSpec): string {
   if (control.web === undefined) return "";
+  if (control.web.submits && control.web.optionOf === null) return " It can send a form.";
   switch (webRiskOf({ name: control.name, facts: control.web }, spec.action)) {
-    case "submits":
-      return " It can send a form.";
     case "downloads":
       return " I stop downloads during a task, so no file will be saved.";
     default:
@@ -138,7 +137,12 @@ function controlTool(spec: ControlToolSpec): Tool {
             const task = taskOf(deps, spec.name);
             const control = controlOf(task, spec.name);
             refuseUnlessActable(task, control, spec);
-            return `${spec.asking!(control, input, placeWords(task))}${alsoDoes(control, spec)}`;
+            return `${spec.asking!(control, input, ` ${placeWords(task)}`)}${alsoDoes(control, spec)}`;
+          },
+          speakConfirm: (input: ToolInput, deps: ToolDeps): string => {
+            const task = taskOf(deps, spec.name);
+            const control = controlOf(task, spec.name);
+            return `${spec.asking!(control, input, spokenPlace(task))}${alsoDoes(control, spec)}`;
           },
         }),
     narrate: (input: ToolInput, deps: ToolDeps): string => {
@@ -159,9 +163,10 @@ function controlTool(spec: ControlToolSpec): Tool {
         task.handedToHer();
         return await pointAndWait(task, control, deps);
       }
-      const request = spec.request(input);
-      const outcome = await withBriefBox(task, control, deps, () =>
-        task.hands.act(task.window, control, request),
+      const asked = spec.request(input);
+      const request: ActRequest = asked.action === "invoke" && control.web !== undefined && asksToSearch(task.instruction) ? { ...asked, searching: true } : asked;
+      const outcome = await withBriefBox(task, control, deps, (sent) =>
+        task.hands.act(task.window, control, request, sent),
       );
       if (outcome === "ok") return ACTED;
       if (outcome === "late") return ACTED_LATE;
@@ -180,7 +185,7 @@ export const pressControlTool: Tool = controlTool({
   description: "Press control `number` (a button, a menu item, a link) through the app, as a click would.",
   confirmLabel: "Press it",
   doing: (control) => `Pressing ${quoted(control)}.`,
-  asking: (control, _input, place) => `Press ${quoted(control)} ${place}?`,
+  asking: (control, _input, place) => `Press ${quoted(control)}${place}?`,
   request: () => ({ action: "invoke" }),
 });
 
@@ -195,7 +200,7 @@ export const toggleControlTool: Tool = controlTool({
       : control.toggled === "off"
         ? `Turning ${quoted(control)} on.`
         : `Toggling ${quoted(control)}.`,
-  asking: (control, _input, place) => `Toggle ${quoted(control)} ${place}?`,
+  asking: (control, _input, place) => `Toggle ${quoted(control)}${place}?`,
   request: () => ({ action: "toggle" }),
 });
 
@@ -214,7 +219,7 @@ export const expandControlTool: Tool = controlTool({
   confirmLabel: "Go ahead",
   doing: (control, input) => (input["open"] === false ? `Closing ${quoted(control)}.` : `Opening ${quoted(control)}.`),
   asking: (control, input, place) =>
-    input["open"] === false ? `Close ${quoted(control)} ${place}?` : `Open ${quoted(control)} ${place}?`,
+    input["open"] === false ? `Close ${quoted(control)}${place}?` : `Open ${quoted(control)}${place}?`,
   request: (input) => ({ action: "expand", open: wantsOpen(input) }),
 });
 
@@ -224,7 +229,7 @@ export const selectControlTool: Tool = controlTool({
   description: "Select control `number`: a list item, a tab, a page in a side list, a radio button.",
   confirmLabel: "Select it",
   doing: (control) => `Selecting ${quoted(control)}.`,
-  asking: (control, _input, place) => `Select ${quoted(control)} ${place}?`,
+  asking: (control, _input, place) => `Select ${quoted(control)}${place}?`,
   request: () => ({ action: "select" }),
 });
 

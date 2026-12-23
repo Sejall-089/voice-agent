@@ -1198,15 +1198,24 @@ or nothing.
   `DOM.scrollIntoViewIfNeeded`. A control out of view on a UI Automation read is refused until scrolled to
   (`requireInView`). `core/task/circles.ts` ends the run before a step that would go round: the same control a third
   time on an unchanged read, or two in turn.
+- **What asks (M45 F3, F4).** `facts.ts` reads from the page's structure whether a send is only a search (`isSearchForm`)
+  and whether a tick only counts once its form is sent (`waitsForSend`). `risk.ts` decides with her own words
+  (`asksToSearch`), and `act.ts` judges the same rule again on the live page just before the click.
+- **Pausing (M45 F18).** `JobGate.waitIfPaused` is asked before a look and after the model answers. `follow.ts` throws
+  `Paused` instead of handing the keyboard back, and brings the task's window back on Resume. A press during a step is kept
+  by `JobManager.pauseAfterStep` and made again when the step ends.
+- **The box and a walkthrough's wait.** The hands tell when the click is sent (`act(…, sent)`), and the box goes then.
+  `press.ts` ends a wait as "elsewhere" when a press outside the box changes the window in front (`movedOn`).
 - **The words (M45h).** `TASK_SYSTEM` tells the task model how a page is shown, that a field she fills in is left to her
-  (done, saying what is left), that a sign-in is hers (cannot), and to open a site with `openSite`. `CHOOSE_SYSTEM` and
+  (done, saying what is left), that on a sign-in page it fills the username and leaves the password and signing in to her, and to open a site with `openSite`. `CHOOSE_SYSTEM` and
   the `task` tool's description send a request to do something on a site to `task`, and keep opening a site alone with
   `openTarget`, a question about the page with `readPage` and a link with `giveLink`. Each rule is held in code too.
 - **Guards for the voice planner (after the M45 eval).** Realtime cut "go to YouTube and search for lofi" to `openTarget`,
   sent "search this site for…" to `webSearch`, and, with the screen off, "summarize this page" to `summarize` (the
   clipboard). Wording moved nothing, so `Planner.dispose` swaps them by her words and the window in front, before every
   check and gate:
-  - `core/webRequest.ts` (`taskInsteadOfOpen`, `chainOpensThenTask`, `taskInsteadOfSearch`) runs the task;
+  - `core/webRequest.ts` (`taskInsteadOf`, `planIsOneTask`, `needsSite`, `actsAfterRefusal`) runs the task: also for a plan of
+    several tasks, a search on a listed site in front, an act on the page and "show me how to" (M45 live pass);
   - `core/pageRequest.ts` (`readerInsteadOfSummary`) runs `readPage`.
 
   Only when the task engine or `readPage` really runs, never a stub. Tagged in the `[main]` line.

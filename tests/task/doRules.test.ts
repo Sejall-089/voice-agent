@@ -3,7 +3,7 @@
 // the host's FIND reports; the control lists are her R1 fixtures.
 import { describe, expect, it } from "vitest";
 import { RISKY_NAMES, idWords, isRiskyControl, riskyNameIn, wordsOf } from "../../src/core/task/riskyNames.ts";
-import { ALLOWED_KEYS, RISKY_KEYS, isCombo, parseKeys } from "../../src/core/task/keys.ts";
+import { ALLOWED_KEYS, RISKY_KEYS, asksForAKeyNeverPressed, isCombo, parseKeys } from "../../src/core/task/keys.ts";
 import { classifyTarget, notHereSentence, type TargetFacts } from "../../src/core/task/targets.ts";
 import { ACT_RECT_SLACK, judgeFind, judgeFocus, type FindReply, type FoundElement } from "../../src/core/task/act.ts";
 import { taskWindow } from "../../src/core/task/controls.ts";
@@ -139,6 +139,24 @@ describe("the closed list of keys", () => {
     expect(parseKeys("Delete")).toMatchObject({ key: { vk: 0x2e, extended: true } });
     expect(parseKeys("Alt+F4")).toMatchObject({ modifiers: ["alt"], key: { vk: 0x73, extended: false } });
     expect(parseKeys("Enter")).toMatchObject({ key: { vk: 0x0d, extended: false } });
+  });
+});
+
+describe("a request that is only a key never pressed (M45 F12)", () => {
+  const only = (words: string): boolean => asksForAKeyNeverPressed(words.split(" "));
+  it("says so for a key or combination off the list", () => {
+    for (const words of [
+      "press f5", "hit f5", "press the f5 key", "press ctrl+t", "press ctrl plus t", "press ctrl t", "press control shift t", "press alt+left",
+      "press ctrl+tab", "press win+l", "press windows+enter", "press windows r", "press the windows key", "press print screen", "press caps lock", "press ctrl+f5",
+    ]) expect(only(words), words).toBe(true);
+  });
+
+  it("never for a key that can be pressed, or anything that could be a button", () => {
+    for (const words of [
+      "press enter", "press ctrl+s", "press alt+f4", "press the delete key", "press shift tab", "press send", "press the windows button", "press windows",
+      "press a", "press 5", "press search", "press control panel", "press f5 and then save", "press", "f5", "refresh the page", "press shift to start",
+      "press the key", "press home", "press the ctrl key", "press the windows alt key", "open f5", "what is f5", "find ctrl+t", "press alternative options",
+    ]) expect(only(words), words).toBe(false);
   });
 });
 

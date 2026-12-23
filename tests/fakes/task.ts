@@ -74,6 +74,18 @@ export class FakeTaskWindow implements TaskWindowReader {
     this.after = [...after];
   }
 
+  // M45 F16. Each movedOn's answer in order, false when the queue is empty. "throws" fails as the UIA host does.
+  public moves: (boolean | "throws")[] = [];
+  public moveChecks = 0;
+
+  async movedOn(): Promise<boolean> {
+    await delay(2);
+    this.moveChecks += 1;
+    const next = this.moves.shift() ?? false;
+    if (next === "throws") throw new Error("the UIA host did not answer");
+    return next;
+  }
+
   // M44e. What each read throws, in order (the real reader's NotBroughtBack and SwitchedAway); `undefined`: none.
   public readThrows: (Error | undefined)[] = [];
   // M44e. The modes `start` was called with, and what `focusLost` answers.
@@ -284,6 +296,8 @@ export interface HandsCall {
 export class FakeHands implements TaskHands {
   public readonly calls: HandsCall[] = [];
   public probe: () => unknown = () => undefined;
+  // What the probe said of each act while the page settled after it.
+  public readonly settling: unknown[] = [];
   // M45d. Where a page's control is on the screen; null as a real one is when that can't be said.
   public box: NativeRect | null = null;
 
@@ -305,8 +319,12 @@ export class FakeHands implements TaskHands {
     return this.scrolls.shift() ?? "ok";
   }
 
-  async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+  async act(window: ActWindow, control: TaskControl, request: ActRequest, sent?: () => void): Promise<ActOutcome> {
     this.calls.push({ kind: "act", handle: window.handle, loaderId: window.web?.loaderId, control, request, seen: this.probe() });
+    await delay(2);
+    // M45 F7. Only a page's hands say when it was sent; the wait after it is the page settling.
+    if (window.web !== undefined) sent?.();
+    this.settling.push(this.probe());
     await delay(2);
     return this.acts.shift() ?? "ok";
   }

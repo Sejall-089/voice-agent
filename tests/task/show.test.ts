@@ -14,7 +14,7 @@ import { initialPillState, pillView, reducePill } from "../../src/core/jobs/pill
 import { interruptedText } from "../../src/core/jobs/messages.ts";
 import { TaskLock } from "../../src/core/task/lock.ts";
 import { NO_PRESS, PRESSES_FAILED, STOPPED, SWITCHED, type TaskSetup } from "../../src/core/task/engine.ts";
-import { PRESS_SLACK_DIP, PRESS_WAIT_MS, PressWaiter, pressInside, type PressWatch } from "../../src/core/task/press.ts";
+import { LOOK_AFTER_PRESS_MS, LOOKS_AFTER_PRESS, PRESS_SLACK_DIP, PRESS_WAIT_MS, PressWaiter, pressInside, type PressWatch } from "../../src/core/task/press.ts";
 import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
 import type { TaskFacts, TaskModelReply } from "../../src/core/task/types.ts";
 import type { ScreenRect } from "../../src/core/types.ts";
@@ -59,16 +59,16 @@ class RowGate implements JobGate {
 // The wait's timer, held by the test: the 2 minutes are never slept through.
 class HeldTimer {
   readonly asked: number[] = [];
-  private fire: (() => void) | null = null;
+  private readonly held = new Map<number, () => void>();
   readonly set = (then: () => void, ms: number): (() => void) => {
     this.asked.push(ms);
-    this.fire = then;
-    return () => {
-      this.fire = null;
-    };
+    this.held.set(ms, then);
+    return () => void this.held.delete(ms);
   };
-  expire(): void {
-    this.fire?.();
+  expire(ms = PRESS_WAIT_MS): void {
+    const then = this.held.get(ms);
+    this.held.delete(ms);
+    then?.();
   }
 }
 
@@ -144,6 +144,114 @@ describe("her press, judged in DIP (R4)", () => {
     expect(feed.listening).toBe(0);
   });
 
+  // M45 F16 (her 6.1, 2026-12-24).
+  describe("a press outside the box", () => {
+    const BOX_TIMER = 120_000;
+    // Timers by what they are for: the 2 minutes, and the looks after a press.
+    function timers() {
+      const held = new Set<{ then: () => void; ms: number }>();
+      return {
+        held,
+        set: (then: () => void, ms: number) => {
+          const one = { then, ms };
+          held.add(one);
+          return () => void held.delete(one);
+        },
+        look: async (): Promise<boolean> => {
+          const one = [...held].find(({ ms }) => ms === LOOK_AFTER_PRESS_MS);
+          if (one === undefined) return false;
+          held.delete(one);
+          one.then();
+          await tick(5);
+          return true;
+        },
+      };
+    }
+    async function waitingAt(moved: () => Promise<boolean>) {
+      const feed = new FakePressFeed();
+      const time = timers();
+      const stop = new AbortController();
+      const waiting = new PressWaiter(feed, time.set).waitForPressIn(box, BOX_TIMER, stop.signal, moved);
+      let result: string | null = null;
+      void waiting.then((value) => (result = value));
+      while (feed.listening === 0) await tick();
+      return { feed, time, stop, result: () => result };
+    }
+    const after = (answers: (boolean | "throws")[]) => {
+      let asked = 0;
+      return {
+        asked: () => asked,
+        moved: async (): Promise<boolean> => {
+          asked += 1;
+          const next = answers.shift() ?? false;
+          await tick();
+          if (next === "throws") throw new Error("the UIA host did not answer");
+          return next;
+        },
+      };
+    };
+
+    it("that changes the window ends the wait, even when it takes a moment to change, or a look fails", async () => {
+      const window = after([false, "throws", true]);
+      const w = await waitingAt(window.moved);
+      expect(w.time.held.size).toBe(1);
+      w.feed.press(OUTSIDE.x, OUTSIDE.y);
+      expect(window.asked()).toBe(0);
+      await w.time.look();
+      await w.time.look();
+      expect(w.result()).toBeNull();
+      await w.time.look();
+      expect(w.result()).toBe("elsewhere");
+      expect(w.feed.listening).toBe(0);
+      expect(w.time.held.size).toBe(0);
+    });
+
+    it("that changes nothing leaves it waiting, and it stops looking after 3 seconds", async () => {
+      const window = after([]);
+      const w = await waitingAt(window.moved);
+      w.feed.press(OUTSIDE.x, OUTSIDE.y);
+      while (await w.time.look());
+      expect(window.asked()).toBe(LOOKS_AFTER_PRESS);
+      expect(LOOK_AFTER_PRESS_MS * LOOKS_AFTER_PRESS).toBe(3_000);
+      expect(w.result()).toBeNull();
+      // A later one is followed again, and a press inside the box is still the answer.
+      w.feed.press(OUTSIDE.x, OUTSIDE.y);
+      await w.time.look();
+      expect(window.asked()).toBe(LOOKS_AFTER_PRESS + 1);
+      w.feed.press(INSIDE.x, INSIDE.y);
+      await tick(2);
+      expect(w.result()).toBe("pressed");
+      expect(w.time.held.size).toBe(0);
+    });
+
+    it("again while it looks: one look at a time, for 3 seconds from the last", async () => {
+      const window = after([]);
+      const w = await waitingAt(window.moved);
+      w.feed.press(OUTSIDE.x, OUTSIDE.y);
+      for (let i = 0; i < 5; i += 1) await w.time.look();
+      w.feed.press(OUTSIDE.x, OUTSIDE.y);
+      w.feed.press(OUTSIDE.x, OUTSIDE.y);
+      expect([...w.time.held].filter(({ ms }) => ms === LOOK_AFTER_PRESS_MS)).toHaveLength(1);
+      while (await w.time.look());
+      // The five, the one already on its way, and ten more.
+      expect(window.asked()).toBe(6 + LOOKS_AFTER_PRESS);
+    });
+
+    it("a press INSIDE the box is never followed, and nothing is looked at after a Stop", async () => {
+      const window = after([true]);
+      const w = await waitingAt(window.moved);
+      w.feed.press(OUTSIDE.x, OUTSIDE.y);
+      w.stop.abort();
+      await tick(2);
+      expect(w.result()).toBe("stopped");
+      expect(w.time.held.size).toBe(0);
+      const inside = await waitingAt(window.moved);
+      inside.feed.press(INSIDE.x, INSIDE.y);
+      expect([...inside.time.held].filter(({ ms }) => ms === LOOK_AFTER_PRESS_MS)).toHaveLength(0);
+      expect(window.asked()).toBe(0);
+    });
+  });
+
   it("ends after the wait it was given, and asks for exactly that wait", async () => {
     const feed = new FakePressFeed();
     const timer = new HeldTimer();
@@ -196,6 +304,21 @@ describe("a walkthrough step (pointTo)", () => {
     expect(w.screen.clears).toBeGreaterThanOrEqual(1);
     expect(w.model.requests[1]).toContain('1. pointTo on "View": the user clicked it.');
     expect(w.lines.some((line) => line.includes("tool pointTo") && line.includes("outcome clicked"))).toBe(true);
+  });
+
+  it("F16: she gets there another way: the box goes, and it looks again, told what she did", async () => {
+    const w = world({ replies: [call("pointTo", { number: 12 }), call("done", { summary: "Settings is open." })] });
+    w.window.moves = [true];
+    const running = w.planner.run("show me how to turn on word wrap");
+    await untilWaiting(w);
+    w.feed.press(OUTSIDE.x, OUTSIDE.y);
+    expect(w.timer.asked).toEqual([PRESS_WAIT_MS, LOOK_AFTER_PRESS_MS]);
+    w.timer.expire(LOOK_AFTER_PRESS_MS);
+    expect((await running).result).toBe("Settings is open.");
+    expect(w.screen.clears).toBeGreaterThanOrEqual(1);
+    expect(w.window.reads).toBe(2);
+    expect(w.model.requests[1]).toContain('1. pointTo on "View": the user clicked something else instead, and the window changed.');
+    expect(w.lines.some((line) => line.includes("tool pointTo") && line.includes("outcome elsewhere"))).toBe(true);
   });
 
   it("shows the step's line in the notch and its row, and does not speak it", async () => {

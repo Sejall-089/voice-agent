@@ -1,5 +1,6 @@
 import { toScreenRect } from "../screen/geometry.ts";
 import { hugRect } from "../screen/hug.ts";
+import { asShown, isOpenTab } from "../screen/openTabs.ts";
 import { readSettledWindow } from "../screen/pointing.ts";
 import { resolveChoice } from "../screen/resolve.ts";
 import { sameButtonStill, taskbarCandidates, taskbarShortName } from "../screen/taskbar.ts";
@@ -152,8 +153,12 @@ export const pointAtTool: Tool = {
     //    apart; its answer is still a number from the list. The M36 fix adds the user's own words
     //    (`target` is the planner's paraphrase, written before the window was read) and lets it
     //    add one SAY line, about the control it actually picked.
+    // M45 F13: in a browser, its open tabs are said to be that.
+    const frame = read?.window.windowRect;
+    const tabs = frame !== undefined && windowCandidates.some((candidate) => isOpenTab(candidate, frame));
+    const inBrowser = tabs && (await deps.elements.frontKind().catch(() => "other" as const)) === "browser";
     const choice = await deps.chooser.choose(
-      candidates,
+      inBrowser && frame !== undefined ? [...windowCandidates.map((candidate) => asShown(candidate, frame)), ...(bar?.candidates ?? [])] : candidates,
       target,
       windowTitle,
       deps.context.screen ?? null,

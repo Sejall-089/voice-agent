@@ -34,10 +34,10 @@ export const DONE_TOOL: ToolSchema = {
   name: DONE_TOOL_NAME,
   description:
     "The task is finished. Call this when the earlier steps have done what the user asked, or, in show mode, " +
-    "when you have pointed at the last step. Say what was done in one short sentence.",
+    "when you have pointed at the last step. Say what was done in at most ten words.",
   inputSchema: {
     type: "object",
-    properties: { summary: { type: "string", description: "One short sentence for the user." } },
+    properties: { summary: { type: "string", description: "At most ten words for the user: what was done." } },
     required: ["summary"],
   },
 };

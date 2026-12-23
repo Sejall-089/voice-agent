@@ -327,6 +327,27 @@ describe("a browser window, round after round", () => {
     return { pc, chrome, window, tab, other, read };
   }
 
+  // M45 F18.
+  it("after Resume: her window in front again, and the task's tab in it", async () => {
+    const { pc, chrome, window, other } = await inChrome();
+    chrome.show(other.id);
+    pc.foreground = NOTEPAD;
+    pc.calls.length = 0;
+    window.resumed();
+    const read = (await window.read()) as TaskWindow;
+    expect(pc.calls).toEqual([`bringForward ${HERS} from ${NOTEPAD}`]);
+    expect(read.title).toBe("Links");
+    expect(await window.stillInFront()).toBe(true);
+  });
+
+  it("paused in the middle of a look that failed: the tab still comes back", async () => {
+    const { chrome, window, other } = await inChrome();
+    chrome.show(other.id);
+    await expect(window.read()).rejects.toThrow();
+    window.resumed();
+    expect(((await window.read()) as TaskWindow).title).toBe("Links");
+  });
+
   it("'Do it' reads the page; 'Show me' reads the window, and connects to nothing", async () => {
     const doing = await inChrome();
     expect("web" in doing.read && doing.read.web).toBeDefined();

@@ -30,7 +30,17 @@ function unreachable(baseUrl: string, cause: unknown): Error {
   return new Error(
     `Couldn't reach Chrome at ${baseUrl}. Start it with ` +
       `--remote-debugging-port and a dedicated --user-data-dir, then try again. (${detail})`,
+    { cause },
   );
+}
+
+// M45 F1. Did this fail because nothing listens at that address (Chrome is not open)? Only a refused connection says so:
+// a Chrome that is slow, or that hung up, is still there. Node puts the code on fetch's `cause`; for a name with two
+// addresses ("localhost") it is one error holding each one's.
+export function nothingListening(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error instanceof AggregateError) return error.errors.length > 0 && error.errors.every(nothingListening);
+  return (error as { code?: unknown }).code === "ECONNREFUSED" || nothingListening(error.cause);
 }
 
 // The list of open tabs, straight off Chrome's HTTP endpoint — no WebSocket needed just to look.

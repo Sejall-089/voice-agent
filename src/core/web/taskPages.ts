@@ -76,7 +76,7 @@ export class TaskPages {
   constructor(private readonly deps: TaskPagesDeps) {}
 
   // Before a task: what is this browser window showing? Reads only which tab it is and its address, and keeps nothing.
-  async look(handle: number): Promise<{ browser: BrowserFront; tab: string | null }> {
+  async look(handle: number): Promise<{ browser: BrowserFront; tab: string | null; site?: string }> {
     let browser: TaskBrowser;
     try {
       browser = await this.deps.connect(await this.windowAt(handle));
@@ -88,7 +88,8 @@ export class TaskPages {
       if (found === "not-its") return { browser: "unreached", tab: null };
       if (found === null) return { browser: "unclear", tab: null };
       if (found === "unseen") return { browser: "unseen", tab: null };
-      return { browser: frontOf(found.tab), tab: found.tab.id };
+      const judged = isBlankTab(found.tab.url) ? null : judgePage(found.tab);
+      return { browser: frontOf(found.tab), tab: found.tab.id, ...(judged !== null && "host" in judged ? { site: judged.host } : {}) };
     } catch {
       return { browser: "unreached", tab: null };
     } finally {
@@ -145,6 +146,13 @@ export class TaskPages {
     link.settled = false;
     const page = await link.watch.race(readWebPage(link.cdp, { privateWindow: tab.privateWindow, sleep: this.deps.sleep }));
     return webWindow(page, { ...from, wanted: about.wanted });
+  }
+
+  // M45 F18. After Resume: the task's tab in front of its window again. One she closed stays closed, and the next read
+  // finds her on another.
+  async comeBack(): Promise<void> {
+    if (this.browser === null || this.tab === null || (await this.showing())) return;
+    await this.browser.show(this.tab.id).catch(() => undefined);
   }
 
   // Another window is in front: is it showing a tab the task opened (a pop-up), or the one that had opened the task's?

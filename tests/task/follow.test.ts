@@ -12,141 +12,13 @@ import { BRAVE as PLAIN_BRAVE, button as plainButton, FakePlainHost, look as pla
 import {
   FollowingTaskWindow,
   NotBroughtBack,
+  Paused,
   SwitchedAway,
   appNameOf,
   judgeFront,
-  type FollowHost,
-  type Front,
 } from "../../src/core/task/follow.ts";
-import type { OpenWindow } from "../../src/core/task/open.ts";
-import type { TargetFacts } from "../../src/core/task/targets.ts";
 import type { TaskElement, TaskWindow } from "../../src/core/task/types.ts";
-import type { NativeRect } from "../../src/core/types.ts";
-
-const ISLAND = 900;
-const CONFIRM = 901;
-const NOTEPAD = 100;
-const FONT_DIALOG = 101; // owned by Notepad
-const OTHER = 200;
-const OWN_PID = 4242;
-
-const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 1));
-
-const element = (name: string): TaskElement =>
-  ({ name, controlType: "Button", rect: { x: 0, y: 0, width: 10, height: 10 }, actions: ["invoke"], states: {}, password: false }) as unknown as TaskElement;
-
-interface FakeWindow {
-  rootOwner: number;
-  facts: TargetFacts;
-  title: string;
-  rect: NativeRect;
-  // Each read takes the next list; the last repeats.
-  reads: (readonly TaskElement[])[];
-}
-
-const facts = (processName: string, pid: number): TargetFacts => ({
-  className: "Notepad",
-  processName,
-  image: `C:\\Windows\\${processName}.exe`,
-  pid,
-  integrity: 8192,
-  ownIntegrity: 8192,
-});
-
-class FakeHost implements FollowHost {
-  clock = 0;
-  foreground = ISLAND;
-  snapshotHandle: number | null = NOTEPAD;
-  handBackWorks = true;
-  // How long a hand-back takes to land (ms of the fake's clock).
-  handBackLagMs = 200;
-  private landsAt: { at: number; handle: number } | null = null;
-  readonly calls: string[] = [];
-  readonly lines: string[] = [];
-  readonly ownPid = OWN_PID;
-  readonly all = new Map<number, FakeWindow>([
-    [NOTEPAD, { rootOwner: NOTEPAD, facts: facts("notepad", 10), title: "Untitled - Notepad", rect: { x: 10, y: 10, width: 800, height: 600 }, reads: [[element("File"), element("View")]] }],
-    [FONT_DIALOG, { rootOwner: NOTEPAD, facts: facts("notepad", 10), title: "Font", rect: { x: 50, y: 50, width: 300, height: 200 }, reads: [[element("OK")]] }],
-    [OTHER, { rootOwner: OTHER, facts: facts("mspaint", 20), title: "Paint", rect: { x: 0, y: 0, width: 500, height: 500 }, reads: [[element("Brush")]] }],
-    [ISLAND, { rootOwner: ISLAND, facts: facts("Voice Agent", OWN_PID), title: "", rect: { x: 0, y: 0, width: 400, height: 60 }, reads: [[]] }],
-  ]);
-
-  snapshot(): number | null {
-    return this.snapshotHandle;
-  }
-  async front(): Promise<Front> {
-    await tick();
-    this.land();
-    const handle = this.foreground;
-    return { handle, rootOwner: this.all.get(handle)?.rootOwner ?? handle };
-  }
-  ownWindows(): readonly number[] {
-    return [ISLAND, CONFIRM];
-  }
-  async read(handle: number) {
-    await tick();
-    this.calls.push(`read ${handle}`);
-    const window = this.all.get(handle);
-    if (window === undefined) throw new Error("gone");
-    const elements = window.reads.length > 1 ? window.reads.shift()! : window.reads[0]!;
-    return { title: window.title, windowRect: window.rect, elements };
-  }
-  async facts(handle: number): Promise<TargetFacts> {
-    await tick();
-    const window = this.all.get(handle);
-    if (window === undefined) throw new Error("gone");
-    return window.facts;
-  }
-  async rectOf(handle: number): Promise<NativeRect | null> {
-    await tick();
-    return this.all.get(handle)?.rect ?? null;
-  }
-  async handBack(target: number, own: readonly number[]): Promise<void> {
-    await tick();
-    this.calls.push(`handBack ${target}`);
-    // The input host's own rule: the Alt and the call only while one of ours is in front.
-    if (!own.includes(this.foreground)) return;
-    if (this.handBackWorks) this.landsAt = { at: this.clock + this.handBackLagMs, handle: target };
-  }
-  // What Windows lists: the windows there are, owned ones left out. Which is in front says nothing about the order here.
-  async windows(): Promise<readonly OpenWindow[]> {
-    await tick();
-    return [...this.all]
-      .filter(([handle, window]) => window.rootOwner === handle && window.title !== "")
-      .map(([handle, window]) => ({ handle, pid: window.facts.pid, title: window.title, image: window.facts.image, rect: window.rect }));
-  }
-  // The input host's own rule: only while the window it was told of is the one in front.
-  async bringForward(target: number, from: number): Promise<void> {
-    await tick();
-    this.calls.push(`bringForward ${target}`);
-    if (this.foreground !== from) return;
-    if (this.handBackWorks) this.landsAt = { at: this.clock + this.handBackLagMs, handle: target };
-  }
-  async stepAside(): Promise<void> {
-    await tick();
-    this.calls.push("stepAside");
-  }
-  async sleep(ms: number): Promise<void> {
-    await tick();
-    this.clock += ms;
-  }
-  now(): number {
-    return this.clock;
-  }
-  log(line: string): void {
-    this.lines.push(line);
-  }
-  // Her own click, or a window an act opened, coming to the front.
-  bringUp(handle: number): void {
-    this.foreground = handle;
-  }
-  private land(): void {
-    if (this.landsAt !== null && this.clock >= this.landsAt.at) {
-      this.foreground = this.landsAt.handle;
-      this.landsAt = null;
-    }
-  }
-}
+import { CONFIRM, FakeHost, FONT_DIALOG, ISLAND, NOTEPAD, OTHER, element, facts } from "../fakes/follow.ts";
 
 function reader(mode: "show" | "do" = "do") {
   const host = new FakeHost();
@@ -222,8 +94,80 @@ describe("round 1: the island steps aside and the snapshot window gets the keybo
   it("no snapshot: it cannot know her window, so it reads nothing and steps nothing aside", async () => {
     const { host, window } = reader();
     host.snapshotHandle = null;
+    window.start("do");
     await expect(window.read()).rejects.toThrow();
     expect(host.calls).toEqual([]);
+  });
+});
+
+describe("after Resume (M45 F18)", () => {
+  it("a dialog of the task's she closed meanwhile: the window it belonged to is brought back", async () => {
+    const { host, window } = reader();
+    await window.read();
+    host.bringUp(FONT_DIALOG);
+    await window.read();
+    host.all.delete(FONT_DIALOG);
+    host.bringUp(OTHER);
+    window.resumed();
+    await expect(window.read()).resolves.toMatchObject({ handle: NOTEPAD });
+    expect(host.lines).toContain("[task] window brought back");
+  });
+
+  it("from the bar: handed back, not brought forward (the empty mouse event is for another app's window)", async () => {
+    const { host, window } = reader();
+    await window.read();
+    host.calls.length = 0;
+    host.bringUp(ISLAND);
+    window.resumed();
+    await window.read();
+    expect(host.calls.slice(0, 2)).toEqual(["stepAside", `handBack ${NOTEPAD}`]);
+  });
+
+  it("already in front: nothing is moved, and a window she brings up later is hers again", async () => {
+    const { host, window } = reader();
+    await window.read();
+    host.calls.length = 0;
+    window.resumed();
+    await window.read();
+    expect(host.calls.filter((call) => /handBack|bringForward/.test(call))).toEqual([]);
+    host.bringUp(OTHER);
+    await expect(window.read()).rejects.toBeInstanceOf(SwitchedAway);
+  });
+
+  it("paused again on the way back: another app's window keeps the front", async () => {
+    const { host, window } = reader();
+    let paused = false;
+    window.start("do", { tab: null, wanted: "", paused: () => paused });
+    await window.read();
+    host.bringUp(OTHER);
+    window.resumed();
+    paused = true;
+    await expect(window.read()).rejects.toBeInstanceOf(Paused);
+    expect(host.calls.filter((entry) => entry.startsWith("bringForward"))).toEqual([]);
+    expect(host.foreground).toBe(OTHER);
+  });
+
+  it("not brought back: the run is told it was the keyboard, not her leaving; and the next Resume starts clean", async () => {
+    const { host, window } = reader();
+    await window.read();
+    host.bringUp(OTHER);
+    host.handBackWorks = false;
+    window.resumed();
+    await expect(window.read()).rejects.toBeInstanceOf(NotBroughtBack);
+    expect(window.focusLost()).toBe(true);
+    expect(host.lines).toContain("[task] window not brought back");
+    host.handBackWorks = true;
+    window.resumed();
+    await window.read();
+    expect(window.focusLost()).toBe(false);
+  });
+
+  it("in a walkthrough too, where another window would otherwise be followed", async () => {
+    const { host, window } = reader("show");
+    await window.read();
+    host.bringUp(OTHER);
+    window.resumed();
+    await expect(window.read()).resolves.toMatchObject({ handle: NOTEPAD });
   });
 });
 
@@ -333,6 +277,38 @@ describe("afterAct: did the act keep her in the task's window?", () => {
   it("before any read: switched (there is no task window to be in)", async () => {
     const { window } = reader("do");
     expect(await window.afterAct()).toBe("switched");
+  });
+});
+
+// M45 F16. Asked after she clicks outside a walkthrough's box.
+describe("movedOn: did her click change the window in front?", () => {
+  it("another window, a dialog of the same app, or a new title has; the same window has not", async () => {
+    const { host, window } = reader("show");
+    expect(await window.movedOn()).toBe(false);
+    await window.read();
+    expect(await window.movedOn()).toBe(false);
+    host.bringUp(FONT_DIALOG);
+    expect(await window.movedOn()).toBe(true);
+    host.bringUp(OTHER);
+    expect(await window.movedOn()).toBe(true);
+    host.bringUp(NOTEPAD);
+    expect(await window.movedOn()).toBe(false);
+    host.all.get(NOTEPAD)!.title = "Settings";
+    expect(await window.movedOn()).toBe(true);
+    // Read again: that is the title it has now.
+    await window.read();
+    expect(await window.movedOn()).toBe(false);
+  });
+
+  it("the bar, or nothing at all, in front has not; and nothing is moved by looking", async () => {
+    const { host, window } = reader("show");
+    await window.read();
+    const calls = host.calls.length;
+    for (const handle of [ISLAND, CONFIRM, 0]) {
+      host.bringUp(handle);
+      expect(await window.movedOn()).toBe(false);
+    }
+    expect(host.calls.length).toBe(calls);
   });
 });
 
@@ -453,6 +429,27 @@ describe("a page seen without the extension", () => {
     browser.current = plainLook();
     host.bringUp(BUBBLE);
     expect(await window.stillInFront()).toBe(false);
+  });
+
+  it("a page is judged by its window, never by a title that was not read", async () => {
+    const { window, host } = inBrave();
+    await window.read();
+    host.all.get(PLAIN_BRAVE)!.title = "Another title - Brave";
+    expect(await window.movedOn()).toBe(false);
+    host.bringUp(OTHER);
+    expect(await window.movedOn()).toBe(true);
+  });
+
+  it("nor by the title of the window read before it", async () => {
+    const { window, browser, host } = inBrave();
+    browser.current = plainLook({ name: "Test page" });
+    expect("plain" in (await window.read())).toBe(false);
+    browser.current = plainLook();
+    // What was read as a desktop window is remembered as one only until the next task.
+    window.start("do", { tab: `${PLAIN_TAB}42.1`, wanted: "" });
+    expect("plain" in (await window.read())).toBe(true);
+    host.all.get(PLAIN_BRAVE)!.title = "Another title - Brave";
+    expect(await window.movedOn()).toBe(false);
   });
 
   it("a window of the browser's over its frame stops the run", async () => {

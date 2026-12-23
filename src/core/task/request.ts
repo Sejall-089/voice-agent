@@ -2,6 +2,7 @@
 // control's name) goes inside one tagged block, with the rule that it is data and never instructions (M43's
 // rule, as `readPage` does with <page>). The history is the engine's own record: a tool, a number, the control's
 // name as UI Automation gave it, and an outcome in a fixed sentence from code.
+import { asShown } from "../screen/openTabs.ts";
 import type { PlainSurface, RefusedField, WebSurface } from "../web/types.ts";
 import type { TaskControl, TaskMode, TaskWindow } from "./types.ts";
 
@@ -25,8 +26,8 @@ export const TASK_SYSTEM = [
   "A web page is shown as its site, its title and its controls under its headings. A control that sends a form or",
   "downloads a file says so, and pressing it may ask the user first.",
   "A field marked as one only the user fills in (a password, card, code or file) is never set or typed into: do the",
-  "rest, then call done and say what is left for them. If the page needs the user to sign in, call cannot: they sign",
-  "in themselves.",
+  "rest, then call done and say what is left for them. That holds on a sign-in page too: fill in the username if the",
+  "user gave you one, never press the button that signs in, and say the password and signing in are left to them.",
   "To go to a site that is not in front, call openSite. Never type an address.",
 ].join(" ");
 
@@ -39,6 +40,8 @@ export const REASK_LINE =
 export type StepOutcome =
   | { kind: "ok" }
   | { kind: "clicked" }
+  // M45 F16. She clicked something else, and the window changed.
+  | { kind: "elsewhere" }
   | { kind: "refused"; sentence: string }
   | { kind: "failed" };
 
@@ -190,6 +193,8 @@ function outcomeWords(outcome: StepOutcome): string {
       return "it worked";
     case "clicked":
       return "the user clicked it";
+    case "elsewhere":
+      return "the user clicked something else instead, and the window changed";
     case "refused":
       return `it was not done: ${outcome.sentence}`;
     case "failed":
@@ -229,7 +234,9 @@ export function buildTaskRequest(args: {
           // The reader before M44d's TARGETFACTS has no process name: said, not left blank.
           `App: ${window.app.trim().length > 0 ? screenText(window.app) : "(not known)"}`,
           `Title: ${screenText(window.title)}`,
-          ...(window.controls.length === 0 ? ["(no controls can be read)"] : window.controls.map(controlLine)),
+          ...(window.controls.length === 0 ? ["(no controls can be read)"] : window.controls
+              .map((control) => (window.target === "browser" ? asShown(control, window.windowRect) : control))
+              .map(controlLine)),
           ...outOfViewLeft(window),
         ]),
     "</screen>",

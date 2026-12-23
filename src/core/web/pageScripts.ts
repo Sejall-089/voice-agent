@@ -9,6 +9,8 @@
 // and the form's own property of that name is gone (checked 2026-12-19). So what is read from an ancestor is read
 // through the prototypes, never as `node.parentNode`.
 
+import type { FormField, FormShape } from "./facts.ts";
+
 // One element of the path a click travels up.
 export interface LiveNode {
   // It is the control itself.
@@ -37,6 +39,10 @@ export interface LiveNode {
   text: string;
   // A label's field, as itself.
   field: LiveNode | null;
+  // M45 F3 and F4. A button's or an input's form, as the browser has it, or null: facts.ts judges it.
+  form: FormShape | null;
+  // The markup does something when this changes, here or in what holds it.
+  acts: boolean;
 }
 
 export interface LiveReport {
@@ -108,13 +114,44 @@ export function whatIsThere(this: PageElement, from: PageNode | null): LiveRepor
   const textOf = read(Node.prototype, "textContent");
   const connectedOf = read(Node.prototype, "isConnected");
   const fieldOf = read(HTMLLabelElement.prototype, "control") as (node: PageNode) => PageElement | null;
-  const { getAttribute, matches } = Element.prototype as unknown as {
+  const { getAttribute, matches, closest, querySelector } = Element.prototype as unknown as {
     getAttribute: (name: string) => string | null;
     matches: (selectors: string) => boolean;
+    closest: (selectors: string) => PageElement | null;
+    querySelector: (selectors: string) => PageElement | null;
   };
+  const controlsOf = read(HTMLFormElement.prototype, "elements") as (form: PageNode) => ArrayLike<PageElement>;
   const { getRootNode } = Node.prototype as unknown as { getRootNode: () => { activeElement: PageElement | null } };
   const is = (node: object, type: PageType<object>): boolean => node instanceof type;
   const control = this;
+
+  // A form's fields can hide its own properties here too, so nothing is asked of the form itself.
+  const formShape = (form: PageElement, button: PageElement): FormShape => {
+    const all = Array.from(controlsOf(form)).filter((element) => !["FIELDSET", "OBJECT", "OUTPUT"].includes(String(tagOf(element)).toUpperCase()));
+    const text = (element: PageElement, name: string): string => getAttribute.call(element, name) ?? "";
+    const fields: FormField[] = all.slice(0, 200).map((element) => ({
+      tag: String(tagOf(element)).toUpperCase(),
+      type: is(element, HTMLInputElement) || is(element, HTMLButtonElement) ? String(element.type) : "",
+      autocomplete: text(element, "autocomplete"),
+      role: text(element, "role").trim().toLowerCase(),
+      id: text(element, "id"),
+      name: text(element, "name"),
+      ariaLabel: text(element, "aria-label"),
+      placeholder: text(element, "placeholder"),
+      editable: false,
+    }));
+    const box = querySelector.call(form, "[contenteditable]:not([contenteditable=false])");
+    if (box !== null) fields.push({ tag: "", type: "", autocomplete: "", role: "", id: "", name: "", ariaLabel: "", placeholder: "", editable: true });
+    return {
+      method: text(form, "method").trim().toLowerCase(),
+      action: text(form, "action"),
+      role: text(form, "role").trim().toLowerCase(),
+      buttonMethod: getAttribute.call(button, "formmethod")?.trim().toLowerCase() ?? null,
+      buttonAction: getAttribute.call(button, "formaction"),
+      more: all.length > 200,
+      fields,
+    };
+  };
 
   const describe = (element: PageElement, deep: boolean): LiveNode => {
     const attribute = (name: string): string | null => getAttribute.call(element, name);
@@ -142,6 +179,8 @@ export function whatIsThere(this: PageElement, from: PageNode | null): LiveRepor
       disabled: matches.call(element, ":disabled"),
       text: String(words ?? "").slice(0, 300),
       field: deep && labelled !== null ? describe(labelled, false) : null,
+      form: hasType && element.form !== null && element.form !== undefined ? formShape(element.form as PageElement, element) : null,
+      acts: attribute("onclick") !== null || closest.call(element, "[onchange],[oninput]") !== null,
     };
   };
 

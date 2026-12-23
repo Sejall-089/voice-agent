@@ -57,6 +57,14 @@ export class NotBroughtBack extends Error {
   }
 }
 
+// M45 F18. She has paused the task, so the keyboard stays where she has it. The engine waits for Resume and reads again.
+export class Paused extends Error {
+  constructor() {
+    super("the task is paused");
+    this.name = "Paused";
+  }
+}
+
 // Another window is in front, not one of the app's own: she has moved on. Ends the run as switched.
 export class SwitchedAway extends Error {
   constructor() {
@@ -132,14 +140,23 @@ const NEVER = new AbortController().signal;
 export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   private mode: TaskMode = "show";
   private wanted = "";
+  // The window she asked in. Taken as the task starts: pausing it is a hotkey press, which takes a snapshot of its own.
+  private asked: number | null = null;
+  private paused: () => boolean = () => false;
+  // She pressed Resume, and the task's window has not been brought back yet.
+  private returning = false;
   // The task's window's root owner, set at round 1 (and moved, in "Show me", when she brings another forward).
   private root: number | null = null;
   // The window read last, and where it was.
   private current: number | null = null;
   private currentRect: NativeRect | null = null;
+  // Its title then, for a window read through UI Automation.
+  private currentTitle: string | null = null;
   private lost = false;
   // M45d. What was read last is a web page of `pages`.
   private onPage = false;
+  // The browser window that page was in. Kept when a later look at it fails, which `onPage` is not.
+  private pageRoot: number | null = null;
   // M45f. What was read last is a page of `plain`; and the window that was, so `pages` is not asked of it every round.
   private onPlain = false;
   private plainRoot: number | null = null;
@@ -154,7 +171,11 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   start(mode: TaskMode, from: TaskStart = { tab: null, wanted: "" }): void {
     this.mode = mode;
     this.wanted = from.wanted;
+    this.asked = this.host.snapshot();
+    this.paused = () => from.paused?.() ?? false;
+    this.returning = false;
     this.onPage = false;
+    this.pageRoot = null;
     this.onPlain = false;
     this.plainRoot = null;
     this.pages?.start(from.tab);
@@ -169,6 +190,10 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     return this.lost;
   }
 
+  resumed(): void {
+    this.returning = true;
+  }
+
   async finish(): Promise<void> {
     this.plain?.finish();
     await this.pages?.finish();
@@ -179,6 +204,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   }
 
   async read(): Promise<TaskWindowRead | TaskWindow> {
+    if (this.returning) await this.comeBack();
     if (this.current === null || this.root === null) return await this.readFirst();
     const front = await this.host.front();
     let handle: number;
@@ -202,7 +228,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
 
   // Round 1: the island steps aside, the snapshot window gets the keyboard back, and it is read.
   private async readFirst(): Promise<TaskWindowRead | TaskWindow> {
-    const target = this.host.snapshot();
+    const target = this.asked;
     if (target === null) throw new Error("no window was snapshotted");
     await this.host.stepAside();
     await this.bringToFront(target);
@@ -217,19 +243,53 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     const front = await this.host.front();
     if (front.handle === target) return;
     if (!own.includes(front.handle)) throw new SwitchedAway();
+    // Asked last, with nothing awaited between it and the hand-back: the bar she just opened is one of ours too.
+    if (this.paused()) throw new Paused();
     await this.host.handBack(target, own);
-    const until = this.host.now() + HAND_BACK_WAIT_MS;
-    for (;;) {
-      if ((await this.host.front()).handle === target) {
-        this.host.log("[task] focus handed back");
-        return;
-      }
-      if (this.host.now() >= until) break;
-      await this.host.sleep(HAND_BACK_POLL_MS);
+    if (await this.cameToFront((now) => now.handle === target)) {
+      this.host.log("[task] focus handed back");
+      return;
     }
     this.lost = true;
     this.host.log("[task] focus not handed back");
     throw new NotBroughtBack();
+  }
+
+  private async cameToFront(there: (front: Front) => boolean): Promise<boolean> {
+    const until = this.host.now() + HAND_BACK_WAIT_MS;
+    for (;;) {
+      if (there(await this.host.front())) return true;
+      if (this.host.now() >= until) return false;
+      await this.host.sleep(HAND_BACK_POLL_MS);
+    }
+  }
+
+  // M45 F18. After Resume. She may be anywhere: the bar, another app, another tab. Pressing Resume asks for the task's
+  // window, so it is brought forward from any of them, and read back. A dialog of its that she closed meanwhile is
+  // gone; the window it belonged to is then the task's.
+  private async comeBack(): Promise<void> {
+    this.returning = false;
+    this.lost = false;
+    await this.host.stepAside();
+    const last = this.current ?? this.asked;
+    if (last === null) return;
+    const target = this.root !== null && (await this.host.rectOf(last)) === null ? this.root : last;
+    const front = await this.host.front();
+    const its = (now: Front): boolean => now.handle === target || (this.root !== null && now.handle !== 0 && now.rootOwner === this.root);
+    if (!its(front)) {
+      if (this.host.ownWindows().includes(front.handle)) await this.bringToFront(target);
+      else {
+        if (this.paused()) throw new Paused();
+        await this.host.bringForward(target, front.handle);
+        if (!(await this.cameToFront(its))) {
+          this.lost = true;
+          this.host.log("[task] window not brought back");
+          throw new NotBroughtBack();
+        }
+      }
+      this.host.log("[task] window brought back");
+    }
+    if (this.pageRoot !== null && this.pageRoot === this.root) await this.pages?.comeBack();
   }
 
   private async readAt(handle: number, settle: boolean): Promise<TaskWindowRead | TaskWindow> {
@@ -237,6 +297,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     const target = classifyTarget(facts, this.host.ownPid);
     this.onPage = false;
     this.onPlain = false;
+    this.currentTitle = null;
     if (target === "browser" && this.mode === "do") {
       // The browser's window, not a bubble or a list of its that may be in front of it.
       const root = this.root!;
@@ -244,6 +305,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
       const page = this.plainRoot === root || this.pages === null ? null : await this.pages.read(root, about);
       if (page !== null) {
         this.onPage = true;
+        this.pageRoot = root;
         this.current = root;
         this.currentRect = page.windowRect;
         return page;
@@ -270,6 +332,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     }
     this.current = handle;
     this.currentRect = raw.windowRect;
+    this.currentTitle = raw.title;
     return {
       handle,
       target,
@@ -303,6 +366,17 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   // M45d. Is the window in front one the task's own page opened, or went back to?
   private async popUp(front: Front): Promise<boolean> {
     return this.onPage && front.handle !== 0 && (await this.pages!.wentTo(front.rootOwner));
+  }
+
+  // M45 F16. Looks only: the keyboard is not touched, as she has just clicked somewhere.
+  async movedOn(): Promise<boolean> {
+    const { current, currentTitle } = this;
+    if (current === null) return false;
+    const front = await this.host.front();
+    // No window has it for a moment as one closes and the next comes up.
+    if (front.handle === 0 || this.host.ownWindows().includes(front.handle)) return false;
+    if (front.handle !== current) return true;
+    return currentTitle !== null && (await this.host.read(current)).title !== currentTitle;
   }
 
   // Is the window read this round still in front, where it was? One of our own windows in front (a confirm just
@@ -378,14 +452,10 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
       const theirs = judgeFront(front, this.root!, this.host.ownWindows()) === "elsewhere" && !launched(front.rootOwner);
       if (theirs) return "switched";
       await this.host.bringForward(handle, front.handle);
-      const until = this.host.now() + HAND_BACK_WAIT_MS;
-      while ((await this.host.front()).rootOwner !== handle) {
-        if (this.host.now() >= until) {
-          this.lost = true;
-          this.host.log("[task] opened window not brought forward");
-          return "switched";
-        }
-        await this.host.sleep(HAND_BACK_POLL_MS);
+      if (!(await this.cameToFront((now) => now.rootOwner === handle))) {
+        this.lost = true;
+        this.host.log("[task] opened window not brought forward");
+        return "switched";
       }
       this.host.log("[task] opened window brought forward");
     }

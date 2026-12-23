@@ -41,6 +41,7 @@ interface Wiring {
   trees?: WindowElements[];
   probeCounts?: number[];
   chooser?: ElementChooser;
+  front?: "browser" | "other";
   switchedAway?: boolean;
   movedTo?: { x: number; y: number; width: number; height: number };
   // M36.
@@ -64,6 +65,7 @@ function setup(wiring: Wiring = {}) {
     ...(wiring.movedTo ? { movedTo: wiring.movedTo } : {}),
     ...(wiring.inner ? { inner: wiring.inner } : {}),
     ...(wiring.failInner ? { failInner: wiring.failInner } : {}),
+    ...(wiring.front ? { front: wiring.front } : {}),
   });
   const chooser = wiring.chooser ?? FakeChooser.picking("File");
 
@@ -485,6 +487,19 @@ describe("pointAt with something to say (M36)", () => {
     const asked = (chooser as FakeChooser).asked[0]!;
     expect(asked.target).toBe(TARGET);
     expect(asked.words).toBe("where is it?");
+  });
+
+  it("in a browser its open tabs are shown to the chooser as that (M45 F13); elsewhere nothing changes", async () => {
+    const shown = async (front: "browser" | "other") => {
+      const { chooser, screen } = await run({ trees: [TREES["notepad"]!], chooser: FakeChooser.picking("Advice.txt"), front });
+      expect(screen.pointed).toHaveLength(1);
+      const { candidates } = (chooser as FakeChooser).asked[0]!;
+      return candidates.map(({ controlType }) => controlType);
+    };
+    const [there, here] = [await shown("browser"), await shown("other")];
+    expect(here).toContain("TabItem");
+    expect(here).not.toContain("open tab");
+    expect(there).toEqual(here.map((type) => (type === "TabItem" ? "open tab" : type)));
   });
 
   it("unreadable window: the explanation plus why there is no marker, nothing drawn", async () => {

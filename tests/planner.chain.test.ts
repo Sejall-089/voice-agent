@@ -273,6 +273,8 @@ describe("cross-step data", () => {
     await planner.run("read it and send it");
 
     expect(shell.confirmMessages).toEqual(['Step 2 of 2: Send "THING ONE"?']);
+    // A chain's question is said with its number; only a task's is not (M45 F5).
+    expect(shell.spoken.filter((line) => line.startsWith("Step 2 of 2: Send"))).toHaveLength(1);
   });
 
   it("stops when the referenced step produced nothing to pass on", async () => {

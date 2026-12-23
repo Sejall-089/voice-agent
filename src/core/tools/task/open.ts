@@ -65,6 +65,7 @@ export const openSiteTool: Tool = {
     if (href.length > MAX_SHOWN_ADDRESS) throw new UserFixableError(ADDRESS_TOO_LONG);
     return `Open ${href}? You didn't name this exact site, so I'm asking first.`;
   },
+  speakConfirm: (): string => "Open that site? You didn't name it, so I'm asking first.",
   narrate: (input: ToolInput): string => `Opening ${siteOf(input).host}.`,
   narrateAs: "shown",
   loggedArgs: (input: ToolInput): ToolInput => {

@@ -306,6 +306,11 @@ describe("whose hands scroll", () => {
     await hands.scroll!({ handle: 1, windowRect: RECT, plain: { host: "h", page: "p", notListed: 0, framesNotRead: 0 } }, control);
     await hands.scroll!({ handle: 1, windowRect: RECT, web: { host: "h", loaderId: "L", outline: [], notListed: { inView: 0, outOfView: 0, unnamed: 0 }, framesNotRead: 0 } }, control);
     expect(said).toEqual(["desktop", "plain", "web"]);
+    // M45 F7: and what is told when the act is sent reaches it.
+    let told = 0;
+    const telling = handsFor({ ...NO_HANDS, act: async (_window, _control, _request, sent) => (sent?.(), "ok") }, NO_HANDS);
+    await telling.act({ handle: 1, windowRect: RECT, web: { host: "h", loaderId: "L", outline: [], notListed: { inView: 0, outOfView: 0, unnamed: 0 }, framesNotRead: 0 } }, control, { action: "invoke" }, () => void (told += 1));
+    expect(told).toBe(1);
     expect(await handsFor(NO_HANDS, NO_HANDS).scroll!({ handle: 1, windowRect: RECT }, control)).toBe("unavailable");
   });
 });

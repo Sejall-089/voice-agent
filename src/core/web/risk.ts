@@ -66,19 +66,32 @@ export type WebRiskReason = "submits" | "downloads" | "word";
 // Why an act on this control is confirmed, or null when it is `caution`. Setting a field's text presses nothing. An
 // <option> is chosen through its <select>, so it clicks nothing and can send nothing.
 export function webRiskOf(
-  control: { name: string; facts: Pick<WebFacts, "idAttr" | "nameAttr" | "ariaLabel" | "submits" | "downloads" | "optionOf"> },
+  control: {
+    name: string;
+    facts: Pick<WebFacts, "idAttr" | "nameAttr" | "ariaLabel" | "submits" | "searches" | "downloads" | "waits" | "optionOf">;
+  },
   action: ControlAction,
+  // M45 F3: her own words ask for a search (`asksToSearch`). Never from a model: without it every send asks.
+  searching = false,
 ): WebRiskReason | null {
   if (action === "value") return null;
   if (control.facts.optionOf === null) {
-    if (control.facts.submits) return "submits";
+    if (control.facts.submits && !(searching && control.facts.searches && action === "invoke")) return "submits";
     if (control.facts.downloads) return "downloads";
+    // M45 F4: a tick that only the form's own send makes count, whatever it is called ("I agree"). The send still asks.
+    if (control.facts.waits && (action === "toggle" || action === "select")) return null;
   }
   return webRiskyWordIn(control) === null ? null : "word";
 }
 
-export function webTier(control: Parameters<typeof webRiskOf>[0], action: ControlAction): "caution" | "dangerous" {
-  return webRiskOf(control, action) === null ? "caution" : "dangerous";
+export function webTier(control: Parameters<typeof webRiskOf>[0], action: ControlAction, searching = false): "caution" | "dangerous" {
+  return webRiskOf(control, action, searching) === null ? "caution" : "dangerous";
+}
+
+// Do her words ask for a search? Then pressing a search form's own button is what she asked for (her call, 2026-12-24).
+export function asksToSearch(instruction: string): boolean {
+  const words = wordsOf(instruction);
+  return words.includes("search") || words.includes("find") || containsPhrase(words, ["look", "up"]);
 }
 
 // What she is told when a task is asked to touch a refused field. Fixed sentences.

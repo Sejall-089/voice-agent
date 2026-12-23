@@ -71,7 +71,8 @@ function page(name: CaptureName, host = "www.example.com"): TaskWindow {
     handle: 4242, target: "browser", app: "Chrome", windowRect: { x: 0, y: 0, width: 1100, height: 820 }, wanted: "",
   });
 }
-const numberOf = (window: TaskWindow, name: string): number => window.controls.find((control) => control.name.startsWith(name))!.number;
+const numberOf = (window: TaskWindow, name: string): number =>
+  (window.controls.find((control) => control.name === name) ?? window.controls.find((control) => control.name.startsWith(name)))!.number;
 
 function world(options: {
   window: TaskWindow;
@@ -118,9 +119,9 @@ function world(options: {
 }
 const DONE = call("done", { summary: "Done." });
 
-async function pressed(window: TaskWindow, name: string, confirms: boolean[] = [true], tool = "pressControl", args = {}) {
+async function pressed(window: TaskWindow, name: string, confirms: boolean[] = [true], tool = "pressControl", args = {}, words = "do it") {
   const w = world({ window, replies: [call(tool, { number: numberOf(window, name), ...args }), DONE], confirms });
-  await w.planner.run("do it");
+  await w.planner.run(words);
   return w;
 }
 
@@ -134,6 +135,50 @@ describe("what she is asked", () => {
     const w = await pressed(page(name), control);
     expect(w.shell.confirmMessages).toEqual([question]);
     expect(w.hands.calls).toHaveLength(1);
+  });
+
+  it("F3: a search's own button is not asked about when her words ask for a search, and the page is held to that", async () => {
+    const w = await pressed(page("search"), "Search", [], "pressControl", {}, "search this site for otters");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.hands.calls.map(({ request }) => request)).toEqual([{ action: "invoke", searching: true }]);
+    const other = await pressed(page("search"), "Search", [true], "pressControl", {}, "press the button");
+    expect(other.shell.confirmMessages).toEqual(['Step 1: Press "Search" on www.example.com? It can send a form.']);
+    expect(other.hands.calls.map(({ request }) => request)).toEqual([{ action: "invoke" }]);
+    // The model's goal says nothing about it: only her words count.
+    const form = await pressed(page("form"), "Send it", [true], "pressControl", {}, "search this site for otters");
+    expect(form.shell.confirmMessages).toHaveLength(1);
+  });
+
+  it("F3: Enter in the search box still asks", async () => {
+    const w = world({ window: page("search"), replies: [call("pressKeys", { keys: "Enter" }), DONE], confirms: [true] });
+    await w.planner.run("search this site for otters");
+    expect(w.shell.confirmMessages).toHaveLength(1);
+  });
+
+  it("a send with a risky word says both", async () => {
+    const window = page("form");
+    const send = window.controls.find(({ name }) => name === "Send it")!;
+    send.name = "Search and order";
+    const w = await pressed(window, "Search and order", [false], "pressControl", {}, "search for it");
+    expect(w.shell.confirmMessages[0]).toContain("It can send a form.");
+  });
+
+  it("F5: the question is said without the step's number or the site, which the dialog keeps", async () => {
+    const w = await pressed(page("form"), "Send it");
+    expect(w.shell.confirmMessages).toEqual(['Step 1: Press "Send it" on www.example.com? It can send a form.']);
+    const asked = w.shell.spoken.filter((line) => line.includes("Send it"));
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("It can send a form.");
+    expect(asked[0]).not.toMatch(/example|Step/);
+    const keys = world({ window: page("form"), replies: [call("pressKeys", { keys: "Enter" }), DONE], confirms: [true] });
+    await keys.planner.run("do it");
+    expect(keys.shell.confirmMessages).toEqual(["Step 1: Press Enter on www.example.com?"]);
+    expect(keys.shell.spoken).toContain("Press Enter?");
+    const site = world({ window: page("form"), replies: [call("openSite", { address: "www.other.test" }), DONE], confirms: [false] });
+    await site.planner.run("do it");
+    expect(site.shell.confirmMessages[0]).toContain("www.other.test");
+    expect(site.shell.spoken.join(" ")).toContain("Open that site?");
+    expect(site.shell.spoken.join(" ")).not.toContain("other.test");
   });
 
   it("a no ends it with nothing pressed", async () => {
@@ -270,7 +315,17 @@ describe("the box on a page's control", () => {
     await w.planner.run("do it");
     expect(w.screen.pointed).toEqual([{ rect: { x: 200, y: 300, width: 100, height: 40 }, label: "Step 1: Preview", hold: true }]);
     expect(shown).toBe(1);
-    expect(w.screen.clears).toBeGreaterThan(0);
+    expect(w.screen.clears).toBe(1);
+  });
+
+  it("F7: goes as the press is sent, not once the next page has settled", async () => {
+    const window = page("form");
+    const w = world({ window, box, replies: [call("pressControl", { number: numberOf(window, "Preview") }), DONE] });
+    w.hands.probe = () => w.screen.clears;
+    await w.planner.run("do it");
+    expect(w.hands.calls[0]!.seen).toBe(0);
+    expect(w.hands.settling).toEqual([1]);
+    expect(w.screen.clears).toBe(1);
   });
 
   it("is pointed at for her to press, in a page too", async () => {

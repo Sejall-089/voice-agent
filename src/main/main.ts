@@ -1456,6 +1456,8 @@ app.whenReady().then(async () => {
     // M17, re-grounded at M23: blocked, and told so, only while the attached job holds the
     // foreground. Otherwise the press goes through and that job is detached to the background.
     chain: foregroundHeld,
+    // M45 F18. A task's step finishes first, then the task pauses and this press opens the bar.
+    pauseAfterStep: (press: () => void) => jobs.pauseAfterStep(press),
     // The job that had the bar goes to the background, and the pill's list closes.
     detach: startingSomethingElse,
     runInstruction,

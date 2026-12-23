@@ -36,9 +36,12 @@ import {
   SCREEN_QUESTION_NOT_REWRITE,
   withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
-import { FILE_READER, isReader, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary, CLIPBOARD_SUMMARIZER, asksAboutAFile, asksAboutThePage } from "./pageRequest.ts";
-import { chainOpensThenTask, taskInsteadOfOpen, taskInsteadOfSearch, TASK, WEB_SEARCHER } from "./webRequest.ts";
-import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
+import { FILE_READER, isReader, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary, CLIPBOARD_SUMMARIZER, asksAboutAFile, asksAboutThePage, pastFillers, wordsOf } from "./pageRequest.ts";
+import {
+  actsAfterRefusal, mayActOnThePage, needsSite, planIsOneTask, POINTER, searchStaysOn, TASK, TASK_IN_A_PLAN, taskInsteadOf, WEB_SEARCHER, type TaskInstead,
+} from "./webRequest.ts";
+import { asksForAKeyNeverPressed, KEY_NOT_PRESSED } from "./task/keys.ts";
+import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OPENER, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
   MAX_QUESTIONS_PER_CHAIN,
@@ -146,6 +149,8 @@ const DECLINED = "You didn't approve that, so I stopped there.";
 interface StepPosition {
   // Prefixed to the narration and the confirm summary. Empty outside a chain.
   label: string;
+  // M45 F5. The same for what is SAID at the confirm, when it differs: a task's question is spoken without its number.
+  spokenLabel?: string;
   // Say the result out loud? False for a chain's intermediate steps — see `runStep`.
   speak: boolean;
   // Show and speak a FAILURE here? False inside a chain, where `runChain` composes one message
@@ -559,6 +564,9 @@ export class Planner {
         const ran = await this.runStep(instruction, reader, { ask: instruction }, context, SINGLE);
         return { ...ran, pageAsked: true };
       }
+      // M45 F6: words, for an act on the page in front.
+      const instead = this.tasks === undefined || !mayActOnThePage(instruction) ? null : taskInsteadOf(instruction, null, await this.frontKind());
+      if (instead !== null) return await this.runInstead(instruction, instead, context);
       const text = choice.text?.trim() ?? "";
       return text.length > 0 ? await this.answer(instruction, text) : await this.refuse(instruction);
     }
@@ -587,11 +595,11 @@ export class Planner {
     // the site. Run giveLink instead, with the same arguments: it shows the link and opens nothing.
     // First, so every check below judges the tool that will actually run.
     const instead = linkInsteadOfOpen(instruction, found, this.registry);
-    // M45 eval, R1 and R2 (core/webRequest.ts): "go to <site> and <act>" planned as openTarget, or "search this site"
-    // planned as webSearch, in a browser, run as a task. Before every check below, as the link rule is.
+    // The M45 rules that run a task in place of the model's pick (core/webRequest.ts). Before every check below, as the
+    // link rule is.
     const front = await this.frontKindFor(found.name);
-    const asTask = this.taskInstead(instruction, found.name, front);
-    if (asTask !== null) return { ...(await this.startTask(instruction, instruction, "do", context)), taskInstead: asTask };
+    const asTask = await this.taskInstead(instruction, found.name, front);
+    if (asTask !== null) return await this.runInstead(instruction, asTask, context);
     // M43c (core/pageRequest.ts): a reader the model chose, swapped for the one the window in front needs.
     const swapped = isReader(found.name) ? readerForWindow(found.name, front, this.registry) : null;
     // M45 eval, R3: "summarize this page" planned as summarize (the clipboard), with a browser in front, reads the page.
@@ -629,7 +637,7 @@ export class Planner {
     if (asked !== null) return asked;
     const stopped = await this.admit(instruction, [tool]);
     if (stopped !== null) return stopped;
-    const ran = await this.runStep(instruction, tool, input, context, SINGLE);
+    const ran = await this.runLone(instruction, tool, input, context, front);
     if (pageReader !== null) return { ...ran, summaryRead: true };
     if (swapped !== null) return { ...ran, readerSwapped: true };
     return instead === null ? ran : { ...ran, linkAsked: true };
@@ -637,16 +645,39 @@ export class Planner {
 
   // The window in front, asked only for the tools a rule needs it for (a read of the window costs a round trip).
   private async frontKindFor(chosen: string): Promise<FrontKind> {
-    return isReader(chosen) || chosen === WEB_SEARCHER || chosen === CLIPBOARD_SUMMARIZER ? await this.frontKind() : "other";
+    const asked = [WEB_SEARCHER, CLIPBOARD_SUMMARIZER, ...(this.tasks === undefined ? [] : [OPENER, POINTER])];
+    return isReader(chosen) || asked.includes(chosen) ? await this.frontKind() : "other";
   }
 
-  // M45 eval, R1 and R2 (core/webRequest.ts): which rule turns the model's pick into a task, if any. Only when a task
-  // can really run here (`tasks`), never the not-set-up stub (`taskOff`): then the model's pick stands.
-  private taskInstead(instruction: string, chosen: string, front: FrontKind): "open" | "search" | null {
-    const runs = this.tasks !== undefined;
-    if (taskInsteadOfOpen(instruction, chosen, runs)) return "open";
-    if (taskInsteadOfSearch(instruction, chosen, front, runs)) return "search";
-    return null;
+  // The M45 rules (core/webRequest.ts): which turns the model's pick into a task, if any. Only when a task can really run
+  // here (`tasks`), never the not-set-up stub (`taskOff`): then the model's pick stands.
+  private async taskInstead(instruction: string, chosen: string, front: FrontKind): Promise<{ why: TaskInstead; mode: "show" | "do" } | null> {
+    const setup = this.tasks;
+    if (setup === undefined) return null;
+    const instead = taskInsteadOf(instruction, chosen, front);
+    if (instead !== null || !needsSite(instruction, chosen, front)) return instead;
+    // F14. A page that can't be looked at is searched for on the web, as before.
+    const site = await setup.facts().then((facts) => facts.site, () => undefined);
+    return searchStaysOn(instruction, site) ? { why: "site", mode: "do" } : null;
+  }
+
+  private async runInstead(instruction: string, instead: { why: TaskInstead; mode: "show" | "do" }, context: CapturedContext): Promise<PlannerOutcome> {
+    return { ...(await this.startTask(instruction, instruction, instead.mode, context)), taskInstead: instead.why };
+  }
+
+  // A lone call. M45 F6: when it refuses and her words ask for an act on the page in front, a task tries it instead of the
+  // refusal being shown. Nothing has happened by then: both of these tools refuse before they open or draw anything.
+  private async runLone(instruction: string, tool: Tool, input: ToolInput, context: CapturedContext, front: FrontKind): Promise<PlannerOutcome> {
+    if (this.tasks === undefined || !actsAfterRefusal(instruction, tool.name, front)) {
+      return await this.runStep(instruction, tool, input, context, SINGLE);
+    }
+    const ran = await this.runStep(instruction, tool, input, context, { ...SINGLE, report: false });
+    if (ran.status === "refused") return await this.runInstead(instruction, { why: "refused", mode: "do" }, context);
+    if (ran.status === "error" && ran.result !== null) {
+      this.shell.showResult(ran.result, lookForStatus("error"));
+      await this.say(toSpokenResult(ran.result), ran.result);
+    }
+    return ran;
   }
 
   // M44e. What the planning model is offered: the registry's tools, and `task` when this app can run one or can say
@@ -671,6 +702,9 @@ export class Planner {
       if (off === undefined) return await this.refuseLone(instruction, "task", TASK_NOT_AVAILABLE);
       return await this.refuseLone(instruction, "task", off.sentence, notSetUpLook({ features: off.feature === undefined ? [] : [off.feature] }));
     }
+    // M45 F12. Before anything is said or a browser's bar comes up.
+    const words = wordsOf(instruction);
+    if (asksForAKeyNeverPressed(words.slice(pastFillers(words)))) return await this.refuseLone(instruction, "task", KEY_NOT_PRESSED);
     const facts = await setup.facts();
     const decided = decideMode(requested, instruction, facts);
     if (decided.kind === "refuse") {
@@ -703,6 +737,7 @@ export class Planner {
         runStep: (tool, input, step) =>
           this.runStep(instruction, tool, input, context, {
             label: `Step ${step.index}: `,
+            spokenLabel: "",
             speak: false,
             report: false,
             chained: true,
@@ -1067,7 +1102,7 @@ export class Planner {
       // Before the dialog, deliberately. Once showMessageBox is up it owns the user's
       // attention, and a question asked after the thing it is about has appeared is not a
       // question. Only the first paragraph is spoken — never the draft body (core/speech.ts).
-      await this.say(toSpokenConfirm(`${step.label}${spokenSummary}`));
+      await this.say(toSpokenConfirm(`${step.spokenLabel ?? step.label}${spokenSummary}`));
 
       // The approve button's word is the TOOL's — `confirmLabel`, a fixed string in its code —
       // and that property is the only thing ever placed in these options. Not `args`, not the
@@ -1187,12 +1222,15 @@ export class Planner {
     // Everything structurally knowable is settled BEFORE the plan is narrated. Announcing a
     // plan and then dying on step 2 because step 2 named a tool that does not exist would have
     // told the user something untrue at the one moment they were counting on it.
-    // M45 eval, R1's plan shape (core/webRequest.ts): `openTarget > task` under "go to <site> and <act>" is the task it
-    // asked for, not a plan validation must refuse ("task" is never a plan step). Its own canonical names, with `task`.
-    const withTask = [...menu, TASK];
-    if (chainOpensThenTask(instruction, proposed.map((step) => ({ tool: canonicalToolName(step.tool, withTask) })), this.tasks !== undefined)) {
-      return { ...(await this.startTask(instruction, instruction, "do", context)), taskInstead: "open" };
+    // M45, R1's plan shape and F10 (core/webRequest.ts): a plan that is only tasks, or opens something and is then only
+    // tasks, is one task with her whole request ("task" is never a plan step). Canonical names of their own, with `task`.
+    // "Show" if any of them says so: a walkthrough is never turned into doing.
+    const tools = proposed.map((step) => canonicalToolName(step.tool, [...menu, TASK]));
+    if (planIsOneTask(instruction, tools, this.tasks !== undefined)) {
+      const mode = proposed.some((step) => step.arguments["mode"] === "show") ? "show" : "do";
+      return await this.runInstead(instruction, { why: tools[0] === OPENER ? "open" : "several", mode }, context);
     }
+    if (tools.includes(TASK)) return await this.refusePlan(instruction, proposed, TASK_IN_A_PLAN);
     const check = validatePlan(steps, toToolSchemas(this.registry));
     if (!check.ok) {
       return await this.refusePlan(instruction, proposed, check.reason);
@@ -1259,8 +1297,8 @@ export class Planner {
       const instead = linkInsteadOfOpen(instruction, found, this.registry);
       // And the same task rules (core/webRequest.ts, M45 eval R1 and R2).
       const front = await this.frontKindFor(found.name);
-      const asTask = this.taskInstead(instruction, found.name, front);
-      if (asTask !== null) return { ...(await this.startTask(instruction, instruction, "do", context)), taskInstead: asTask };
+      const asTask = await this.taskInstead(instruction, found.name, front);
+      if (asTask !== null) return await this.runInstead(instruction, asTask, context);
       // And the same reader rules (core/pageRequest.ts, M43c and the M45 eval's R3).
       const swapped = isReader(found.name) ? readerForWindow(found.name, front, this.registry) : null;
       const pageReader = readerInsteadOfSummary(instruction, found.name, front, this.registry);
@@ -1271,7 +1309,7 @@ export class Planner {
       if (asked !== null) return asked;
       const stopped = await this.admit(instruction, [tool]);
       if (stopped !== null) return stopped;
-      const ran = await this.runStep(instruction, tool, input, context, SINGLE);
+      const ran = await this.runLone(instruction, tool, input, context, front);
       if (pageReader !== null) return { ...ran, summaryRead: true };
       if (swapped !== null) return { ...ran, readerSwapped: true };
       return instead === null ? ran : { ...ran, linkAsked: true };

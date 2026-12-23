@@ -132,6 +132,9 @@ interface Live extends JobRecord {
   // click, or not at all.
   confirmPermit: "attached" | "detached" | null;
   wake: ((answer: GateAnswer) => void) | null;
+  // M45 F18. She pressed the hotkey while a task's step held the foreground: run once the step is over.
+  afterStep: (() => void) | null;
+  pausing: AbortController;
   // Whether a step has been entered (M25). Until then the job has only planned — it has told
   // nobody anything and changed nothing — so Escape may cancel it outright; after, it detaches.
   started: boolean;
@@ -180,6 +183,8 @@ export class JobManager implements JobsReader {
         task: false,
         confirmPermit: null,
         wake: null,
+        afterStep: null,
+        pausing: new AbortController(),
         // Every restored job has already ended; nothing about it is cancellable by Escape.
         started: true,
       });
@@ -232,6 +237,8 @@ export class JobManager implements JobsReader {
       task: false,
       confirmPermit: null,
       wake: null,
+      afterStep: null,
+      pausing: new AbortController(),
       started: false,
     };
     this.jobs.set(job.id, job);
@@ -288,6 +295,9 @@ export class JobManager implements JobsReader {
       enterStep: (step) => this.enterStep(id, step),
       stepSays: (text) => this.stepSays(id, text),
       holdForTask: (held) => this.holdForTask(id, held),
+      waitIfPaused: () => this.waitIfPaused(id),
+      isPaused: () => !this.isAttached(id),
+      pausing: () => this.jobs.get(id)?.pausing.signal ?? AbortSignal.abort(),
       leaveStep: () => this.leaveStep(id),
       beforeConfirm: () => this.beforeConfirm(id),
       handlerStarting: () => this.handlerStarting(id),
@@ -379,6 +389,19 @@ export class JobManager implements JobsReader {
     job.holdsForeground = false;
     job.stepForegroundOnly = false;
     job.confirmPermit = null;
+    const press = job.afterStep;
+    if (press === null) return;
+    job.afterStep = null;
+    job.pausing = new AbortController();
+    press();
+  }
+
+  // M45 F18. A task that was detached waits here for Resume, as a foreground-only step does.
+  private async waitIfPaused(id: string): Promise<{ answer: GateAnswer; waited: boolean }> {
+    const job = this.jobs.get(id);
+    if (job === undefined || TERMINAL.includes(job.state) || job.cancelRequested) return { answer: "cancelled", waited: false };
+    if (job.attached) return { answer: "go", waited: false };
+    return { answer: await this.pause(job, "foreground-only"), waited: true };
   }
 
   private beforeConfirm(id: string): Promise<{ answer: GateAnswer; waited: boolean }> {
@@ -473,6 +496,22 @@ export class JobManager implements JobsReader {
       if (job.attached && !TERMINAL.includes(job.state) && job.holdsForeground) return true;
     }
     return false;
+  }
+
+  // M45 F18. The hotkey, while the attached job holds the foreground. A TASK's step is short and there is another after
+  // it, so the press is kept: the step finishes, and then `press` runs, which detaches the task and opens the bar. (Not
+  // during the step: what it types would go into the bar.) Any other job: "no", and the press is refused as before.
+  // "already": the same press, repeating. A task with its confirm up never gets here (the hotkey's own guard).
+  pauseAfterStep(press: () => void): "taken" | "already" | "no" {
+    for (const job of this.jobs.values()) {
+      if (!job.attached || TERMINAL.includes(job.state) || !job.holdsForeground) continue;
+      if (!job.task) return "no";
+      if (job.afterStep !== null) return "already";
+      job.afterStep = press;
+      job.pausing.abort();
+      return "taken";
+    }
+    return "no";
   }
 
   // Is any job still attached and working? (Whether the foreground is taken.)

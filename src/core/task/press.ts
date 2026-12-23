@@ -38,11 +38,18 @@ export interface PressFeed {
 //   pressed:     she pressed inside the box;
 //   timeout:     no press inside it within the wait;
 //   stopped:     the job was stopped (the notch's ×) while waiting;
-//   unavailable: presses cannot be watched, so the walkthrough cannot go on.
-export type PressResult = "pressed" | "timeout" | "stopped" | "unavailable";
+//   unavailable: presses cannot be watched, so the walkthrough cannot go on;
+//   elsewhere:   M45 F16. She pressed outside the box, and the window in front changed because of it.
+export type PressResult = "pressed" | "timeout" | "stopped" | "unavailable" | "elsewhere";
+
+// M45 F16 (her 6.1, 2026-12-24). She got there another way, and the box stayed where it was until its 2 minutes ran out. So
+// a press outside the box is followed for this long, and if the window in front has changed the wait is over. A press that
+// changes nothing leaves it waiting, as before (M44's box 2.2).
+export const LOOK_AFTER_PRESS_MS = 300;
+export const LOOKS_AFTER_PRESS = 10;
 
 export interface PressWatch {
-  waitForPressIn(rect: ScreenRect, timeoutMs: number, signal: AbortSignal): Promise<PressResult>;
+  waitForPressIn(rect: ScreenRect, timeoutMs: number, signal: AbortSignal, movedOn?: () => Promise<boolean>): Promise<PressResult>;
 }
 
 // Inside the box, with the slack at every edge. A press outside never advances a step.
@@ -64,7 +71,7 @@ export class PressWaiter implements PressWatch {
     },
   ) {}
 
-  async waitForPressIn(rect: ScreenRect, timeoutMs: number, signal: AbortSignal): Promise<PressResult> {
+  async waitForPressIn(rect: ScreenRect, timeoutMs: number, signal: AbortSignal, movedOn?: () => Promise<boolean>): Promise<PressResult> {
     if (signal.aborted) return "stopped";
     try {
       await this.feed.ready();
@@ -76,11 +83,29 @@ export class PressWaiter implements PressWatch {
       let settled = false;
       let unsubscribe: () => void = () => undefined;
       let cancelTimer: () => void = () => undefined;
+      let cancelLook: () => void = () => undefined;
+      let looks = 0;
+      let looking = false;
+      const look = (): void => {
+        if (settled || movedOn === undefined || looks === 0) {
+          looking = false;
+          return;
+        }
+        looking = true;
+        looks -= 1;
+        cancelLook = this.setTimer(() => {
+          void movedOn().then(
+            (moved) => (moved ? finish("elsewhere") : look()),
+            look,
+          );
+        }, LOOK_AFTER_PRESS_MS);
+      };
       const finish = (result: PressResult): void => {
         if (settled) return;
         settled = true;
         unsubscribe();
         cancelTimer();
+        cancelLook();
         signal.removeEventListener("abort", onAbort);
         resolve(result);
       };
@@ -89,7 +114,9 @@ export class PressWaiter implements PressWatch {
       cancelTimer = this.setTimer(() => finish("timeout"), timeoutMs);
       unsubscribe = this.feed.subscribe(
         (point) => {
-          if (pressInside(point, rect)) finish("pressed");
+          if (pressInside(point, rect)) return finish("pressed");
+          looks = LOOKS_AFTER_PRESS;
+          if (!looking) look();
         },
         () => finish("unavailable"),
       );

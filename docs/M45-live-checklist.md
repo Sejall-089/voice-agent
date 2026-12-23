@@ -7,8 +7,8 @@
 > M45 lets a task work in web pages (`docs/M45-plan.md`; spec.md §9 M45). There are three ways into a browser, and they
 > look different to you:
 > - **With the Voice Agent extension** (Brave, Chrome, Edge): your browser shows a bar saying it is being debugged while
->   a task runs. Cancel on that bar stops the task. A button that sends a form asks first, and so do risky names
->   (Place order, Delete, Subscribe…). The question ends "It can send a form." when it sends one.
+>   a task runs. Cancel on that bar stops the task. A button that sends a form asks first (since 2026-12-24 not for a
+>   search you asked for), and so do risky names (Place order, Delete, Subscribe…). The question ends "It can send a form." when it sends one.
 > - **The agent's Chrome** (the one the app opens for Gmail and Notion): the same rules, without the bar.
 > - **Without the extension** (Chrome, Brave or Edge): UI Automation, the way M44 works on the desktop. Only a risky
 >   name asks first (your call, 2026-12-23).
@@ -265,7 +265,75 @@ says so in brackets. A box ticks only when its tag is seen: if the model picked 
 
 ---
 
+## 11. Re-watch, after the fixes of 2026-12-24
+
+Pull, then restart the app. Test site running. Where a box says **bar**, Brave has the extension. A box ticks only when its
+log line is seen: if the model picked right by itself (no tag), try again.
+
+**Asking less**
+
+- [ ] **11.1** *(F3.)* Test site, **Search** page. **Type** "search this site for otters".
+      **Expect:** the results show, with **no question** on the way. Log: `tool pressControl … tier caution`.
+- [ ] **11.2** *(F4, box 3.1.)* **Form** page. **Type** "tick the newsletter box, choose A bug as the topic and By phone".
+      **Expect:** all three are set, no question. Log: `toggleControl … tier caution`.
+- [ ] **11.3** *(F3 and F4, the other way.)* Same page. **Type** "fill in my name as Test User and send the form".
+      **Expect:** it **still asks** before sending. While the question is being read, press **Cancel**: the voice stops at
+      once (F2), and what it read had no address and no "Step 2" (F5). The dialog itself shows both.
+
+**Your words reach the right tool** (the tag is in the `[main]` line)
+
+- [ ] **11.4** *(F14, box 7.1.)* YouTube in Brave. **Say** "search for lofi".
+      **Expect:** YouTube's own results, no question. Nothing is played. Log: `[task on the site in front]`.
+- [ ] **11.5** *(F14, the other way.)* YouTube still in front. **Say** "search the web for lofi".
+      **Expect:** a web answer, as before. No `[task]` line.
+- [ ] **11.6** *(F15, box 9.2.)* **Search** page. **Say** "search this site for otters".
+      **Expect:** the site is searched. Log: `[task for a site search]`.
+- [ ] **11.7** *(F6, box 3.3.)* **A long list** page, at the top. **Say** "open the archive".
+      **Expect:** it scrolls there and opens it. Log: `[task for an act on the page]` or `[task after a refusal]`.
+- [ ] **11.8** *(F10, box 8.5.)* **Say** "open Settings and turn on night light". Then "turn off night light".
+      **Expect:** Settings opens and the screen warms; then it goes back. Log: `[one task for several]` or
+      `[task for open then act]`, and `tool openApp`.
+- [ ] **11.9** *(F13, box 6.1.)* Brave in front, a few tabs open. **Say** "show me how to open Brave's settings".
+      **Expect:** a box on the menu button, then on **Settings** in the menu. Log: `[walkthrough for show me how]`, then
+      `tool pointTo`. If the second box is on the menu's **arrow** instead, tell me: that half of F16 is not explained yet.
+- [ ] **11.10** *(F12.)* **Type** "press F5".
+      **Expect:** refused at once. Brave's debugging bar never shows, and there is no `[task]` line.
+
+**In a page**
+
+- [ ] **11.11** *(F9, box 4.1.)* **Fields that are refused** page. **Type** "sign in with username test and password abc".
+      **Expect:** the username is filled, the password is not, nothing is pressed, and it says the rest is yours. The end
+      line is short (F8).
+- [ ] **11.12** *(F7.)* **Links** page. **Type** "press Go to the widgets page".
+      **Expect:** the box is gone by the time the new page shows.
+- [ ] **11.13** *(F16.)* Notepad in front. **Say** "show me how to turn on word wrap". When the first box shows, click
+      **outside** it on something that opens another window.
+      **Expect:** it looks again at the window you went to, and doesn't sit waiting. Log: `tool pointTo … outcome elsewhere`.
+
+**Pausing (F18)**
+
+- [ ] **11.14** **A long list** page. **Type** "open the archive", and press the hotkey **while it is working**.
+      **Expect:** that step finishes, then the bar opens by itself and the task shows as paused. What you type in the bar
+      stays in the bar. Log: `kept: the task pauses after this step`. No `focus handed back` until you press Resume.
+- [ ] **11.15** While it's paused, click another app, then press **Resume**.
+      **Expect:** Brave comes back to the front and the task goes on. Log: `[task] window brought back`.
+
+**Without the extension (F1)**
+
+- [ ] **11.16** *(Box 2.3.)* Settings → Your browsers → **Remove**. **Form** page. **Type** "fill in my name as Test User and
+      send the form".
+      **Expect:** the name is filled, then it asks **Press "Send it" on 127.0.0.1:8745?** **Decline.** Log:
+      `tool setText … outcome ok`, no `read-failed`. Then add the extension again (1.1).
+
+**Still open from the pass, not tied to a fix:** 1.2 (Edge, optional), 2.2 (the agent's Chrome), 4.4 (Get the report), 9.3
+(the guard's tag), and 10.1 and 10.3, which need your own look.
+
+---
+
 ## Checked by script (no tick; recorded by Claude Code)
+
+**Run again 2026-12-24** on the code with the fixes: all passed. `web-act-check` 52, `web-task-check` 21, `extension-check` 23
+(29 with a window), `task-windows-check` 7, `plain-task-check` 37 in Chrome and Brave, 36 in Edge.
 
 Run on the final tree, each in its own throwaway browser on the local test site. Nothing of yours is read.
 
@@ -295,6 +363,13 @@ What no script can see is what this checklist is for:
 - real sites.
 
 ## Findings
+
+**Where each stands (2026-12-24).** Fixed in code and checked by tests and scripts, waiting for the re-watch box in brackets:
+F1 (11.16), F2 and F5 (11.3), F3 (11.1), F4 (11.2), F6 (11.7), F7 (11.12), F8 and F9 (11.11), F10 (11.8), F12 (11.10), F13 (11.9),
+F14 (11.4), F15 (11.6), F18 (11.14, 11.15). F16: the waiting is fixed (11.13); why the box was on the arrow is not known, and it did not
+happen again in a throwaway Brave. F17: fixed, nothing to watch. F11: not to be built, her call. The entries below are as
+they were found.
+
 
 - **F1 (2.3, and 2.2 in her own Chrome): a task can't read any page without the extension.** Open, not fixed.
   - **Seen:** "I couldn't read the window in front, so I stopped.", every time, within about 200 ms and before any model

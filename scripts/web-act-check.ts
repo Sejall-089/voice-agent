@@ -169,9 +169,45 @@ try {
     window = await go("form.html");
     check("Enter in a field sends", [await act(window, "Your name", { action: "value", text: "x" }), await press(window, "Enter"), (await counts()).submits], ["ok", "ok", 2]);
 
+    // M45's live pass, F3, F4 and F7.
+    const facts = (name: string): unknown => {
+      const { submits, searches, waits } = named(window, name).web!;
+      return { submits, searches, waits };
+    };
+    const searching: ActRequest = { action: "invoke", searching: true };
+    window = await go("form.html");
+    check("a tick in a form waits for its send, and is made", [
+      facts("Send me the newsletter"), await act(window, "Send me the newsletter", { action: "toggle" }), await page("document.querySelector('[name=news]').checked"),
+    ], [{ submits: false, searches: false, waits: true }, "ok", true]);
+    window = await go("form.html");
+    await page("document.querySelector('form').setAttribute('onchange', 'this.submit()')");
+    check("...one that has come to act by itself is not", [await act(window, "Send me the newsletter", { action: "toggle" }), await page("document.querySelector('[name=news]').checked"), (await counts()).submits], ["unconfirmed", false, 2]);
+    check("a form that sends is no search", [facts("Send it"), await act(window, "Send it", searching), (await counts()).submits], [{ submits: true, searches: false, waits: false }, "ok", 3]);
+    window = await go("search.html");
+    check("a search is one, and is sent", [
+      facts("Search"), await act(window, "Search for", { action: "value", text: "otters" }), await act(window, "Search", searching), await page("location.pathname + location.search"),
+    ], [{ submits: true, searches: true, waits: false }, "ok", "ok", "/results.html?q=otters"]);
+    for (const [what, change] of [
+      ["POST", "document.querySelector('form').method = 'post'"],
+      ["another address", "document.querySelector('form button').setAttribute('formaction', '/__submit')"],
+      ["a password beside it", "document.querySelector('form').insertAdjacentHTML('beforeend', '<input type=password>')"],
+      ["a field called method", "document.querySelector('form').method = 'post'; document.querySelector('form').insertAdjacentHTML('beforeend', '<input type=hidden name=method value=get>')"],
+    ] as const) {
+      window = await go("search.html");
+      await page(change);
+      check(`...one that turned into something else is not: ${what}`, [await act(window, "Search", searching), await page("location.pathname"), (await counts()).submits], ["unconfirmed", "/search.html", 3]);
+    }
+    window = await go("acts.html");
+    const pressedAt = Date.now();
+    let toldAfter = -1;
+    const slow = await doing(stopped, (hands) => hands.act(window, named(window, "Slow page"), { action: "invoke" }, () => void (toldAfter = Date.now() - pressedAt)));
+    const wholeAct = Date.now() - pressedAt;
+    check("the act says it was sent well before a slow page has settled", [slow, toldAfter >= 0 && wholeAct - toldAfter > 300], ["ok", true]);
+    console.log(`     sent after ${toldAfter} ms; settled after ${wholeAct} ms`);
+
     window = await go("fields.html");
     await page("document.getElementById('pw').focus()");
-    check("typing with the keyboard in a password field", [await type(window, "x"), await press(window, "Enter"), await press(window, "Tab"), (await counts()).submits], ["password", "password", "ok", 2]);
+    check("typing with the keyboard in a password field", [await type(window, "x"), await press(window, "Enter"), await press(window, "Tab"), (await counts()).submits], ["password", "password", "ok", 3]);
     window = await go("frames.html");
     await page("document.querySelectorAll('iframe')[1].focus()");
     check("the keyboard in another site's frame", [await type(window, "x"), await press(window, "Space")], ["another-site", "another-site"]);

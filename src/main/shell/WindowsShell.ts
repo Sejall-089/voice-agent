@@ -1437,6 +1437,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // only be re-armed once the dialog no longer owns the key.
   private afterConfirm(request: ConfirmRequest): void {
     if (request.detached) {
+      if (request.options?.readAloud === true) this.stopSpeaking();
       if (this.showAfterDetachedDialog) {
         this.showAfterDetachedDialog = false;
         if (!this.window.isVisible()) {

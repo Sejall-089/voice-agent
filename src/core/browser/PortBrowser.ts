@@ -4,8 +4,9 @@
 // What each answer rests on was asked of Chrome 159 (the probe of 2026-12-19): SystemInfo.getProcessInfo names the
 // browser's own process; Target.getTargets gives each tab's opener; a private window's tabs are in another browser
 // context than `defaultBrowserContextId`; a tab made by Target.createTarget is the one showing.
-import type { ChromeEndpoint } from "./chromeEndpoint.ts";
-import { listPages } from "./CdpClient.ts";
+import { UserFixableError } from "../errors.ts";
+import { CHROME_NOT_RUNNING, type ChromeEndpoint } from "./chromeEndpoint.ts";
+import { listPages, nothingListening } from "./CdpClient.ts";
 import { PortTransport } from "./PortTransport.ts";
 import { stopDownloads, type StoppedDownloads } from "../web/downloads.ts";
 import { isShowing } from "../web/pageScripts.ts";
@@ -26,10 +27,14 @@ export class PortBrowser implements TaskBrowser {
     private readonly toTab: (id: string, timeoutMs?: number) => Promise<CdpTransport>,
   ) {}
 
-  // Rejects with the endpoint's own UserFixableError when the agent's Chrome is not open, or is open to the network.
+  // Rejects with a UserFixableError when the agent's Chrome is not open, or is open to the network. An address from .env
+  // is never checked by its endpoint, so a Chrome that is not open is met here (M45 F1). Any other failure is itself: the
+  // caller must not take a Chrome that is there for one that isn't.
   static async connect(endpoint: ChromeEndpoint): Promise<PortBrowser> {
     const base = await endpoint.url();
-    const browser = await PortTransport.toBrowser(base);
+    const browser = await PortTransport.toBrowser(base).catch((error: unknown) => {
+      throw nothingListening(error) ? new UserFixableError(CHROME_NOT_RUNNING) : error;
+    });
     try {
       return new PortBrowser(await browserPid(browser), browser, async (id, timeoutMs) => {
         const target = (await listPages(base, timeoutMs)).find((page) => page.id === id);

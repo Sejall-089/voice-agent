@@ -133,7 +133,7 @@ describe("an ordinary act (caution)", () => {
     expect(w.hands.calls[0]!.control).toMatchObject({ name: "View", number: VIEW });
     // At the moment of the act: the box was up, it had been up for its half second, and it had not been cleared.
     expect(w.hands.calls[0]!.seen).toEqual({ drawn: 1, clears: 0, slept: [500] });
-    expect(w.screen.clears).toBeGreaterThanOrEqual(1);
+    expect(w.screen.clears).toBe(1);
     // After an act, the window is let settle and checked.
     expect(w.window.afterActs).toBe(1);
   });
@@ -217,6 +217,8 @@ describe("a risky control (dangerous): confirmed with the code's words and a fix
     const w = world({ windows: [renamed(name, id)], confirms: [true], replies: [call("pressControl", { number: CLOSE_TAB }), call("done", { summary: "x" })] });
     await w.planner.run("do it");
     expect(w.shell.confirmMessages).toEqual([`Step 1: Press "${name}" in Untitled - Notepad?`]);
+    // Said without the number; on the desktop it says where (M45 F5 leaves out only a site's address).
+    expect(w.shell.spoken.filter((line) => line.startsWith("Press ") && line.endsWith("in Untitled, Notepad?"))).toHaveLength(1);
     expect(w.shell.confirmLabels).toEqual(["Press it"]);
     expect(w.hands.calls).toHaveLength(1);
   });

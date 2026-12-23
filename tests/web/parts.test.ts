@@ -150,13 +150,14 @@ describe("the path a click travels up", () => {
   it("is the page's own, whatever a form calls its fields", async () => {
     const tab = new FakeTab("acts");
     // In Chrome a form's fields hide its own properties of the same name (checked 2026-12-19). jsdom does not do it, and
-    // its own selectors would then walk from the form to its field and back for ever, so those two are answered here.
+    // its own selectors would then walk from the form to its field and back for ever, so those are answered here.
     const form = tab.element("#clobber");
     const button = tab.element("#keep");
     const elements = Object.getPrototypeOf(Object.getPrototypeOf(Object.getPrototypeOf(button))) as object;
     expect(Object.hasOwn(elements, "matches")).toBe(true);
     Object.defineProperty(elements, "matches", { value: () => false });
     Object.defineProperty(elements, "closest", { value: () => null });
+    Object.defineProperty(elements, "querySelector", { value: () => null });
     for (const name of ["parentNode", "tagName", "getAttribute", "assignedSlot"]) {
       Object.defineProperty(form, name, { value: tab.element(`[name=${name}]`) });
     }

@@ -8,7 +8,7 @@ import { FollowingTaskWindow } from "../../core/task/follow.ts";
 import { TaskLock } from "../../core/task/lock.ts";
 import { PressWaiter, type PressFeed } from "../../core/task/press.ts";
 import { handsFor } from "../../core/task/act.ts";
-import type { BrowserFront, TaskFacts, TaskModel } from "../../core/task/types.ts";
+import type { TaskFacts, TaskModel } from "../../core/task/types.ts";
 import type { Screenshot } from "../../core/screen/screenshot.ts";
 import { pointToTool } from "../../core/tools/task/pointTo.ts";
 import { scrollToTool } from "../../core/tools/task/scroll.ts";
@@ -117,7 +117,7 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
   // What a task would be in, at her snapshotted window.
   // M45f: told from her window's program (core/task/targets.ts), so a browser that was not measured is one too, and gets
   // Show me. One the extension or the agent's Chrome can't reach is looked at through UI Automation.
-  const front = async (): Promise<{ browser: BrowserFront; tab: string | null }> => {
+  const front = async (): Promise<Pick<TaskFacts, "browser" | "tab" | "site">> => {
     const handle = deps.snapshot();
     if (handle === null) return { browser: "none", tab: null };
     const facts = await elements.targetFacts(handle).catch(() => null);

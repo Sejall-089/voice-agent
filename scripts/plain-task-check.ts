@@ -18,6 +18,10 @@ import { WindowsElements } from "../src/main/uia/WindowsElements.ts";
 import { judgeLook } from "../src/core/web/plain.ts";
 import { judgePlainFocus, PLAIN_TAB, PlainPages, type PlainHost } from "../src/core/web/plainPages.ts";
 import { PageAsked } from "../src/core/web/watch.ts";
+import { fixedEndpoint } from "../src/core/browser/chromeEndpoint.ts";
+import { pickBrowser } from "../src/core/browser/pickBrowser.ts";
+import { PortBrowser } from "../src/core/browser/PortBrowser.ts";
+import { TaskPages } from "../src/core/web/taskPages.ts";
 import type { ActRequest } from "../src/core/task/act.ts";
 import type { TaskControl, TaskWindow } from "../src/core/task/types.ts";
 // @ts-expect-error a plain script with no types
@@ -103,6 +107,30 @@ try {
   check("the page is the test site's, in the one tab showing", typeof seen === "object" && "page" in seen && seen.host === new URL(site.origin).host);
   const before = await pages.look(handle, exe);
   check("before a task: done this way, from its tab", before.browser === "plain" && before.tab?.startsWith(PLAIN_TAB) === true);
+
+  // M45 F1. The step before this tier: the app first asks whether the window is the agent's Chrome's, at an address from
+  // .env where nothing listens. It must say "not mine", so that the round goes on to UI Automation.
+  const closed = await freePort();
+  const list = (): ReturnType<typeof elements.openWindows> => elements.openWindows();
+  const linked = new TaskPages({
+    connect: (at) =>
+      pickBrowser(at, {
+        links: { forProcess: () => [], usable: () => [] },
+        agent: () => PortBrowser.connect(fixedEndpoint(`http://127.0.0.1:${closed}`)),
+        windows: list,
+        toDip: (rect) => rect,
+      }),
+    windows: list,
+    toDip: (rect) => rect,
+    inFront: () => Promise.resolve(true),
+    pageRect: () => Promise.resolve(null),
+    sleep,
+    now: Date.now,
+  });
+  linked.start(before.tab);
+  const passed = await linked.read(handle, { app: "Browser", wanted: "" }).catch((error: unknown) => error);
+  await linked.finish();
+  check("with the agent's Chrome closed, the window is left to this reader", passed === null, passed instanceof Error ? passed.message.slice(0, 80) : "");
 
   const front = (await elements.taskFront()).handle;
   const inFront = front === handle;

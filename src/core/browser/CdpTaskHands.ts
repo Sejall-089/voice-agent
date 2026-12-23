@@ -92,10 +92,14 @@ interface Held {
 export class CdpTaskHands implements TaskHands {
   constructor(private readonly deps: CdpHandsDeps) {}
 
-  async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+  async act(window: ActWindow, control: TaskControl, request: ActRequest, told: () => void = () => undefined): Promise<ActOutcome> {
     if (control.web === undefined || window.web === undefined) return "failed";
     const target = { ...control, web: control.web };
-    return (await this.guarded("late", (sent) => {
+    return (await this.guarded("late", (mark) => {
+      const sent = (): void => {
+        mark();
+        told();
+      };
       if (request.action === "value") return this.setText(target, request.text, sent);
       if (target.web.optionOf !== null) return this.choose(target, sent);
       return this.press(target, request, sent);
@@ -198,14 +202,15 @@ export class CdpTaskHands implements TaskHands {
   }
 
   private async press(control: WebControl, request: ActRequest, sent: () => void): Promise<"ok"> {
-    const { element, expanded } = await this.find(control, request.action);
+    const searching = request.action === "invoke" && request.searching === true;
+    const { element, expanded } = await this.find(control, request.action, searching);
     // Already as asked: pressing it would undo it.
     if (request.action === "expand" && expanded === request.open) return "ok";
     await this.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: element.backendNodeId }).catch(gone);
     const point = await this.stillPoint(await this.pressedBy(element));
     await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
     await this.mustBeInFront();
-    must(judgeHit(await this.underPoint(element, control, point), control, request.action));
+    must(judgeHit(await this.underPoint(element, control, point), control, request.action, searching));
     sent();
     await this.send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
     await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
@@ -256,11 +261,12 @@ export class CdpTaskHands implements TaskHands {
   private async find(
     control: WebControl,
     action: ControlAction,
+    searching = false,
   ): Promise<{ element: Held; report: LiveReport; expanded: boolean | null }> {
     const { element, expanded } = await this.same(control);
     const report = await this.look(element.objectId);
     if (!report.connected) throw new Refused("none");
-    must(judgePath(report.path, control, action));
+    must(judgePath(report.path, control, action, searching));
     return { element, report, expanded };
   }
 

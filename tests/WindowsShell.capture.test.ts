@@ -2229,6 +2229,24 @@ describe("WindowsShell.confirm — a detached job's dialog leaves the bar alone 
   const waitingSent = (): unknown[] =>
     window.sent.filter((entry) => entry.channel === "commandbar:confirm-waiting").map((entry) => entry.args[0]);
 
+  // M45 F2 (her 2.1, 2026-12-24): a task's question opens detached, and went on being read out after she had answered it.
+  it("one that was read aloud stops being read once it is answered, yes or no; another job's leaves the voice alone", async () => {
+    for (const [options, answer, stops] of [
+      [{ detached: true, readAloud: true }, 0, 1],
+      [{ detached: true, readAloud: true }, 1, 1],
+      [{ detached: true }, 0, 0],
+    ] as const) {
+      const dialog = holdDialog();
+      const spoken = speaker();
+      const asking = shell.confirm("Press it?", options);
+      await tick();
+      expect(spoken.stop).toBe(0);
+      dialog.answer(answer);
+      await asking;
+      expect(spoken.stop).toBe(stops);
+    }
+  });
+
   it("with an instruction CAPTURE open: the bar stays up, focused, and the capture stays pending", async () => {
     const dialog = holdDialog();
     const hidden = hides();
