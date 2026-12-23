@@ -365,6 +365,8 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - controls: a page question stays `readPage`, and a lone link stays `giveLink`.
 
   Every reply's text is recorded.
+  - **Ran 2026-12-23 (spec.md §9 M45, after M45h):** chat 42 of 42; Realtime 21 of 42 (screen off) and 33 of 42 (screen
+    on), with R1 to R3 for her; whole tasks 23 of 24.
 
 ## The mutation list (one at a time, with the Edit tool; each must fail a test)
 
