@@ -12935,6 +12935,23 @@ Post-v0:
           - **Named gaps, for the live checklist:** F12's re-watch (5.4: Show me reaches Settings in her browser's menu); a
             long page in her own browsers; a Settings page scrolled (rows marked off screen over the window are not listed);
             going round seen live.
+        - **M45h (words and docs) done 2026-12-23. Light process** (prompt wording and docs; nothing new acts).
+          - **The task model (`TASK_SYSTEM`)** is told: a web page is shown as its site, title and controls under its
+            headings; a control that sends a form or downloads says so, and may ask her first; a field only she fills in is
+            never set or typed into, so it does the rest and calls `done` saying what is left; a page that needs her to
+            sign in is `cannot`; a site not in front is opened with `openSite`, never by typing an address. Every one of
+            these is held in code too, so the words only save a wasted step.
+          - **The chooser (`CHOOSE_SYSTEM`, and the `task` tool's description)** sends a request to do something in a web
+            page, or to go to a site and do something there, to `task`. Opening a site and nothing more stays
+            `openTarget`, a question about the page in front stays `readPage`, and a request for a link stays `giveLink`.
+            Its examples are not eval cases (M36).
+          - **Not measured:** these lines have had no eval. M28 and M37 showed a new line can move the cases around it, so
+            the eval (on her say, about $1.50) includes the controls: a page question stays `readPage`, a lone link
+            stays `giveLink`.
+          - **Docs:** ARCHITECTURE.md §4o (web pages, moved out of §4n and finished); README's "Things to say" row for web
+            tasks; SECURITY.md (the agent's Chrome is where web tasks run too, signed in as her accounts there) and
+            PRIVACY.md (a page in a browser with the extension sends what the agent's Chrome's does), `build/privacy.txt`
+            regenerated.
       - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
         `tests/VoiceDownloader.test.ts`, and 6 to 12 tests went missing from the count.
           - **Reproduced:** that file run over and over, 5 or 6 at a time: 12 of 360 runs died. Every sync file call,

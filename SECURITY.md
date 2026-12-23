@@ -33,8 +33,8 @@ page says. A confirm button's label is fixed text in the app's code.
 
 ## The agent's Chrome: residual risk
 
-Gmail and Notion work by the app controlling a Chrome window over Chrome's debugging port. While
-that Chrome is running:
+Gmail, Notion and tasks in web pages work by the app controlling a Chrome window over Chrome's debugging port. A task
+there acts signed in as whatever accounts you signed in with in that Chrome. While that Chrome is running:
 
 - **Any program running on your PC can control it too**: read and send your mail, read your
   Notion pages, and read that profile's cookies. Chrome does not allow the port on your normal

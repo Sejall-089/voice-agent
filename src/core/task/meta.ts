@@ -30,7 +30,7 @@ export const TASK_UNREADABLE =
 export const TASK_TOOL: ToolSchema = {
   name: TASK_TOOL_NAME,
   description:
-    "Start a task of several steps in the app in front: walk the user through it ('show me how to turn on word " +
+    "Start a task of several steps in the app or web page in front, or on a site it opens first: walk the user through it ('show me how to turn on word " +
     "wrap', 'how do I change the font', 'walk me through turning on dark mode'), or do it for them ('turn on word wrap', " +
     "'turn on dark mode in Settings'). It also covers a single step in that app that no other tool does: pressing " +
     "a key, selecting text, typing into a box or into the app, choosing an item in a list, or acting on what is " +

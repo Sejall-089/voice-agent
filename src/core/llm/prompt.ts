@@ -173,6 +173,14 @@ export const CHOOSE_SYSTEM = [
   "request to press, select or type something is not a WHERE question. A task's mode is 'do' for",
   "any request that tells you to do something, however politely, and 'show' only when the user",
   "asks to be shown, walked through or taught, or asks how.",
+  // M45h. A task works in web pages since M45. The three tools it must not take from are named, since each was built
+  // for its own live findings (M43a P12 and F3/F5 for links, M43b for the page in front). The examples are not eval
+  // cases (M36).
+  "A task works in a web page too: searching a site, filling in a form, or changing a setting on the",
+  "page in front ('find the opening hours on this site', 'tick the newsletter box'). A request to go",
+  "to a site and do something there ('go to Wikipedia and look up otters') is one task: it opens the",
+  "site itself. Opening a site and nothing more stays openTarget, a question about what the page in",
+  "front says stays readPage, and a request for a link stays giveLink.",
   "If no tool fits and the request is not a question you can answer: when you have something",
   "genuinely useful to say — a clarifying question needed before you could act, or a specific",
   "reason this particular request can't be done — reply with that, in one or two plain",

@@ -115,7 +115,7 @@ Some tools then make a second call with more:
   once a step, for up to 15 steps, what you asked, the steps so far and their results, and a fresh read of the
   window in front: its title, its app's name, and its controls, those in view and up to 50 out of view (their names and kinds, and whether each is on or
   off, open or closed, selected, or read-only; never what is typed in a field). In a web page in the agent's own
-  Chrome it sends the site's name (never the rest of the address), the page's title, and its headings and controls,
+  Chrome, or in a browser with the Voice Agent extension, it sends the site's name (never the rest of the address), the page's title, and its headings and controls,
   with the first 100 characters of what is in a field, but nothing from a field the page marks as a password, a card
   number or a one-time code. In Chrome, Brave or Edge without the extension it sends the site's name, the page's
   title and its controls, and nothing of what is in a field. It sends the picture of the screen too, taken again each step, only while **Let

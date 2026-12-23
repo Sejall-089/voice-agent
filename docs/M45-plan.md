@@ -352,6 +352,7 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - the task prompt's web lines, and `CHOOSE_SYSTEM`'s line for sites;
   - PRIVACY.md and `privacy.txt`, SECURITY.md (the extension and the agent's Chrome);
   - README "Things to say", ARCHITECTURE.md §4o, `docs/context`, spec §9 M45.
+  - **Done 2026-12-23 (spec.md §9 M45h):** light process; the new prompt lines have had no eval yet.
 - **The eval, on her say only (about $1.50, printed first):** `tests/eval/webTask.eval.test.ts`, on the app's own
   path (`asTheAppResolves`, requests built by `buildTaskRequest`), on fake pages from the captures, 3 trials a case:
   - search a site;

@@ -6,7 +6,7 @@ import type { PlainSurface, RefusedField, WebSurface } from "../web/types.ts";
 import type { TaskControl, TaskMode, TaskWindow } from "./types.ts";
 
 export const TASK_SYSTEM = [
-  "You carry out a task in a Windows app for the user, one step at a time. Each time you are shown the task, the",
+  "You carry out a task in a Windows app or a web page for the user, one step at a time. Each time you are shown the task, the",
   "steps taken so far, and the window in front as a numbered list of its controls. Answer with exactly ONE tool",
   "call: the one next step, done when the task is finished, or cannot when it cannot be finished from here.",
   "Name a control only by its number in THIS list; numbers from earlier lists mean nothing now.",
@@ -20,6 +20,14 @@ export const TASK_SYSTEM = [
   "list, call cannot.",
   "A control marked out of view is not on the screen: call scrollTo on it first, in either mode, and use it in the",
   "next list.",
+  // M45h. The web lines. Every rule they state is held in code too (core/web/, core/tools/task/): a field she fills in
+  // is refused, a send and a risky name are confirmed, a browser's keys are refused. The words only save a wasted step.
+  "A web page is shown as its site, its title and its controls under its headings. A control that sends a form or",
+  "downloads a file says so, and pressing it may ask the user first.",
+  "A field marked as one only the user fills in (a password, card, code or file) is never set or typed into: do the",
+  "rest, then call done and say what is left for them. If the page needs the user to sign in, call cannot: they sign",
+  "in themselves.",
+  "To go to a site that is not in front, call openSite. Never type an address.",
 ].join(" ");
 
 export const REASK_LINE =

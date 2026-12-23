@@ -1133,8 +1133,8 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    - **The control list (`core/task/controls.ts` `taskWindow`)** is pointing's list (`keptElements`, M16) with one
      change (F2): a larger element hides a nested one with a matching name only when it can do everything the
      nested one can (`hidesForTask`). Pointing's rule hid Settings' Night light switch inside its same-named row,
-     which can do nothing. Controls outside the window are dropped, as for pointing: a browser menu taller than the
-     screen loses its last items (F12, a gap for M45).
+     which can do nothing. Controls outside the window are listed after the rest, marked out of view (M45g, F12: a
+     browser menu taller than the screen); see §4o.
    - **Refusals come first (F10):** an act's narration and confirm summary judge every refusal it could meet (the
      window's kind, an unsupported action, greyed out, a password or read-only field) before any line or dialog;
      the handler judges them again.
@@ -1142,39 +1142,66 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
      watcher), for up to 2 minutes.
    - **Do it (M44d):** UI Automation patterns and a closed list of keys through `WindowsTaskHands`; the host finds
      the control again exactly once before each act (`FIND`, then `DOACT`); risky names and keys are `dangerous`
-     from fixed lists in core; never the app's own, elevated, terminal or browser windows, or a password field;
-     no mouse clicks.
+     from fixed lists in core; never the app's own, elevated or terminal windows, a browser's own interface, or a
+     password field; no mouse clicks. Web pages: §4o.
 5. **Whose window (M44e-3).** The snapshot at the hotkey plus every window with its root owner
    (`TASKFRONT`). One of ours in front: the input host's `HANDBACK` sends Alt then `SetForegroundWindow`, as her
    recon measured (8 of 8), and the foreground is read back for 600 ms, else the run stops (`FOCUS_NOT_BACK`).
    Another app's window: "Do it" stops as switched, "Show me" follows it. Reads after an act settle first (R5).
 6. **Main (`src/main/task/taskSetup.ts`).** One `TaskSetup` shared by every job's planner, built only with Pointing
    on and OpenAI; a screenshot each round only with "Let it see my screen" on.
-7. **Web pages (M45, being built; the agent's own Chrome, and her browsers with the extension).** The same loop with a window that carries `web`
-   (`core/web/types.ts`). `core/web/read.ts` reads the page over a `CdpTransport` (M45b); `core/browser/CdpTaskHands.ts`
-   acts in it (M45c).
-   - **The page reports, core judges.** `core/web/pageScripts.ts` runs in the page's isolated world and only says what
-     is there; `core/web/act.ts` decides. Just before each act the control is found again, and the page is asked what
-     is under the point. Anything that would do more than the confirm said is refused.
-   - **Around an act:** `watch.ts` (a page's dialog ends the run, unanswered), `downloads.ts` (stopped for the task, put
-     back after), `settle.ts` (a load, then 300 ms of quiet), `keys.ts` (key events into the page only).
-   - **Which page, and where next (M45d).** `core/web/taskPages.ts` holds one task's way through a browser: her tab by
-     window bounds, title and showing (`tabs.ts`), the tabs its page opens, pop-ups, and back. It sees the browser as a
-     `TaskBrowser` (`core/browser/PortBrowser.ts` over the port, `ExtensionBrowser.ts` through the extension; `pickBrowser.ts`
-     chooses). `core/task/follow.ts` asks it when the
-     window in front is a browser's, and keeps M44's rules for every other window. `finish()` runs however a task ends.
-   - **Opening (M45d).** `openSite` and the task's `openApp` (`core/tools/task/open.ts`) go through `TaskOpener`; what they
-     open becomes the task's window. `core/web/sites.ts` says whether her own words named the site; if not, it is confirmed
-     with the whole address.
-   - **Her own browsers (M45e).** `extension/` (what it may do is its own short list) ↔ the browser's end of
-     `bridge/Bridge.cs` ↔ a named pipe ↔ the app's end of it, run by `main/browser/BridgeHost.ts` ↔ `core/browser/
-     bridgeFrames.ts` and `browserLinks.ts` ↔ `ExtensionBrowser.ts`. The browser's process and program are Windows' answer. Cancel on the
-     browser's bar is an abort signal (`TaskBrowser.cancelled`) the engine listens to beside the notch's Stop.
-     `main/browser/BrowserSetup.ts` puts both in the data folder on her press, and takes them away; `host.json` there is
-     what says it is on. The extension's and the app's `PROTOCOL` must match.
-   - **The box on a page's control** comes from `TaskHands.boxOf` (`core/web/onScreen.ts`), or there is none.
-   - **Checked by** `scripts/extension-check.ts` (the real extension and bridge), `scripts/web-act-check.ts` (the real hands), `scripts/web-task-check.ts` (tabs, opening, following) and
-     `scripts/task-windows-check.ts` (the Windows half): a throwaway Chrome and the local test site.
+## 4o. Tasks in web pages (M45)
+
+The same loop as §4n, with a window that carries `web` (CDP) or `plain` (UI Automation): no second loop, the same
+bounds, `runStep` and gates. Plan: `docs/M45-plan.md`. Which way into a page is code's, at the hotkey's window:
+
+| Tier | Where | Reads | Acts |
+|---|---|---|---|
+| CDP over the port | the agent's own Chrome | `core/web/read.ts` over a `CdpTransport` | `core/browser/CdpTaskHands.ts`: a hit-tested CDP click, `Input.insertText` read back, CDP keys |
+| CDP through the extension | Chrome, Brave, Edge with the Voice Agent extension | the same, through `ExtensionBrowser.ts` | the same |
+| UI Automation | Chrome, Brave, Edge without it (M45f) | `core/web/plain.ts` judges the host's `WEBLOOK`/`WEBENUM` | `core/web/plainPages.ts`: `WEBFIND`, then `DOACT`, M44's patterns |
+
+Any other browser, a private window, a browser's own page and Google's account pages get Show me only (`mode.ts`),
+or nothing.
+
+- **The page reports, core judges.** `core/web/pageScripts.ts` runs in the page's isolated world and only says what
+  is there; `core/web/act.ts` decides. Just before each act the control is found again, and the page is asked what
+  is under the point. Anything that would do more than the confirm said is refused.
+- **Around an act:** `watch.ts` (a page's dialog ends the run, unanswered), `downloads.ts` (stopped for the task, put
+  back after), `settle.ts` (a load, then 300 ms of quiet), `keys.ts` (key events into the page only).
+- **Which page, and where next (M45d).** `core/web/taskPages.ts` holds one task's way through a browser: her tab by
+  window bounds, title and showing (`tabs.ts`), the tabs its page opens, pop-ups, and back. It sees the browser as a
+  `TaskBrowser` (`core/browser/PortBrowser.ts` over the port, `ExtensionBrowser.ts` through the extension; `pickBrowser.ts`
+  chooses). `core/task/follow.ts` asks it when the
+  window in front is a browser's, and keeps M44's rules for every other window. `finish()` runs however a task ends.
+- **Opening (M45d).** `openSite` and the task's `openApp` (`core/tools/task/open.ts`) go through `TaskOpener`; what they
+  open becomes the task's window. `core/web/sites.ts` says whether her own words named the site; if not, it is confirmed
+  with the whole address.
+- **Her own browsers (M45e).** `extension/` (what it may do is its own short list) ↔ the browser's end of
+  `bridge/Bridge.cs` ↔ a named pipe ↔ the app's end of it, run by `main/browser/BridgeHost.ts` ↔ `core/browser/
+  bridgeFrames.ts` and `browserLinks.ts` ↔ `ExtensionBrowser.ts`. The browser's process and program are Windows' answer. Cancel on the
+  browser's bar is an abort signal (`TaskBrowser.cancelled`) the engine listens to beside the notch's Stop.
+  `main/browser/BrowserSetup.ts` puts both in the data folder on her press, and takes them away; `host.json` there is
+  what says it is on. The extension's and the app's `PROTOCOL` must match.
+- **The box on a page's control** comes from `TaskHands.boxOf` (`core/web/onScreen.ts`), or there is none.
+- **Checked by** `scripts/extension-check.ts` (the real extension and bridge), `scripts/web-act-check.ts` (the real hands), `scripts/web-task-check.ts` (tabs, opening, following) and
+  `scripts/task-windows-check.ts` (the Windows half), and `scripts/plain-task-check.ts` (the UI Automation tier): throwaway
+  browsers and the local test site.
+- **The UI Automation tier (M45f).** `core/web/plain.ts` judges which window, tab, page and frame are the task's, and
+  what a control is (a field she fills in by its type, words or id); `core/web/plainPages.ts` keeps the task's tab,
+  finds the control again in the same page before each act (`judgePlainFind`), and watches the page after. A risky name
+  or id is confirmed (`isPlainRisky`); downloads cannot be stopped here.
+- **Out of view and going round (M45g).** `outOfViewElements` (`core/screen/elements.ts`) lists up to 50 controls out of
+  view after those in view, on the desktop and the UI Automation tier (`taskWindow`, `plainWindow`); over CDP
+  `webControls.ts` already did. `scrollTo` (`core/tools/task/scroll.ts`) goes to `TaskHands.scroll`: ScrollItem
+  through `FIND`/`WEBFIND` (with `all`, since a page's rows out of view are marked off screen), or
+  `DOM.scrollIntoViewIfNeeded`. A control out of view on a UI Automation read is refused until scrolled to
+  (`requireInView`). `core/task/circles.ts` ends the run before a step that would go round: the same control a third
+  time on an unchanged read, or two in turn.
+- **The words (M45h).** `TASK_SYSTEM` tells the task model how a page is shown, that a field she fills in is left to her
+  (done, saying what is left), that a sign-in is hers (cannot), and to open a site with `openSite`. `CHOOSE_SYSTEM` and
+  the `task` tool's description send a request to do something on a site to `task`, and keep opening a site alone with
+  `openTarget`, a question about the page with `readPage` and a link with `giveLink`. Each rule is held in code too.
 
 ## 5. Memory data model
 
