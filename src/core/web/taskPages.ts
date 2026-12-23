@@ -231,6 +231,8 @@ export class TaskPages {
     typeText: (window, text) => this.acting((hands) => hands.typeText(window, text)),
     pressKeys: (window, combo) => this.acting((hands) => hands.pressKeys(window, combo)),
     boxOf: async (window: ActWindow, control) => (await this.link?.hands.boxOf(window, control)) ?? null,
+    // M45g. Not through `acting`: a scroll waits for no page, so the next read still lets the page settle.
+    scroll: async (window: ActWindow, control) => (await this.link?.hands.scroll(window, control)) ?? "failed",
   };
 
   // The task is over: downloads work again and nothing stays connected. Never rejects.

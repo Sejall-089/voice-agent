@@ -177,10 +177,11 @@ describe("createTaskSetup", () => {
     expect((await createTaskSetup(deps().d).facts()).ownInFront).toBe(false);
   });
 
-  it("offers pointTo, the five act tools, the two key tools and the two that open something, and has hands and presses", () => {
+  it("offers pointTo, scrollTo, the five act tools, the two key tools and the two that open something, and has hands and presses", () => {
     const setup = createTaskSetup(deps().d);
     expect(setup.tools.map((tool) => tool.name)).toEqual([
       "pointTo",
+      "scrollTo",
       "pressControl",
       "toggleControl",
       "expandControl",

@@ -1,5 +1,5 @@
 import type { Tool, ToolDeps, ToolInput } from "../../types.ts";
-import { controlOf, pointAndWait, taskOf } from "./shared.ts";
+import { controlOf, pointAndWait, requireInView, taskOf } from "./shared.ts";
 
 // M44c, "Show me": one step of a walkthrough. Draws the box on the control the task model named (by its NUMBER
 // in this round's list, resolved by code: the engine hands it over as `deps.task.control`), labelled
@@ -55,6 +55,9 @@ export const pointToTool: Tool = {
   resolvesReferences: false,
   // Shown in the notch as "Step N: <say>", not spoken (narrateAs "shown"). With no `say`, the control's own name.
   narrate: (input: ToolInput, deps: ToolDeps): string => {
+    // M45g. Judged before the line is shown, as an act's refusals are (F10): a control out of view is scrolled to first.
+    const control = deps.task?.control;
+    if (control !== undefined && control !== null) requireInView(control);
     const say = asSay(input);
     if (say !== null) return say;
     const name = deps.task?.control?.name;

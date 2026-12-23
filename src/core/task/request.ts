@@ -18,6 +18,8 @@ export const TASK_SYSTEM = [
   "In do mode you act through the tools. A control lists what it can do; one that can do nothing is pointed at,",
   "and the user clicks it. Prefer setting text over typing it. Never guess: if what the task needs is not in the",
   "list, call cannot.",
+  "A control marked out of view is not on the screen: call scrollTo on it first, in either mode, and use it in the",
+  "next list.",
 ].join(" ");
 
 export const REASK_LINE =
@@ -74,10 +76,18 @@ function stateWords(control: TaskControl): string[] {
   ];
 }
 
+// M45g. What a control read through UI Automation out of view can do: only be scrolled to.
+export const SCROLL_FIRST_WORDS = "scroll to it first";
+
 export function controlLine(control: TaskControl): string {
   const can = control.actions.map((action) => ACTION_WORDS[action] ?? action);
   const states = stateWords(control);
-  const what = can.length === 0 ? "can do nothing (point at it)" : `can: ${can.join(", ")}`;
+  const what =
+    control.outOfView !== undefined
+      ? SCROLL_FIRST_WORDS
+      : can.length === 0
+        ? "can do nothing (point at it)"
+        : `can: ${can.join(", ")}`;
   return (
     `${control.number}. ${control.controlType} "${screenText(control.name)}" (${control.position}); ${what}` +
     (states.length === 0 ? "" : `; ${states.join(", ")}`)
@@ -156,8 +166,14 @@ function plainLines(window: TaskWindow, plain: PlainSurface): string[] {
       return `${control.number}. ${control.controlType} "${screenText(control.name)}" (${control.position}); ${FIELD_WORDS[field]}: only the user fills this in`;
     }),
     ...(plain.notListed === 0 ? [] : [`(${plain.notListed} more in view are not listed)`]),
+    ...outOfViewLeft(window),
     ...(plain.framesNotRead === 0 ? [] : [`(${plain.framesNotRead} part(s) of the page belong to another site and can't be read or used)`]),
   ];
+}
+
+function outOfViewLeft(window: TaskWindow): string[] {
+  const left = window.outOfViewNotListed ?? 0;
+  return left === 0 ? [] : [`(${left} more out of view are not listed)`];
 }
 
 function outcomeWords(outcome: StepOutcome): string {
@@ -206,6 +222,7 @@ export function buildTaskRequest(args: {
           `App: ${window.app.trim().length > 0 ? screenText(window.app) : "(not known)"}`,
           `Title: ${screenText(window.title)}`,
           ...(window.controls.length === 0 ? ["(no controls can be read)"] : window.controls.map(controlLine)),
+          ...outOfViewLeft(window),
         ]),
     "</screen>",
     ...(reask ? [REASK_LINE] : []),

@@ -157,6 +157,22 @@ export class CdpTaskHands implements TaskHands {
     }
   }
 
+  // M45g. The same node in the same document, brought into view. Nothing is pressed, so there is no settle wait.
+  async scroll(window: ActWindow, control: TaskControl): Promise<ActOutcome> {
+    if (control.web === undefined || window.web === undefined) return "failed";
+    try {
+      await this.mustBeInFront();
+      const { element } = await this.same({ ...control, web: control.web });
+      await this.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: element.backendNodeId });
+      return "ok";
+    } catch (error) {
+      if (error instanceof PageAsked) return "asked";
+      return error instanceof Refused ? error.why : "failed";
+    } finally {
+      void this.deps.cdp.send("Runtime.releaseObjectGroup", { objectGroup: OBJECTS }).catch(() => undefined);
+    }
+  }
+
   // Runs one act: `sent` is called just before the first thing that reaches the page. Then waits for the page to settle.
   private async guarded(
     unsure: "late" | "partial",

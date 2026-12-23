@@ -11,6 +11,7 @@ import { handsFor } from "../../core/task/act.ts";
 import type { BrowserFront, TaskFacts, TaskModel } from "../../core/task/types.ts";
 import type { Screenshot } from "../../core/screen/screenshot.ts";
 import { pointToTool } from "../../core/tools/task/pointTo.ts";
+import { scrollToTool } from "../../core/tools/task/scroll.ts";
 import { ACT_TOOLS } from "../../core/tools/task/act.ts";
 import { KEY_TOOLS } from "../../core/tools/task/keys.ts";
 import { OPEN_TOOLS } from "../../core/tools/task/open.ts";
@@ -128,7 +129,7 @@ export function createTaskSetup(deps: TaskSetupDeps): TaskSetup {
   return {
     model: deps.model,
     window,
-    tools: [pointToTool, ...ACT_TOOLS, ...KEY_TOOLS, ...OPEN_TOOLS],
+    tools: [pointToTool, scrollToTool, ...ACT_TOOLS, ...KEY_TOOLS, ...OPEN_TOOLS],
     facts: async (): Promise<TaskFacts> => ({
       // Built only with Pointing on.
       pointing: true,

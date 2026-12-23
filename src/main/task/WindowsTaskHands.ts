@@ -8,7 +8,7 @@
 //   3. DOACT: that element, by its place in FIND's report, while FIND's window is still in front (checked again by
 //      the host at the moment of acting).
 // The text of a set or a typing goes only into the host's pipe, as base64. It is never logged here.
-import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands } from "../../core/task/act.ts";
+import type { ActOutcome, ActRequest, ActWindow, HostRequest, KeysOutcome, TaskHands } from "../../core/task/act.ts";
 import { judgeFind, judgeFocus } from "../../core/task/act.ts";
 import { modifierVk, type KeyCombo } from "../../core/task/keys.ts";
 import type { TaskControl } from "../../core/task/types.ts";
@@ -62,6 +62,15 @@ export class WindowsTaskHands implements TaskHands {
   ) {}
 
   async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+    return await this.found(window, control, request);
+  }
+
+  // M45g. Found again exactly as for an act, then ScrollItem: into view, nothing pressed.
+  async scroll(window: ActWindow, control: TaskControl): Promise<ActOutcome> {
+    return await this.found(window, control, { action: "scroll" });
+  }
+
+  private async found(window: ActWindow, control: TaskControl, request: HostRequest): Promise<ActOutcome> {
     try {
       const found = await this.reader.findForAct(window.handle, control.controlType);
       const judged = judgeFind(found, { handle: window.handle, windowRect: window.windowRect, control, action: request.action });

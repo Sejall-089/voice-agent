@@ -111,8 +111,8 @@ try {
   pages.start(before.tab);
   const about = { app: "Browser", wanted: "", program: exe };
   const named = (window: TaskWindow, name: string): TaskControl | undefined => window.controls.find((control) => control.name === name);
-  const act = (window: TaskWindow, name: string, request: ActRequest) =>
-    pages.hands.act({ handle: window.handle, windowRect: window.windowRect, ...(window.plain === undefined ? {} : { plain: window.plain }) }, named(window, name)!, request);
+  const where = (window: TaskWindow) => ({ handle: window.handle, windowRect: window.windowRect, ...(window.plain === undefined ? {} : { plain: window.plain }) });
+  const act = (window: TaskWindow, name: string, request: ActRequest) => pages.hands.act(where(window), named(window, name)!, request);
 
   began = Date.now();
   let window = (await pages.read(handle, handle, about))!;
@@ -140,7 +140,7 @@ try {
   check("a password field marked only by autocomplete, by its words", field("New password (text type, marked by autocomplete only)") === "password");
   check("a code field", field("Code from your phone") === "code");
   check("an ordinary field is none of them", field("Username") === null);
-  // Lower down the page: what is out of view is not listed (M45g lists it), so it is scrolled into view first.
+  // Lower down the page, read in view: the field's kind is judged the same either way.
   await run(`document.getElementById('upload').scrollIntoView({ block: 'center' })`);
   await sleep(300);
   const lower = (await pages.read(handle, handle, about))!;
@@ -163,6 +163,29 @@ try {
   await go("frames.html");
   window = (await pages.read(handle, handle, about))!;
   check("another site's frame is not read, and is counted", window.plain!.framesNotRead === 1, `${window.plain!.framesNotRead}`);
+
+  console.log("\n== a long page (M45g)");
+  await go("long.html");
+  const longAbout = { ...about, wanted: "open the archive" };
+  began = Date.now();
+  window = (await pages.read(handle, handle, longAbout))!;
+  const away = window.controls.filter((control) => control.outOfView !== undefined).length;
+  console.log(`(the long page: ${window.controls.length} controls, ${away} out of view, ${window.outOfViewNotListed ?? 0} more not listed, read in ${Date.now() - began} ms)`);
+  const archive = named(window, "Open the archive");
+  check("a row far below the fold is listed, out of view, as her words name it", archive?.outOfView === "below", archive === undefined ? "not listed" : String(archive.outOfView));
+  check("at most 50 out of view, the rest counted", away <= 50 && (window.outOfViewNotListed ?? 0) > 0, `${away}, ${window.outOfViewNotListed ?? 0}`);
+  if (inFront && archive !== undefined) {
+    const inPage = `(() => { const r = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Open the archive').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`;
+    check("before: it is not in the page", (await run(inPage)) === false);
+    const scrolled = await pages.hands.scroll!(where(window), archive);
+    check("scrollTo: ScrollItem, and it is in the page", scrolled === "ok" && (await run(inPage)) === true, scrolled);
+    check("a scroll pressed nothing", (await run(`document.getElementById('chosen').textContent`)) === "");
+    window = (await pages.read(handle, handle, longAbout))!;
+    const now = named(window, "Open the archive");
+    check("the next read lists it in view", now !== undefined && now.outOfView === undefined);
+    check("and it is pressed as usual", (await act(window, "Open the archive", { action: "invoke" })) === "ok"
+      && String(await run(`document.getElementById('chosen').textContent`)).endsWith("archive."));
+  }
 
   if (inFront) {
     await go("dialogs.html");

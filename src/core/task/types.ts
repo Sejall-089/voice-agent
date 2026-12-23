@@ -5,6 +5,7 @@
 // see and do is below; where each thing comes from is said beside it, because the rule of this milestone is that
 // a name, a tier or a coordinate never comes from a model.
 import type { Candidate, NativeRect, ToolSchema, UiElement } from "../types.ts";
+import type { OutOfView } from "../screen/elements.ts";
 import type { Screenshot } from "../screen/screenshot.ts";
 import type { TargetKind } from "./targets.ts";
 import type { PageRefusal } from "../web/pages.ts";
@@ -13,7 +14,8 @@ import type { PlainFacts, PlainSurface, WebFacts, WebSurface } from "../web/type
 export type TaskMode = "show" | "do";
 
 // The five UI Automation actions "Do it" can use (spec.md §2, "Added after v0 (M44)"). The host also reports
-// ScrollItem (recon R1: on nearly every control), which is never an action here: scrolling is Page Down.
+// ScrollItem as "scroll" (M45g), which is never one of a control's actions: only scrollTo uses it, on a control listed
+// out of view.
 export type ControlAction = "invoke" | "toggle" | "expand" | "select" | "value";
 export const CONTROL_ACTIONS: readonly ControlAction[] = ["invoke", "toggle", "expand", "select", "value"];
 
@@ -57,6 +59,10 @@ export interface TaskControl extends Candidate {
   web?: WebFacts;
   // M45f. Set on a control of a page seen through UI Automation only (core/web/plain.ts). Its rect is the screen's.
   plain?: PlainFacts;
+  // M45g. Set on a control read through UI Automation that is out of view (core/screen/elements.ts
+  // outOfViewElements). It is listed so the model knows it is there; nothing is done with it but scrollTo, since its
+  // rectangle is off the screen (a web control read over CDP says so in `web.outOfView`, and its acts scroll).
+  outOfView?: OutOfView;
 }
 
 // One round's view of the window: the list the model is shown, numbered from 1.
@@ -71,6 +77,8 @@ export interface TaskWindow {
   web?: WebSurface;
   // M45f. Set when this is a page seen through UI Automation only, in a browser without the extension.
   plain?: PlainSurface;
+  // M45g. Controls out of view that were over the cap and are not listed (a UI Automation read).
+  outOfViewNotListed?: number;
 }
 
 // Reads the window in front (main: the UIA host; tests: a fake from the R1 fixtures).

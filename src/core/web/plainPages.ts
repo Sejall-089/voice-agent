@@ -10,10 +10,21 @@
 // AFTER AN ACT, nothing in a browser's interface says a page is loading (measured: no name, help text or state changes).
 // So the page is watched until its document or address changes, or a dialog opens, for a while that depends on what was
 // pressed: a link's page takes longest.
-import { judgeFind, type ActOutcome, type ActRefusal, type ActRequest, type ActWindow, type FoundElement, type KeysOutcome, type KeysRefusal, type TaskHands } from "../task/act.ts";
+import {
+  judgeFind,
+  type ActOutcome,
+  type ActRefusal,
+  type ActWindow,
+  type FindAction,
+  type FoundElement,
+  type HostRequest,
+  type KeysOutcome,
+  type KeysRefusal,
+  type TaskHands,
+} from "../task/act.ts";
 import { SwitchedAway } from "../task/follow.ts";
 import type { KeyCombo } from "../task/keys.ts";
-import type { ControlAction, TaskControl, TaskWindow } from "../task/types.ts";
+import type { TaskControl, TaskWindow } from "../task/types.ts";
 import type { BrowserFront } from "../task/types.ts";
 import { holds } from "./act.ts";
 import { LEAVES_A_FIELD } from "./keys.ts";
@@ -42,10 +53,11 @@ export interface PlainHost {
   look(handle: number): Promise<BrowserLook>;
   // That page's elements, or null when it is no longer the page in the window.
   read(handle: number, page: string): Promise<PlainRead | null>;
-  find(handle: number, query: { controlType: string; page: string }): Promise<PlainFind>;
+  // `all` (M45g, for a scroll): every control of the page, those off screen too; otherwise only those on screen.
+  find(handle: number, query: { controlType: string; page: string; all: boolean }): Promise<PlainFind>;
   focus(handle: number, page: string): Promise<PlainFocus>;
   // Acts on the element the last find reported at `index`.
-  doAct(index: number, request: ActRequest): Promise<ActOutcome>;
+  doAct(index: number, request: HostRequest): Promise<ActOutcome>;
   // What the element acted on last holds now, or null.
   readBack(): Promise<string | null>;
   typeInto(handle: number, text: string): Promise<KeysOutcome>;
@@ -74,7 +86,7 @@ const POLL_MS = 100;
 // fills in. Whether it is confirmed depends only on its name and id, which judgeFind matches exactly.
 export function judgePlainFind(
   found: PlainFind,
-  wanted: { handle: number; windowRect: ActWindow["windowRect"]; control: TaskControl; action: ControlAction; page: SeenPage },
+  wanted: { handle: number; windowRect: ActWindow["windowRect"]; control: TaskControl; action: FindAction; page: SeenPage },
 ): { index: number } | { refused: ActRefusal } {
   const { look } = found;
   const [page, other] = look.pages;
@@ -100,6 +112,9 @@ export function judgePlainFind(
   const judged = judgeFind({ foreground: found.foreground, windowRect: found.windowRect, found: rows }, wanted);
   if ("refused" in judged) return judged;
   const element = found.elements[judged.index]!;
+  // M45g. A scroll presses, sets and types nothing, so a field she fills in may be brought into view for her. (That the
+  // element offers ScrollItem, judgeFind has checked.)
+  if (wanted.action === "scroll") return judged;
   const facts = plainFacts(element);
   if (facts.field !== null) return { refused: facts.field };
   if (!plainActions(element).includes(wanted.action)) return { refused: "unsupported" };
@@ -212,6 +227,7 @@ export class PlainPages {
     pressKeys: (window, combo) => this.keys(window, combo, (handle) => this.host.pressCombo(handle, combo)),
     // A control's rect here is the screen's own.
     boxOf: async (_window, control) => control.rect,
+    scroll: (window, control) => this.act(window, control, { action: "scroll" }),
   };
 
   private follow(tab: string, look: BrowserLook): void {
@@ -240,17 +256,21 @@ export class PlainPages {
     return read;
   }
 
-  private async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
+  private async act(window: ActWindow, control: TaskControl, request: HostRequest): Promise<ActOutcome> {
     const page = this.page;
     if (window.plain === undefined || control.plain === undefined || page === null) return "failed";
     try {
-      const found = await this.host.find(window.handle, { controlType: control.controlType, page: page.id });
+      const scroll = request.action === "scroll";
+      // Only a scroll looks among the controls off screen: anything else is done to a control on the screen.
+      const found = await this.host.find(window.handle, { controlType: control.controlType, page: page.id, all: scroll });
       if (found.look.asking) return "asked";
       if (PLAIN_TAB + (showingTab(found.look) ?? "") !== this.tab) return "not-front";
       this.known = tabsOf(found.look);
       const judged = judgePlainFind(found, { handle: window.handle, windowRect: window.windowRect, control, action: request.action, page });
       if ("refused" in judged) return judged.refused;
       const outcome = await this.host.doAct(judged.index, request);
+      // A scroll is not an act on the page: nothing to read back or watch, and no new tab is followed after it.
+      if (scroll) return outcome;
       if (outcome !== "ok" && outcome !== "late") return outcome;
       this.acted = true;
       if (request.action === "value" && !(await this.kept(request.text, control))) return "different";

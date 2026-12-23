@@ -4,7 +4,7 @@
 // keyboard is wherever `focusAt` says. Every method waits a little, as the real host's round trip does, and fails with
 // the real host's error type (ElementNotFoundError).
 import { ElementNotFoundError } from "../../src/core/errors.ts";
-import type { ActOutcome, ActRequest, KeysOutcome } from "../../src/core/task/act.ts";
+import type { ActOutcome, HostRequest, KeysOutcome } from "../../src/core/task/act.ts";
 import type { KeyCombo } from "../../src/core/task/keys.ts";
 import type { NativeRect } from "../../src/core/types.ts";
 import type { BrowserLook, PlainElement, PlainFind, PlainFocus, PlainRead, SeenPage } from "../../src/core/web/plain.ts";
@@ -78,7 +78,7 @@ export class FakePlainHost implements PlainHost {
   focusAt: { element: PlainElement; page: string; frames: (string | null)[] } | null = null;
   // What DOACT answers, in turn ("ok" once they run out); and what happens to the window after it.
   acts: ActOutcome[] = [];
-  afterAct: ((host: FakePlainHost, request: ActRequest) => void) | null = null;
+  afterAct: ((host: FakePlainHost, request: HostRequest) => void) | null = null;
   // What the element acted on last holds after a set: the text set, unless `keeps` says otherwise.
   keeps: ((text: string) => string | null) | null = null;
   keys: KeysOutcome[] = [];
@@ -112,10 +112,15 @@ export class FakePlainHost implements PlainHost {
     return structuredClone(this.pages.get(id) ?? { frames: [], elements: [] });
   }
 
-  async find(handle: number, query: { controlType: string; page: string }): Promise<PlainFind> {
+  // M45g. Whether each find looked among the controls off screen too.
+  readonly finds: boolean[] = [];
+
+  async find(handle: number, query: { controlType: string; page: string; all: boolean }): Promise<PlainFind> {
     await this.round();
+    this.finds.push(query.all);
     const read = this.current.pages.some((entry) => entry.id === query.page) ? this.pages.get(query.page) : undefined;
-    const elements = (read?.elements ?? []).filter((element) => element.controlType === query.controlType && !element.offscreen);
+    // As the host's condition: on screen only (not IsOffscreen), unless `all`.
+    const elements = (read?.elements ?? []).filter((element) => element.controlType === query.controlType && (query.all || !element.offscreen));
     this.lastFind = handle === BRAVE ? elements : [];
     return {
       foreground: this.current.foreground,
@@ -145,7 +150,7 @@ export class FakePlainHost implements PlainHost {
     };
   }
 
-  async doAct(index: number, request: ActRequest): Promise<ActOutcome> {
+  async doAct(index: number, request: HostRequest): Promise<ActOutcome> {
     await this.round();
     const element = this.lastFind[index];
     this.lastFind = [];

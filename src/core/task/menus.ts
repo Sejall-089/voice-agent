@@ -10,6 +10,10 @@ export const CANNOT_TOOL_NAME = "cannot";
 // and she clicks it (her answer: M44 makes no mouse clicks).
 export const SHOW_TOOLS: readonly string[] = ["pointTo"];
 
+// M45g. Tools in both modes that neither point nor act: scrollTo brings a control into view (her answer: Show me may
+// scroll). Not a pointing step, so its outcome is "it worked", not "the user clicked it".
+export const BOTH_TOOLS: readonly string[] = ["scrollTo"];
+
 // Tools that act. "Do it" only (M44d builds them; M45d adds the two that open something: core/tools/task/open.ts).
 export const DO_TOOLS: readonly string[] = [
   "pressControl",
@@ -52,12 +56,12 @@ export const CANNOT_TOOL: ToolSchema = {
 };
 
 export function allowedIn(mode: TaskMode, name: string): boolean {
-  return SHOW_TOOLS.includes(name) || (mode === "do" && DO_TOOLS.includes(name));
+  return SHOW_TOOLS.includes(name) || BOTH_TOOLS.includes(name) || (mode === "do" && DO_TOOLS.includes(name));
 }
 
 // The tools this mode may run, from the ones the app registered, in the lists' order.
 export function toolsFor(mode: TaskMode, registered: readonly Tool[]): Tool[] {
-  const order = mode === "show" ? SHOW_TOOLS : [...SHOW_TOOLS, ...DO_TOOLS];
+  const order = mode === "show" ? [...SHOW_TOOLS, ...BOTH_TOOLS] : [...SHOW_TOOLS, ...BOTH_TOOLS, ...DO_TOOLS];
   return order.flatMap((name) => registered.filter((tool) => tool.name === name && allowedIn(mode, name)));
 }
 

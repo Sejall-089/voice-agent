@@ -148,8 +148,8 @@ to update**, or quit from the Status page. It never updates in the middle of som
   Voice Agent extension. It never fills in passwords, card numbers or codes there, and never downloads. In Chrome, Brave
   or Edge without the extension it asks first only by a button's name, so a harmlessly named button that sends a form
   isn't caught, and it can't stop a download there. In any other
-  browser, and in a private window, it only shows you the steps, and a menu taller than your screen can send it round in
-  circles: press the × on its row to stop it.
+  browser, and in a private window, it only shows you the steps. It scrolls to what is out of view, and stops on its
+  own if it keeps going back to the same thing; you can always press the × on its row to stop it.
 - The dictation hotkey can't be changed, and the app doesn't show it if it had to take other keys. The main
   one can be changed, on the Status page.
 - Alt+Space normally opens a window's own menu (move, minimise, close). While the app runs, it doesn't.

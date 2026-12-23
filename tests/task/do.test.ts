@@ -326,10 +326,11 @@ describe("refusals before anything is acted on", () => {
   it("feeds the hands' refusal back in fixed words (the window moved, the control is gone, several)", async () => {
     const w = world({
       acts: ["moved", "none", "several"],
+      // Three controls, not one three times (M45g: that would be going round, and the third would not run).
       replies: [
         call("pressControl", { number: VIEW }),
-        call("pressControl", { number: VIEW }),
-        call("pressControl", { number: VIEW }),
+        call("pressControl", { number: 10 }),
+        call("pressControl", { number: 11 }),
         call("cannot", { reason: "x" }),
       ],
     });

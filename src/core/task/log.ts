@@ -26,7 +26,9 @@ export type TaskLogOutcome =
   // M45c: the page opened a dialog of its own.
   | "asked"
   // M45d: a page nothing is done in, or a tab that could not be told.
-  | "page";
+  | "page"
+  // M45g: the step picked would have gone round in circles, so it was not run.
+  | "circles";
 
 export interface TaskLogEntry {
   round: number;

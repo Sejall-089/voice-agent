@@ -29,7 +29,7 @@ import type { ControlAction, TaskControl } from "../../task/types.ts";
 import type { Tool, ToolDeps, ToolInput, ToolSchema } from "../../types.ts";
 import { fieldRefusalSentence, webRiskOf, webTier } from "../../web/risk.ts";
 import { isPlainRisky } from "../../web/plain.ts";
-import { controlOf, notDone, placeWords, pointAndWait, requireActable, taskOf, withBriefBox } from "./shared.ts";
+import { controlOf, notDone, placeWords, pointAndWait, requireActable, requireInView, taskOf, withBriefBox } from "./shared.ts";
 
 // What an act step returns. Not shown or spoken; it is the action log row's result.
 export const ACTED = "Done.";
@@ -91,6 +91,8 @@ function refuseUnlessActable(task: TaskStepDeps, control: TaskControl, spec: Con
   // yourself" would not say why.
   const field = control.web?.field ?? control.plain?.field ?? null;
   if (field !== null) throw new UserFixableError(fieldRefusalSentence(field));
+  // M45g. Out of view on a UI Automation read: scrolled to first, so the act lands where it was read.
+  requireInView(control);
   if (control.actions.length === 0) return;
   if (!control.actions.includes(spec.action)) throw new UserFixableError(actRefusalSentence("unsupported"));
   if (!control.enabled) throw new UserFixableError(actRefusalSentence("disabled"));

@@ -114,6 +114,44 @@ export function keptElements<E extends UiElement>(
   return kept.filter((element, index) => !isRedundant(element, index, kept, mayHide));
 }
 
+// M45g. Where a control out of view is, from the view it is out of: the words the model is shown.
+export type OutOfView = "above" | "below" | "aside";
+
+export const OUT_OF_VIEW_WORDS: Readonly<Record<OutOfView, string>> = {
+  above: "out of view, above",
+  below: "out of view, below",
+  aside: "out of view, to the side",
+};
+
+// M45g (F12). The elements a task lists as OUT OF VIEW: named, with a real rectangle, wholly outside the view (or marked
+// off screen by UI Automation) and able to be scrolled into it (`canScroll`: ScrollItem). Measured: a browser's menu
+// taller than the screen keeps its last items below it, not marked off screen, all with ScrollItem (W5); a page's rows
+// below the fold are marked off screen, with a rectangle below the page's, all with ScrollItem (uia-scroll-recon). An
+// element marked off screen whose rectangle is still over the view is left out: nothing says where it is. Pointing
+// never sees these: a box there would be off the screen.
+export function outOfViewElements<E extends UiElement>(
+  window: { elements: readonly E[]; windowRect: NativeRect },
+  canScroll: (element: E) => boolean,
+  mayHide: (outer: E, inner: E) => boolean = () => true,
+): { element: E; where: OutOfView }[] {
+  const view = window.windowRect;
+  const away = window.elements.filter((element) => {
+    if (element.name.trim().length === 0 || !canScroll(element)) return false;
+    const { x, y, width, height } = element.rect;
+    if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return false;
+    return !intersects(element.rect, view, WINDOW_EDGE_SLACK);
+  });
+  return away
+    .filter((element, index) => !isRedundant(element, index, away, mayHide))
+    .map((element) => ({ element, where: whereOut(element.rect, view) }));
+}
+
+function whereOut(rect: NativeRect, view: NativeRect): OutOfView {
+  if (rect.y + rect.height <= view.y) return "above";
+  if (rect.y >= view.y + view.height) return "below";
+  return "aside";
+}
+
 // One kept element as the numbered candidate the model is shown.
 export function candidateOf(element: UiElement, number: number, windowRect: NativeRect): Candidate {
   return {

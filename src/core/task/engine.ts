@@ -22,6 +22,7 @@ import { NotBroughtBack, SwitchedAway } from "./follow.ts";
 import { NOTHING_OPENS, type TaskOpener } from "./open.ts";
 import { PageRefused, TabUnclear } from "../web/pages.ts";
 import { PageAsked } from "../web/watch.ts";
+import { GOING_ROUND, goesRound, readKey, stepKey, type PastStep } from "./circles.ts";
 
 // What main hands the planner to run tasks with (M44e wires it; without it a task is refused).
 export interface TaskSetup {
@@ -105,6 +106,8 @@ export type TaskEnd =
   | { kind: "asked"; steps: number }
   // M45d. A page nothing is done in, or a tab that could not be told: `sentence` is one of core/web/pages.ts's.
   | { kind: "page"; sentence: string; steps: number }
+  // M45g. The step picked would have gone round in circles (core/task/circles.ts); it was not run.
+  | { kind: "circles"; steps: number }
   | { kind: "failed"; why: "read" | "model" | "answers" | "mode" | "presses" | "focus"; steps: number };
 
 export const READ_FAILED = "I couldn't read the window in front, so I stopped.";
@@ -154,6 +157,8 @@ export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): str
       return `${PAGE_ASKED} ${stepsDone(end.steps)}`;
     case "page":
       return `${end.sentence} ${stepsDone(end.steps)}`;
+    case "circles":
+      return `${GOING_ROUND} ${stepsDone(end.steps)}`;
     case "failed": {
       const why = {
         read: READ_FAILED,
@@ -231,6 +236,8 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
   const budget = new TaskBudget(clock, limits, setup.overSpend ?? (() => false));
   const gate = clockedGate(args.gate, clock);
   const history: TaskHistoryEntry[] = [];
+  // M45g. Every step run, as the going-round rules compare them.
+  const past: PastStep[] = [];
   let round = 0;
   setup.window.start?.(mode, { tab: args.tab ?? null, wanted: `${instruction} ${goal}` });
   // The notch's Stop, or Cancel on the browser's bar: both end a model's answer and a wait on her at once.
@@ -325,6 +332,14 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
       log({ tool: chosen, controlType: answer.control?.controlType ?? null, tier: null, outcome: "refused", detail: "mode", ms: 0 });
       return { kind: "failed", why: "mode", steps: budget.steps };
     }
+
+    // M45g. Judged before the step runs: a step that would go round is never taken.
+    const step: PastStep = { key: stepKey(window, chosen, answer.control, answer.input), read: readKey(window) };
+    if (goesRound(past, step)) {
+      log({ tool: chosen, controlType: answer.control?.controlType ?? null, tier: null, outcome: "circles", ms: 0 });
+      return { kind: "circles", steps: budget.steps };
+    }
+    past.push(step);
 
     budget.steps += 1;
     const started = now();

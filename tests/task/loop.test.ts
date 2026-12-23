@@ -262,7 +262,8 @@ describe("bad answers", () => {
 
 describe("the bounds", () => {
   it("stops at the step limit and says so", async () => {
-    const replies = Array.from({ length: 10 }, () => call("pressControl", { number: 12 }));
+    // A different control each step (M45g: the same one on an unchanged window a third time is going round).
+    const replies = Array.from({ length: 10 }, (_, i) => call("pressControl", { number: 8 + i }));
     const w = world({ replies, setup: { limits: { steps: 3, ms: 300_000, calls: 20 } } });
     const outcome = await w.planner.run("turn on word wrap");
     expect(w.calls.length).toBe(3);

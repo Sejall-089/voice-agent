@@ -344,6 +344,10 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - `scrollTo` on every surface;
   - out-of-view entries in the UI Automation list (F12);
   - the going-round stop.
+  - **Built 2026-12-23 (spec.md §9 M45g):** up to 50 out of view listed after those in view; `scrollTo` by ScrollItem or
+    `DOM.scrollIntoViewIfNeeded`, in both modes, wherever a task may point; a control out of view on a UI Automation read
+    is pointed at or acted on only after it; going round is the same control a third time on an unchanged read, or two in
+    turn. Checked in throwaway Chrome, Brave and Edge; 55 of 57 mutations caught, 2 equivalent.
 - **M45h, words and docs:**
   - the task prompt's web lines, and `CHOOSE_SYSTEM`'s line for sites;
   - PRIVACY.md and `privacy.txt`, SECURITY.md (the extension and the agent's Chrome);

@@ -6,7 +6,7 @@ import { ElementNotFoundError } from "../../core/errors.ts";
 import { ReplyQueue } from "./replyQueue.ts";
 import { isStillCurrent } from "./stillCurrent.ts";
 import { judgeSelection, type SelectionFacts } from "../../core/files/selection.ts";
-import type { ActRequest, FindReply, FocusReply, FoundElement } from "../../core/task/act.ts";
+import type { HostRequest, FindReply, FocusReply, FoundElement } from "../../core/task/act.ts";
 import type { TargetFacts } from "../../core/task/targets.ts";
 import { VOICE_AGENT_FACTS, type FrontAppFacts } from "../../core/screen/frontApp.ts";
 import type { Front } from "../../core/task/follow.ts";
@@ -274,6 +274,8 @@ public static class VaTask {
                     }
                     case "select": ((SelectionItemPattern)el.GetCurrentPattern(SelectionItemPattern.Pattern)).Select(); break;
                     case "value": ((ValuePattern)el.GetCurrentPattern(ValuePattern.Pattern)).SetValue(text); break;
+                    // M45g. Into view only: measured in Chrome, Brave and Edge, nothing is pressed (uia-scroll-recon).
+                    case "scroll": ((ScrollItemPattern)el.GetCurrentPattern(ScrollItemPattern.Pattern)).ScrollIntoView(); break;
                     default: result = "unsupported"; return;
                 }
                 result = "ok";
@@ -374,6 +376,8 @@ $TASK_ACTIONS = [ordered]@{
   expand = $AE::IsExpandCollapsePatternAvailableProperty
   select = $AE::IsSelectionItemPatternAvailableProperty
   value  = $AE::IsValuePatternAvailableProperty
+  # M45g. Reported, never one of a control's actions: only scrollTo uses it.
+  scroll = $AE::IsScrollItemPatternAvailableProperty
 }
 $TASK_CACHE = New-Object System.Windows.Automation.CacheRequest
 foreach ($p in @($AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsEnabledProperty,
@@ -1034,7 +1038,9 @@ while ($true) {
       $top = Get-Target $arg
       $page = Page-Of (Look-Once $top) ([string]$q.page)
       if ($null -eq $page) { Write-Output "WEBENUM gone"; continue }
-      $read = Web-Rows $page $NARROW
+      # M45g. Every control of the page, those off screen too: core lists those out of view (measured: a row below the
+      # fold is marked off screen, with a rectangle below the page's). Slower on a very big page (uia-scroll-recon).
+      $read = Web-Rows $page $isControl
       Write-Output ("WEBENUM {0}" -f (To-B64 (@{ frames = @($read.frames); elements = @($read.rows) } | ConvertTo-Json -Depth 7 -Compress)))
     }
     elseif ($cmd -eq "WEBFIND") {
@@ -1052,7 +1058,10 @@ while ($true) {
       $field = [System.Windows.Automation.ControlType].GetField([string]$q.controlType)
       if ($null -ne $page -and $null -ne $field) {
         $typeCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $field.GetValue($null))
-        $read = Web-Rows $page (New-Object System.Windows.Automation.AndCondition($NARROW, $typeCond))
+        # M45g. A scroll looks among the controls off screen too; anything else only among those on screen.
+        $among = $NARROW
+        if ([bool]$q.all) { $among = $isControl }
+        $read = Web-Rows $page (New-Object System.Windows.Automation.AndCondition($among, $typeCond))
         $payload.found = @($read.rows)
         $payload.frames = @($read.frames)
         $script:found = @($read.items)
@@ -1379,7 +1388,7 @@ export class WindowsElements implements ElementSurface {
   }
 
   // Act on the element the last FIND reported at `index`. The text of a set crosses as base64 and is never logged.
-  async doAct(index: number, request: ActRequest): Promise<DoActResult> {
+  async doAct(index: number, request: HostRequest): Promise<DoActResult> {
     const payload = Buffer.from(
       JSON.stringify({
         action: request.action,
@@ -1411,7 +1420,7 @@ export class WindowsElements implements ElementSurface {
     return read;
   }
 
-  async webFind(handle: number, query: { controlType: string; page: string }): Promise<PlainFind> {
+  async webFind(handle: number, query: { controlType: string; page: string; all: boolean }): Promise<PlainFind> {
     const line = await this.send(`WEBFIND ${handle} ${encodeQuery(query)}`, ACT_TIMEOUT_MS);
     const found = parseWebFindLine(line);
     if (found === undefined) throw this.hostError(line);
@@ -1980,7 +1989,7 @@ export function parseFocusLine(line: string): FocusReply | undefined {
 
 // --- M45f parsers: a browser's window and its page, for the UI Automation tier (core/web/plain.ts). Pure, as above. ---
 
-function encodeQuery(query: Readonly<Record<string, string>>): string {
+function encodeQuery(query: Readonly<Record<string, string | boolean>>): string {
   return Buffer.from(JSON.stringify(query), "utf8").toString("base64");
 }
 

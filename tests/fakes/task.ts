@@ -269,7 +269,7 @@ export class FakePressFeed implements PressFeed {
 // round trips to a PowerShell host), records what it was asked, and answers from a queue (each outcome the real
 // hands can return: core/task/act.ts). `seen` lets a test check what was on screen at the moment of the act.
 export interface HandsCall {
-  kind: "act" | "type" | "keys";
+  kind: "act" | "type" | "keys" | "scroll";
   handle: number;
   // M45c. The document a page's act is for.
   loaderId?: string;
@@ -295,7 +295,15 @@ export class FakeHands implements TaskHands {
   constructor(
     private readonly acts: ActOutcome[] = [],
     private readonly keys: KeysOutcome[] = [],
+    // M45g. Each scroll's answer, "ok" when the queue is empty.
+    private readonly scrolls: ActOutcome[] = [],
   ) {}
+
+  async scroll(window: ActWindow, control: TaskControl): Promise<ActOutcome> {
+    this.calls.push({ kind: "scroll", handle: window.handle, loaderId: window.web?.loaderId, control, seen: this.probe() });
+    await delay(2);
+    return this.scrolls.shift() ?? "ok";
+  }
 
   async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
     this.calls.push({ kind: "act", handle: window.handle, loaderId: window.web?.loaderId, control, request, seen: this.probe() });

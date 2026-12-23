@@ -49,10 +49,19 @@ async function boxOf(task: TaskStepDeps, control: TaskControl): Promise<NativeRe
 
 export const NOT_POINTED_IN_A_PAGE = "I can't point at that in the page, so click it yourself.";
 
+// M45g. A control read through UI Automation out of view has its rectangle off the screen: nothing is drawn on it or done
+// to it until scrollTo has brought it into view and it is read again. (A page read over CDP scrolls before each act.)
+export const SCROLL_FIRST = "That's out of view. Scroll to it first.";
+
+export function requireInView(control: TaskControl): void {
+  if (control.outOfView !== undefined) throw new UserFixableError(SCROLL_FIRST);
+}
+
 // "Show me", and "Do it" on a control with no action (her answer: pointed at, never clicked). Draws the held box on
 // the control, labelled "Step N: <its name from UI Automation>", and waits for HER press inside it (M44c,
 // pointTo.ts says why each part is so).
 export async function pointAndWait(task: TaskStepDeps, control: TaskControl, deps: ToolDeps): Promise<string> {
+  requireInView(control);
   // Never a box over a window she has switched to: the rect means something only in the window it was read in.
   if (!(await task.stillInFront())) {
     task.end("switched");

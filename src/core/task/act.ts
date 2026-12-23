@@ -32,6 +32,10 @@ export type ActRequest =
   | { action: "select" }
   | { action: "value"; text: string };
 
+// M45g. What the host is asked to do with the element it found: an act, or a scroll into view (ScrollItem).
+export type HostRequest = ActRequest | { action: "scroll" };
+export type FindAction = ControlAction | "scroll";
+
 export type ActRefusal =
   // The window read this round is no longer in front.
   | "not-front"
@@ -111,6 +115,8 @@ export interface TaskHands {
   // M45d. Where a web page's control is on the screen now, scrolled into view, or null when that can't be said. A desktop
   // control's rect is already the screen's.
   boxOf?(window: ActWindow, control: TaskControl): Promise<NativeRect | null>;
+  // M45g. Bring the control into view, found again first as an act's is. Presses, sets and types nothing.
+  scroll?(window: ActWindow, control: TaskControl): Promise<ActOutcome>;
 }
 
 // M45d. The hands for wherever this round's window is: a web page has its own, and everything else has Windows'. M45f: a
@@ -122,6 +128,7 @@ export function handsFor(web: TaskHands, desktop: TaskHands, plain: TaskHands = 
     typeText: (window, text) => of(window).typeText(window, text),
     pressKeys: (window, combo) => of(window).pressKeys(window, combo),
     boxOf: async (window, control) => (await of(window).boxOf?.(window, control)) ?? null,
+    scroll: async (window, control) => (await of(window).scroll?.(window, control)) ?? "unavailable",
   };
 }
 
@@ -172,7 +179,7 @@ function sameRect(a: NativeRect, b: NativeRect): boolean {
 // which is what DOACT names.
 export function judgeFind(
   reply: FindReply,
-  wanted: { handle: number; windowRect: NativeRect; control: TaskControl; action: ControlAction },
+  wanted: { handle: number; windowRect: NativeRect; control: TaskControl; action: FindAction },
 ): { index: number } | { refused: ActRefusal } {
   if (reply.foreground !== wanted.handle) return { refused: "not-front" };
   if (!sameRect(reply.windowRect, wanted.windowRect)) return { refused: "moved" };

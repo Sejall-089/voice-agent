@@ -188,6 +188,19 @@ describe("a task's page", () => {
     expect([chrome.open, chrome.downloads, chrome.putBacks]).toEqual([0, "on", 1]);
   });
 
+  // M45g. scrollTo's scroll goes to the hands of the task's tab, as an act does.
+  it("a scroll goes to the task's tab, into view, pressing nothing", async () => {
+    const { chrome, pages } = world();
+    const tab = chrome.tab(HERS, "long");
+    pages.start(tab.id);
+    const window = (await pages.read(HERS, { app: "Chrome", wanted: "open the archive" }))!;
+    const archive = window.controls.find(({ name }) => name === "Open the archive")!;
+    expect(archive.web?.outOfView).toBe("below");
+    expect(await pages.hands.scroll!({ handle: window.handle, windowRect: window.windowRect, web: window.web! }, archive)).toBe("ok");
+    expect(tab.page.sent.map(({ method }) => method)).toContain("DOM.scrollIntoViewIfNeeded");
+    expect(tab.page.inputs()).toEqual([]);
+  });
+
   it("a new task knows nothing of the one before it", async () => {
     const { chrome, pages } = world();
     chrome.tab(HERS, "links");

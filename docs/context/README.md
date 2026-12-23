@@ -379,7 +379,9 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   M45d (which tab is hers, `openSite`, following what a task opens): the app acts in web pages now, in the agent's own
   Chrome. M45e (the Voice Agent extension and its bridge program, for her other browsers) is built 2026-12-19 and checked in
   a throwaway Chrome. M45f (the UI Automation fallback: Chrome, Brave and Edge without the extension, a risky name
-  asked about, her call) is built 2026-12-23 and checked in throwaway Chrome and Brave. M45g is next. No live pass yet.
+  asked about, her call) is built 2026-12-23 and checked in throwaway Chrome and Brave. M45g (controls out of view listed,
+  `scrollTo`, the going-round stop) is built the same day and checked in throwaway Chrome, Brave and Edge. M45h (words and
+  docs) is next. No live pass yet.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

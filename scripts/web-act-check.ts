@@ -102,6 +102,13 @@ try {
       await act(await read(), "Appearance", { action: "select" }), await act(await read(), "Dark mode", { action: "toggle" }), await page("document.body.classList.contains('dark')"),
     ], ["ok", "ok", true]);
 
+    // M45g: scrollTo, over CDP. The row is listed out of view, scrolled into the view with nothing pressed, then pressed.
+    window = await go("long.html", "open the archive");
+    const inView = "(() => { const r = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Open the archive').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()";
+    check("a button far out of view is listed as such", [named(window, "Open the archive").web?.outOfView ?? null, await page(inView)], ["below", false]);
+    check("scrollTo brings it into view and presses nothing", [
+      await doing(stopped, (hands) => hands.scroll(window, named(window, "Open the archive"))), await page(inView), await page("document.getElementById('chosen').textContent"),
+    ], ["ok", true, ""]);
     window = await go("long.html", "open the archive");
     check("a button far out of view is scrolled to and pressed", [await act(window, "Open the archive"), await page("document.getElementById('chosen').textContent")], ["ok", "Opened Open the archive."]);
 

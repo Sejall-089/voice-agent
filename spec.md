@@ -478,7 +478,10 @@ until then M44's lines stand as written.
 - **A task may open** (`openSite`, `openApp`), and the tab or window it opened becomes the task's. `openSite` is
   confirmed, with the whole address, when her own words don't name the site (M45d). **Out-of-view
   controls** are listed and scrolled into view by `scrollTo`, in both modes. **A task that goes round** (the same
-  control a third time with nothing changed) is stopped.
+  control a third time with nothing changed) is stopped. **As built (M45g):** up to 50 out of view are listed, after
+  those in view, the rest counted; one is pointed at or acted on only once a scroll has brought it into view, except
+  over CDP, whose acts scroll first. `scrollTo` scrolls wherever a task may point, a browser's own menus and a private
+  window too, since it presses nothing. Two controls in turn (X, Y, X, Y) are going round too.
 - **Keys (her "do what is best"; to be discussed after M45):**
   - Ctrl+C is confirmed;
   - in a browser, Ctrl+L, Ctrl+F, Ctrl+T, F5 and Ctrl+R are refused.
@@ -12880,6 +12883,58 @@ Post-v0:
           - **Named gaps, for the live checklist:** a task in her own Brave and Edge without the extension; a real private
             window; a site's own dialog in her browser; the host's two rules that live in PowerShell (the page found under
             the tab area, and a page's dialog seen) are checked by the real-browser check only, not by a test.
+        - **M45g (out of view, `scrollTo`, going round) built 2026-12-23.** A task now sees controls that are out of view,
+          can scroll one into view in Show me and in Do it, and stops itself when it goes round in circles.
+          - **Recon first** (`scripts/uia-scroll-recon.mjs`, a throwaway Chrome 159, Brave and Edge 159 as a guest, on the test
+            site's long page of 200 buttons): at the top, 15 or 16 rows are in the page and 184 to 186 below it, marked off
+            screen, every one with ScrollItem. ScrollIntoView took 0 to 10 ms, brought the row into the page, and pressed
+            nothing (the site's counts stayed 0); its rectangle was steady 0.5 s later. Reading every control instead of only
+            those on screen costs little on an ordinary page (the form page: about 0.81 s before, 0.85 to 0.89 s now) and
+            1.1 to 1.7 s on a page of about 3,200 controls. F12's menu (her W5 run) is the other shape: items below the
+            screen NOT marked off screen, all with ScrollItem.
+          - **What is listed:** after the controls in view, up to 50 out of view, each said to be "out of view, below",
+            "above" or "to the side", with "scroll to it first" in place of what it can do; the rest are counted. Only a
+            control with a name, a real size and ScrollItem is listed. On a page without the extension, those her words
+            name are kept first. A desktop control marked off screen but over the window is still left out (not measured).
+          - **`scrollTo(number)`** (`core/tools/task/scroll.ts`): `caution`, shown in the notch, never confirmed, in both
+            modes, wherever a task may point (a browser's own menus and a private window too: it presses nothing). The
+            control is found again exactly once, as before an act, then ScrollItem (desktop and pages without the
+            extension) or `DOM.scrollIntoViewIfNeeded` (CDP). A control already in view is not scrolled. Never a wheel, a
+            key or a point from a model.
+          - **Until it is scrolled to,** a control out of view on a UI Automation read is not pointed at or acted on: "That's
+            out of view. Scroll to it first.", judged before any line or confirm (F10). Over CDP an act scrolls first, as
+            before.
+          - **Going round** (`core/task/circles.ts`), judged by code before each step runs, in both modes and every tier:
+            the same control (its window or page, type, name and id; for a step with no control, its tool and input) a
+            third time while the window reads exactly as it did, or two controls in turn (X, Y, X, Y, a repeat counted
+            once). The step is not run: "I was going round in circles, so I stopped." The log says `outcome circles`.
+          - **Checks:**
+            - `scripts/plain-task-check.ts` gained the long page: row 187 listed out of view, scrolled into the page with
+              nothing pressed, then read in view and pressed. All passed in throwaway Chrome, Brave and Edge (guest).
+            - `scripts/web-act-check.ts` gained the same over CDP: listed out of view, scrolled, nothing pressed. All passed.
+            - The suite: 7,303 passed, 191 skipped (`tests/task/scroll.test.ts` and one in `tests/web/taskPages.test.ts`;
+              three old tests repeated one step on an unchanged window and were changed to steps that differ, since that is
+              now going round).
+          - **Mutation pass: 57, one at a time, on copies of the repo, with an unbroken control run before and after.** Five
+            tests were written before it, for rules no test reached (a page control read over CDP, the window changing
+            before a scroll, the CDP tier passing the scroll on, no notch line for a refused point, one control inside
+            another). 55 caught; the 2 left are equivalent: the page tier's ScrollItem check (`judgeFind` refuses first; the
+            dead line was removed) and the pointing handler's out-of-view check (the narration refuses first; kept, as F10
+            asks for a refusal in both).
+
+            | What was broken | Caught |
+            |---|---|
+            | What is listed out of view, its cap and its marks | 15 of 15 |
+            | What the model is shown | 3 of 3 |
+            | Pointing and acting refused until scrolled | 3 of 4 (1 equivalent) |
+            | The tool, the menus, the setup | 9 of 9 |
+            | Whose hands scroll, and how each does | 8 of 9 (1 equivalent) |
+            | Going round, and the engine's stop | 14 of 14 |
+            | The host (ScrollIntoView, looking off screen, ScrollItem reported), through `scripts/plain-task-check.ts` | 3 of 3 |
+
+          - **Named gaps, for the live checklist:** F12's re-watch (5.4: Show me reaches Settings in her browser's menu); a
+            long page in her own browsers; a Settings page scrolled (rows marked off screen over the window are not listed);
+            going round seen live.
       - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
         `tests/VoiceDownloader.test.ts`, and 6 to 12 tests went missing from the count.
           - **Reproduced:** that file run over and over, 5 or 6 at a time: 12 of 360 runs died. Every sync file call,

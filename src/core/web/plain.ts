@@ -12,7 +12,8 @@
 //   - a field is refused by its words ("Card number", id="otp"), and the words can only refuse;
 //   - a guest window is worked in as an ordinary one; a private one never is;
 //   - no download can be stopped here.
-import { candidateOf, cleanName, keptElements } from "../screen/elements.ts";
+import { OUT_OF_VIEW_WORDS, candidateOf, cleanName, keptElements, outOfViewElements } from "../screen/elements.ts";
+import { MAX_OUT_OF_VIEW, canScroll } from "../task/controls.ts";
 import type { FindReply, FocusReply } from "../task/act.ts";
 import { containsPhrase, idWords, wordsOf } from "../task/riskyNames.ts";
 import type { ControlAction, TaskControl, TaskElement, TaskWindow } from "../task/types.ts";
@@ -244,9 +245,20 @@ function controlOf(element: PlainElement, number: number, view: NativeRect): Tas
   };
 }
 
-// The numbered list: the page's own controls in view that a task can act on, and the fields only she fills in. Another
-// site's frames are left out whole. Over the cap, the ones whose names share her words are kept first, then the page's
-// order.
+// At most `cap` of them: the ones whose names share her words first, then the page's order, kept in the page's order.
+function chosen<E extends PlainElement>(elements: readonly E[], cap: number, wanted: string): E[] {
+  if (elements.length <= cap) return [...elements];
+  const match = scores(elements, wanted);
+  const order = new Map(elements.map((element, at) => [element, at]));
+  return [...elements]
+    .sort((a, b) => match.get(b)! - match.get(a)! || order.get(a)! - order.get(b)!)
+    .slice(0, cap)
+    .sort((a, b) => order.get(a)! - order.get(b)!);
+}
+
+// The numbered list: the page's own controls in view that a task can act on, and the fields only she fills in, then
+// (M45g) the same out of view, which only scrollTo uses. Another site's frames are left out whole. Over a cap, the ones
+// whose names share her words are kept first, then the page's order.
 export function plainWindow(
   read: PlainRead,
   seen: { tab: string; page: SeenPage; host: string },
@@ -257,12 +269,12 @@ export function plainWindow(
   const own = read.elements.filter((element) => isOwn(element, read.frames, address));
   const useful = own.filter((element) => plainActions(element).length > 0 || fieldOf(element) !== null);
   const kept = keptElements({ elements: useful, windowRect: page.rect }, isTextField, hides);
-  const match = scores(kept, from.wanted);
-  const order = new Map(kept.map((element, at) => [element, at]));
-  const shown =
-    kept.length <= MAX_IN_VIEW
-      ? kept
-      : [...kept].sort((a, b) => match.get(b)! - match.get(a)! || order.get(a)! - order.get(b)!).slice(0, MAX_IN_VIEW).sort((a, b) => order.get(a)! - order.get(b)!);
+  const shown = chosen(kept, MAX_IN_VIEW, from.wanted);
+  // M45g. Measured (uia-scroll-recon): a page's rows out of view are marked off screen, with a rectangle above or below
+  // the page's, and all offer ScrollItem.
+  const away = outOfViewElements({ elements: useful, windowRect: page.rect }, canScroll, hides);
+  const where = new Map(away.map(({ element, where }) => [element, where]));
+  const awayShown = chosen(away.map(({ element }) => element), MAX_OUT_OF_VIEW, from.wanted);
   const site = originOf(address);
   const otherSite = read.frames.filter((frame) => frame !== null && originOf(frame) !== site);
   return {
@@ -271,7 +283,15 @@ export function plainWindow(
     windowRect: from.windowRect,
     app: from.app,
     title: cleanName(page.title),
-    controls: shown.map((element, at) => controlOf(element, at + 1, page.rect)),
+    controls: [
+      ...shown.map((element, at) => controlOf(element, at + 1, page.rect)),
+      ...awayShown.map((element, at): TaskControl => ({
+        ...controlOf(element, shown.length + at + 1, page.rect),
+        position: OUT_OF_VIEW_WORDS[where.get(element)!],
+        outOfView: where.get(element)!,
+      })),
+    ],
+    ...(away.length > awayShown.length ? { outOfViewNotListed: away.length - awayShown.length } : {}),
     plain: {
       host: seen.host,
       page: page.id,
