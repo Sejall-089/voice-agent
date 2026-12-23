@@ -51,7 +51,7 @@ export function decideMode(requested: TaskMode, instruction: string, facts: Task
   switch (browser) {
     case "none":
     case "page":
-    // M45f. A browser without the extension: done through UI Automation, with every button press confirmed.
+    // M45f. A browser without the extension: done through UI Automation, with a risky name or id confirmed.
     case "plain":
     case "blank":
       break;

@@ -336,8 +336,10 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   - **Since approval (2026-12-19):** she has no Firefox, so W6 was not run there. Nothing acts in Firefox until it is
     measured; what to do about it is put to her at M45f.
   - **Built 2026-12-23 (spec.md §9 M45f):** Chrome, Brave and Edge, the three measured; Firefox, Opera, Vivaldi and Arc
-    stay Show me until measured (put to her). Every act on a button is confirmed, a field is refused by its words or id
-    too, a guest window counts as private, Ctrl+S is refused, and no download can be stopped (SECURITY.md).
+    stay Show me until measured (put to her). Built asking before every button, with a guest window taken as private; on
+    her call at the part's end (2026-12-23) only a risky name or id is confirmed, as on the other tiers, and a guest
+    window is worked in. A field is refused by its words or id too, Ctrl+S is refused, and no download can be stopped
+    (SECURITY.md).
 - **M45g, out of view and going round:**
   - `scrollTo` on every surface;
   - out-of-view entries in the UI Automation list (F12);

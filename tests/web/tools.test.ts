@@ -414,18 +414,17 @@ describe("a page seen without the extension", () => {
           button("Send it"), button("Preview"), link("Docs", "http://127.0.0.1:4100/docs"), link("Run it", "javascript:go()"),
           checkBox("Dark mode"), checkBox("I agree to the terms"), radio("By phone"), edit("Your name"), edit("Card number"),
           edit("Your password"), el("More", "Button", { actions: ["expand"], states: { expand: "Collapsed" } }),
+          button("Go", { automationId: "place-order" }), el("Share", "Button", { actions: ["expand"], states: { expand: "Collapsed" } }),
         ],
       },
       { tab: "uia:42.1", page: { id: "p1", address: "http://127.0.0.1:4100/form", title: "Form", rect: VIEW }, host: "127.0.0.1:4100" },
       { handle: 7001, target: "browser", app: "Brave", windowRect: WINDOW, wanted: "" },
     );
-  const PRESS = "In this browser I can't see what a button does, so I ask before each one.";
-
+  // Her call (2026-12-23): a risky word in the name or id asks first, as on the other tiers; nothing else does.
   it.each<[string, string, Record<string, unknown>, string]>([
-    ["Send it", "pressControl", {}, `Step 1: Press "Send it" on 127.0.0.1:4100? ${PRESS}`],
-    ["Preview", "pressControl", {}, `Step 1: Press "Preview" on 127.0.0.1:4100? ${PRESS}`],
-    ["Run it", "pressControl", {}, `Step 1: Press "Run it" on 127.0.0.1:4100? ${PRESS}`],
-    ["More", "expandControl", { open: true }, `Step 1: Open "More" on 127.0.0.1:4100? ${PRESS}`],
+    ["Send it", "pressControl", {}, 'Step 1: Press "Send it" on 127.0.0.1:4100?'],
+    ["Go", "pressControl", {}, 'Step 1: Press "Go" on 127.0.0.1:4100?'],
+    ["Share", "expandControl", { open: true }, 'Step 1: Open "Share" on 127.0.0.1:4100?'],
     ["I agree to the terms", "toggleControl", {}, 'Step 1: Toggle "I agree to the terms" on 127.0.0.1:4100?'],
   ])("%s is asked about", async (name, tool, args, question) => {
     const w = await pressed(plainPage(), name, [true], tool, args);
@@ -433,11 +432,14 @@ describe("a page seen without the extension", () => {
     expect(w.hands.calls).toHaveLength(1);
   });
 
-  it("a real link, a tick, an option and text are not asked about: the notch says them", async () => {
+  it("an ordinary button, a menu button, any link, a tick, an option and text are not: the notch says them", async () => {
     const window = plainPage();
     const w = world({
       window,
       replies: [
+        call("pressControl", { number: numberOf(window, "Preview") }),
+        call("expandControl", { number: numberOf(window, "More"), open: true }),
+        call("pressControl", { number: numberOf(window, "Run it") }),
         call("pressControl", { number: numberOf(window, "Docs") }),
         call("toggleControl", { number: numberOf(window, "Dark mode") }),
         call("selectControl", { number: numberOf(window, "By phone") }),
@@ -447,11 +449,11 @@ describe("a page seen without the extension", () => {
     });
     await w.planner.run("do it");
     expect(w.shell.confirmMessages).toEqual([]);
-    expect(w.hands.calls.map(({ request }) => request!.action)).toEqual(["invoke", "toggle", "select", "value"]);
+    expect(w.hands.calls.map(({ request }) => request!.action)).toEqual(["invoke", "expand", "invoke", "invoke", "toggle", "select", "value"]);
   });
 
   it("a no ends it, nothing pressed", async () => {
-    const w = await pressed(plainPage(), "Preview", [false]);
+    const w = await pressed(plainPage(), "Send it", [false]);
     expect(w.hands.calls).toEqual([]);
   });
 

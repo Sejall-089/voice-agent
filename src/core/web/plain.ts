@@ -6,10 +6,12 @@
 // which tab is showing, another site's frame, a link's address, an HTML id, and a password field.
 //
 // WHAT IT CAN'T: whether a button sends a form, whether a link downloads, and what a field is for unless it is a password.
-// So this tier is stricter than the extension's:
-//   - EVERY press of a button is confirmed, whatever pattern it goes through (a menu button too);
+// So, by her calls (2026-12-23):
+//   - an act is confirmed when the control's name or HTML id holds a risky word, as on the other tiers; a harmlessly
+//     named button that sends a form is not caught (SECURITY.md says so);
 //   - a field is refused by its words ("Card number", id="otp"), and the words can only refuse;
-//   - no download can be stopped here (SECURITY.md says so).
+//   - a guest window is worked in as an ordinary one; a private one never is;
+//   - no download can be stopped here.
 import { candidateOf, cleanName, keptElements } from "../screen/elements.ts";
 import type { FindReply, FocusReply } from "../task/act.ts";
 import { containsPhrase, idWords, wordsOf } from "../task/riskyNames.ts";
@@ -81,9 +83,10 @@ export function isPlainBrowser(program: string): boolean {
   return Object.hasOwn(PRODUCTS, program.toLowerCase());
 }
 
-// An ordinary window's frame is "<title> - <browser>", or with a profile's name after it. A private or a guest window ends
-// in "(...)", whatever the language (measured with no profile's name; one with it is taken as private all the same); an app's own window has no browser's name. Only the first is ordinary. The title is
-// the page's to write, so it is the LAST "- <browser>" that counts.
+// An ordinary window's frame is "<title> - <browser>", or with a profile's name after it, and a guest window's ends in
+// " (Guest)" (her call, 2026-12-23: worked in as an ordinary one). A private window ends in another "(...)", whatever the
+// language (measured with no profile's name; one with it is taken as private all the same); an app's own window has no
+// browser's name. The title is the page's to write, so it is the LAST "- <browser>" that counts.
 export function judgeFrame(name: string | null, program: string): "ordinary" | "private" | "unknown" {
   const product = PRODUCTS[program.toLowerCase()];
   if (name === null || product === undefined) return "unknown";
@@ -92,7 +95,9 @@ export function judgeFrame(name: string | null, program: string): "ordinary" | "
   const at = clean.lastIndexOf(mark);
   if (at === -1) return "unknown";
   const after = clean.slice(at + mark.length);
-  // A bracketed ending is private, after a profile's name too (and a profile named "Work (main)" is asked about as one).
+  // The English word, as measured in Chrome and Edge. In another language it reads as private, which is the safe way.
+  if (after === " (Guest)") return "ordinary";
+  // Any other bracketed ending is private, after a profile's name too (and a profile named "Work (main)" is taken as one).
   if (/ \(.+\)$/.test(after)) return "private";
   return after === "" || after.startsWith(" - ") ? "ordinary" : "unknown";
 }
@@ -149,7 +154,6 @@ export function originOf(address: string): string | null {
 // --- One control ---
 
 const TEXT_TYPES = ["Edit", "ComboBox", "Spinner", "Document"];
-const BUTTON_TYPES = ["Button", "SplitButton", "MenuItem", "Hyperlink"];
 
 // What a task can do with it here. "Set text" is kept for places that hold text: a check box claims the pattern too. Where
 // it can be chosen or turned over, pressing it as well would be the same act by another name.
@@ -200,18 +204,11 @@ export function plainFacts(element: PlainElement): PlainFacts {
   return { field: fieldOf(element), address: element.controlType === "Hyperlink" ? element.value : null };
 }
 
-export type PlainRisk = "press" | "word";
-
-type Pressed = { name: string; controlType: string; automationId: string; facts: PlainFacts };
-
-// Why an act on this control is confirmed, or null when it is `caution`. A real link has an address; a button that only
-// says it is a link has none.
-export function plainRiskOf(control: Pressed, action: ControlAction): PlainRisk | null {
-  if (action === "value") return null;
-  const link = control.controlType === "Hyperlink" && originOf(control.facts.address ?? "") !== null;
-  if (!(link && action === "invoke") && (action === "invoke" || BUTTON_TYPES.includes(control.controlType))) return "press";
-  const named = { name: control.name, facts: { idAttr: control.automationId, nameAttr: "", ariaLabel: "" } };
-  return webRiskyWordIn(named) === null ? null : "word";
+// Is an act on this control confirmed? Only when its name or HTML id holds a risky word (M44's names and the web words);
+// setting text never is. Both are found again exactly before the act (judgeFind), so neither can change unseen.
+export function isPlainRisky(control: { name: string; automationId: string }, action: ControlAction): boolean {
+  if (action === "value") return false;
+  return webRiskyWordIn({ name: control.name, facts: { idAttr: control.automationId, nameAttr: "", ariaLabel: "" } }) !== null;
 }
 
 // --- One round's list ---

@@ -9,7 +9,7 @@ import {
   judgeLook,
   plainActions,
   plainFacts,
-  plainRiskOf,
+  isPlainRisky,
   plainWindow,
   type PlainRead,
 } from "../../src/core/web/plain.ts";
@@ -30,8 +30,12 @@ describe("which browsers, and which of their windows", () => {
     ["Test page - Google Chrome (Incognito)", "chrome", "private"],
     ["Test page - Brave (Private)", "brave", "private"],
     ["Test page - Microsoft Edge (InPrivate)", "msedge", "private"],
-    ["Test page - Google Chrome (Guest)", "chrome", "private"],
-    ["Test page - Microsoft Edge (Guest)", "msedge", "private"],
+    // A guest window is worked in as an ordinary one (her call, 2026-12-23); in another language it reads as private.
+    ["Test page - Google Chrome (Guest)", "chrome", "ordinary"],
+    ["Test page - Microsoft Edge (Guest)", "msedge", "ordinary"],
+    ["Test page - Google Chrome (Gast)", "chrome", "private"],
+    ["Test page - Google Chrome - Work (Guest)", "chrome", "private"],
+    ["Fake (Guest) - Brave (Private)", "brave", "private"],
     // In another language the mark is another word, still in brackets.
     ["Test page - Google Chrome (Inkognito)", "chrome", "private"],
     // The title is the page's to write: only the last mark counts.
@@ -161,39 +165,36 @@ describe("one control", () => {
   });
 });
 
+// Her call (2026-12-23): as on the other tiers, a risky word in the name or HTML id is what asks first. What UI Automation
+// can't see (a submit, a download) is not caught here; SECURITY.md says so.
 describe("what is confirmed on this tier", () => {
-  const risk = (element: ReturnType<typeof el>, action: Parameters<typeof plainRiskOf>[1]) =>
-    plainRiskOf({ ...element, facts: plainFacts(element) }, action);
+  const risk = (element: ReturnType<typeof el>, action: Parameters<typeof isPlainRisky>[1]) => isPlainRisky(element, action);
 
-  it("every press of a button, whatever it says", () => {
-    for (const name of ["Preview", "Send it", "Next", "Open menu"]) expect(risk(button(name), "invoke"), name).toBe("press");
-    // A button that is turned over or opened is a button too.
-    expect(risk(el("Bold", "Button", { actions: ["toggle"] }), "toggle")).toBe("press");
-    expect(risk(el("More", "Button", { actions: ["expand"] }), "expand")).toBe("press");
-    expect(risk(el("File", "MenuItem", { actions: ["expand"] }), "expand")).toBe("press");
-    // A clickable box is pressed through Invoke as well.
-    expect(risk(el("Card", "Group", { actions: ["invoke"] }), "invoke")).toBe("press");
+  it("a press, tick, option or opening with a risky word in its name", () => {
+    for (const name of ["Send it", "Place order", "Delete", "Buy now", "Subscribe"]) expect(risk(button(name), "invoke"), name).toBe(true);
+    expect(risk(link("Unsubscribe", `${SITE}/u`), "invoke")).toBe(true);
+    expect(risk(checkBox("I agree to the terms"), "toggle")).toBe(true);
+    expect(risk(el("Share", "Button", { actions: ["expand"] }), "expand")).toBe(true);
   });
 
-  it("a real link is not; one with no web address is", () => {
-    expect(risk(link("Docs", `${SITE}/docs`), "invoke")).toBeNull();
-    expect(risk(link("Run", "javascript:void(0)"), "invoke")).toBe("press");
-    expect(risk(link("Mail us", "mailto:a@example.com"), "invoke")).toBe("press");
-    // <button role=link>: a Hyperlink with no address.
-    expect(risk(link("Looks like a link", ""), "invoke")).toBe("press");
+  it("or in its HTML id, whatever its name says", () => {
+    expect(risk(radio("Monthly", { automationId: "subscribe-monthly" }), "select")).toBe(true);
+    expect(risk(button("Go", { automationId: "place-order" }), "invoke")).toBe(true);
   });
 
-  it("a link, a tick, an option or a tab with a risky word in its name or id", () => {
-    expect(risk(link("Unsubscribe", `${SITE}/u`), "invoke")).toBe("word");
-    expect(risk(checkBox("I agree to the terms"), "toggle")).toBe("word");
-    expect(risk(radio("Monthly", { automationId: "subscribe-monthly" }), "select")).toBe("word");
-    expect(risk(checkBox("Subscribe me"), "toggle")).toBe("word");
+  it("anything else is not, buttons included", () => {
+    for (const name of ["Preview", "Next", "Open menu", "Search"]) expect(risk(button(name), "invoke"), name).toBe(false);
+    expect(risk(el("Bold", "Button", { actions: ["toggle"] }), "toggle")).toBe(false);
+    expect(risk(el("File", "MenuItem", { actions: ["expand"] }), "expand")).toBe(false);
+    expect(risk(link("Docs", `${SITE}/docs`), "invoke")).toBe(false);
+    expect(risk(link("Run", "javascript:void(0)"), "invoke")).toBe(false);
+    expect(risk(checkBox("Dark mode"), "toggle")).toBe(false);
+    expect(risk(radio("By phone"), "select")).toBe(false);
   });
 
-  it("an ordinary tick or option, and setting text, are not", () => {
-    expect(risk(checkBox("Dark mode"), "toggle")).toBeNull();
-    expect(risk(radio("By phone"), "select")).toBeNull();
-    expect(risk(edit("Confirm your email"), "value")).toBeNull();
+  it("setting text never is, whatever the field is called", () => {
+    expect(risk(edit("Confirm your email"), "value")).toBe(false);
+    expect(risk(edit("Send to", { automationId: "delete-note" }), "value")).toBe(false);
   });
 });
 

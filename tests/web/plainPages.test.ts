@@ -53,6 +53,9 @@ describe("before a task: what is this browser window?", () => {
     expect(await pages.look(BRAVE, "brave")).toEqual({ browser: "blank", tab: `${PLAIN_TAB}42.1` });
     host.current = look({ name: "Test page - Brave (Private)" });
     expect(await pages.look(BRAVE, "brave")).toEqual({ browser: "private", tab: null });
+    // A guest window is worked in (her call, 2026-12-23).
+    host.current = look({ name: "Test page - Microsoft Edge (Guest)" });
+    expect(await pages.look(BRAVE, "msedge")).toEqual({ browser: "plain", tab: `${PLAIN_TAB}42.1` });
     host.current = look({ pages: [page("p1", "brave://settings/")] });
     expect(await pages.look(BRAVE, "brave")).toEqual({ browser: "browser-page", tab: null });
     host.current = look({ tabs: [] });
@@ -195,14 +198,6 @@ describe("an act", () => {
     const { host, pages, window } = await started();
     change(host);
     expect(await pages.hands.act(actWindow(window), control(window, "Dark mode"), { action: "toggle" })).toBe(refused);
-    expect(host.done).toEqual([]);
-  });
-
-  it("a link whose address is no longer a web address is not pressed unasked", async () => {
-    const { host, pages, window } = await started();
-    const read = host.pages.get("p1")!;
-    host.pages.set("p1", { ...read, elements: read.elements.map((e) => (e.name === "Docs" ? { ...e, value: "javascript:pay()" } : e)) });
-    expect(await pages.hands.act(actWindow(window), control(window, "Docs"), { action: "invoke" })).toBe("unconfirmed");
     expect(host.done).toEqual([]);
   });
 

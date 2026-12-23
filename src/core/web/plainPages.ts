@@ -10,7 +10,6 @@
 // AFTER AN ACT, nothing in a browser's interface says a page is loading (measured: no name, help text or state changes).
 // So the page is watched until its document or address changes, or a dialog opens, for a while that depends on what was
 // pressed: a link's page takes longest.
-import { candidateName } from "../screen/elements.ts";
 import { judgeFind, type ActOutcome, type ActRefusal, type ActRequest, type ActWindow, type FoundElement, type KeysOutcome, type KeysRefusal, type TaskHands } from "../task/act.ts";
 import { SwitchedAway } from "../task/follow.ts";
 import type { KeyCombo } from "../task/keys.ts";
@@ -26,7 +25,6 @@ import {
   judgeLook,
   plainActions,
   plainFacts,
-  plainRiskOf,
   plainWindow,
   showingTab,
   type BrowserLook,
@@ -72,8 +70,8 @@ export const READ_BACK_MS = 500;
 const POLL_MS = 100;
 
 // May this element, as the host found it again, be acted on as the round's control? `foreground`, the window and the rect
-// are judgeFind's (core/task/act.ts); then the page itself: the same document, the page's own frame, and nothing about it
-// that would now be confirmed or refused when it was not.
+// are judgeFind's (core/task/act.ts); then the page itself: the same document, the page's own frame, and not a field she
+// fills in. Whether it is confirmed depends only on its name and id, which judgeFind matches exactly.
 export function judgePlainFind(
   found: PlainFind,
   wanted: { handle: number; windowRect: ActWindow["windowRect"]; control: TaskControl; action: ControlAction; page: SeenPage },
@@ -102,13 +100,9 @@ export function judgePlainFind(
   const judged = judgeFind({ foreground: found.foreground, windowRect: found.windowRect, found: rows }, wanted);
   if ("refused" in judged) return judged;
   const element = found.elements[judged.index]!;
-  const { control, action } = wanted;
   const facts = plainFacts(element);
   if (facts.field !== null) return { refused: facts.field };
-  if (!plainActions(element).includes(action)) return { refused: "unsupported" };
-  const now = plainRiskOf({ name: candidateName(element.name), controlType: element.controlType, automationId: element.automationId, facts }, action);
-  const then = control.plain === undefined ? "press" : plainRiskOf({ ...control, facts: control.plain }, action);
-  if (now !== null && then === null) return { refused: "unconfirmed" };
+  if (!plainActions(element).includes(wanted.action)) return { refused: "unsupported" };
   return judged;
 }
 

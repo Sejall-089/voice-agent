@@ -98,11 +98,8 @@ try {
   const lookMs = Date.now() - began;
   const seen = judgeLook(first, exe);
   console.log(`(one look: ${lookMs} ms; ${first.tabs.length} tab(s), ${first.pages.length} page(s))`);
-  if (guest) {
-    check("a guest window is taken as a private one, so nothing is done in it", typeof seen === "object" && "refused" in seen && seen.refused === "private");
-    check("and the task is Show me only", (await pages.look(handle, exe)).browser === "private");
-    throw new Error("done (guest)");
-  }
+  // A guest window is worked in as an ordinary one (her call, 2026-12-23).
+  if (guest) check("a guest window is read as an ordinary one", first.name?.endsWith(" (Guest)") === true);
   check("the page is the test site's, in the one tab showing", typeof seen === "object" && "page" in seen && seen.host === new URL(site.origin).host);
   const before = await pages.look(handle, exe);
   check("before a task: done this way, from its tab", before.browser === "plain" && before.tab?.startsWith(PLAIN_TAB) === true);
@@ -199,10 +196,12 @@ try {
   }
 
   console.log("\n== a private window");
-  spawn(program, [`--user-data-dir=${profile}`, exe === "msedge" ? "--inprivate" : "--incognito", `${site.origin}/form.html`], { stdio: "ignore" });
-  await sleep(3000);
-  const others = (await elements.openWindows()).filter((entry) => entry.pid === pid && entry.handle !== handle);
-  check("it opened", others.length === 1, `${others.length}`);
+  // Edge opens no InPrivate window from a guest one, and this check runs Edge only as a guest.
+  if (guest) console.log("(not checked in Edge: a guest window can't open an InPrivate one)");
+  else spawn(program, [`--user-data-dir=${profile}`, exe === "msedge" ? "--inprivate" : "--incognito", `${site.origin}/form.html`], { stdio: "ignore" });
+  await sleep(guest ? 0 : 3000);
+  const others = guest ? [] : (await elements.openWindows()).filter((entry) => entry.pid === pid && entry.handle !== handle);
+  if (!guest) check("it opened", others.length === 1, `${others.length}`);
   if (others.length === 1) check("it is refused as private, before anything on it is read", (await pages.look(others[0]!.handle, exe)).browser === "private");
 
   const counts = (await (await fetch(`${site.origin}/__counts`)).json()) as { submits: number; downloads: number };

@@ -99,8 +99,8 @@ M45d). The app acts in web pages now, in the agent's own Chrome only. `openSite`
 site. Bringing a window forward is unseen on her desktop. **M45e (the extension) is built** (2026-12-19: `extension/`, `bridge/Bridge.cs`, `core/browser/` and
 `main/browser/`; she adds it in Settings → Accounts, "Your browsers"; Cancel on the browser's bar ends the task; `scripts/extension-check.ts --window`
 passed on a throwaway Chrome; 86 mutations caught). She has not added it to a browser yet. **M45f (the UI Automation fallback) is built** (2026-12-23: `core/web/plain.ts` and
-`plainPages.ts`, five host commands; Chrome, Brave and Edge without the extension, every button press confirmed, fields refused
-by their words too, no download guard; Firefox, Opera, Vivaldi and Arc stay Show me until measured; `scripts/plain-task-check.ts`
+`plainPages.ts`, five host commands; Chrome, Brave and Edge without the extension, a risky name or id confirmed (her call 2026-12-23), guest
+windows worked in, fields refused by their words too, no download guard; Firefox, Opera, Vivaldi and Arc stay Show me until measured; `scripts/plain-task-check.ts`
 passed in throwaway Chrome and Brave; 64 mutations caught). M45g (scrollTo, out of view, going round) waits on her say. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26

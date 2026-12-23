@@ -79,15 +79,15 @@ unless you add it. It lets a task work in the pages you have open, **signed in a
 In Chrome, Brave or Edge without the Voice Agent extension, a task acts through Windows UI Automation, as it does in
 any app. It sees less of the page there, so:
 
-- **Every button it would press asks you first,** whatever the button says, because it can't tell which one sends a
-  form or pays.
+- **It asks first only by name.** As on the other tiers, anything whose name or id holds a risky word (Send, Pay,
+  Delete, Place order…) is asked about. It can't tell which button sends a form or pays, so a button with a harmless
+  name that does is pressed without asking (chosen 2026-12-23; it was first built asking before every button).
 - **A field is refused by what it is called.** It can tell a password field only by its type; a card or code field it
   knows by its name or id ("Card number", "otp"). A field with a harmless name that asks for a card is not caught.
 - **It can't stop downloads.** A link that downloads a file can be followed without asking, like any link.
-- **A page could name a button like a link.** It is still asked about: only a link with a web address is not.
 - **Text goes in as typing,** to the field that has the keyboard, checked just before. Something that moves the
   keyboard in the moment between the check and the typing could catch the text.
-- **It never acts** in a private or guest window, a browser's own pages or menus, Google's account pages, another
+- **It never acts** in a private window, a browser's own pages or menus, Google's account pages, another
   site's frame, or a password, card, code or file field it can see.
 
 ## Other things to know

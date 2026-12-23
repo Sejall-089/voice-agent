@@ -439,7 +439,8 @@ until then M44's lines stand as written.
     on her PC until she presses "Add to your browser" in Settings, and Remove or uninstalling takes it away (M45e);
   - **UI Automation, the fallback:** Firefox and any browser without the extension. It acts on the page's part of
     the window only, through M44's patterns. **As built (M45f):** Chrome, Brave and Edge only, the browsers measured.
-    Firefox, Opera, Vivaldi and Arc get Show me until they are measured, and so does a guest window.
+    Firefox, Opera, Vivaldi and Arc get Show me until they are measured, and so does a private window. A guest window is
+    worked in like an ordinary one (her call, 2026-12-23).
 - **How it acts.**
   - On the CDP tiers:
     - a click is a CDP mouse event into the page at the centre of the element's own box, after a hit test shows
@@ -462,8 +463,9 @@ until then M44's lines stand as written.
       `form`-attributed submitter, and Enter;
     - a link or button with `download`.
   - **Confirmed, on the UI Automation tier:** every press of anything in the page that is not a link, plus the
-    risky names and keys. **As built (M45f):** every act on a button (pressed, turned over or opened), a link with no
-    web address, and a tick, option or link whose name or id holds a risky word. A field is refused by its words or id
+    risky names and keys. **As built (M45f), changed on her call 2026-12-23:** an act on anything whose name or HTML id
+    holds a risky word (M44's names and the web words), as on the other tiers; it was every button at first. A button
+    with a harmless name that sends a form or pays is not caught (SECURITY.md). A field is refused by its words or id
     too ("Card number", `id="otp"`), because UI Automation knows only `type=password`; Ctrl+S is refused there, since a
     key goes to the browser's window.
   - **Refused:**
@@ -12799,8 +12801,8 @@ Post-v0:
             Opera (their makers say they read Chrome's entry; not measured). Arc is not on the list: nothing is known of it here.
           - **For M45f:** a browser without the extension still gets Show me.
         - **M45f (the UI Automation fallback) built 2026-12-23. A task can do its steps in Chrome, Brave or Edge without the
-          extension now**, through UI Automation, with every press of a button asked about first. Checked in throwaway
-          Chrome, Brave and Edge only.
+          extension now**, through UI Automation, asking first before anything whose name or id holds a risky word (her call
+          at this part's end; it was built asking before every button). Checked in throwaway Chrome, Brave and Edge only.
           - **The parts:**
             - `core/web/plain.ts` judges what the host reports: which window, which tab, which page, which frame is the
               page's own, what a control is, and what is asked about or refused;
@@ -12818,7 +12820,7 @@ Post-v0:
             - **which tab:** each tab keeps its id from page to page, and says if it is the one showing;
             - **another site's frame** is a document with that site's address, with its controls inside it;
             - **a private window** has the same title as an ordinary one; only the frame's own name ends in
-              "(Incognito)", "(Private)" or "(InPrivate)". A guest window ends in "(Guest)" and is treated as private;
+              "(Incognito)", "(Private)" or "(InPrivate)". A guest window ends in "(Guest)" (worked in, her call);
             - **a page's dialog** (alert, confirm) takes the page's document out of the tree and puts a
               `JavaScript…Dialog` in the browser's window, which stays in front;
             - **a password field** only with `type=password`. A field marked only by `autocomplete` looks like any
@@ -12829,18 +12831,26 @@ Post-v0:
             - setting a `<select>`'s value reports success and changes nothing, so every text set is read back.
           - **Which tab is the task's:** the one showing at the start. A new tab is followed only if it appears just
             after an act, and was not there before it. Anything else is her moving on, and the task stops.
-          - **Settled with the stricter choice, for her to change if she wants (put to her at this part's end):**
-            - every act on a button is asked about, a menu button too;
-            - a field is refused by its words, so "Name on card" is refused;
-            - Firefox, Opera, Vivaldi and Arc stay Show me until measured;
-            - a guest window is treated as private;
-            - downloads can't be stopped on this tier (SECURITY.md says so).
+          - **Her calls at this part's end (2026-12-23).** It was built the stricter way and put to her:
+            - **changed:** only an act on something whose name or HTML id holds a risky word is asked about, as on the
+              other tiers. It was every button, a menu button too. A harmlessly named button that sends a form or pays is
+              not caught, and the confirm no longer says "I can't see what a button does";
+            - **changed:** a guest window is worked in like an ordinary one. Only the English " (Guest)" counts, so in
+              another language it still reads as private;
+            - **kept:** a field is refused by its words, so "Name on card" is refused;
+            - **kept:** Firefox, Opera, Vivaldi and Arc stay Show me until measured;
+            - **kept:** downloads can't be stopped on this tier, and a link that downloads is not asked about.
+            - Dropped with the first change: the re-find's refusal of a control that would now be asked about when it
+              was not. Whether it is asked about now depends only on its name and id, and the re-find matches both
+              exactly.
           - **How a task starts in a browser is now read from the window's program** (`core/task/targets.ts`), not from
             three names. Before, a Firefox window went to Do it and every act in it was refused.
           - **Checks:**
             - `scripts/plain-task-check.ts`, the app's real host and the real core in a throwaway browser on the test
-              site, with UI Automation patterns only (no key, no mouse, no window brought forward): Chrome all 32 passed,
-              Brave all 32 passed, Edge (guest only) refused as private, as designed. It read a page of 13 controls in
+              site, with UI Automation patterns only (no key, no mouse, no window brought forward). As first built, Chrome and
+              Brave all passed and Edge (guest only) was refused as private. After her calls: Chrome all 29 passed, Brave
+              all passed, and Edge as a guest all 28 passed (its private-window check can't run: a guest Edge opens no
+              InPrivate window). It read a page of 13 controls in
               about 1 s; one look at the window takes about 0.6 s;
             - the suite: 7,264 passed, 191 skipped (149 new tests).
           - **Two bugs the tests found before any live run:**
@@ -12864,6 +12874,8 @@ Post-v0:
             | Which tab is the task's, the round's read, whose hands | 12 of 12 |
             | What the model is shown, the host's replies | 4 of 4 |
             | The host's dialog rule (PowerShell), through `scripts/plain-task-check.ts` | 1 of 1 |
+
+            After her calls the pass was run again on fresh copies: 61, the old button rule's 9 mutations replaced by 7 of the new rule and the guest ending (its name, its id, the tier, judged as on the desktop, any guest ending, any bracketed word); all 61 caught on the first run.
 
           - **Named gaps, for the live checklist:** a task in her own Brave and Edge without the extension; a real private
             window; a site's own dialog in her browser; the host's two rules that live in PowerShell (the page found under

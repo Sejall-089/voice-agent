@@ -240,7 +240,7 @@ gets out.
   in front only. They can open an app from a fixed list, or a website, and go on there; a site you didn't name asks you
   first, with its whole address. In the agent's own Chrome they also work in the web page, through Chrome's debugging
   port. In your own browser they do that if you add the Voice Agent extension to it (below); in Chrome, Brave or Edge
-  without it, through Windows UI Automation, asking you before every button. They never move your
+  without it, through Windows UI Automation. They never move your
   mouse, and never act in the app's own windows, a window running as administrator, a
   terminal, a browser's own menus and pages, a private window, Google's account pages, or a password, card or one-time-code
   field the page marks as one. Downloads are stopped in that browser while a task works in it (not without the
