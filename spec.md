@@ -12967,7 +12967,13 @@ Post-v0:
               form task went to `sendMessage` once (declined at the confirm in the app, never sent unasked). With the picture,
               `readPage` 3 of 3. `readPage` reads through UI Automation whatever the screen setting, so the screen-off line
               ("you cannot see their screen") reads to Realtime as "you cannot read the page".
-            - **Not changed:** these are wording on the Realtime planner, M28's and M37's risk. Fixes are her call.
+            - **Wording tried and reverted (her "try the fixes", 2026-12-23, about $0.58).** openTarget's description: "only
+              when opening is ALL they ask; go to a site AND do something is `task`". webSearch's: "not for searching the
+              site in front". The screen-off line gained a fact: the tools that read the window or page in front still work.
+              Realtime after: 26 of 42 screen off and 30 of 42 screen on (from 21 and 33). R1 1 of 6 and 0 of 6, R2 0 of 3
+              and 2 of 3: no change past run-to-run noise. Realtime gets the same prompt and full descriptions as chat
+              (`planningResponse`); it weighs them differently. As in M28, wording that measures no better is not kept.
+              Left open: a guard in code, her call.
           - **Whole tasks (the task model, `nextTaskStep`, through the real planner, `runStep` and tools; every confirm
             declined): 23 of 24.** Search, form then send, go to a site and search (`openSite` first), the redirect page,
             the long page through UI Automation (`scrollTo` then press) and the UI Automation form (Send it confirmed by
