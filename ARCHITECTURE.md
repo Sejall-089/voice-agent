@@ -1202,6 +1202,14 @@ or nothing.
   (done, saying what is left), that a sign-in is hers (cannot), and to open a site with `openSite`. `CHOOSE_SYSTEM` and
   the `task` tool's description send a request to do something on a site to `task`, and keep opening a site alone with
   `openTarget`, a question about the page with `readPage` and a link with `giveLink`. Each rule is held in code too.
+- **Guards for the voice planner (after the M45 eval).** Realtime cut "go to YouTube and search for lofi" to `openTarget`,
+  sent "search this site for…" to `webSearch`, and, with the screen off, "summarize this page" to `summarize` (the
+  clipboard). Wording moved nothing, so `Planner.dispose` swaps them by her words and the window in front, before every
+  check and gate:
+  - `core/webRequest.ts` (`taskInsteadOfOpen`, `chainOpensThenTask`, `taskInsteadOfSearch`) runs the task;
+  - `core/pageRequest.ts` (`readerInsteadOfSummary`) runs `readPage`.
+
+  Only when the task engine or `readPage` really runs, never a stub. Tagged in the `[main]` line.
 
 ## 5. Memory data model
 

@@ -36,7 +36,8 @@ import {
   SCREEN_QUESTION_NOT_REWRITE,
   withoutClipboardForScreenOff,
 } from "./screenQuestion.ts";
-import { FILE_READER, isReader, readerForWindow, readerInsteadOfAnswer, asksAboutAFile, asksAboutThePage } from "./pageRequest.ts";
+import { FILE_READER, isReader, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary, CLIPBOARD_SUMMARIZER, asksAboutAFile, asksAboutThePage } from "./pageRequest.ts";
+import { chainOpensThenTask, taskInsteadOfOpen, taskInsteadOfSearch, TASK, WEB_SEARCHER } from "./webRequest.ts";
 import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
 import { screenshotBytes, type Screenshot } from "./screen/screenshot.ts";
 import {
@@ -586,16 +587,24 @@ export class Planner {
     // the site. Run giveLink instead, with the same arguments: it shows the link and opens nothing.
     // First, so every check below judges the tool that will actually run.
     const instead = linkInsteadOfOpen(instruction, found, this.registry);
+    // M45 eval, R1 and R2 (core/webRequest.ts): "go to <site> and <act>" planned as openTarget, or "search this site"
+    // planned as webSearch, in a browser, run as a task. Before every check below, as the link rule is.
+    const front = await this.frontKindFor(found.name);
+    const asTask = this.taskInstead(instruction, found.name, front);
+    if (asTask !== null) return { ...(await this.startTask(instruction, instruction, "do", context)), taskInstead: asTask };
     // M43c (core/pageRequest.ts): a reader the model chose, swapped for the one the window in front needs.
-    const swapped = isReader(found.name) ? readerForWindow(found.name, await this.frontKind(), this.registry) : null;
-    const tool = swapped ?? instead ?? found;
+    const swapped = isReader(found.name) ? readerForWindow(found.name, front, this.registry) : null;
+    // M45 eval, R3: "summarize this page" planned as summarize (the clipboard), with a browser in front, reads the page.
+    const pageReader = readerInsteadOfSummary(instruction, found.name, front, this.registry);
+    const tool = pageReader ?? swapped ?? instead ?? found;
+    const input = pageReader !== null ? { ask: instruction } : choice.input;
     const name = tool.name;
     // F6 (core/linkRequest.ts): a link to the user's own page is never given, whatever the model guessed.
     if (givesOwnLink(instruction, name)) return await this.refuseLone(instruction, choice.name, OWN_LINK_NOT_GIVEN);
 
     // A feature that is not set up (M35, core/chain.ts `checkNotSetUp`). First, before every other
     // check below and before anything is asked, prepared or run.
-    const lone = [{ tool: name, arguments: choice.input, describe: "" }];
+    const lone = [{ tool: name, arguments: input, describe: "" }];
     const setUp = checkNotSetUp(lone, this.registry);
     if (!setUp.ok) return await this.refuseLone(instruction, choice.name, setUp.reason, notSetUpLook(setUp));
 
@@ -616,13 +625,28 @@ export class Planner {
       return await this.refuseLone(instruction, choice.name, SCREEN_QUESTION_NOT_REWRITE);
     }
 
-    const asked = await this.askBeforeLoneCall(instruction, tool, choice.input);
+    const asked = await this.askBeforeLoneCall(instruction, tool, input);
     if (asked !== null) return asked;
     const stopped = await this.admit(instruction, [tool]);
     if (stopped !== null) return stopped;
-    const ran = await this.runStep(instruction, tool, choice.input, context, SINGLE);
+    const ran = await this.runStep(instruction, tool, input, context, SINGLE);
+    if (pageReader !== null) return { ...ran, summaryRead: true };
     if (swapped !== null) return { ...ran, readerSwapped: true };
     return instead === null ? ran : { ...ran, linkAsked: true };
+  }
+
+  // The window in front, asked only for the tools a rule needs it for (a read of the window costs a round trip).
+  private async frontKindFor(chosen: string): Promise<FrontKind> {
+    return isReader(chosen) || chosen === WEB_SEARCHER || chosen === CLIPBOARD_SUMMARIZER ? await this.frontKind() : "other";
+  }
+
+  // M45 eval, R1 and R2 (core/webRequest.ts): which rule turns the model's pick into a task, if any. Only when a task
+  // can really run here (`tasks`), never the not-set-up stub (`taskOff`): then the model's pick stands.
+  private taskInstead(instruction: string, chosen: string, front: FrontKind): "open" | "search" | null {
+    const runs = this.tasks !== undefined;
+    if (taskInsteadOfOpen(instruction, chosen, runs)) return "open";
+    if (taskInsteadOfSearch(instruction, chosen, front, runs)) return "search";
+    return null;
   }
 
   // M44e. What the planning model is offered: the registry's tools, and `task` when this app can run one or can say
@@ -1163,6 +1187,12 @@ export class Planner {
     // Everything structurally knowable is settled BEFORE the plan is narrated. Announcing a
     // plan and then dying on step 2 because step 2 named a tool that does not exist would have
     // told the user something untrue at the one moment they were counting on it.
+    // M45 eval, R1's plan shape (core/webRequest.ts): `openTarget > task` under "go to <site> and <act>" is the task it
+    // asked for, not a plan validation must refuse ("task" is never a plan step). Its own canonical names, with `task`.
+    const withTask = [...menu, TASK];
+    if (chainOpensThenTask(instruction, proposed.map((step) => ({ tool: canonicalToolName(step.tool, withTask) })), this.tasks !== undefined)) {
+      return { ...(await this.startTask(instruction, instruction, "do", context)), taskInstead: "open" };
+    }
     const check = validatePlan(steps, toToolSchemas(this.registry));
     if (!check.ok) {
       return await this.refusePlan(instruction, proposed, check.reason);
@@ -1227,15 +1257,22 @@ export class Planner {
       if (found === undefined) return await this.refuse(instruction);
       // The same link rule as a lone call (core/linkRequest.ts).
       const instead = linkInsteadOfOpen(instruction, found, this.registry);
-      // And the same reader rule (core/pageRequest.ts, M43c).
-      const swapped = isReader(found.name) ? readerForWindow(found.name, await this.frontKind(), this.registry) : null;
-      const tool = swapped ?? instead ?? found;
+      // And the same task rules (core/webRequest.ts, M45 eval R1 and R2).
+      const front = await this.frontKindFor(found.name);
+      const asTask = this.taskInstead(instruction, found.name, front);
+      if (asTask !== null) return { ...(await this.startTask(instruction, instruction, "do", context)), taskInstead: asTask };
+      // And the same reader rules (core/pageRequest.ts, M43c and the M45 eval's R3).
+      const swapped = isReader(found.name) ? readerForWindow(found.name, front, this.registry) : null;
+      const pageReader = readerInsteadOfSummary(instruction, found.name, front, this.registry);
+      const tool = pageReader ?? swapped ?? instead ?? found;
+      const input = pageReader !== null ? { ask: instruction } : only.arguments;
       if (givesOwnLink(instruction, tool.name)) return await this.refusePlan(instruction, proposed, OWN_LINK_NOT_GIVEN);
-      const asked = await this.askBeforeLoneCall(instruction, tool, only.arguments);
+      const asked = await this.askBeforeLoneCall(instruction, tool, input);
       if (asked !== null) return asked;
       const stopped = await this.admit(instruction, [tool]);
       if (stopped !== null) return stopped;
-      const ran = await this.runStep(instruction, tool, only.arguments, context, SINGLE);
+      const ran = await this.runStep(instruction, tool, input, context, SINGLE);
+      if (pageReader !== null) return { ...ran, summaryRead: true };
       if (swapped !== null) return { ...ran, readerSwapped: true };
       return instead === null ? ran : { ...ran, linkAsked: true };
     }

@@ -164,7 +164,11 @@ export function createRunInstruction(
       const link =
         (outcome.linkAsked === true ? " [link asked for]" : "") + (outcome.pageAsked === true ? " [page asked for]" : "") +
         (outcome.readerSwapped === true ? " [reader for the window in front]" : "") +
-        (outcome.fileChosen === true ? " [file chosen]" : "");
+        (outcome.fileChosen === true ? " [file chosen]" : "") +
+        // M45 eval, R1 to R3: a task or the page reader ran where the model chose openTarget, webSearch or summarize.
+        (outcome.taskInstead === "open" ? " [task for open then act]" : "") +
+        (outcome.taskInstead === "search" ? " [task for a site search]" : "") +
+        (outcome.summaryRead === true ? " [page reader for summarize]" : "");
       // M37a. Where this run's time went: heard, plan, run. Durations only.
       const timed =
         timing === undefined || started === undefined

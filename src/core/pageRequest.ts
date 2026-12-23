@@ -70,7 +70,8 @@ const READ_LEADS: ReadonlySet<string> = new Set([
 // "give us" ("give me the key points of this article"), never "give this file a new name".
 const HOW_TO_DO = /^how\s+(?:do|can|could|would|should|shall|will|to)\b/;
 
-function wordsOf(instruction: string): string[] {
+// Her words, lower case, each stripped of the punctuation around it. Shared with core/webRequest.ts.
+export function wordsOf(instruction: string): string[] {
   return instruction
     .toLowerCase()
     .replace(/[\u2018\u2019]/g, "'")
@@ -79,9 +80,8 @@ function wordsOf(instruction: string): string[] {
     .filter((word) => word.length > 0);
 }
 
-// True when the request asks to read or be told about something, by its first word past the fillers.
-export function asksToRead(instruction: string): boolean {
-  const words = wordsOf(instruction);
+// Where the request's own first word is, past the closed list of fillers. Shared with core/webRequest.ts.
+export function pastFillers(words: readonly string[]): number {
   let at = 0;
   for (;;) {
     const pair = FILLER_PAIRS.find(([a, b]) => words[at] === a && words[at + 1] === b);
@@ -89,6 +89,13 @@ export function asksToRead(instruction: string): boolean {
     else if (words[at] !== undefined && FILLERS.has(words[at] as string)) at += 1;
     else break;
   }
+  return at;
+}
+
+// True when the request asks to read or be told about something, by its first word past the fillers.
+export function asksToRead(instruction: string): boolean {
+  const words = wordsOf(instruction);
+  const at = pastFillers(words);
   const first = words[at];
   if (first === undefined) return false;
   if (first === "how") return !HOW_TO_DO.test(words.slice(at).join(" "));
@@ -144,6 +151,20 @@ export function readerForWindow(chosen: string, front: FrontKind, menu: readonly
   if (chosen !== PAGE_READER && chosen !== FILE_READER) return null;
   const wanted = readerOfWindow(front);
   return wanted === null || wanted === chosen ? null : offered(menu, wanted);
+}
+
+// M45 eval, R3 (2026-12-23). With the screen off and a browser in front, the Realtime planner sent "summarize this
+// page" to `summarize` 3 of 3, which summarizes the CLIPBOARD. M43b had left a tool the model chose alone; this narrows
+// that for `summarize` only, and only when all hold: the window in front is a browser, the words name the page and
+// read (as `readerInsteadOfAnswer`), and readPage is on the menu as itself. Any other window keeps the model's choice
+// ("summarize this page" with Notepad in front has no page to read). `rewrite` is never swapped: it is not a read.
+export const CLIPBOARD_SUMMARIZER = "summarize";
+
+export function readerInsteadOfSummary(instruction: string, chosen: string, front: FrontKind, menu: readonly Tool[]): Tool | null {
+  if (chosen !== CLIPBOARD_SUMMARIZER) return null;
+  if (front !== "browser") return null;
+  if (!asksAboutThePage(instruction) || !asksToRead(instruction)) return null;
+  return offered(menu, PAGE_READER);
 }
 
 export function isReader(name: string): boolean {

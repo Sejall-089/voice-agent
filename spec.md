@@ -12973,7 +12973,53 @@ Post-v0:
               Realtime after: 26 of 42 screen off and 30 of 42 screen on (from 21 and 33). R1 1 of 6 and 0 of 6, R2 0 of 3
               and 2 of 3: no change past run-to-run noise. Realtime gets the same prompt and full descriptions as chat
               (`planningResponse`); it weighs them differently. As in M28, wording that measures no better is not kept.
-              Left open: a guard in code, her call.
+              Then a guard in code, her call.
+          - **Guards in code for R1 to R3, built 2026-12-23. Plan approved by Sejal in Plan Mode. Full process.** They are
+            applied where F5's link rule is (`Planner.dispose`, and `runChain`'s one-step branch), before every check and
+            gate, so each judges the tool that will actually run. Each holds only when its target really runs: a task only
+            with the engine (`tasks`), never its stub; `readPage` only on the menu as itself. Otherwise the model's pick
+            stands.
+            - **G1 (R1, `core/webRequest.ts`):** a lone `openTarget` becomes a task (goal: her words; mode "do", so
+              `decideMode` still turns show words into show) when her words start, past the fillers, with an open word
+              (open, go to, visit, launch, pull up, take me to, head to, navigate to, browse to). Then "and" (or "and
+              then") must come before an act verb from a closed list (search, look up, find, play, watch, open, click,
+              press, type, fill, enter, turn, switch, change, set, tick, untick, check, select, choose, pick, add, scroll,
+              sign, subscribe, go to). "open YouTube and Spotify" and "go to YouTube and tell me what's trending" are
+              unchanged. The plan `openTarget > task` (`functions.task` too) under the same words is the task, not
+              validation's refusal.
+            - **G2 (R2):** a lone `webSearch` becomes a task when the window in front is a browser and her words search
+              this/the/current site, website, page or tab, or "here". "search the web for…" is unchanged.
+            - **G3 (R3, `core/pageRequest.ts` `readerInsteadOfSummary`):** a lone `summarize` becomes `readPage` with her
+              words as the ask when a browser is in front and her words name the page and read (`asksAboutThePage`,
+              `asksToRead`). **This narrows M43b's "a tool the model chose is left alone"** for `summarize` in a browser;
+              its test was re-justified, with a browser case the old rule fails. `rewrite` is never swapped.
+            - **What she sees:** the task runs as any task does, with its notch, gates and confirms; a submit still asks
+              first (tested). The `[main]` line says `[task for open then act]`, `[task for a site search]` or `[page
+              reader for summarize]`.
+            - **Tests:** `tests/webRequest.test.ts` (45) and `tests/pageRequest.test.ts` (95, 8 new). **Mutation pass
+              in a copy: 28 of 28 caught**, 26 at once. Two survived the first pass and got tests: a goal not her words
+              (the request carries her words anyway, so the test now reads "The task: …"), and the stub accepted for the
+              plan shape (refused either way, so the test now checks which refusal).
+              - G1: no act verb, the open word anywhere, fillers not skipped, "and then", openTarget not required, the
+                stub accepted, the goal not her words.
+              - G1's plan: still refused, any openTarget plan, the prefix not read, the stub accepted.
+              - G2: no browser check, "the web" as the site, no site words, no search word, the front not read.
+              - G3: no browser check, `asksToRead` skipped, the stub taken, rewrite swapped, the ask not her words, the
+                front not read, a one-step plan not judged.
+              - Order: the task after the gate, and a one-step plan not judged.
+              - Logging: each of the three tags.
+            - **The eval scores what the app runs now** (`appRuns`: the planner's swaps applied to the model's choice,
+              tested with literal choices). Before, it scored the model alone, and some misses never reach her: F7 already
+              read the page for a page question answered in words. **Run 2026-12-23, about $0.63:**
+              - **Realtime, screen off: 36 of 42** (the model alone 24). R1 6 of 6, R2 3 of 3, R3 3 of 3.
+              - **Realtime, screen on: 39 of 42** (the model alone 33). R1 6 of 6, R2 3 of 3.
+              - **Chat: 42 of 42** (the model alone 42).
+
+              The controls all held: "open YouTube", the link, a Notepad task, "summarize this" (the clipboard).
+            - **Still open:**
+              - with the screen off, "fill in this form…" and "add two of these to my basket" are refused in words by
+                Realtime, 0 of 3 each (no guard turns words into a task; a refusal is the safe way round);
+              - with the screen on, one "add two" asked which item, and one "show me how…" became `pointAt`.
           - **Whole tasks (the task model, `nextTaskStep`, through the real planner, `runStep` and tools; every confirm
             declined): 23 of 24.** Search, form then send, go to a site and search (`openSite` first), the redirect page,
             the long page through UI Automation (`scrollTo` then press) and the UI Automation form (Send it confirmed by

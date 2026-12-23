@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { buildRegistry, toToolSchemas } from "../../src/core/registry.ts";
 import type { Screenshot } from "../../src/core/screen/screenshot.ts";
-import type { CapturedContext, LLMClient, NativeRect, ToolChoice } from "../../src/core/types.ts";
+import type { CapturedContext, FrontKind, LLMClient, NativeRect, ToolChoice, ToolInput } from "../../src/core/types.ts";
+import { canonicalToolName } from "../../src/core/chain.ts";
+import { linkInsteadOfOpen } from "../../src/core/linkRequest.ts";
+import { isReader, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary } from "../../src/core/pageRequest.ts";
+import { chainOpensThenTask, taskInsteadOfOpen, taskInsteadOfSearch } from "../../src/core/webRequest.ts";
 import { asTheAppResolves, realModelGate } from "./realModel.ts";
 import { ownKeys } from "../../src/core/credentials.ts";
 import { realtimeAvailability } from "../../src/core/llm/realtime/availability.ts";
@@ -64,9 +68,14 @@ import { button, edit, page as seenPage, VIEW, WINDOW as BRAVE_WINDOW } from "..
 //
 //    M45_WEB_CASES=search,form picks cases.
 //
-// RAN 2026-12-23 (spec.md §9 M45, about $0.67): choice, chat 42/42; Realtime 21/42 with the screen off, 33/42 with it
+// SCORED on what the app runs (the planner's swaps applied to the model's choice, `appRuns`), the model's own score
+// beside it; the loop set runs the real planner, so its swaps are in it already.
+//
+// RAN 2026-12-23 (spec.md §9 M45, about $0.67), on the model alone: choice, chat 42/42; Realtime 21/42 with the screen off, 33/42 with it
 // on ("go to <site> and…" openTarget 0/6, "search this site" webSearch, screen off "summarize this page" the
 // clipboard); whole tasks 23/24 (impossible 2/3: the going-round stop on a menu button the fake does not open).
+// AGAIN 2026-12-23 with the guards for R1 to R3 (core/webRequest.ts), scored on what the app runs (about $0.63): Realtime
+// 36/42 screen off (the model alone 24), 39/42 on (33); chat 42/42. Left: screen off, a form and a basket refused in words.
 //
 // DIFFERENCES FROM THE APP, on purpose: no screenshot goes with a task's rounds; a page's text set is shown back as its
 // value at once; a confirm is always declined, so a task that reaches one ends there.
@@ -83,12 +92,40 @@ const LOOP_ROUNDS_ESTIMATE = 5;
 
 // --- Set 1: the planning call -----------------------------------------------------------------------------------
 
-const TOOLS = [
-  ...toToolSchemas(
-    buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, webSearch: true }),
-  ),
-  TASK_TOOL,
-];
+const REGISTRY = buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, webSearch: true });
+const TOOLS = [...toToolSchemas(REGISTRY), TASK_TOOL];
+const NAMES = [...REGISTRY.map((tool) => tool.name), "task"];
+
+// What the app would RUN for the model's choice: the planner's own swaps, applied in its order (core/planner.ts `dispose`
+// and `runChain`): a page question answered in words reads the page (F7), a link asked for is given (F5), open then act
+// or search this site is a task (R1, R2), the reader the window needs (M43c), summarize this page reads it (R3). The
+// window in front is a browser for the browser cases and "other" for Notepad; a task can run (Pointing on, OpenAI).
+// Added 2026-12-23: before, the eval scored the model alone, and some of its misses never reach her.
+function appRuns(choice: ToolChoice, instruction: string, front: FrontKind): ToolChoice {
+  const asTask: ToolChoice = { kind: "task", goal: instruction, mode: "do" };
+  const lone = (name: string, input: ToolInput): ToolChoice => {
+    const chosen = canonicalToolName(name, NAMES);
+    const found = REGISTRY.find((tool) => tool.name === chosen);
+    if (found === undefined) return { kind: "tool", name, input };
+    if (taskInsteadOfOpen(instruction, chosen, true) || taskInsteadOfSearch(instruction, chosen, front, true)) return asTask;
+    const link = linkInsteadOfOpen(instruction, found, REGISTRY);
+    const swapped = isReader(chosen) ? readerForWindow(chosen, front, REGISTRY) : null;
+    const pageReader = readerInsteadOfSummary(instruction, chosen, front, REGISTRY);
+    const tool = pageReader ?? swapped ?? link ?? found;
+    return { kind: "tool", name: tool.name, input: pageReader !== null ? { ask: instruction } : input };
+  };
+  if (choice.kind === "none") {
+    const reader = readerInsteadOfAnswer(instruction, front, REGISTRY);
+    return reader === null ? choice : { kind: "tool", name: reader.name, input: { ask: instruction } };
+  }
+  if (choice.kind === "tool") return lone(choice.name, choice.input);
+  if (choice.kind === "plan") {
+    if (chainOpensThenTask(instruction, choice.steps.map((step) => ({ tool: canonicalToolName(step.tool, NAMES) })), true)) return asTask;
+    const only = choice.steps.length === 1 ? choice.steps[0] : undefined;
+    return only === undefined ? choice : lone(only.tool, only.arguments);
+  }
+  return choice;
+}
 
 const SCREEN: Screenshot = {
   mime: "image/jpeg",
@@ -111,7 +148,6 @@ const siteShot = (page: Shot): Screenshot => ({
 const brave = (page: Shot): CapturedContext =>
   SCREEN_ON ? { selectedText: COPIED, activeApp: "Brave", activeWindowTitle: null, screen: siteShot(page) } : BRAVE;
 
-const words = (choice: ToolChoice): string => (choice.kind === "none" ? (choice.text ?? "").trim() : "");
 const only = (name: string) => (choice: ToolChoice): boolean => choice.kind === "tool" && choice.name === name;
 const startsTask = (mode: "show" | "do" | "either") => (choice: ToolChoice): boolean =>
   choice.kind === "task" && (mode === "either" || choice.mode === mode);
@@ -551,6 +587,8 @@ describe.skipIf(!GATE.real)(`M45 web task eval (${LOOP ? "loop" : REALTIME ? "ch
           if (client === null) throw new Error("dry run");
           const seen: string[] = [];
           let ok = 0;
+          let modelOk = 0;
+          const front: FrontKind = testCase.context.activeApp === "Brave" ? "browser" : "other";
           for (let i = 0; i < TRIALS; i++) {
             let choice: ToolChoice;
             try {
@@ -558,15 +596,22 @@ describe.skipIf(!GATE.real)(`M45 web task eval (${LOOP ? "loop" : REALTIME ? "ch
             } catch (error) {
               seen.push(`MISS ERROR ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}`);
               tally(testCase.group, false);
+              tally(`${testCase.group} (model)`, false);
               continue;
             }
-            const pass = testCase.passes(choice);
+            const runs = appRuns(choice, testCase.instruction, front);
+            const pass = testCase.passes(runs);
+            const modelPass = testCase.passes(choice);
             if (pass) ok += 1;
+            if (modelPass) modelOk += 1;
             tally(testCase.group, pass);
-            seen.push(`${pass ? "ok  " : "MISS"} ${describeChoice(choice).slice(0, 240)}${words(choice).length > 0 ? "" : ""}`);
+            tally(`${testCase.group} (model)`, modelPass);
+            const model = describeChoice(choice).slice(0, 240);
+            const app = describeChoice(runs).slice(0, 160);
+            seen.push(`${pass ? "ok  " : "MISS"} ${app === describeChoice(choice).slice(0, 160) ? model : `${app}   [the model: ${model}]`}`);
           }
           const lines = [
-            `${ok}/${TRIALS}  [${testCase.group}] "${testCase.instruction}"  — expected ${testCase.expected}`,
+            `${ok}/${TRIALS} app (model ${modelOk}/${TRIALS})  [${testCase.group}] "${testCase.instruction}"  — expected ${testCase.expected}`,
             ...seen.map((line, i) => `        ${i + 1}. ${line}`),
           ];
           summary.push(...lines);
@@ -633,6 +678,23 @@ class ScriptedModel implements TaskModel {
 }
 
 const caseOf = (id: string): LoopCase => LOOP_CASES.find((c) => c.id === id)!;
+
+// The eval's scoring, checked before any real call: what the app runs for the choices Realtime made on 2026-12-23.
+describe("M45 web task eval: what the app runs for a choice (appRuns)", () => {
+  const tool = (name: string, input: ToolInput = {}): ToolChoice => ({ kind: "tool", name, input });
+  it("R1 to R3 as the planner turns them, and the controls left alone", () => {
+    expect(appRuns(tool("openTarget", { target: "youtube", url: "https://youtube.com" }), "go to YouTube and search for lofi", "other")).toEqual({ kind: "task", goal: "go to YouTube and search for lofi", mode: "do" });
+    expect(appRuns(tool("webSearch", { query: "otters" }), "search this site for otters", "browser")).toMatchObject({ kind: "task" });
+    expect(appRuns(tool("summarize"), "summarize this page", "browser")).toEqual(tool("readPage", { ask: "summarize this page" }));
+    expect(appRuns({ kind: "none", text: "I can't see the page." }, "what's the price on this page?", "browser")).toEqual(tool("readPage", { ask: "what's the price on this page?" }));
+    expect(appRuns(tool("openTarget", { target: "youtube" }), "give me the link for YouTube", "other")).toMatchObject({ kind: "tool", name: "giveLink" });
+    expect(appRuns(tool("openTarget", { target: "youtube" }), "open YouTube", "other")).toMatchObject({ kind: "tool", name: "openTarget" });
+    expect(appRuns(tool("summarize"), "summarize this", "other")).toMatchObject({ kind: "tool", name: "summarize" });
+    expect(appRuns(tool("webSearch", { query: "otters" }), "search this site for otters", "other")).toMatchObject({ kind: "tool", name: "webSearch" });
+    const plan: ToolChoice = { kind: "plan", steps: [{ tool: "openTarget", arguments: {}, describe: "" }, { tool: "functions.task", arguments: {}, describe: "" }] };
+    expect(appRuns(plan, "go to YouTube and search for lofi", "other")).toMatchObject({ kind: "task" });
+  });
+});
 
 describe("M45 web task eval: its own pages, with a scripted model", () => {
   it("search: the text is set and shown back, and the search press is asked about", async () => {

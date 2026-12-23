@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
-import { asksAboutAFile, asksAboutThePage, asksToRead, readerForWindow, readerInsteadOfAnswer } from "../src/core/pageRequest.ts";
+import { asksAboutAFile, asksAboutThePage, asksToRead, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary } from "../src/core/pageRequest.ts";
 import { Planner } from "../src/core/planner.ts";
 import { buildRegistry } from "../src/core/registry.ts";
 import { PAGE_CAP, PDF_IN_BROWSER } from "../src/core/tools/readPage.ts";
-import type { CapturedContext, PageRead, ToolChoice } from "../src/core/types.ts";
+import type { CapturedContext, FrontKind, PageRead, ToolChoice } from "../src/core/types.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { FakeElements } from "./FakeElements.ts";
 import { FakeLLM } from "./FakeLLM.ts";
@@ -68,12 +68,12 @@ describe("readerInsteadOfAnswer, with a window that says nothing (F7 as it was)"
 const ARTICLE: PageRead = { kind: "page", text: "Rohit Sharma became the first opener to hit 600 sixes.", address: "www.espncricinfo.com/story/x", truncated: false, waitedMs: 0 };
 const PDF: PageRead = { kind: "page", text: "report.pdf 1 / 12", address: "C:\\Users\\sejal\\Downloads\\report.pdf", truncated: false, waitedMs: 0 };
 
-function world(choice: ToolChoice, page: PageRead, pointing = true) {
+function world(choice: ToolChoice, page: PageRead, pointing = true, front?: FrontKind) {
   const context: CapturedContext = { selectedText: "npm run dev", activeApp: null, activeWindowTitle: "Brave" };
   const shell = new MockShell({ context });
   const llm = new FakeLLM(choice, "Rohit Sharma is the first opener to hit 600 sixes.");
   const log = new InMemoryActionLog();
-  const elements = new FakeElements({ trees: [], page, pageDelayMs: 10 });
+  const elements = new FakeElements({ trees: [], page, pageDelayMs: 10, ...(front === undefined ? {} : { front }) });
   const registry = pointing
     ? buildRegistry({ gmail: false, pointing: true })
     : buildRegistry({ gmail: false, pointing: false, notSetUp: { pointing: "Pointing is off. Turn it on, then restart the app." } });
@@ -136,12 +136,60 @@ describe("the planner: a page question answered from the picture reads the page 
     expect(w.elements.pageReads).toEqual([]);
   });
 
-  it("a tool the model DID choose is left alone: summarize under 'summarize this page' summarizes the clipboard", async () => {
-    const w = world({ kind: "tool", name: "summarize", input: {} }, ARTICLE);
+  // Re-justified for the M45 eval's R3 (2026-12-23): M43b left a chosen summarize alone everywhere; now that holds for
+  // every window but a browser. This case has "other" in front, as M43b's did, so it still summarizes the clipboard;
+  // the browser case below is the one the old rule fails.
+  it("a tool the model DID choose is left alone with no browser in front: summarize under 'summarize this page' summarizes the clipboard", async () => {
+    const w = world({ kind: "tool", name: "summarize", input: {} }, ARTICLE, true, "other");
     const outcome = await w.run("summarize this page");
     expect(outcome).toMatchObject({ status: "ok", tool: "summarize" });
     expect(outcome.pageAsked).toBeUndefined();
+    expect(outcome.summaryRead).toBeUndefined();
     expect(w.elements.pageReads).toEqual([]);
+  });
+});
+
+// M45 eval, R3 (2026-12-23): with the screen off and a browser in front, the Realtime planner sent "summarize this page" to
+// summarize 3 of 3, which summarizes the clipboard.
+describe("readerInsteadOfSummary (R3)", () => {
+  const menu = buildRegistry({ gmail: false, pointing: true });
+  it("summarize becomes readPage only with a browser in front, page words that read, and readPage offered", () => {
+    expect(readerInsteadOfSummary("summarize this page", "summarize", "browser", menu)?.name).toBe("readPage");
+    expect(readerInsteadOfSummary("Can you summarise this article?", "summarize", "browser", menu)?.name).toBe("readPage");
+    expect(readerInsteadOfSummary("summarize this page", "summarize", "other", menu)).toBeNull();
+    expect(readerInsteadOfSummary("summarize this page", "summarize", "explorer", menu)).toBeNull();
+    expect(readerInsteadOfSummary("summarize this", "summarize", "browser", menu)).toBeNull();
+    expect(readerInsteadOfSummary("close this tab", "summarize", "browser", menu)).toBeNull();
+    expect(readerInsteadOfSummary("summarize this page", "rewrite", "browser", menu)).toBeNull();
+    const stubbed = buildRegistry({ gmail: false, pointing: false, notSetUp: { pointing: "Pointing is off." } });
+    expect(readerInsteadOfSummary("summarize this page", "summarize", "browser", stubbed)).toBeNull();
+  });
+});
+
+describe("the planner: summarize this page in a browser reads the page (R3)", () => {
+  it("readPage runs with her words as the ask, and the clipboard is not summarized", async () => {
+    const w = world({ kind: "tool", name: "summarize", input: { style: "one sentence" } }, ARTICLE, true, "browser");
+    const outcome = await w.run("summarize this page");
+    expect(outcome).toMatchObject({ status: "ok", tool: "readPage", summaryRead: true });
+    expect(w.elements.pageReads).toEqual([PAGE_CAP]);
+    expect(w.log.entries.at(-1)).toMatchObject({ tool: "readPage", arguments: { ask: "summarize this page" } });
+    expect(w.llm.lastUserPrompt).not.toContain("npm run dev");
+  });
+
+  it("a one-step plan of summarize is judged the same", async () => {
+    const w = world({ kind: "plan", steps: [{ tool: "summarize", arguments: {}, describe: "" }] }, ARTICLE, true, "browser");
+    expect(await w.run("summarize this page")).toMatchObject({ tool: "readPage", summaryRead: true });
+  });
+
+  it("'summarize this' in a browser (no page words) still summarizes the clipboard", async () => {
+    const w = world({ kind: "tool", name: "summarize", input: {} }, ARTICLE, true, "browser");
+    expect(await w.run("summarize this")).toMatchObject({ tool: "summarize" });
+    expect(w.elements.pageReads).toEqual([]);
+  });
+
+  it("with Pointing off, summarize stays", async () => {
+    const w = world({ kind: "tool", name: "summarize", input: {} }, ARTICLE, false, "browser");
+    expect(await w.run("summarize this page")).toMatchObject({ tool: "summarize" });
   });
 });
 

@@ -367,6 +367,8 @@ It is ours, so its captures are fixtures with no data of hers. Captures from pub
   Every reply's text is recorded.
   - **Ran 2026-12-23 (spec.md §9 M45, after M45h):** chat 42 of 42; Realtime 21 of 42 (screen off) and 33 of 42 (screen
     on), with R1 to R3 for her; whole tasks 23 of 24.
+  - **R1 to R3 guarded in code, 2026-12-23** (her plan approval): Realtime, on what the app runs, 36 of 42 (screen off)
+    and 39 of 42 (on); chat 42 of 42; 28 of 28 mutations.
 
 ## The mutation list (one at a time, with the Edit tool; each must fail a test)
 

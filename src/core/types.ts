@@ -1269,6 +1269,13 @@ export interface PlannerOutcome {
   // M43c. Present only when the model chose readPage or readFile and the window in front needed the other, so
   // that one ran instead (core/pageRequest.ts). The `[main]` line says "[reader for the window in front]".
   readerSwapped?: true;
+  // M45 eval, R3. Present only when the model chose summarize (the clipboard) for the page in a browser, so readPage
+  // ran instead (core/pageRequest.ts, readerInsteadOfSummary). The `[main]` line says "[page reader for summarize]".
+  summaryRead?: true;
+  // M45 eval, R1 and R2. Present only when the model chose openTarget for "go to <site> and <act>" ("open") or
+  // webSearch for "search this site" in a browser ("search"), so the task ran instead (core/webRequest.ts). The
+  // `[main]` line says "[task for open then act]" or "[task for a site search]".
+  taskInstead?: "open" | "search";
   // M43c part 2. Present only for a run of the file picked in the open-file dialog (Planner.readChosenFile).
   // The `[main]` line says "[file chosen]".
   fileChosen?: true;
