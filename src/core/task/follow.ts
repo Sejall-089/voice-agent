@@ -117,6 +117,9 @@ export const SETTLE_STEADY_MS = 300;
 // How long the foreground is watched after a hand-back. Her runs read it 400 ms after the call.
 export const HAND_BACK_WAIT_MS = 600;
 const HAND_BACK_POLL_MS = 100;
+// How long "no window is in front" is asked again before it is believed (`frontNow`).
+export const NONE_LIMIT_MS = 300;
+const NONE_POLL_MS = 20;
 // How many windows may close while they are being read before it is a failure after all.
 const CLOSED_LIMIT = 2;
 // How many times a window that came up over the one just read is read instead.
@@ -276,9 +279,18 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     return this.current !== null && this.root !== null && (await this.isCovered(this.current));
   }
 
+  // The window in front, for deciding whose it is. Dialogs D2: as one window closes and the next comes up, Windows says for up to
+  // 1 ms that none is in front (measured 15 times in 15 as a question closed). Asked just then, her yes was taken for her leaving.
+  private async frontNow(): Promise<Front> {
+    for (const until = this.host.now() + NONE_LIMIT_MS; ; await this.host.sleep(NONE_POLL_MS)) {
+      const front = await this.host.front();
+      if (front.handle !== 0 || this.host.now() >= until) return front;
+    }
+  }
+
   // The window to read this round, judged by whose is in front.
   private async inFront(current: number, root: number): Promise<number> {
-    const front = await this.host.front();
+    const front = await this.frontNow();
     let handle: number;
     switch (judgeFront(front, root, this.host.ownWindows())) {
       case "task":
@@ -304,7 +316,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     if (target === null) throw new Error("no window was snapshotted");
     await this.host.stepAside();
     await this.bringToFront(target);
-    const front = await this.host.front();
+    const front = await this.frontNow();
     this.root = front.rootOwner;
     return await this.readAt(target, false);
   }
@@ -312,7 +324,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   // Give `target` the keyboard, if one of our own windows has it. Throws SwitchedAway when someone else's has it.
   private async bringToFront(target: number): Promise<void> {
     const own = this.host.ownWindows();
-    const front = await this.host.front();
+    const front = await this.frontNow();
     if (front.handle === target) return;
     if (!own.includes(front.handle)) throw new SwitchedAway();
     // Asked last, with nothing awaited between it and the hand-back: the bar she just opened is one of ours too.
@@ -346,7 +358,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     const last = this.current ?? this.asked;
     if (last === null) return;
     const target = this.root !== null && (await this.host.rectOf(last)) === null ? this.root : last;
-    const front = await this.host.front();
+    const front = await this.frontNow();
     const its = (now: Front): boolean => now.handle === target || (this.root !== null && now.handle !== 0 && now.rootOwner === this.root);
     if (!its(front)) {
       if (this.host.ownWindows().includes(front.handle)) await this.bringToFront(target);
@@ -458,23 +470,30 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     const current = this.current;
     const rect = this.currentRect;
     if (current === null || rect === null) return false;
-    let front = await this.host.front();
+    let front = await this.frontNow();
     if (this.host.ownWindows().includes(front.handle)) {
       try {
         await this.bringToFront(current);
       } catch {
         return false;
       }
-      front = await this.host.front();
+      front = await this.frontNow();
     }
+    // Said in the log, since "switched" alone could not tell her leaving from anything else (D2). No handle and no title.
+    const not = (why: string): false => {
+      this.host.log(`[task] not in front: ${why}`);
+      return false;
+    };
+    const whose = front.handle === 0 ? "none is" : judgeFront(front, this.root ?? current, this.host.ownWindows()) === "task" ? "another window of the task" : "another app";
     // M45d. A page: its own window in front, and its tab the one showing. Where the window is does not matter, because
     // nothing in a page is found by its place on the screen.
     if (this.onPage) return front.rootOwner === current && (await this.pages!.showing());
     // M45f. The browser's own frame in front (not a dialog of it), and the task's tab showing.
     if (this.onPlain) return front.handle === current && (await this.plain!.showing());
-    if (front.handle !== current) return false;
+    if (front.handle !== current) return not(whose);
     const now = await this.host.rectOf(current);
-    return now !== null && near(now, rect);
+    if (now === null) return not("it closed");
+    return near(now, rect) || not("it moved");
   }
 
   // M45d. A site in a new tab, which becomes the task's, with its window in front.

@@ -150,6 +150,11 @@ export class FakeHost implements FollowHost {
     this.foreground = next;
     this.land();
   }
+  // One window closes and `next` has the front `ms` later; until then none has it.
+  noneInFront(next: number, ms: number): void {
+    this.foreground = 0;
+    this.landsAt = { at: this.clock + ms, handle: next };
+  }
   // Her own click, or a window an act opened, coming to the front.
   bringUp(handle: number): void {
     this.foreground = handle;

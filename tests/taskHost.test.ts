@@ -404,6 +404,23 @@ describe("a key that depends on where the keyboard is, in a window", () => {
     expect(hosts.combos).toEqual([]);
   });
 
+  // Dialogs D2 (2026-12-25): Windows says so for up to 1 ms as the question closes.
+  it("no window in front for a moment, after her yes: looked at again, whichever key it is", async () => {
+    const seen = { kind: "ListItem", name: "notes.txt", does: "other" as const, field: null };
+    for (const [key, then] of [["Delete", file], ["Ctrl+S", file]] as const) {
+      const hosts = new FakeHosts();
+      hosts.focuses.push({ ...file, foreground: 0, element: null }, then);
+      hosts.focus = { ...file, foreground: 5 };
+      expect(await press(hosts, key, { confirmed: true, keyboard: seen }), key).toBe("ok");
+      expect(hosts.calls, key).toEqual(["focus 4242", "focus 4242", "combo 4242"]);
+      // Still none after a few looks: Delete is refused here, and any other key by the injector's own check.
+      const none = new FakeHosts();
+      none.focus = { ...file, foreground: 0, element: null };
+      none.sent = { kind: "moved", sent: 0 } as SentResult;
+      expect(await press(none, key, { confirmed: true, keyboard: seen }), key).toBe("not-front");
+    }
+  });
+
   it("pastes as text is typed: inside the window, never into a password, card or code field", async () => {
     for (const [focus, expected] of [
       [search, "ok"], [{ ...search, password: true }, "password"], [{ ...search, inside: false }, "not-in-window"], [{ ...search, foreground: 1 }, "not-front"],

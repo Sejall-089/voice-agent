@@ -115,17 +115,27 @@ export class WindowsTaskHands implements TaskHands {
       if (placeMatters(combo)) {
         const refused = await this.keyRefused(handle, combo, meant);
         if (refused !== null) return refused;
+      } else if (meant.confirmed) {
+        await this.questionGone(handle);
       }
       return keysOutcomeOf(await this.typist.pressCombo(handle, virtualKeysOf(combo)));
     } catch {
       return "failed";
     }
   }
+  // Dialogs D2. As the question closes, no window is in front for a moment. The injector checks which one is, just before the key.
+  private async questionGone(handle: number): Promise<void> {
+    for (let look = 1; look < LOOKS && (await this.reader.focusIn(handle)).foreground === 0; look += 1) await this.sleep(LOOK_AGAIN_MS);
+  }
   // Where the keyboard is, asked again just before the press. After her yes, the window is given a moment to put the keyboard
   // back where it was: the question took it.
   private async keyRefused(handle: number, combo: KeyCombo, meant: KeyMeant): Promise<KeysRefusal | null> {
     for (let look = 1; ; look += 1) {
       const reply = await this.reader.focusIn(handle);
+      if (reply.foreground === 0 && look < LOOKS) {
+        await this.sleep(LOOK_AGAIN_MS);
+        continue;
+      }
       if (reply.foreground !== handle) return "not-front";
       const now = desktopKeyboard(reply, handle);
       if (combo.label === PASTE) {

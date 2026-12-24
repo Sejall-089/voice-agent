@@ -505,6 +505,39 @@ describe("stillInFront: just before a box or an act", () => {
     expect(host.calls).toEqual([`handBack ${NOTEPAD}`]);
   });
 
+  // Dialogs D2 (her live look, 2026-12-25, box 3): she pressed Yes, and was told she had switched windows.
+  it("no window in front for a moment, as the question closes: asked again, then true", async () => {
+    const { host, window } = await afterFirst();
+    host.noneInFront(NOTEPAD, 1);
+    expect(await window.stillInFront()).toBe(true);
+    expect(host.calls).toEqual([]);
+  });
+
+  it("what comes up after that moment is judged as ever: hers elsewhere is false, and none at all is false in the end", async () => {
+    const { host, window } = await afterFirst();
+    host.noneInFront(OTHER, 1);
+    expect(await window.stillInFront()).toBe(false);
+    host.noneInFront(NOTEPAD, 5_000);
+    expect(await window.stillInFront()).toBe(false);
+    host.bringUp(FONT_DIALOG);
+    expect(await window.stillInFront()).toBe(false);
+    host.bringUp(NOTEPAD);
+    host.all.get(NOTEPAD)!.rect = { x: 90, y: 10, width: 800, height: 600 };
+    expect(await window.stillInFront()).toBe(false);
+    // The log says which it was, and nothing of whose.
+    expect(host.lines.slice(-4)).toEqual(["[task] not in front: another app", "[task] not in front: none is", "[task] not in front: another window of the task", "[task] not in front: it moved"]);
+    expect(host.clock).toBeLessThan(1_500);
+  });
+
+  it("the next round's read waits it out too, and so does the hand-back", async () => {
+    const { host, window } = await afterFirst();
+    host.noneInFront(NOTEPAD, 1);
+    await expect(window.read()).resolves.toMatchObject({ handle: NOTEPAD });
+    const first = reader("do");
+    first.host.noneInFront(ISLAND, 1);
+    await expect(first.window.read()).resolves.toMatchObject({ handle: NOTEPAD });
+  });
+
   it("the hand-back failing: false, and focusLost says why", async () => {
     const { host, window } = await afterFirst();
     host.bringUp(CONFIRM);
