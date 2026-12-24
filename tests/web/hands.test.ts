@@ -609,6 +609,18 @@ describe("a key that depends on where the keyboard is", () => {
     expect(form.sends).toBe(0);
   });
 
+  it("a file picker in the search's form: Enter searches, until it holds a file", async () => {
+    for (const [holds, expected] of [[false, "ok"], [true, "unconfirmed"]] as const) {
+      const tab = new FakeTab("search");
+      tab.element("form").insertAdjacentHTML("afterbegin", '<input type="file" id="picture">');
+      // jsdom, as a browser, lets no script put a file in: the list it reports is replaced.
+      if (holds) Object.defineProperty(tab.element("#picture"), "files", { value: [{}] });
+      tab.element("#q").focus();
+      expect(await press(tab, "Enter", YES, NOT_ASKED)).toBe(expected);
+      expect(tab.sends).toBe(holds ? 0 : 1);
+    }
+  });
+
   it("the page moves the keyboard during the look: not pressed", async () => {
     const tab = new FakeTab("search");
     tab.element("#q").focus();

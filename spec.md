@@ -466,7 +466,7 @@ until then M44's lines stand as written.
   - **Not asked about any more, on the CDP tiers (her calls, 2026-12-24, after the live pass; F3 and F4).** Both are read
     from the page's structure, and again from the live page just before the click. A risky name on a send's button still asks.
     - **A search's own button,** when the form can only fetch: GET, nothing on the button changing that, one text box,
-      which is a search box, and no password, card, code, file or long-text field. At first only when her words asked for
+      which is a search box, and no password, card, code or long-text field, and no file picker that holds a file. At first only when her words asked for
       a search, and Enter still asked; both changed the same day (Keys, below), so that the button and Enter agree.
     - **A check box or radio button in a form with its own send button,** whatever its name: it counts only once the form
       is sent, and the send still asks. It asks as before outside a form, as a switch, or when the markup says it acts on

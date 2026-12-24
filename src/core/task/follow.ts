@@ -109,6 +109,8 @@ export const SETTLE_STEADY_MS = 300;
 // How long the foreground is watched after a hand-back. Her runs read it 400 ms after the call.
 export const HAND_BACK_WAIT_MS = 600;
 const HAND_BACK_POLL_MS = 100;
+// How many windows may close while they are being read before it is a failure after all.
+const CLOSED_LIMIT = 2;
 // M45d. How long an app's window is waited for, and how long before one that was already open is taken as the answer.
 export const LAUNCH_LIMIT_MS = 8_000;
 export const ALREADY_OPEN_MS = 2_500;
@@ -206,15 +208,31 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   async read(): Promise<TaskWindowRead | TaskWindow> {
     if (this.returning) await this.comeBack();
     if (this.current === null || this.root === null) return await this.readFirst();
+    // She pressed Save in the window that was being read, and it closed (her live look, 2026-12-24, 3.2). That is no failure:
+    // what comes to the front in its place is judged and read instead.
+    for (let closed = 0; ; closed += 1) {
+      const handle = await this.inFront(this.current, this.root);
+      try {
+        return await this.readAt(handle, true);
+      } catch (error) {
+        if (closed === CLOSED_LIMIT || (await this.host.rectOf(handle)) !== null) throw error;
+        this.host.log("[task] the window closed while it was read");
+        await this.cameToFront((now) => now.handle !== 0 && now.handle !== handle);
+      }
+    }
+  }
+
+  // The window to read this round, judged by whose is in front.
+  private async inFront(current: number, root: number): Promise<number> {
     const front = await this.host.front();
     let handle: number;
-    switch (judgeFront(front, this.root, this.host.ownWindows())) {
+    switch (judgeFront(front, root, this.host.ownWindows())) {
       case "task":
         handle = front.handle;
         break;
       case "ours":
-        await this.bringToFront(this.current);
-        handle = this.current;
+        await this.bringToFront(current);
+        handle = current;
         break;
       case "elsewhere":
         // "Show me": she brought it forward herself, so it is followed. "Do it": only a pop-up of the task's own page.
@@ -223,7 +241,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
         handle = front.handle;
         break;
     }
-    return await this.readAt(handle, true);
+    return handle;
   }
 
   // Round 1: the island steps aside, the snapshot window gets the keyboard back, and it is read.

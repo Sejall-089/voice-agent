@@ -63,6 +63,7 @@ export interface PageElement extends PageNode {
   type?: string;
   value?: string;
   form?: unknown;
+  files?: ArrayLike<object> | null;
   readOnly?: boolean;
   selected?: boolean;
   isContentEditable?: boolean;
@@ -140,6 +141,7 @@ export function whatIsThere(this: PageElement, from: PageNode | null): LiveRepor
       placeholder: text(element, "placeholder"),
       editable: false,
       elsewhere: getAttribute.call(element, "formaction") !== null || getAttribute.call(element, "formmethod") !== null,
+      holdsFile: (element.files?.length ?? 0) > 0,
     }));
     const box = querySelector.call(form, "[contenteditable]:not([contenteditable=false])");
     if (box !== null) fields.push({ tag: "", type: "", autocomplete: "", role: "", id: "", name: "", ariaLabel: "", placeholder: "", editable: true });

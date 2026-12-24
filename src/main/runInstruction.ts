@@ -173,6 +173,7 @@ export function createRunInstruction(
         (outcome.taskInstead === "several" ? " [one task for several]" : "") +
         (outcome.taskInstead === "site" ? " [task on the site in front]" : "") +
         (outcome.taskInstead === "act" ? " [task for an act on the page]" : "") +
+        (outcome.taskInstead === "paste" ? " [task for a paste]" : "") +
         (outcome.taskInstead === "shown" ? " [walkthrough for show me how]" : "") +
         (outcome.taskInstead === "refused" ? " [task after a refusal]" : "") +
         (outcome.summaryRead === true ? " [page reader for summarize]" : "");

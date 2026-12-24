@@ -151,13 +151,22 @@ describe("a plain search (F3, her call 2026-12-24)", () => {
     expect(isSearchForm(form({ fields: [field({ name: "email", placeholder: "Research area" }), button] }))).toBe(false);
   });
 
+  // Google's own form has one, for searching by picture (her live look, 2026-12-24, 1.3). It was "no" until then.
+  it("an empty file picker beside the box is still a search, and a picker alone is not", () => {
+    const picker = field({ type: "file", holdsFile: false });
+    expect(isSearchForm(form({ fields: [picker, box, button] }))).toBe(true);
+    expect(isSearchForm(form({ fields: [field({ type: "file" }), box, button] }))).toBe(true);
+    expect(isSearchForm(form({ fields: [picker, button] }))).toBe(false);
+    expect(isSearchForm(form({ method: "post", fields: [picker, box, button] }))).toBe(false);
+  });
+
   it.each<[string, Partial<FormShape>]>([
     ["it sends", { method: "post" }], ["a dialog's form", { method: "dialog" }], ["the button makes it send", { buttonMethod: "post" }],
     ["the button sends it elsewhere", { buttonAction: "/order" }], ["it runs a script", { action: " JavaScript:buy()" }],
     ["two boxes", { fields: [box, field({ name: "email" }), button] }], ["a number beside it", { fields: [box, field({ type: "number" }), button] }],
     ["a date beside it", { fields: [box, field({ type: "date" }), button] }], ["no box", { fields: [button] }],
     ["a password", { fields: [box, field({ type: "password" }), button] }], ["a card", { fields: [box, field({ type: "hidden", autocomplete: "cc-number" }), button] }],
-    ["a code", { fields: [box, field({ type: "hidden", autocomplete: "one-time-code" }), button] }], ["a file", { fields: [box, field({ type: "file" }), button] }],
+    ["a code", { fields: [box, field({ type: "hidden", autocomplete: "one-time-code" }), button] }], ["a picker with a file in it", { fields: [box, field({ type: "file", holdsFile: true }), button] }],
     ["a long text", { fields: [box, field({ tag: "TEXTAREA", type: "" }), button] }], ["an editable box", { fields: [box, field({ tag: "DIV", type: "", editable: true }), button] }],
     ["more than could be looked at", { more: true }],
   ])("not when: %s", (_, over) => {

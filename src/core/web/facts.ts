@@ -79,6 +79,8 @@ export interface FormField {
   // A button that sends the form somewhere else, or another way (its own `formaction` or `formmethod`). From the live page
   // only: Enter in a field presses the form's button without naming it.
   elsewhere?: boolean;
+  // A file picker with a file in it. From the live page only: what a field holds is never read from the snapshot.
+  holdsFile?: boolean;
 }
 
 // A form, and what the button in question adds to it.
@@ -96,7 +98,7 @@ export interface FormShape {
 
 export const FORM_FIELDS_MAX = 200;
 // What a field of a form can be besides a text box. Every type not here is one, because that is what a browser makes of it.
-const NOT_TEXT = ["hidden", "submit", "button", "reset", "image", "checkbox", "radio"];
+const NOT_TEXT = ["hidden", "submit", "button", "reset", "image", "checkbox", "radio", "file"];
 const SENDS = ["submit", "image"];
 
 function isSearchBox(field: FormField, form: FormShape): boolean {
@@ -120,11 +122,18 @@ export function isSearchField(form: FormShape, tag: "INPUT" | "TEXTAREA"): boole
   return !other && searchesBy(form, tag);
 }
 
+// A field a search has no use for: a password, a card, a code, or a file picker that holds a file. An empty picker sends
+// nothing, and a real search has one (Google's, for searching by picture: her live look, 2026-12-24, 1.3).
+function isHers({ tag, type, autocomplete, holdsFile }: FormField): boolean {
+  const refused = refusedFieldOf(tag, type, autocomplete);
+  return refused !== null && (refused !== "file" || holdsFile === true);
+}
+
 function searchesBy(form: FormShape, wanted: "INPUT" | "TEXTAREA"): boolean {
   if (form.more || form.buttonAction !== null) return false;
   if (!["", "get"].includes(form.method) || !["", "get"].includes(form.buttonMethod ?? "")) return false;
   if (/^\s*javascript:/i.test(form.action)) return false;
-  if (form.fields.some(({ tag, type, autocomplete, editable }) => editable || refusedFieldOf(tag, type, autocomplete) !== null)) return false;
+  if (form.fields.some((field) => field.editable || isHers(field))) return false;
   const boxes = form.fields.filter(({ tag, type }) => tag === "TEXTAREA" || (tag === "INPUT" && !NOT_TEXT.includes(type)));
   return boxes.length === 1 && boxes[0]!.tag === wanted && isSearchBox(boxes[0]!, form);
 }

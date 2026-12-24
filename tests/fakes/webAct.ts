@@ -30,6 +30,7 @@ const FASTER = 30;
 
 // The page's own things, as little of them as is used (the node project has no DOM types: gmailScript.ts says why).
 export interface El {
+  insertAdjacentHTML(where: string, html: string): void;
   tagName: string;
   id: string;
   value: string;

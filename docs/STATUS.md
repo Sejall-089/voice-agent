@@ -4,15 +4,15 @@
 leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, and M42 to M45. **Published:** 1.0.0-beta.5. M43 to M45 came after it.
-**Tests:** 7,631 passed, 205 skipped, 291 files.
+**Tests:** 7,639 passed, 205 skipped, 291 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
 
 ## Next, in this order
 
-1. **Keys: a task asks only before a risky key.** Built and checked by script 2026-12-24 (`docs/keys-plan.md`). Her live list is next, in one
-   sitting: `docs/keys-live-checklist.md`, 12 boxes, none looked at.
+1. **Keys: a task asks only before a risky key.** Built and checked by script 2026-12-24 (`docs/keys-plan.md`). Her live look: 9 of 12.
+   The other three are fixed and wait for a re-watch of 3 boxes: `docs/keys-live-checklist.md`, at the end.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. After it: M47 to M51 (`docs/capabilities-roadmap.md`).
 
@@ -34,6 +34,8 @@ with the cost stated first.
 - **"How do I switch to dark mode?"** is answered in words, not pointed at (`docs/notepad-font-live-checklist.md`, F2).
 - **M44:** "show me how to…" misheard (F5); "search settings for…" started as Show me about 1 time in 3 on Realtime (F3); F13's
   wording.
+- **Tasks in apps:** the button rule uses M44's shorter word list, so "Place order" in an app isn't asked about (it is in a page). And Windows'
+  older dialogs give the app buttons it can't press (`docs/keys-live-checklist.md`, K4).
 - **Speed-ups put off:** separate work side by side, approved parts built while she is away, two or three outside testers before
   M46.
 

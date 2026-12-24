@@ -1207,7 +1207,10 @@ or nothing.
   told). The three hands read it their own way: the host's `FOCUS` row, the page's live node (`core/web/keyboard.ts`), and
   `WEBFOCUS`. `whyKeyAsks` (`core/task/keyRisk.ts`) is the one answer the tier, the question, the log and the handler use.
   `KeyWishes` (`core/task/keyWords.ts`) holds what her own words asked for, one press each. The hands get what the press was let
-  through on (`KeyMeant`) and look again just before it: `stillMeant`, or it is refused as `unconfirmed`.
+  through on (`KeyMeant`) and look again just before it: `stillMeant`, or it is refused as `unconfirmed`. A request to paste that
+  the model answers in words becomes a task (`taskInsteadOf`).
+- **A window that closes while it is read** (`follow.ts`, `CLOSED_LIMIT`): when the read fails and the window is gone, the next one in front is
+  judged and read, as at the start of a round.
 - **Pausing (M45 F18).** `JobGate.waitIfPaused` is asked before a look and after the model answers. `follow.ts` throws
   `Paused` instead of handing the keyboard back, and brings the task's window back on Resume. A press during a step is kept
   by `JobManager.pauseAfterStep` and made again when the step ends.

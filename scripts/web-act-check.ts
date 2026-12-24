@@ -208,7 +208,15 @@ try {
     check("Enter in the search box searches, unasked", [await keyboard(window), await press(window, "Enter", false), await page("location.pathname + location.search")], [["INPUT", "Search for", "search"], "ok", "/results.html?q=seals"]);
     window = await go("search.html");
     await page("document.querySelector('form button').setAttribute('formmethod', 'post'); document.getElementById('q').focus()");
-    check("...not when its button sends", [await press(window, "Enter", false), await page("location.pathname")], ["unconfirmed", "/search.html"]);
+    check("...not when its button sends (docs/keys-plan.md)", [await press(window, "Enter", false), await page("location.pathname")], ["unconfirmed", "/search.html"]);
+    window = await go("search.html");
+    // Google's form has a file picker in it, for searching by picture (her live look, 1.3).
+    await page("document.querySelector('form').insertAdjacentHTML('afterbegin', '<input type=file id=picture>'); document.getElementById('q').focus()");
+    check("a search with an empty file picker is a search", ((await keyboard(window)) as string[])[2], "search");
+    const { root } = (await tab.send("DOM.getDocument")) as { root: { nodeId: number } };
+    const { nodeId } = (await tab.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#picture" })) as { nodeId: number };
+    await tab.send("DOM.setFileInputFiles", { nodeId, files: [join(process.cwd(), "package.json")] });
+    check("...and with a file in it is not", [((await keyboard(window)) as string[])[2], await press(window, "Enter", false)], ["text", "unconfirmed"]);
     window = await go("search.html");
     await page(`document.body.innerHTML = '<input id=a aria-label="Search GitHub"><textarea id=b aria-label="Message Priya"></textarea><form action="/results.html"><textarea id=c name=q role=combobox aria-label=Search></textarea></form><div id=d contenteditable aria-label="Search or write"></div><a id=e href="/form.html">Docs</a>'; window.keys = []; document.addEventListener('keydown', (e) => keys.push(e.target.id))`);
     const places: unknown[] = [];

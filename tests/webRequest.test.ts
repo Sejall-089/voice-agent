@@ -188,6 +188,10 @@ describe("her words, for the rules of the live pass (2026-12-24)", () => {
     expect(why("print the recipe", null)).toEqual({ why: "act", mode: "do" });
     expect(why("print the recipe", null, "other")).toBeNull();
     expect(why("print the recipe", "readPage", "explorer")).toBeNull();
+    // Her live look, 2026-12-24 (3.3): answered with what was on the clipboard, in Notepad.
+    for (const front of ["other", "browser", "explorer"] as const) expect(why("paste what I copied here", null, front)).toEqual({ why: "paste", mode: "do" });
+    for (const words of ["what did I copy", "how do I paste text", "don't paste it", "what does paste mean"]) expect(why(words, null, "other"), words).toBeNull();
+    expect(why("paste what I copied in Slack", "sendMessage", "other")).toBeNull();
     // Another tool it chose for the same words is left to do them.
     for (const chosen of ["summarize", "openApp", "copyToClipboard", "openTarget", "pointAt"]) expect(why("print the recipe", chosen), chosen).toBeNull();
     expect(why("show me how to open settings", "pointAt")).toEqual({ why: "shown", mode: "show" });
@@ -296,6 +300,18 @@ describe("the planner: open then act runs as a task (R1)", () => {
     const search = world(OPEN, { replies: [...steps(), call("done", { summary: "Searched." })], confirms: [] });
     expect(await search.planner.run("go to example.com and search for lofi")).toMatchObject({ taskInstead: "open", result: "Searched." });
     expect(search.shell.confirmMessages).toEqual([]);
+  });
+
+  it("a paste answered in words is done instead, once and unasked; a question about it stays an answer", async () => {
+    const words: ToolChoice = { kind: "none", text: "npm run dev" };
+    const w = world(words, { front: "other", replies: [call("pressKeys", { keys: "Ctrl+V" }), call("done", { summary: "Pasted." })] });
+    expect(await w.planner.run("paste what I copied here")).toMatchObject({ taskInstead: "paste", result: "Pasted." });
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.lines.some((line) => line.includes("key Ctrl+V"))).toBe(true);
+    const asked = world(words, { front: "other" });
+    expect((await asked.planner.run("what did I copy")).taskInstead).toBeUndefined();
+    const off = world(words, { front: "other", tasks: "none" });
+    expect((await off.planner.run("paste what I copied here")).taskInstead).toBeUndefined();
   });
 
   it("opening alone, or open with no act, stays openTarget", async () => {
@@ -545,6 +561,7 @@ describe("the [main] line names the swap", () => {
     expect(await line({ taskInstead: "site" })).toContain("[task on the site in front]");
     expect(await line({ taskInstead: "act" })).toContain("[task for an act on the page]");
     expect(await line({ taskInstead: "shown" })).toContain("[walkthrough for show me how]");
+    expect(await line({ taskInstead: "paste" })).toContain("[task for a paste]");
     expect(await line({ taskInstead: "refused" })).toContain("[task after a refusal]");
     expect(await line({ tool: "readPage", summaryRead: true })).toContain("[page reader for summarize]");
     expect(await line({})).not.toMatch(/task for|page reader for/);

@@ -158,4 +158,14 @@ pressed on a site.
 - Pressing a *button* in an app uses M44's shorter word list, which has no "order" or "confirm". Keys use the longer list everywhere. Changing the
   button rule is outside this plan.
 
+**Her live look (2026-12-24): 9 of 12, and three fixes** (K1 to K3, causes in `docs/keys-live-checklist.md`)
+- **An empty file picker in a search's form is fine** (`facts.ts`, `isHers`); one that holds a file is not. The live page says which.
+- **A window that closes while it is read** is read past (`follow.ts`), at most twice in one round.
+- **A paste answered in words** runs as a task (`webRequest.ts`, `taskInstead: "paste"`).
+- Full suite: 7,639 passed. Mutation pass: 14 rules broken, 14 caught, one only after a test was added for it (nothing in front for longer than
+  the settle wait). `web-act-check`: 61 ok, with the picker empty and holding a file.
+
+**Open, needs her say:** the buttons of Windows' older dialogs reach the app as "Pane" with no action (K4). Fixing it would let a task press Yes, Save or
+Delete in them, so it needs its own plan.
+
 Live list: `docs/keys-live-checklist.md`.

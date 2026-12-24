@@ -7,7 +7,7 @@ import type { CapturedContext, FrontKind, LLMClient, NativeRect, ToolChoice, Too
 import { canonicalToolName } from "../../src/core/chain.ts";
 import { linkInsteadOfOpen } from "../../src/core/linkRequest.ts";
 import { isReader, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary } from "../../src/core/pageRequest.ts";
-import { actsAfterRefusal, mayActOnThePage, needsSite, planIsOneTask, searchStaysOn, TASK, taskInsteadOf } from "../../src/core/webRequest.ts";
+import { actsAfterRefusal, mayBeATask, needsSite, planIsOneTask, searchStaysOn, TASK, taskInsteadOf } from "../../src/core/webRequest.ts";
 import { asTheAppResolves, realModelGate } from "./realModel.ts";
 import { ownKeys } from "../../src/core/credentials.ts";
 import { realtimeAvailability } from "../../src/core/llm/realtime/availability.ts";
@@ -127,7 +127,7 @@ function appRuns(choice: ToolChoice, instruction: string, front: FrontKind, site
   };
   if (choice.kind === "none") {
     const reader = readerInsteadOfAnswer(instruction, front, REGISTRY);
-    const instead = reader !== null || !mayActOnThePage(instruction) ? null : taskInsteadOf(instruction, null, front);
+    const instead = reader !== null || !mayBeATask(instruction) ? null : taskInsteadOf(instruction, null, front);
     if (instead !== null) return { ...asTask, mode: instead.mode };
     return reader === null ? choice : { kind: "tool", name: reader.name, input: { ask: instruction } };
   }

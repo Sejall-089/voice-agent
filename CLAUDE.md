@@ -552,6 +552,11 @@ patterns behind them — each cost a real debugging session.
   the browser hands over a new tab before its page is there. The fake handed it over ready. Loop the failing step and trace
   it before running the check again.
 
+- **A hidden browser is given a different page than hers (keys, K1).** The recon passed Google's search box in a headless Chrome; in a Brave window its
+  form also has a file picker, and the rule refused it. For a real site, look in a visible window of the browser she uses.
+- **A checklist's own instructions can change what they test (keys, K3).** She copied each sentence from the list, so "paste what I copied" had the sentence
+  itself to paste. Say when to type and not copy, and check the log's sizes before trusting a finding.
+
 ## Scope added mid-milestone
 
 If something is added to a milestone's plan AFTER its build order is written, **fold it into the

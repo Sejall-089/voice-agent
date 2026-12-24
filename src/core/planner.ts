@@ -38,7 +38,7 @@ import {
 } from "./screenQuestion.ts";
 import { FILE_READER, isReader, readerForWindow, readerInsteadOfAnswer, readerInsteadOfSummary, CLIPBOARD_SUMMARIZER, asksAboutAFile, asksAboutThePage, pastFillers, wordsOf } from "./pageRequest.ts";
 import {
-  actsAfterRefusal, mayActOnThePage, needsSite, planIsOneTask, POINTER, searchStaysOn, TASK, TASK_IN_A_PLAN, taskInsteadOf, WEB_SEARCHER, type TaskInstead,
+  actsAfterRefusal, mayBeATask, needsSite, planIsOneTask, POINTER, searchStaysOn, TASK, TASK_IN_A_PLAN, taskInsteadOf, WEB_SEARCHER, type TaskInstead,
 } from "./webRequest.ts";
 import { asksForAKeyNeverPressed, KEY_NOT_PRESSED } from "./task/keys.ts";
 import { chainOpensAskedLink, givesOwnLink, linkInsteadOfOpen, LINK_NOT_OPENED, OPENER, OWN_LINK_NOT_GIVEN } from "./linkRequest.ts";
@@ -564,8 +564,8 @@ export class Planner {
         const ran = await this.runStep(instruction, reader, { ask: instruction }, context, SINGLE);
         return { ...ran, pageAsked: true };
       }
-      // M45 F6: words, for an act on the page in front.
-      const instead = this.tasks === undefined || !mayActOnThePage(instruction) ? null : taskInsteadOf(instruction, null, await this.frontKind());
+      // M45 F6: words, for an act on the page in front, or for a paste.
+      const instead = this.tasks === undefined || !mayBeATask(instruction) ? null : taskInsteadOf(instruction, null, await this.frontKind());
       if (instead !== null) return await this.runInstead(instruction, instead, context);
       const text = choice.text?.trim() ?? "";
       return text.length > 0 ? await this.answer(instruction, text) : await this.refuse(instruction);

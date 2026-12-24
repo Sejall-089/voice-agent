@@ -4,6 +4,7 @@
 // - a hand-back works only while one of the app's own windows is in front (the input host sends the Alt only then),
 //   and lands a little later, as the real one does (her runs read it 400 ms after the call);
 // - every call is async with a delay (CLAUDE.md: an async fake must have one).
+import { ElementNotFoundError } from "../../src/core/errors.ts";
 import type { FollowHost, Front } from "../../src/core/task/follow.ts";
 import type { OpenWindow } from "../../src/core/task/open.ts";
 import type { TargetFacts } from "../../src/core/task/targets.ts";
@@ -58,6 +59,12 @@ export class FakeHost implements FollowHost {
     [ISLAND, { rootOwner: ISLAND, facts: facts("Voice Agent", OWN_PID), title: "", rect: { x: 0, y: 0, width: 400, height: 60 }, reads: [[]] }],
   ]);
 
+  // This window closes just after it is read, and `next` has the front `lagMs` later (nothing has it until then). As her
+  // reader reports it: the next read of it fails, and it has no place. `chain`: so does each one that comes up after it.
+  closesAfterRead: { handle: number; next: number; lagMs: number; chain?: boolean } | null = null;
+  // Still there, and can't be read.
+  readonly unreadable = new Set<number>();
+
   snapshot(): number | null {
     return this.snapshotHandle;
   }
@@ -74,7 +81,14 @@ export class FakeHost implements FollowHost {
     await tick();
     this.calls.push(`read ${handle}`);
     const window = this.all.get(handle);
-    if (window === undefined) throw new Error("gone");
+    if (window === undefined || this.unreadable.has(handle)) throw new ElementNotFoundError("unreadable", "I couldn't read that window's controls just then.");
+    if (this.closesAfterRead?.handle === handle) {
+      const { next, lagMs, chain } = this.closesAfterRead;
+      this.all.delete(handle);
+      this.foreground = 0;
+      this.landsAt = { at: this.clock + lagMs, handle: next };
+      this.closesAfterRead = chain === true ? { handle: next, next: next + 1, lagMs, chain } : null;
+    }
     const elements = window.reads.length > 1 ? window.reads.shift()! : window.reads[0]!;
     return { title: window.title, windowRect: window.rect, elements };
   }

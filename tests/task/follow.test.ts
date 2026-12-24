@@ -226,6 +226,54 @@ describe("later rounds", () => {
     expect(host.calls.filter((call) => call === `read ${NOTEPAD}`).length).toBe(11);
   });
 
+  // Her live look, 2026-12-24 (3.2): she pressed Save in the Save window, and the task stopped with "couldn't read". Seen
+  // again with two real windows: the first read answers, the window goes, the second read fails.
+  describe("the window closes while it is being read", () => {
+    // Closed between two reads; Windows gives the front to what comes next a moment later.
+    async function closing(next: number, mode: "show" | "do" = "do", lagMs = 200) {
+      const r = await afterFirst(mode);
+      r.host.bringUp(FONT_DIALOG);
+      r.host.closesAfterRead = { handle: FONT_DIALOG, next, lagMs };
+      return r;
+    }
+
+    it("the task's window behind it is read instead", async () => {
+      const { host, window } = await closing(NOTEPAD);
+      await expect(window.read()).resolves.toMatchObject({ handle: NOTEPAD, title: "Untitled - Notepad" });
+      expect(host.lines).toContain("[task] the window closed while it was read");
+      expect(await window.stillInFront()).toBe(true);
+    });
+
+    it("nothing at all in front for a moment is waited out, not taken for her leaving", async () => {
+      const { window } = await closing(NOTEPAD, "do", 700);
+      await expect(window.read()).resolves.toMatchObject({ handle: NOTEPAD });
+    });
+
+    it("another app behind it: judged as ever, so Do it stops and Show me follows", async () => {
+      const { window } = await closing(OTHER);
+      await expect(window.read()).rejects.toBeInstanceOf(SwitchedAway);
+      const show = await closing(OTHER, "show");
+      await expect(show.window.read()).resolves.toMatchObject({ handle: OTHER });
+    });
+
+    it("a window that is still there and can't be read is a failure, at once", async () => {
+      const { host, window } = await afterFirst("do");
+      host.unreadable.add(NOTEPAD);
+      await expect(window.read()).rejects.toThrow("couldn't read");
+      expect(host.calls).toEqual([`read ${NOTEPAD}`]);
+    });
+
+    it("window after window closing is given up on", async () => {
+      const { host, window } = await afterFirst("do");
+      for (let handle = 110; handle < 120; handle += 1) host.all.set(handle, { ...host.all.get(FONT_DIALOG)! });
+      host.bringUp(110);
+      host.closesAfterRead = { handle: 110, next: 111, lagMs: 0, chain: true };
+      await expect(window.read()).rejects.toThrow("couldn't read");
+      expect(host.all.has(112)).toBe(false);
+      expect(host.all.has(113)).toBe(true);
+    });
+  });
+
   it("round 1 does not wait to settle (the window has been still since the hotkey)", async () => {
     const { host, window } = reader();
     host.all.get(NOTEPAD)!.reads = [[element("a")], [element("a"), element("b")]];

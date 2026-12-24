@@ -1,5 +1,6 @@
 import { asksForOwnLink, OPENER } from "./linkRequest.ts";
 import { PAGE_READER, pastFillers, wordsOf } from "./pageRequest.ts";
+import { keyWordsIn } from "./task/keyWords.ts";
 import type { FrontKind } from "./types.ts";
 
 // A request to act on a site must not be cut down to opening it, or to a web search (M45 eval, R1 and R2).
@@ -165,7 +166,7 @@ export function asksToBeWalkedThrough(instruction: string): boolean {
 }
 
 // Why a task ran in place of what the model picked (PlannerOutcome.taskInstead).
-export type TaskInstead = "open" | "search" | "several" | "site" | "act" | "shown" | "refused";
+export type TaskInstead = "open" | "search" | "several" | "site" | "act" | "shown" | "refused" | "paste";
 
 export const POINTER = "pointAt";
 
@@ -174,6 +175,7 @@ export const POINTER = "pointAt";
 export function taskInsteadOf(instruction: string, chosen: string | null, front: FrontKind): { why: TaskInstead; mode: "show" | "do" } | null {
   if (chosen !== null && taskInsteadOfOpen(instruction, chosen, true)) return { why: "open", mode: "do" };
   if (chosen === POINTER && asksToBeWalkedThrough(instruction)) return { why: "shown", mode: "show" };
+  if (chosen === null && keyWordsIn(instruction).paste) return { why: "paste", mode: "do" };
   if (front !== "browser") return null;
   if (chosen !== null && taskInsteadOfSearch(instruction, chosen, front, true)) return { why: "search", mode: "do" };
   if (chosen !== null && chosen !== PAGE_READER) return null;
@@ -181,9 +183,10 @@ export function taskInsteadOf(instruction: string, chosen: string | null, front:
   return asksForAPageAct(instruction) ? { why: "act", mode: "do" } : null;
 }
 
-// Whether words alone, with no tool, could be one of these: the window in front is read only then.
-export function mayActOnThePage(instruction: string): boolean {
-  return searchesTheSite(instruction) || asksForAPageAct(instruction);
+// Whether words alone, with no tool, could be one of these: the window in front is read only then. "Paste what I copied" was
+// answered with what was copied (her live look, 2026-12-24, 3.3), in any window.
+export function mayBeATask(instruction: string): boolean {
+  return keyWordsIn(instruction).paste || searchesTheSite(instruction) || asksForAPageAct(instruction);
 }
 
 export function needsSite(instruction: string, chosen: string, front: FrontKind): boolean {

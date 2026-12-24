@@ -186,6 +186,13 @@ describe("where the keyboard is, in a page", () => {
     const google = form([field({ tag: "TEXTAREA", type: "", name: "q", role: "combobox" })]);
     expect(inForm(google, { tag: "TEXTAREA", type: "", role: "combobox" })).toBe("search");
     expect(inForm(google, { tag: "TEXTAREA", type: "" })).toBe("text");
+    // As a Brave window gets it: a picture picker first, and buttons that send nothing.
+    const brave = (holdsFile: boolean) => ({
+      ...google,
+      fields: [field({ type: "file", holdsFile }), google.fields[0]!, field({ tag: "BUTTON", type: "button", ariaLabel: "AI Mode" }), field({ tag: "BUTTON", type: "button" })],
+    });
+    expect(inForm(brave(false), { tag: "TEXTAREA", type: "", role: "combobox" })).toBe("search");
+    expect(inForm(brave(true), { tag: "TEXTAREA", type: "", role: "combobox" })).toBe("text");
   });
 
   it.each<[string, FormShape]>([
