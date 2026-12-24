@@ -6,7 +6,7 @@ import { InMemorySettings } from "../src/core/settings.ts";
 
 describe("readReopenTarget: a known page, and a known card or none", () => {
   it("takes every page of the window, with or without a card", () => {
-    for (const page of ["history", "accounts", "voice-privacy", "your-data", "status"]) {
+    for (const page of ["history", "routines", "accounts", "voice-privacy", "your-data", "status"]) {
       expect(readReopenTarget({ page })).toEqual({ page, card: null });
     }
     expect(readReopenTarget({ page: "voice-privacy", card: "voice" })).toEqual({ page: "voice-privacy", card: "voice" });

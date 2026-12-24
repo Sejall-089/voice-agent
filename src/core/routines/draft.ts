@@ -54,8 +54,13 @@ const SENDS_IN_WORDS: Readonly<Record<string, string>> = {
   github__create_issue: "new GitHub issue",
 };
 
-// "It will ask you before each Slack message.", or null when it only looks things up.
+// "Slack message and each new Linear issue", after "before each". Null when it only looks things up.
+export function sendsInWords(sends: readonly string[]): string | null {
+  return sends.length === 0 ? null : sends.map((name) => SENDS_IN_WORDS[name] ?? "message").join(" and each ");
+}
+
+// "It will ask you before each Slack message.", or null.
 export function asksInWords(sends: readonly string[]): string | null {
-  if (sends.length === 0) return null;
-  return `It will ask you before each ${sends.map((name) => SENDS_IN_WORDS[name] ?? "message").join(" and each ")}.`;
+  const each = sendsInWords(sends);
+  return each === null ? null : `It will ask you before each ${each}.`;
 }

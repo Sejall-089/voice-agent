@@ -122,7 +122,7 @@ export function notSetUpLook(check: { features: readonly Feature[] }): ResultLoo
 }
 
 // The Voice Agent window's pages (M39g), in the sidebar's order.
-export const SETTINGS_PAGES = ["history", "accounts", "voice-privacy", "your-data", "status"] as const;
+export const SETTINGS_PAGES = ["history", "routines", "accounts", "voice-privacy", "your-data", "status"] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
 // Where a "Set up" button (or a Status row's "Set up →") takes the user: a page of the Voice Agent

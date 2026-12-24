@@ -21,6 +21,7 @@ import type {
   BrowsersView,
 } from "../core/settingsForm.ts";
 import type { HistoryItem } from "../core/history.ts";
+import type { RoutineEditFields, RoutineItem, RoutineReply } from "../core/routines/page.ts";
 import type { SettingsTarget } from "../core/notch/look.ts";
 import type { SetupStep } from "../core/firstSetup.ts";
 import type { RestartToUpdateReply, UpdateView } from "../core/updates.ts";
@@ -191,6 +192,26 @@ const settings = {
   },
   historyAskAgain(id: string): Promise<{ opened: boolean } | null> {
     return ipcRenderer.invoke("settings:history-ask-again", id);
+  },
+  // M47e. The Routines page. Each call names a routine by id; main checks an edit as it checks a new one. Null: the
+  // routines have not started yet.
+  routines(): Promise<RoutineItem[] | null> {
+    return ipcRenderer.invoke("settings:routines");
+  },
+  routineRun(id: string): Promise<RoutineReply | null> {
+    return ipcRenderer.invoke("settings:routine-run", id);
+  },
+  routinePause(id: string, paused: boolean): Promise<RoutineReply | null> {
+    return ipcRenderer.invoke("settings:routine-pause", id, paused);
+  },
+  routineEdit(id: string, given: RoutineEditFields): Promise<RoutineReply | null> {
+    return ipcRenderer.invoke("settings:routine-edit", id, given);
+  },
+  routineDelete(id: string): Promise<RoutineReply | null> {
+    return ipcRenderer.invoke("settings:routine-delete", id);
+  },
+  routineUndo(id: string): Promise<{ restored: boolean } | null> {
+    return ipcRenderer.invoke("settings:routine-undo", id);
   },
 };
 

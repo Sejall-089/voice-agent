@@ -29,7 +29,7 @@ export interface LocalNow {
 
 const NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 // The order a week is read out in.
-const WEEK: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
+export const WEEK: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 const DAY_WORDS: Readonly<Record<string, Weekday>> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 export const DAY_CODES: readonly string[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -87,6 +87,11 @@ export function daysInWords(days: readonly Weekday[]): string {
   return `Every ${names.length === 0 ? last : `${names.join(", ")} and ${last}`}`;
 }
 
+// "09:00": what `readTime` reads back.
+export function timeOfDay(time: number): string {
+  return `${two(Math.floor(time / 60))}:${two(time % 60)}`;
+}
+
 // "Every weekday at 9:00 AM"
 export function scheduleInWords(schedule: Schedule): string {
   return `${daysInWords(schedule.days)} at ${timeInWords(schedule.time)}`;
@@ -96,7 +101,7 @@ export function scheduleInWords(schedule: Schedule): string {
 
 // Zero-padded throughout, so two slots compare as text in the order they happen.
 export function slotAt(date: string, time: number): string {
-  return `${date} ${two(Math.floor(time / 60))}:${two(time % 60)}`;
+  return `${date} ${timeOfDay(time)}`;
 }
 
 // The slot of the minute it is now: what a new, edited or resumed routine starts after.
@@ -154,6 +159,19 @@ export function nextInWords(routine: Timed, now: LocalNow, ranToday: boolean): s
     return `${when} at ${timeInWords(schedule.time)}`;
   }
   return null;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+// "today at 9:00 AM", "yesterday at 10:00 PM", "Tuesday at 9:00 AM", "3 Dec at 9:00 AM": a time that has been.
+export function pastInWords(date: string, time: number, now: LocalNow): string {
+  const back = [0, 1, 2, 3, 4, 5, 6].find((days) => moveDate(now.date, -days) === date);
+  const day =
+    back === 0 ? "today"
+    : back === 1 ? "yesterday"
+    : back !== undefined ? NAMES[(now.weekday - back + 7) % 7]
+    : `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
+  return `${day} at ${timeInWords(time)}`;
 }
 
 // Under the question of a run that waited: when its message was written.

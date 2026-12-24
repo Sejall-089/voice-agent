@@ -78,6 +78,7 @@ import { buildRoutinePlanner } from "./routines/routinePlanner.ts";
 import { Routines } from "./routines/routineKeeper.ts";
 import type { RoutineSurfaces } from "./routines/routinePlanner.ts";
 import { RoutineRunner } from "./routines/RoutineRunner.ts";
+import { routineDeletes, RoutinesPage } from "./routines/routinesPage.ts";
 import { SqliteRoutineStore } from "../core/routines/RoutineStore.ts";
 import { createSettingsWindow, registerSettingsIpc } from "./settings/electronSettingsWindow.ts";
 import { createFileLog, logUnhandledRejections, teeConsole } from "./log/fileLog.ts";
@@ -114,6 +115,7 @@ import { HotkeyPicker } from "./HotkeyPicker.ts";
 import { FIRST_RUN_TARGET } from "../core/notch/look.ts";
 import { takeReopen } from "../core/reopenAfterRestart.ts";
 import { HistoryDeletes } from "./settings/historyDeletes.ts";
+import type { UndoDeletes } from "./settings/undoDeletes.ts";
 import { SqliteMemory } from "../core/memory/SqliteMemory.ts";
 import { SlackSender, webhookChannelWarning } from "../core/senders/SlackSender.ts";
 import { SlackBotSender } from "../core/senders/SlackBotSender.ts";
@@ -218,6 +220,7 @@ let confirmWindowRef: ConfirmWindow<BrowserWindow, BrowserWindow> | null = null;
 // History deletes still waiting out their Undo: both settled at quit.
 let settingsConfirmRef: ConfirmWindow<BrowserWindow, BrowserWindow | undefined> | null = null;
 let historyDeletesRef: HistoryDeletes | null = null;
+let routineDeletesRef: UndoDeletes | null = null;
 // M27. Watches mouse presses while the pill's list is open; a PowerShell host, disposed at quit.
 let pointerWatcher: RevivingPointerWatch | null = null;
 // M45e. The bridge to her browsers, ended at quit.
@@ -525,7 +528,10 @@ app.whenReady().then(async () => {
   // down, with the database, hence the ref.
   const settingsWindow = createSettingsWindow({
     outDir: join(__dirname, ".."),
-    commitDeletes: () => historyDeletesRef?.commitAll(),
+    commitDeletes: () => {
+      historyDeletesRef?.commitAll();
+      routineDeletesRef?.commitAll();
+    },
     created: (win) =>
       guardPage(win, "settings", { name: "the Voice Agent window", onGaveUp: () => win.destroy() }),
   });
@@ -701,6 +707,7 @@ app.whenReady().then(async () => {
   // M39g. The History page's deletes wait out their Undo here, and commit when the Voice Agent
   // window closes or the app quits (src/main/settings/historyDeletes.ts). The rule of what may be
   // deleted is Clear history's, checked again at the commit (core/memory/clearHistory.ts).
+  let routinesPage: RoutinesPage | null = null;
   const historyDeletes = new HistoryDeletes({
     commit: (id) => deleteHistoryEntry(db, id, Date.now()),
     log: (line) => console.log(line),
@@ -1086,6 +1093,8 @@ app.whenReady().then(async () => {
           askAgain: (instruction) => askAgainRef?.(instruction),
         },
         deletes: historyDeletes,
+        // Late-bound: the runner is built after the jobs notch.
+        routines: () => routinesPage,
         hotkeys: grantedHotkeys,
         hotkey: {
           choice: () => hotkeyPickerRef?.choice() ?? { current: null, options: [], fromEnv: false, taken: null },
@@ -1725,6 +1734,12 @@ app.whenReady().then(async () => {
 
   // M47c. Routines. After the jobs notch, which is where a run shows, and after `jobs.restore()`, which has already marked
   // a run the app's last stop cut off.
+  const routineLimit = (): string | null => {
+    const limit = spend.limit();
+    return limit !== null && spend.reached() ? limitReachedSentence(limit) : null;
+  };
+  const deletes = routineDeletes({ store: routineStore, stop: (id) => routines.stop(id), log: (line) => console.log(line) });
+  routineDeletesRef = deletes;
   const routines = new RoutineRunner({
     store: routineStore,
     start: createRoutineJobs({
@@ -1737,10 +1752,8 @@ app.whenReady().then(async () => {
       buildPlanner: (parts, sends) => buildRoutinePlanner(routineSurfaces(), parts, sends),
     }),
     jobs,
-    overLimit: () => {
-      const limit = spend.limit();
-      return limit !== null && spend.reached() ? limitReachedSentence(limit) : null;
-    },
+    hidden: () => deletes.hidden(),
+    overLimit: routineLimit,
     now: appNow,
     every: (ms, run) =>
       void setInterval(() => {
@@ -1751,6 +1764,15 @@ app.whenReady().then(async () => {
     log: (line) => console.log(line),
   });
   routines.start();
+  routinesPage = new RoutinesPage({
+    store: routineStore,
+    keeper: routineKeeper,
+    runner: routines,
+    deletes,
+    overLimit: routineLimit,
+    now: appNow,
+    log: (line) => console.log(line),
+  });
   powerMonitor.on("resume", () => routines.tick());
 
   console.log(
@@ -2010,6 +2032,7 @@ app.on("will-quit", () => {
   // M39e. A question still up is answered No, and its window goes with the app.
   confirmWindowRef?.dispose();
   settingsConfirmRef?.dispose();
-  // M39g. A History delete still waiting out its Undo is committed: it was asked for.
+  // M39g. A delete still waiting out its Undo is committed: it was asked for.
   historyDeletesRef?.commitAll();
+  routineDeletesRef?.commitAll();
 });

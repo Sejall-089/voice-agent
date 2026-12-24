@@ -1,17 +1,18 @@
 // M47c, against the real thing: the BUILT app, from this folder, running routines by itself at a time this script chose.
 //
 //   npm run build
-//   node scripts/routine-check.mjs
+//   node scripts/routine-check.mjs [--look=<picture.png>]     (--look: also save a picture of the Routines page)
 //
 // NOTHING IS SENT AND NOTHING IS PAID FOR. The data folder is a throwaway, no .env is read (the app is started in an empty
 // folder), and every request the app would make is answered inside it by a stand-in, or refused. The model's and Slack's
 // answers have the real ones' shapes (tests/fakes/openaiReply.ts).
 //
-// Its two halves run side by side, each with an app and a folder of its own: about a minute and a quarter. It shows the jobs
-// notch and one confirm window, and plays a chime or two.
+// Its three parts run side by side, each with an app and a folder of its own: about a minute and a quarter. It shows the jobs
+// notch, one confirm window and the Voice Agent window, and plays a chime or two.
 //
 // What no unit test can say: that the real app starts a run with nobody pressing anything, that no window of it takes the
-// keyboard, that the real confirm window says when the message was written, and that a run cut off by a kill stays cut off.
+// keyboard, that the real confirm window says when the message was written, that the Routines
+// page's buttons reach the real routines (M47e), and that a run cut off by a kill stays cut off.
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -25,7 +26,7 @@ const half = process.argv.find((arg) => arg.startsWith("--half="))?.slice(7);
 if (half === undefined) {
   const run = (which) =>
     new Promise((resolve) => {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `--half=${which}`], { stdio: ["ignore", "pipe", "inherit"] });
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `--half=${which}`, ...process.argv.slice(2)], { stdio: ["ignore", "pipe", "inherit"] });
       let text = "";
       child.stdout.on("data", (data) => (text += data));
       child.on("close", (code) => {
@@ -33,14 +34,14 @@ if (half === undefined) {
         resolve(code === 0);
       });
     });
-  const passed = await Promise.all([run("on-time"), run("killed")]);
-  console.log(passed.every(Boolean) ? "\nBOTH HALVES PASSED" : "\nFAILED: see above");
+  const passed = await Promise.all([run("on-time"), run("killed"), run("page")]);
+  console.log(passed.every(Boolean) ? "\nALL THREE PARTS PASSED" : "\nFAILED: see above");
   process.exit(passed.every(Boolean) ? 0 : 1);
 }
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const electron = createRequire(import.meta.url)("electron");
-const PORT = half === "killed" ? 9348 : 9347;
+const PORT = { "on-time": 9347, killed: 9348, page: 9349 }[half];
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "va-routine-"));
 const empty = fs.mkdtempSync(path.join(os.tmpdir(), "va-routine-cwd-"));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -132,6 +133,7 @@ function standIn(hang) {
       if (request.tools?.length > 5) {
         const asked = JSON.stringify(request.input.slice(1));
         globalThis.__calls.push({ to: "plan", picture: asked.includes("input_image"), asked: /AI news/.test(asked) ? "news" : /social/.test(asked) ? "post" : "other" });
+        if (/email/.test(asked)) return calls("readEmail", { query: "from Priya" });
         return /social/.test(asked) ? calls("sendMessage", { channel: "#social", notes: "good morning" }) : calls("webSearch", { query: "top AI news", care: "quick" });
       }
       globalThis.__calls.push({ to: "format" });
@@ -193,6 +195,8 @@ async function onTime() {
   check(pressed === true, "the waiting message has a Review button", pressed ? "" : String(pillText).slice(0, 200));
   const question = await until(() => inPage("confirm", "document.querySelector('.confirm-approve') && document.body.innerText"), 10_000);
   check(/Prepared at 9:0\d AM\./.test(String(question)), "the window says when it was written", String(question).replace(/\s+/g, " ").slice(0, 160));
+  // Its buttons are drawn a moment before it is on screen, and an answer to a question nobody could see is ignored.
+  await until(async () => (await windows()).some((w) => w.page === "confirm" && w.visible));
   await pressIn("confirm", "Send");
   await until(async () => (await evaluate("globalThis.__calls")).some((call) => call.to === "slack"), 8_000);
   calls = await evaluate("globalThis.__calls");
@@ -221,15 +225,92 @@ async function killed() {
   check(runs().includes(cut?.replace("running", "interrupted")), "it is written down as interrupted");
 }
 
+async function page() {
+  console.log("\nThe Routines page");
+  start("2026-12-28T08:00:00");
+  check((await said("[main] ready", 40_000)) === true, "the app started");
+  await evaluate(`(${standIn})(false)`);
+  seed([
+    { id: "news", what: NEWS, time: 9 * 60, days: "1,2,3,4,5" },
+    { id: "post", what: POST, time: 22 * 60, sends: "sendMessage" },
+  ]);
+  // The bar's own gear button.
+  await until(async () => (await windows()).some((w) => w.page === "index"));
+  await evaluate(`(() => { const { BrowserWindow, ipcMain } = process.mainModule.require("electron"); const bar = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("index.html")); ipcMain.emit("commandbar:open-settings", { sender: bar.webContents }); return true; })()`);
+  await until(() => pressIn("settings", "Routines"));
+  const row = (id) => inPage("settings", `document.querySelector('.routine[data-id="${id}"]')?.innerText ?? ""`);
+  const press = (id, label) =>
+    inPage("settings", `(() => { const b = [...(document.querySelector('.routine[data-id="${id}"]')?.querySelectorAll("button") ?? [])].find((x) => (x.getAttribute("aria-label") ?? x.textContent.trim()) === "${label}"); b?.click(); return Boolean(b); })()`);
+  const type = (id, text) =>
+    inPage("settings", `(() => { const field = document.querySelector('.routine[data-id="${id}"] input[type=text]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(text)}); field.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  const shows = (id, text, ms = 10_000) => until(async () => (await row(id)).includes(text), ms);
+  const saved = (id) => {
+    const db = new DatabaseSync(path.join(folder, "memory.db"));
+    const found = db.prepare("SELECT what, sends, paused FROM routines WHERE id = ?").get(id);
+    db.close();
+    return found;
+  };
+
+  check((await shows("news", "Next: today at 9:00 AM")) === true, "a routine is listed with its next run", (await row("news")).replace(/\s+/g, " "));
+  await press("news", "Run now");
+  check((await shows("news", "Last run: today at 8:0")) === true && (await row("news")).includes("done"), "Run now ran it, and the page says so by itself");
+  await press("post", "Run now");
+  check((await shows("post", "Waiting for your yes in the notch", 15_000)) === true, "a message waits for her yes, and the page says so");
+  const look = process.argv.find((arg) => arg.startsWith("--look="))?.slice(7);
+  if (look !== undefined) {
+    await press("news", "Edit");
+    await sleep(400);
+    fs.writeFileSync(look, Buffer.from(await evaluate(`(async () => { ${E} const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("settings.html")); return (await w.webContents.capturePage()).toPNG().toString("base64"); })()`), "base64"));
+    await press("news", "Cancel");
+  }
+  await press("news", "Pause");
+  check((await shows("news", "Paused")) === true && saved("news").paused === 1, "Pause is saved");
+  await press("news", "Resume");
+  check((await shows("news", "Next: today at 9:00 AM")) === true && saved("news").paused === 0, "Resume too");
+
+  await press("news", "Edit");
+  await type("news", "tell me what is in my email");
+  await press("news", "Save");
+  const refused = await until(() => inPage("settings", `document.querySelector('.routine [role="alert"]')?.innerText`));
+  check(/email/i.test(String(refused)) && saved("news").what === NEWS, "an edit that needs her email is refused, and nothing is saved", String(refused));
+  await type("news", "post hello to the #social channel");
+  await press("news", "Save");
+  check((await shows("news", "Asks you before each Slack message")) === true && saved("news").sends === "sendMessage", "one that posts is saved, and will ask her");
+  check(!(await evaluate("globalThis.__calls")).some((call) => call.to === "slack"), "nothing was posted by any of it");
+
+  await press("news", "Delete");
+  await until(async () => (await row("news")) === "");
+  await pressIn("settings", "Undo");
+  check((await shows("news", "post hello")) === true, "Delete, then Undo: it is back");
+  await press("news", "Delete");
+  check((await until(() => saved("news") === undefined, 9_000)) === true, "Delete alone: gone after the few seconds an Undo has");
+  await press("post", "Delete");
+  // Closing the window ends the Undo.
+  await evaluate(`(() => { ${E} BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("settings.html")).close(); return true; })()`);
+  check((await until(() => saved("post") === undefined, 3_000)) === true, "closing the window deletes at once");
+  await sleep(1_000);
+  const notch = await inPage("pill", "document.body.innerText");
+  check(!String(notch).includes("Review"), "and its message can't be sent any more");
+  check(!(await evaluate("globalThis.__calls")).some((call) => call.to === "slack"), "nothing was ever posted");
+}
+
 try {
-  await (half === "killed" ? killed() : onTime());
+  await { killed, "on-time": onTime, page }[half]();
 } catch (error) {
   check(false, "the check ran to its end", String(error));
   console.log(started?.output.slice(-1_500));
 } finally {
   kill();
   await sleep(500);
-  for (const dir of [folder, empty]) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  for (const dir of [folder, empty]) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch (error) {
+      // Windows can hold a file for a moment after its program is ended. Not a result of the check, and said.
+      console.log(`NOTE  ${dir} could not be deleted (${error.code}): delete it by hand`);
+    }
+  }
 }
 console.log(failures === 0 ? "all passed" : `${failures} FAILED`);
-process.exit(failures === 0 ? 0 : 1);
+// Not process.exit alone: on Windows that drops what is still on its way out of a pipe.
+process.stdout.write("", () => process.exit(failures === 0 ? 0 : 1));

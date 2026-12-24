@@ -1006,3 +1006,111 @@ kbd {
 .update-row .btn {
   flex: none;
 }
+
+/* M47e. The Routines page. */
+.routines {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.routine {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.routine-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-what {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.routine-line {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.routine-line.needs-you {
+  color: var(--question);
+  font-weight: 700;
+}
+
+.routine.paused .routine-what {
+  color: var(--muted);
+}
+
+.icon-button.pressed {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.routine form {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-field span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.routine-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.days {
+  display: flex;
+  gap: 4px;
+}
+
+.day-button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.day-button.on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+input[type="time"] {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+
+.routine-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

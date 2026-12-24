@@ -38,6 +38,7 @@ import { readSetupStep, saveSetupStep, setupStep } from "../../core/firstSetup.t
 import { parseLimit, usdLabel, type SpendView } from "../../core/spend.ts";
 import type { RestartToUpdateReply, UpdateView } from "../../core/updates.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
+import type { RoutineItem, RoutineReply } from "../../core/routines/page.ts";
 import { rememberReopen } from "../../core/reopenAfterRestart.ts";
 import {
   featureStatus,
@@ -136,6 +137,9 @@ export interface SettingsDeps {
   history: HistoryDeps;
   // M39g. Deleting one entry waits out its Undo here (src/main/settings/historyDeletes.ts).
   deletes: { schedule(id: string): void; undo(id: string): boolean; hidden(): ReadonlySet<string> };
+  // M47e. The Routines page (src/main/routines/routinesPage.ts, which checks what it is sent). Late-bound: null until the
+  // routines have started.
+  routines: () => RoutinesDeps | null;
   // M39g. The hotkeys this run was granted. Late-bound: main registers them after this IPC.
   hotkeys: () => HotkeyRow[];
   // M42c. The instruction hotkey (src/main/HotkeyPicker.ts).
@@ -148,6 +152,15 @@ export interface SettingsDeps {
   app: { busy(): boolean; quit(): void };
   // M39g. The page and card a "Set up" button asked for, taken once (settingsWindowOptions.ts).
   navigation: { take(): SettingsTarget | null };
+}
+
+export interface RoutinesDeps {
+  list(): RoutineItem[];
+  runNow(id: string): RoutineReply;
+  setPaused(id: string, paused: boolean): RoutineReply;
+  edit(id: string, given: { what: unknown; days: unknown; time: unknown }): Promise<RoutineReply>;
+  delete(id: string): RoutineReply;
+  undo(id: string): boolean;
 }
 
 export interface HistoryDeps {
@@ -702,6 +715,22 @@ export function createSettingsIpc(
       deps.log("[settings] ask again: the island opened with an earlier instruction");
       return { opened: true };
     }),
+
+    // M47e. The Routines page. A routine is named by id; an edit's words, days and time are checked where they are used.
+    "settings:routines": guarded("routines", async () => deps.routines()?.list() ?? null),
+    "settings:routine-run": guarded("routine-run", async (id) => (isEntryId(id) ? (deps.routines()?.runNow(id) ?? null) : null)),
+    "settings:routine-pause": guarded("routine-pause", async (id, paused) =>
+      isEntryId(id) && typeof paused === "boolean" ? (deps.routines()?.setPaused(id, paused) ?? null) : null,
+    ),
+    "settings:routine-edit": guarded("routine-edit", async (id, given) => {
+      if (!isEntryId(id) || typeof given !== "object" || given === null) return null;
+      const { what, days, time } = given as Record<string, unknown>;
+      return (await deps.routines()?.edit(id, { what, days, time })) ?? null;
+    }),
+    "settings:routine-delete": guarded("routine-delete", async (id) => (isEntryId(id) ? (deps.routines()?.delete(id) ?? null) : null)),
+    "settings:routine-undo": guarded("routine-undo", async (id) =>
+      isEntryId(id) ? { restored: deps.routines()?.undo(id) ?? false } : null,
+    ),
 
     // M39g. A link in a History answer: opened only when it is one the island would open
     // (core/resultLinks.ts), checked again here; anything else is ignored.

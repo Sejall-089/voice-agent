@@ -5,11 +5,13 @@ import { createRoot, type Root } from "react-dom/client";
 import type { HistoryItem } from "../../core/history.ts";
 import { HISTORY_PAGE_SIZE } from "../../core/historyPageSize.ts";
 import { HISTORY_UNDO_MS } from "../../core/historySearch.ts";
+import type { RoutineItem, RoutineReply } from "../../core/routines/page.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
 import type { FieldView } from "../../core/secrets.ts";
 import { featureStatus, type SaveReply, type SettingsPayload } from "../../core/settingsForm.ts";
 import { LIT_MS } from "./Card.tsx";
 import { COPIED_MS, SEARCH_DEBOUNCE_MS } from "./pages/History.tsx";
+import { REFRESH_MS } from "./pages/Routines.tsx";
 import { DISCLOSURE } from "./disclosure.ts";
 import { VoiceAgent } from "./VoiceAgent.tsx";
 
@@ -103,6 +105,9 @@ function fakeBridge(
     history?: HistoryItem[];
     target?: SettingsTarget | null;
     deleteReply?: { deleted: true } | { deleted: false; sentence: string };
+    routines?: RoutineItem[];
+    // What each of the page's buttons is answered.
+    routineReply?: RoutineReply;
   } = {},
 ) {
   const calls: unknown[][] = [];
@@ -111,6 +116,11 @@ function fakeBridge(
   let navigateListener: (() => void) | null = null;
   // The history main would page: a plain filter here, the real search is tested in main.
   const history = [...(options.history ?? [])];
+  const deletedRoutines = new Set<string>();
+  const routineCall = (...call: unknown[]): Promise<RoutineReply> => {
+    calls.push(call);
+    return Promise.resolve(options.routineReply ?? { ok: true });
+  };
   const bridge = {
     get: () => {
       calls.push(["get"]);
@@ -260,6 +270,22 @@ function fakeBridge(
       calls.push(["historyAskAgain", id]);
       return Promise.resolve({ opened: true });
     },
+    // Main hides a deleted routine from the list, and an Undo brings it back.
+    routines: () => {
+      calls.push(["routines"]);
+      return Promise.resolve((options.routines ?? []).filter((routine) => !deletedRoutines.has(routine.id)));
+    },
+    routineRun: (id: string) => routineCall("routineRun", id),
+    routinePause: (id: string, paused: boolean) => routineCall("routinePause", id, paused),
+    routineEdit: (id: string, given: unknown) => routineCall("routineEdit", id, given),
+    routineDelete: (id: string) => {
+      if (options.routineReply?.ok !== false) deletedRoutines.add(id);
+      return routineCall("routineDelete", id);
+    },
+    routineUndo: (id: string) => {
+      calls.push(["routineUndo", id]);
+      return Promise.resolve({ restored: deletedRoutines.delete(id) });
+    },
     openLink: (url: string) => {
       calls.push(["openLink", url]);
       return Promise.resolve(null);
@@ -344,11 +370,12 @@ const everythingVisible = (): string =>
   host!.innerHTML + [...host!.querySelectorAll("input")].map((i) => i.value).join("|");
 
 describe("the window", () => {
-  it("has the five pages in the sidebar, in order, and opens on History", async () => {
+  it("has the six pages in the sidebar, in order, and opens on History", async () => {
     const { bridge } = fakeBridge(payload());
     await mount(bridge);
     expect([...host!.querySelectorAll(".sidebar .nav")].map((b) => b.textContent?.trim())).toEqual([
       "History",
+      "Routines",
       "Accounts",
       "Voice and privacy",
       "Your data",
@@ -1183,5 +1210,109 @@ describe("History", () => {
     ]);
     expect(entries()).toHaveLength(HISTORY_PAGE_SIZE + 3);
     expect(button("Show older")).toBeNull();
+  });
+});
+
+// M47e.
+describe("the Routines page", () => {
+  const NEWS: RoutineItem = {
+    id: "r1", what: "tell me the top AI news", schedule: "Every weekday at 9:00 AM", next: "tomorrow at 9:00 AM", asks: null, paused: false,
+    last: { text: "Last run: today at 9:00 AM, done", needsYou: false }, days: ["mon", "tue", "wed", "thu", "fri"], time: "09:00",
+  };
+  const POST: RoutineItem = {
+    ...NEWS, id: "r2", what: "post good morning", next: null, asks: "Asks you before each Slack message", paused: true,
+    last: { text: "Waiting for your yes in the notch", needsYou: true },
+  };
+  const row = (id: string): HTMLElement => host!.querySelector(`.routine[data-id="${id}"]`) as HTMLElement;
+  const open = async (options: Parameters<typeof fakeBridge>[1] = { routines: [NEWS, POST] }) => {
+    const world = fakeBridge(payload(), options);
+    await mount(world.bridge);
+    await goTo("Routines");
+    await act(async () => undefined);
+    return world;
+  };
+
+  it("lists each with its words, times and last run, and says which one needs her", async () => {
+    await open();
+    expect(pageName()).toBe("routines");
+    expect(row("r1").textContent).toBe("tell me the top AI newsEvery weekday at 9:00 AM · Next: tomorrow at 9:00 AMLast run: today at 9:00 AM, done");
+    expect(row("r2").textContent).toContain("Every weekday at 9:00 AM · Paused · Asks you before each Slack message");
+    expect(row("r1").querySelector(".needs-you")).toBeNull();
+    expect(row("r2").querySelector(".needs-you")?.textContent).toBe("Waiting for your yes in the notch");
+  });
+
+  it("with none, says so, and how to add one", async () => {
+    await open({});
+    expect(page().textContent).toContain("No routines yet.");
+    expect(page().textContent).toContain("every weekday at 9, tell me the top AI news");
+  });
+
+  it("Run now, Pause and Resume send the id; a refusal is shown", async () => {
+    const { calls } = await open();
+    await click(buttonIn(row("r1"), "Run now"));
+    await click(buttonIn(row("r1"), "Pause"));
+    await click(buttonIn(row("r2"), "Resume"));
+    expect(calls.filter(([name]) => String(name).startsWith("routine") && name !== "routines")).toEqual([
+      ["routineRun", "r1"],
+      ["routinePause", "r1", true],
+      ["routinePause", "r2", false],
+    ]);
+    unmount();
+    await open({ routines: [NEWS], routineReply: { ok: false, sentence: "That routine is running now." } });
+    await click(buttonIn(row("r1"), "Run now"));
+    expect(host!.querySelector(".toast")?.textContent).toBe("That routine is running now.");
+  });
+
+  it("reads the list again by itself, and stops when she leaves the page", async () => {
+    vi.useFakeTimers();
+    const { calls } = await open();
+    const reads = (): number => calls.filter(([name]) => name === "routines").length;
+    const before = reads();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(REFRESH_MS * 2)));
+    expect(reads()).toBe(before + 2);
+    await goTo("Status");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(REFRESH_MS * 2)));
+    expect(reads()).toBe(before + 2);
+  });
+
+  it("Delete takes it off the list and offers Undo, which brings it back", async () => {
+    const { calls } = await open();
+    await click(buttonIn(row("r1"), "Delete"));
+    expect(row("r1")).toBeNull();
+    await click(button("Undo"));
+    expect(calls).toContainEqual(["routineUndo", "r1"]);
+    expect(row("r1")).not.toBeNull();
+    expect(button("Undo")).toBeNull();
+  });
+
+  it("an edit sends the words, days and time, and what is typed survives the list refreshing", async () => {
+    vi.useFakeTimers();
+    const { calls } = await open();
+    await click(buttonIn(row("r1"), "Edit"));
+    const [what, time] = [row("r1").querySelector("input[type=text]"), row("r1").querySelector("input[type=time]")] as HTMLInputElement[];
+    expect([what!.value, time!.value]).toEqual(["tell me the top AI news", "09:00"]);
+    await setValue(what!, "tell me the weather");
+    await setValue(time!, "07:30");
+    await click(buttonIn(row("r1"), "Monday"));
+    await click(buttonIn(row("r1"), "Sunday"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(REFRESH_MS)));
+    await click(buttonIn(row("r1"), "Save"));
+    expect(calls).toContainEqual(["routineEdit", "r1", { what: "tell me the weather", days: ["tue", "wed", "thu", "fri", "sun"], time: "07:30" }]);
+    expect(row("r1").querySelector("form")).toBeNull();
+  });
+
+  it("a refused edit says why and keeps the fields; no days can't be saved; Cancel sends nothing", async () => {
+    const { calls } = await open({ routines: [NEWS], routineReply: { ok: false, sentence: "A routine can't read your email." } });
+    await click(buttonIn(row("r1"), "Edit"));
+    await setValue(row("r1").querySelector("input[type=text]") as HTMLInputElement, "read my email");
+    await click(buttonIn(row("r1"), "Save"));
+    expect(row("r1").querySelector("[role=alert]")?.textContent).toBe("A routine can't read your email.");
+    expect((row("r1").querySelector("input[type=text]") as HTMLInputElement).value).toBe("read my email");
+    for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await click(buttonIn(row("r1"), day));
+    expect(buttonIn(row("r1"), "Save")!.disabled).toBe(true);
+    const sent = calls.filter(([name]) => name === "routineEdit").length;
+    await click(buttonIn(row("r1"), "Cancel"));
+    expect(calls.filter(([name]) => name === "routineEdit")).toHaveLength(sent);
+    expect(row("r1").textContent).toContain("tell me the top AI news");
   });
 });

@@ -555,7 +555,9 @@ at login out of the "Still out" lists of M23, M42 and M44. Each line holds from 
 - **The result:** one chime (it follows mute) and the jobs notch. Never spoken.
 - **Bounds:** 20 routines, one running at a time, each at most once per chosen day, and the monthly limit checked before each run.
 - **A Routines page** in the Voice Agent window: pause, edit, delete, run now. An edit is checked as a new one is.
-- **Launch at login,** off by default and offered once, when the first routine is saved. The installed app only. It opens no window.
+- **Launch at login,** on by default (her call, 2026-12-25; the approved plan had it off, offered once). The installed app turns it on once, at its first start with an OpenAI
+  key in place. Turned off here or in Task Manager, it stays off. It opens no window. The switch is on the Routines page; run from the code, it is grey.
+  Delete all my data and the uninstaller take it away.
 - **Still out:** email in routines, Calendar in the installed app (M48), sending without her yes, acting on the screen or in web pages, resuming a half-done run, hourly,
   monthly and one-off schedules, a tray icon.
 

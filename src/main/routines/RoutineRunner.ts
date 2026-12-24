@@ -34,6 +34,8 @@ export interface RoutineRunnerDeps {
     skipRoutine(instruction: string, routineId: string, why: string): string;
     cancel(id: string): boolean;
   };
+  // Deleted on the page, and waiting out their Undo: not run, and nothing written, so an Undo finds today's run still due.
+  hidden: () => ReadonlySet<string>;
   // "You've reached your $5 limit for this month.", or null while there is room.
   overLimit: () => string | null;
   now: () => number;
@@ -61,7 +63,9 @@ export class RoutineRunner {
   tick(): void {
     const { store, log } = this.deps;
     const now = localNow(this.deps.now());
+    const hidden = this.deps.hidden();
     for (const routine of store.list()) {
+      if (hidden.has(routine.id)) continue;
       const missed = missedSlot(routine, now);
       if (missed !== null && this.claim(routine, missed, "missed") !== null) log(`[routines] ${routine.id}: ${missed} missed, that day is over`);
 
@@ -95,6 +99,12 @@ export class RoutineRunner {
     if (limit !== null) return { started: false, sentence: limit };
     this.run(routine, `manual ${this.deps.now()}`, null);
     return { started: true };
+  }
+
+  // Whether its message is waiting for her yes in the notch.
+  isWaiting(routineId: string): boolean {
+    const going = this.going.get(routineId);
+    return going !== undefined && this.deps.jobs.get(going.jobId)?.state === "needs-you";
   }
 
   // The routine is being deleted: its run stops, and one waiting for her yes is not sent.

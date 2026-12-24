@@ -21,7 +21,7 @@ recon, a mutation pass, one live checklist, her ticks.
 | How a result reaches her | One chime (follows mute) and the notch. Nothing read aloud |
 | A message waiting while she's away | Up to 24 hours, or until that routine's next run replaces it. The window says when it was prepared |
 | Missed runs (PC off or asleep) | Runs once if it is still the same day, and says it is late. An earlier day's run is skipped, with a line on the page |
-| Start with Windows | Off. Offered once, when she saves her first routine. Starts quietly, no window |
+| Start with Windows | **On by default** (changed 2026-12-25, with the page's mockup; it was "off, offered once"). Starts quietly, no window |
 
 ## What a routine is in v1
 
@@ -115,7 +115,6 @@ Each part runs, is tested and is committed and pushed before the next.
 
 **M47d. Creating by asking**
 - `src/core/tools/createRoutine.ts`: arguments are only words, days and time. The check (rule 3) runs in `prepare`; the confirm button says "Save routine".
-- (The offer to start with Windows after the first save is in M47f, with the switch it turns on.)
 - **Paid eval, only on her say when I get there:** about 20 phrases, 3 tries each, with fake connectors. It covers phrases that should make a routine,
   phrases that must not ("what's on at 9?", "a meeting every Monday at 9"), and what a routine plans at run time. Estimate under $0.50; it stops at $1.
 
@@ -125,11 +124,13 @@ Each part runs, is tested and is committed and pushed before the next.
 - An edit goes through the same check as saving. Main validates everything the page sends.
 
 **M47f. Launch at login**
-- After the first save, once: "Start Voice Agent with Windows, so routines don't miss their time?" with its own button. Installed app only.
+- On by default: the installed app turns it on once, at its first start with an OpenAI key in place, and writes down that it did. After that the choice is hers: off on the page or in Task
+  Manager stays off, also through an update.
 - `src/main/loginItem.ts` over `app.setLoginItemSettings`, with `--at-login`: no window opens at such a start. The switch is on the Routines page and reads Windows' real state, so it
   can say "Windows has this turned off in Task Manager".
 - From source the switch is greyed, with the reason.
-- `settingsHandlers.ts` (Delete all my data) and `build/installer.nsh` (`customUnInstall`, only if the entry is this app's own, never during an update).
+- A restart from the window must not keep `--at-login`, or the window would not open again.
+- `settingsHandlers.ts` (Delete all my data: turned off, and not turned on again by the start after it) and `build/installer.nsh` (`customUnInstall`, only if the entry is this app's own, never during an update).
 
 **M47g. Close-out**
 - PRIVACY.md with `build/privacy.txt`, SECURITY.md, README.md, ARCHITECTURE.md, DEVELOPER.md, `docs/milestones/M47.md`, STATUS.md.
@@ -147,7 +148,7 @@ Each part runs, is tested and is committed and pushed before the next.
   - each closed-list entry; a sending tool it wasn't saved with; `createRoutine` in a chain;
   - each piece of withheld context; detached start; the per-job wait; replaced by the next run;
   - the retry only before any step; the spending limit; one at a time;
-  - the login item turned off on delete.
+  - the login item: turned on once only, not while there is no key, not after a wipe, turned off on delete; no window at such a start; `--at-login` dropped by a restart.
 
 **By her, one sitting, about 20 minutes** (from source first, then one installed build). Times are set two minutes ahead, so there is no waiting for 9:00.
 1. Ask for a news routine by voice. The window reads back right. Save.
@@ -156,7 +157,7 @@ Each part runs, is tested and is committed and pushed before the next.
 4. Ask for one that reads her email: refused at saving, with the reason.
 5. The page: pause, edit, Run now, delete, Undo.
 6. Let the PC sleep past a routine's time and wake it: it runs, marked late.
-7. Installed build: say yes to starting with Windows, sign out and in. The app is running, no window opened, and Task Manager lists it.
+7. Installed build: the switch is already ticked. Sign out and in. The app is running, no window opened, and Task Manager lists it.
 8. Turn the switch off, and check Task Manager again.
 
 She closes the installed app before `npm run dev`, since the two share one data folder. The checklist starts with that. Each box names its log line.

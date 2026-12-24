@@ -94,6 +94,7 @@ function world(
     // M39g
     jobs?: JobRecord[];
     copyFails?: boolean;
+    noRoutines?: boolean;
     verdict?: (id: string) => HistoryDeleteCheck;
   } = {},
 ) {
@@ -261,6 +262,18 @@ function world(
         askAgain: (instruction) => void asked.push(instruction),
       },
       deletes,
+      // The real one is tests/routines/page.test.ts: here, that each call reaches it with what the page sent, and no more.
+      routines: () =>
+        options.noRoutines === true
+          ? null
+          : {
+              list: () => (calls.push("routines:list"), []),
+              runNow: (id) => (calls.push(`routines:run:${id}`), { ok: true }),
+              setPaused: (id, paused) => (calls.push(`routines:pause:${id}:${paused}`), { ok: true }),
+              edit: async (id, given) => (calls.push(`routines:edit:${id}:${JSON.stringify(given)}`), { ok: false, sentence: "No." }),
+              delete: (id) => (calls.push(`routines:delete:${id}`), { ok: true }),
+              undo: (id) => (calls.push(`routines:undo:${id}`), true),
+            },
       hotkeys: () => [{ label: "Open the notch and listen", keys: "Ctrl+Shift+Space" }],
       hotkey: {
         choice: () => ({ current: null, options: [], fromEnv: false, taken: null }),
@@ -388,6 +401,13 @@ describe("every channel answers the settings window only", () => {
     ["settings:history-copy", ["j1"]],
     ["settings:history-ask-again", ["j1"]],
     ["settings:open-link", ["https://github.com/x/y/issues/1"]],
+    // M47e
+    ["settings:routines", []],
+    ["settings:routine-run", ["r1"]],
+    ["settings:routine-pause", ["r1", true]],
+    ["settings:routine-edit", ["r1", { what: "x", days: ["mon"], time: "09:00" }]],
+    ["settings:routine-delete", ["r1"]],
+    ["settings:routine-undo", ["r1"]],
     // M42c
     ["settings:setup-key", [SENTINEL, true]],
     ["settings:setup-step", ["done"]],
@@ -444,6 +464,12 @@ describe("every channel answers the settings window only", () => {
       "settings:quit",
       "settings:restart",
       "settings:restart-to-update",
+      "settings:routine-delete",
+      "settings:routine-edit",
+      "settings:routine-pause",
+      "settings:routine-run",
+      "settings:routine-undo",
+      "settings:routines",
       "settings:save",
       "settings:set-clipboard",
       "settings:set-crash-reports",
@@ -987,6 +1013,41 @@ describe("settings:delete-all", () => {
     for (const thing of ["memory", "action log", "saved keys", "logs", "Chrome profile", "signs that Chrome out", "can't be undone"]) {
       expect(DELETE_CONFIRM.detail).toContain(thing);
     }
+  });
+});
+
+describe("the Routines page's calls (M47e)", () => {
+  it("each reaches the routines with the id, and an edit with its three fields and nothing else", async () => {
+    const w = world();
+    expect(await w.call("settings:routines")).toEqual([]);
+    expect(await w.call("settings:routine-run", "r1")).toEqual({ ok: true });
+    expect(await w.call("settings:routine-pause", "r1", false)).toEqual({ ok: true });
+    expect(await w.call("settings:routine-edit", "r1", { what: "x", days: ["mon"], time: "09:00", sends: ["sendMessage"] })).toEqual({ ok: false, sentence: "No." });
+    expect(await w.call("settings:routine-delete", "r1")).toEqual({ ok: true });
+    expect(await w.call("settings:routine-undo", "r1")).toEqual({ restored: true });
+    expect(w.calls).toEqual([
+      "routines:list",
+      "routines:run:r1",
+      "routines:pause:r1:false",
+      'routines:edit:r1:{"what":"x","days":["mon"],"time":"09:00"}',
+      "routines:delete:r1",
+      "routines:undo:r1",
+    ]);
+  });
+
+  it("ignores an id that is not text, a pause that is not yes or no, and an edit with nothing in it", async () => {
+    const w = world();
+    for (const channel of ["run", "pause", "edit", "delete", "undo"]) expect(await w.call(`settings:routine-${channel}`, 7, true)).toBeNull();
+    expect(await w.call("settings:routine-pause", "r1", "yes")).toBeNull();
+    expect(await w.call("settings:routine-edit", "r1", null)).toBeNull();
+    expect(w.calls).toEqual([]);
+  });
+
+  it("before the routines have started, says nothing is there yet", async () => {
+    const w = world({ noRoutines: true });
+    expect(await w.call("settings:routines")).toBeNull();
+    expect(await w.call("settings:routine-edit", "r1", {})).toBeNull();
+    expect(await w.call("settings:routine-undo", "r1")).toEqual({ restored: false });
   });
 });
 

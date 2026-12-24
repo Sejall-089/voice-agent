@@ -6,17 +6,18 @@ import type { Spot } from "./Card.tsx";
 import { DISCLOSURE } from "./disclosure.ts";
 import { Accounts } from "./pages/Accounts.tsx";
 import { History } from "./pages/History.tsx";
+import { Routines } from "./pages/Routines.tsx";
 import { Setup, SetupSteps } from "./pages/Setup.tsx";
 import { Status } from "./pages/Status.tsx";
 import { VoicePrivacy } from "./pages/VoicePrivacy.tsx";
 import { YourData } from "./pages/YourData.tsx";
-import { AccountsIcon, DataIcon, HistoryIcon, PrivacyIcon, StatusIcon } from "./settingsIcons.tsx";
+import { AccountsIcon, DataIcon, HistoryIcon, PrivacyIcon, RoutinesIcon, StatusIcon } from "./settingsIcons.tsx";
 
 // M42 F3. Shown the moment Restart now is pressed.
 export const RESTARTING = "Restarting…";
 
-// The Voice Agent window (M39g; M35's settings window, redrawn). A sidebar with History, Accounts,
-// Voice and privacy, Your data and Status. Everything it shows comes from main as a
+// The Voice Agent window (M39g; M35's settings window, redrawn). A sidebar with History, Routines (M47e),
+// Accounts, Voice and privacy, Your data and Status. Everything it shows comes from main as a
 // `SettingsPayload`, which never holds a key. Each card saves itself; a save that needs a restart
 // shows one banner at the top, on one line.
 //
@@ -27,6 +28,7 @@ export const RESTARTING = "Restarting…";
 
 export const PAGE_TITLES: Readonly<Record<SettingsPage, string>> = {
   history: "History",
+  routines: "Routines",
   accounts: "Accounts",
   "voice-privacy": "Voice and privacy",
   "your-data": "Your data",
@@ -35,6 +37,7 @@ export const PAGE_TITLES: Readonly<Record<SettingsPage, string>> = {
 
 const PAGE_ICONS: Readonly<Record<SettingsPage, () => JSX.Element>> = {
   history: HistoryIcon,
+  routines: RoutinesIcon,
   accounts: AccountsIcon,
   "voice-privacy": PrivacyIcon,
   "your-data": DataIcon,
@@ -195,6 +198,7 @@ export function VoiceAgent(): JSX.Element {
         )}
         {payload.firstRun && page === "accounts" && <p className="disclosure">{DISCLOSURE}</p>}
         {page === "history" && <History />}
+        {page === "routines" && <Routines />}
         {page === "accounts" && (
           <Accounts payload={payload} spot={spot} onSaved={onSaved} reload={reload} onRestart={() => void onRestart("chrome")} />
         )}
