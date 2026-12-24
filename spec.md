@@ -13080,7 +13080,7 @@ Post-v0:
             - **whole tasks:** the search 2 of 2, with no question; the sign-in page 2 of 2, only the username filled. All
               four end lines were ten words or fewer.
           - **Her re-watch, 2026-12-24: 10 of 16 (§11), and six of the first pass's open boxes with it (32 of 40).** Three
-            findings, two fixed the same day:
+            findings, fixed the same day:
             - **R1, the box outlived what it was on.** A browser's menu scrolls by itself while the mouse is near its arrow:
               reproduced in a throwaway Brave, one row more put Exit under the box on Settings. Live, Brave went away as she
               clicked. This is F16's second half too. In Notepad, another menu opened and the box stayed. Now the control is
@@ -13089,10 +13089,14 @@ Post-v0:
               where a box is only drawn for a control with no action;
             - **R2, the box flashed on the next page.** The press now waits 50 ms for the box to be off the screen, and its
               checks on the page come after that wait;
-            - **R3, a quick web search answered "search the web for lofi" with a question.** Open: a wording change to the
-              search's instructions, to be measured on her say.
-            - 24 mutations, all caught (two after their tests were tightened). 7,498 tests passed, 205 skipped. The check
-              scripts passed again. Her look is owed: 11.17 to 11.19.
+            - **R3, a quick web search answered "search the web for lofi" with a question,** and made no search. A quick
+              search's instructions now say to search for a bare topic, say what it is, and never ask back
+              (`QUICK_SEARCH_SYSTEM`; a careful search's are unchanged). **Measured on her say, 20 searches, about $0.19**
+              (`scripts/websearch-ask-back-recon.ts`): bare topics, the old wording asked back 6 of 6 and searched 3 of 6; the
+              new one asked 0 of 8 and searched 8 of 8. Six ordinary questions on the new wording: all answered and searched,
+              none hedged, 2.1 to 4.0 s;
+            - 24 mutations on R1 and R2, all caught (two after their tests were tightened). 7,500 tests passed, 205 skipped. The
+              check scripts passed again. Her look is owed: 11.17 to 11.20.
           - **Gaps, named:**
             - the rules behind `[task for a site search]`, `[one task for several]` and `[walkthrough for show me how]` were not
               seen firing live: the model picked right by itself each time. The eval saw them;

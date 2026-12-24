@@ -61,6 +61,15 @@ export const CAREFUL_SEARCH_SYSTEM = [
   "say you can't confirm it, and say what you did find.",
 ].join(" ");
 
+// A quick search's instructions: the same, and two lines more. M45 R3 (Sejal's re-watch, 2026-12-24): "search the web for
+// lofi" came back as "are you looking for music recommendations, a playlist vibe, or…?", with no search made. Nobody can
+// answer a question asked there: the next press is a new request. Measured by scripts/websearch-ask-back-recon.ts.
+export const QUICK_SEARCH_SYSTEM = [
+  SEARCH_SYSTEM,
+  "If it is only a word or a topic, search for it, say what it is and give the main facts about its most common meaning.",
+  "Never ask the user a question: they can't reply here.",
+].join(" ");
+
 // A quick search's settings: measured, not chosen (scripts/websearch-speed-recon.ts, 2026-12-16, 40
 // searches). gpt-6-luna at effort none, with less search content and one tool call: median 3.3 s and never
 // over 5.5 s, against 7.8 s and up to 9.1 s on the task model. Fixed here, not in Settings.
@@ -89,7 +98,7 @@ export function searchRequest(fields: SearchRequestFields, query: string, locati
       },
     ],
     input: [
-      { role: "system" as const, content: quick ? SEARCH_SYSTEM : CAREFUL_SEARCH_SYSTEM },
+      { role: "system" as const, content: quick ? QUICK_SEARCH_SYSTEM : CAREFUL_SEARCH_SYSTEM },
       { role: "user" as const, content: query },
     ],
   };

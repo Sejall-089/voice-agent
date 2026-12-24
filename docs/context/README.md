@@ -386,7 +386,7 @@ each, and §6e / §6f / §5c / §4d for the design) and in each milestone's live
   check script passed on the final tree). Her live pass
   2026-12-24 ticked 26 of 40 and found F1 to F18; the fixes are built the same day (plan approved by her; spec.md §9 M45), with 7,491 tests
   passed. Her re-watch ticked 10 of
-  16 (the first pass is now 32 of 40); R1 and R2 from it are fixed the same day. Next: her look at 11.17 to 11.19, and R3 on her say.
+  16 (the first pass is now 32 of 40); R1 to R3 from it are fixed the same day. Next: her look at 11.17 to 11.20.
 
 An open box in a checklist means *not seen by a person*, not *failing*; each checklist says
 which. `docs/M19-live-checklist.md` and `docs/M18-live-checklist.md` also still have open items.

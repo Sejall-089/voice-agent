@@ -9,6 +9,7 @@ import {
   QUICK_SEARCH,
   searchRequest,
   SEARCH_SYSTEM,
+  QUICK_SEARCH_SYSTEM,
   CAREFUL_SEARCH_SYSTEM,
   type SearchCall,
 } from "../src/core/llm/openaiSearch.ts";
@@ -126,7 +127,7 @@ describe("quick and careful searches", () => {
       max_tool_calls: 1,
       tools: [{ type: "web_search", user_location: { type: "approximate", country: "IN", timezone: "Asia/Kolkata" }, search_context_size: "low" }],
       input: [
-        { role: "system", content: SEARCH_SYSTEM },
+        { role: "system", content: QUICK_SEARCH_SYSTEM },
         { role: "user", content: "weather in Delhi" },
       ],
     });
@@ -150,7 +151,16 @@ describe("quick and careful searches", () => {
     expect(SEARCH_SYSTEM).not.toContain("confirm");
     const systemOf = (care: "quick" | "careful") => searchRequest(fields, "q", where, care).input[0]?.content;
     expect(systemOf("careful")).toBe(CAREFUL_SEARCH_SYSTEM);
-    expect(systemOf("quick")).toBe(SEARCH_SYSTEM);
+    expect(systemOf("quick")).toBe(QUICK_SEARCH_SYSTEM);
+    expect(QUICK_SEARCH_SYSTEM).not.toContain("confirm");
+  });
+
+  // M45 R3: "search the web for lofi" was answered with a question, and no search.
+  it("only a quick search is told to answer a bare topic and never ask back", () => {
+    expect(QUICK_SEARCH_SYSTEM.startsWith(SEARCH_SYSTEM)).toBe(true);
+    expect(QUICK_SEARCH_SYSTEM).toContain("only a word or a topic, search for it");
+    expect(QUICK_SEARCH_SYSTEM).toContain("Never ask the user a question");
+    expect(CAREFUL_SEARCH_SYSTEM).not.toContain("Never ask");
   });
 
   it("the surface sends a quick search on luna and reports its usage as luna's", async () => {

@@ -352,7 +352,7 @@ log line is seen: if the model picked right by itself (no tag), try again.
 
 **Result: 10 of 16 ticked.** 11.6 and 11.8 worked and stay open only for a tag that never had to fire.
 
-### Once more, for R1 and R2 (fixed the same day)
+### Once more, for R1 to R3 (fixed the same day)
 
 Restart the app first.
 
@@ -365,6 +365,9 @@ Restart the app first.
       **Expect:** the box goes within about half a second, and it shows you **View** again. Log: `outcome gone`.
 - [ ] **11.19** *(R2, box 11.12.)* **Links** page. **Type** "press Go to the widgets page".
       **Expect:** the box is gone before the new page shows, with no flash on it.
+
+- [ ] **11.20** *(R3, box 11.5.)* **Say** "search the web for lofi".
+      **Expect:** it says what lofi is, with a link to where it found it. It doesn't ask you anything. No `[task]` line.
 
 **Still open from the pass, not tied to a fix:** 1.2 (Edge, optional), 2.2 (the agent's Chrome), 4.4 (Get the report), 9.3
 (the guard's tag), and 10.1 and 10.3, which need your own look.
@@ -421,8 +424,9 @@ they were found.
     box goes, and the window is read again. The look took 77 ms, and saw that move.
 - **R2 (11.12): the box flashed on the next page.** Fixed, waiting for 11.19. It was taken down in the same moment as the
   click. Now the click waits 50 ms for the screen, and the last checks on the page come after that wait.
-- **R3 (11.5): a web search answered with a question.** Open. The right tool ran; the quick search model asked what she
-  meant by a one-word search. Its instructions don't say not to.
+- **R3 (11.5): a web search answered with a question.** Fixed, waiting for 11.20. The right tool ran, but the quick search model
+  asked what she meant by a one-word search, without searching. Its instructions now say to search for a bare topic and
+  never ask back. On 20 real searches: the old wording asked 6 of 6, the new one 0 of 14.
 
 
 - **F1 (2.3, and 2.2 in her own Chrome): a task can't read any page without the extension.** Open, not fixed.
