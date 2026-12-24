@@ -1,135 +1,22 @@
 # CLAUDE.md — working rules for this repo
 
-Read `spec.md` and `ARCHITECTURE.md` before writing code. `spec.md` is the source of
-truth for scope, stack, and decisions.
+Read `docs/STATUS.md`, then the parts of `spec.md` and `ARCHITECTURE.md` your work touches, before writing code.
+`spec.md` is the source of truth for scope, stack, and decisions.
 
 ## How to work here
 - **Use Plan Mode for anything structural** (new module, interface change, data model
   edit). Propose the plan, wait for approval, then implement.
-- **Build milestone by milestone** (spec.md §9 — every milestone there is ticked through
-  M34. **M35, the public beta release, was finished inside M42** (B8–B10 and H-B7b done there; its H7, the
-  demo video, is M42's open 5.3; checklist `docs/M35-release-checklist.md`). **M36, screen talk, closed 2026-12-05** with
-  named gaps (`docs/M36-live-checklist.md`: 7 of 13 ticked, six run by script only): the first
-  slice of the HeyClicky direction. **M37, realtime voice and captions, closed 2026-12-06**
-  (`docs/M37-live-checklist.md`: 11 of 11 ticked): OpenAI Realtime hears and plans in text, Piper
-  speaks sentence by sentence, the bar captions it. Of its four findings, 4 became taskbar
-  pointing and 2 was fixed with it; 1 is queued and 3 is built (spec.md §9 M37 close-out). **Pointing at the taskbar closed 2026-12-07** (`docs/taskbar-live-checklist.md`: 14 of 14
-  ticked, with named gaps in spec.md §9): it reverses M16's "foreground window only" line for the
-  taskbar alone. **M38 (the top-centre island, the history thread, Clear history) closed 2026-12-07**
-  (`docs/M38-live-checklist.md`: 32 of 35 ticked, with named gaps in spec.md §9 M38). **M39
-  (the notch) closed 2026-12-10** after two live passes (`docs/M39-live-checklist.md`: 91 of 97
-  ticked, with named gaps in spec.md §9 M39: 1.6 waits on F8, 2.4 needs the installed build, 5.7
-  and 7.15 are optional, 6.4 is seen only by chance, 8.3 runs on her say). Carried out of it: P12
-  ("give me the link for YouTube" refused, the model left `openTarget`'s url blank) is deferred on
-  her call to her coming plan for the agent's capabilities, to be folded in there; P3 goes with F8
-  to M34. **Roadmap v2 (M40 to M51) was approved 2026-12-10** (`docs/capabilities-roadmap.md`,
-  top half; spec.md §9), replacing v1's order the same day. It covers many users and doing tasks
-  by voice:
-  - M41 hear faster;
-  - M42 beta for other people (bring your own key, signed, auto-update);
-  - M43 web search and reading;
-  - M44 and M45 the task engine (desktop, then websites);
-  - M46 points from a screenshot where UI Automation is blind;
-  - M47 routines;
-  - M48 more apps;
-  - M49 preferences;
-  - M50 hosted accounts;
-  - M51 Mac.
-
-  Each milestone gets its own Plan Mode plan and §2 change first. Until then §2 and the scope
-  guardrails below stand as written. **M40 (moving off
-  `gpt-4o-mini-transcribe`) is started, plan approved 2026-12-10** (`docs/M40-plan.md`): recon
-  done, `gpt-transcribe` chosen as the default, M40c built (`LLM_TRANSCRIBE_MODEL`), the app-path
-  eval 12 of 12; her live pass is owed (`docs/M40-live-checklist.md`, F7's re-watch folded in). **M41 (hear faster) is started, plan approved 2026-12-10** (`docs/M41-plan.md`): streaming while you speak, hold-to-talk, your words, cloud dictation. M41c (send while I speak), M41e (your words, off by default) and M41f (cloud dictation, its cleanup opt-in) are built with their mutation passes; M41d (hold-to-talk) is built (2026-12-12, mutation pass 11 of 12, the twelfth a dead check removed). Live pass 2026-12-14: 24 of 32 ticked (`docs/M41-live-checklist.md`); open are 4.4, 5.3 to 5.5, 7.6, 7.8 and §6 (your words). Its F1 (the notch flashing off centre) is fixed and re-watched; F2 (the jobs notch) is fixed, part re-watched; F3 (whisper heard "Notepad" as "note bag") is fixed with a hint of app names and re-watched (its §9). The bar hotkey is Alt+Space since 2026-12-12 (her pick: two touching keys), with Ctrl+Shift+Space as the fallback. **M42 (beta for other people) closed 2026-12-16** (`docs/M42-plan.md`, `docs/M42-live-checklist.md`: 23 of 26 ticked, with named gaps in spec.md §9 M42: 5.3, the demo video, and 5.5, testers, are hers for later, and 1.4 is watched only if it recurs; R1 to R7 re-watched on the published betas, up to beta.5; the SignPath application is drafted, `docs/signpath-application.md`, and waits for the video and testers). **M43 (web search and reading) closed 2026-12-17** with six named gaps (spec.md §9 M43: 1.1, the quick path
-  unseen live because of F1, her call; 4.1 and 9.6 failed as written, their fixes re-watched; 7.1, 7.2 and 9.9
-  optional, test-only). Its plan was approved 2026-12-16 (`docs/M43-plan.md`): M43a `webSearch` with links a tool vouches for and P12, then M43b `readPage` (the page's text through UI Automation, never fetched), then M43c `readFile` (the file selected in Explorer); full process; recon first. **M43a is built**
-  (2026-12-16: the paid recon 6 of 6; `webSearch` sends the query and her country and time zone; links come
-  only from the search's cited pages and main opens only those; P12's two lines; 20 mutations, all caught).
-  Its eval ran 2026-12-16 (chat 30 of 33, Realtime 32 of 33, P12 9 of 9 on both; every miss "who won the
-  match last night", asked back). Since then (2026-12-16, her asks): sources drawn as link chips; the
-  out-of-credit error recognised (`credit_balance_exhausted`); and searches split **quick** (`gpt-6-luna`,
-  median 3.3 s in the speed recon) or **careful** (terra), labelled by the planner, 6 mutations caught.
-  All three checks ran (about $0.63; spec.md §9 M43a). The label was reworded after Realtime got careful 8 of
-  15; now 18 of 18, its misses all toward careful, and chat 32 of 32. The "can't confirm" line is now for
-  careful searches only. Voice planning is already the fastest (1.5 s).
-  Her live pass 2026-12-16: 18 of 22 ticked (`docs/M43-live-checklist.md`). F2 and F4 are fixed and re-watched.
-  Open, her call: F1 (typed text is planned by Realtime too). F3 (a link answered as unclickable text) and F5
-  (spoken "give me the link" opened the site) are built as `giveLink` plus a link rule in the planner (10
-  mutations caught; eval links 14/14 terra, 13/14 Realtime, opens 6/6), re-watched 2026-12-16: 5 of 6 (§8). Open:
-  F6 (a personal reference the model guessed an address for got the site-addresses sentence) is fixed: a
-  link under "my"/"our" is refused in code (5 mutations caught), re-watched 2026-12-16 (§8 now 6 of 6). M43b's recon is done (2026-12-16: TextPattern reads the page in all three browsers, 1 to 100 ms; a first read
-  can be cold for about 1 s; PDFs give almost nothing; `docs/M43-plan.md`). **M43b is built** (2026-12-16: `readPage`, with Pointing on only, her call; 11 mutations caught); her live
-  pass 2026-12-16: 7 of 9 (§9). F7 (a PDF answered from the screenshot, no tool) and F8 (`ask` filled with
-  screenshot guesses) are fixed (5 mutations caught) and re-watched 2026-12-16 (§10, 4 of 4). M43c (`readFile`)'s
-  recon is done (her runs, `docs/M43-plan.md`); **M43c part 1 is built** (2026-12-16: the file selected in Explorer or on
-  the desktop, text, PDF and .docx, with Pointing on; the window in front picks readPage or readFile; 14 mutations
-  caught; the packaged check passed; spec.md §9 M43c). **M43c part 2 is built** (2026-12-16: "Choose a file…" on
-  the no-file reply opens Windows' open-file dialog on that press only; the file picked runs as a job; 12 mutations
-  caught). Her live pass 2026-12-17: §11 15 of 15 ticked, no findings
-  (the checklist 50 of 56). **M44 (task engine, desktop) closed 2026-12-18, plan approved by Sejal 2026-12-17**
-  (`docs/M44-plan.md`). The §2 change is recorded. **M44a (recon) is done** (R1 to R5 run by her,
-  `docs/M44a-recon-runs.md`; fixtures in `tests/fixtures/uia/m44`). **M44b (the engine against fakes) is built**
-  (2026-12-17: `core/task/`, every step through `runStep`; 27 mutations caught; nothing offered to a model until
-  M44e). **M44c (Show me) is built** (2026-12-17: `pointTo`, a held box, her press judged in DIP, one shared click
-  watcher, the notch row; a step's line shown, not spoken, her answer; 28 mutations caught; its real-shell check
-  `ask-recon task-step` runs on her say; her run passed 3 of 3). **M44d (Do it) is built** (2026-12-17: the do tools
-through `runStep`, the risky names and closed keys in core, ordinary windows only, the control found again exactly
-once before each act (`FIND` then `DOACT`), typing checked against the focus, no mouse clicks; its real-shell check
-`ask-recon task-act` runs on her say). **M44e (wiring and words) is started, its own plan approved 2026-12-17**: M44e-1
-(the focus recon, her four runs: Alt then `SetForegroundWindow` 8 of 8) and M44e-2 (a running task lives in the jobs
-notch, the hotkey pauses it; 19 mutations caught) are done. M44e-3 (the window reader by root owner, the focus
-hand-back as measured, main's `TaskSetup`; 33 of 34 mutations, the last equivalent) and M44e-4 (`task` offered with
-Pointing on and OpenAI, a stub saying why otherwise, one prompt line; 9 of 9) are built. The eval ran on her say (spec.md §9 M44e:
-chat 45 of 45, Realtime 42 of 45 after the wording fix; loop 14 of 15). **M44 closed 2026-12-18 with named gaps**
-(`docs/M44-live-checklist.md`: 40 of 41 ticked; spec.md §9 M44): 5.4, a browser walkthrough going round (F12,
-measured: the menu is taller than her screen), carried to M45; R.7 and R.8's Notepad control not run; F3 still Show me
-about 1 in 3 on Realtime; F5 a hearing fault, queued; F13's wording deferred on her say. **M45 (task engine, websites, in all her browsers)
-closed 2026-12-24 with named gaps** (`docs/M45-live-checklist.md`: 33 of 40, the re-watch 11 of 16, then 4 of 5; spec.md §9 M45), plan approved by Sejal 2026-12-18 in Plan Mode (`docs/M45-plan.md`, from `docs/M45-handover.md`; the §2
-change is recorded, "Added after v0 (M45)"). It has one page engine in core and three tiers into a browser: CDP over
-the agent's Chrome port; CDP through a Voice Agent extension (`chrome.debugger` with native messaging, HeyClicky's way)
-in Chromium browsers; and UI Automation as the fallback (Firefox, or no extension), where a press of anything with a
-risky name or id is confirmed (her call 2026-12-23; every button at first). Clicks are hit-tested CDP clicks, and her cursor never moves. Build order: M45a (docs, test site, recon) to
-M45h, then the eval on her say. M45a is done; Firefox is not measured (she has none), so M45f puts that to her. **M45b is
-built** (2026-12-19: `core/web/`, against captures of the local test site; nothing acts in a browser yet; 40 mutations
-caught). **M45c (acting in a page over CDP) is built** (2026-12-19: `core/browser/CdpTaskHands.ts` acts, `core/web/act.ts`
-judges; checked in a throwaway Chrome by `scripts/web-act-check.ts`; 48 mutations caught; Ctrl+C is confirmed now, on the
-desktop too). **M45d (entry and following) is built** (2026-12-19: `core/web/taskPages.ts`, `openSite`, `openApp` in a task,
-Settings added to the apps; `scripts/web-task-check.ts` and `scripts/task-windows-check.ts` passed; mutations in spec.md §9
-M45d). The app acts in web pages now, in the agent's own Chrome only. `openSite` is confirmed when her words don't name the
-site. Bringing a window forward is unseen on her desktop. **M45e (the extension) is built** (2026-12-19: `extension/`, `bridge/Bridge.cs`, `core/browser/` and
-`main/browser/`; she adds it in Settings → Accounts, "Your browsers"; Cancel on the browser's bar ends the task; `scripts/extension-check.ts --window`
-passed on a throwaway Chrome; 86 mutations caught). She has not added it to a browser yet. **M45f (the UI Automation fallback) is built** (2026-12-23: `core/web/plain.ts` and
-`plainPages.ts`, five host commands; Chrome, Brave and Edge without the extension, a risky name or id confirmed (her call 2026-12-23), guest
-windows worked in, fields refused by their words too, no download guard; Firefox, Opera, Vivaldi and Arc stay Show me until measured; `scripts/plain-task-check.ts`
-passed in throwaway Chrome and Brave; 64 mutations caught). **M45g is built** (2026-12-23: up to 50 controls out of view listed, `scrollTo`
-in both modes by ScrollItem or CDP, nothing out of view pointed at or acted on through UI Automation until scrolled to, the going-round stop in
-`core/task/circles.ts`; checked in throwaway Chrome, Brave and Edge; 55 of 57 mutations caught, 2 equivalent). **M45h (words, docs) is done** (2026-12-23:
-the task prompt's web lines, the chooser's line for sites, ARCHITECTURE.md §4o; its eval ran 2026-12-23 on her say: chat 42 of 42, Realtime 21 of 42 with the screen off and 33 of 42 with it on, whole
-tasks 23 of 24). Realtime's R1 to R3 have guards in code (2026-12-23, plan approved by her: `core/webRequest.ts` and
-`readerInsteadOfSummary`; 28 of 28 mutations; the eval scored on what the app runs: Realtime 36 of 42 screen off, 39 of 42 on,
-chat 42 of 42; spec.md §9 M45). The live checklist is written (`docs/M45-live-checklist.md`, 40 boxes; every check script
-passed on the final tree). **Her live pass 2026-12-24: 26 of 40 ticked, findings F1 to F18. The fixes are built the same day, plan approved
-by her** (spec.md §9 M45): pausing never hands the keyboard back; no extension no longer fails; her words reach a task in more shapes
-(`core/webRequest.ts`); a search she asked for and a tick in a form don't ask (§2 changed, her call); F11 is not to be built. 160 of 164 mutations
-caught (2 equivalent, 2 in dead conditions since removed); the eval: Realtime 27 of 27 and 25 of 27 on her pass's phrases, every old case held; **her re-watch ticked 10 of 16**. Its R1 (the box stayed when its control moved: Exit came under it) and R2 (a flash on the next page) are fixed, 24 mutations
-caught; R3 (a quick search answering with a question) is fixed in its wording, measured on 20 searches (6 of 6 asked back before, 0 of 14 after).
-Her look 2026-12-24: 4 of 4. It found R4 (the wrong menu once was stopped as "going round") and R5
-(a scroll took a step number), both fixed, 9 mutations caught, seen by her (11.21). The close-out found that R2's fix had never run in the app (`TaskPages` dropped the signal): fixed, 5 mutations caught, her look owed
-(11.22). After it: the talk about keys and the speed-ups she put off until M45 closed, then M46, which needs its own plan. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
-  1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
-  Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
-  (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
-  caption shows the sentence as written) is built and its re-watch is owed**
-  (`docs/caption-live-checklist.md`). **M37's finding 1 (Notepad's font points at Settings, not
-  at "View") is built and re-watched, 3 of 4** (`docs/notepad-font-live-checklist.md`). Its F3 (the
-  island covered what it pointed at) is fixed and re-watched; its F4 (a tall island has no clear
-  place, so the marker can still be drawn on it) is left as a known limit on her say; its F2 (a
-  "how do I" question answered in words) is queued. M34's seven: memory
-  housekeeping ("forget", stored junk, bare channel facts), the unknown-channel gap,
-  paraphrased first writes refused, "Samurai is this."-shaped writes rule B cannot see, Win+H
-  voice typing marked `typed`, the missing "#" (cause still unknown), and the older queue). Do
-  not jump ahead. Each milestone must run and be committable
-  before starting the next.
+- **Start with `docs/STATUS.md`**: one page, what is open, next and queued. Then read `spec.md` §2 and the sections your
+  change touches, and ARCHITECTURE.md's part for it. Finished milestones are in `docs/milestones/`, one file each; "spec.md §9
+  M44" means `docs/milestones/M44.md`. Read one when your change touches what it built.
+- **Build milestone by milestone** (spec.md §9). Do not jump ahead, and start nothing without a person's say. Each milestone gets
+  its own Plan Mode plan and §2 change first; until then §2 and the guardrails below stand as written. Each milestone must run and
+  be committable before starting the next.
+- **Write status once, in `docs/STATUS.md`**, and a milestone's numbers and findings once, in its record. Not here, and not in
+  `docs/context/README.md`.
+- **Live checks go in one sitting.** The checklist is finished before she starts. She does every box and reports them together;
+  then every finding is fixed together, checked together, and seen in one re-watch. Only a blocker interrupts: something that
+  acts where it shouldn't, or that stops the rest of the list. The steps are in `/milestone-closeout`.
 - **Respect the scope guardrails** (spec.md §2, which is the list — this is a summary of it).
   If a task seems to need anything still OUT of scope (mouse clicks, any vision-driven clicking
   or a point from a model (M46), acting in web pages beyond M45's tiers, a Mac/Linux shell, an agent loop
@@ -264,7 +151,8 @@ patterns behind them — each cost a real debugging session.
   six were pinned and one — "code-fixed arguments beat the model's" — was not: Linear's schemas
   reject the key before the merge is reached, so no test with the real definition could tell
   which side won. It needed a definition written to *allow* the key. When a suite passes first
-  time, break the code and check the suite notices. And do the breaking with the Edit tool — two "surviving" mutations in
+  time, break the code and check the suite notices. And do the breaking with `node scripts/mutate.mjs <list>`, which works in
+  copies of the repo and refuses a change that doesn't land (or with the Edit tool) — two "surviving" mutations in
   M19 were `sed`/heredoc edits that silently matched nothing, which is the same failure one
   level up: a check that reported nothing wrong because it never ran.
 - **Recon the failure shapes, not just the happy path.** Linear reports every failure as a
@@ -678,5 +566,5 @@ missing and a live test found it.
 The full close-out procedure is the `/milestone-closeout` skill
 (`.claude/skills/milestone-closeout/`): the mutation pass, the live checklist
 (`docs/M<N>-live-checklist.md`, written before the live pass), the stop for a person's live
-results, and the doc updates — including re-checking this file's scope and status lines and
-the status index in `docs/context/README.md`.
+results, and the doc updates — including re-checking this file's scope lines and
+`docs/STATUS.md`.

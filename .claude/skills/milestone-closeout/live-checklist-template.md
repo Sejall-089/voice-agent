@@ -28,6 +28,15 @@
 Run `npm run dev`. (The sandbox sets `ELECTRON_RUN_AS_NODE=1`; clear it first or the app boots
 as plain node.) Restart it after pulling: the main process is built once at startup.
 
+**How to go through it**
+
+- **One sitting, every box, then one report**, for example: "1.1 to 1.4 worked, 2.1 didn't: it said …, 3.2
+  skipped". A box that fails is a finding: note what you saw, and go on to the next one.
+- Stop and say so at once only if something is acted on, sent or typed where it shouldn't be, or if
+  the rest can't be done.
+- Everything found is then fixed together, and comes back as one short list to look at again.
+- <About how many minutes, and where a good place to pause is.>
+
 **Before you start**
 
 - <`.env` variables this run needs, by NAME only — quoted if a value can start with `#`.>

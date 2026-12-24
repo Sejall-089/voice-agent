@@ -1485,7 +1485,7 @@ pages and private windows are never acted on. Plan `docs/M45-plan.md`; ARCHITECT
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
 Releases. Read it, then press **Publish**.
 
-**Next: roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
+**What is open and next: [STATUS.md](STATUS.md). The longer plan is roadmap v2 (approved 10 Dec 2026, `docs/capabilities-roadmap.md`).** It covers two
 things: the app used by many people, and doing tasks by voice. In order:
 1. Moving off the speech-to-text model OpenAI retires on 26 Feb 2027 (M40).
 2. Hearing faster: streaming while you speak, hold-to-talk, and cloud dictation (M41).
