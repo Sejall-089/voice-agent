@@ -48,6 +48,7 @@ const WORKING: Readonly<Record<string, string>> = {
   Create: "Creating…",
   Move: "Moving…",
   Change: "Changing…",
+  Save: "Saving…",
 };
 export function workingLine(approveLabel: string): string {
   const first = approveLabel.trim().split(/\s+/)[0] ?? "";

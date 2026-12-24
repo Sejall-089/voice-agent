@@ -36,6 +36,7 @@ const MENU = buildRegistry({
   pointing: true,
   connectors,
   jobs: true,
+  routines: true,
 });
 
 const APPROVED: Readonly<Record<string, "ok" | "foreground-only">> = {
@@ -48,6 +49,7 @@ const APPROVED: Readonly<Record<string, "ok" | "foreground-only">> = {
   moveEvent: "ok",
   sendMessage: "ok",
   jobStatus: "ok",
+  createRoutine: "ok", // M47d: plans her words and saves them; nothing on screen is read or touched
   tellTime: "ok", // M25: reads the clock; nothing on screen is touched
   linear__create_issue: "ok",
   linear__search_issues: "ok",

@@ -27,6 +27,7 @@ export const CANCELLED_BY_YOU = "You cancelled that, so I stopped there.";
 // started, so nothing went out. Said only where that is true (`cancelledWording`).
 export const CANCELLED_NOTHING_SENT = "Cancelled. Nothing was sent.";
 export const CANCELLED_NOTHING_CREATED = "Cancelled. Nothing was created.";
+export const CANCELLED_NOTHING_SAVED = "Cancelled. Nothing was saved.";
 
 // M39d. What a job cancelled at the gate says, chosen by code from the tool's own fixed fields,
 // never by a model (CLAUDE.md, M21: say which phase).
@@ -49,6 +50,7 @@ export function cancelledWording(input: {
   const label = input.confirmLabel ?? (input.confirmGated ? "Send" : "");
   if (/^Send\b/.test(label)) return CANCELLED_NOTHING_SENT;
   if (/^Create\b/.test(label)) return CANCELLED_NOTHING_CREATED;
+  if (/^Save\b/.test(label)) return CANCELLED_NOTHING_SAVED;
   return CANCELLED_BY_YOU;
 }
 

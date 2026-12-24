@@ -25,6 +25,7 @@ import { elaborateTool } from "./tools/elaborate.ts";
 import { pointAtTool } from "./tools/pointAt.ts";
 import { readPageTool } from "./tools/readPage.ts";
 import { readFileTool } from "./tools/readFile.ts";
+import { createRoutineTool } from "./tools/createRoutine.ts";
 import { jobStatusTool } from "./tools/jobStatus.ts";
 import { tellTimeTool } from "./tools/tellTime.ts";
 
@@ -108,6 +109,9 @@ export const pointingTools: Tool[] = [pointAtTool, readPageTool, readFileTool];
 // predates M23 — is never offered a tool that could only ever say "nothing is running".
 export const jobTools: Tool[] = [jobStatusTool];
 
+// Routines (M47d). Gated on there being somewhere to keep them, as `jobTools` is.
+export const routineTools: Tool[] = [createRoutineTool];
+
 export interface RegistryOptions {
   // Whether a Chrome to drive is actually configured.
   gmail: boolean;
@@ -135,6 +139,8 @@ export interface RegistryOptions {
   connectors?: readonly Tool[];
   // Optional (defaults to not offered) — whether this run has job records (M23).
   jobs?: boolean;
+  // M47d. Optional (defaults to not offered) — whether this run keeps routines.
+  routines?: boolean;
   // M35. A feature that is NOT configured, with its fixed "not set up" sentence (core/setup.ts).
   // Its tools go on the menu as themselves, carrying the sentence, and the planner refuses any
   // plan naming one before anything runs (core/chain.ts, `checkNotSetUp`). A feature passed as
@@ -177,6 +183,7 @@ export function buildRegistry(options: RegistryOptions): Tool[] {
   if (options.pointing === true) tools.push(...pointingTools);
   else tools.push(...stubs(pointingTools, missing.pointing, "pointing"));
   if (options.jobs === true) tools.push(...jobTools);
+  if (options.routines === true) tools.push(...routineTools);
   if (options.webSearch === true) tools.push(webSearchTool);
   else if (options.webSearch === false) tools.push(notSetUpTool(webSearchTool, SEARCH_NOT_SET_UP));
   // A connector tool is namespaced (`linear__create_issue`), so it cannot share a name with a
@@ -200,6 +207,7 @@ export function findTool(name: string): Tool | undefined {
     ...speechTools,
     ...pointingTools,
     ...jobTools,
+    ...routineTools,
     webSearchTool,
   ].find((tool) => tool.name === name);
 }

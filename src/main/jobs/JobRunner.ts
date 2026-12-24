@@ -230,7 +230,7 @@ function handleFor(manager: JobManager, id: string): JobHandle {
 
 // Nothing about the moment goes with it: nobody is asking, so nothing on the clipboard, on the screen or open in an
 // app was meant for it. There is no way to pass any of it here.
-const NOTHING_CAPTURED: Captured = {
+export const NOTHING_CAPTURED: Captured = {
   context: { selectedText: null, activeApp: null, activeWindowTitle: null },
   planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 0, screenBytes: 0 },
 };

@@ -1,0 +1,139 @@
+import { randomUUID } from "node:crypto";
+import { InMemoryActionLog } from "../../core/actionLog.ts";
+import { InMemoryChainState } from "../../core/chainState.ts";
+import { ClipboardMemory } from "../../core/clipboardMemory.ts";
+import { UserFixableError } from "../../core/errors.ts";
+import { JobShell, type ForegroundShell } from "../../core/jobs/JobShell.ts";
+import { OPEN_GATE } from "../../core/jobs/gate.ts";
+import { TOO_MANY, type RoutineCheck, type RoutineDraft, type RoutineKeeper, type RoutineSaved } from "../../core/routines/draft.ts";
+import { NOTHING_TO_READ, ROUTINE_SENDS } from "../../core/routines/menu.ts";
+import { MAX_ROUTINES, type RoutineEdit, type RoutineStore } from "../../core/routines/RoutineStore.ts";
+import { localNow, nextInWords, slotNow } from "../../core/routines/schedule.ts";
+import { InMemorySpeechStore } from "../../core/speechStore.ts";
+import type { LLMClient, Tool } from "../../core/types.ts";
+import { neverReached, NOTHING_CAPTURED } from "../jobs/JobRunner.ts";
+import { buildRoutinePlanner, type RoutineSurfaces } from "./routinePlanner.ts";
+
+// Checking and saving a routine (M47d).
+//
+// THE CHECK IS A RUN WITH NOTHING BEHIND IT. Her words go through the very planner a 9:00 run uses, over the same menu,
+// so what is refused then is refused now, in the same words. What it can't do is act: every tool on the menu it is given
+// has its handler taken out (`hollow`), and what it would show, say, log or ask goes nowhere.
+
+export const NOT_CHECKED = "I couldn't work out how to do that, so nothing was saved. Try saying it another way.";
+
+export const NOT_REACHED = "I couldn't reach OpenAI to check that, so nothing was saved. Check your internet connection, then ask again.";
+
+// Stands for what a step would have found, where a later step is handed it.
+const STAND_IN = "(what this step finds)";
+
+interface Tried {
+  tools: string[];
+  // The first refusal in the tool's own words. A plan of several steps would wrap it in "step 2 of 3 stopped".
+  refused: string | null;
+}
+
+// A tool that is asked everything a run would ask it before acting, and then does nothing.
+function hollow(tool: Tool, tried: Tried): Tool {
+  if (tool.notSetUp !== undefined) return tool;
+  // Not its narration, its question or what it says after: they are about an act there won't be.
+  const { narrate: _narrate, confirmSummary: _summary, speakConfirm: _asks, speakResult: _says, ...rest } = tool;
+  return {
+    ...rest,
+    risk: "safe",
+    prepare: async (args, deps) => {
+      try {
+        const reads = typeof tool.readsContext === "function" ? tool.readsContext(args) : tool.readsContext === true;
+        // What she copied, which a run never has. (`readSchedule` declares it too, and reads the calendar.)
+        if (reads && tool.name !== "readSchedule") throw new UserFixableError(NOTHING_TO_READ);
+        return (await tool.prepare?.(args, { ...deps, llm: NO_MODEL })) ?? args;
+      } catch (error) {
+        if (error instanceof UserFixableError) tried.refused ??= error.message;
+        throw error;
+      }
+    },
+    handler: () => {
+      tried.tools.push(tool.name);
+      return Promise.resolve(STAND_IN);
+    },
+  };
+}
+
+// The check costs one planning call, and no other.
+const NO_MODEL: LLMClient = {
+  chooseTool: () => Promise.reject(new Error("the check plans once")),
+  complete: () => Promise.resolve(STAND_IN),
+};
+
+export async function checkRoutine(surfaces: RoutineSurfaces, shell: ForegroundShell, what: string): Promise<RoutineCheck> {
+  const tried: Tried = { tools: [], refused: null };
+  // A job nobody is in front of, so JobShell sends everything it is given to `record`, and opens nothing.
+  const nobody = {
+    id: "check",
+    isAttached: () => false,
+    record: () => undefined,
+    takeConfirmPermit: () => "none" as const,
+    isCancelled: () => false,
+    inTask: () => false,
+  };
+  const planner = buildRoutinePlanner(
+    surfaces,
+    {
+      shell: new JobShell(shell, nobody, Promise.resolve(NOTHING_CAPTURED.context)),
+      log: new InMemoryActionLog(),
+      chain: new InMemoryChainState(),
+      speech: new InMemorySpeechStore(),
+      gate: OPEN_GATE,
+      clipboard: new ClipboardMemory(),
+    },
+    "any",
+    (tool) => hollow(tool, tried),
+  );
+  const { status, result } = await planner.run(what, NOTHING_CAPTURED);
+  if (status === "ok" || status === "answered") {
+    return { ok: true, sends: ROUTINE_SENDS.filter((name) => tried.tools.includes(name)) };
+  }
+  return { ok: false, sentence: tried.refused ?? result ?? NOT_CHECKED };
+}
+
+export interface RoutineKeeperDeps {
+  store: RoutineStore;
+  surfaces: () => RoutineSurfaces;
+  shell: ForegroundShell;
+  now: () => number;
+  log: (line: string) => void;
+}
+
+export class Routines implements RoutineKeeper {
+  constructor(private readonly deps: RoutineKeeperDeps) {}
+
+  full(): boolean {
+    return this.deps.store.list().length >= MAX_ROUTINES;
+  }
+
+  async check(what: string): Promise<RoutineCheck> {
+    const checked = await checkRoutine(this.deps.surfaces(), this.deps.shell, what).catch((error: unknown): RoutineCheck => {
+      if (neverReached(error)) return { ok: false, sentence: NOT_REACHED };
+      throw error;
+    });
+    this.deps.log(`[routines] checked: ${checked.ok ? `ok, sends with ${checked.sends.join(", ") || "nothing"}` : "refused"}`);
+    return checked;
+  }
+
+  save({ what, schedule, sends }: RoutineDraft): RoutineSaved {
+    const { store, now, log } = this.deps;
+    const at = localNow(now());
+    // Slots up to this minute are not its own, so one made at 10:00 for 9:00 first runs on its next day.
+    const routine = { id: `r-${randomUUID().slice(0, 8)}`, what, schedule, sends, paused: false, activeFrom: slotNow(at) };
+    if (!store.add(routine, now())) return { ok: false, sentence: TOO_MANY };
+    log(`[routines] ${routine.id}: saved`);
+    return { ok: true, next: nextInWords(routine, at, false) };
+  }
+
+  edit(id: string, { what, schedule, sends }: RoutineDraft): boolean {
+    const edit: RoutineEdit = { what, schedule, sends, activeFrom: slotNow(localNow(this.deps.now())) };
+    const done = this.deps.store.edit(id, edit);
+    if (done) this.deps.log(`[routines] ${id}: edited`);
+    return done;
+  }
+}

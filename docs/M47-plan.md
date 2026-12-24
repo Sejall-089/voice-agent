@@ -115,7 +115,7 @@ Each part runs, is tested and is committed and pushed before the next.
 
 **M47d. Creating by asking**
 - `src/core/tools/createRoutine.ts`: arguments are only words, days and time. The check (rule 3) runs in `prepare`; the confirm button says "Save routine".
-- After the first save, once: "Start Voice Agent with Windows, so routines don't miss their time?" with its own button. Installed app only.
+- (The offer to start with Windows after the first save is in M47f, with the switch it turns on.)
 - **Paid eval, only on her say when I get there:** about 20 phrases, 3 tries each, with fake connectors. It covers phrases that should make a routine,
   phrases that must not ("what's on at 9?", "a meeting every Monday at 9"), and what a routine plans at run time. Estimate under $0.50; it stops at $1.
 
@@ -125,6 +125,7 @@ Each part runs, is tested and is committed and pushed before the next.
 - An edit goes through the same check as saving. Main validates everything the page sends.
 
 **M47f. Launch at login**
+- After the first save, once: "Start Voice Agent with Windows, so routines don't miss their time?" with its own button. Installed app only.
 - `src/main/loginItem.ts` over `app.setLoginItemSettings`, with `--at-login`: no window opens at such a start. The switch is on the Routines page and reads Windows' real state, so it
   can say "Windows has this turned off in Task Manager".
 - From source the switch is greyed, with the reason.

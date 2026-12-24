@@ -21,6 +21,7 @@ const BUILT_IN = buildRegistry({
   speech: true,
   pointing: true,
   jobs: true,
+  routines: true,
 });
 
 // Every connector tool, from the definitions themselves, under the name the model sees. Read from
@@ -61,6 +62,7 @@ const APPROVED: Record<string, string> = {
   elaborate: "read out the rest of the last answer",
   pointAt: "point at something on screen",
   jobStatus: "check your background jobs",
+  createRoutine: "save a routine",
   linear__create_issue: "create a Linear issue",
   linear__search_issues: "search Linear issues",
   linear__get_issue: "read a Linear issue",
@@ -70,8 +72,8 @@ const APPROVED: Record<string, string> = {
 };
 
 describe("every tool's plan phrase", () => {
-  it("covers all 31 tools, and is the approved phrase for each", () => {
-    expect(ALL).toHaveLength(31);
+  it("covers all 32 tools, and is the approved phrase for each", () => {
+    expect(ALL).toHaveLength(32);
     expect(Object.fromEntries(ALL)).toEqual(APPROVED);
   });
 

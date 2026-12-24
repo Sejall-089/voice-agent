@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CANCELLED_BY_YOU,
   CANCELLED_NOTHING_CREATED,
+  CANCELLED_NOTHING_SAVED,
   CANCELLED_NOTHING_SENT,
   cancelledWording,
 } from "../src/core/jobs/messages.ts";
@@ -17,6 +18,7 @@ describe("cancelledWording", () => {
     expect(lone("Send reply")).toBe(CANCELLED_NOTHING_SENT);
     expect(lone("Create issue")).toBe(CANCELLED_NOTHING_CREATED);
     expect(lone("Create event")).toBe(CANCELLED_NOTHING_CREATED);
+    expect(lone("Save routine")).toBe(CANCELLED_NOTHING_SAVED);
     expect(lone("Move event")).toBe(CANCELLED_BY_YOU);
     expect(lone("Change it")).toBe(CANCELLED_BY_YOU);
     // No label on a gated tool: the dialog's button would have said "Send", so it is a send.

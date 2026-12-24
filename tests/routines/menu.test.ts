@@ -22,7 +22,7 @@ const connectors = loadConnectorTools({
   readKey: () => "unused",
   connect: (def) => new UnavailableConnection(def.label),
 }).tools;
-const APP = buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, connectors, jobs: true, webSearch: true });
+const APP = buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, connectors, jobs: true, routines: true, webSearch: true });
 
 const EMAIL = "A routine can't read or write email yet.";
 const EVENTS = "A routine can't add or move calendar events. It can read your calendar.";
@@ -38,6 +38,7 @@ const EXPECTED: Readonly<Record<string, string>> = {
   remember: "A routine can't change what I remember.",
   rewrite: COPIED, readPage: COPIED, readFile: COPIED,
   pointAt: SCREEN, openTarget: SCREEN, openApp: SCREEN, searchSpotify: SCREEN, systemVolume: SCREEN, mediaControl: SCREEN,
+  createRoutine: "A routine can't make another routine.",
   elaborate: NOT_IN_A_ROUTINE, jobStatus: NOT_IN_A_ROUTINE,
 };
 

@@ -26,12 +26,12 @@ export interface RoutineSurfaces {
   webSearch: NonNullable<PlannerArgs[21]>;
 }
 
-export function buildRoutinePlanner(surfaces: RoutineSurfaces, parts: JobPlannerParts, sends: readonly string[]): Planner {
+export function buildRoutinePlanner(surfaces: RoutineSurfaces, parts: JobPlannerParts, sends: "any" | readonly string[], as: (tool: Tool) => Tool = (tool) => tool): Planner {
   return new Planner(
     // The chat model: a run has no press, so no Realtime session.
     surfaces.llm,
     parts.shell,
-    routineMenu(surfaces.tools, sends),
+    routineMenu(surfaces.tools, sends).map(as),
     surfaces.memory,
     parts.log,
     surfaces.sender,

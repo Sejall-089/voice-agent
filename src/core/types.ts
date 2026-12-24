@@ -3,6 +3,7 @@
 //
 // /core is OS-agnostic: it imports the OSShell contract TYPE-ONLY (OSShell.ts has no
 // electron import), which keeps /core free of electron per spec.md §10.
+import type { RoutineKeeper } from "./routines/draft.ts";
 import type { ResultSource } from "./resultLinks.ts";
 import type { SearchAnswer } from "./llm/searchResponse.ts";
 import type {
@@ -843,6 +844,8 @@ export interface ToolDeps {
   //     chain its result goes to a later step through `{stepN}`, and a clipboard write there
   //     replaced what the user had copied, with no copy kept.
   chained: boolean;
+  // M47d. Her routines. Absent in a run of one, and in every planner built without them.
+  routines?: RoutineKeeper;
   // M22. Which Slack channels exist, asked of Slack itself — present ONLY in bot mode (main.ts
   // passes it when SLACK_BOT_TOKEN is set). Read-only: it can look a name up and nothing else.
   // `sendMessage` uses it to refuse a channel Slack does not have before any dialog.
@@ -924,6 +927,8 @@ export interface PrepareDeps {
   chained: boolean;
   channelDirectory?: ChannelDirectory;
   senderMode?: "bot";
+  // M47d. Checks a routine's words, and saves nothing: `save` is the handler's, after her yes.
+  routines?: Pick<RoutineKeeper, "full" | "check">;
 }
 
 // What a chain's pre-flight hands a tool's own checks (M22): the plan's steps as WRITTEN — before

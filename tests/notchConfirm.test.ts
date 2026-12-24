@@ -74,6 +74,7 @@ describe("workingLine — between the yes and the result", () => {
     ["Create event", "Creating…"],
     ["Move event", "Moving…"],
     ["Change it", "Changing…"],
+    ["Save routine", "Saving…"],
     ["  Send  ", "Sending…"],
     ["Launch rocket", "Working on it…"],
     ["", "Working on it…"],

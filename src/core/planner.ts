@@ -1,3 +1,4 @@
+import type { RoutineKeeper } from "./routines/draft.ts";
 import { createHash } from "node:crypto";
 import { endSentence, runTask, startSentence, type TaskEnd, type TaskSetup, type TaskStepDeps } from "./task/engine.ts";
 import { decideMode } from "./task/mode.ts";
@@ -326,6 +327,8 @@ export class Planner {
     // offered, and a task the model starts is refused with this sentence and its "Set up" look. Absent with no
     // engine: `task` is not offered at all.
     private readonly taskOff?: TaskOff,
+    // M47d. Her routines, for `createRoutine` alone.
+    private readonly routines?: RoutineKeeper,
   ) {
     // M44d. Every row the planner writes goes through the tool's `loggedArgs` (core/loggedArgs.ts): a task's typed
     // text is kept as its length. Looked up by name in the registry and the task tools, at write time.
@@ -816,6 +819,13 @@ export class Planner {
     }
   }
 
+  // Two of the keeper's three functions, bound, so a `prepare` holds nothing that saves.
+  private routineCheck(): Pick<PrepareDeps, "routines"> {
+    const { routines } = this;
+    if (routines === undefined) return {};
+    return { routines: { full: () => routines.full(), check: (what) => routines.check(what) } };
+  }
+
   private menuNames(): string[] {
     return this.registry.map((tool) => tool.name);
   }
@@ -955,6 +965,7 @@ export class Planner {
       ...(step.task === undefined ? {} : { task: step.task }),
       ...(this.channelDirectory === undefined ? {} : { channelDirectory: this.channelDirectory }),
       ...(this.jobs === undefined ? {} : { jobs: this.jobs }),
+      ...(this.routines === undefined ? {} : { routines: this.routines }),
     };
 
     // 5a. Let the tool settle what this call will actually do (M21, `Tool.prepare`).
@@ -991,6 +1002,7 @@ export class Planner {
         ...(this.channelDirectory === undefined ? {} : { channelDirectory: this.channelDirectory }),
         // M33. The sender's mode, and only when it is "bot": absent, these keys are unchanged.
         ...(this.sender.mode === "bot" ? { senderMode: "bot" as const } : {}),
+        ...this.routineCheck(),
       };
       try {
         args = await tool.prepare(resolved, preparing);

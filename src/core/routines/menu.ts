@@ -34,6 +34,7 @@ export const NOT_SAVED_WITH_THAT = "This routine wasn't saved to send or create 
 const EMAIL = "A routine can't read or write email yet.";
 const CALENDAR_CHANGES = "A routine can't add or move calendar events. It can read your calendar.";
 const COPIED = "A routine can't use what you copied or what is on your screen.";
+export const NOTHING_TO_READ = COPIED;
 const SCREEN = "A routine can't open or control anything on your screen.";
 
 const WHY_NOT: Readonly<Record<string, string>> = {

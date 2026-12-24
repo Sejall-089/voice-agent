@@ -75,6 +75,8 @@ import { claimSingleInstance } from "./singleInstance.ts";
 import { parseLaunchOptions } from "./launchOptions.ts";
 import { createRoutineJobs } from "./jobs/JobRunner.ts";
 import { buildRoutinePlanner } from "./routines/routinePlanner.ts";
+import { Routines } from "./routines/routineKeeper.ts";
+import type { RoutineSurfaces } from "./routines/routinePlanner.ts";
 import { RoutineRunner } from "./routines/RoutineRunner.ts";
 import { SqliteRoutineStore } from "../core/routines/RoutineStore.ts";
 import { createSettingsWindow, registerSettingsIpc } from "./settings/electronSettingsWindow.ts";
@@ -952,6 +954,7 @@ app.whenReady().then(async () => {
     connectorStubs: connectorTools.stubs,
     // M23. There are job records to report on, so `jobStatus` is on the menu.
     jobs: true,
+    routines: true,
     // M43a. On the menu as itself with OpenAI, as a stub saying so with another provider.
     webSearch: webSearch !== null,
     notSetUp: {
@@ -1156,6 +1159,19 @@ app.whenReady().then(async () => {
   let taskSetup: TaskSetup | undefined;
   // And why there is none, when there is none: `task` stays on the menu and refuses with it.
   let taskOff: TaskOff | undefined;
+  // M47. What a routine's planner is given of the app, at a run and at the check before it is saved.
+  const routineSurfaces = (): RoutineSurfaces => ({
+    llm,
+    tools,
+    memory,
+    sender,
+    calendar: calendar ?? new UnavailableCalendar(),
+    channelDirectory: slackDirectory ?? undefined,
+    jobs,
+    webSearch: webSearch ?? new UnavailableWebSearch(),
+  });
+  const routineStore = new SqliteRoutineStore(db);
+  const routineKeeper = new Routines({ store: routineStore, surfaces: routineSurfaces, shell, now: appNow, log: (line) => console.log(line) });
   const buildPlanner = (parts: JobPlannerParts): Planner =>
     new Planner(
       // M37b. The instruction's own Realtime client when its press has a session; else the chat model.
@@ -1192,6 +1208,7 @@ app.whenReady().then(async () => {
       // M44e. Tasks (core/task/engine.ts), or why there are none.
       taskSetup,
       taskOff,
+      routineKeeper,
     );
 
   // The speech queue, wired both ways: the session plays THROUGH the shell, and the shell
@@ -1708,7 +1725,6 @@ app.whenReady().then(async () => {
 
   // M47c. Routines. After the jobs notch, which is where a run shows, and after `jobs.restore()`, which has already marked
   // a run the app's last stop cut off.
-  const routineStore = new SqliteRoutineStore(db);
   const routines = new RoutineRunner({
     store: routineStore,
     start: createRoutineJobs({
@@ -1718,21 +1734,7 @@ app.whenReady().then(async () => {
       speech: speechStore,
       now: appNow,
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      buildPlanner: (parts, sends) =>
-        buildRoutinePlanner(
-          {
-            llm,
-            tools,
-            memory,
-            sender,
-            calendar: calendar ?? new UnavailableCalendar(),
-            channelDirectory: slackDirectory ?? undefined,
-            jobs,
-            webSearch: webSearch ?? new UnavailableWebSearch(),
-          },
-          parts,
-          sends,
-        ),
+      buildPlanner: (parts, sends) => buildRoutinePlanner(routineSurfaces(), parts, sends),
     }),
     jobs,
     overLimit: () => {
