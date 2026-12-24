@@ -8,13 +8,13 @@ const ELECTRON = ["C:\\x\\electron.exe", "."];
 
 describe("parseLaunchOptions", () => {
   it("nothing passed: the real data folder and .env, as before", () => {
-    expect(parseLaunchOptions(ELECTRON, false)).toEqual({ dataDir: null, ignoreEnv: false, clockOffsetMs: 0 });
+    expect(parseLaunchOptions(ELECTRON, false)).toEqual({ dataDir: null, ignoreEnv: false, clockOffsetMs: 0, atLogin: false });
   });
 
   it("reads the data folder and --ignore-env", () => {
     expect(
       parseLaunchOptions([...ELECTRON, "--data-dir=C:\\Users\\me\\AppData\\Local\\Temp\\va-first-run", "--ignore-env"], false),
-    ).toEqual({ dataDir: "C:\\Users\\me\\AppData\\Local\\Temp\\va-first-run", ignoreEnv: true, clockOffsetMs: 0 });
+    ).toEqual({ dataDir: "C:\\Users\\me\\AppData\\Local\\Temp\\va-first-run", ignoreEnv: true, clockOffsetMs: 0, atLogin: false });
   });
 
   it("keeps a folder with spaces, and drops quotes that reached it", () => {
@@ -31,7 +31,14 @@ describe("parseLaunchOptions", () => {
       dataDir: null,
       ignoreEnv: false,
       clockOffsetMs: 0,
+      atLogin: false,
     });
+  });
+
+  // M47f.
+  it("knows a start Windows made at sign-in, in the installed app above all", () => {
+    expect(parseLaunchOptions(["C:\\x\\Voice Agent.exe", "--at-login"], true).atLogin).toBe(true);
+    expect(parseLaunchOptions([...ELECTRON, "--at-login"], false).atLogin).toBe(true);
   });
 
   // M47c.

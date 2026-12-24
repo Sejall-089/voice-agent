@@ -9,12 +9,14 @@
 // that could fail. The decision is three lines, and it is exactly the kind of three lines that
 // ships with the branches the wrong way round.
 
+import { AT_LOGIN } from "./loginItem.ts";
+
 // Just enough of electron's `app` to decide with — a narrow structural type, the way
 // instructionHotkey.ts declares what it needs rather than where it comes from.
 export interface SingleInstanceApp {
   requestSingleInstanceLock(): boolean;
   quit(): void;
-  on(event: "second-instance", listener: () => void): unknown;
+  on(event: "second-instance", listener: (event: unknown, argv: string[]) => void): unknown;
 }
 
 // Returns true when THIS process is the one instance and should go on to start up. Returns
@@ -29,6 +31,9 @@ export function claimSingleInstance(app: SingleInstanceApp, onSecondLaunch: () =
     app.quit();
     return false;
   }
-  app.on("second-instance", () => onSecondLaunch());
+  // M47f. Not when it is Windows starting the app at sign-in: that one shows nothing.
+  app.on("second-instance", (_event, argv) => {
+    if (!argv.includes(AT_LOGIN)) onSecondLaunch();
+  });
   return true;
 }

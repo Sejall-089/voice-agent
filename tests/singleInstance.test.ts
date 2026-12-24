@@ -9,7 +9,7 @@ import { claimSingleInstance } from "../src/main/singleInstance.ts";
 // another process, never during the call that registered it.
 function fakeApp(lockGranted: boolean) {
   const calls: string[] = [];
-  let listener: (() => void) | null = null;
+  let listener: ((event: unknown, argv: string[]) => void) | null = null;
   return {
     calls,
     app: {
@@ -20,12 +20,12 @@ function fakeApp(lockGranted: boolean) {
       quit: () => {
         calls.push("quit");
       },
-      on: (event: "second-instance", handler: () => void) => {
+      on: (event: "second-instance", handler: (event: unknown, argv: string[]) => void) => {
         calls.push(`on:${event}`);
         listener = handler;
       },
     },
-    secondLaunch: () => listener?.(),
+    secondLaunch: (...args: string[]) => listener?.({}, ["Voice Agent.exe", ...args]),
     hasListener: () => listener !== null,
   };
 }
@@ -48,6 +48,15 @@ describe("claimSingleInstance", () => {
     fake.secondLaunch();
     expect(shown).toBe(2);
     expect(fake.calls).not.toContain("quit");
+  });
+
+  // M47f.
+  it("Windows starting it at sign-in while it runs shows nothing", () => {
+    const fake = fakeApp(true);
+    let shown = 0;
+    claimSingleInstance(fake.app, () => (shown += 1));
+    fake.secondLaunch("--at-login");
+    expect(shown).toBe(0);
   });
 
   it("a second instance quits, reports false, and listens for nothing", () => {

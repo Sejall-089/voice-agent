@@ -198,7 +198,7 @@ export function VoiceAgent(): JSX.Element {
         )}
         {payload.firstRun && page === "accounts" && <p className="disclosure">{DISCLOSURE}</p>}
         {page === "history" && <History />}
-        {page === "routines" && <Routines />}
+        {page === "routines" && <Routines payload={payload} setPayload={setPayload} />}
         {page === "accounts" && (
           <Accounts payload={payload} spot={spot} onSaved={onSaved} reload={reload} onRestart={() => void onRestart("chrome")} />
         )}

@@ -11,8 +11,18 @@
 ; M45e. "Add to your browser" (src/main/browser/BrowserSetup.ts) writes two registry keys and a folder in the data folder.
 ; A real uninstall removes them; the keys only when they are this app's own, since the update check installs a second app.
 ; An open browser keeps the bridge program in that folder running: the file named "leave" ends it within half a second.
+;
+; M47f. "Start Voice Agent with Windows" (src/main/loginItem.ts) is one value under the app's own name, on by default. A real
+; uninstall takes it away, with Task Manager's note of it, only when it starts the app in this folder. An update keeps it.
 !macro customUnInstall
   ${ifNot} ${isUpdated}
+    ReadRegStr $R9 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_PACKAGE_NAME}"
+    StrLen $R8 '"$INSTDIR\'
+    StrCpy $R9 $R9 $R8
+    ${if} $R9 == '"$INSTDIR\'
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_PACKAGE_NAME}"
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${APP_PACKAGE_NAME}"
+    ${endIf}
     ReadRegStr $R9 HKCU "Software\Google\Chrome\NativeMessagingHosts\io.github.voiceagent.browser" ""
     ${if} $R9 == "$APPDATA\${APP_PACKAGE_NAME}\browser\host.json"
       DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\io.github.voiceagent.browser"

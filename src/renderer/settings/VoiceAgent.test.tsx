@@ -64,6 +64,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     tidyDictation: false,
     hearMyNames: false,
     crashReports: true,
+    startWithWindows: { on: true, canChange: true, note: null },
     chrome: { active: false, fromEnv: false, verified: false },
     browsers: { on: false, folder: "C:\\data\\browser\\extension", browsers: [] },
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
@@ -154,6 +155,11 @@ function fakeBridge(
       calls.push(["setTidyDictation", on]);
       current = { ...current, tidyDictation: on };
       return Promise.resolve({ tidyDictation: on });
+    },
+    // As main's: what Windows then has. Here it refuses to turn on.
+    setStartWithWindows: (on: boolean) => {
+      calls.push(["setStartWithWindows", on]);
+      return Promise.resolve({ on: false, canChange: true, note: on ? "Windows didn't save that." : null });
     },
     setCrashReports: (on: boolean) => {
       calls.push(["setCrashReports", on]);
@@ -1245,6 +1251,29 @@ describe("the Routines page", () => {
     await open({});
     expect(page().textContent).toContain("No routines yet.");
     expect(page().textContent).toContain("every weekday at 9, tell me the top AI news");
+  });
+
+  it("Start with Windows is ticked as Windows has it, and shows what Windows then has", async () => {
+    const { calls } = await open();
+    const box = (): HTMLInputElement => page().querySelector(".start-with-windows input") as HTMLInputElement;
+    expect(page().querySelector(".start-with-windows")!.textContent).toBe(
+      "Start Voice Agent with WindowsSo routines don’t miss their time. It starts quietly, with no window.",
+    );
+    expect(box().checked).toBe(true);
+    await click(box());
+    expect(box().checked).toBe(false);
+    await click(box());
+    expect(calls.filter(([name]) => name === "setStartWithWindows")).toEqual([["setStartWithWindows", false], ["setStartWithWindows", true]]);
+    expect(box().checked).toBe(false);
+    expect(page().querySelector(".env-note")?.textContent).toBe("Windows didn't save that.");
+  });
+
+  it("where it can't be changed, it is grey and says why", async () => {
+    const world = fakeBridge(payload({ startWithWindows: { on: false, canChange: false, note: "Only the installed app." } }));
+    await mount(world.bridge);
+    await goTo("Routines");
+    expect((page().querySelector(".start-with-windows input") as HTMLInputElement).disabled).toBe(true);
+    expect(page().querySelector(".env-note")?.textContent).toBe("Only the installed app.");
   });
 
   it("Run now, Pause and Resume send the id; a refusal is shown", async () => {

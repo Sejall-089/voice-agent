@@ -57,6 +57,7 @@ import {
   type HotkeyReply,
   type QuitReply,
   type SpendLimitReply,
+  type StartWithWindows,
   type SetupKeyReply,
   type TestSection,
 } from "../../core/settingsForm.ts";
@@ -117,6 +118,8 @@ export interface SettingsDeps {
   checks: SettingsChecks;
   // M42b. Whether crash reports are sent (src/main/recovery/CrashReporter.ts).
   crashReports: { isOn(): boolean; setOn(on: boolean): void };
+  // M47f. Starting with Windows (src/main/loginItem.ts).
+  loginItem: { view(): StartWithWindows; set(on: boolean): StartWithWindows; remove(): void };
   // M35 (B3). The agent's Chrome: launch it, or check the one that is open. `chromeActive`: Gmail and
   // Notion are on THIS run's menu already (so a passing check needs no restart).
   chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> };
@@ -208,7 +211,7 @@ export const DELETE_CONFIRM = {
   message: "Delete all your data?",
   detail:
     "This deletes your memory, the action log, your saved keys and settings, the logs, and the agent's Chrome profile, " +
-    "which signs that Chrome out of Gmail and Notion. The app closes the agent's Chrome and restarts. This can't be undone. " +
+    "which signs that Chrome out of Gmail and Notion. Your routines go too, and the app no longer starts with Windows. The app closes the agent's Chrome and restarts. This can't be undone. " +
     "Downloaded voice files are kept, in the speech folder inside your data folder.",
   confirm: "Delete everything",
   cancel: "Cancel",
@@ -222,7 +225,7 @@ export const CLEAR_HISTORY_CONFIRM = {
   detail:
     "This deletes your past instructions and their answers, and empties the app's log file. " +
     "Follow-up questions can't refer to anything from before. " +
-    "Remembered facts, your settings and your keys are kept, and so is anything still running or still listed in the notch. " +
+    "Remembered facts, your routines, your settings and your keys are kept, and so is anything still running or still listed in the notch. " +
     "This can't be undone.",
   confirm: "Clear history",
   cancel: "Cancel",
@@ -312,6 +315,7 @@ export function createSettingsIpc(
       tidyDictation: tidyDictation(deps.store),
       hearMyNames: hearMyNames(deps.store),
       crashReports: deps.crashReports.isOn(),
+      startWithWindows: deps.loginItem.view(),
       chrome: {
         active: deps.chromeActive,
         fromEnv: (config["CHROME_DEBUG_URL"]?.trim() ?? "") !== "",
@@ -480,6 +484,9 @@ export function createSettingsIpc(
       return { crashReports: deps.crashReports.isOn() };
     }),
 
+    // M47f. At once. What comes back is what Windows then has, which may not be what was asked.
+    "settings:set-start-with-windows": guarded("set-start-with-windows", async (on) => (typeof on === "boolean" ? deps.loginItem.set(on) : null)),
+
     // M42c. The setup's first step. Checked before it is saved, so that nobody restarts into a key that
     // can't work; the next step is written down first, because this restarts the app.
     "settings:setup-key": guarded("setup-key", async (typed, anyway) => {
@@ -587,7 +594,7 @@ export function createSettingsIpc(
       return { saved: true, sentence: `Saved the log as ${win32.basename(path)}.` } satisfies ExportReply;
     }),
 
-    // Confirm (native, fixed text) → stop the agent's Chrome → clear web storage → mark → restart.
+    // Confirm (native, fixed text) → stop the agent's Chrome → clear web storage → no more starting with Windows → mark → restart.
     // The deleting itself happens at the next start, before anything opens (src/main/data/wipe.ts).
     // A step that fails is logged and the rest goes on: the wipe then SAYS what it could not delete.
     "settings:delete-all": guarded("delete-all", async () => {
@@ -605,6 +612,7 @@ export function createSettingsIpc(
       } catch (error) {
         deps.log(`[settings] clearing web storage failed: ${describeFailure(error)}`);
       }
+      deps.loginItem.remove();
       deps.data.markWipe();
       if (deps.canRestart) {
         deps.relaunch();

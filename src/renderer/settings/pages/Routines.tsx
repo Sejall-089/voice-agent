@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HISTORY_UNDO_MS } from "../../../core/historySearch.ts";
+import type { SettingsPayload } from "../../../core/settingsForm.ts";
 import type { RoutineEditFields, RoutineItem, RoutineReply } from "../../../core/routines/page.ts";
 import { PauseIcon, PencilIcon, PlayIcon, TrashIcon } from "../settingsIcons.tsx";
 
@@ -9,6 +10,7 @@ import { PauseIcon, PencilIcon, PlayIcon, TrashIcon } from "../settingsIcons.tsx
 //     starts and ends by itself.
 //   - Run now, pause, edit, delete: each sends the routine's id. An edit is checked by main as a new routine is, which
 //     takes a few seconds, and a refusal is shown under the fields with nothing lost.
+//   - Start with Windows (M47f) shows what Windows has, on by default.
 //   - Delete is instant, with Undo for HISTORY_UNDO_MS. The delete itself waits in main, and the routine doesn't run.
 
 export const REFRESH_MS = 2_000;
@@ -25,7 +27,14 @@ const DAYS = [
 
 type Toast = { kind: "undo"; id: string } | { kind: "note"; sentence: string };
 
-export function Routines(): JSX.Element {
+export function Routines({
+  payload,
+  setPayload,
+}: {
+  payload: SettingsPayload;
+  setPayload: (next: SettingsPayload) => void;
+}): JSX.Element {
+  const start = payload.startWithWindows;
   const [items, setItems] = useState<RoutineItem[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -65,6 +74,12 @@ export function Routines(): JSX.Element {
     setToast(null);
     await window.settings.routineUndo(id);
     await read();
+  };
+
+  // Shown as Windows then has it, whatever was asked.
+  const onStartWithWindows = async (on: boolean): Promise<void> => {
+    const now = await window.settings.setStartWithWindows(on);
+    if (now !== null) setPayload({ ...payload, startWithWindows: now });
   };
 
   return (
@@ -132,6 +147,20 @@ export function Routines(): JSX.Element {
           )}
         </ul>
       )}
+      <div className="start-with-windows">
+        <label className="toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={start.on}
+            disabled={!start.canChange}
+            onChange={(event) => void onStartWithWindows(event.target.checked)}
+          />
+          Start Voice Agent with Windows
+        </label>
+        <p className="intro">So routines don’t miss their time. It starts quietly, with no window.</p>
+        {start.note !== null && <p className="env-note">{start.note}</p>}
+      </div>
       {toast !== null && (
         <div className="toast" role="status">
           {toast.kind === "undo" ? (

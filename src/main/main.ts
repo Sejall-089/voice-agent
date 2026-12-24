@@ -77,6 +77,7 @@ import { createRoutineJobs } from "./jobs/JobRunner.ts";
 import { buildRoutinePlanner } from "./routines/routinePlanner.ts";
 import { Routines } from "./routines/routineKeeper.ts";
 import type { RoutineSurfaces } from "./routines/routinePlanner.ts";
+import { LoginItem, restartArgs } from "./loginItem.ts";
 import { RoutineRunner } from "./routines/RoutineRunner.ts";
 import { routineDeletes, RoutinesPage } from "./routines/routinesPage.ts";
 import { SqliteRoutineStore } from "../core/routines/RoutineStore.ts";
@@ -1005,6 +1006,9 @@ app.whenReady().then(async () => {
     if (!reply.restarting) shell.showResult(reply.sentence, { kind: "cantDo" });
   });
 
+  // M47f. Starting with Windows. The entry's name is the package's, which build/installer.nsh takes away at an uninstall.
+  const loginItem = new LoginItem({ app, name: app.getName(), exe: process.execPath, packaged: app.isPackaged, store: settings, log: (line) => console.log(line) });
+  loginItem.onStart({ firstRun: firstRun(config), wiped: wipeResult !== null });
   registerSettingsIpc(
     createSettingsIpc(
       {
@@ -1024,6 +1028,7 @@ app.whenReady().then(async () => {
         connectorStubs: connectorTools.stubs.map((tool) => tool.name),
         checks: createSettingsChecks(),
         crashReports: crashReporter,
+        loginItem,
         spend,
         // M35 (B3): launched only from the Settings button — never as a side effect of an
         // instruction (spec §2).
@@ -1034,7 +1039,7 @@ app.whenReady().then(async () => {
         // the warm Piper process and the overlay are released — they would have outlived the restart.
         // The new copy starts once this one has exited, after its single-instance lock is gone.
         relaunch: () => {
-          app.relaunch();
+          app.relaunch({ args: restartArgs(process.argv) });
           app.quit();
         },
         openExternal: (url) => void electronShell.openExternal(url),
@@ -1135,7 +1140,10 @@ app.whenReady().then(async () => {
   // saving the key needs. Skipped with no key, it is the OpenAI card that opens, as before: nothing can be
   // planned without one.
   const setupAt = setupStep(settings, firstRun(config));
-  if (setupAt !== null) {
+  // M47f. Windows started it at sign-in: nothing opens by itself. The hotkey and the app's icon open what is needed.
+  if (launch.atLogin) {
+    console.log("[main] started with Windows - no window opened");
+  } else if (setupAt !== null) {
     console.log(`[main] setup - opening at "${setupAt}"`);
     settingsWindow.open();
   } else if (firstRun(config)) {
@@ -1145,7 +1153,7 @@ app.whenReady().then(async () => {
   // M42 F3. After "Restart now", the window opens again where it was, once. Taken whatever the branch
   // above did, so it can't wait for a later start.
   const reopen = takeReopen(settings);
-  if (reopen !== null && setupAt === null && !firstRun(config)) {
+  if (reopen !== null && !launch.atLogin && setupAt === null && !firstRun(config)) {
     console.log(`[main] restarted from Settings - opening "${reopen.page}" again`);
     settingsWindow.open({ page: reopen.page, card: reopen.card ?? "" });
   }

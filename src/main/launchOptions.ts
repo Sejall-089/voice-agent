@@ -10,18 +10,24 @@
 //   --clock=<date time>   start the app's routines clock there ("2026-12-28T08:59:30", this PC's own time) and let it run
 //                         on from it (M47c). Only with --data-dir: a moved clock writes runs into the routines table.
 //
-// All are ignored in the installed app: none is something a user should be able to pass to
+//   --at-login            Windows started the app at sign-in (src/main/loginItem.ts): no window opens.
+//
+// All but the last are ignored in the installed app: none is something a user should be able to pass to
 // it by accident, and the installed app already reads no .env. Pure, so it is tested
 // (tests/launchOptions.test.ts); src/main/loadEnv.ts and main.ts read it.
+import { AT_LOGIN } from "./loginItem.ts";
+
 export interface LaunchOptions {
   dataDir: string | null;
   ignoreEnv: boolean;
   // Milliseconds to add to the real clock. 0: the real one.
   clockOffsetMs: number;
+  atLogin: boolean;
 }
 
 export function parseLaunchOptions(argv: readonly string[], packaged: boolean, now: number = Date.now()): LaunchOptions {
-  if (packaged) return { dataDir: null, ignoreEnv: false, clockOffsetMs: 0 };
+  const atLogin = argv.includes(AT_LOGIN);
+  if (packaged) return { dataDir: null, ignoreEnv: false, clockOffsetMs: 0, atLogin };
   let dataDir: string | null = null;
   for (const arg of argv) {
     const match = /^--data-dir=(.+)$/.exec(arg);
@@ -29,5 +35,5 @@ export function parseLaunchOptions(argv: readonly string[], packaged: boolean, n
   }
   const clock = argv.map((arg) => /^--clock=(.+)$/.exec(arg)?.[1]).find((given) => given !== undefined);
   const at = clock === undefined || dataDir === null ? Number.NaN : new Date(clock).getTime();
-  return { dataDir, ignoreEnv: argv.includes("--ignore-env"), clockOffsetMs: Number.isNaN(at) ? 0 : at - now };
+  return { dataDir, ignoreEnv: argv.includes("--ignore-env"), clockOffsetMs: Number.isNaN(at) ? 0 : at - now, atLogin };
 }

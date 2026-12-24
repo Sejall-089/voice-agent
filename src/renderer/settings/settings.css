@@ -1114,3 +1114,14 @@ input[type="time"] {
   gap: 8px;
   margin-left: auto;
 }
+
+.start-with-windows {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.start-with-windows .intro,
+.start-with-windows .env-note {
+  margin: 0 0 4px 27px;
+}

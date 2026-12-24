@@ -62,9 +62,9 @@ async function until(what, ms = 20_000) {
 
 const HERS = /^(OPENAI|ANTHROPIC|SLACK|LINEAR|GITHUB|GOOGLE|LLM|POINTING|WHISPER|PIPER|CHROME|REAL_MODEL)/;
 let started = null;
-function start(clock) {
+function start(clock, ...more) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "ELECTRON_RUN_AS_NODE" && !HERS.test(name)));
-  started = spawn(electron, [REPO, `--data-dir=${folder}`, `--clock=${clock}`, `--inspect=127.0.0.1:${PORT}`], {
+  started = spawn(electron, [REPO, `--data-dir=${folder}`, `--clock=${clock}`, `--inspect=127.0.0.1:${PORT}`, ...more], {
     cwd: empty,
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...env, OPENAI_API_KEY: "sk-proj-made-up-for-routine-check", SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/made/up" },
@@ -216,12 +216,18 @@ async function killed() {
   check(cut !== undefined, "a run was going when the app was killed", cut);
   kill();
   await sleep(1_000);
-  start("2026-12-29T08:30:00");
+  // M47f. This start is one Windows makes at sign-in, on an app that would otherwise open its window again.
+  const db = new DatabaseSync(path.join(folder, "memory.db"));
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('app.reopenAfterRestart', ?)").run(JSON.stringify({ page: "history" }));
+  db.close();
+  start("2026-12-29T08:30:00", "--at-login");
   await said("[main] ready", 40_000);
   await evaluate(`(${standIn})(false)`);
   check((await said("were cut off when the app last stopped", 5_000)) === true, "the next start says it was cut off");
   await sleep(33_000);
   check(!started.output.includes(`${cut?.replace(" running", "").replace(" ", ": ")} started`), "and does not run it again", runs().at(-1));
+  const open = await windows();
+  check(started.output.includes("started with Windows - no window opened") && !open.some((w) => w.page === "settings"), "started as Windows does it, no window opened", open.map((w) => w.page).join(", "));
   check(runs().includes(cut?.replace("running", "interrupted")), "it is written down as interrupted");
 }
 
@@ -263,6 +269,8 @@ async function page() {
     fs.writeFileSync(look, Buffer.from(await evaluate(`(async () => { ${E} const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("settings.html")); return (await w.webContents.capturePage()).toPNG().toString("base64"); })()`), "base64"));
     await press("news", "Cancel");
   }
+  const withWindows = await inPage("settings", `(() => { const box = document.querySelector(".start-with-windows"); return { grey: box.querySelector("input").disabled, says: box.innerText }; })()`);
+  check(withWindows.grey && /Only the installed app/.test(withWindows.says), "from the code, Start with Windows is grey and says why");
   await press("news", "Pause");
   check((await shows("news", "Paused")) === true && saved("news").paused === 1, "Pause is saved");
   await press("news", "Resume");

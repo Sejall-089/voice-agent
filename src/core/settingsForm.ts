@@ -35,6 +35,8 @@ export interface SettingsPayload {
   hearMyNames: boolean;
   // M42b. Crash reports: on by default (src/main/recovery/CrashStore.ts holds the switch).
   crashReports: boolean;
+  // M47f. The switch on the Routines page, as Windows has it now (src/main/loginItem.ts).
+  startWithWindows: StartWithWindows;
   // M35 (B3). The agent's Chrome: whether Gmail/Notion are on this run's menu (`active`), whether
   // that is because of CHROME_DEBUG_URL in .env (`fromEnv`), and whether a check has ever passed.
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };
@@ -55,6 +57,13 @@ export interface SettingsPayload {
   updates: UpdateView;
   // M42c. The guided setup's step, or null when it is finished, skipped or was never needed.
   setup: SetupStep | null;
+}
+
+// M47f. `note`: why it is off, or can't be changed.
+export interface StartWithWindows {
+  on: boolean;
+  canChange: boolean;
+  note: string | null;
 }
 
 // M45e. `on`: she added it to this PC. `folder`: where the extension is, for "Load unpacked".

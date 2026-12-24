@@ -44,6 +44,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     tidyDictation: false,
     hearMyNames: false,
     crashReports: true,
+    startWithWindows: { on: false, canChange: true, note: null },
     chrome: { active: false, fromEnv: false, verified: false },
     browsers: { on: false, folder: "C:\\data\\browser\\extension", browsers: [] },
     data: { folder: "C:\\x", wiped: null },

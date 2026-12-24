@@ -12,6 +12,7 @@ import type {
   SpendLimitReply,
   SetupKeyReply,
   RestartReply,
+  StartWithWindows,
   SaveReply,
   SettingsPayload,
   TestReply,
@@ -82,6 +83,10 @@ const settings = {
   // M42b. Applies at once; off also forgets any report not sent yet.
   setCrashReports(on: boolean): Promise<{ crashReports: boolean } | null> {
     return ipcRenderer.invoke("settings:set-crash-reports", on);
+  },
+  // M47f. Applies at once. Comes back as Windows then has it.
+  setStartWithWindows(on: boolean): Promise<StartWithWindows | null> {
+    return ipcRenderer.invoke("settings:set-start-with-windows", on);
   },
   // M42c. The guided setup. The key is checked, saved and the app restarted in one call; `anyway` saves
   // one that couldn't be checked.

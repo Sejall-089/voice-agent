@@ -164,6 +164,12 @@ function world(
     {
       spend,
       updates,
+      // The real one is tests/loginItem.test.ts.
+      loginItem: {
+        view: () => ({ on: true, canChange: true, note: null }),
+        set: (on) => (calls.push(`login:${on}`), { on: false, canChange: true, note: "Windows didn't save that." }),
+        remove: () => void calls.push("login:remove"),
+      },
       crashReports: { isOn: () => crashReportsOn, setOn: (on) => void (crashReportsOn = on) },
       store,
       secrets,
@@ -402,6 +408,7 @@ describe("every channel answers the settings window only", () => {
     ["settings:history-ask-again", ["j1"]],
     ["settings:open-link", ["https://github.com/x/y/issues/1"]],
     // M47e
+    ["settings:set-start-with-windows", [false]],
     ["settings:routines", []],
     ["settings:routine-run", ["r1"]],
     ["settings:routine-pause", ["r1", true]],
@@ -479,6 +486,7 @@ describe("every channel answers the settings window only", () => {
       "settings:set-screen",
       "settings:set-send-while-speaking",
       "settings:set-spend-limit",
+      "settings:set-start-with-windows",
       "settings:set-tidy-dictation",
       "settings:set-voice-mode",
       "settings:setup-key",
@@ -634,6 +642,16 @@ describe("settings:set-crash-reports (M42b)", () => {
     expect(((await w.call("settings:get")) as SettingsPayload).crashReports).toBe(false);
     expect(await w.call("settings:set-crash-reports", "on")).toBeNull();
     expect(((await w.call("settings:get")) as SettingsPayload).crashReports).toBe(false);
+  });
+});
+
+describe("settings:set-start-with-windows (M47f)", () => {
+  it("shows Windows' own state, and answers with what Windows then has, not what was asked", async () => {
+    const w = world();
+    expect(((await w.call("settings:get")) as SettingsPayload).startWithWindows).toEqual({ on: true, canChange: true, note: null });
+    expect(await w.call("settings:set-start-with-windows", true)).toEqual({ on: false, canChange: true, note: "Windows didn't save that." });
+    expect(await w.call("settings:set-start-with-windows", "yes")).toBeNull();
+    expect(w.calls).toEqual(["login:true"]);
   });
 });
 
@@ -986,6 +1004,7 @@ describe("settings:delete-all", () => {
       "data:confirm:Delete everything/Cancel",
       "data:stop-chrome",
       "data:clear-web",
+      "login:remove",
       "data:mark",
       "relaunch",
     ]);
@@ -994,7 +1013,7 @@ describe("settings:delete-all", () => {
   it("a step that fails is logged and the rest still runs (the wipe then says what it could not delete)", async () => {
     const w = world({ confirm: true, stopThrows: true });
     await w.call("settings:delete-all");
-    expect(w.calls).toEqual(["data:confirm:Delete everything/Cancel", "data:stop-chrome", "data:clear-web", "data:mark", "relaunch"]);
+    expect(w.calls).toEqual(["data:confirm:Delete everything/Cancel", "data:stop-chrome", "data:clear-web", "login:remove", "data:mark", "relaunch"]);
     const line = w.logged.find((entry) => entry.startsWith("[settings] agent Chrome before the wipe:"));
     expect(line).toMatch(/^\[settings\] agent Chrome before the wipe: TypeError( |$)/);
     expect(line).not.toContain("fetch failed"); // the cause, never the message (describeFailure)
@@ -1101,6 +1120,7 @@ describe("settings:clear-history", () => {
       "log file",
       "Follow-up questions",
       "Remembered facts",
+      "your routines",
       "settings",
       "keys",
       "still listed in the notch",
