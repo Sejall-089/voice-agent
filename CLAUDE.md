@@ -23,7 +23,7 @@ Read `docs/STATUS.md`, then the parts of `spec.md` and `ARCHITECTURE.md` your wo
   beyond M44's bounded task loop, UI beyond the notch / pointing overlay / jobs notch (the M23 pill's
   window) / settings window / the app's own confirm dialog (M39) / Windows' open-file dialog on a press of
   "Choose a file…" (M43c), resuming a job after a
-  restart, auth, accounts or cloud sync), stop and ask — don't
+  restart, auth, accounts or cloud sync, and in a routine (M47) anything its closed list in core refuses), stop and ask — don't
   scaffold it "just in case". **A new connector or
   surface is not out of scope, but ask before adding one** (spec.md §2: it is a cost
   question). Voice, DOM-based Gmail/Notion, pointing, fixed chains of up to three tools,
@@ -36,6 +36,8 @@ Read `docs/STATUS.md`, then the parts of `spec.md` and `ARCHITECTURE.md` your wo
   Voice Agent extension) or UI Automation. A CDP click is hit-tested at the element's own box. There is no OS mouse
   click (an older Windows dialog's push button is sent Windows' own press message: `docs/dialogs-plan.md`), and nothing is acted on in a browser's own interface, a cross-origin frame, a password, card, code or file
   field, Google's account pages or a private window. The extension and its native host are a surface she approved.
+  **M47's routines and launch at login are in scope from the part that builds each** (spec.md §2, "Added after v0 (M47)"): look-ups run
+  alone, and a send or a create in one still waits for her yes at every run.
 - **Two process tiers (roadmap v2, 2026-12-10).** The **full process** (Plan Mode, recon, a
   mutation pass, a live checklist, her ticks) applies to anything that can send, delete, click,
   pay or run on its own. The **light process** (the typecheck, the suite, one person's look)

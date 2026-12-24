@@ -12,8 +12,8 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **M47, routines and launch at login,** taken before M46 on her say (2026-12-25), in a new session. Not planned yet. Start from `docs/M47-handover.md`: it
-   has the prompt, what the code has, what blocks it and the open questions.
+1. **M47, routines and launch at login: under way.** The plan is `docs/M47-plan.md`, approved 2026-12-25; the scope is spec.md §2, "Added after v0 (M47)".
+   **Now:** M47a, the scope and the recon scripts. Then the parts in the plan's order, one commit or more each.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).

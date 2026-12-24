@@ -165,7 +165,7 @@ two-tracker choice and the failure wording are NOT yet run live (§9):**
   better-sqlite3 13 ships one binary both load, so that step and `scripts/predev.mjs` are gone.)
   Real launch: `scripts/second-launch-recon.mjs`.
 - **Still out**: resuming a job after a restart, a job that plans again after seeing a result
-  (the open-ended loop below is unchanged), scheduling, answering a confirm by voice, a tray
+  (the open-ended loop below is unchanged), scheduling (in scope since M47, below), answering a confirm by voice, a tray
   icon, and any pill control beyond open-the-dialog / cancel / mute.
 
 **Added after v0 (M35) — the public beta, asked for: release work, no new tools.** See §9's M35
@@ -197,7 +197,7 @@ for the decisions and the build order. In scope, and nothing else:
   - **A quit button and a hotkey choice** in the Voice Agent window (M42c).
   - **A monthly spending cap**, off by default (M42d).
   - **Auto-update** from this repository's GitHub Releases (M42f). Signing follows when SignPath accepts.
-  - Still out: accounts, cloud sync, a tray icon, launch at login, any new window.
+  - Still out: accounts, cloud sync, a tray icon, launch at login (in scope since M47, below), any new window.
 
 **Added after v0 (M36) — screen talk, asked for and approved by Sejal 2026-12-04** (M35 paused
 after B7b; see §9's M36). Two earlier decisions are reversed on purpose, and both are named here
@@ -431,7 +431,7 @@ Each line holds from the part that builds it (M44b to M44e); until then the OUT 
   - "Do it" under a non-English Windows display language, because the risky-name list is English and must fail
     closed;
   - asking the user questions mid-run, "next" and "back" by voice, drag and right-click;
-  - several tasks at once, resuming after a restart, scheduling (M47) and routines.
+  - several tasks at once, resuming after a restart, scheduling and routines (in scope since M47, below).
 
 **Added after v0 (M45: the task engine, websites) — plan approved by Sejal 2026-12-18 (`docs/M45-plan.md`).** It
 amends M44's OUT line "acting in web page content". Each line holds from the part that builds it (M45b to M45g);
@@ -535,6 +535,29 @@ until then M44's lines stand as written.
   - several tasks at once;
   - moving Gmail and Notion onto the engine;
   - a Web Store listing.
+
+**Added after v0 (M47: routines, and launch at login) — plan approved by Sejal 2026-12-25 (`docs/M47-plan.md`).** It takes scheduling and launch
+at login out of the "Still out" lists of M23, M42 and M44. Each line holds from the part that builds it (M47b to M47f); until then those lists stand.
+- **A routine** is her words, the weekdays she chose and one time of day. The words are saved, not a plan, and planned again at each run.
+- **What it may use is a closed list in core:**
+  - alone: `webSearch`, `readSchedule`, `summarize`, `recall`, `tellTime`, `giveLink`, Linear and GitHub reads, and an answer in words;
+  - only with her yes, every run: `sendMessage`, and Linear and GitHub creates, through the same `shell.confirm()` as always;
+  - refused: every other tool, `createEvent`, `moveEvent` and `remember` included, and the task loop. A refused tool stays on the routine's menu as a stub
+    with a fixed sentence, so the refusal is code's.
+- **Only she makes one.** `createRoutine` is `dangerous`, never a step in a chain, and not usable by a routine. Its confirm shows her words whole and the schedule in
+  fixed words. The words are planned once before the confirm and nothing is run, so what a routine can't do is refused then. A run may not use a sending tool the
+  routine wasn't saved with.
+- **A run starts by itself, detached.** It never takes the bar, the screen or the keyboard, and sends no clipboard, screenshot, app name or earlier turns.
+- **Never twice.** The run is recorded, once per routine and time, before it starts. After a crash it is Interrupted, not run again. Only a run whose planning never reached
+  the model, with no step started, is tried again, three times at most.
+- **Late.** A run missed while the PC was off or asleep runs once if it is still the same day, and says it is late. An earlier day's is skipped.
+- **Waiting for her yes:** 24 hours at most, or until that routine's next run. Other jobs keep 30 minutes.
+- **The result:** one chime (it follows mute) and the jobs notch. Never spoken.
+- **Bounds:** 20 routines, one running at a time, each at most once per chosen day, and the monthly limit checked before each run.
+- **A Routines page** in the Voice Agent window: pause, edit, delete, run now. An edit is checked as a new one is.
+- **Launch at login,** off by default and offered once, when the first routine is saved. The installed app only. It opens no window.
+- **Still out:** email in routines, Calendar in the installed app (M48), sending without her yes, acting on the screen or in web pages, resuming a half-done run, hourly,
+  monthly and one-off schedules, a tray icon.
 
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
@@ -2122,7 +2145,7 @@ submit ─► running ─► done / failed / cancelled
   no slot   ▼  │ a slot frees
           queued ─► cancelled
 running ─► needs-you ─► running     (resumed from the pill)
-               ├──────► expired     (30 minutes, nobody answered — the tool is NOT run)
+               ├──────► expired     (nobody answered in time — the tool is NOT run)
                └──────► cancelled
 queued / running / needs-you ─► interrupted   (only at startup)
 ```
@@ -2131,7 +2154,8 @@ queued / running / needs-you ─► interrupted   (only at startup)
   (`MAX_RUNNING`). A job holds no slot until its plan is settled, so a status question is
   answered at once however many are busy. A job that is waiting for the user gives its slot
   back; one the user has just resumed does not queue behind the cap.
-- **Expiry** is 30 minutes from the moment a job starts waiting, checked on a one-second timer
+- **Expiry** is 30 minutes from the moment a job starts waiting (from M47b, 24 hours for a
+  routine's run, or until that routine's next run), checked on a one-second timer
   *and at the click* that resumes it. An expired step is logged with status `expired` and its
   handler is never called. Once a job has been resumed the clock no longer applies: the
   dialog's answer decides.
@@ -4834,7 +4858,8 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
-  - [ ] **M47 — routines and launch at login** (v1's M46). Taken before M46 on Sejal's say, 2026-12-25; not planned yet.
+  - [ ] **M47 — routines and launch at login** (v1's M46). Taken before M46 on Sejal's say, 2026-12-25.
+        **Started 2026-12-25; plan approved** (`docs/M47-plan.md`). Parts M47a to M47g.
   - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
   - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,
