@@ -1,6 +1,6 @@
 # M45 plan: the task engine, part 2 (websites, in all her browsers)
 
-Approved by Sejal on 2026-12-18 (Plan Mode). The plan as approved follows; the sources of its research are at the
+Approved by Sejal on 2026-12-18 (Plan Mode). **M45 closed 2026-12-24 with named gaps** (spec.md §9 M45). The plan as approved follows; the sources of its research are at the
 end. With the plan she approved the web words proposed under question 7 (she may revisit them in the later talk on
 keys). Changes made after approval are added as "Since approval" notes, as in `docs/M44-plan.md`.
 

@@ -335,7 +335,7 @@ export class FakeHands implements TaskHands {
     this.calls.push({ kind: "act", handle: window.handle, loaderId: window.web?.loaderId, control, request, seen: this.probe() });
     await delay(2);
     // M45 F7. Only a page's hands say when it was sent; the wait after it is the page settling.
-    if (window.web !== undefined) await sent?.();
+    if (window.web !== undefined || window.plain !== undefined) await sent?.();
     this.settling.push(this.probe());
     await delay(2);
     return this.acts.shift() ?? "ok";

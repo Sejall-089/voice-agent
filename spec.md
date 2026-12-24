@@ -12430,8 +12430,36 @@ Post-v0:
           says "only when it takes more than one click or keystroke". The 3.6 wording also forced Show me.
         - **F5:** "Show me how to…" was heard as "So, we have to…" three times and ran as Do it; once it acted when she
           had asked to be shown.
-  - [ ] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
+  - [x] **M45 — task engine, websites.** The same loop drives the app's own Chrome through CDP:
         the accessibility tree, clicks, typing and tabs. Submitting a form or paying is `dangerous`.
+        - **Closed 2026-12-24 with named gaps, her call** (`docs/M45-live-checklist.md`: the first pass 33 of 40, the re-watch 11
+          of 16, then 4 of 5). As built it works in all her browsers, by three ways in (ARCHITECTURE.md §4o).
+          - **At the close:** 7,505 tests passed, 205 skipped, 289 files; typecheck clean; six check scripts passed on
+            throwaway browsers (`web-act-check` 52, `web-task-check` 22, `extension-check` 23, and 29 with a window,
+            `task-windows-check` 7, `plain-task-check` 38 in Brave and 37 in Edge). Eval skipped at the close (not run against
+            the real model); its last run is below. Mutation passes are with each part below.
+          - **Found by the close-out's own checks: the box's fix (F7, then R2) had never run in the app.** `TaskPages` and
+            `PlainPages` passed an act on without its `sent`, and the tests called the hands under them. Both pass it whole
+            now, and without the extension the box goes before the control is found and pressed. 5 mutations, all caught.
+            11.12 and 11.19 are open again: she saw no flash, but the fix was not what she saw.
+          - **Seen by a person:** a search, a form, a sign-in page's username, pausing and resuming, opening an app and going
+            on in it, a walkthrough of Brave's own settings (M44's 5.4, F12), and a wrong click in a walkthrough.
+          - **Named gaps:**
+            - 11.22: the box gone before the next page shows, with and without the extension. By script only;
+            - the backup rules behind `[task for a site search]`, `[one task for several]`, `[walkthrough for show me how]` and
+              `[page reader for summarize]` were not seen firing live (9.2, 9.3, 11.6, 11.8, 11.9): the model picked right by
+              itself. The eval and the tests cover them;
+            - 11.13: a click outside the box that opens another window, not run as written;
+            - not run: Edge with the extension (1.2), a search in the agent's own Chrome (2.2), and a download only the server
+              marks (4.4; `web-act-check` covers it);
+            - 10.1 and 10.3, the log and PRIVACY.md, read by Claude Code and not by her;
+            - Firefox, Opera, Vivaldi and Arc without the extension are Show me only, unmeasured;
+            - a page that acts on a tick from its script alone can't be told apart; without the extension, a harmlessly
+              named button that sends a form isn't caught (SECURITY.md);
+            - one Notepad walkthrough ended as done after a single click, cause unknown, not reported by her.
+          - **Next:** the talk about keys she put off until after M45; the process speed-ups she put off the same way; then M46
+            (points from a screenshot), which needs its own plan in Plan Mode, its §2 change, and recon and an eval on her
+            say.
         Carried in from M44 (5.4, F12): a walkthrough of a browser's own settings went round between the menu
         button and the address bar, because the menu is taller than the screen and its Settings item is out of view
         (`scripts/browser-menu-recon.ts`); only the step and time bounds stop it.
@@ -13096,8 +13124,8 @@ Post-v0:
               new one asked 0 of 8 and searched 8 of 8. Six ordinary questions on the new wording: all answered and searched,
               none hedged, 2.1 to 4.0 s;
             - 24 mutations on R1 and R2, all caught (two after their tests were tightened). 7,500 tests passed, 205 skipped. The
-              check scripts passed again. **Her look, the same day: 11.17 to 11.20, 4 of 4,** so the first pass is 33 of 40 and the
-              re-watch 12 of 16. Live, Brave's menu moved under the box and it went (`outcome gone`), then came back on Settings;
+              check scripts passed again. **Her look, the same day: 11.17 to 11.20, 4 of 4,** so the first pass is 33 of 40 (the re-watch
+              11 of 16, since 11.12 was opened again at the close). Live, Brave's menu moved under the box and it went (`outcome gone`), then came back on Settings;
             - **R4, the wrong menu once was stopped as going round.** View, Word wrap (she opened File, so it closed), View, Word wrap
               reads as two steps in turn (`core/task/circles.ts`). A step whose control went before she clicked it is left out
               of that rule now, and still counts for "the same step a third time on the same read", so a repeated mistake

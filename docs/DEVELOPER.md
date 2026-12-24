@@ -1474,6 +1474,13 @@ elevated, terminal or browser windows, or a password field. Plan `docs/M44-plan.
 `docs/M44-live-checklist.md`, 40 of 41 ticked, with named gaps in spec.md §9 M44 (5.4, a browser walkthrough, goes to
 M45). **6557 tests green across 263 files (191 skipped).**
 
+**Tasks on websites (M45, closed 24 Dec 2026).** The same loop works in web pages, by three ways in: the agent's own Chrome over
+its CDP port, your own browsers through the Voice Agent extension (`extension/`, a native messaging bridge in `bridge/`), and UI
+Automation in Chrome, Brave and Edge without it. A click is a CDP click, hit-tested at the element's own box; the mouse never
+moves. Sending a form asks first (not a search that was asked for), and so do risky names. Password, card, code and file fields, other sites' frames, Google's account
+pages and private windows are never acted on. Plan `docs/M45-plan.md`; ARCHITECTURE.md §4o; live checklist
+`docs/M45-live-checklist.md`, 33 of 40 ticked, with named gaps in spec.md §9 M45. **7505 tests green across 289 files (205 skipped).**
+
 **To release a version:** change `version` in `package.json`, commit and push, then
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
 Releases. Read it, then press **Publish**.
@@ -1485,7 +1492,7 @@ things: the app used by many people, and doing tasks by voice. In order:
 3. A beta for other people: onboarding, a signed installer, auto-update and crash reports,
    with each user bringing their own key (M42, closed 2026-12-16; signing waits on SignPath Foundation).
 4. Web search and reading files and pages (M43, closed 2026-12-17).
-5. A task engine that does things for you, in desktop apps (M44, closed 2026-12-18) and on websites (M45).
+5. A task engine that does things for you, in desktop apps (M44, closed 2026-12-18) and on websites (M45, closed 2026-12-24).
 6. Pointing and clicking where Windows exposes no controls (M46).
 7. Routines (M47), more apps (M48) and learned preferences (M49).
 8. Hosted accounts (M50), then Mac (M51).

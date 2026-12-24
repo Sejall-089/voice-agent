@@ -108,8 +108,21 @@ try {
   const count = (await tabs()).length;
   check("a name that isn't there", await pages.open("https://nowhere.invalid/"), { refused: "That site didn't open." });
   check("a download", await pages.open(`${site.origin}/__download/report.txt`), { refused: "That address is a download, and I don't download anything during a task." });
+  // The browser says a tab is closed before it leaves the list: up to 555 ms after, measured 2026-12-24, and none stayed.
+  for (let waited = 0; waited < 3000 && (await tabs()).length > count; waited += 50) await sleep(50);
   check("...their tabs are closed, hers shows, nothing was saved", [(await tabs()).length, await eyes.showing(second), await eyes.showing(beside), readdirSync(downloadsTo)], [count, true, false, []]);
   check("...and the task goes on there", has(await pages.read(window, about), "Send it"), true);
+
+  // The box's signal, all the way through TaskPages (it was dropped there until M45's close-out).
+  await goTo(second, "acts.html");
+  const acts = (await pages.read(window, about))!;
+  const pressedAt = Date.now();
+  let sentAfter = -1;
+  const slow = acts.controls.find(({ name }) => name === "Slow page")!;
+  const answer = await pages.hands.act({ handle: acts.handle, windowRect: acts.windowRect, web: acts.web! }, slow, { action: "invoke" }, () => void (sentAfter = Date.now() - pressedAt));
+  const settledAfter = Date.now() - pressedAt;
+  check("a press says it is sent well before a slow page has settled", [answer, sentAfter >= 0 && settledAfter - sentAfter > 300], ["ok", true]);
+  console.log(`     sent after ${sentAfter} ms; settled after ${settledAfter} ms`);
 
   // A tab the page opens, and one it doesn't.
   await goTo(second, "links.html");

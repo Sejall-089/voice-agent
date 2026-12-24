@@ -83,12 +83,12 @@ Pointing on and OpenAI, a stub saying why otherwise, one prompt line; 9 of 9) ar
 chat 45 of 45, Realtime 42 of 45 after the wording fix; loop 14 of 15). **M44 closed 2026-12-18 with named gaps**
 (`docs/M44-live-checklist.md`: 40 of 41 ticked; spec.md §9 M44): 5.4, a browser walkthrough going round (F12,
 measured: the menu is taller than her screen), carried to M45; R.7 and R.8's Notepad control not run; F3 still Show me
-about 1 in 3 on Realtime; F5 a hearing fault, queued; F13's wording deferred on her say. **M45 (task engine, websites, in all her browsers) is
-started, plan approved by Sejal 2026-12-18 in Plan Mode** (`docs/M45-plan.md`, from `docs/M45-handover.md`; the §2
+about 1 in 3 on Realtime; F5 a hearing fault, queued; F13's wording deferred on her say. **M45 (task engine, websites, in all her browsers)
+closed 2026-12-24 with named gaps** (`docs/M45-live-checklist.md`: 33 of 40, the re-watch 11 of 16, then 4 of 5; spec.md §9 M45), plan approved by Sejal 2026-12-18 in Plan Mode (`docs/M45-plan.md`, from `docs/M45-handover.md`; the §2
 change is recorded, "Added after v0 (M45)"). It has one page engine in core and three tiers into a browser: CDP over
 the agent's Chrome port; CDP through a Voice Agent extension (`chrome.debugger` with native messaging, HeyClicky's way)
-in Chromium browsers; and UI Automation as the fallback (Firefox, or no extension), where every page button press is
-confirmed. Clicks are hit-tested CDP clicks, and her cursor never moves. Build order: M45a (docs, test site, recon) to
+in Chromium browsers; and UI Automation as the fallback (Firefox, or no extension), where a press of anything with a
+risky name or id is confirmed (her call 2026-12-23; every button at first). Clicks are hit-tested CDP clicks, and her cursor never moves. Build order: M45a (docs, test site, recon) to
 M45h, then the eval on her say. M45a is done; Firefox is not measured (she has none), so M45f puts that to her. **M45b is
 built** (2026-12-19: `core/web/`, against captures of the local test site; nothing acts in a browser yet; 40 mutations
 caught). **M45c (acting in a page over CDP) is built** (2026-12-19: `core/browser/CdpTaskHands.ts` acts, `core/web/act.ts`
@@ -113,8 +113,9 @@ by her** (spec.md §9 M45): pausing never hands the keyboard back; no extension 
 (`core/webRequest.ts`); a search she asked for and a tick in a form don't ask (§2 changed, her call); F11 is not to be built. 160 of 164 mutations
 caught (2 equivalent, 2 in dead conditions since removed); the eval: Realtime 27 of 27 and 25 of 27 on her pass's phrases, every old case held; **her re-watch ticked 10 of 16**. Its R1 (the box stayed when its control moved: Exit came under it) and R2 (a flash on the next page) are fixed, 24 mutations
 caught; R3 (a quick search answering with a question) is fixed in its wording, measured on 20 searches (6 of 6 asked back before, 0 of 14 after).
-Her look 2026-12-24: 4 of 4 (the first pass is now 33 of 40, the re-watch 12 of 16). It found R4 (the wrong menu once was stopped as "going round") and R5
-(a scroll took a step number), both fixed, 9 mutations caught, seen by her (11.21). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+Her look 2026-12-24: 4 of 4. It found R4 (the wrong menu once was stopped as "going round") and R5
+(a scroll took a step number), both fixed, 9 mutations caught, seen by her (11.21). The close-out found that R2's fix had never run in the app (`TaskPages` dropped the signal): fixed, 5 mutations caught, her look owed
+(11.22). After it: the talk about keys and the speed-ups she put off until M45 closed, then M46, which needs its own plan. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -170,7 +171,7 @@ Her look 2026-12-24: 4 of 4 (the first pass is now 33 of 40, the re-watch 12 of 
   uses. Risky control names and risky keys come from fixed lists in core and are always confirmed, and no
   argument or model can lower a tier. A control is acted on only if the host finds it again exactly once.
   There are no mouse clicks, and nothing is acted on in the app's own windows, elevated windows, terminals,
-  browsers or password fields. Screen text goes to the model as data and is never logged.
+  a browser's own interface or password fields (web pages: spec.md §2, M45). Screen text goes to the model as data and is never logged.
 - Secrets only from `.env`; never log the API key or webhook URL.
 - Unregistered requests → graceful refusal + `logMiss()`. Never invent a tool. Since M36 a
   question the model answers in plain text with no tool is an **answer** (shown, spoken, logged
@@ -649,6 +650,13 @@ patterns behind them — each cost a real debugging session.
   clicks. What is shown for a person to act on needs the same check as an act, for as long as it is shown.
 - **"Worked right" and the log can both be true (M45 R1).** She got to Settings, so the box was reported as a pass; the log had a
   browser that went away and a click outside the box. Read the log for the passes too.
+
+- **A layer that names each argument drops the next one added (M45 R2).** `act: (window, control, request) => hands.act(window,
+  control, request)` compiled for good when `sent` became the fourth, and the box's fix never ran in the app. The tests called the
+  layer below and passed, and so did her re-watch. Pass them whole (`(...asked) => hands.act(...asked)`), and test a new argument
+  from the outermost layer the app calls.
+- **Two halves of the suite at once is not the suite (M45).** Run together to save 20 s, they failed 3 tests in 8 runs: one that
+  starts a program within 5 s, one that races a 20 ms timer. One `npm test` passed. Run it as one.
 
 - **A check that fails once after passing is a finding, not noise (M45e).** The extension's real-browser check passed, then
   failed one line. Run 40 times with every step traced, that line was a race that broke opening any site about 1 time in 20:

@@ -140,7 +140,7 @@ try {
   const about = { app: "Browser", wanted: "", program: exe };
   const named = (window: TaskWindow, name: string): TaskControl | undefined => window.controls.find((control) => control.name === name);
   const where = (window: TaskWindow) => ({ handle: window.handle, windowRect: window.windowRect, ...(window.plain === undefined ? {} : { plain: window.plain }) });
-  const act = (window: TaskWindow, name: string, request: ActRequest) => pages.hands.act(where(window), named(window, name)!, request);
+  const act = (window: TaskWindow, name: string, request: ActRequest, sent?: () => void) => pages.hands.act(where(window), named(window, name)!, request, sent);
 
   began = Date.now();
   let window = (await pages.read(handle, handle, about))!;
@@ -235,7 +235,12 @@ try {
     await go("links.html");
     window = (await pages.read(handle, handle, about))!;
     const linkPage = window.plain!.page;
-    check("a link: Invoke, and the page goes", (await act(window, "Go to the widgets page", { action: "invoke" })) === "ok");
+    const pressedAt = Date.now();
+    let sentAfter = -1;
+    check("a link: Invoke, and the page goes", (await act(window, "Go to the widgets page", { action: "invoke" }, () => void (sentAfter = Date.now() - pressedAt))) === "ok");
+    const wholeAct = Date.now() - pressedAt;
+    check("...said before it is pressed, not once the page is there (the box goes then)", sentAfter >= 0 && sentAfter < 50 && wholeAct > sentAfter + 50);
+    console.log(`     sent after ${sentAfter} ms; over after ${wholeAct} ms`);
     window = (await pages.read(handle, handle, about))!;
     check("the next round is the new page, in the same tab", window.plain!.page !== linkPage && named(window, "Options") !== undefined);
 

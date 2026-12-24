@@ -235,7 +235,8 @@ export class TaskPages {
 
   // The hands for whichever tab is the task's.
   readonly hands: TaskHands = {
-    act: (window, control, request) => this.acting((hands) => hands.act(window, control, request)),
+    // Whole, `sent` with it: until M45's close-out it was left out here, and the box stood over the page that came next.
+    act: (...asked) => this.acting((hands) => hands.act(...asked)),
     typeText: (window, text) => this.acting((hands) => hands.typeText(window, text)),
     pressKeys: (window, combo) => this.acting((hands) => hands.pressKeys(window, combo)),
     boxOf: async (window: ActWindow, control) => (await this.link?.hands.boxOf(window, control)) ?? null,

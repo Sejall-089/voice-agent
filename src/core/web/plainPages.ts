@@ -222,7 +222,7 @@ export class PlainPages {
   }
 
   readonly hands: TaskHands = {
-    act: (window, control, request) => this.act(window, control, request),
+    act: (...asked) => this.act(...asked),
     typeText: (window, text) => this.keys(window, "text", (handle) => this.host.typeInto(handle, text)),
     pressKeys: (window, combo) => this.keys(window, combo, (handle) => this.host.pressCombo(handle, combo)),
     // A control's rect here is the screen's own.
@@ -256,11 +256,14 @@ export class PlainPages {
     return read;
   }
 
-  private async act(window: ActWindow, control: TaskControl, request: HostRequest): Promise<ActOutcome> {
+  private async act(window: ActWindow, control: TaskControl, request: HostRequest, sent?: () => Promise<void> | void): Promise<ActOutcome> {
     const page = this.page;
     if (window.plain === undefined || control.plain === undefined || page === null) return "failed";
     try {
       const scroll = request.action === "scroll";
+      // M45 F7, R2. The box goes first, then the control is found and judged, and then acted on: a page is watched for up
+      // to 3 s after a link, with the next page already there.
+      await sent?.();
       // Only a scroll looks among the controls off screen: anything else is done to a control on the screen.
       const found = await this.host.find(window.handle, { controlType: control.controlType, page: page.id, all: scroll });
       if (found.look.asking) return "asked";

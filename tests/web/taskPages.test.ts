@@ -234,6 +234,23 @@ describe("a task's page", () => {
     expect(tab.page.inputs()).toEqual([]);
   });
 
+  // Found at M45's close-out: `sent` was dropped on the way to the page's hands, so the box was never taken down early.
+  it("an act says when it is sent, and waits for the box to go before it presses", async () => {
+    const { chrome, pages } = world();
+    const tab = chrome.tab(HERS, "form");
+    pages.start(tab.id);
+    const window = (await pages.read(HERS, ABOUT))!;
+    const send = window.controls.find(({ name }) => name === "Send it")!;
+    const clicks: number[] = [];
+    const boxGoes = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      clicks.push(tab.page.clicks());
+    };
+    expect(await pages.hands.act({ handle: window.handle, windowRect: window.windowRect, web: window.web! }, send, { action: "invoke" }, boxGoes)).toBe("ok");
+    expect(clicks).toEqual([0]);
+    expect(tab.page.clicks()).toBe(1);
+  });
+
   it("a new task knows nothing of the one before it", async () => {
     const { chrome, pages } = world();
     chrome.tab(HERS, "links");

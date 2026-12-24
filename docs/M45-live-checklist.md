@@ -4,6 +4,9 @@
 > eval or check script earns a tick here. An open box means *not seen by a person*, not *failing*. What the scripts
 > checked is recorded separately, at the end ("Checked by script"), and earns no tick.
 >
+> **M45 closed 2026-12-24 with named gaps, her call** (spec.md §9 M45). First pass: 33 of 40. Re-watch: 11 of the 16 boxes, and 4 of the
+> 5 after them. An open box says under it why it is open.
+>
 > M45 lets a task work in web pages (`docs/M45-plan.md`; spec.md §9 M45). There are three ways into a browser, and they
 > look different to you:
 > - **With the Voice Agent extension** (Brave, Chrome, Edge): your browser shows a bar saying it is being debugged while
@@ -326,10 +329,11 @@ log line is seen: if the model picked right by itself (no tag), try again.
       **Expect:** the username is filled, the password is not, nothing is pressed, and it says the rest is yours. The end
       line is short (F8).
   *(Sejal, 2026-12-24, after the fixes: worked right. Log: `setText` ok, then done.)*
-- [x] **11.12** *(F7.)* **Links** page. **Type** "press Go to the widgets page".
+- [ ] **11.12** *(F7.)* **Links** page. **Type** "press Go to the widgets page".
       **Expect:** the box is gone by the time the new page shows.
   *(Sejal, 2026-12-24, after the fixes: the box appeared for a moment on the new page. R2.)*
   *(Sejal, 2026-12-24, third look: worked right, as 11.19: no flash.)*
+  *(Open again at the close-out, 2026-12-24: what she saw was right, but the fix never ran in the app, so this is no proof of it. See R2 and 11.22.)*
 - [ ] **11.13** *(F16.)* Notepad in front. **Say** "show me how to turn on word wrap". When the first box shows, click
       **outside** it on something that opens another window.
       **Expect:** it looks again at the window you went to, and doesn't sit waiting. Log: `tool pointTo … outcome elsewhere`.
@@ -368,16 +372,17 @@ Restart the app first.
       Word wrap.
       **Expect:** the box goes within about half a second, and it shows you **View** again. Log: `outcome gone`.
   *(Sejal, 2026-12-24, third look: the box went when she clicked File, and View was shown again, twice. Log: `outcome gone`. But after View it stopped with "I was going round in circles", where it should have shown Word wrap again: R4.)*
-- [x] **11.19** *(R2, box 11.12.)* **Links** page. **Type** "press Go to the widgets page".
+- [ ] **11.19** *(R2, box 11.12.)* **Links** page. **Type** "press Go to the widgets page".
       **Expect:** the box is gone before the new page shows, with no flash on it.
   *(Sejal, 2026-12-24, third look: worked right. Log: `pressControl | Link | ok`.)*
+  *(Open again at the close-out, 2026-12-24: what she saw was right, but the fix never ran in the app, so this is no proof of it. See R2 and 11.22.)*
 
 - [x] **11.20** *(R3, box 11.5.)* **Say** "search the web for lofi".
       **Expect:** it says what lofi is, with a link to where it found it. It doesn't ask you anything. No `[task]` line.
   *(Sejal, 2026-12-24, third look: it said what lo-fi is, with a dictionary.com link, and asked nothing. Log: one search, no `[task]` line.)*
 
-**Result: 4 of 4, the same day,** which also ticks 6.1, 11.5 and 11.12: the first pass is 33 of 40, the re-watch 12 of 16. Two new
-findings, R4 and R5, fixed the same day.
+**Result: 4 of 4, the same day,** which also ticks 6.1 and 11.5: the first pass is 33 of 40, the re-watch 11 of 16. Two new
+findings, R4 and R5, fixed the same day. (11.19, and 11.12 with it, were opened again at the close-out: R2.)
 
 - [x] **11.21** *(R4 and R5.)* Restart the app. Notepad. **Say** "show me how to turn on word wrap". Click **View**, then **File**
       instead of Word wrap, then **View** again when it asks.
@@ -385,12 +390,21 @@ findings, R4 and R5, fixed the same day.
       Log: `outcome gone`, then two of `outcome clicked`.
   *(Sejal, 2026-12-24: worked right. Log: `pointTo` clicked, gone, clicked, clicked, then `done`.)*
 
+- [ ] **11.22** *(R2, boxes 11.12 and 11.19.)* Restart the app. Brave, **Links** page. **Type** "press Go to the widgets page". Then the same
+      with the extension turned off.
+      **Expect:** both times the box is gone before the new page shows.
+
 **Still open from the pass, not tied to a fix:** 1.2 (Edge, optional), 2.2 (the agent's Chrome), 4.4 (Get the report), 9.3
 (the guard's tag), and 10.1 and 10.3, which need your own look.
 
 ---
 
 ## Checked by script (no tick; recorded by Claude Code)
+
+**Run at the close-out, 2026-12-24,** on the final code: all passed. `web-act-check` 52, `web-task-check` 22, `extension-check` 23 (29 with a
+window), `task-windows-check` 7, `plain-task-check` 38 in Brave and 37 in Edge. An earlier run that day failed one line of
+`web-task-check`: a closed tab was still in the browser's list. Repeated 72 times: 17 were listed for up to 555 ms, and none
+stayed. The check waits for it now.
 
 **Run again 2026-12-24** on the code with the fixes: all passed. `web-act-check` 52, `web-task-check` 21, `extension-check` 23
 (29 with a window), `task-windows-check` 7, `plain-task-check` 37 in Chrome and Brave, 36 in Edge.
@@ -438,8 +452,12 @@ they were found.
     explains F16's box "on the arrow".
   - **Fix:** the control is looked for before the box is drawn and four times a second while it is up. Moved or closed: the
     box goes, and the window is read again. The look took 77 ms, and saw that move.
-- **R2 (11.12): the box flashed on the next page.** Fixed, and seen in 11.19. It was taken down in the same moment as the
+- **R2 (11.12): the box flashed on the next page.** Fixed, waiting for 11.22. It was taken down in the same moment as the
   click. Now the click waits 50 ms for the screen, and the last checks on the page come after that wait.
+  - **Found at the close-out: this fix, and F7's before it, never ran in the app.** The layer between the task and the page
+    (`TaskPages`, and `PlainPages` without the extension) passed on the act but not the "it is sent" signal. The tests
+    and the check script called the page's hands directly, so they passed. Both layers pass it on now, each with a test
+    and a step in its check script: sent after 0.1 s, where the page took 1.2 s to settle.
 - **R4 (11.18): the wrong menu once was "going round in circles".** Fixed, and seen in 11.21. View, Word wrap, View, Word wrap is
   two steps in turn, which the rule stops. But she never clicked the first Word wrap: its menu had closed. A step like that is
   no longer counted in turn. If it keeps happening, it stops at the third **View**.

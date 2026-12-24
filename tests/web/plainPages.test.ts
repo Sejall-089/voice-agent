@@ -239,6 +239,22 @@ describe("an act", () => {
     expect(host.now() - quick).toBeLessThan(press);
   });
 
+  // Found at M45's close-out: the box stood over the next page for as long as the act watched it.
+  it("the box goes before the control is found and pressed, not after the page has settled", async () => {
+    const { host, pages, window } = await started();
+    const at: { acts: number; finds: number; clock: number }[] = [];
+    const finds = host.finds.length;
+    const boxGoes = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      at.push({ acts: host.done.length, finds: host.finds.length - finds, clock: host.now() });
+    };
+    expect(await pages.hands.act(actWindow(window), control(window, "Docs"), { action: "invoke" }, boxGoes)).toBe("ok");
+    expect(at).toHaveLength(1);
+    expect(at[0]).toMatchObject({ acts: 0, finds: 0 });
+    expect(host.done).toHaveLength(1);
+    expect(host.now() - at[0]!.clock).toBeGreaterThan(1000);
+  });
+
   it("a host that fails: failed, nothing more", async () => {
     const { host, pages, window } = await started();
     host.failing = true;
