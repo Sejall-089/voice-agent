@@ -17,6 +17,7 @@ import { parseCheckRect, parseOpenWindowsLine, parsePageRectLine, parseTaskFront
 import { WindowsTaskHands, actOutcomeOf, keysOutcomeOf, virtualKeysOf } from "../src/main/task/WindowsTaskHands.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
 import type { ActRequest, FindReply, FocusReply } from "../src/core/task/act.ts";
+import { desktopKeyboard } from "../src/core/task/keyboard.ts";
 import type { KeyMeant } from "../src/core/task/keyRisk.ts";
 import { parseKeys, type KeyCombo } from "../src/core/task/keys.ts";
 import type { TaskControl } from "../src/core/task/types.ts";
@@ -52,6 +53,33 @@ describe("TASKENUM's payload", () => {
     const read = parseTaskWindow(json);
     expect(read.elements).toHaveLength(1);
     expect(read.elements[0]!.password).toBe(true);
+  });
+});
+
+// The rows are what the host reported for a real message box, Save window and "Replace it?" (scripts/dialog-check.ts).
+describe("an older dialog's button", () => {
+  const save = { controlType: "Pane", name: "Save", rect: { x: 900, y: 700, width: 120, height: 32 }, enabled: true, offscreen: false, focusable: true, automationId: "1", password: false, actions: [], states: {}, own: { cls: "Button", kind: 1 } };
+  const window = (row: object): string => JSON.stringify({ windowTitle: "Save As", windowClass: "#32770", windowRect: { x: 0, y: 0, width: 1200, height: 800 }, elements: [row] });
+  const read = (row: object) => parseTaskWindow(window(row)).elements[0]!;
+
+  it("is a button that can be pressed: in the list, when found again, and with the keyboard on it", () => {
+    for (const kind of [0, 1]) expect(read({ ...save, own: { cls: "Button", kind } }), `kind ${kind}`).toMatchObject({ controlType: "Button", name: "Save", actions: ["invoke"] });
+    const found = parseFindLine(`FIND 7 ${b64(JSON.stringify({ windowRect: { x: 0, y: 0, width: 1200, height: 800 }, found: [save] }))}`)!.found[0]!;
+    expect(found).toMatchObject({ controlType: "Button", actions: ["invoke"], enabled: true });
+    const place = (name: string) => desktopKeyboard(parseFocusLine(`FOCUS 7 1 0 ${b64(JSON.stringify({ ...save, name }))}`)!, 7)!.does;
+    expect(place("Save")).toBe("press");
+    expect(place("Yes")).toBe("risky");
+  });
+
+  it("nothing else is: a tick, a group box, one that draws itself, another class, or no window of its own", () => {
+    for (const own of [{ cls: "Button", kind: 3 }, { cls: "Button", kind: 7 }, { cls: "Button", kind: 11 }, { cls: "Button", kind: -1 }, { cls: "Button" }, { cls: "Button", kind: "1" }, { cls: "WindowsForms10.BUTTON.app.0.1", kind: 0 }, { cls: "Static", kind: 0 }, "Button", null, undefined]) {
+      expect(read({ ...save, own }), JSON.stringify(own)).toMatchObject({ controlType: "Pane", actions: [] });
+    }
+  });
+
+  it("a control UI Automation can already describe is left as it is", () => {
+    expect(read({ ...save, controlType: "CheckBox" })).toMatchObject({ controlType: "CheckBox", actions: [] });
+    expect(read({ ...save, actions: ["scroll"] })).toMatchObject({ controlType: "Pane", actions: ["scroll"] });
   });
 });
 

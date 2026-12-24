@@ -90,7 +90,8 @@ import type {
 //   TARGETFACTS <hwnd>
 //                 -> "TARGETFACTS <pid> <integrity> <own integrity> <base64 class> <base64 process> <base64 exe>"
 //   FIND <hwnd> <base64 json {controlType}>
-//                 -> "FIND <fgHwnd> <base64 json {windowRect, found[]}>": every control of that type, kept for DOACT
+//                 -> "FIND <fgHwnd> <base64 json {windowRect, found[]}>": every control of that type, kept for DOACT.
+//                    For a Button, the older dialogs' buttons too (rows with `own`, judged by oldButton)
 //   DOACT <index> <base64 json {action, open, text}>
 //                 -> "DOACT <ok|late|unsupported|disabled|none|failed|stale|not-front>"
 //   FOCUS <hwnd>  -> "FOCUS <fgHwnd> <0|1 inside> <0|1 password>"
@@ -235,6 +236,25 @@ public static class VaTask {
     // M44e. GA_ROOTOWNER (3): the window itself when nothing owns it; for a dialog, the window it was opened from.
     public static long RootOwner(long h) { return GetAncestor(new IntPtr(h), 3).ToInt64(); }
     public static string Cls(long h) { var s = new StringBuilder(256); GetClassName(new IntPtr(h), s, 256); return s.ToString(); }
+    // An older button's kind (the low four bits of its style): 0 and 1 are push buttons, the rest ticks, radio buttons,
+    // group boxes and buttons that draw themselves. -1 for no window.
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint message, IntPtr w, IntPtr l);
+    public static int ButtonKind(long h) { return IsWindow(new IntPtr(h)) ? GetWindowLong(new IntPtr(h), -16) & 15 : -1; }
+    // Presses an older dialog's button with the message Windows has for it (BM_CLICK, 0xF5): no pointer moves and no point
+    // is named. Posted, because a sent one waits for the dialog the press may open. Everything is checked again here, last.
+    public static string PressOld(long button, long window) {
+        IntPtr b = new IntPtr(button);
+        if (!IsWindow(b) || !IsWindowVisible(b)) return "none";
+        int kind = ButtonKind(button);
+        if (Cls(button) != "Button" || (kind != 0 && kind != 1)) return "unsupported";
+        if (!IsWindowEnabled(b)) return "disabled";
+        // GA_ROOT (2): the button's own window must be the one read, and still the one in front.
+        if (GetAncestor(b, 2).ToInt64() != window || GetForegroundWindow().ToInt64() != window) return "not-front";
+        return PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero) ? "ok" : "failed";
+    }
     public static int IntegrityOfProcess(IntPtr process) {
         IntPtr token;
         if (!OpenProcessToken(process, 0x0008, out token)) return -1;
@@ -381,7 +401,8 @@ $TASK_ACTIONS = [ordered]@{
 }
 $TASK_CACHE = New-Object System.Windows.Automation.CacheRequest
 foreach ($p in @($AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsEnabledProperty,
-                 $AE::AutomationIdProperty, $AE::IsPasswordProperty, $AE::IsOffscreenProperty, $AE::IsKeyboardFocusableProperty)) { $TASK_CACHE.Add($p) }
+                 $AE::AutomationIdProperty, $AE::IsPasswordProperty, $AE::IsOffscreenProperty, $AE::IsKeyboardFocusableProperty,
+                 $AE::ClassNameProperty, $AE::NativeWindowHandleProperty)) { $TASK_CACHE.Add($p) }
 foreach ($p in $TASK_ACTIONS.Values) { $TASK_CACHE.Add($p) }
 foreach ($pat in @($TogglePat::Pattern, $ExpandPat::Pattern, $SelectPat::Pattern, $ValuePat::Pattern)) { $TASK_CACHE.Add($pat) }
 foreach ($p in @($TogglePat::ToggleStateProperty, $ExpandPat::ExpandCollapseStateProperty, $SelectPat::IsSelectedProperty,
@@ -417,8 +438,21 @@ function Task-Row($e) {
   if ($row.actions -contains "expand") { Add-CachedState $row $e "expand" $ExpandPat::ExpandCollapseStateProperty }
   if ($row.actions -contains "select") { Add-CachedState $row $e "selected" $SelectPat::IsSelectedProperty }
   if ($row.actions -contains "value") { Add-CachedState $row $e "readOnly" $ValuePat::IsReadOnlyProperty }
+  # An older dialog's button (a Save window's Save, a message box's Yes) is a Pane here with no action: Windows' own helper
+  # that says more fails to load from PowerShell, and forced on it changes every window's list (docs/dialogs-plan.md). So
+  # its window's class and kind are REPORTED, and oldButton() below judges them.
+  if ($row.controlType -eq "Pane" -and $row.actions.Count -eq 0) {
+    $own = [int64]$e.GetCachedPropertyValue($AE::NativeWindowHandleProperty)
+    if ($own -ne 0) { $row.own = @{ cls = [VaTask]::Cls($own); kind = [VaTask]::ButtonKind($own) } }
+  }
   return $row
 }
+# The controls FIND looks among for one type. For a button, the older dialogs' too, which core then judges by their rows.
+$OLD_BUTTONS = New-Object System.Windows.Automation.AndCondition(
+  (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Pane)),
+  (New-Object System.Windows.Automation.OrCondition(
+    (New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, "Button")),
+    (New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, "CCPushButton")))))
 
 # M45f. A browser's window as the UI Automation tier sees it, REPORTED: core/web/plain.ts judges it. Measured in Chrome,
 # Brave and Edge (scripts/uia-page-recon.mjs, 2026-12-19). ONE raw walk of the browser's own interface, never into a page:
@@ -995,6 +1029,7 @@ while ($true) {
       $field = [System.Windows.Automation.ControlType].GetField([string]$q.controlType)
       if ($null -ne $field) {
         $typeCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $field.GetValue($null))
+        if ([string]$q.controlType -eq "Button") { $typeCond = New-Object System.Windows.Automation.OrCondition($typeCond, $OLD_BUTTONS) }
         $items = Find-Cached $el (New-Object System.Windows.Automation.AndCondition($NARROW, $typeCond))
         foreach ($e in $items) {
           $row = $null
@@ -1024,6 +1059,12 @@ while ($true) {
       $text = ""
       if ($null -ne $q.text) { $text = [string]$q.text }
       $script:acted = $items[$i]
+      if ($items[$i].Cached.ControlType -eq [System.Windows.Automation.ControlType]::Pane) {
+        # An older dialog's button: it has no pattern, so it is told it was pressed. Every check is made again in PressOld.
+        if ([string]$q.action -ne "invoke") { Write-Output "DOACT unsupported"; continue }
+        Write-Output ("DOACT {0}" -f [VaTask]::PressOld([int64]$items[$i].Cached.NativeWindowHandle, $h))
+        continue
+      }
       Write-Output ("DOACT {0}" -f [VaTask]::Run($items[$i], [string]$q.action, [bool]$q.open, $text, 3000))
     }
     elseif ($cmd -eq "WEBLOOK") {
@@ -1867,11 +1908,24 @@ function asStates(raw: unknown): Record<string, string> {
   return states;
 }
 
+// An older Windows dialog's push button (docs/dialogs-plan.md). UI Automation gives it as a Pane that can do nothing; its own
+// window's class and kind say what it is. Only 0 and 1 are push buttons: an app's button that draws itself (11) may be a
+// tick, and looks no different, so it stays one she clicks.
+export function oldButton(row: { controlType: string; actions: readonly string[]; own?: unknown }): boolean {
+  if (row.controlType !== "Pane" || row.actions.length > 0) return false;
+  const own = (typeof row.own === "object" && row.own !== null ? row.own : {}) as Record<string, unknown>;
+  return own["cls"] === "Button" && (own["kind"] === 0 || own["kind"] === 1);
+}
+
 function asTaskElement(raw: unknown): TaskElement {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const element = asElement(raw);
+  const actions = asStringList(r["actions"]);
+  const old = oldButton({ controlType: element.controlType, actions, own: r["own"] });
   return {
-    ...asElement(raw),
-    actions: asStringList(r["actions"]),
+    ...element,
+    ...(old ? { controlType: "Button" } : {}),
+    actions: old ? ["invoke"] : actions,
     states: asStates(r["states"]),
     // A password flag that is not plainly false is true: text is never set or typed into an unknown field.
     password: r["password"] !== false,

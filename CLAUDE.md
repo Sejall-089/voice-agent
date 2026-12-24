@@ -34,7 +34,7 @@ Read `docs/STATUS.md`, then the parts of `spec.md` and `ARCHITECTURE.md` your wo
   patterns and a closed list of keys, and makes no mouse clicks. **M45's web tasks are in scope from the part that
   builds each** (spec.md §2, "Added after v0 (M45)"). They act in web pages through CDP (the agent's Chrome, or the
   Voice Agent extension) or UI Automation. A CDP click is hit-tested at the element's own box. There is no OS mouse
-  click, and nothing is acted on in a browser's own interface, a cross-origin frame, a password, card, code or file
+  click (an older Windows dialog's push button is sent Windows' own press message: `docs/dialogs-plan.md`), and nothing is acted on in a browser's own interface, a cross-origin frame, a password, card, code or file
   field, Google's account pages or a private window. The extension and its native host are a surface she approved.
 - **Two process tiers (roadmap v2, 2026-12-10).** The **full process** (Plan Mode, recon, a
   mutation pass, a live checklist, her ticks) applies to anything that can send, delete, click,

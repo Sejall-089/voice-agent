@@ -20,7 +20,7 @@ import { KEY_TOOLS } from "../../src/core/tools/task/keys.ts";
 import { hidesForTask, taskWindow } from "../../src/core/task/controls.ts";
 import { buildCandidates } from "../../src/core/screen/elements.ts";
 import type { Keyboard } from "../../src/core/task/keyboard.ts";
-import { isRiskyControl } from "../../src/core/task/riskyNames.ts";
+import { riskyNameIn } from "../../src/core/task/riskyNames.ts";
 import { ACT_BOX_MS } from "../../src/core/tools/task/shared.ts";
 import { FakeLLM } from "../FakeLLM.ts";
 import { FakeScreen } from "../FakeScreen.ts";
@@ -214,6 +214,8 @@ describe("a risky control (dangerous): confirmed with the code's words and a fix
     ["Delete", ""],
     ["Don't save", ""],
     ["OK", "DeleteButton"],
+    ["Place order", ""],
+    ["Yes", ""],
   ])("%j (id %j) is confirmed, and acted on only after Yes", async (name, id) => {
     const w = world({ windows: [renamed(name, id)], confirms: [true], replies: [call("pressControl", { number: CLOSE_TAB }), call("done", { summary: "x" })] });
     await w.planner.run("do it");
@@ -256,6 +258,18 @@ describe("a risky control (dangerous): confirmed with the code's words and a fix
     await w.planner.run("close the tab");
     expect(w.shell.confirmMessages).toEqual([]);
     expect(w.hands.calls).toHaveLength(1);
+  });
+
+  it("a switch with a web word asks, and choosing an item called the same doesn't", async () => {
+    const read = renamed("Subscribe");
+    const both = { ...read, elements: read.elements.map((element) => (element.name === "Subscribe" ? { ...element, actions: ["invoke", "toggle", "select"] } : element)) };
+    const toggled = world({ windows: [both], confirms: [false], replies: [call("toggleControl", { number: CLOSE_TAB }), call("done", { summary: "x" })] });
+    await toggled.planner.run("x");
+    expect(toggled.shell.confirmMessages).toEqual(['Step 1: Toggle "Subscribe" in Untitled - Notepad?']);
+    const chosen = world({ windows: [both], replies: [call("selectControl", { number: CLOSE_TAB }), call("done", { summary: "x" })] });
+    await chosen.planner.run("x");
+    expect(chosen.shell.confirmMessages).toEqual([]);
+    expect(chosen.hands.calls).toHaveLength(1);
   });
 
   it("uses each tool's own fixed button", async () => {
@@ -457,7 +471,7 @@ describe("a control with no action: pointed at, and she clicks it (her answer)",
     const renamed = taskWindow(risky).controls[NO_ACTION - 1]!;
     expect(renamed.name).toBe("Delete");
     expect(renamed.actions).toEqual([]);
-    expect(isRiskyControl(renamed)).toBe(true);
+    expect(riskyNameIn(renamed.name, renamed.automationId)).toBe("delete");
     const w = world({ windows: [risky], replies: [call("pressControl", { number: NO_ACTION }), call("done", { summary: "x" })] });
     const running = w.planner.run("click delete");
     while (w.feed.listening === 0) await tick();

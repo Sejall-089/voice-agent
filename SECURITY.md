@@ -86,6 +86,15 @@ In the agent's Chrome, and in a browser with the extension, sending a form asks 
   is judged by its name, as any other control is. **What this can't see:** a page whose script acts on the tick by itself,
   with nothing in its markup saying so.
 
+## Which buttons ask in a desktop app
+
+Since 2026-12-25 a task asks before pressing a button whose name or id holds a risky word (Delete, Send, Pay, Place order, Confirm,
+Share…), and before one that only answers (OK, Yes, No, Continue, Apply), because its name doesn't say what you'd agree to. It can also press
+the buttons of older Windows dialogs, such as a Save window, by the same rule. **Save** doesn't ask; if the file already exists, Windows asks
+whether to replace it, and the app asks you before pressing Yes.
+
+**What this can't see:** a button with a harmless name that pays or deletes, and names that aren't in English.
+
 ## Which keys ask
 
 A task can press only the keys on a fixed list. Since 2026-12-24 it asks by what the key would do where the keyboard is, not by

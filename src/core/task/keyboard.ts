@@ -5,7 +5,8 @@ import { fieldOf } from "../web/plain.ts";
 import { webRiskyWordIn } from "../web/risk.ts";
 import type { RefusedField } from "../web/types.ts";
 import type { FocusReply } from "./act.ts";
-import { containsPhrase, idWords, wordsOf } from "./riskyNames.ts";
+import { holdsAnswer } from "./appRisk.ts";
+import { idWords, wordsOf } from "./riskyNames.ts";
 import type { TaskElement } from "./types.ts";
 
 // What a key would meet there:
@@ -33,12 +34,8 @@ export function samePlace(a: Keyboard | null, b: Keyboard | null): boolean {
   return a !== null && b !== null && a.kind === b.kind && a.name === b.name && a.does === b.does;
 }
 
-// A name that agrees to something without saying what. A button's own rule lets these through, because the model picked the
-// button from a list; a key lands wherever the keyboard happens to be.
-const ANSWERS = [
-  "ok", "okay", "yes", "continue", "confirm", "proceed", "finish", "apply", "allow", "accept", "agree", "approve", "authorize", "go ahead", "got it",
-].map((phrase) => phrase.split(" "));
-// Only as the whole name: "Next page" and "Go to top" say what they do.
+// Beside the answers a button's rule asks about (appRisk.ts), for a key only: the model picked the button from a list, and a
+// key lands wherever the keyboard happens to be. Only as the whole name: "Next page" and "Go to top" say what they do.
 const WHOLE_ANSWERS = ["next", "no", "go", "done", "start"];
 
 export interface Named {
@@ -54,7 +51,7 @@ export function isHarmlesslyNamed({ name, id, nameAttr = "", ariaLabel = "" }: N
   if (words.length === 0) return false;
   if (webRiskyWordIn({ name, facts: { idAttr: id, nameAttr, ariaLabel } }) !== null) return false;
   const texts = [words, wordsOf(ariaLabel), idWords(id), idWords(nameAttr)];
-  return !texts.some((text) => WHOLE_ANSWERS.includes(text.join(" ")) || ANSWERS.some((answer) => containsPhrase(text, answer)));
+  return !texts.some((text) => WHOLE_ANSWERS.includes(text.join(" ")) || holdsAnswer(text));
 }
 
 // A box that is written in to somebody, whatever else it says ("Search or send a message").

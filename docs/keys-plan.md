@@ -183,7 +183,7 @@ pressed on a site.
 
 **Closed 2026-12-25** on her last look (R7): 3 steps, no question, Notepad saved and closed.
 
-**Open, needs her say:** the buttons of Windows' older dialogs reach the app as "Pane" with no action (K4). Fixing it would let a task press Yes, Save or
+**Built since, with its own plan (`docs/dialogs-plan.md`):** the buttons of Windows' older dialogs reach the app as "Pane" with no action (K4). Fixing it would let a task press Yes, Save or
 Delete in them, so it needs its own plan.
 
 Live list: `docs/keys-live-checklist.md`.

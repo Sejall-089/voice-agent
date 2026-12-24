@@ -7,8 +7,8 @@
 // hands it over as `deps.task.control`), its name, the tier, the window, or the words of the confirm. The model
 // gives the number, and for setText the text, and for expandControl whether to open or close.
 //
-// THE TIER IS THE CONTROL'S (core/task/riskyNames.ts): an act on a control whose name or automation id holds a
-// risky word (Delete, Send, Don't save...) is `dangerous` and confirmed in the app's own dialog, with a fixed
+// THE TIER IS THE CONTROL'S (core/task/appRisk.ts for an app): an act on a control whose name or automation id holds a
+// risky word (Delete, Send, Place order, or an answer such as Yes) is `dangerous` and confirmed in the app's own dialog, with a fixed
 // button label and a sentence built by code from UI Automation's name and the window's title. Everything else is
 // `caution`: shown in the notch (narrateAs "shown", her answer: only a task's start, a confirm and its end are
 // spoken) and boxed on the control for half a second before it acts. setText is `caution` always: it changes a
@@ -24,7 +24,7 @@ import { UserFixableError } from "../../errors.ts";
 import type { RiskPolicy } from "../../risk.ts";
 import { actRefusalSentence, type ActRequest } from "../../task/act.ts";
 import type { TaskStepDeps } from "../../task/engine.ts";
-import { isRiskyControl } from "../../task/riskyNames.ts";
+import { appRiskOf } from "../../task/appRisk.ts";
 import type { ControlAction, TaskControl } from "../../task/types.ts";
 import type { Tool, ToolDeps, ToolInput, ToolSchema } from "../../types.ts";
 import { fieldRefusalSentence, webRiskOf, webTier } from "../../web/risk.ts";
@@ -74,7 +74,7 @@ function riskOf(spec: ControlToolSpec): RiskPolicy<ToolInput, ToolDeps> {
       if (control.web !== undefined) return webTier({ name: control.name, facts: control.web }, spec.action);
       // M45f. Without the extension, only a risky word in its name or id can say (her call, 2026-12-23).
       if (control.plain !== undefined) return isPlainRisky(control, spec.action) ? "dangerous" : "caution";
-      return isRiskyControl(control) ? "dangerous" : "caution";
+      return appRiskOf(control, spec.action) === null ? "caution" : "dangerous";
     },
   };
 }

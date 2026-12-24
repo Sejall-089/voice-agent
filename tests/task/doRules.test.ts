@@ -2,14 +2,15 @@
 // own input). The window facts are the shapes of her R3 runs; the found elements are written by hand in the shape
 // the host's FIND reports; the control lists are her R1 fixtures.
 import { describe, expect, it } from "vitest";
-import { RISKY_NAMES, idWords, isRiskyControl, riskyNameIn, wordsOf } from "../../src/core/task/riskyNames.ts";
+import { appRiskOf } from "../../src/core/task/appRisk.ts";
+import { RISKY_NAMES, idWords, riskyNameIn, wordsOf } from "../../src/core/task/riskyNames.ts";
 import { KEY_RULES, asksForAKeyNeverPressed, isCombo, parseKeys } from "../../src/core/task/keys.ts";
 import { classifyTarget, notHereSentence, type TargetFacts } from "../../src/core/task/targets.ts";
 import { ACT_RECT_SLACK, isWhereRead, judgeFind, judgeFocus, type FindReply, type FoundElement } from "../../src/core/task/act.ts";
 import { taskWindow } from "../../src/core/task/controls.ts";
 import { withLoggedArgs } from "../../src/core/loggedArgs.ts";
 import { InMemoryActionLog } from "../../src/core/actionLog.ts";
-import type { TaskControl } from "../../src/core/task/types.ts";
+import type { ControlAction, TaskControl } from "../../src/core/task/types.ts";
 import type { Tool } from "../../src/core/types.ts";
 import { fixtureWindow } from "../fakes/task.ts";
 
@@ -60,14 +61,54 @@ describe("the risky-name list", () => {
     expect(idWords("SENDButton")).toEqual(["send", "button"]);
     expect(riskyNameIn("OK", "DeleteButton")).toBe("delete");
     expect(riskyNameIn("", "btnSignOut")).toBe("sign out");
-    expect(isRiskyControl({ name: "Continue", automationId: "submitForm" })).toBe(true);
-    expect(isRiskyControl({ name: "Continue", automationId: "TitleBar" })).toBe(false);
+    expect(riskyNameIn("Continue", "submitForm")).toBe("submit");
+    expect(riskyNameIn("Continue", "TitleBar")).toBeNull();
     // An id word that only contains a risky one is not it either.
     expect(riskyNameIn("OK", "PostcodeBox")).toBeNull();
   });
 
   it("cleans a name the way the model's list does before reading it", () => {
     expect(wordsOf("\u200eDelete\u200f\nfile")).toEqual(["delete", "file"]);
+  });
+});
+
+// Her table (docs/dialogs-plan.md, approved 2026-12-25), written out.
+describe("which acts in a desktop app ask", () => {
+  const risk = (name: string, action: ControlAction = "invoke", automationId = "") => appRiskOf({ name, automationId }, action);
+
+  it("M44's names ask, whatever the act", () => {
+    for (const action of ["invoke", "toggle", "expand", "select"] as const) {
+      expect(risk("Delete", action), action).toBe("name");
+      expect(risk("Fine", action, "btnSend"), action).toBe("name");
+    }
+  });
+
+  it("the web words ask on a press and on a switch, by name or id", () => {
+    for (const name of ["Place order", "Checkout", "Subscribe", "Book now", "Publish", "Share", "Upgrade", "Close account"]) {
+      expect(risk(name), name).toBe("word");
+      expect(risk(name, "toggle"), name).toBe("word");
+    }
+    expect(risk("Fine", "invoke", "placeOrderButton")).toBe("word");
+  });
+
+  it("but not when something is only selected or opened: a file may be called anything", () => {
+    for (const name of ["order", "Share", "Accept", "OK", "Yes"]) {
+      expect(risk(name, "select"), name).toBeNull();
+      expect(risk(name, "expand"), name).toBeNull();
+    }
+  });
+
+  it("an answer that doesn't say what it agrees to asks on a press, by the name", () => {
+    for (const name of ["OK", "ok", "Okay", "Yes", "Yes to All", "No", "Continue", "Proceed", "Finish", "Apply", "Go ahead", "Got it"]) expect(risk(name), name).toBe("answer");
+    for (const name of ["Confirm", "Accept", "Allow", "Agree", "Approve", "Authorize"]) expect(risk(name), name).toBe("word");
+    // A switch called "OK" or "Continue where I left off" is only turned over.
+    expect(risk("Continue where I left off", "toggle")).toBeNull();
+    // Many apps call the button pressed by default "okButton", whatever it says.
+    expect(risk("Print", "invoke", "okButton")).toBeNull();
+  });
+
+  it("a button that says something harmless doesn't", () => {
+    for (const name of ["Save", "Cancel", "Close", "Open", "Next", "Start", "Done", "Go", "View", "Close Tab", "No results", "Now playing", "Bookmarks", "Sort by date"]) expect(risk(name), name).toBeNull();
   });
 });
 

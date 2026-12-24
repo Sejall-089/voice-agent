@@ -1142,8 +1142,13 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
      watcher), for up to 2 minutes.
    - **Do it (M44d):** UI Automation patterns and a closed list of keys through `WindowsTaskHands`; the host finds
      the control again exactly once before each act (`FIND`, then `DOACT`); risky names are `dangerous`
-     from fixed lists in core, and keys by where the keyboard is (§4o, "Which keys ask"); never the app's own, elevated or terminal windows, a browser's own interface, or a
+     from fixed lists in core (`core/task/appRisk.ts` for an app: M44's names, the web words, and answers such as Yes), and keys by where the keyboard is (§4o, "Which keys ask"); never the app's own, elevated or terminal windows, a browser's own interface, or a
      password field; no mouse clicks. Web pages: §4o.
+   - **Older dialogs' buttons (`docs/dialogs-plan.md`).** UI Automation gives them as a `Pane` with no action, because Windows'
+     helper for them fails to load from PowerShell; forced on, it changes every window's list. `Task-Row` reports the button's own window
+     (class and kind), `oldButton` (`WindowsElements.ts`) makes it a Button, `FIND` looks among them too, and `DOACT` posts
+     `BM_CLICK` through `PressOld`, which checks class, kind, enabled and the window in front again. Pointing's `ENUM` is unchanged.
+     Checked on real windows by `scripts/dialog-check.ts`.
 5. **Whose window (M44e-3).** The snapshot at the hotkey plus every window with its root owner
    (`TASKFRONT`). One of ours in front: the input host's `HANDBACK` sends Alt then `SetForegroundWindow`, as her
    recon measured (8 of 8), and the foreground is read back for 600 ms, else the run stops (`FOCUS_NOT_BACK`).

@@ -1,7 +1,7 @@
 // M44d, "Do it": the controls whose names make an act `dangerous` (docs/M44-plan.md, spec.md §2 "Added after v0
 // (M44)"). An act on a control named here is confirmed in the app's own dialog first, whatever the model said and
-// whatever its arguments: a tier is never taken from an argument (core/tools/task/act.ts reads this list, and only
-// this list, through its RiskPolicy).
+// whatever its arguments: a tier is never taken from an argument. For a desktop app, appRisk.ts reads this list, and adds
+// the web words and the answers (OK, Yes) to it for a press.
 //
 // A FIXED LIST IN CORE, IN ENGLISH. The display language is English or "Do it" is not offered (core/task/mode.ts):
 // a list that could not match must fail closed, and here failing closed means "Show me" only.
@@ -88,8 +88,4 @@ export function riskyNameIn(name: string, automationId: string): string | null {
     if (containsPhrase(nameWords, phrase) || containsPhrase(idWordList, phrase)) return RISKY_NAMES[index]!;
   }
   return null;
-}
-
-export function isRiskyControl(control: { name: string; automationId: string }): boolean {
-  return riskyNameIn(control.name, control.automationId) !== null;
 }

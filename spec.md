@@ -402,12 +402,17 @@ Each line holds from the part that builds it (M44b to M44e); until then the OUT 
     while the same window is still in front (M44d: two host calls, `FIND` then `DOACT`, judged in core). Typed
     text and a **closed list of keys** go through `SendInput` into the window in front.
   - **A control with no pattern is pointed at, never clicked** (her call): the run waits for the user's press,
-    then carries on.
+    then carries on. **One exception, 2026-12-25** (her approval: `docs/dialogs-plan.md`): a push button of an older Windows dialog
+    (Save, Yes, OK), which UI Automation gives with no pattern, is pressed with the message Windows has for it (`BM_CLICK`). It names no
+    point and moves no pointer. It must be found again exactly once, be a real push button by its window's class and kind, be
+    enabled, and be in the window in front. Old ticks, lists and drop-downs, and WinForms buttons, are still pointed at.
 - **Every step goes through the gates:** the registry check, validation, the risk tier (`core/risk.ts`),
   narration and the confirm gate, through the same `runStep` a lone call and a chain use.
   - **Confirmed (`dangerous`):**
     - a control whose name or automation id holds a word from a fixed list in core (Delete, Send, Buy, Pay,
-      Remove, Submit, Post, Sign out and the others in the plan);
+      Remove, Submit, Post, Sign out and the others in the plan). **Widened 2026-12-25** (her approval: `docs/dialogs-plan.md`), for
+      desktop apps: a press or a switch also asks on the web words (Order, Checkout, Confirm, Accept, Share...), and a press asks on a
+      name that agrees without saying to what (OK, Yes, No, Continue, Proceed, Apply, Finish). Selecting and opening a menu keep the first list;
     - a key on a fixed risky list (Enter, Space, Delete, Ctrl+S, Alt+F4 and the others in the plan). **Changed
       2026-12-24:** a key is judged by what it would do where the keyboard is (see "Keys" under "Added after v0 (M45)").
   - **`caution`:** every other step. It is shown in the jobs notch, with its box drawn on the control first.

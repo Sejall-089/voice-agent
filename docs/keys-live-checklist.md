@@ -100,7 +100,7 @@ The Save window most likely came up because that note had never been saved to a 
 itself what was copied (the clipboard held 24 characters, the length of the sentence). And the model answered with the clipboard's words when it should
 have pasted. **Fixed:** a request to paste that is answered in words now runs as a task.
 
-**K4, seen on the way, not fixed.** Windows' older dialogs (a Save window among them) give the app their buttons with no kind and no way to
+**K4, seen on the way, not fixed here** (built 2026-12-25: `docs/dialogs-plan.md`). Windows' older dialogs (a Save window among them) give the app their buttons with no kind and no way to
 press them ("Pane"). So a task points at Save there, and she presses it. Enter there asks, because it can't be told what it does.
 
 ---
