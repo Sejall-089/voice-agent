@@ -10,6 +10,8 @@ export type TaskLogOutcome =
   | "clicked"
   // M45 F16: she clicked something else and the window changed, so it looks again.
   | "elsewhere"
+  // M45 R1: what the box was on moved or closed before she clicked it.
+  | "gone"
   | "refused"
   | "failed"
   | "declined"

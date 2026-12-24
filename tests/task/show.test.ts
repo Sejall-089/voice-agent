@@ -14,13 +14,13 @@ import { initialPillState, pillView, reducePill } from "../../src/core/jobs/pill
 import { interruptedText } from "../../src/core/jobs/messages.ts";
 import { TaskLock } from "../../src/core/task/lock.ts";
 import { NO_PRESS, PRESSES_FAILED, STOPPED, SWITCHED, type TaskSetup } from "../../src/core/task/engine.ts";
-import { LOOK_AFTER_PRESS_MS, LOOKS_AFTER_PRESS, PRESS_SLACK_DIP, PRESS_WAIT_MS, PressWaiter, pressInside, type PressWatch } from "../../src/core/task/press.ts";
+import { CONTROL_LOOK_MS, GONE_GRACE_MS, LOOK_AFTER_PRESS_MS, LOOKS_AFTER_PRESS, PRESS_SLACK_DIP, PRESS_WAIT_MS, PressWaiter, pressInside, type PressWatch } from "../../src/core/task/press.ts";
 import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
 import type { TaskFacts, TaskModelReply } from "../../src/core/task/types.ts";
 import type { ScreenRect } from "../../src/core/types.ts";
 import { FakeLLM } from "../FakeLLM.ts";
 import { FakeScreen } from "../FakeScreen.ts";
-import { FakePressFeed, FakeTaskModel, FakeTaskWindow, call, fixtureWindow } from "../fakes/task.ts";
+import { FakeHands, FakePressFeed, FakeTaskModel, FakeTaskWindow, call, fixtureWindow } from "../fakes/task.ts";
 
 const NO_CONTEXT = { selectedText: null, activeApp: null, activeWindowTitle: null };
 const ON: TaskFacts = { pointing: true, english: true, browser: "none", tab: null, ownInFront: false };
@@ -79,6 +79,7 @@ function world(options: {
   timer?: HeldTimer;
   inFront?: (boolean | "throws")[];
   now?: () => number;
+  hands?: FakeHands;
 }) {
   const shell = new MockShell({ context: NO_CONTEXT });
   const log = new InMemoryActionLog();
@@ -99,6 +100,7 @@ function world(options: {
     lock: new TaskLock(),
     log: (line) => lines.push(line),
     ...(presses === null ? {} : { presses }),
+    ...(options.hands === undefined ? {} : { hands: options.hands }),
   };
   const planner = new Planner(
     new FakeLLM({ kind: "task", goal: "turn on word wrap", mode: "show" }), shell, [], new NoopMemoryResolver(), log,
@@ -319,6 +321,76 @@ describe("a walkthrough step (pointTo)", () => {
     expect(w.window.reads).toBe(2);
     expect(w.model.requests[1]).toContain('1. pointTo on "View": the user clicked something else instead, and the window changed.');
     expect(w.lines.some((line) => line.includes("tool pointTo") && line.includes("outcome elsewhere"))).toBe(true);
+  });
+
+  // M45 R1 (her re-watch, 2026-12-24): a menu scrolled by itself and another item came under the box; another menu was opened
+  // and the box stayed.
+  describe("R1: what the box is on", () => {
+    const steps = () => [call("pointTo", { number: 12 }), call("done", { summary: "Done." })];
+    const GONE_LINE = '1. pointTo on "View": it moved or closed before the user clicked it, so the box was taken down.';
+
+    it("moves or closes: the box goes with no click from her, and it looks again, told why", async () => {
+      const hands = new FakeHands();
+      const w = world({ replies: steps(), hands });
+      const running = w.planner.run("show me how to turn on word wrap");
+      await untilWaiting(w);
+      expect(w.screen.pointed).toHaveLength(1);
+      hands.there = [true, "throws", false];
+      for (let look = 0; look < 3; look += 1) {
+        w.timer.expire(CONTROL_LOOK_MS);
+        await tick(8);
+        expect(w.model.calls).toBe(1);
+      }
+      w.timer.expire(GONE_GRACE_MS);
+      expect((await running).result).toBe("Done.");
+      expect(w.screen.clears).toBeGreaterThanOrEqual(1);
+      expect(w.window.reads).toBe(2);
+      expect(w.model.requests[1]).toContain(GONE_LINE);
+      expect(w.lines.some((line) => line.includes("tool pointTo") && line.includes("outcome gone"))).toBe(true);
+      expect(w.feed.listening).toBe(0);
+    });
+
+    it("has already moved when the box would be drawn: none is", async () => {
+      const hands = new FakeHands();
+      hands.there = [false];
+      const w = world({ replies: steps(), hands });
+      expect((await w.planner.run("show me how to turn on word wrap")).result).toBe("Done.");
+      expect(w.screen.pointed).toEqual([]);
+      expect(w.model.requests[1]).toContain(GONE_LINE);
+    });
+
+    it("a look that fails before the box is drawn does not stop it", async () => {
+      const hands = new FakeHands();
+      hands.there = ["throws"];
+      const w = world({ replies: steps(), hands });
+      const running = w.planner.run("show me how to turn on word wrap");
+      await untilWaiting(w);
+      expect(w.screen.pointed).toHaveLength(1);
+      w.feed.press(INSIDE.x, INSIDE.y);
+      await running;
+      // The look still to come goes with the box.
+      const looks = hands.looks;
+      w.timer.expire(CONTROL_LOOK_MS);
+      expect(hands.looks).toBe(looks);
+    });
+
+    it("closes because she clicked it: her click, told a moment later, still counts, and nothing looks after it", async () => {
+      const hands = new FakeHands();
+      const w = world({ replies: steps(), hands });
+      const running = w.planner.run("show me how to turn on word wrap");
+      await untilWaiting(w);
+      hands.there = [false];
+      w.timer.expire(CONTROL_LOOK_MS);
+      await tick(8);
+      w.feed.press(INSIDE.x, INSIDE.y);
+      expect((await running).result).toBe("Done.");
+      expect(w.model.requests[1]).toContain('1. pointTo on "View": the user clicked it.');
+      const looks = hands.looks;
+      w.timer.expire(CONTROL_LOOK_MS);
+      w.timer.expire(GONE_GRACE_MS);
+      await tick(8);
+      expect(hands.looks).toBe(looks);
+    });
   });
 
   it("shows the step's line in the notch and its row, and does not speak it", async () => {

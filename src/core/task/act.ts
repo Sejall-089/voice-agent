@@ -111,8 +111,8 @@ export interface ActWindow {
 // is still the one in front before it does anything.
 export interface TaskHands {
   // M45 F7. `sent` is told just before the act reaches a web page, when it can be said; the act returns once the page has
-  // settled.
-  act(window: ActWindow, control: TaskControl, request: ActRequest, sent?: () => void): Promise<ActOutcome>;
+  // settled. A press waits for it, and makes its last checks after it.
+  act(window: ActWindow, control: TaskControl, request: ActRequest, sent?: () => Promise<void> | void): Promise<ActOutcome>;
   typeText(window: ActWindow, text: string): Promise<KeysOutcome>;
   pressKeys(window: ActWindow, combo: KeyCombo): Promise<KeysOutcome>;
   // M45d. Where a web page's control is on the screen now, scrolled into view, or null when that can't be said. A desktop
@@ -120,6 +120,8 @@ export interface TaskHands {
   boxOf?(window: ActWindow, control: TaskControl): Promise<NativeRect | null>;
   // M45g. Bring the control into view, found again first as an act's is. Presses, sets and types nothing.
   scroll?(window: ActWindow, control: TaskControl): Promise<ActOutcome>;
+  // M45 R1. Is the control still where it was read? Looks only. Absent: it can't be asked here.
+  stillThere?(window: ActWindow, control: TaskControl): Promise<boolean>;
 }
 
 // M45d. The hands for wherever this round's window is: a web page has its own, and everything else has Windows'. M45f: a
@@ -132,6 +134,7 @@ export function handsFor(web: TaskHands, desktop: TaskHands, plain: TaskHands = 
     pressKeys: (window, combo) => of(window).pressKeys(window, combo),
     boxOf: async (window, control) => (await of(window).boxOf?.(window, control)) ?? null,
     scroll: async (window, control) => (await of(window).scroll?.(window, control)) ?? "unavailable",
+    stillThere: async (window, control) => (await of(window).stillThere?.(window, control)) ?? true,
   };
 }
 
@@ -206,6 +209,22 @@ export function judgeFind(
     if (element.readOnly !== false) return { refused: "readonly" };
   }
   return { index };
+}
+
+// M45 R1 (her re-watch, 2026-12-24). Is the control she is being shown still where it was read? A browser's menu scrolls by
+// itself while the mouse is near its arrow, and another item came under the box, which she then clicked. By the act's own
+// rules, but for one: with another window in front this can't say, and `movedOn` does.
+export function isWhereRead(reply: FindReply, wanted: { handle: number; windowRect: NativeRect; control: TaskControl }): boolean {
+  if (reply.foreground !== wanted.handle) return true;
+  if (!sameRect(reply.windowRect, wanted.windowRect)) return false;
+  const { control } = wanted;
+  return reply.found.some((element) => element.controlType === control.controlType && isCalled(element, control) && near(element.rect, control.rect, ACT_RECT_SLACK));
+}
+
+// Its name, or its automation id when it has one: a button can change its words ("Play", "Pause") and stay where it is.
+function isCalled(element: FindReply["found"][number], control: TaskControl): boolean {
+  if (element.automationId !== control.automationId) return false;
+  return element.automationId !== "" || candidateName(element.name) === control.name;
 }
 
 // The focused element as the host saw it (FOCUS's reply), before text is typed.

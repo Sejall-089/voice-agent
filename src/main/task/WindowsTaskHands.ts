@@ -9,7 +9,7 @@
 //      the host at the moment of acting).
 // The text of a set or a typing goes only into the host's pipe, as base64. It is never logged here.
 import type { ActOutcome, ActRequest, ActWindow, HostRequest, KeysOutcome, TaskHands } from "../../core/task/act.ts";
-import { judgeFind, judgeFocus } from "../../core/task/act.ts";
+import { isWhereRead, judgeFind, judgeFocus } from "../../core/task/act.ts";
 import { modifierVk, type KeyCombo } from "../../core/task/keys.ts";
 import type { TaskControl } from "../../core/task/types.ts";
 import type { DoActResult, WindowsElements } from "../uia/WindowsElements.ts";
@@ -68,6 +68,11 @@ export class WindowsTaskHands implements TaskHands {
   // M45g. Found again exactly as for an act, then ScrollItem: into view, nothing pressed.
   async scroll(window: ActWindow, control: TaskControl): Promise<ActOutcome> {
     return await this.found(window, control, { action: "scroll" });
+  }
+
+  // M45 R1. A look that fails says nothing about the control, so it rejects.
+  async stillThere(window: ActWindow, control: TaskControl): Promise<boolean> {
+    return isWhereRead(await this.reader.findForAct(window.handle, control.controlType), { handle: window.handle, windowRect: window.windowRect, control });
   }
 
   private async found(window: ActWindow, control: TaskControl, request: HostRequest): Promise<ActOutcome> {

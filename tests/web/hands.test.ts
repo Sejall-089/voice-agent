@@ -88,9 +88,30 @@ describe("pressing", () => {
     const told = (on: FakeTab, of: TaskControl) => run(on, (hands) => hands.act(on.window(), of, PRESS, () => void seen.push(on.clicks())));
     expect(await told(tab, control)).toBe("ok");
     expect(seen).toEqual([0]);
-    const covered = onPage("overlay", "Show the answer");
-    expect(await told(covered.tab, covered.control)).toBe("covered");
+    const refused = onPage("form", "Send it");
+    refused.tab.goElsewhere();
+    expect(await told(refused.tab, refused.control)).toBe("page-changed");
     expect(seen).toEqual([0]);
+  });
+
+  // M45 R2: the box is taken off the screen first, and what the page does meanwhile is still seen.
+  it("waits for the box to go before it presses, and checks the page after that", async () => {
+    const { tab, control } = onPage("form", "Send it");
+    const order: string[] = [];
+    const waits = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      order.push(`gone, ${tab.clicks()} clicks`);
+    };
+    expect(await run(tab, (hands) => hands.act(tab.window(), control, PRESS, waits))).toBe("ok");
+    expect(order).toEqual(["gone, 0 clicks"]);
+    expect(tab.clicks()).toBe(1);
+    const late = onPage("form", "Send it");
+    const moves = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      late.tab.goElsewhere();
+    };
+    expect(await run(late.tab, (hands) => hands.act(late.tab.window(), late.control, PRESS, moves))).not.toBe("ok");
+    expect(late.tab.clicks()).toBe(0);
   });
 
   it("scrolls to a control out of view, and looks under the point in the PAGE's coordinates", async () => {

@@ -306,6 +306,10 @@ describe("whose hands scroll", () => {
     await hands.scroll!({ handle: 1, windowRect: RECT, plain: { host: "h", page: "p", notListed: 0, framesNotRead: 0 } }, control);
     await hands.scroll!({ handle: 1, windowRect: RECT, web: { host: "h", loaderId: "L", outline: [], notListed: { inView: 0, outOfView: 0, unnamed: 0 }, framesNotRead: 0 } }, control);
     expect(said).toEqual(["desktop", "plain", "web"]);
+    // M45 R1: asked of its own surface; one that can't say never calls a control gone.
+    const away: TaskHands = { ...NO_HANDS, stillThere: async () => false };
+    expect(await handsFor(NO_HANDS, away).stillThere!({ handle: 1, windowRect: RECT }, control)).toBe(false);
+    expect(await handsFor(away, NO_HANDS).stillThere!({ handle: 1, windowRect: RECT }, control)).toBe(true);
     // M45 F7: and what is told when the act is sent reaches it.
     let told = 0;
     const telling = handsFor({ ...NO_HANDS, act: async (_window, _control, _request, sent) => (sent?.(), "ok") }, NO_HANDS);
@@ -318,6 +322,14 @@ describe("whose hands scroll", () => {
 // ---- The hands ----
 
 describe("the desktop's hands scroll what FIND finds again, exactly once", () => {
+  it("M45 R1: look for a control she is shown the same way, and act on nothing", async () => {
+    const { hands, done } = hosts({ foreground: 4242, found: [found] });
+    const window = { handle: 4242, windowRect: RECT };
+    expect(await hands.stillThere(window, settings)).toBe(true);
+    expect(await hosts({ foreground: 4242, found: [] }).hands.stillThere(window, settings)).toBe(false);
+    expect(done).toEqual([]);
+  });
+
   const settings = named(taskWindow(withExtra(desktop("Archive"))), "Archive");
   const found = { name: "Archive", controlType: "MenuItem", automationId: "", rect: settings.rect, enabled: true, password: false, readOnly: null, actions: ["invoke", "scroll"] };
 

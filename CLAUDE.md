@@ -111,8 +111,9 @@ chat 42 of 42; spec.md §9 M45). The live checklist is written (`docs/M45-live-c
 passed on the final tree). **Her live pass 2026-12-24: 26 of 40 ticked, findings F1 to F18. The fixes are built the same day, plan approved
 by her** (spec.md §9 M45): pausing never hands the keyboard back; no extension no longer fails; her words reach a task in more shapes
 (`core/webRequest.ts`); a search she asked for and a tick in a form don't ask (§2 changed, her call); F11 is not to be built. 160 of 164 mutations
-caught (2 equivalent, 2 in dead conditions since removed); the eval: Realtime 27 of 27 and 25 of 27 on her pass's phrases, every old case held; F16's box on the
-menu's arrow is unexplained. **Her re-watch is owed** (the checklist's §11, 16 boxes). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+caught (2 equivalent, 2 in dead conditions since removed); the eval: Realtime 27 of 27 and 25 of 27 on her pass's phrases, every old case held; **her re-watch ticked 10 of 16** (the
+first pass is now 32 of 40). Its R1 (the box stayed when its control moved: Exit came under it) and R2 (a flash on the next page) are fixed, 24 mutations
+caught, her look owed (11.17 to 11.19). R3 (a quick search answering with a question) is open. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the
@@ -641,6 +642,12 @@ patterns behind them — each cost a real debugging session.
 - **What a model may be talked into includes where to go (M45d).** Opening a site looked harmless, so the plan left it
   unconfirmed; an address can carry what a page showed to anyone. Ask of each new tool what it could send, not only what
   it changes.
+
+- **A box is a claim about now (M45 R1).** A walkthrough drew it where a menu item had been read, the menu scrolled by itself, and
+  the item under it became Exit. Do it checked the control again before each act; Show me did not, because she is the one who
+  clicks. What is shown for a person to act on needs the same check as an act, for as long as it is shown.
+- **"Worked right" and the log can both be true (M45 R1).** She got to Settings, so the box was reported as a pass; the log had a
+  browser that went away and a click outside the box. Read the log for the passes too.
 
 - **A check that fails once after passing is a finding, not noise (M45e).** The extension's real-browser check passed, then
   failed one line. Run 40 times with every step traced, that line was a race that broke opening any site about 1 time in 20:

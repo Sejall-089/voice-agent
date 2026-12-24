@@ -42,6 +42,8 @@ export type StepOutcome =
   | { kind: "clicked" }
   // M45 F16. She clicked something else, and the window changed.
   | { kind: "elsewhere" }
+  // M45 R1. The control moved or closed before she clicked it.
+  | { kind: "gone" }
   | { kind: "refused"; sentence: string }
   | { kind: "failed" };
 
@@ -195,6 +197,8 @@ function outcomeWords(outcome: StepOutcome): string {
       return "the user clicked it";
     case "elsewhere":
       return "the user clicked something else instead, and the window changed";
+    case "gone":
+      return "it moved or closed before the user clicked it, so the box was taken down";
     case "refused":
       return `it was not done: ${outcome.sentence}`;
     case "failed":

@@ -1205,7 +1205,9 @@ or nothing.
   `Paused` instead of handing the keyboard back, and brings the task's window back on Resume. A press during a step is kept
   by `JobManager.pauseAfterStep` and made again when the step ends.
 - **The box and a walkthrough's wait.** The hands tell when the click is sent (`act(…, sent)`), and the box goes then.
-  `press.ts` ends a wait as "elsewhere" when a press outside the box changes the window in front (`movedOn`).
+  A press waits for it to be off the screen, then makes its last checks. `press.ts` ends a wait as "elsewhere" when a press
+  outside the box changes the window in front (`movedOn`), and as "gone" when the control is no longer under the box
+  (`TaskHands.stillThere`, judged by `isWhereRead`).
 - **The words (M45h).** `TASK_SYSTEM` tells the task model how a page is shown, that a field she fills in is left to her
   (done, saying what is left), that on a sign-in page it fills the username and leaves the password and signing in to her, and to open a site with `openSite`. `CHOOSE_SYSTEM` and
   the `task` tool's description send a request to do something on a site to `task`, and keep opening a site alone with

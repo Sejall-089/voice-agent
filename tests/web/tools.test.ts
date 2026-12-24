@@ -10,6 +10,7 @@ import type { ActOutcome, KeysOutcome } from "../../src/core/task/act.ts";
 import { PAGE_ASKED, type TaskSetup } from "../../src/core/task/engine.ts";
 import { TaskLock } from "../../src/core/task/lock.ts";
 import { PressWaiter } from "../../src/core/task/press.ts";
+import { BOX_GONE_MS } from "../../src/core/tools/task/shared.ts";
 import type { TaskModelReply, TaskWindow } from "../../src/core/task/types.ts";
 import { ACT_TOOLS } from "../../src/core/tools/task/act.ts";
 import { KEY_TOOLS } from "../../src/core/tools/task/keys.ts";
@@ -94,6 +95,7 @@ function world(options: {
   hands.box = options.box ?? null;
   const window = new FakeTaskWindow([options.window, ...(options.windows ?? [])]);
   const lines: string[] = [];
+  const slept: number[] = [];
   const feed = new FakePressFeed();
   const gate = new OpenGate();
   const setup: TaskSetup = {
@@ -113,9 +115,9 @@ function world(options: {
   const planner = new Planner(
     new FakeLLM({ kind: "task", goal: "do it", mode: "do" }), shell, [], new NoopMemoryResolver(), log,
     undefined, undefined, undefined, undefined, undefined, undefined, screen, undefined, undefined,
-    () => Promise.resolve(), undefined, undefined, gate, undefined, () => Date.now(), undefined, undefined, undefined, setup,
+    async (ms: number) => void slept.push(ms), undefined, undefined, gate, undefined, () => Date.now(), undefined, undefined, undefined, setup,
   );
-  return { shell, log, screen, model, hands, lines, gate, planner, window, feed };
+  return { slept, shell, log, screen, model, hands, lines, gate, planner, window, feed };
 }
 const DONE = call("done", { summary: "Done." });
 
@@ -326,6 +328,9 @@ describe("the box on a page's control", () => {
     expect(w.hands.calls[0]!.seen).toBe(0);
     expect(w.hands.settling).toEqual([1]);
     expect(w.screen.clears).toBe(1);
+    // R2: and the act is held until the screen has drawn itself without it.
+    expect(BOX_GONE_MS).toBe(50);
+    expect(w.slept).toContain(BOX_GONE_MS);
   });
 
   it("is pointed at for her to press, in a page too", async () => {

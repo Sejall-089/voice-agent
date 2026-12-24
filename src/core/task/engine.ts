@@ -80,6 +80,8 @@ export interface TaskStepDeps {
   movedOn(): Promise<boolean>;
   // M45 F16. She clicked something else and the window changed: the step's outcome is that, and the next round looks again.
   wentElsewhere(): void;
+  // M45 R1. The control moved or closed before she clicked it: the same, the next round looks again.
+  controlGone(): void;
   // M44c. End the whole run after this step, for a reason only the step can see. The step's own outcome is
   // still returned; the engine reads this first.
   end(why: StepEnd): void;
@@ -374,7 +376,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     const started = now();
     let ended: StepEnd | null = null;
     let handed = false;
-    let elsewhere = false;
+    let elsewhere: "elsewhere" | "gone" | null = null;
     const ran = await runStep(tool, answer.input, {
       index: budget.steps,
       gate,
@@ -391,7 +393,10 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
         stillInFront: () => setup.window.stillInFront().catch(() => false),
         movedOn: async () => (await setup.window.movedOn?.()) ?? false,
         wentElsewhere: () => {
-          elsewhere = true;
+          elsewhere = "elsewhere";
+        },
+        controlGone: () => {
+          elsewhere = "gone";
         },
         end: (why) => {
           ended = why;
@@ -442,7 +447,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     let outcome: StepOutcome;
     switch (ran.status) {
       case "ok":
-        if (elsewhere as boolean) outcome = { kind: "elsewhere" };
+        if (elsewhere !== null) outcome = { kind: elsewhere };
         else outcome = SHOW_TOOLS.includes(tool.name) || (handed as boolean) ? { kind: "clicked" } : { kind: "ok" };
         break;
       case "cancelled": {

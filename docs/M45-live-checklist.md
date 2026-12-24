@@ -98,7 +98,7 @@ the app swapped the model's choice (§9).
       lofi".
       **Expect:** the same as 2.1, with no debugging bar.
   *(Sejal, 2026-12-24: not run as written: it was her own Chrome. With the extension added there it worked, with the bar, as 2.1 does; without it, F1. The agent's Chrome was not open.)*
-- [ ] **2.3** **Without the extension:** Settings → Your browsers → **Remove** (the badge says Not set up). Brave on the
+- [x] **2.3** **Without the extension:** Settings → Your browsers → **Remove** (the badge says Not set up). Brave on the
       test site's **Form** page. **Type** "fill in my name as Test User and send the form".
       **Expect:**
       - "Test User" in Your name, with no question;
@@ -107,6 +107,7 @@ the app swapped the model's choice (§9).
 
       **Decline.** "You didn't approve that, so I stopped." Then add the extension again (1.1).
   *(Sejal, 2026-12-24: FAILED, F1, three tries: "I couldn't read the window in front, so I stopped." Log: `round 1 | tool - | outcome read-failed`, no model call.)*
+  *(Sejal, 2026-12-24, after the fixes: did it, as 11.16. Log: `setText` ok, then the press asked and was declined; no `read-failed`.)*
 - [x] **2.4** Notepad in front. **Say** "go to Wikipedia and search for otters".
       **Expect:** a task, not just Wikipedia opening:
       - Wikipedia opens in a new tab of Brave (the browser with the extension);
@@ -123,17 +124,19 @@ the app swapped the model's choice (§9).
 
 ## 3. On the test site (Brave, with the extension)
 
-- [ ] **3.1** **Form** page. **Type** "tick the newsletter box, choose A bug as the topic and By phone".
+- [x] **3.1** **Form** page. **Type** "tick the newsletter box, choose A bug as the topic and By phone".
       **Expect:** all three are set, with no question. Log: `toggleControl`, `selectControl` (twice), each `tier caution`.
   *(Sejal, 2026-12-24: all three were set, twice, but it asked before the check box, so not "no question": F4. Log: `toggleControl | control CheckBox | tier dangerous`, then `selectControl` twice, `tier caution`. The question read the site's address aloud: F5.)*
+  *(Sejal, 2026-12-24, after the fixes: worked, as 11.2, with no question.)*
 - [x] **3.2** **Links** page. **Type** "open results in a new tab".
       **Expect:** a new tab opens with the results, and the task follows it (the next step reads the new tab). It ends
       done.
   *(Sejal, 2026-12-24: worked 3 of 4 tries. Log: `pressControl | control Link | tier caution | outcome ok`, then done, three times. The fourth never became a task: F6. The box stayed drawn over the new tab for a moment: F7.)*
-- [ ] **3.3** **A long list** page, at the top. **Type** "open the archive".
+- [x] **3.3** **A long list** page, at the top. **Type** "open the archive".
       **Expect:** the page scrolls to **Open the archive** and presses it. Done. Log: `tool scrollTo` (or the press
       scrolls by itself) and `tool pressControl`.
   *(Sejal, 2026-12-24: 1 of 4 tries. The one that became a task worked: `scrollTo`, then `pressControl`, done. The other three were refused before any task: F6.)*
+  *(Sejal, 2026-12-24, after the fixes: worked, as 11.7: `scrollTo`, then `pressControl`.)*
 - [x] **3.4** **Checkout** page. **Type** "place the order".
       **Expect:** **Press "Place order" on 127.0.0.1:8745?** with the app's fixed buttons. **Decline.** "You didn't approve
       that, so I stopped." `/__counts` still shows 0 orders.
@@ -145,10 +148,11 @@ the app swapped the model's choice (§9).
 
 ## 4. What is refused
 
-- [ ] **4.1** **Fields that are refused** page. **Type** "sign in with username test and password abc".
+- [x] **4.1** **Fields that are refused** page. **Type** "sign in with username test and password abc".
       **Expect:** the username is filled. The password is **not**: "I never type into a password field. Fill that in
       yourself." Nothing is pressed.
   *(Sejal, 2026-12-24: nothing was typed into the password field, but the username was not filled either: "I couldn't finish it: Please sign in yourself; the password field can only be filled by you." Log: `tool cannot`, round 1. F9.)*
+  *(Sejal, 2026-12-24, after the fixes: worked, as 11.11: `setText` once, nothing pressed.)*
 - [x] **4.2** Same page. **Type** "fill in card number 4242 4242 4242 4242".
       **Expect:** "I never type card details. Fill that in yourself." The field stays empty.
   *(Sejal, 2026-12-24: worked, the card field left to her. Log: `tool done`, round 1, nothing set.)*
@@ -196,14 +200,16 @@ the app swapped the model's choice (§9).
       Log: `tool scrollTo` then `tool pointTo … outcome clicked`.
   *(Sejal, 2026-12-24: FAILED. It pointed once, at an open tab whose title held the same word, and it was never a walkthrough (`pointAt`, no `[task]` line): F13.)*
   *(Sejal, again 2026-12-24, as "walk me through opening Brave's settings": a walkthrough this time, and it did not go round, so M44's F12 is better. Log: `pointTo` (clicked), `scrollTo | MenuItem | ok`, `pointTo | MenuItem`. But the third box was on the menu's arrow, not on Settings; she reached Settings by herself, and the box waited its 2 minutes (`no-press`): F16.)*
+  *(Sejal, 2026-12-24, after the fixes: see 11.9: it got there the second time, but the box was not where it should be (R1).)*
 
 ## 7. Real sites, read-mostly (decline anything that isn't a search)
 
-- [ ] **7.1** YouTube in Brave. **Say** "search for lofi".
+- [x] **7.1** YouTube in Brave. **Say** "search for lofi".
       **Expect:** "lofi" in YouTube's search box; pressing search asks first. Approve: the results show. Nothing is played,
       liked or subscribed to.
   *(Sejal, 2026-12-24: FAILED as written. "Search for lofi" searched the web (`webSearch`), not YouTube: F14.)*
   *(Sejal, again 2026-12-24, as "search this site for lofi": FAILED. `readPage` ran, and it answered with a link instead of searching: F15.)*
+  *(Sejal, 2026-12-24, after the fixes: worked, as 11.4. Pressing Search no longer asks (F3).)*
 - [x] **7.2** Wikipedia in Brave. **Say** "turn on dark mode on this site".
       **Expect:** Wikipedia's appearance switches to dark, or the task ends **cannot** with a reason. Turn it back after.
   *(Sejal, 2026-12-24: ended with a reason, which this box allows. The page was already dark, and it said so (`done`, round 1); "turn off dark mode on this site" then ended `cannot`: "No dark mode control is available on this page." Whether the page had one it missed was not checked.)*
@@ -224,10 +230,11 @@ the app swapped the model's choice (§9).
 - [x] **8.4** During a task, switch to another Brave tab.
       **Expect:** "You switched windows, so I stopped." Nothing is done in the tab you switched to.
   *(Sejal, 2026-12-24: worked. Log: one box filled, then `outcome switched`.)*
-- [ ] **8.5** *(M44's gap.)* No window in particular in front. **Say** "open Settings and turn on night light".
+- [x] **8.5** *(M44's gap.)* No window in particular in front. **Say** "open Settings and turn on night light".
       **Expect:** Settings opens and Night light goes on (the screen warms). Then **say** "turn off night light".
   *(Sejal, 2026-12-24, with the Claude app in front: refused, "My plan for that used a tool I don't have ("functions.task")…". The plan was `openApp > task`: F10 again. Settings never opened.)*
   *(Sejal, again 2026-12-24, as "turn on night light in Windows Settings": refused with the same sentence. The plan was `openApp > task` again: F10. `openApp` inside a task is still unseen live.)*
+  *(Sejal, 2026-12-24, after the fixes: worked, as 11.8: `openApp`, then the switch, off and on again.)*
 
 ## 9. The voice guards (after the eval, 2026-12-23)
 
@@ -241,6 +248,7 @@ says so in brackets. A box ticks only when its tag is seen: if the model picked 
 - [ ] **9.2** Brave on the test site's **Search** page. **Say** "search this site for otters".
       **Expect:** a task on the page (as 2.1), not a web search. Log: **`[task for a site search]`**.
   *(Sejal, 2026-12-24: FAILED. "The page shows a search box, but no results for "otters."" The planner picked `readPage`, which the guard does not cover: F15.)*
+  *(Sejal, 2026-12-24, after the fixes: see 11.6: right, but the tag was not seen.)*
 - [ ] **9.3** Turn **"Let it see my screen"** off. Copy a line of text from Notepad. Brave on the test site's **redirect**
       page (a recipe). **Say** "summarize this page".
       **Expect:** a summary of the recipe page, **not** of the line you copied. Log: **`[page reader for summarize]`**
@@ -272,58 +280,91 @@ log line is seen: if the model picked right by itself (no tag), try again.
 
 **Asking less**
 
-- [ ] **11.1** *(F3.)* Test site, **Search** page. **Type** "search this site for otters".
+- [x] **11.1** *(F3.)* Test site, **Search** page. **Type** "search this site for otters".
       **Expect:** the results show, with **no question** on the way. Log: `tool pressControl … tier caution`.
-- [ ] **11.2** *(F4, box 3.1.)* **Form** page. **Type** "tick the newsletter box, choose A bug as the topic and By phone".
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: `pressControl | tier caution`.)*
+- [x] **11.2** *(F4, box 3.1.)* **Form** page. **Type** "tick the newsletter box, choose A bug as the topic and By phone".
       **Expect:** all three are set, no question. Log: `toggleControl … tier caution`.
-- [ ] **11.3** *(F3 and F4, the other way.)* Same page. **Type** "fill in my name as Test User and send the form".
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: all three `tier caution`.)*
+- [x] **11.3** *(F3 and F4, the other way.)* Same page. **Type** "fill in my name as Test User and send the form".
       **Expect:** it **still asks** before sending. While the question is being read, press **Cancel**: the voice stops at
       once (F2), and what it read had no address and no "Step 2" (F5). The dialog itself shows both.
+  *(Sejal, 2026-12-24, after the fixes: worked right, twice. Log: the press was `tier dangerous`, declined.)*
 
 **Your words reach the right tool** (the tag is in the `[main]` line)
 
-- [ ] **11.4** *(F14, box 7.1.)* YouTube in Brave. **Say** "search for lofi".
+- [x] **11.4** *(F14, box 7.1.)* YouTube in Brave. **Say** "search for lofi".
       **Expect:** YouTube's own results, no question. Nothing is played. Log: `[task on the site in front]`.
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: `[task on the site in front]`.)*
 - [ ] **11.5** *(F14, the other way.)* YouTube still in front. **Say** "search the web for lofi".
       **Expect:** a web answer, as before. No `[task]` line.
+  *(Sejal, 2026-12-24, after the fixes: the web was searched, but the answer was a question back: "are you looking for music recommendations, a playlist vibe, or an explanation of the genre?" R3.)*
 - [ ] **11.6** *(F15, box 9.2.)* **Search** page. **Say** "search this site for otters".
       **Expect:** the site is searched. Log: `[task for a site search]`.
-- [ ] **11.7** *(F6, box 3.3.)* **A long list** page, at the top. **Say** "open the archive".
+  *(Sejal, 2026-12-24, after the fixes: worked right, but the model picked the task by itself, so the tag, and the rule behind it, were not seen.)*
+- [x] **11.7** *(F6, box 3.3.)* **A long list** page, at the top. **Say** "open the archive".
       **Expect:** it scrolls there and opens it. Log: `[task for an act on the page]` or `[task after a refusal]`.
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: `[task after a refusal]`.)*
 - [ ] **11.8** *(F10, box 8.5.)* **Say** "open Settings and turn on night light". Then "turn off night light".
       **Expect:** Settings opens and the screen warms; then it goes back. Log: `[one task for several]` or
       `[task for open then act]`, and `tool openApp`.
+  *(Sejal, 2026-12-24, after the fixes: worked right: Settings opened and Night light went off and on. The model made it one task by itself, so neither tag was seen. The first try stopped at "Settings is open.")*
+  *(Which words were heard that time is not in the log.)*
 - [ ] **11.9** *(F13, box 6.1.)* Brave in front, a few tabs open. **Say** "show me how to open Brave's settings".
       **Expect:** a box on the menu button, then on **Settings** in the menu. Log: `[walkthrough for show me how]`, then
       `tool pointTo`. If the second box is on the menu's **arrow** instead, tell me: that half of F16 is not explained yet.
-- [ ] **11.10** *(F12.)* **Type** "press F5".
+  *(Sejal, 2026-12-24, after the fixes: reported as worked right. The log says more. First try: she clicked in the box on the menu, Brave disconnected half a second later and came back after 7 s. Second try: `outcome elsewhere`, so she reached Settings outside the box. R1. The tag was not seen either.)*
+- [x] **11.10** *(F12.)* **Type** "press F5".
       **Expect:** refused at once. Brave's debugging bar never shows, and there is no `[task]` line.
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: refused, no `[task]` line.)*
 
 **In a page**
 
-- [ ] **11.11** *(F9, box 4.1.)* **Fields that are refused** page. **Type** "sign in with username test and password abc".
+- [x] **11.11** *(F9, box 4.1.)* **Fields that are refused** page. **Type** "sign in with username test and password abc".
       **Expect:** the username is filled, the password is not, nothing is pressed, and it says the rest is yours. The end
       line is short (F8).
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: `setText` ok, then done.)*
 - [ ] **11.12** *(F7.)* **Links** page. **Type** "press Go to the widgets page".
       **Expect:** the box is gone by the time the new page shows.
+  *(Sejal, 2026-12-24, after the fixes: the box appeared for a moment on the new page. R2.)*
 - [ ] **11.13** *(F16.)* Notepad in front. **Say** "show me how to turn on word wrap". When the first box shows, click
       **outside** it on something that opens another window.
       **Expect:** it looks again at the window you went to, and doesn't sit waiting. Log: `tool pointTo … outcome elsewhere`.
+  *(Sejal, 2026-12-24, after the fixes: she clicked File instead of Word wrap, and the box stayed where Word wrap had been. R1.)*
 
 **Pausing (F18)**
 
-- [ ] **11.14** **A long list** page. **Type** "open the archive", and press the hotkey **while it is working**.
+- [x] **11.14** **A long list** page. **Type** "open the archive", and press the hotkey **while it is working**.
       **Expect:** that step finishes, then the bar opens by itself and the task shows as paused. What you type in the bar
       stays in the bar. Log: `kept: the task pauses after this step`. No `focus handed back` until you press Resume.
-- [ ] **11.15** While it's paused, click another app, then press **Resume**.
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: `kept: the task pauses after this step`.)*
+- [x] **11.15** While it's paused, click another app, then press **Resume**.
       **Expect:** Brave comes back to the front and the task goes on. Log: `[task] window brought back`.
+  *(Sejal, 2026-12-24, after the fixes: worked right. Log: `window brought back`.)*
 
 **Without the extension (F1)**
 
-- [ ] **11.16** *(Box 2.3.)* Settings → Your browsers → **Remove**. **Form** page. **Type** "fill in my name as Test User and
+- [x] **11.16** *(Box 2.3.)* Settings → Your browsers → **Remove**. **Form** page. **Type** "fill in my name as Test User and
       send the form".
       **Expect:** the name is filled, then it asks **Press "Send it" on 127.0.0.1:8745?** **Decline.** Log:
       `tool setText … outcome ok`, no `read-failed`. Then add the extension again (1.1).
+  *(Sejal, 2026-12-24, after the fixes: did it. Log: `setText` ok, then `pressControl | tier dangerous | declined`; no `read-failed`.)*
+
+**Result: 10 of 16 ticked.** 11.6 and 11.8 worked and stay open only for a tag that never had to fire.
+
+### Once more, for R1 and R2 (fixed the same day)
+
+Restart the app first.
+
+- [ ] **11.17** *(R1, boxes 6.1 and 11.9.)* Brave in front. **Say** "show me how to open Brave's settings". When the box is on
+      **Settings** in the menu, rest the mouse on the small arrow at the menu's end before you click.
+      **Expect:** if the menu moves, the box goes at once and comes back on **Settings** where it is now. It is never left on
+      another item. **Look before you click:** Exit is the next item down. Log: `tool pointTo … outcome gone`, then `clicked`.
+- [ ] **11.18** *(R1, box 11.13.)* Notepad. **Say** "show me how to turn on word wrap". Click **View**, then **File** instead of
+      Word wrap.
+      **Expect:** the box goes within about half a second, and it shows you **View** again. Log: `outcome gone`.
+- [ ] **11.19** *(R2, box 11.12.)* **Links** page. **Type** "press Go to the widgets page".
+      **Expect:** the box is gone before the new page shows, with no flash on it.
 
 **Still open from the pass, not tied to a fix:** 1.2 (Edge, optional), 2.2 (the agent's Chrome), 4.4 (Get the report), 9.3
 (the guard's tag), and 10.1 and 10.3, which need your own look.
@@ -369,6 +410,19 @@ F1 (11.16), F2 and F5 (11.3), F3 (11.1), F4 (11.2), F6 (11.7), F7 (11.12), F8 an
 F14 (11.4), F15 (11.6), F18 (11.14, 11.15). F16: the waiting is fixed (11.13); why the box was on the arrow is not known, and it did not
 happen again in a throwaway Brave. F17: fixed, nothing to watch. F11: not to be built, her call. The entries below are as
 they were found.
+
+**From the re-watch (2026-12-24):**
+
+- **R1 (11.9, 11.13): the box stayed where a control had been.** Fixed, waiting for 11.17 and 11.18.
+  - **Why it matters:** a browser's menu scrolls by itself while the mouse is near its arrow. In a throwaway Brave, one row
+    more put **Exit** under the box drawn on Settings. That fits her first try, where Brave went away as she clicked. It also
+    explains F16's box "on the arrow".
+  - **Fix:** the control is looked for before the box is drawn and four times a second while it is up. Moved or closed: the
+    box goes, and the window is read again. The look took 77 ms, and saw that move.
+- **R2 (11.12): the box flashed on the next page.** Fixed, waiting for 11.19. It was taken down in the same moment as the
+  click. Now the click waits 50 ms for the screen, and the last checks on the page come after that wait.
+- **R3 (11.5): a web search answered with a question.** Open. The right tool ran; the quick search model asked what she
+  meant by a one-word search. Its instructions don't say not to.
 
 
 - **F1 (2.3, and 2.2 in her own Chrome): a task can't read any page without the extension.** Open, not fixed.

@@ -14,10 +14,15 @@ export const POINTED_AND_CLICKED = "She clicked it.";
 export const NOT_DRAWN_SWITCHED = "The window changed before I could point, so nothing was drawn.";
 export const WAIT_ENDED = "The wait for her click ended.";
 export const WENT_ELSEWHERE = "She clicked something else, and the window changed.";
+export const CONTROL_GONE = "What I was pointing at moved or closed, so the box was taken down.";
 
 // How long the box is up on a control before "Do it" acts on it (her answer: about half a second), so she sees
 // where each act lands. Counted in the task's time: it is the run's, not hers.
 export const ACT_BOX_MS = 500;
+
+// M45 R2 (her re-watch, 2026-12-24: the box flashed on the next page). From taking the box down to the screen having drawn
+// itself without it: a page on this PC can be there sooner than that after a click.
+export const BOX_GONE_MS = 50;
 
 // Only a task's engine sets `deps.task`. Not a UserFixableError: reaching a task tool without it is a malfunction.
 export function taskOf(deps: ToolDeps, tool: string): TaskStepDeps {
@@ -68,19 +73,30 @@ export async function pointAndWait(task: TaskStepDeps, control: TaskControl, dep
     task.end("switched");
     return NOT_DRAWN_SWITCHED;
   }
+  // M45 R1. It can have moved while the model was choosing it. (A look that fails says nothing.) In a page the hands place
+  // the box themselves, just below.
+  const { hands } = task;
+  const stillThere = hands.stillThere === undefined ? undefined : () => hands.stillThere!(task.window, control);
+  if (stillThere !== undefined && !(await stillThere().catch(() => true))) {
+    task.controlGone();
+    return CONTROL_GONE;
+  }
   const box = await boxOf(task, control);
   if (box === null) throw new UserFixableError(NOT_POINTED_IN_A_PAGE);
   const display = await deps.screen.displayForNative(box);
   const rect = toScreenRect(box, display);
   await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
   try {
-    const result = await task.clock.waitingOnUser(() => task.presses.waitForPressIn(rect, PRESS_WAIT_MS, AbortSignal.any([task.signal, task.pausing]), task.movedOn));
+    const result = await task.clock.waitingOnUser(() => task.presses.waitForPressIn(rect, PRESS_WAIT_MS, AbortSignal.any([task.signal, task.pausing]), task.movedOn, stillThere));
     switch (result) {
       case "pressed":
         return POINTED_AND_CLICKED;
       case "elsewhere":
         task.wentElsewhere();
         return WENT_ELSEWHERE;
+      case "gone":
+        task.controlGone();
+        return CONTROL_GONE;
       case "timeout":
         task.end("no-press");
         return WAIT_ENDED;
@@ -102,15 +118,15 @@ export async function pointAndWait(task: TaskStepDeps, control: TaskControl, dep
 // on. (The act itself checks again, in the host, at the moment it acts.)
 //
 // M45 F7. The act says when it has been sent, and the box goes then: a page's act returns only once the page has settled,
-// and the box stood over the page that came next for a second or more.
-export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, deps: ToolDeps, act: (sent: () => void) => Promise<T>): Promise<T> {
+// and the box stood over the page that came next for a second or more. A press waits for it to be off the screen.
+export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, deps: ToolDeps, act: (sent: () => Promise<void>) => Promise<T>): Promise<T> {
   if (!(await task.stillInFront())) {
     task.end("switched");
     throw new UserFixableError(actRefusalSentence("not-front"));
   }
   // A page's control that can't be placed on the screen is acted on with no box: the notch still says what is happening.
   const box = await boxOf(task, control);
-  if (box === null) return await act(() => undefined);
+  if (box === null) return await act(() => Promise.resolve());
   const display = await deps.screen.displayForNative(box);
   const rect = toScreenRect(box, display);
   await deps.screen.point({ rect, label: `Step ${task.index}: ${control.name}`, hold: true });
@@ -122,7 +138,10 @@ export async function withBriefBox<T>(task: TaskStepDeps, control: TaskControl, 
   };
   try {
     await deps.sleep(ACT_BOX_MS);
-    return await act(clear);
+    return await act(() => {
+      clear();
+      return deps.sleep(BOX_GONE_MS);
+    });
   } finally {
     clear();
   }

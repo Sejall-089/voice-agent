@@ -92,17 +92,17 @@ interface Held {
 export class CdpTaskHands implements TaskHands {
   constructor(private readonly deps: CdpHandsDeps) {}
 
-  async act(window: ActWindow, control: TaskControl, request: ActRequest, told: () => void = () => undefined): Promise<ActOutcome> {
+  async act(window: ActWindow, control: TaskControl, request: ActRequest, told: () => Promise<void> | void = () => undefined): Promise<ActOutcome> {
     if (control.web === undefined || window.web === undefined) return "failed";
     const target = { ...control, web: control.web };
     return (await this.guarded("late", (mark) => {
       const sent = (): void => {
         mark();
-        told();
+        void told();
       };
       if (request.action === "value") return this.setText(target, request.text, sent);
       if (target.web.optionOf !== null) return this.choose(target, sent);
-      return this.press(target, request, sent);
+      return this.press(target, request, mark, told);
     })) as ActOutcome;
   }
 
@@ -201,7 +201,7 @@ export class CdpTaskHands implements TaskHands {
     return outcome === "ok" && downloads.count() > before ? "downloaded" : outcome;
   }
 
-  private async press(control: WebControl, request: ActRequest, sent: () => void): Promise<"ok"> {
+  private async press(control: WebControl, request: ActRequest, mark: () => void, told: () => Promise<void> | void): Promise<"ok"> {
     const searching = request.action === "invoke" && request.searching === true;
     const { element, expanded } = await this.find(control, request.action, searching);
     // Already as asked: pressing it would undo it.
@@ -209,9 +209,12 @@ export class CdpTaskHands implements TaskHands {
     await this.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: element.backendNodeId }).catch(gone);
     const point = await this.stillPoint(await this.pressedBy(element));
     await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    // M45 R2. The box is off the screen before the click can bring the next page. The checks come after: they are the last thing
+    // before the press.
+    await told();
     await this.mustBeInFront();
     must(judgeHit(await this.underPoint(element, control, point), control, request.action, searching));
-    sent();
+    mark();
     await this.send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
     await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
     return "ok";

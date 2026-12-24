@@ -301,6 +301,18 @@ export class FakeHands implements TaskHands {
   // M45d. Where a page's control is on the screen; null as a real one is when that can't be said.
   public box: NativeRect | null = null;
 
+  // M45 R1. Each look's answer; a real one rejects when the host does not answer. True when the queue is empty.
+  public there: (boolean | "throws")[] = [];
+  public looks = 0;
+
+  async stillThere(): Promise<boolean> {
+    this.looks += 1;
+    const answer = this.there.shift() ?? true;
+    await delay(2);
+    if (answer === "throws") throw new Error("the UIA host did not answer");
+    return answer;
+  }
+
   async boxOf(): Promise<NativeRect | null> {
     await delay(2);
     return this.box;
@@ -319,11 +331,11 @@ export class FakeHands implements TaskHands {
     return this.scrolls.shift() ?? "ok";
   }
 
-  async act(window: ActWindow, control: TaskControl, request: ActRequest, sent?: () => void): Promise<ActOutcome> {
+  async act(window: ActWindow, control: TaskControl, request: ActRequest, sent?: () => Promise<void> | void): Promise<ActOutcome> {
     this.calls.push({ kind: "act", handle: window.handle, loaderId: window.web?.loaderId, control, request, seen: this.probe() });
     await delay(2);
     // M45 F7. Only a page's hands say when it was sent; the wait after it is the page settling.
-    if (window.web !== undefined) sent?.();
+    if (window.web !== undefined) await sent?.();
     this.settling.push(this.probe());
     await delay(2);
     return this.acts.shift() ?? "ok";

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { RISKY_NAMES, idWords, isRiskyControl, riskyNameIn, wordsOf } from "../../src/core/task/riskyNames.ts";
 import { ALLOWED_KEYS, RISKY_KEYS, asksForAKeyNeverPressed, isCombo, parseKeys } from "../../src/core/task/keys.ts";
 import { classifyTarget, notHereSentence, type TargetFacts } from "../../src/core/task/targets.ts";
-import { ACT_RECT_SLACK, judgeFind, judgeFocus, type FindReply, type FoundElement } from "../../src/core/task/act.ts";
+import { ACT_RECT_SLACK, isWhereRead, judgeFind, judgeFocus, type FindReply, type FoundElement } from "../../src/core/task/act.ts";
 import { taskWindow } from "../../src/core/task/controls.ts";
 import { withLoggedArgs } from "../../src/core/loggedArgs.ts";
 import { InMemoryActionLog } from "../../src/core/actionLog.ts";
@@ -286,6 +286,27 @@ describe("finding a control again before an act (her R2 runs)", () => {
 
   it("refuses two matches (Explorer's twins at one rect), whichever it would have picked", () => {
     expect(judgeFind(reply([found(), found({ rect: { x: 282, y: 176, width: 75, height: 48 } })]), wanted)).toEqual({ refused: "several" });
+  });
+
+  // M45 R1.
+  it("knows whether a control she is shown is still where it was read", () => {
+    const there = (elements: FoundElement[], control: TaskControl = view, over: Partial<FindReply> = {}) => isWhereRead(reply(elements, over), { handle: 4242, windowRect: WINDOW, control });
+    expect(there([found()])).toBe(true);
+    // Disabled for a moment, or twice at one place: still there.
+    expect(there([found({ enabled: false, actions: [] })])).toBe(true);
+    expect(there([found(), found()])).toBe(true);
+    // The menu closed; it moved up one row, with another item where it was; the window moved.
+    expect(there([])).toBe(false);
+    expect(there([found({ rect: { x: 281, y: 128, width: 75, height: 48 } }), found({ name: "Exit" })])).toBe(false);
+    expect(there([found()], view, { windowRect: { ...WINDOW, x: 115 } })).toBe(false);
+    expect(there([found({ controlType: "Text" })])).toBe(false);
+    // A button with an id can change its words; another id is another control, whatever it is called.
+    const play = { ...view, automationId: "PlayPause" };
+    expect(there([found({ automationId: "PlayPause", name: "Pause" })], play)).toBe(true);
+    expect(there([found({ automationId: "Other" })], play)).toBe(false);
+    expect(there([found({ automationId: "Other" })])).toBe(false);
+    // Another window in front: this can't say, so it is not called gone.
+    expect(there([], view, { foreground: 999 })).toBe(true);
   });
 
   it("refuses a disabled element, and one that no longer offers the pattern", () => {

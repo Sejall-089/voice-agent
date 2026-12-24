@@ -13079,9 +13079,23 @@ Post-v0:
               of 14, one try each. The two forms refused in words on 2026-12-23 now run;
             - **whole tasks:** the search 2 of 2, with no question; the sign-in page 2 of 2, only the username filled. All
               four end lines were ten words or fewer.
+          - **Her re-watch, 2026-12-24: 10 of 16 (§11), and six of the first pass's open boxes with it (32 of 40).** Three
+            findings, two fixed the same day:
+            - **R1, the box outlived what it was on.** A browser's menu scrolls by itself while the mouse is near its arrow:
+              reproduced in a throwaway Brave, one row more put Exit under the box on Settings. Live, Brave went away as she
+              clicked. This is F16's second half too. In Notepad, another menu opened and the box stayed. Now the control is
+              looked for (`TaskHands.stillThere`, the act's own FIND, 77 ms) before the box is drawn and every 250 ms while
+              it is up; moved or closed, the box goes and the window is read again (`outcome gone`). Not in a page over CDP,
+              where a box is only drawn for a control with no action;
+            - **R2, the box flashed on the next page.** The press now waits 50 ms for the box to be off the screen, and its
+              checks on the page come after that wait;
+            - **R3, a quick web search answered "search the web for lofi" with a question.** Open: a wording change to the
+              search's instructions, to be measured on her say.
+            - 24 mutations, all caught (two after their tests were tightened). 7,498 tests passed, 205 skipped. The check
+              scripts passed again. Her look is owed: 11.17 to 11.19.
           - **Gaps, named:**
-            - **F16's second half is not reproduced.** In a throwaway Brave, in two window sizes, Settings read as in view and
-              in its right place after `scrollTo`. Why her box was on the menu's arrow is still unknown;
+            - the rules behind `[task for a site search]`, `[one task for several]` and `[walkthrough for show me how]` were not
+              seen firing live: the model picked right by itself each time. The eval saw them;
             - a page that acts on a tick from its script alone can't be told from one that waits for the form's send;
             - "open the bookmarks" in a browser can become a task that ends "I couldn't finish it".
       - **"Worker exited unexpectedly" in full test runs, found and fixed 2026-12-19.** A test worker died now and then in
