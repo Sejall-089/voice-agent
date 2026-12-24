@@ -108,4 +108,6 @@ this. The mouse doesn't move, and no screen position is used.
 **After her first look (2026-12-25):** "done" is not taken while another of the task's windows has come up unread (D1 in the live list), and "no window in front" is asked again before it is believed (D2). Full suite after
 it: 7,681 passed.
 
+**Closed 2026-12-25** on her say, with box 3 not watched since its fix.
+
 **Live list:** `docs/dialogs-live-checklist.md`.

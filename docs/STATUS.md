@@ -4,7 +4,7 @@
 leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, and the keys plan (a task asks only before a risky
-key: `docs/keys-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 came after it.
+key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 came after it.
 **Tests:** 7,681 passed, 205 skipped, 291 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
@@ -19,7 +19,6 @@ with the cost stated first.
 
 | What | Where |
 |---|---|
-| Old Windows dialogs, and the longer risky-word list in apps: built 2026-12-25, 2 of 3 boxes seen; box 3 again, after a fix (1 minute) | `docs/dialogs-live-checklist.md` |
 | M40, the new hearing model: 8 boxes, none looked at. F7's last box goes with them | `docs/M40-live-checklist.md`, `docs/F7-live-checklist.md` |
 | M41, hear faster: 4.4, 5.3 to 5.5, 6.1, 6.2, 7.6, 7.8 | `docs/M41-live-checklist.md` |
 | The caption shows the sentence as written: 4 boxes | `docs/caption-live-checklist.md` |
@@ -43,6 +42,8 @@ Each record names its own. The ones a new session is likeliest to meet:
 
 - **M45:** Firefox, Opera, Vivaldi and Arc without the extension are Show me only. A page that acts on a tick from its script alone
   can't be told apart. Boxes not run: 1.2, 2.2, 4.4. Five backup rules and one path were not seen live (9.2, 9.3, 11.6, 11.8, 11.9, 11.13).
+- **Old Windows dialogs:** box 3, pressing Yes on "Replace it?" after her yes, was not watched since its last fix (D2 in `docs/dialogs-live-checklist.md`).
+  If a task ever says "You switched windows" when she didn't, the log's `[task] not in front:` line says why.
 - **M39:** 2.4 needs the installed build; 8.3, the scripts that click, runs only on her say.
 - **Pointing:** a tall notch has no clear place, so the marker can be drawn on it (a known limit, her call).
 

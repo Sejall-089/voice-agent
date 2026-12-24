@@ -1,6 +1,6 @@
 # Old Windows dialogs: live checklist
 
-> **OPEN: 2 of 3 ticked** (2026-12-25). Box 3 has to be done again: the task stopped after her yes, before the press (D2, fixed since). A ticked box means **a person at the keyboard watched it happen in the running app**. No test or script earns a tick.
+> **CLOSED 2026-12-25 on her say, 2 of 3 ticked.** Box 3 stays open: the task stopped after her yes, before the press (D2). That was fixed, and the fix was not watched live. A ticked box means **a person at the keyboard watched it happen in the running app**. No test or script earns a tick.
 > An open box means *not seen by a person*, not *failing*.
 >
 > A task can now press the buttons of older Windows dialogs (Save, Yes, No, OK) itself. In a desktop app it now also asks before "Place order",
