@@ -181,6 +181,8 @@ pressed on a site.
 - **A window of the task's own that comes up during the read is read instead** (`follow.ts`, `isCovered`), at most twice in a round.
 - Full suite: 7,659 passed. Mutation pass: 7 rules broken, 7 caught, one only after a test was added for it (a browser's bubble over a page).
 
+**Closed 2026-12-25** on her last look (R7): 3 steps, no question, Notepad saved and closed.
+
 **Open, needs her say:** the buttons of Windows' older dialogs reach the app as "Pane" with no action (K4). Fixing it would let a task press Yes, Save or
 Delete in them, so it needs its own plan.
 

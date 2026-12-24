@@ -1,7 +1,7 @@
 # Keys: live checklist
 
-> **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked. Re-watch: 2 of 3** (1.3 and 3.3 seen fixed as R1 and R3). R2 stopped at another fault, now fixed: R5 seen,
-> R7 at the end is the one box left. A ticked
+> **DONE, 2026-12-25, by Sejal.** 11 of the 12 boxes and 5 of the 7 re-watches are ticked. 3.2, R4 and R6 stay open for one thing only: with a note that is
+> already saved as a file, the save and close was not watched from start to end since the last fixes. With a new note it was (R7). A ticked
 > box means **a person at the keyboard watched it happen in the running app**. No test or script earns a tick.
 > An open box means *not seen by a person*, not *failing*.
 >
@@ -41,9 +41,9 @@ About 15 minutes. Each task costs about 1 to 3 cents.
 - [x] **1.2** YouTube, in the browser with the extension. Type: **"put lofi music in the search box and press Enter"**
       **Expect:** the results, with no question.
   *(Sejal, 2026-12-24: worked. Log: `key Enter | on INPUT (search) | asks no`.)*
-- [ ] **1.3** Google's home page, same browser. Type: **"put otters in the search box and press Enter"**
+- [x] **1.3** Google's home page, same browser. Type: **"put otters in the search box and press Enter"**
       **Expect:** the results, with no question. (Google's box is built differently from the others.)
-  *(Sejal, 2026-12-24, open: It asked before Enter. Finding K1.)*
+  *(Sejal, 2026-12-24, open: It asked before Enter. Finding K1. Seen fixed as R1 and R5.)*
 - [x] **1.4** WhatsApp, or any chat app. Click in the message box and leave it **empty**. Type: **"press Enter"**
       **Expect:** it asks, and says "I can't tell what it will do there." Press **Cancel**. Nothing is pressed.
   *(Sejal, 2026-12-24: it asked, in the words expected. Log: `on Pane (other) | asks other`. The question was approved, not cancelled, so Enter was pressed in the empty box. Cancel was seen in 2.1 and 3.1.)*
@@ -68,9 +68,9 @@ About 15 minutes. Each task costs about 1 to 3 cents.
 - [ ] **3.2** Type: **"save it with Ctrl+S and close it with Alt+F4"**
       **Expect:** saved and closed, with no question.
   *(Sejal, 2026-12-24, open: Ctrl+S went without a question, then the task stopped after she pressed Save in the Save window. Finding K2.)*
-- [ ] **3.3** Copy any harmless word, then open two.txt again. Type: **"paste what I copied here"**
+- [x] **3.3** Copy any harmless word, then open two.txt again. Type: **"paste what I copied here"**
       **Expect:** the word appears, with no question.
-  *(Sejal, 2026-12-24, open: It showed the words "paste what I copied here" and did nothing. Finding K3.)*
+  *(Sejal, 2026-12-24, open: It showed the words "paste what I copied here" and did nothing. Finding K3. Seen fixed as R3.)*
 - [x] **3.4** Type: **"select everything and copy it"**
       **Expect:** no question. (Ctrl+C used to ask every time.)
   *(Sejal, 2026-12-24: worked. Log: Ctrl+A and Ctrl+C, both `asks no`.)*
@@ -114,12 +114,12 @@ Restart the app first. **Type these sentences. Don't copy them**, because copyin
       Log: `key Enter | on TEXTAREA (search) | asks no`.
   *(Sejal, 2026-12-24: worked right. Log: `key Enter | on TEXTAREA (search) | asks no`. The task then waited out its 10 seconds for Google to
   finish loading, and ended with "You switched windows". Finding K6.)*
-- [ ] **R2** A **new** Notepad note, never saved, with a few words in it: **"save it with Ctrl+S and close it with Alt+F4"**. When the Save window comes up,
+- [x] **R2** A **new** Notepad note, never saved, with a few words in it: **"save it with Ctrl+S and close it with Alt+F4"**. When the Save window comes up,
       it points at Save. Give the note a name if it needs one, save it in your **keys test** folder, and press Save.
       **Expect:** it carries on after that and closes Notepad, with no question. Log: `[task] the window closed while it was read` (if that line isn't
       there, the fix wasn't reached, and I'll say so).
   *(Sejal, 2026-12-24, open: K2's fix was reached ("the window closed while it was read") and it carried on. Alt+F4 then did not close
-  Notepad, and it stopped as going round. Finding K5.)*
+  Notepad, and it stopped as going round. Finding K5. Seen fixed as R7.)*
 - [x] **R3** Copy one harmless word, open two.txt, and type: **"paste what I copied here"**
       **Expect:** the word appears in the note, with no question. Log: `key Ctrl+V | on Document (text) | asks no`.
   *(Sejal, 2026-12-24: worked. Log: `[task for a paste]`, `key Ctrl+V | on Document (text) | asks no`.)*
@@ -176,7 +176,10 @@ is K4.
 The Save window itself isn't from the app: in one of her tries the same Ctrl+S saved with none (17:09 in the log). Notepad shows it for a note
 that has no file yet. One question before Enter there stays (K4).
 
-- [ ] **R7** A **new** Notepad note, never saved, with a few words in it. Type: **"save it with Ctrl+S and close it with Alt+F4"**. When it asks about Enter, say yes; when it
+- [x] **R7** A **new** Notepad note, never saved, with a few words in it. Type: **"save it with Ctrl+S and close it with Alt+F4"**. When it asks about Enter, say yes; when it
       points at Save, click it. Either is fine.
       **Expect:** at most one question, Ctrl+S pressed once, then Notepad closes by itself.
       Log: `another of its windows came up while it was read`, one `key Ctrl+S`, `outcome closed`.
+  *(Sejal, 2026-12-25: it pointed at Save, she clicked it, then Notepad closed. Log: 3 steps, no question, one Ctrl+S, `another of its windows came up while it
+  was read`, `the window closed while it was read`, `outcome closed`. Every fix of K2, K5, K7 and K8 was reached in this one run, but for the
+  answer to Enter, which it didn't press.)*
