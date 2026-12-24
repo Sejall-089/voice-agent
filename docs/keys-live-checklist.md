@@ -93,7 +93,7 @@ windows". That part is as designed.
 **K2 (3.2). "I couldn't read the window in front" after pressing Save.** Cause: the Save window closed between two reads of it, and a failed read
 ends a task. Made to happen again with two test windows. **Fixed:** when the window is gone, the one behind it is judged and read instead.
 A window that is still there and can't be read ends the task as before.
-The Save window came up because that note had never been saved to a file.
+The Save window most likely came up because that note had never been saved to a file (not checked).
 
 **K3 (3.3). "Paste what I copied here" was answered, not done.** Two causes. The sentence had been copied from this list into the bar, so it was
 itself what was copied (the clipboard held 24 characters, the length of the sentence). And the model answered with the clipboard's words when it should
