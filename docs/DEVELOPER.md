@@ -662,7 +662,7 @@ hotkey again, it carries on in the background while you say the next thing.
   after that it clears by itself, or the × clears it at once. Nothing is spoken and no chime
   plays when it finishes. (Until M26 it faded after 8 seconds, read or not.)
 - **A wait nobody answers expires after 30 minutes** — "expired, not run". The step is never
-  run on its own.
+  run on its own. (A routine's run waits 24 hours, or until its next run: M47.)
 - **Ask "are my agents done yet?"** and it tells you: what is waiting for you, what is still
   running, what finished or failed. Sometimes a question about approvals or your jobs gets a
   typed answer instead. If a job is waiting for you at that moment, the answer starts with
@@ -1358,7 +1358,7 @@ soon as the answer shows when there is no voice, and never more than a few secon
 answer in the notch has a blue dot while the pointer is on screen.
 
 M39g is built: the gear opens the **Voice Agent** window, with Windows 11's Mica behind it and a
-sidebar of five pages. **History** lists what you asked, newest first with a heading per day; a
+sidebar of six pages (Routines came with M47). **History** lists what you asked, newest first with a heading per day; a
 long answer shows three lines until you click it; copy, ask again (the notch opens with the
 question filled in, and nothing runs until Enter) and delete (gone at once, with 5 seconds to
 Undo) are icons on each entry; the search beside the title finds words in what you asked or what
@@ -1481,6 +1481,11 @@ Automation in Chrome, Brave and Edge without it. A click is a CDP click, hit-tes
 moves. Sending a form asks first (not a search), and so do risky names. Password, card, code and file fields, other sites' frames, Google's account
 pages and private windows are never acted on. Plan `docs/M45-plan.md`; ARCHITECTURE.md §4o; live checklist
 `docs/M45-live-checklist.md`, 33 of 40 ticked, with named gaps in spec.md §9 M45. **7505 tests green across 289 files (205 skipped).**
+
+**Routines and launch at login (M47, built 25 Dec 2026, not yet run live).** "Every weekday at 9, tell me the top AI news" is saved on a yes and runs by itself: look-ups alone, a send
+or a create waiting for a yes at every run. Plan `docs/M47-plan.md`; ARCHITECTURE.md §4p; live checklist `docs/M47-live-checklist.md`. `npm run build`, then
+`node scripts/routine-check.mjs`, runs the built app at a clock it sets, with stand-ins for OpenAI and Slack (about a minute and a quarter). From source, `--clock=<date time>` moves the
+routines' clock (only with `--data-dir`), and `--at-login` starts as Windows would, with no window.
 
 **To release a version:** change `version` in `package.json`, commit and push, then
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under

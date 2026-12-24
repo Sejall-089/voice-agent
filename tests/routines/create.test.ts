@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { NO_TIME, TOO_LONG, TOO_MANY } from "../../src/core/routines/draft.ts";
 import { MAX_ROUTINES } from "../../src/core/routines/RoutineStore.ts";
 import { isHerWords, NOT_HER_WORDS, NOT_REPEATING, TOO_OFTEN, TOO_RARE, TWO_TIMES, whyNotARoutine } from "../../src/core/routines/request.ts";
-import type { CapturedContext, LLMClient, ToolChoice, ToolInput } from "../../src/core/types.ts";
+import type { CapturedContext, LLMClient, PrepareDeps, ToolChoice, ToolInput } from "../../src/core/types.ts";
 import { NOT_REACHED } from "../../src/main/routines/routineKeeper.ts";
-import { ONLY_A_ROUTINE } from "../../src/core/tools/createRoutine.ts";
+import { createRoutineTool, ONLY_A_ROUTINE } from "../../src/core/tools/createRoutine.ts";
 import { plan, tool } from "../jobWorld.ts";
 import { createWorld } from "./createWorld.ts";
 
@@ -169,6 +169,14 @@ describe("what she read can't make one", () => {
     const w = world({ [ASK]: plan({ tool: "createRoutine", arguments: { what: NEWS, days: ["mon"], time: "09:00" } }, { tool: "tellTime", arguments: { what: "time" } }) });
     expect((await w.run(ASK)).result).toBe(ONLY_A_ROUTINE);
     nothingSaved(w);
+  });
+
+  // The plan was refused above before it began. This is the second lock, for a step that got past the first.
+  it("not as a step that is already running in a chain", async () => {
+    const w = world({ [ASK]: create() });
+    const prepared = createRoutineTool.prepare!({ what: NEWS, days: ["mon"], time: "09:00" }, { chained: true, instruction: ASK, routines: w.keeper } as unknown as PrepareDeps);
+    await expect(prepared).rejects.toThrow(ONLY_A_ROUTINE);
+    expect(w.asked).toEqual([]);
   });
 
   it("not with words from the screen or the clipboard in it", async () => {

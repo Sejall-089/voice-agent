@@ -4861,7 +4861,19 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
   - [ ] **M47 — routines and launch at login** (v1's M46). Taken before M46 on Sejal's say, 2026-12-25.
-        **Started 2026-12-25; plan approved** (`docs/M47-plan.md`). Parts M47a to M47g.
+        **Started 2026-12-25; plan approved** (`docs/M47-plan.md`). Parts M47a to M47g, all built 2026-12-25. Waiting for the live
+        checklist (`docs/M47-live-checklist.md`).
+        - **What it is:** ARCHITECTURE.md §4p. Parts: M47a scope and two recon scripts, M47b schedule, store, menu and jobs, M47c running them, M47d making one by
+          asking, M47e the Routines page, M47f starting with Windows.
+        - **Checked by script** (`scripts/routine-check.mjs`, the built app at a clock it sets, stand-ins for OpenAI and Slack): a run on time with one search
+          and no window opened; the app killed half-way, then started again: Interrupted, not run twice; a start as Windows does it, with no window; the page's
+          pause, edit, delete, Undo and Run now, and a Slack message held for her yes, sent once to the stand-in after it.
+        - **Mutations:** 65 rules broken. 55 were caught at once. 7 had no test that could tell: two guards against running twice, the limit of 20, a retry after a
+          step, an error that has both a status and a connection fault, the check inside `createRoutine`, and writing to Windows from the code. Each has a test now, and
+          its mutation was repeated and caught. The other 3 change nothing, because a second lock refuses the same thing; both of those locks were broken too, and caught.
+        - **Eval:** written (`tests/eval/`, M47d), skipped: not run against the real model.
+        - **Not proven yet:** what Windows really keeps for the start entry (`scripts/login-item-recon.cjs`), and so that the uninstaller finds it; a PC really asleep;
+          a time-zone change; the real model making a routine from speech.
   - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
   - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,

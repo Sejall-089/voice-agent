@@ -264,6 +264,22 @@ gets out.
 The risk tiers and confirm gates that bound all of this are described in
 [SECURITY.md](SECURITY.md).
 
+## Routines, and starting with Windows
+
+A routine is something you asked the app to do by itself at a time of day. It is kept in the memory database: your words, the
+days and the time, and how its runs went.
+
+- **When it is saved or edited,** your words go to the model API once, to check that a routine can do them.
+- **When it runs,** the model API gets your words and what the routine looks up: a web search, your calendar, Linear or GitHub.
+  It gets nothing about the moment: no picture of the screen, no clipboard, no app name, and nothing you asked before.
+- **What other people would see waits for you.** A Slack message, or a new Linear or GitHub issue, is prepared and then waits for
+  your yes at every run, for a day at most. Without it nothing is sent.
+- The log has the routine's number, its times, how it ended and its answer, as for any request. It doesn't have the routine's words.
+
+**The app starts with Windows,** so a routine doesn't miss its time. This is on from the first start after you add your OpenAI key, in the
+installed app only, and opens no window. It is one entry in the Windows registry. Turn it off on the **Routines** page, or in Task
+Manager under Startup apps, and it stays off. Uninstalling removes the entry.
+
 ## Clearing your history
 
 **Clear history** (Settings → *Your data*) deletes your past instructions and their answers from
@@ -271,7 +287,7 @@ the database, and empties the log files. After it, the bar's thread is empty and
 question can't refer to anything from before. It asks first, in a Windows dialog.
 
 It keeps:
-- remembered facts, your settings and your saved keys;
+- remembered facts, your routines, your settings and your saved keys;
 - anything still running, or still shown in the jobs notch: those are cleared by the next
   Clear history once they have left the pill (dismissed, or faded after you have seen them).
 
@@ -286,10 +302,11 @@ remove it, use **Delete all my data** in Settings → *Your data*. After a confi
 
 1. closes the agent's Chrome, if it can confirm that Chrome is its own;
 2. clears its web storage;
-3. restarts.
+3. stops starting with Windows;
+4. restarts.
 
 On that start, before anything else opens, it deletes:
-- the memory database: memory, the action log, jobs, your settings and your saved keys;
+- the memory database: memory, the action log, jobs, your routines, your settings and your saved keys;
 - the logs, and any crash report still waiting to be sent;
 - the agent's Chrome profile, which signs that Chrome out of Gmail and Notion.
 

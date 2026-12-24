@@ -1,7 +1,8 @@
 import { APIConnectionError, AuthenticationError } from "openai";
 import { describe, expect, it } from "vitest";
-import { neverReached, ROUTINE_RETRY_MS } from "../../src/main/jobs/JobRunner.ts";
+import { createRoutineJobs, neverReached, ROUTINE_RETRY_MS } from "../../src/main/jobs/JobRunner.ts";
 import { ALREADY_RUNNING, ANOTHER_RUNNING } from "../../src/main/routines/RoutineRunner.ts";
+import { InMemorySpeechStore } from "../../src/core/speechStore.ts";
 import { plan, settle, tool } from "../jobWorld.ts";
 import { at, NEWS, POST, world } from "./runWorld.ts";
 
@@ -65,6 +66,32 @@ describe("on time", () => {
       { id: "a", slot: "2026-12-28 09:00", outcome: "done" },
       { id: "b", slot: "2026-12-28 09:00", outcome: "done" },
     ]);
+  });
+});
+
+describe("never twice", () => {
+  // Someone else claimed it between the look and the claim. The look is only what saves the trouble; the claim decides.
+  it("a time already claimed starts nothing, even when the look before it said it hadn't run", async () => {
+    const w = world();
+    w.add("news");
+    expect(w.store.claim("news", "2026-12-28 09:00", "done", 1)).not.toBeNull();
+    w.store.hasRun = () => false;
+    await w.tickAt(at(28, 9, 0));
+    expect([w.rows(), w.model.asked, w.searches]).toEqual([[], [], []]);
+  });
+
+  it("while its own run is going, the ticks after it say nothing about it", async () => {
+    const w = world();
+    w.add("news");
+    let letGo = (): void => undefined;
+    w.set.hold = new Promise((resolve) => (letGo = resolve));
+    await w.tickAt(at(28, 9, 0));
+    const lines = [...w.lines];
+    await w.tickAt(at(28, 9, 0, 30));
+    await w.tickAt(at(28, 9, 1));
+    expect(w.lines).toEqual(lines);
+    letGo();
+    await settle();
   });
 });
 
@@ -242,6 +269,33 @@ describe("no network yet", () => {
     await w.tickAt(at(28, 9, 0));
     expect(w.model.asked).toHaveLength(1);
     expect(w.set.waits).toEqual([]);
+  });
+
+  // The planner reports a failed step instead of throwing it, so the test above never throws here. This one does.
+  it("nor when the run itself breaks after a step", async () => {
+    const w = world();
+    let runs = 0;
+    const entered: string[] = [];
+    const start = createRoutineJobs({
+      manager: w.jobs, shell: w.shell, log: w.memory, speech: new InMemorySpeechStore(),
+      wait: (ms) => Promise.resolve(void w.set.waits.push(ms)),
+      buildPlanner: ({ gate }) => ({
+        run: async () => {
+          runs += 1;
+          entered.push(await gate.admit({ tools: ["sendMessage"], statusOnly: false }));
+          entered.push(await gate.enterStep({ tool: "sendMessage", index: 1, total: 1, foregroundOnly: false }));
+          throw offline();
+        },
+      }),
+    });
+    expect(await start({ routineId: "news", what: NEWS, sends: [], note: null }).ended).toBe("failed");
+    expect([entered, runs, w.set.waits]).toEqual([["go", "go"], 1, []]);
+  });
+
+  it("an answer with a connection fault behind it is still an answer", () => {
+    const cause = Object.assign(new Error("x"), { code: "ECONNRESET" });
+    expect(neverReached(new Error("x", { cause }))).toBe(true);
+    expect(neverReached(Object.assign(new Error("x", { cause }), { status: 500 }))).toBe(false);
   });
 
   it("only when nothing answered: a wrong key did", async () => {

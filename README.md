@@ -90,6 +90,7 @@ cancels.
 | "Turn on word wrap in Notepad" / "Turn on dark mode in Settings" / "Select all the text" | It does the steps itself, one or several, through Windows' own controls, never a mouse click. It asks first before anything like Delete, Send, Pay or Place order, before an OK or Yes, and before a key when it can't tell what the key would do there. Press the hotkey to pause it. In your own browser it works best with the Voice Agent extension (below). Without it, in Chrome, Brave and Edge it still asks before anything like Delete, Send or Pay, but it sees less of the page; other browsers, and Windows in another language, only get shown |
 | "Go to Wikipedia and look up otters" / "Tick the newsletter box on this page" | It does the steps in the web page, opening the site first if it isn't in front, with Pointing on. It asks before sending a form (not for a search) or anything like Pay. It never fills in a password, card number or code: it does the rest and tells you what's left. Sign in yourself first |
 | "Summarize this page" / "What's the price on this page?" | It reads the web page in front of you (Chrome, Edge or Brave) and answers, with Pointing on. It reads the page from the screen and never fetches it, so pages you're signed in to work |
+| "Every weekday at 9, tell me the top AI news" | It saves a routine and does it by itself at that time, with a chime and the answer in the notch. One that posts to Slack or files an issue waits for your yes each time |
 | "What's in this file?" / "Summarize this PDF" | Select one file in File Explorer or on the desktop first, or press **Choose a file…** when it asks. It reads a text file, a PDF or a Word .docx and answers, with Pointing on. A file that's only in OneDrive is never downloaded: open it once first |
 
 **Dictation:** hold **Ctrl+M** in any app, speak, and let go. Your words are typed where the cursor is. If another
@@ -106,6 +107,10 @@ These need an account connected first, in the app's window (the gear in the notc
 
 Pointing, tasks, and reading the page in front or the file you selected, are off until you turn Pointing on.
 Tasks also need OpenAI as the model provider.
+
+**Routines** are listed on the **Routines** page of the app's window, where you can pause, change, run or delete them. They run
+while the app is open, so the app starts with Windows, quietly and with no window. That's on by default; the switch is on the same
+page.
 
 **It can also read its answers aloud, and hear you without OpenAI.** Both need extra voice files (about
 240 MB): press **Download voice files** in the app's window.
@@ -154,6 +159,8 @@ to update**, or quit from the Status page. It never updates in the middle of som
 - The dictation hotkey can't be changed, and the app doesn't show it if it had to take other keys. The main
   one can be changed, on the Status page.
 - Alt+Space normally opens a window's own menu (move, minimise, close). While the app runs, it doesn't.
+- A routine runs at most once a day, at one time, on the weekdays you choose. If your PC was off, it runs late the same day, or not
+  at all once the day is over. It can't read your email yet.
 - Google Calendar works only when running from source.
 - Some work PCs block it.
 

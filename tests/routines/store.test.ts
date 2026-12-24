@@ -24,7 +24,8 @@ describe("a routine", () => {
     expect(store.get("r1")).toEqual(NEWS);
     expect(store.get("nobody")).toBeNull();
   });
-  it(`stops at ${MAX_ROUTINES}`, () => {
+  it("stops at twenty", () => {
+    expect(MAX_ROUTINES).toBe(20);
     const { store } = open();
     for (let n = 0; n < MAX_ROUTINES; n += 1) expect(store.add({ ...NEWS, id: `r${n}` }, n)).toBe(true);
     expect(store.add({ ...NEWS, id: "one-more" }, 99)).toBe(false);

@@ -90,6 +90,7 @@ describe("on by default, once", () => {
   it("run from its code, it never writes to Windows, and the switch says why it is grey", () => {
     const w = world({ packaged: false });
     w.item.onStart(INSTALLED);
+    expect(w.run.size).toBe(0);
     expect(w.item.set(true)).toEqual({ on: false, canChange: false, note: ONLY_INSTALLED });
     w.run.set("voice-agent", { path: EXE, args: [AT_LOGIN], enabled: true });
     w.item.remove();
