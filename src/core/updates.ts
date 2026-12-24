@@ -53,6 +53,8 @@ export const LAST_VERSION = "app.lastVersion";
 
 export const RESTART_TO_UPDATE = "Restart to update";
 export const UPDATE_BUSY = "Something is still running. Restart to update when it's finished.";
+// M47c. The commonest of them, by name: a routine's message can wait a day, and a restart would lose it.
+export const UPDATE_ROUTINE_WAITING = "A routine is waiting for your OK. Answer it in the jobs notch, then restart to update.";
 export const UPDATE_NOT_READY = "That update isn't ready any more. I'll get it again.";
 
 export type RestartToUpdateReply = { restarting: true } | { restarting: false; sentence: string } | null;

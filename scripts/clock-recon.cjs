@@ -5,7 +5,7 @@
 // (Clear ELECTRON_RUN_AS_NODE first if your shell sets it, or this runs as plain node.)
 //
 // Start it, let the PC sleep for a few minutes, wake it, wait a minute, then Ctrl+C. No window, no keys, nothing written.
-// After each wake it looks up api.openai.com's address once a second until that works (a name lookup: nothing is sent to it).
+// After each wake it looks up github.com's address once a second until that works (a name lookup: nothing is sent to it).
 //
 // A routine is judged due by the clock on the wall at each tick, never by a timer set for 9:00. This says how late a tick
 // can come after a wake, whether Windows' own "resume" event comes sooner, and how long a run at that moment would find no
@@ -48,7 +48,7 @@ app.whenReady().then(() => {
     const woke = wokeAt;
     log("event: resume");
     const tryNetwork = (tries) =>
-      lookup("api.openai.com", (error) => {
+      lookup("github.com", (error) => {
         if (error === null) return log(`network back ${seconds(Date.now() - woke)} after resume (${tries} tries)`);
         if (Date.now() - woke > 300_000) return log(`network still not back after 5 minutes (${error.code})`);
         setTimeout(() => tryNetwork(tries + 1), 1_000);

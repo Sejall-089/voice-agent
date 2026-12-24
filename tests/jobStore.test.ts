@@ -140,6 +140,8 @@ describe("the action_log migration (addition C)", () => {
       // M34: whether the instruction was typed or spoken — one of two fixed words, or NULL.
       // Not content: the instruction itself was already a column.
       "input",
+      // M47b: which routine a run belongs to. An id, not content.
+      "routine_id",
     ]);
   });
 });

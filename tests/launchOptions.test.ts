@@ -8,13 +8,13 @@ const ELECTRON = ["C:\\x\\electron.exe", "."];
 
 describe("parseLaunchOptions", () => {
   it("nothing passed: the real data folder and .env, as before", () => {
-    expect(parseLaunchOptions(ELECTRON, false)).toEqual({ dataDir: null, ignoreEnv: false });
+    expect(parseLaunchOptions(ELECTRON, false)).toEqual({ dataDir: null, ignoreEnv: false, clockOffsetMs: 0 });
   });
 
   it("reads the data folder and --ignore-env", () => {
     expect(
       parseLaunchOptions([...ELECTRON, "--data-dir=C:\\Users\\me\\AppData\\Local\\Temp\\va-first-run", "--ignore-env"], false),
-    ).toEqual({ dataDir: "C:\\Users\\me\\AppData\\Local\\Temp\\va-first-run", ignoreEnv: true });
+    ).toEqual({ dataDir: "C:\\Users\\me\\AppData\\Local\\Temp\\va-first-run", ignoreEnv: true, clockOffsetMs: 0 });
   });
 
   it("keeps a folder with spaces, and drops quotes that reached it", () => {
@@ -30,6 +30,17 @@ describe("parseLaunchOptions", () => {
     expect(parseLaunchOptions([...ELECTRON, "--data-dir=C:\\elsewhere", "--ignore-env"], true)).toEqual({
       dataDir: null,
       ignoreEnv: false,
+      clockOffsetMs: 0,
     });
+  });
+
+  // M47c.
+  it("moves the clock only in a throwaway data folder, and never in the installed app", () => {
+    const now = new Date(2026, 11, 25, 12, 0).getTime();
+    const moved = [...ELECTRON, "--clock=2026-12-25T13:00:00", "--data-dir=C:\\t"];
+    expect(parseLaunchOptions(moved, false, now).clockOffsetMs).toBe(3_600_000);
+    expect(parseLaunchOptions(moved, true, now).clockOffsetMs).toBe(0);
+    expect(parseLaunchOptions([...ELECTRON, "--clock=2026-12-25T13:00:00"], false, now).clockOffsetMs).toBe(0);
+    expect(parseLaunchOptions([...ELECTRON, "--clock=soon", "--data-dir=C:\\t"], false, now).clockOffsetMs).toBe(0);
   });
 });

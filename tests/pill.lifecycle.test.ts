@@ -614,7 +614,8 @@ describe("clearing from the pill deletes nothing", () => {
     // RE-JUSTIFIED AT M27: the M23 table now gains steps_run as well, by the same guarded list.
     // RE-JUSTIFIED AT M34: and input (typed or spoken), by the same list — what this test pins,
     // that seen_at is added once and the old row survives, is unchanged.
-    expect(migrate(m23)).toEqual(["jobs.seen_at", "jobs.steps_run", "jobs.input"]);
+    // RE-JUSTIFIED AT M47: and routine_id (whose run it is), by the same list.
+    expect(migrate(m23)).toEqual(["jobs.seen_at", "jobs.steps_run", "jobs.input", "jobs.routine_id"]);
     expect(migrate(m23)).toEqual([]);
     m23.close();
 

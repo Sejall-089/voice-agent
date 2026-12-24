@@ -6,8 +6,20 @@ export const EXPIRY_MS = 30 * 60 * 1000;
 export const MAX_RUNNING = 3;
 
 // What an expired pause leaves as the step's result, in the log and in the job record.
-export const EXPIRED =
-  "That waited 30 minutes for you and nobody answered, so it expired. It was not run.";
+export const EXPIRED = expiredAfter(EXPIRY_MS);
+
+// M47b. A routine's run waits longer than a job she asked for: she may be out when it is due, and nothing else brings
+// it back (the same routine's next run replaces it sooner).
+export const ROUTINE_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+export function expiredAfter(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  const waited = minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`;
+  return `That waited ${waited} for you and nobody answered, so it expired. It was not run.`;
+}
+
+// M47b. A routine's run that was still waiting for her yes when the next one came.
+export const REPLACED_BY_NEXT_RUN = "This was still waiting for you when the routine's next run came, so it was dropped. Nothing was sent.";
 
 export const CANCELLED_BEFORE_START = "Cancelled before it started. Nothing was run.";
 export const CANCELLED_BY_YOU = "You cancelled that, so I stopped there.";

@@ -13,7 +13,7 @@ with the cost stated first.
 ## Next, in this order
 
 1. **M47, routines and launch at login: under way.** The plan is `docs/M47-plan.md`, approved 2026-12-25; the scope is spec.md §2, "Added after v0 (M47)".
-   **Now:** M47a, the scope and the recon scripts. Then the parts in the plan's order, one commit or more each.
+   **Now:** M47c, routines running by themselves. Done: M47a (scope, recon scripts), M47b (schedule, store, menu, jobs). Nothing can make a routine yet: that is M47d.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).

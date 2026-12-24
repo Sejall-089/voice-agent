@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ResultLook } from "../src/core/notch/look.ts";
 import { InMemorySettings } from "../src/core/settings.ts";
-import { LAST_VERSION, UPDATE_BUSY, UPDATE_NOT_READY } from "../src/core/updates.ts";
+import { LAST_VERSION, UPDATE_BUSY, UPDATE_NOT_READY, UPDATE_ROUTINE_WAITING } from "../src/core/updates.ts";
 import { ASK_WINDOWS_AGAIN_MS, DAY_MS, OFFER_AGAIN_MS, RETRY_MS, TICK_MS, Updates, type FoundUpdate, type Updater } from "../src/main/updates.ts";
 
 // M42f. When an update is looked for, when it is offered, and above all when it is NOT installed. The
@@ -25,6 +25,7 @@ function world(options: { packaged?: boolean; last?: string | null } = {}) {
     installs: [] as boolean[],
     fileThere: true,
     busy: false,
+    routineWaiting: false,
     mayInterrupt: true,
     // What Windows says, and how often it was asked. Slow, as the real one is.
     windows: true,
@@ -80,6 +81,7 @@ function world(options: { packaged?: boolean; last?: string | null } = {}) {
       w.tick = run;
     },
     busy: () => w.busy,
+    routineWaiting: () => w.routineWaiting,
     mayInterrupt: () => w.mayInterrupt,
     windowsAllows: async () => {
       w.windowsAsked += 1;
@@ -245,6 +247,9 @@ describe("installing it", () => {
     await w.ready();
     w.busy = true;
     expect(w.updates.restart()).toEqual({ restarting: false, sentence: UPDATE_BUSY });
+    // M47c: a routine's message can wait a day, so it is named.
+    w.routineWaiting = true;
+    expect(w.updates.restart()).toEqual({ restarting: false, sentence: UPDATE_ROUTINE_WAITING });
     expect(w.installs).toEqual([]);
     w.busy = false;
     expect(w.updates.restart()).toEqual({ restarting: true });

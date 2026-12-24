@@ -63,6 +63,28 @@ CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- M47b. Her routines, and one row for each time one was due (core/routines/RoutineStore.ts). UNIQUE is what
+-- keeps a routine from running twice for the same time. A run's row holds no words: its job has them.
+CREATE TABLE IF NOT EXISTS routines (
+  id          TEXT PRIMARY KEY,
+  what        TEXT NOT NULL,
+  days        TEXT NOT NULL,
+  time        INTEGER NOT NULL,
+  sends       TEXT NOT NULL,
+  paused      INTEGER NOT NULL DEFAULT 0,
+  active_from TEXT NOT NULL,
+  created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS routine_runs (
+  id         INTEGER PRIMARY KEY,
+  routine_id TEXT NOT NULL,
+  slot       TEXT NOT NULL,
+  outcome    TEXT NOT NULL,
+  at         INTEGER NOT NULL,
+  UNIQUE (routine_id, slot)
+);
 `;
 
 // Columns added to a table that may already exist. `CREATE TABLE IF NOT EXISTS` does nothing
@@ -85,6 +107,8 @@ const ADDED_COLUMNS: readonly { table: string; column: string; type: string }[] 
   // M34: how the instruction arrived, "typed" or "spoken". NULL on older rows: not recorded.
   // Read by a person diagnosing a row (M33's missing "#"), never by the planner.
   { table: "jobs", column: "input", type: "TEXT" },
+  // M47b: the routine whose run a job is. NULL for everything she asked for herself.
+  { table: "jobs", column: "routine_id", type: "TEXT" },
 ];
 
 export function migrate(db: DatabaseType): string[] {

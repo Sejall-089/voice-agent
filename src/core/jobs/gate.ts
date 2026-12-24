@@ -45,6 +45,9 @@ export interface JobGate {
   beforeConfirm(): Promise<{ answer: GateAnswer; waited: boolean }>;
   // Written around the handler call, so a job cut off by the app closing can say whether its
   // step may have gone through or never ran.
+  // M47b. What an "expired" answer says: how long this job waited, or that its routine's next run took its place.
+  // Absent: the usual sentence (messages.ts EXPIRED).
+  expiredText?(): string;
   handlerStarting(): void;
   handlerFinished(): void;
   // M44b. Aborted when the user stops the job (the jobs notch's ×). The task loop reads it before each round

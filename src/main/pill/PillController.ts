@@ -44,6 +44,8 @@ export interface PillControllerDeps {
   playChime: () => void;
   // Dictation, an instruction recording, or the app speaking is in progress.
   isBusy: () => boolean;
+  // M47c. May a sound nobody asked for be made now (Windows' answer)? Asked for a routine's run only.
+  windowsAllows?: () => Promise<boolean>;
   // Is the pointer over the pill's window right now? Optional, and asked once a tick as a
   // CORRECTION to what the page reports: the window is resized under the pointer when the
   // list opens and closes, and a `mouseleave` that never arrives would otherwise leave the
@@ -86,16 +88,22 @@ export class PillController {
       play: deps.playChime,
       isMuted: () => this.state.muted,
       isBusy: deps.isBusy,
-      isWaiting: (id) => deps.manager.get(id)?.state === "needs-you",
+      isWaiting: (id) => {
+        const job = deps.manager.get(id);
+        if (job === null) return false;
+        return job.state === "needs-you" || (job.chimeAtEnd === true && job.seenAt === null && !job.acknowledged);
+      },
+      ...(deps.windowsAllows === undefined ? {} : { windowsAllows: deps.windowsAllows }),
       now: this.now,
       log: (line) => this.say(line),
     });
 
     deps.manager.onChange((change) => {
-      // A detached job that starts waiting is the one thing that makes a sound. An attached
+      // A detached job that starts waiting makes a sound, and so does the end of a routine's run (M47c). An attached
       // job never waits: its dialog is already in front of the user.
       if (change.type === "state") {
-        this.chime.onJobState(change.job.id, change.job.state, change.previous);
+        const { id, state, routineId, chimeAtEnd } = change.job;
+        this.chime.onJobState(id, state, change.previous, routineId == null ? undefined : { atEnd: chimeAtEnd === true });
       }
       this.dispatch({ type: "jobs", jobs: deps.manager.views(), now: this.now() }, "nothing left to show");
       this.noticeForCancel(change.job.id);

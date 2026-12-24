@@ -12,6 +12,7 @@ import {
   globalShortcut,
   ipcMain,
   nativeTheme,
+  powerMonitor,
   screen,
   session,
   shell as electronShell,
@@ -48,7 +49,7 @@ import { createStartingSomethingElse } from "./jobs/startingSomethingElse.ts";
 import { createOverLimit } from "./overLimit.ts";
 import { Updates } from "./updates.ts";
 import { createElectronUpdater, windowsAllowsNotices } from "./electronUpdater.ts";
-import { SpendLedger } from "../core/spend.ts";
+import { limitReachedSentence, SpendLedger } from "../core/spend.ts";
 import type { JobPlannerParts } from "./jobs/JobRunner.ts";
 import type { TaskSetup } from "../core/task/engine.ts";
 import { TASKS_NEED_OPENAI, type TaskOff } from "../core/task/meta.ts";
@@ -72,6 +73,10 @@ import { InMemorySpeechStore } from "../core/speechStore.ts";
 import { createOnInstructionHotkey, createOnIslandInstruction } from "./instructionHotkey.ts";
 import { claimSingleInstance } from "./singleInstance.ts";
 import { parseLaunchOptions } from "./launchOptions.ts";
+import { createRoutineJobs } from "./jobs/JobRunner.ts";
+import { buildRoutinePlanner } from "./routines/routinePlanner.ts";
+import { RoutineRunner } from "./routines/RoutineRunner.ts";
+import { SqliteRoutineStore } from "../core/routines/RoutineStore.ts";
 import { createSettingsWindow, registerSettingsIpc } from "./settings/electronSettingsWindow.ts";
 import { createFileLog, logUnhandledRejections, teeConsole } from "./log/fileLog.ts";
 import { markWipe, runPendingWipe, wipeSentence } from "./data/wipe.ts";
@@ -275,6 +280,8 @@ app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 // set BEFORE the single-instance lock, which lives in it — so a throwaway run is its own instance
 // and leaves the real app, and the real data, alone.
 const launch = parseLaunchOptions(process.argv, app.isPackaged);
+// M47c. The clock routines, their jobs and the jobs notch go by: the real one, unless a script moved it (--clock).
+const appNow = (): number => Date.now() + launch.clockOffsetMs;
 if (launch.dataDir !== null) {
   app.setPath("userData", launch.dataDir);
   console.log(`[main] data folder: ${launch.dataDir} (--data-dir)`);
@@ -699,6 +706,7 @@ app.whenReady().then(async () => {
   historyDeletesRef = historyDeletes;
   const jobs = new JobManager({
     store: jobStore,
+    now: appNow,
     foregroundFree: () => shell.isForegroundFree(),
   });
   // M25: Escape cancels the job that has the bar if it has not acted yet, else detaches it
@@ -974,6 +982,7 @@ app.whenReady().then(async () => {
       jobsUnderWay() ||
       shell.isInUse() ||
       (dictationRef?.getState() ?? "idle") !== "idle",
+    routineWaiting: () => jobs.views().some((job) => job.routineId != null && job.state === "needs-you"),
     mayInterrupt: () => !shell.isUp() && !shell.isSpeaking() && setupStep(settings, firstRun(config)) === null,
     windowsAllows: windowsAllowsNotices,
     notify: (sentence, look) => shell.showResult(sentence, look),
@@ -1639,6 +1648,8 @@ app.whenReady().then(async () => {
     settings,
     surface: pill,
     playChime: () => shell.playChime(),
+    windowsAllows: windowsAllowsNotices,
+    now: appNow,
     // Never over the microphone or the app's own voice: the chime waits for all three.
     isBusy: () =>
       (dictation?.getState() ?? "idle") !== "idle" ||
@@ -1694,6 +1705,51 @@ app.whenReady().then(async () => {
   pillControllerRef = pillController;
   // Once a second: waits expire, a finished job fades, a held chime may be due.
   pillTimer = setInterval(() => pillController.tick(), 1_000);
+
+  // M47c. Routines. After the jobs notch, which is where a run shows, and after `jobs.restore()`, which has already marked
+  // a run the app's last stop cut off.
+  const routineStore = new SqliteRoutineStore(db);
+  const routines = new RoutineRunner({
+    store: routineStore,
+    start: createRoutineJobs({
+      manager: jobs,
+      shell,
+      log: memory,
+      speech: speechStore,
+      now: appNow,
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      buildPlanner: (parts, sends) =>
+        buildRoutinePlanner(
+          {
+            llm,
+            tools,
+            memory,
+            sender,
+            calendar: calendar ?? new UnavailableCalendar(),
+            channelDirectory: slackDirectory ?? undefined,
+            jobs,
+            webSearch: webSearch ?? new UnavailableWebSearch(),
+          },
+          parts,
+          sends,
+        ),
+    }),
+    jobs,
+    overLimit: () => {
+      const limit = spend.limit();
+      return limit !== null && spend.reached() ? limitReachedSentence(limit) : null;
+    },
+    now: appNow,
+    every: (ms, run) =>
+      void setInterval(() => {
+        // The time zone is read once and kept, and this has it read again: she may have travelled.
+        if (process.env["TZ"] === undefined) delete process.env["TZ"];
+        run();
+      }, ms),
+    log: (line) => console.log(line),
+  });
+  routines.start();
+  powerMonitor.on("resume", () => routines.tick());
 
   console.log(
     `[main] ready - ${hotkey ?? "(no free hotkey)"} opens the bar${voice ? " and starts listening" : " (voice off)"}`,

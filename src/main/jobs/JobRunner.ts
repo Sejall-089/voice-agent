@@ -4,10 +4,11 @@ import { ClipboardMemory } from "../../core/clipboardMemory.ts";
 import type { ChainState } from "../../core/chainState.ts";
 import type { JobGate } from "../../core/jobs/gate.ts";
 import type { JobManager } from "../../core/jobs/JobManager.ts";
-import { JobLog, JobShell, JobSpeechStore } from "../../core/jobs/JobShell.ts";
+import { JobLog, JobShell, JobSpeechStore, RoutineLog } from "../../core/jobs/JobShell.ts";
 import type { ForegroundShell, JobHandle } from "../../core/jobs/JobShell.ts";
 import type { InstructionInput } from "../../core/jobs/JobStore.ts";
 import { QUEUED_NOTICE } from "../../core/jobs/messages.ts";
+import { preparedNote } from "../../core/routines/schedule.ts";
 import type { Clock } from "../../core/timing.ts";
 import type { Captured } from "../../core/planner.ts";
 import type { SpeechStore } from "../../core/speechStore.ts";
@@ -85,7 +86,9 @@ export interface JobRunnerDeps {
   firstRun?: () => boolean;
 }
 
-export function endStateOf(outcome: PlannerOutcome | undefined): "done" | "failed" | "cancelled" | "expired" {
+type EndState = "done" | "failed" | "cancelled" | "expired";
+
+export function endStateOf(outcome: PlannerOutcome | undefined): EndState {
   if (outcome === undefined) return "failed";
   if (outcome.status === "ok" || outcome.status === "answered") return "done";
   if (outcome.status === "cancelled") return "cancelled";
@@ -161,14 +164,7 @@ export function createJobRunner(
     // unhandled rejection on top of the failure that stopped the run.
     capturing.catch(() => undefined);
 
-    const handle: JobHandle = {
-      id,
-      isAttached: () => manager.isAttached(id),
-      record: (line) => manager.appendLine(id, line),
-      takeConfirmPermit: () => manager.takeConfirmPermit(id),
-      isCancelled: () => manager.isCancelRequested(id),
-      inTask: () => manager.isInTask(id),
-    };
+    const handle = handleFor(manager, id);
     const shell = new JobShell(
       deps.shell,
       handle,
@@ -217,4 +213,131 @@ export function createJobRunner(
     // the words that were shown, which is what History has.
     manager.finish(id, endStateOf(outcome), outcome === undefined ? failureText(failure, deps.firstRun?.() === true) : outcome.result);
   }
+}
+
+function handleFor(manager: JobManager, id: string): JobHandle {
+  return {
+    id,
+    isAttached: () => manager.isAttached(id),
+    record: (line) => manager.appendLine(id, line),
+    takeConfirmPermit: () => manager.takeConfirmPermit(id),
+    isCancelled: () => manager.isCancelRequested(id),
+    inTask: () => manager.isInTask(id),
+  };
+}
+
+// --- A routine's run (M47c) ---
+
+// Nothing about the moment goes with it: nobody is asking, so nothing on the clipboard, on the screen or open in an
+// app was meant for it. There is no way to pass any of it here.
+const NOTHING_CAPTURED: Captured = {
+  context: { selectedText: null, activeApp: null, activeWindowTitle: null },
+  planning: { emailHint: false, emailCheckMs: 0, clipboardChars: 0, screenBytes: 0 },
+};
+
+// Just started, or just woken, the PC may have no network yet.
+export const ROUTINE_TRIES = 3;
+export const ROUTINE_RETRY_MS = 60_000;
+
+export interface RoutineJob {
+  routineId: string;
+  what: string;
+  sends: readonly string[];
+  // "Late: this was for 9:00 AM.", or null.
+  note: string | null;
+}
+
+export interface RoutineJobDeps extends Pick<JobRunnerDeps, "manager" | "shell" | "log" | "speech" | "now"> {
+  // The planner for one run, over the menu that routine may use (main/routines/routinePlanner.ts).
+  buildPlanner: (parts: JobPlannerParts, sends: readonly string[]) => JobPlanner;
+  wait: (ms: number) => Promise<void>;
+}
+
+// Starts it in the background, and says when it has ended. `ended` never rejects.
+export function createRoutineJobs(deps: RoutineJobDeps): (job: RoutineJob) => { id: string; ended: Promise<EndState> } {
+  const { manager } = deps;
+  const now = deps.now ?? Date.now;
+
+  return ({ routineId, what, sends, note }) => {
+    const id = manager.submitRoutine(what, { routineId, note });
+    return { id, ended: run().catch(() => "failed" as const) };
+
+    async function run(): Promise<EndState> {
+      const handle: JobHandle = {
+        ...handleFor(manager, id),
+        confirmNote: () => {
+          const since = manager.waitedFrom(id);
+          return since === null ? null : preparedNote(since, now());
+        },
+      };
+      const shell = new JobShell(deps.shell, handle, Promise.resolve(NOTHING_CAPTURED.context));
+      const log = new RoutineLog(deps.log, handle);
+      const planner = deps.buildPlanner(
+        {
+          shell,
+          log,
+          chain: new InMemoryChainState(),
+          speech: new JobSpeechStore(deps.speech, handle),
+          gate: manager.gateFor(id),
+          // Its own: the shared one remembers HER last clipboard, for her next request.
+          clipboard: new ClipboardMemory(),
+        },
+        sends,
+      );
+
+      let outcome: PlannerOutcome | undefined;
+      let failure: unknown;
+      const attempt = async (tries: number): Promise<PlannerOutcome> => {
+        try {
+          return await planner.run(what, NOTHING_CAPTURED);
+        } catch (error) {
+          // Only a run that never got an answer from the model, and has done nothing. A step entered (`step`) may have
+          // sent something, so that is never tried again.
+          const untouched = manager.get(id)?.step === 0 && !manager.isCancelRequested(id);
+          if (tries >= ROUTINE_TRIES || !untouched || !neverReached(error)) throw error;
+          console.log(`[routines] ${id}: no connection, try ${tries} of ${ROUTINE_TRIES}`);
+          await deps.wait(ROUTINE_RETRY_MS);
+          if (manager.isCancelRequested(id)) throw error;
+          return await attempt(tries + 1);
+        }
+      };
+      await createRunInstruction(
+        {
+          run: async (): Promise<PlannerOutcome> => {
+            try {
+              outcome = await attempt(1);
+              return outcome;
+            } catch (error) {
+              failure = error;
+              throw error;
+            }
+          },
+        },
+        shell,
+        log,
+        deps.now === undefined ? undefined : { now: deps.now },
+      )(what);
+      const state = endStateOf(outcome);
+      manager.finish(id, state, outcome === undefined ? failureText(failure, false) : outcome.result);
+      return state;
+    }
+  };
+}
+
+const NO_CONNECTION = new Set([
+  "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+// Did the request never get an answer? The SDKs' own classes for it, or a system error's code, here or in a cause. An
+// answer that said no (a wrong key, no credit left) has a status, and is not this.
+export function neverReached(error: unknown): boolean {
+  let at: unknown = error;
+  for (let depth = 0; depth < 4 && at instanceof Error; depth += 1) {
+    if (typeof (at as { status?: unknown }).status === "number") return false;
+    if (/^APIConnection(?:Timeout)?Error$/.test(at.constructor.name)) return true;
+    const code = (at as { code?: unknown }).code;
+    if (typeof code === "string" && NO_CONNECTION.has(code)) return true;
+    at = (at as { cause?: unknown }).cause;
+  }
+  return false;
 }

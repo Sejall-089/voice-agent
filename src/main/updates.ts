@@ -2,6 +2,7 @@ import {
   LAST_VERSION,
   UPDATE_BUSY,
   UPDATE_NOT_READY,
+  UPDATE_ROUTINE_WAITING,
   updatedNotice,
   updateNotice,
   updateSentence,
@@ -49,6 +50,8 @@ export interface UpdatesDeps {
   every: (ms: number, run: () => void) => void;
   // A job, a recording, a dictation, a question or a confirm.
   busy: () => boolean;
+  // M47c. Is one of them a routine waiting for her yes? For the sentence only: `busy` is what refuses.
+  routineWaiting?: () => boolean;
   // Whether a line that nobody asked for may come up now: the notch is down, nothing is being said, and
   // the first setup isn't on screen.
   mayInterrupt: () => boolean;
@@ -132,7 +135,9 @@ export class Updates {
   // "Restart to update", from the notch or the Status page.
   restart(): Exclude<RestartToUpdateReply, null> {
     if (this.state.kind !== "ready") return { restarting: false, sentence: UPDATE_NOT_READY };
-    if (this.deps.busy()) return { restarting: false, sentence: UPDATE_BUSY };
+    if (this.deps.busy()) {
+      return { restarting: false, sentence: this.deps.routineWaiting?.() === true ? UPDATE_ROUTINE_WAITING : UPDATE_BUSY };
+    }
     return this.install(true) ? { restarting: true } : { restarting: false, sentence: UPDATE_NOT_READY };
   }
 

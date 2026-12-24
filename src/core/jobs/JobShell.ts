@@ -33,6 +33,8 @@ export interface JobHandle {
   isCancelled(): boolean;
   // M44e. Is this job's task under way? Its words then go to its row in the jobs notch, not the island.
   inTask(): boolean;
+  // M47c. A line for the confirm of a job that waited, saying when what it asks about was made. Absent or null: none.
+  confirmNote?(): string | null;
 }
 
 // The real shell, plus the one indicator that is not part of the OSShell contract.
@@ -117,7 +119,7 @@ export class JobShell implements OSShell {
     if (permit === "detached") {
       // Opened by a click in the pill: not parented to the bar, and the bar is left alone.
       return this.real
-        .confirm(message, { ...options, detached: true, readAloud: this.job.isAttached() })
+        .confirm(withNote(message, this.job.confirmNote?.() ?? null), { ...options, detached: true, readAloud: this.job.isAttached() })
         .then(this.unlessCancelled);
     }
     // No permit: the job was detached without being resumed for this confirm. A dialog must
@@ -139,6 +141,14 @@ export class JobShell implements OSShell {
     if (!this.inFront()) return Promise.resolve(null);
     return this.real.askUser(question);
   }
+}
+
+// On the line under the question, where the confirm window keeps it with the question and apart from the exact text
+// that would be sent (core/notch/confirm.ts splitConfirmMessage).
+function withNote(message: string, note: string | null): string {
+  if (note === null) return message;
+  const at = message.indexOf("\n\n");
+  return at === -1 ? `${message}\n${note}` : `${message.slice(0, at)}\n${note}${message.slice(at)}`;
 }
 
 // The action log, stamped. Every row says which job wrote it and whether that job was detached
@@ -178,6 +188,17 @@ export class JobLog implements ActionLog {
 
   getRecent(limit: number): ActionLogEntry[] {
     return this.real.getRecent(limit);
+  }
+}
+
+// M47c. A routine's run is nobody's follow-up: what she asked before it is not the model's to read.
+export class RoutineLog extends JobLog {
+  override getLast(): ActionLogEntry | null {
+    return null;
+  }
+
+  override getRecent(): ActionLogEntry[] {
+    return [];
   }
 }
 

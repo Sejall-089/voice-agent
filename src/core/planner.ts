@@ -402,7 +402,7 @@ export class Planner {
     cancelledText: string = CANCELLED_BY_YOU,
   ): Promise<PlannerOutcome> {
     const status: ActionStatus = answer === "expired" ? "expired" : "cancelled";
-    const result = answer === "expired" ? EXPIRED : cancelledText;
+    const result = answer === "expired" ? (this.gate.expiredText?.() ?? EXPIRED) : cancelledText;
     this.log.logAction({
       ts: new Date().toISOString(),
       instruction,

@@ -1,7 +1,7 @@
 import type { JobState, JobSummary, JobsReader } from "../types.ts";
 import type { GateAnswer, JobGate, StepEntry } from "./gate.ts";
 import type { InstructionInput, JobRecord, JobStore } from "./JobStore.ts";
-import { EXPIRY_MS, MAX_RUNNING } from "./messages.ts";
+import { EXPIRY_MS, MAX_RUNNING, REPLACED_BY_NEXT_RUN, ROUTINE_EXPIRY_MS, expiredAfter } from "./messages.ts";
 
 // Every job, what state it is in, and who is allowed to move it (M23).
 //
@@ -16,7 +16,7 @@ import { EXPIRY_MS, MAX_RUNNING } from "./messages.ts";
 //               queued ─► cancelled
 //                 │
 //     running ─► needs-you ─► running            (resumed from the pill)
-//                    ├──────► expired            (30 minutes, nobody answered — NOT run)
+//                    ├──────► expired            (nobody answered in time — NOT run)
 //                    └──────► cancelled
 //
 //     queued / running / needs-you ─► interrupted   (only ever at startup, by the store)
@@ -62,6 +62,13 @@ export interface JobView {
   says: string | null;
   // M44e. A task's run is under way: its row is in the jobs notch and its words go there (JobGate.holdForTask).
   task: boolean;
+  // M47b. The routine whose run this is, or null when she asked for it.
+  routineId?: string | null;
+  // M47b. What its row adds about the run ("Late: this was for 9:00 AM."), or null. In memory only.
+  note?: string | null;
+  // M47c. A routine's run whose end makes the one sound of that run: it was not skipped, and never waited for her (the
+  // wait made the sound).
+  chimeAtEnd?: boolean;
 }
 
 // What moved a job off the bar (M25), carried on the "detached" change and written to the log
@@ -138,6 +145,20 @@ interface Live extends JobRecord {
   // Whether a step has been entered (M25). Until then the job has only planned — it has told
   // nobody anything and changed nothing — so Escape may cancel it outright; after, it detaches.
   started: boolean;
+  // M47b. How long a wait for her may last, and what it says if it ends without her.
+  waitMs: number;
+  expiredText: string;
+  note: string | null;
+  // M47b. When it last started waiting for her, kept after she comes back: what it is about to do was settled then.
+  waitedFrom: number | null;
+  // M47c. A routine's run that was not made (`skipRoutine`).
+  skipped: boolean;
+}
+
+// M47b. A routine's run (core/routines/).
+export interface RoutineStart {
+  routineId: string;
+  note: string | null;
 }
 
 export class JobManager implements JobsReader {
@@ -187,6 +208,11 @@ export class JobManager implements JobsReader {
         pausing: new AbortController(),
         // Every restored job has already ended; nothing about it is cancellable by Escape.
         started: true,
+        waitMs: this.expiryMs,
+        expiredText: expiredAfter(this.expiryMs),
+        note: null,
+        waitedFrom: null,
+        skipped: false,
       });
     }
     return interrupted;
@@ -205,14 +231,33 @@ export class JobManager implements JobsReader {
     // the foreground — the hotkey guards should never have let a submission through), the new
     // job does not get the bar as well: two attached jobs would both write to it. It starts
     // in the background instead.
-    const barIsTaken = this.hasAttached();
+    return this.open(instruction, input, !this.hasAttached(), null);
+  }
+
+  // M47b. A routine's run. It starts in the background and never touches the bar: a job she is in front of keeps it,
+  // and nothing of the run opens over what she is doing. It waits for her for a day, not half an hour.
+  submitRoutine(instruction: string, start: RoutineStart): string {
+    return this.open(instruction, null, false, start);
+  }
+
+  // M47c. A run that is not made, and why: a row she finds in the notch, with no sound.
+  skipRoutine(instruction: string, routineId: string, why: string): string {
+    const id = this.open(instruction, null, false, { routineId, note: null });
+    const job = this.jobs.get(id);
+    if (job !== undefined) job.skipped = true;
+    this.finish(id, "failed", why);
+    return id;
+  }
+
+  private open(instruction: string, input: InstructionInput | null, attached: boolean, routine: RoutineStart | null): string {
     const now = this.now();
+    const waitMs = routine === null ? this.expiryMs : ROUTINE_EXPIRY_MS;
     const job: Live = {
       id: this.newId(),
       instruction,
       kind: "work",
       state: "running",
-      background: barIsTaken,
+      background: !attached,
       acknowledged: false,
       createdAt: now,
       updatedAt: now,
@@ -227,7 +272,8 @@ export class JobManager implements JobsReader {
       seenAt: null,
       stepsRun: 0,
       input,
-      attached: !barIsTaken,
+      routineId: routine?.routineId ?? null,
+      attached,
       lines: [],
       cancelRequested: false,
       slot: false,
@@ -240,6 +286,11 @@ export class JobManager implements JobsReader {
       afterStep: null,
       pausing: new AbortController(),
       started: false,
+      waitMs,
+      expiredText: expiredAfter(waitMs),
+      note: routine?.note ?? null,
+      waitedFrom: null,
+      skipped: false,
     };
     this.jobs.set(job.id, job);
     this.store.save(job);
@@ -300,6 +351,7 @@ export class JobManager implements JobsReader {
       pausing: () => this.jobs.get(id)?.pausing.signal ?? AbortSignal.abort(),
       leaveStep: () => this.leaveStep(id),
       beforeConfirm: () => this.beforeConfirm(id),
+      expiredText: () => this.jobs.get(id)?.expiredText ?? expiredAfter(this.expiryMs),
       handlerStarting: () => this.handlerStarting(id),
       handlerFinished: () => this.handlerFinished(id),
     };
@@ -658,6 +710,21 @@ export class JobManager implements JobsReader {
     return count;
   }
 
+  // M47b. This routine's next run is due: a run of it still waiting for her yes is dropped, so only the newest message
+  // can be sent. It leaves the jobs notch with that, since the new run is there in its place; History keeps it. True when
+  // one was dropped.
+  replaceWaiting(routineId: string): boolean {
+    let dropped = false;
+    for (const job of this.jobs.values()) {
+      if (job.routineId !== routineId || job.state !== "needs-you") continue;
+      job.expiredText = REPLACED_BY_NEXT_RUN;
+      job.acknowledged = true;
+      this.expire(job);
+      dropped = true;
+    }
+    return dropped;
+  }
+
   // What a detached job would have shown in the bar goes here instead.
   appendLine(id: string, text: string): void {
     const job = this.jobs.get(id);
@@ -675,6 +742,11 @@ export class JobManager implements JobsReader {
     return [...this.jobs.values()]
       .filter((job) => job.kind === "work" && job.background && !job.acknowledged)
       .map(view);
+  }
+
+  // M47b. When this job last started waiting for her, or null if it never did.
+  waitedFrom(id: string): number | null {
+    return this.jobs.get(id)?.waitedFrom ?? null;
   }
 
   get(id: string): JobView | null {
@@ -707,6 +779,7 @@ export class JobManager implements JobsReader {
   private pause(job: Live, reason: PauseReason): Promise<GateAnswer> {
     job.pauseReason = reason;
     job.pauseSince = this.now();
+    job.waitedFrom = job.pauseSince;
     const waiting = new Promise<GateAnswer>((resolve) => {
       job.wake = resolve;
     });
@@ -715,7 +788,7 @@ export class JobManager implements JobsReader {
   }
 
   private isOverdue(job: Live): boolean {
-    return job.pauseSince !== null && this.now() - job.pauseSince >= this.expiryMs;
+    return job.pauseSince !== null && this.now() - job.pauseSince >= job.waitMs;
   }
 
   private expire(job: Live): void {
@@ -803,5 +876,8 @@ function view(job: Live): JobView {
     stepsRun: job.stepsRun,
     says: job.says,
     task: job.task,
+    routineId: job.routineId ?? null,
+    note: job.note,
+    chimeAtEnd: (job.routineId ?? null) !== null && !job.skipped && job.waitedFrom === null,
   };
 }

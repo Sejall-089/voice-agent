@@ -53,6 +53,8 @@ export interface JobRecord {
   // PERSON READING THE LOG ONLY: the planner is never told, so typed and dictated instructions
   // still cannot be told apart by anything that decides what runs (spec §4a).
   input: InstructionInput | null;
+  // M47b. The routine whose run this is. Absent or null: she asked for it herself.
+  routineId?: string | null;
 }
 
 // M34. Which path the instruction hotkey took: the typed text, or the transcript.
@@ -231,6 +233,7 @@ export interface Row {
   seen_at: number | null;
   steps_run: number | null;
   input: string | null;
+  routine_id?: string | null;
 }
 
 export function fromRow(row: Row): JobRecord {
@@ -260,6 +263,7 @@ export function fromRow(row: Row): JobRecord {
     stepsRun: row.steps_run ?? 0,
     // NULL before M34, and anything else this column should never hold: not recorded.
     input: row.input === "typed" || row.input === "spoken" ? row.input : null,
+    routineId: row.routine_id ?? null,
   };
 }
 
@@ -273,10 +277,10 @@ export class SqliteJobStore implements JobStore {
       .prepare(
         `INSERT INTO jobs (id, instruction, kind, state, background, acknowledged, created_at,
                            updated_at, step, total, tool, pause_reason, pause_since,
-                           in_flight_tool, in_flight_step, result, seen_at, steps_run, input)
+                           in_flight_tool, in_flight_step, result, seen_at, steps_run, input, routine_id)
          VALUES (@id, @instruction, @kind, @state, @background, @acknowledged, @createdAt,
                  @updatedAt, @step, @total, @tool, @pauseReason, @pauseSince,
-                 @inFlightTool, @inFlightStep, @result, @seenAt, @stepsRun, @input)
+                 @inFlightTool, @inFlightStep, @result, @seenAt, @stepsRun, @input, @routineId)
          ON CONFLICT(id) DO UPDATE SET
            kind = excluded.kind, state = excluded.state, background = excluded.background,
            acknowledged = excluded.acknowledged, updated_at = excluded.updated_at,
@@ -289,6 +293,7 @@ export class SqliteJobStore implements JobStore {
         ...record,
         background: record.background ? 1 : 0,
         acknowledged: record.acknowledged ? 1 : 0,
+        routineId: record.routineId ?? null,
       });
   }
 

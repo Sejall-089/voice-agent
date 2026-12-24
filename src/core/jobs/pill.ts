@@ -303,7 +303,13 @@ export function isShown(job: PillFields, now: number): boolean {
 // when it is shown — cancelled after a step ran (M27) — and it did not finish: it stopped partway.
 const STOPPED: readonly JobState[] = ["failed", "interrupted", "expired", "cancelled"];
 
+// M47c. What its routine's run adds ("Late: this was for 9:00 AM."), in front of what the row says.
 function detailOf(job: JobView): string {
+  const said = stateDetail(job);
+  return job.note == null ? said : clip(`${job.note} ${said}`, DETAIL_CHARS);
+}
+
+function stateDetail(job: JobView): string {
   const where = job.total > 1 && job.step > 0 ? `Step ${job.step} of ${job.total}` : "";
   const tool = job.tool ?? "";
   // M44c. A task's step: what it is showing ("Step 3: Click View to open its menu."), or "Step 3 · pointTo" before
@@ -540,9 +546,10 @@ export function pillView(state: PillState): PillView {
 
 // What "Open" shows in the island for a row that has ended (M39d): the job's own result, as the
 // run left it, with the look its ending calls for. Null when there is nothing to show.
-export function openedResult(job: Pick<JobView, "state" | "result" | "lines">): { text: string; look: ResultLook } | null {
-  const text = job.result ?? job.lines[job.lines.length - 1] ?? null;
-  if (text === null || text.trim().length === 0) return null;
+export function openedResult(job: Pick<JobView, "state" | "result" | "lines" | "note">): { text: string; look: ResultLook } | null {
+  const said = job.result ?? job.lines[job.lines.length - 1] ?? null;
+  if (said === null || said.trim().length === 0) return null;
+  const text = job.note == null ? said : `${job.note}\n\n${said}`;
   switch (job.state) {
     case "done":
       return { text, look: ANSWER };
