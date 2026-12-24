@@ -368,6 +368,12 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     }
     if (answer === null) return { kind: "failed", why: "answers", steps: budget.steps };
 
+    // Dialogs D1. The model takes seconds to answer, and a window an act opens can come up meanwhile: Save, then "Saved" with the
+    // Save window waiting. So it is asked again with that window read. The bounds count each ask; a look that fails says nothing.
+    if ((answer.kind === "done" || answer.kind === "cannot") && (await setup.window.overtaken?.().catch(() => false)) === true) {
+      log({ tool: answer.kind, controlType: null, tier: null, outcome: "overtaken", ms: 0 });
+      continue;
+    }
     if (answer.kind === "done") {
       log({ tool: "done", controlType: null, tier: null, outcome: "done", ms: 0 });
       return { kind: "done", summary: answer.summary, steps: budget.steps };

@@ -272,6 +272,10 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     return front.handle !== handle && judgeFront(front, this.root!, this.host.ownWindows()) === "task";
   }
 
+  async overtaken(): Promise<boolean> {
+    return this.current !== null && this.root !== null && (await this.isCovered(this.current));
+  }
+
   // The window to read this round, judged by whose is in front.
   private async inFront(current: number, root: number): Promise<number> {
     const front = await this.host.front();

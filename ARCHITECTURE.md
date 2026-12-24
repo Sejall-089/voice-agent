@@ -1218,6 +1218,7 @@ or nothing.
 - **A window that closes while it is read** (`follow.ts`, `CLOSED_LIMIT`): when the read fails and the window is gone, the next one in front is
   judged and read, as at the start of a round. When the task's own window (its root) is gone, the run ends as `closed`, not `switched`.
   When another of the task's windows has come up over the one just read (a Save window), that one is read instead (`isCovered`).
+  One that comes up later, while the model answers, is found before its "done" or "cannot" is taken (`overtaken`), and read.
 - **Pausing (M45 F18).** `JobGate.waitIfPaused` is asked before a look and after the model answers. `follow.ts` throws
   `Paused` instead of handing the keyboard back, and brings the task's window back on Resume. A press during a step is kept
   by `JobManager.pauseAfterStep` and made again when the step ends.

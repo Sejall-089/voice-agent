@@ -260,6 +260,27 @@ describe("later rounds", () => {
     });
   });
 
+  // Dialogs D1. As above, but later: up after the read, while the model is answering.
+  describe("another window comes up after the read", () => {
+    it("one of the task's own is noticed, until it has been read itself", async () => {
+      const { host, window } = await afterFirst("do");
+      await window.read();
+      expect(await window.overtaken()).toBe(false);
+      host.bringUp(FONT_DIALOG);
+      expect(await window.overtaken()).toBe(true);
+      await expect(window.read()).resolves.toMatchObject({ handle: FONT_DIALOG });
+      expect(await window.overtaken()).toBe(false);
+    });
+
+    it("another app's, or one of ours, says nothing about the task", async () => {
+      for (const up of [OTHER, ISLAND]) {
+        const { host, window } = await afterFirst("do");
+        host.bringUp(up);
+        expect(await window.overtaken()).toBe(false);
+      }
+    });
+  });
+
   // Her live look, 2026-12-24 (3.2): she pressed Save in the Save window, and the task stopped with "couldn't read". Seen
   // again with two real windows: the first read answers, the window goes, the second read fails.
   describe("the window closes while it is being read", () => {

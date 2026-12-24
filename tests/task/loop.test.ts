@@ -106,6 +106,43 @@ function world(options: {
   return { shell, log, llm, model, window, calls, lines, lock, gate, planner };
 }
 
+// Dialogs D1. "Saved", said while the Save window it opened was still waiting.
+describe("a window that comes up while the model is answering", () => {
+  const [notepad, save] = [fixtureWindow("notepad", "Untitled - Notepad"), fixtureWindow("settings", "Save as")];
+
+  it("'done' is not taken: the new window is read, and the model goes on from it", async () => {
+    const w = world({ windows: [notepad, notepad, save], replies: [call("pressControl", { number: 12 }), call("done", { summary: "Saved." }), call("pressControl", { number: 3 }), call("done", { summary: "Saved it." })] });
+    w.window.overtakes = [true];
+    const outcome = await w.planner.run("save it");
+    expect(w.calls).toHaveLength(2);
+    expect(w.model.requests[2]).toContain("Save as");
+    expect(outcome.result).toContain("Saved it.");
+    expect(w.lines.filter((line) => line.includes("outcome overtaken"))).toHaveLength(1);
+  });
+
+  it("nor is 'cannot'", async () => {
+    const w = world({ windows: [notepad, save], replies: [call("cannot", { reason: "There's no Save window." }), call("done", { summary: "Saved it." })] });
+    w.window.overtakes = [true];
+    expect((await w.planner.run("save it")).result).toContain("Saved it.");
+  });
+
+  it("nothing came up, or it can't be told: its word is taken, once", async () => {
+    for (const answer of [false, "throws"] as const) {
+      const w = world({ replies: [call("done", { summary: "Saved it." })] });
+      w.window.overtakes = [answer];
+      expect((await w.planner.run("save it")).result).toContain("Saved it.");
+      expect(w.model.calls).toBe(1);
+    }
+  });
+
+  it("windows that keep coming up don't keep it going: the limit on asks holds", async () => {
+    const w = world({ replies: Array.from({ length: 30 }, () => call("done", { summary: "Saved it." })) });
+    w.window.overtakes = Array.from({ length: 30 }, () => true);
+    await w.planner.run("save it");
+    expect(w.model.calls).toBe(20);
+  });
+});
+
 describe("starting a task", () => {
   it("is refused, with nothing read or asked, when the app has no task engine", async () => {
     const w = world({ replies: [], noSetup: true });

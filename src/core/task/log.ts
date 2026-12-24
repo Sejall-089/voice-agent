@@ -22,6 +22,8 @@ export type TaskLogOutcome =
   | "cannot"
   | "bound"
   | "switched"
+  // Dialogs D1: the model said it was over, and another of the task's windows had come up meanwhile.
+  | "overtaken"
   // Keys K7: the task's own window closed.
   | "closed"
   | "read-failed"

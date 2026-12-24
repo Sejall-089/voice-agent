@@ -105,4 +105,7 @@ this. The mouse doesn't move, and no screen position is used.
 - `web-task-check`, `extension-check` and `plain-task-check` all passed, so web tasks act as before.
 - No real-model eval was run.
 
+**After her first look (2026-12-25):** "done" is not taken while another of the task's windows has come up unread (D1 in the live list). Full suite after
+it: 7,677 passed.
+
 **Live list:** `docs/dialogs-live-checklist.md`.

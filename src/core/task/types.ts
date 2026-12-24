@@ -98,6 +98,9 @@ export interface TaskWindowReader {
   // M45 F16. Has the window in front changed since it was read: another one, or this one under a new title? Asked after she
   // clicked outside the box. One of the app's own in front is no change.
   movedOn?(): Promise<boolean>;
+  // Dialogs D1. Has another of the task's own windows come up in front since this round's read (a Save window, a moment after Save
+  // was pressed)? Asked before the model's word that the task is over is taken. Looks only.
+  overtaken?(): Promise<boolean>;
   // M44e. A new task begins (core/task/follow.ts keeps which window is the task's between rounds).
   start?(mode: TaskMode, from?: TaskStart): void;
   // M45d. The task is over, however it ended: what was held for its length is let go (the browser's connection, its

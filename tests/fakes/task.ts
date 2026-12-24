@@ -88,6 +88,16 @@ export class FakeTaskWindow implements TaskWindowReader {
     return next;
   }
 
+  // Dialogs D1. Each overtaken's answer in order, false when the queue is empty. "throws" fails as the UIA host does.
+  public overtakes: (boolean | "throws")[] = [];
+
+  async overtaken(): Promise<boolean> {
+    await delay(2);
+    const next = this.overtakes.shift() ?? false;
+    if (next === "throws") throw new Error("the UIA host did not answer");
+    return next;
+  }
+
   // M44e. What each read throws, in order (the real reader's NotBroughtBack, SwitchedAway and WindowClosed); `undefined`: none.
   public readThrows: (Error | undefined)[] = [];
   // M44e. The modes `start` was called with, and what `focusLost` answers.
