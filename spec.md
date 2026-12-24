@@ -4834,7 +4834,7 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
-  - [ ] **M47 — routines and launch at login** (v1's M46).
+  - [ ] **M47 — routines and launch at login** (v1's M46). Taken before M46 on Sejal's say, 2026-12-25; not planned yet.
   - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
   - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,

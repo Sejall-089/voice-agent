@@ -72,6 +72,8 @@ on canvases.
 
 ## The order
 
+> **Changed 2026-12-25, on Sejal's say:** M47 is done before M46. The numbers stay as they are.
+
 | # | Milestone | What it gives | Was (v1) | Size |
 |---|---|---|---|---|
 | M40 | Finish: her live pass (owed) | The transcriber change confirmed | M40 | — |
@@ -203,6 +205,11 @@ All three tools are `safe`, and their text is marked as data. P12 is folded in.
   - it is always confirmed in the payment and send cases above.
 - **Recon, then an eval, on her say.** Accuracy on her real apps decides whether clicking from a
   screenshot ships, or only pointing does.
+- **Suggested to Sejal 2026-12-25, for the plan to settle. She hasn't decided on any of these:**
+  - point only at first, and add clicking only if the eval is good;
+  - fixed code, not the run, says which step is harmless: a wrong guess can land on another button;
+  - count first which of her apps give no usable list. With one or two, it may not be worth building.
+  - M15 pointed from screenshots and M16 replaced it with UI Automation, so measure today's models before relying on them.
 
 ### M47 to M49 and M51
 v1's M46 (routines), M47 (more apps), M48 (preferences) and M49 (Mac) sections below, as written,

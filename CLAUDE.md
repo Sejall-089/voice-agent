@@ -557,6 +557,11 @@ patterns behind them — each cost a real debugging session.
 - **A checklist's own instructions can change what they test (keys, K3).** She copied each sentence from the list, so "paste what I copied" had the sentence
   itself to paste. Say when to type and not copy, and check the log's sizes before trusting a finding.
 
+- **"None" for a moment is not "someone else" (dialogs, D2).** As a window closes, Windows says for up to 1 ms that no window is in front. The task read that
+  as her leaving, and most likely dropped the press she had just approved. Ask again, with a limit, before believing an empty answer.
+- **A stop must log which reason it was (dialogs, D2).** "switched" covered several different causes, so the log could not prove the one fixed. After a second
+  failed re-watch, reproduce it on windows a script opens and make the log tell the causes apart, before asking her again.
+
 ## Scope added mid-milestone
 
 If something is added to a milestone's plan AFTER its build order is written, **fold it into the
