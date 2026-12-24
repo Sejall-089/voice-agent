@@ -165,6 +165,12 @@ pressed on a site.
 - Full suite: 7,639 passed. Mutation pass: 14 rules broken, 14 caught, one only after a test was added for it (nothing in front for longer than
   the settle wait). `web-act-check`: 61 ok, with the picker empty and holding a file.
 
+**Her re-watch (2026-12-24): 2 of 3, and two more fixes** (K5 and K6, same file)
+- **Alt+F4 goes one key event at a time** (`WindowsInputInjector.ts`, `comboLine`, `ComboApart`). Notepad ignores it sent in one go.
+- **A page that never finishes loading** is read once its new document's content is in and has been quiet for a second (`settle.ts`, `watch.ts`).
+  Opening a site, and going to a tab that is already loading, still wait up to 10 seconds (`taskPages.ts`, `untilLoaded`).
+- Mutation pass: 10 rules broken, 10 caught. `ComboApart` itself is C# in the host script, which no test reaches: the check script and her look cover it.
+
 **Open, needs her say:** the buttons of Windows' older dialogs reach the app as "Pane" with no action (K4). Fixing it would let a task press Yes, Save or
 Delete in them, so it needs its own plan.
 

@@ -12,9 +12,9 @@ import {
   parseTaskWindow,
   type DoActResult,
 } from "../src/main/uia/WindowsElements.ts";
-import { parseBringForwardReply, parseComboReply, parseHandBackReply, parseTypeToReply, type SentResult } from "../src/main/shell/WindowsInputInjector.ts";
+import { ALT_GAP_MS, comboLine, parseBringForwardReply, parseComboReply, parseHandBackReply, parseTypeToReply, type SentResult } from "../src/main/shell/WindowsInputInjector.ts";
 import { parseCheckRect, parseOpenWindowsLine, parsePageRectLine, parseTaskFrontLine } from "../src/main/uia/WindowsElements.ts";
-import { WindowsTaskHands, actOutcomeOf, keysOutcomeOf } from "../src/main/task/WindowsTaskHands.ts";
+import { WindowsTaskHands, actOutcomeOf, keysOutcomeOf, virtualKeysOf } from "../src/main/task/WindowsTaskHands.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
 import type { ActRequest, FindReply, FocusReply } from "../src/core/task/act.ts";
 import type { KeyMeant } from "../src/core/task/keyRisk.ts";
@@ -144,6 +144,18 @@ describe("the input host's task replies", () => {
   ])("%j", (line, expected) => {
     const parsed = line.startsWith("COMBO") ? parseComboReply(line) : parseTypeToReply(line);
     expect(parsed).toEqual(expected);
+  });
+
+  // Keys K5. Notepad ignores Alt+F4 sent in one go (her re-watch, and scripts/alt-f4-recon.ps1).
+  it.each([
+    ["Alt+F4", "COMBO 7 18 115 0 40"],
+    ["Ctrl+S", "COMBO 7 17 83 0 0"],
+    ["Shift+Delete", "COMBO 7 16 46 1 0"],
+    ["Enter", "COMBO 7 - 13 0 0"],
+    ["Alt", "COMBO 7 - 18 0 0"],
+  ])("%s is asked for as %j: apart only when it holds Alt down", (keys, line) => {
+    expect(comboLine(7, virtualKeysOf(parseKeys(keys) as KeyCombo))).toBe(line);
+    expect(ALT_GAP_MS).toBe(40);
   });
 
   it("maps a send to a key outcome: nothing sent is clean, anything partial is partial, never ok", () => {

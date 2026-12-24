@@ -1168,7 +1168,8 @@ or nothing.
   is there; `core/web/act.ts` decides. Just before each act the control is found again, and the page is asked what
   is under the point. Anything that would do more than the confirm said is refused.
 - **Around an act:** `watch.ts` (a page's dialog ends the run, unanswered), `downloads.ts` (stopped for the task, put
-  back after), `settle.ts` (a load, then 300 ms of quiet), `keys.ts` (key events into the page only).
+  back after), `settle.ts` (a load, then 300 ms of quiet; a new page still loading, once
+  its content is in and quiet for 1 s), `keys.ts` (key events into the page only).
 - **Which page, and where next (M45d).** `core/web/taskPages.ts` holds one task's way through a browser: her tab by
   window bounds, title and showing (`tabs.ts`), the tabs its page opens, pop-ups, and back. It sees the browser as a
   `TaskBrowser` (`core/browser/PortBrowser.ts` over the port, `ExtensionBrowser.ts` through the extension; `pickBrowser.ts`

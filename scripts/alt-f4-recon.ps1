@@ -6,19 +6,13 @@
 #
 # PRIVATE: it reads no title, no text and no name. It prints only whether each window it opened closed.
 #
+# RUN 2026-12-24 (she had closed Notepad and said to run it): sent in one go it stayed open, with and without hardware codes; one
+# event at a time it closed, both ways; asked to close without a key, it closed. So the app sends Alt combinations one at a time.
+#
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/alt-f4-recon.ps1
 #   ... -DryRun    compiles, opens nothing and sends nothing
-param([switch]$DryRun, [switch]$Window)
+param([switch]$DryRun)
 $ErrorActionPreference = 'Stop'
-
-if ($Window) {
-  # The plain window it compares with, in a process of its own.
-  Add-Type -AssemblyName System.Windows.Forms
-  $form = New-Object System.Windows.Forms.Form
-  $form.Text = 'Alt+F4 check'; $form.StartPosition = 'CenterScreen'
-  [System.Windows.Forms.Application]::Run($form)
-  exit
-}
 
 Add-Type -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text; using System.Threading;
@@ -34,7 +28,6 @@ public static class AltF4 {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   delegate bool Each(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr l);
 
@@ -42,11 +35,6 @@ public static class AltF4 {
     var found = new List<IntPtr>();
     EnumWindows((h, l) => { var s = new StringBuilder(64); GetClassName(h, s, 64); if (IsWindowVisible(h) && s.ToString() == "Notepad") found.Add(h); return true; }, IntPtr.Zero);
     return found.ToArray();
-  }
-  public static IntPtr WindowOf(uint wanted) {
-    IntPtr found = IntPtr.Zero;
-    EnumWindows((h, l) => { uint pid; GetWindowThreadProcessId(h, out pid); if (pid == wanted && IsWindowVisible(h)) { var s = new StringBuilder(64); GetClassName(h, s, 64); if (s.ToString().StartsWith("WindowsForms")) { found = h; return false; } } return true; }, IntPtr.Zero);
-    return found;
   }
   // As the app's BRINGFORWARD: an empty mouse event, which moves and presses nothing.
   public static bool ToFront(IntPtr h) {
@@ -79,14 +67,6 @@ function Closed([IntPtr]$h) {
   return $false
 }
 function Say([string]$what, [string]$result) { Write-Output ("{0,-52} {1}" -f $what, $result) }
-
-$own = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Window'
-$h = [IntPtr]::Zero
-for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 100; $h = [AltF4]::WindowOf($own.Id) }
-if ($h -eq [IntPtr]::Zero) { Say 'plain window, as the app sends it' 'skipped: it did not open' }
-elseif (-not [AltF4]::ToFront($h) -or -not [AltF4]::Send($h, $false, 0)) { Say 'plain window, as the app sends it' 'skipped: not in front' }
-elseif (Closed $h) { Say 'plain window, as the app sends it' 'CLOSED' } else { Say 'plain window, as the app sends it' 'stayed open' }
-if (-not $own.HasExited) { Stop-Process -Id $own.Id }
 
 $ways = @(
   @{ n = 'Notepad, as the app sends it'; scan = $false; gap = 0 }

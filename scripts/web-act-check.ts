@@ -157,6 +157,15 @@ try {
     check("a control of the page before", await act(window, "Keep typing"), "page-changed");
     check("typing meant for the page before", await type(window, "x"), "page-changed");
 
+    // Keys K6: as Google's results do. The picture takes 5 s.
+    await go("acts.html");
+    await page("document.querySelector('a[href^=\"/__slow\"]').href = '/__busy'");
+    window = await read();
+    const pressedBusy = Date.now();
+    const busy = await act(window, "Slow page");
+    const busyMs = Date.now() - pressedBusy;
+    check(`a page that goes on loading is read once it is quiet (${busyMs} ms)`, [busy, await page("document.title + ' ' + document.readyState"), busyMs < 4000], ["ok", "Busy page interactive", true]);
+
     await reset();
     window = await go("form.html");
     check("nothing has the keyboard", await type(window, "x"), "no-focus");

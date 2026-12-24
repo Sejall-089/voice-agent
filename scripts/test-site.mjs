@@ -92,6 +92,10 @@ function handler(counts, otherOrigin) {
         await new Promise((resolve) => setTimeout(resolve, Math.min(5000, Number(url.searchParams.get("ms")) || 0)));
         return send(200, TYPES[".html"], "<!doctype html><title>Slow page</title><p>Here at last.</p>");
       }
+      // A page whose content is there at once, and which goes on loading for 5 s (keys K6: Google's results).
+      if (url.pathname === "/__busy") {
+        return send(200, TYPES[".html"], '<!doctype html><title>Busy page</title><p>Here at once.</p><img alt="" src="/__slow?ms=5000">');
+      }
       if (url.pathname === "/results.html" && url.searchParams.has("q")) counts.searches += 1;
       const path = sitePath(url.pathname);
       if (path === null) return send(404, "text/plain", "not found");

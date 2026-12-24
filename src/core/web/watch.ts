@@ -25,6 +25,7 @@ export class PageWatch {
   private tell: (() => void)[] = [];
   private topFrame = "";
   private topLoading = false;
+  private arrived = false;
   private went = 0;
   private offs: (() => void)[] = [];
 
@@ -40,7 +41,9 @@ export class PageWatch {
         for (const tell of watch.tell.splice(0)) tell();
       }),
       cdp.on("Page.frameStartedLoading", (params) => {
-        if (frameOf(params) === watch.topFrame) watch.topLoading = true;
+        if (frameOf(params) !== watch.topFrame) return;
+        watch.topLoading = true;
+        watch.arrived = false;
       }),
       cdp.on("Page.frameStoppedLoading", (params) => {
         if (frameOf(params) === watch.topFrame) watch.topLoading = false;
@@ -50,6 +53,7 @@ export class PageWatch {
         if (frame["parentId"] !== undefined || typeof frame["id"] !== "string") return;
         watch.topFrame = frame["id"];
         watch.went += 1;
+        watch.arrived = true;
       }),
     ];
     try {
@@ -75,6 +79,11 @@ export class PageWatch {
   // The page itself (not a frame in it) is loading.
   get loading(): boolean {
     return this.topLoading;
+  }
+
+  // Keys K6. While it loads: has the document it is loading taken the old one's place yet?
+  get newDocument(): boolean {
+    return this.arrived;
   }
 
   // How many times the page has gone to another document.

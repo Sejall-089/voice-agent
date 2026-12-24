@@ -1,6 +1,7 @@
 # Keys: live checklist
 
-> **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked. Re-watch: 2 of 3** (1.3 and 3.3 seen fixed as R1 and R3). R2 is open: K5, at the end. A ticked
+> **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked. Re-watch: 2 of 3** (1.3 and 3.3 seen fixed as R1 and R3). R2 stopped at another fault, now fixed: 2 boxes
+> at the end, R4 and R5. A ticked
 > box means **a person at the keyboard watched it happen in the running app**. No test or script earns a tick.
 > An open box means *not seen by a person*, not *failing*.
 >
@@ -125,10 +126,25 @@ Restart the app first. **Type these sentences. Don't copy them**, because copyin
 
 ## Findings of the re-watch
 
-**K5 (R2). Alt+F4 doesn't close Notepad. Open.** The task sent it 8 times in 4 tries, Windows took it each time, and the window stayed as it was. There
-is no record of it ever having been watched closing a real window. Ctrl+S goes the same way and works. The cause isn't known yet: `scripts/alt-f4-recon.ps1` compares
-ways of sending it, on windows it opens itself.
+**K5 (R2). Alt+F4 didn't close Notepad.** The task sent it 8 times in 4 tries, Windows took it each time, and the window stayed as it was. There
+is no record of it ever having been watched closing a real window. `scripts/alt-f4-recon.ps1` (run 2026-12-24, on Notepad windows it opened itself):
+Notepad ignores Alt+F4 when its key events arrive in one go, which is how the app sent it, and closes when they come one at a time. **Fixed:** a
+combination that holds Alt goes one event at a time, 40 ms apart, and the window in front is checked again before F4. The others go as before.
 In the same tries it asked before Enter in the Save window, as it should: nothing there says what Enter does (K4).
 
-**K6 (R1). A page that never finishes loading holds a task for 10 seconds. Open.** Measured on Google's results in a throwaway Brave: its content
-was in after about 1 second, and said it was still loading for 9.3. If she goes to another window meanwhile, the task ends.
+**K6 (R1). A page that never finishes loading held a task for 10 seconds.** Measured on Google's results in a throwaway Brave: its content was in
+after about 1 second, and it said it was still loading for 9.3. If she goes to another window meanwhile, the task ends. **Fixed:** a page still loading is
+read once the new page is there, its own content is in, and nothing in it has changed for a second. Checked in a throwaway browser on a page
+that goes on loading for 5 seconds: read after 1.2.
+
+---
+
+## Last re-watch: 2 boxes, about 1 minute
+
+Restart the app first. **Type** the sentences.
+
+- [ ] **R4** Open two.txt and type a few words in it. Close any other Notepad tab you want to keep open, because Alt+F4 closes the whole window.
+      Then: **"save it with Ctrl+S and close it with Alt+F4"**
+      **Expect:** saved, then Notepad closes, with no question, and it says it's done. Log: one `key Alt+F4 | asks no`, then `done`.
+- [ ] **R5** Google's home page, in the browser with the extension: **"put otters in the search box and press Enter"**
+      **Expect:** the results, and it says it's done a few seconds later. Stay on that window. Log: `key Enter` in well under 10000 ms, then `done`.

@@ -173,6 +173,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 public static class VoiceAgentInput {
     public const uint INPUT_KEYBOARD = 1;
@@ -299,6 +300,33 @@ public static class VoiceAgentInput {
         events[n++] = up;
         for (int i = mods.Length - 1; i >= 0; i--) events[n++] = VkEvent(mods[i], true);
         return SendInput((uint)events.Length, events, size);
+    }
+
+    // Keys K5. The same combination one event at a time, gap ms apart (comboLine says when). Notepad ignores Alt+F4 sent in one
+    // go. The window in front is asked about again once the modifiers are down: if it is another one by then, the key is not
+    // sent (-1). Every modifier that went down is let go, whatever happened. After the key the window may be gone; the releases
+    // still have to go out.
+    public static int ComboApart(IntPtr window, ushort[] mods, ushort vk, bool extended, int gap, int size) {
+        int sent = 0, down = 0;
+        bool moved = false;
+        foreach (ushort mod in mods) {
+            if (SendInput(1, new INPUT[] { VkEvent(mod, false) }, size) != 1) break;
+            down++; sent++;
+            Thread.Sleep(gap);
+        }
+        if (down == mods.Length) {
+            if (GetForegroundWindow() != window) moved = true;
+            else {
+                foreach (bool up in new bool[] { false, true }) {
+                    INPUT key = VkEvent(vk, up);
+                    if (extended) key.ki.dwFlags |= 0x0001;
+                    sent += (int)SendInput(1, new INPUT[] { key }, size);
+                    Thread.Sleep(gap);
+                }
+            }
+        }
+        for (int i = down - 1; i >= 0; i--) sent += (int)SendInput(1, new INPUT[] { VkEvent(mods[i], true) }, size);
+        return moved ? -1 : sent;
     }
 }
 '@
@@ -485,8 +513,8 @@ while ($true) {
                 Write-Output "\${tag}BRINGFORWARD SENT $took $answer"
             }
         } elseif ($line.StartsWith("COMBO ")) {
-            # M44d. "COMBO <hwnd> <modifier vks, comma-separated, or -> <vk> <0|1 extended>": one combination, sent
-            # only while that window is in front. The codes come from core/task/keys.ts's closed list.
+            # M44d. "COMBO <hwnd> <modifier vks, comma-separated, or -> <vk> <0|1 extended> <gap ms, 0 for all in one
+            # go>": one combination, sent only while that window is in front. The codes come from core/task/keys.ts's closed list.
             $parts = $line.Substring(6).Split(' ')
             $target = [int64]$parts[0]
             $mods = New-Object 'System.UInt16[]' 0
@@ -497,8 +525,12 @@ while ($true) {
                 Write-Output "\${tag}COMBO MOVED"
             } else {
                 $expected = $mods.Length * 2 + 2
-                $sent = [VoiceAgentInput]::Combo($mods, $vk, $extended, $InputSize)
-                if ($sent -eq $expected) {
+                $gap = [int]$parts[4]
+                if ($gap -gt 0) { $sent = [VoiceAgentInput]::ComboApart([IntPtr]$target, $mods, $vk, $extended, $gap, $InputSize) }
+                else { $sent = [VoiceAgentInput]::Combo($mods, $vk, $extended, $InputSize) }
+                if ($sent -eq -1) {
+                    Write-Output "\${tag}COMBO MOVED"
+                } elseif ($sent -eq $expected) {
                     Write-Output "\${tag}COMBO OK $sent"
                 } else {
                     $lastError = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
@@ -794,10 +826,9 @@ export class WindowsInputInjector implements InputInjector {
     if (!codes.every((vk) => Number.isInteger(vk) && vk >= 1 && vk <= 254)) {
       throw new Error("Refusing to press a virtual key outside 1-254.");
     }
-    const mods = combo.modifiers.length === 0 ? "-" : combo.modifiers.join(",");
     let line: string;
     try {
-      line = await this.request(`COMBO ${handle} ${mods} ${combo.vk} ${combo.extended ? 1 : 0}`, budgetFor(1));
+      line = await this.request(comboLine(handle, combo), budgetFor(1));
     } catch (error) {
       if (error instanceof HostTimeoutError) return { kind: "unconfirmed" };
       throw error;
@@ -844,6 +875,17 @@ export function parseHandBackReply(line: string): HandBackReply | undefined {
   if (text === "HANDBACK NOT-OURS") return "not-ours";
   if (/^HANDBACK SENT \d+ [01]$/.test(text)) return "sent";
   return undefined;
+}
+
+// Keys K5 (her re-watch, 2026-12-24). A combination with Alt goes one event at a time. Sent in one go, Notepad ignored Alt+F4
+// 8 times in 8; 40 ms apart it closed (scripts/alt-f4-recon.ps1). The others stay in one go, where nothing she types can land
+// between a modifier and its key: Ctrl+S works that way.
+const VK_ALT = 0x12;
+export const ALT_GAP_MS = 40;
+
+export function comboLine(handle: number, { modifiers, vk, extended }: { modifiers: readonly number[]; vk: number; extended: boolean }): string {
+  const mods = modifiers.length === 0 ? "-" : modifiers.join(",");
+  return `COMBO ${handle} ${mods} ${vk} ${extended ? 1 : 0} ${modifiers.includes(VK_ALT) ? ALT_GAP_MS : 0}`;
 }
 
 // M45d. What BRINGFORWARD did. "moved": another window was in front by then, and nothing was done.

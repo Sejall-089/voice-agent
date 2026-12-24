@@ -254,6 +254,11 @@ export function isLoaded(): boolean {
   return document.readyState === "complete";
 }
 
+// Keys K6. Is all of this document's own content in? Pictures, scripts and frames may still be on their way.
+export function contentIn(): boolean {
+  return document.readyState !== "loading";
+}
+
 // M45d. How many screen pixels one of the page's pixels is (its zoom times the screen's scale), and the page's whole view,
 // scroll bar included: what maps a box in the page to the screen (recon W2).
 export function viewOnScreen(): { ratio: number; width: number; height: number } {

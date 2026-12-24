@@ -8,7 +8,7 @@ import { PortTransport } from "../../src/core/browser/PortTransport.ts";
 import { KEY_RULES, parseKeys, type KeyCombo } from "../../src/core/task/keys.ts";
 import { stopDownloads } from "../../src/core/web/downloads.ts";
 import { keyEventsFor, NOT_IN_A_PAGE } from "../../src/core/web/keys.ts";
-import { LOAD_LIMIT_MS, settlePage } from "../../src/core/web/settle.ts";
+import { LOAD_LIMIT_MS, LOADING_QUIET_MS, settlePage } from "../../src/core/web/settle.ts";
 import { CdpError } from "../../src/core/web/types.ts";
 import { whatIsThere, type LiveReport } from "../../src/core/web/pageScripts.ts";
 import { PageAsked, PageWatch } from "../../src/core/web/watch.ts";
@@ -127,6 +127,45 @@ describe("settling", () => {
     expect(await settlePage(tab, watch, time)).toBe("settled");
     expect(time.now()).toBeGreaterThanOrEqual(LOAD_LIMIT_MS);
     expect(tab.sent.some(({ method }) => method === "Runtime.callFunctionOn")).toBe(false);
+  });
+
+  // Keys K6. Google's results were in after 1 s and still "loading" 9 s later. `state`: what the new document says of itself.
+  async function stillLoading(state: string): Promise<{ tab: FakeTab; watch: PageWatch; asked: () => number[] }> {
+    const tab = new FakeTab("form");
+    const watch = await PageWatch.start(tab);
+    tab.load("started");
+    tab.goElsewhere();
+    Object.defineProperty(tab.document, "readyState", { configurable: true, get: () => state });
+    const asked = (): number[] =>
+      tab.sent.flatMap(({ params }) => (params["awaitPromise"] === true ? [(params["arguments"] as { value: number }[])[0]!.value] : []));
+    return { tab, watch, asked };
+  }
+
+  it("a new page whose content is in, but which never finishes loading, is read once it is quiet for a second", async () => {
+    const { tab, watch, asked } = await stillLoading("interactive");
+    const time = timed();
+    expect(await settlePage(tab, watch, time)).toBe("settled");
+    expect([watch.loading, time.now() < LOAD_LIMIT_MS, asked()]).toEqual([true, true, [LOADING_QUIET_MS]]);
+  });
+
+  it("a new page whose content is not in yet is waited for", async () => {
+    const { tab, watch, asked } = await stillLoading("loading");
+    const time = timed();
+    expect(await settlePage(tab, watch, time)).toBe("settled");
+    expect([time.now() >= LOAD_LIMIT_MS, asked()]).toEqual([true, []]);
+  });
+
+  it("another load that begins during that quiet: its page is waited for, not the one it replaces", async () => {
+    const { tab, watch } = await stillLoading("interactive");
+    const time = timed();
+    let quiets = 0;
+    const send = tab.send.bind(tab);
+    tab.send = async (method, params) => {
+      if (params?.["awaitPromise"] === true && (quiets += 1) === 1) tab.load("started");
+      return await send(method, params);
+    };
+    expect(await settlePage(tab, watch, time)).toBe("settled");
+    expect([quiets, time.now() >= LOAD_LIMIT_MS]).toEqual([1, true]);
   });
 
   it("a document that goes while it waits: the new one is waited for", async () => {
