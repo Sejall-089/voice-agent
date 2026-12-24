@@ -11,7 +11,8 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **The talk about keys:** which keys a task may press. She put it off until M45 closed.
+1. **Keys: a task asks only before a risky key.** Plan approved 2026-12-24 (`docs/keys-plan.md`), full process. Step 1 is half done: her run of
+   `scripts/focus-facts-recon.ps1` is next. No rule has changed yet.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. After it: M47 to M51 (`docs/capabilities-roadmap.md`).
 
