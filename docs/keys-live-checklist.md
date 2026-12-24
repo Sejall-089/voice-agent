@@ -1,6 +1,6 @@
 # Keys: live checklist
 
-> **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked.** 1.3, 3.2 and 3.3 are fixed and wait for the re-watch at the end (3 boxes). A ticked
+> **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked. Re-watch: 2 of 3** (1.3 and 3.3 seen fixed as R1 and R3). R2 is open: K5, at the end. A ticked
 > box means **a person at the keyboard watched it happen in the running app**. No test or script earns a tick.
 > An open box means *not seen by a person*, not *failing*.
 >
@@ -108,12 +108,27 @@ press them ("Pane"). So a task points at Save there, and she presses it. Enter t
 
 Restart the app first. **Type these sentences. Don't copy them**, because copying one replaces what is on your clipboard.
 
-- [ ] **R1** Google's home page, in the browser with the extension: **"put otters in the search box and press Enter"**
+- [x] **R1** Google's home page, in the browser with the extension: **"put otters in the search box and press Enter"**
       **Expect:** the results, with no question. Stay on that window until it says it's done: Google can take 10 seconds.
       Log: `key Enter | on TEXTAREA (search) | asks no`.
+  *(Sejal, 2026-12-24: worked right. Log: `key Enter | on TEXTAREA (search) | asks no`. The task then waited out its 10 seconds for Google to
+  finish loading, and ended with "You switched windows". Finding K6.)*
 - [ ] **R2** A **new** Notepad note, never saved, with a few words in it: **"save it with Ctrl+S and close it with Alt+F4"**. When the Save window comes up,
       it points at Save. Give the note a name if it needs one, save it in your **keys test** folder, and press Save.
       **Expect:** it carries on after that and closes Notepad, with no question. Log: `[task] the window closed while it was read` (if that line isn't
       there, the fix wasn't reached, and I'll say so).
-- [ ] **R3** Copy one harmless word, open two.txt, and type: **"paste what I copied here"**
+  *(Sejal, 2026-12-24, open: K2's fix was reached ("the window closed while it was read") and it carried on. Alt+F4 then did not close
+  Notepad, and it stopped as going round. Finding K5.)*
+- [x] **R3** Copy one harmless word, open two.txt, and type: **"paste what I copied here"**
       **Expect:** the word appears in the note, with no question. Log: `key Ctrl+V | on Document (text) | asks no`.
+  *(Sejal, 2026-12-24: worked. Log: `[task for a paste]`, `key Ctrl+V | on Document (text) | asks no`.)*
+
+## Findings of the re-watch
+
+**K5 (R2). Alt+F4 doesn't close Notepad. Open.** The task sent it 8 times in 4 tries, Windows took it each time, and the window stayed as it was. There
+is no record of it ever having been watched closing a real window. Ctrl+S goes the same way and works. The cause isn't known yet: `scripts/alt-f4-recon.ps1` compares
+ways of sending it, on windows it opens itself.
+In the same tries it asked before Enter in the Save window, as it should: nothing there says what Enter does (K4).
+
+**K6 (R1). A page that never finishes loading holds a task for 10 seconds. Open.** Measured on Google's results in a throwaway Brave: its content
+was in after about 1 second, and said it was still loading for 9.3. If she goes to another window meanwhile, the task ends.

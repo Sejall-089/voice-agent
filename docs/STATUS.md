@@ -12,7 +12,8 @@ with the cost stated first.
 ## Next, in this order
 
 1. **Keys: a task asks only before a risky key.** Built and checked by script 2026-12-24 (`docs/keys-plan.md`). Her live look: 9 of 12.
-   The other three are fixed and wait for a re-watch of 3 boxes: `docs/keys-live-checklist.md`, at the end.
+   Re-watch: 2 of 3. **Open:** Alt+F4 doesn't close Notepad (K5; next is `scripts/alt-f4-recon.ps1`, which sends keys, so only on her say), and
+   a page that never finishes loading holds a task for 10 seconds (K6): `docs/keys-live-checklist.md`, at the end.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. After it: M47 to M51 (`docs/capabilities-roadmap.md`).
 
