@@ -5,7 +5,7 @@ import type { KeyCombo, Modifier } from "../task/keys.ts";
 // On M44's list, but meant for the window around the page. A key event sent into a page does nothing there, so a
 // confirm for one would be asking her to approve something that could not happen (CLAUDE.md, F10). Closing tabs by tool
 // is out of M45's scope as well.
-export const NOT_IN_A_PAGE: readonly string[] = ["Alt", "Alt+F4", "Ctrl+W", "Ctrl+Q"];
+export const NOT_IN_A_PAGE: readonly string[] = ["Alt", "Alt+F4", "Ctrl+W", "Ctrl+Q", "Ctrl+F"];
 // M45f. Without the extension a key goes to the browser's whole window, as if typed: Ctrl+S there opens the browser's own
 // "Save as". The rest of the list reaches the page, or is confirmed.
 export const NOT_IN_A_PLAIN_PAGE: readonly string[] = [...NOT_IN_A_PAGE, "Ctrl+S"];
@@ -35,6 +35,7 @@ const DOM_KEYS: Readonly<Record<string, { key: string; code: string; text?: stri
   A: { key: "a", code: "KeyA" },
   C: { key: "c", code: "KeyC" },
   S: { key: "s", code: "KeyS" },
+  V: { key: "v", code: "KeyV" },
   Z: { key: "z", code: "KeyZ" },
 };
 

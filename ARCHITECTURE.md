@@ -1141,8 +1141,8 @@ The one loop in the app, and it is bounded in code (`core/task/bounds.ts`: 15 st
    - **Show me (M44c):** `pointTo` holds a box until her press lands inside it (judged in DIP, one shared click
      watcher), for up to 2 minutes.
    - **Do it (M44d):** UI Automation patterns and a closed list of keys through `WindowsTaskHands`; the host finds
-     the control again exactly once before each act (`FIND`, then `DOACT`); risky names and keys are `dangerous`
-     from fixed lists in core; never the app's own, elevated or terminal windows, a browser's own interface, or a
+     the control again exactly once before each act (`FIND`, then `DOACT`); risky names are `dangerous`
+     from fixed lists in core, and keys by where the keyboard is (§4o, "Which keys ask"); never the app's own, elevated or terminal windows, a browser's own interface, or a
      password field; no mouse clicks. Web pages: §4o.
 5. **Whose window (M44e-3).** The snapshot at the hotkey plus every window with its root owner
    (`TASKFRONT`). One of ours in front: the input host's `HANDBACK` sends Alt then `SetForegroundWindow`, as her
@@ -1199,8 +1199,15 @@ or nothing.
   (`requireInView`). `core/task/circles.ts` ends the run before a step that would go round: the same control a third
   time on an unchanged read, or two in turn (a step whose control went before she clicked it is left out of "in turn").
 - **What asks (M45 F3, F4).** `facts.ts` reads from the page's structure whether a send is only a search (`isSearchForm`)
-  and whether a tick only counts once its form is sent (`waitsForSend`). `risk.ts` decides with her own words
-  (`asksToSearch`), and `act.ts` judges the same rule again on the live page just before the click.
+  and whether a tick only counts once its form is sent (`waitsForSend`). `risk.ts` decides, and `act.ts`
+  judges the same rule again on the live page just before the click.
+- **Which keys ask (`docs/keys-plan.md`).** `core/task/keys.ts` gives each key on the closed list a rule: never, always, where or
+  wished. For `pressKeys` only, `engine.ts` asks `TaskHands.keyboardAt` where the keyboard is, before its last pause check, and
+  passes the answer on as `task.keyboard` (`core/task/keyboard.ts`: search, text, press, risky or other; null when it can't be
+  told). The three hands read it their own way: the host's `FOCUS` row, the page's live node (`core/web/keyboard.ts`), and
+  `WEBFOCUS`. `whyKeyAsks` (`core/task/keyRisk.ts`) is the one answer the tier, the question, the log and the handler use.
+  `KeyWishes` (`core/task/keyWords.ts`) holds what her own words asked for, one press each. The hands get what the press was let
+  through on (`KeyMeant`) and look again just before it: `stillMeant`, or it is refused as `unconfirmed`.
 - **Pausing (M45 F18).** `JobGate.waitIfPaused` is asked before a look and after the model answers. `follow.ts` throws
   `Paused` instead of handing the keyboard back, and brings the task's window back on Resume. A press during a step is kept
   by `JobManager.pauseAfterStep` and made again when the step ends.

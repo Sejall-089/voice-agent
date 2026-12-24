@@ -55,8 +55,9 @@ Read `docs/STATUS.md`, then the parts of `spec.md` and `ARCHITECTURE.md` your wo
   declaration, never from a model).
 - **The task loop (M44) is bounded in code:** 15 steps, 5 minutes of its own time, 20 model calls, one
   task at a time, and one tool per round. Every step goes through `runStep`, the same gates a lone call
-  uses. Risky control names and risky keys come from fixed lists in core and are always confirmed, and no
-  argument or model can lower a tier. A control is acted on only if the host finds it again exactly once.
+  uses. Risky control names come from fixed lists in core and are always confirmed. A key is judged in core by what it
+  would do where the keyboard is, and one that can't be told asks (spec.md §2, Keys). No argument or model can lower a
+  tier. A control is acted on only if the host finds it again exactly once.
   There are no mouse clicks, and nothing is acted on in the app's own windows, elevated windows, terminals,
   a browser's own interface or password fields (web pages: spec.md §2, M45). Screen text goes to the model as data and is never logged.
 - Secrets only from `.env`; never log the API key or webhook URL.

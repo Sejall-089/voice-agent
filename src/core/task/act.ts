@@ -18,7 +18,9 @@
 import { candidateName } from "../screen/elements.ts";
 import type { NativeRect } from "../types.ts";
 import type { KeyCombo } from "./keys.ts";
-import type { ControlAction, TaskControl } from "./types.ts";
+import type { Keyboard } from "./keyboard.ts";
+import type { KeyMeant } from "./keyRisk.ts";
+import type { ControlAction, TaskControl, TaskElement } from "./types.ts";
 import type { PlainSurface, WebSurface } from "../web/types.ts";
 import { fieldRefusalSentence } from "../web/risk.ts";
 
@@ -26,8 +28,7 @@ export const ACT_RECT_SLACK = 4;
 
 // What an act asks for. The text of `value` is data typed into her app; it is never logged.
 export type ActRequest =
-  // `searching`, M45 F3: a search she was not asked about, because her words ask for one. The page is held to it.
-  | { action: "invoke"; searching?: true }
+  | { action: "invoke" }
   | { action: "toggle" }
   | { action: "expand"; open: boolean }
   | { action: "select" }
@@ -114,7 +115,10 @@ export interface TaskHands {
   // settled. A press waits for it, and makes its last checks after it.
   act(window: ActWindow, control: TaskControl, request: ActRequest, sent?: () => Promise<void> | void): Promise<ActOutcome>;
   typeText(window: ActWindow, text: string): Promise<KeysOutcome>;
-  pressKeys(window: ActWindow, combo: KeyCombo): Promise<KeysOutcome>;
+  // `meant`: what let it through. The hands look again at where the keyboard is, and don't press what would now ask.
+  pressKeys(window: ActWindow, combo: KeyCombo, meant: KeyMeant): Promise<KeysOutcome>;
+  // Where the keyboard is in this window, or null when that can't be said (or, absent, asked). Looks only.
+  keyboardAt?(window: ActWindow): Promise<Keyboard | null>;
   // M45d. Where a web page's control is on the screen now, scrolled into view, or null when that can't be said. A desktop
   // control's rect is already the screen's.
   boxOf?(window: ActWindow, control: TaskControl): Promise<NativeRect | null>;
@@ -131,7 +135,8 @@ export function handsFor(web: TaskHands, desktop: TaskHands, plain: TaskHands = 
   return {
     act: (window, control, request, sent) => of(window).act(window, control, request, sent),
     typeText: (window, text) => of(window).typeText(window, text),
-    pressKeys: (window, combo) => of(window).pressKeys(window, combo),
+    pressKeys: (window, ...asked) => of(window).pressKeys(window, ...asked),
+    keyboardAt: async (window) => (await of(window).keyboardAt?.(window)) ?? null,
     boxOf: async (window, control) => (await of(window).boxOf?.(window, control)) ?? null,
     scroll: async (window, control) => (await of(window).scroll?.(window, control)) ?? "unavailable",
     stillThere: async (window, control) => (await of(window).stillThere?.(window, control)) ?? true,
@@ -233,6 +238,8 @@ export interface FocusReply {
   // The focused element is inside the window (a descendant of its UI Automation element).
   inside: boolean;
   password: boolean;
+  // The element itself, or null when it could not be read.
+  element: TaskElement | null;
 }
 
 export function judgeFocus(reply: FocusReply, handle: number): "ok" | KeysRefusal {

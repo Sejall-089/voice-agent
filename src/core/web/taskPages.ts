@@ -238,7 +238,8 @@ export class TaskPages {
     // Whole, `sent` with it: until M45's close-out it was left out here, and the box stood over the page that came next.
     act: (...asked) => this.acting((hands) => hands.act(...asked)),
     typeText: (window, text) => this.acting((hands) => hands.typeText(window, text)),
-    pressKeys: (window, combo) => this.acting((hands) => hands.pressKeys(window, combo)),
+    pressKeys: (...asked) => this.acting((hands) => hands.pressKeys(...asked)),
+    keyboardAt: async (window: ActWindow) => (await this.link?.hands.keyboardAt(window)) ?? null,
     boxOf: async (window: ActWindow, control) => (await this.link?.hands.boxOf(window, control)) ?? null,
     // M45g. Not through `acting`: a scroll waits for no page, so the next read still lets the page settle.
     scroll: async (window: ActWindow, control) => (await this.link?.hands.scroll(window, control)) ?? "failed",

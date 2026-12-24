@@ -23,6 +23,8 @@ import {
   type TaskHands,
 } from "../task/act.ts";
 import { SwitchedAway } from "../task/follow.ts";
+import { uiaKeyboard, type Keyboard } from "../task/keyboard.ts";
+import { PASTE, stillMeant, type KeyMeant } from "../task/keyRisk.ts";
 import type { KeyCombo } from "../task/keys.ts";
 import type { TaskControl, TaskWindow } from "../task/types.ts";
 import type { BrowserFront } from "../task/types.ts";
@@ -127,6 +129,8 @@ export function judgePlainFocus(
   reply: PlainFocus,
   wanted: { handle: number; tab: string | null; page: SeenPage },
   what: "text" | KeyCombo,
+  // What let the key through (core/task/keyRisk.ts).
+  meant?: KeyMeant,
 ): "ok" | "asked" | KeysRefusal {
   if (reply.foreground !== wanted.handle) return "not-front";
   if (reply.look.asking) return "asked";
@@ -137,13 +141,19 @@ export function judgePlainFocus(
   const { element } = reply;
   const foreign = element !== null && !isOwn(element, reply.frames, wanted.page.address ?? "");
   const field = reply.password ? "password" : element === null ? null : fieldOf(element);
-  if (what === "text") {
+  if (what === "text" || what.label === PASTE) {
     if (element === null || !plainActions(element).includes("value")) return "no-focus";
     if (foreign) return "another-site";
     return field ?? "ok";
   }
   if ((field !== null || foreign) && !LEAVES_A_FIELD.includes(what.label)) return field ?? "another-site";
-  return "ok";
+  return meant !== undefined && stillMeant(what, plainKeyboard(reply, wanted.page), meant) ? "ok" : "unconfirmed";
+}
+
+// Null: nothing in the page's own document has the keyboard.
+function plainKeyboard({ element, password, frames }: PlainFocus, page: SeenPage): Keyboard | null {
+  if (element === null || !isOwn(element, frames, page.address ?? "")) return null;
+  return uiaKeyboard(element, password ? "password" : fieldOf(element));
 }
 
 export class PlainPages {
@@ -224,7 +234,8 @@ export class PlainPages {
   readonly hands: TaskHands = {
     act: (...asked) => this.act(...asked),
     typeText: (window, text) => this.keys(window, "text", (handle) => this.host.typeInto(handle, text)),
-    pressKeys: (window, combo) => this.keys(window, combo, (handle) => this.host.pressCombo(handle, combo)),
+    pressKeys: (window, combo, meant) => this.keys(window, combo, (handle) => this.host.pressCombo(handle, combo), meant),
+    keyboardAt: (window) => this.keyboardAt(window),
     // A control's rect here is the screen's own.
     boxOf: async (_window, control) => control.rect,
     scroll: (window, control) => this.act(window, control, { action: "scroll" }),
@@ -284,12 +295,23 @@ export class PlainPages {
     }
   }
 
-  private async keys(window: ActWindow, what: "text" | KeyCombo, send: (handle: number) => Promise<KeysOutcome>): Promise<KeysOutcome> {
+  private async keyboardAt(window: ActWindow): Promise<Keyboard | null> {
+    const page = this.page;
+    if (window.plain === undefined || page === null) return null;
+    try {
+      const focus = await this.host.focus(window.handle, page.id);
+      return focus.inside && focus.page === page.id ? plainKeyboard(focus, page) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async keys(window: ActWindow, what: "text" | KeyCombo, send: (handle: number) => Promise<KeysOutcome>, meant?: KeyMeant): Promise<KeysOutcome> {
     const page = this.page;
     if (window.plain === undefined || page === null) return "failed";
     try {
       const focus = await this.host.focus(window.handle, page.id);
-      const judged = judgePlainFocus(focus, { handle: window.handle, tab: this.tab, page }, what);
+      const judged = judgePlainFocus(focus, { handle: window.handle, tab: this.tab, page }, what, meant);
       if (judged !== "ok") return judged;
       this.known = tabsOf(focus.look);
       const outcome = await send(window.handle);

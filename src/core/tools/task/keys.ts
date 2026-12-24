@@ -6,9 +6,9 @@
 //                   line break is Enter, which is a risky key (it sends, submits, presses the focused button), so
 //                   it must go through pressKeys and its confirm, never ride inside text. setText is preferred where
 //                   the field has it (her R5: SetValue took 15 ms and read back equal; typing is 40 ms a character).
-//   pressKeys(keys) presses ONE combination from the closed list (core/task/keys.ts). Its tier is the combination's:
-//                   Enter, Space, Delete, Ctrl+S, Alt+F4... are `dangerous` and confirmed; Tab, the arrows, Escape...
-//                   are `caution`. A key off the list is refused before anything is sent.
+//   pressKeys(keys) presses ONE combination from the closed list (core/task/keys.ts). Its tier depends on the key, on where
+//                   the keyboard is and on her own words (core/task/keyRisk.ts), and what can't be told asks. A key off the
+//                   list is refused before anything is sent.
 //
 // Neither takes a number: they act on whatever has the focus in the window read this round, and the hands check, at
 // the moment of sending, that this window is still the one in front (and, for text, that the focus is inside it
@@ -17,9 +17,13 @@
 import { UserFixableError } from "../../errors.ts";
 import type { RiskPolicy } from "../../risk.ts";
 import type { TaskStepDeps } from "../../task/engine.ts";
+import { actRefusalSentence } from "../../task/act.ts";
+import { isTyped } from "../../task/keyboard.ts";
+import { keyQuestion, PASTE, whyKeyAsks, type KeyMeant, type KeyReason } from "../../task/keyRisk.ts";
+import { fieldRefusalSentence } from "../../web/risk.ts";
 import { isCombo, KEY_NOT_PRESSED, parseKeys, type KeyCombo } from "../../task/keys.ts";
 import type { Tool, ToolDeps, ToolInput } from "../../types.ts";
-import { NOT_IN_A_PAGE, NOT_IN_A_PAGE_SENTENCE, NOT_IN_A_PLAIN_PAGE } from "../../web/keys.ts";
+import { LEAVES_A_FIELD, NOT_IN_A_PAGE, NOT_IN_A_PAGE_SENTENCE, NOT_IN_A_PLAIN_PAGE } from "../../web/keys.ts";
 import { notDone, placeWords, requireActable, spokenPlace, taskOf } from "./shared.ts";
 import { ACTED } from "./act.ts";
 
@@ -89,22 +93,37 @@ function comboHere(input: ToolInput, task: TaskStepDeps): KeyCombo {
   if (task.window.web !== undefined && NOT_IN_A_PAGE.includes(combo.label)) throw new UserFixableError(NOT_IN_A_PAGE_SENTENCE);
   // M45f. Without the extension a key goes to the browser's window, not into the page alone.
   if (task.window.plain !== undefined && NOT_IN_A_PLAIN_PAGE.includes(combo.label)) throw new UserFixableError(NOT_IN_A_PAGE_SENTENCE);
+  refuseWhereItIs(combo, task);
   return combo;
+}
+
+// What the hands would refuse where the keyboard is, said before the question (M44 F10): she is never asked to approve a press
+// that can't happen.
+function refuseWhereItIs(combo: KeyCombo, { window, keyboard }: TaskStepDeps): void {
+  const inPage = window.web !== undefined || window.plain !== undefined;
+  const field = keyboard?.field ?? null;
+  if (field !== null && (combo.label === PASTE || (inPage && !LEAVES_A_FIELD.includes(combo.label)))) throw new UserFixableError(fieldRefusalSentence(field));
+  if (combo.label === PASTE && inPage && (keyboard === null || !isTyped(keyboard.does))) throw new UserFixableError(actRefusalSentence("no-focus"));
 }
 
 const keysRisk: RiskPolicy<ToolInput, ToolDeps> = {
   tiers: ["caution", "dangerous"],
   // A key off the list throws here, and resolveRisk escalates a throw to `dangerous`; the handler then refuses it
   // before anything is sent.
-  resolve: (input) => (comboOf(input).risky ? "dangerous" : "caution"),
+  resolve: (input, deps) => (whyAsks(comboOf(input), taskOf(deps, "pressKeys")) === null ? "caution" : "dangerous"),
 };
+
+// The one answer that the tier, the question and the handler all use: nothing it reads changes between them.
+function whyAsks(combo: KeyCombo, task: TaskStepDeps): KeyReason | null {
+  return whyKeyAsks(combo, task.keyboard, task.wishes.allows(combo.label));
+}
 
 export const pressKeysTool: Tool = {
   name: "pressKeys",
   description:
     "Press one key or combination in the window: Tab, Shift+Tab, Up, Down, Left, Right, Escape, Home, End, " +
-    "Page Up, Page Down, Backspace, Ctrl+A, Ctrl+C, Ctrl+Z, Alt, Enter, Space, Ctrl+Enter, Delete, Shift+Delete, " +
-    "Ctrl+S, Alt+F4, Ctrl+W or Ctrl+Q. No other key can be pressed.",
+    "Page Up, Page Down, Backspace, Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+Z, Alt, Enter, Space, Ctrl+Enter, Delete, Shift+Delete, " +
+    "Ctrl+S, Ctrl+F (not in a web page), Alt+F4, Ctrl+W or Ctrl+Q. No other key can be pressed.",
   inputSchema: {
     type: "object",
     properties: { keys: { type: "string", description: "One key or combination from the list, e.g. \"Ctrl+Z\"." } },
@@ -120,11 +139,11 @@ export const pressKeysTool: Tool = {
   confirmSummary: (input: ToolInput, deps: ToolDeps): string => {
     const task = taskOf(deps, "pressKeys");
     requireActable(task);
-    return `Press ${comboHere(input, task).label} ${placeWords(task)}?`;
+    return keyQuestion(comboHere(input, task), task.keyboard, ` ${placeWords(task)}`);
   },
   speakConfirm: (input: ToolInput, deps: ToolDeps): string => {
     const task = taskOf(deps, "pressKeys");
-    return `Press ${comboHere(input, task).label}${spokenPlace(task)}?`;
+    return keyQuestion(comboHere(input, task), task.keyboard, spokenPlace(task));
   },
   narrate: (input: ToolInput, deps: ToolDeps): string => {
     const task = taskOf(deps, "pressKeys");
@@ -135,7 +154,12 @@ export const pressKeysTool: Tool = {
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const task = taskOf(deps, "pressKeys");
     requireActable(task);
-    const outcome = await task.hands.pressKeys(task.window, comboHere(input, task));
+    const combo = comboHere(input, task);
+    // One that asks has been confirmed: the planner runs no `dangerous` step without her yes.
+    const meant: KeyMeant = { confirmed: whyAsks(combo, task) !== null, keyboard: task.keyboard };
+    // Before the press, so that one that may have gone through is never pressed twice on one request.
+    task.wishes.use(combo.label);
+    const outcome = await task.hands.pressKeys(task.window, combo, meant);
     if (outcome === "ok") return ACTED;
     throw notDone(task, outcome);
   },

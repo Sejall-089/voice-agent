@@ -8,14 +8,19 @@
 //   3. DOACT: that element, by its place in FIND's report, while FIND's window is still in front (checked again by
 //      the host at the moment of acting).
 // The text of a set or a typing goes only into the host's pipe, as base64. It is never logged here.
-import type { ActOutcome, ActRequest, ActWindow, HostRequest, KeysOutcome, TaskHands } from "../../core/task/act.ts";
+import type { ActOutcome, ActRequest, ActWindow, HostRequest, KeysOutcome, KeysRefusal, TaskHands } from "../../core/task/act.ts";
 import { isWhereRead, judgeFind, judgeFocus } from "../../core/task/act.ts";
 import { modifierVk, type KeyCombo } from "../../core/task/keys.ts";
+import { desktopKeyboard, type Keyboard } from "../../core/task/keyboard.ts";
+import { PASTE, placeMatters, stillMeant, type KeyMeant } from "../../core/task/keyRisk.ts";
 import type { TaskControl } from "../../core/task/types.ts";
 import type { DoActResult, WindowsElements } from "../uia/WindowsElements.ts";
 import type { SentResult, WindowsInputInjector } from "../shell/WindowsInputInjector.ts";
 
 type Reader = Pick<WindowsElements, "findForAct" | "doAct" | "focusIn">;
+const LOOKS = 4;
+const LOOK_AGAIN_MS = 100;
+
 type Typist = Pick<WindowsInputInjector, "typeInto" | "pressCombo">;
 
 // DOACT's answer as an act's outcome. "stale" (no FIND before it, or a place past its list) cannot happen in the
@@ -59,6 +64,7 @@ export class WindowsTaskHands implements TaskHands {
   constructor(
     private readonly reader: Reader,
     private readonly typist: Typist,
+    private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   ) {}
 
   async act(window: ActWindow, control: TaskControl, request: ActRequest): Promise<ActOutcome> {
@@ -96,11 +102,39 @@ export class WindowsTaskHands implements TaskHands {
     }
   }
 
-  async pressKeys({ handle }: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
+  async keyboardAt({ handle }: ActWindow): Promise<Keyboard | null> {
     try {
+      return desktopKeyboard(await this.reader.focusIn(handle), handle);
+    } catch {
+      return null;
+    }
+  }
+
+  async pressKeys({ handle }: ActWindow, combo: KeyCombo, meant: KeyMeant): Promise<KeysOutcome> {
+    try {
+      if (placeMatters(combo)) {
+        const refused = await this.keyRefused(handle, combo, meant);
+        if (refused !== null) return refused;
+      }
       return keysOutcomeOf(await this.typist.pressCombo(handle, virtualKeysOf(combo)));
     } catch {
       return "failed";
+    }
+  }
+  // Where the keyboard is, asked again just before the press. After her yes, the window is given a moment to put the keyboard
+  // back where it was: the question took it.
+  private async keyRefused(handle: number, combo: KeyCombo, meant: KeyMeant): Promise<KeysRefusal | null> {
+    for (let look = 1; ; look += 1) {
+      const reply = await this.reader.focusIn(handle);
+      if (reply.foreground !== handle) return "not-front";
+      const now = desktopKeyboard(reply, handle);
+      if (combo.label === PASTE) {
+        const focus = judgeFocus(reply, handle);
+        return focus === "ok" ? (now?.field ?? null) : focus;
+      }
+      if (stillMeant(combo, now, meant)) return null;
+      if (!meant.confirmed || look === LOOKS) return "unconfirmed";
+      await this.sleep(LOOK_AGAIN_MS);
     }
   }
 }

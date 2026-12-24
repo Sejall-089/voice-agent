@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { WebSocketServer } from "ws";
 import { afterEach, describe, expect, it } from "vitest";
 import { PortTransport } from "../../src/core/browser/PortTransport.ts";
-import { ALLOWED_KEYS, parseKeys, RISKY_KEYS, type KeyCombo } from "../../src/core/task/keys.ts";
+import { KEY_RULES, parseKeys, type KeyCombo } from "../../src/core/task/keys.ts";
 import { stopDownloads } from "../../src/core/web/downloads.ts";
 import { keyEventsFor, NOT_IN_A_PAGE } from "../../src/core/web/keys.ts";
 import { LOAD_LIMIT_MS, settlePage } from "../../src/core/web/settle.ts";
@@ -175,11 +175,11 @@ describe("the path a click travels up", () => {
 describe("keys as a page gets them", () => {
   const events = (keys: string) => keyEventsFor(parseKeys(keys) as KeyCombo);
 
-  it("every key on the list has its events, but for the four that are the browser's", () => {
-    for (const label of [...RISKY_KEYS, ...ALLOWED_KEYS]) {
+  it("every key on the list has its events, but for the five that are the browser's", () => {
+    for (const label of [...Object.keys(KEY_RULES)]) {
       expect(events(label) === null, label).toBe(NOT_IN_A_PAGE.includes(label));
     }
-    expect([...NOT_IN_A_PAGE].sort()).toEqual(["Alt", "Alt+F4", "Ctrl+Q", "Ctrl+W"]);
+    expect([...NOT_IN_A_PAGE].sort()).toEqual(["Alt", "Alt+F4", "Ctrl+F", "Ctrl+Q", "Ctrl+W"]);
   });
 
   it("are what Chrome took in W4", () => {

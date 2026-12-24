@@ -1,5 +1,6 @@
 // M45f: the task's tab and its hands in a browser without the extension (core/web/plainPages.ts), against a fake host
 // built from the recon's measurements (tests/fakes/plain.ts): asynchronous, and failing with the real host's error type.
+import type { KeyMeant } from "../../src/core/task/keyRisk.ts";
 import { describe, expect, it } from "vitest";
 import { handsFor, type ActWindow, type TaskHands } from "../../src/core/task/act.ts";
 import { SwitchedAway } from "../../src/core/task/follow.ts";
@@ -40,6 +41,11 @@ async function started(): Promise<{ host: FakePlainHost; pages: PlainPages; wind
 }
 const control = (window: TaskWindow, name: string): TaskControl => window.controls.find((entry) => entry.name === name)!;
 const actWindow = (window: TaskWindow): ActWindow => ({ handle: window.handle, windowRect: window.windowRect, ...(window.plain === undefined ? {} : { plain: window.plain }) });
+
+const focusOn = (host: FakePlainHost, element = edit("Your name"), frames: (string | null)[] = [], at = "p1") => {
+  host.focusAt = { element, page: at, frames };
+};
+const SHE_SAID_YES: KeyMeant = { confirmed: true, keyboard: null };
 
 describe("before a task: what is this browser window?", () => {
   it("a page: done this way, from its tab", async () => {
@@ -270,9 +276,6 @@ describe("an act", () => {
 });
 
 describe("typing and keys", () => {
-  const focusOn = (host: FakePlainHost, element = edit("Your name"), frames: (string | null)[] = [], at = "p1") => {
-    host.focusAt = { element, page: at, frames };
-  };
 
   it("text goes into a field of the page's own", async () => {
     const { host, pages, window } = await started();
@@ -301,19 +304,59 @@ describe("typing and keys", () => {
   it("in a field she fills in, only the keys that leave it", async () => {
     const { host, pages, window } = await started();
     focusOn(host, edit("Card number"));
-    expect(await pages.hands.pressKeys(actWindow(window), key("Tab"))).toBe("ok");
-    expect(await pages.hands.pressKeys(actWindow(window), key("Escape"))).toBe("ok");
-    expect(await pages.hands.pressKeys(actWindow(window), key("Enter"))).toBe("card");
-    expect(await pages.hands.pressKeys(actWindow(window), key("Ctrl+V"))).toBe("card");
+    expect(await pages.hands.pressKeys(actWindow(window), key("Tab"), SHE_SAID_YES)).toBe("ok");
+    expect(await pages.hands.pressKeys(actWindow(window), key("Escape"), SHE_SAID_YES)).toBe("ok");
+    expect(await pages.hands.pressKeys(actWindow(window), key("Enter"), SHE_SAID_YES)).toBe("card");
+    expect(await pages.hands.pressKeys(actWindow(window), key("Ctrl+V"), SHE_SAID_YES)).toBe("card");
     focusOn(host, edit("Name"), [null, OTHER_SITE]);
-    expect(await pages.hands.pressKeys(actWindow(window), key("Space"))).toBe("another-site");
+    expect(await pages.hands.pressKeys(actWindow(window), key("Space"), SHE_SAID_YES)).toBe("another-site");
     expect(host.done.map(({ detail }) => detail)).toEqual(["Tab", "Escape"]);
   });
 
   it("a key on the page itself, with nothing focused in it, goes to the page", async () => {
     const { host, pages, window } = await started();
     host.focusAt = { element: { ...edit("Test page"), controlType: "Document", actions: ["value"] }, page: "p1", frames: [] };
-    expect(await pages.hands.pressKeys(actWindow(window), key("Page Down"))).toBe("ok");
+    expect(await pages.hands.pressKeys(actWindow(window), key("Page Down"), SHE_SAID_YES)).toBe("ok");
+  });
+});
+
+// docs/keys-plan.md.
+describe("a key that depends on where the keyboard is", () => {
+  const NOT_ASKED: KeyMeant = { confirmed: false, keyboard: null };
+
+  it("says where it is in the page; elsewhere, or with no answer, is null", async () => {
+    const { host, pages, window } = await started();
+    const at = () => pages.hands.keyboardAt!(actWindow(window));
+    expect(await at()).toBeNull();
+    focusOn(host, edit("Search"));
+    expect(await at()).toEqual({ kind: "Edit", name: "Search", does: "search", field: null });
+    focusOn(host, edit("Card number"));
+    expect(await at()).toMatchObject({ does: "other", field: "card" });
+    focusOn(host, edit("Search"), [null, OTHER_SITE]);
+    expect(await at()).toBeNull();
+    focusOn(host, edit("Search"), [], "p2");
+    expect(await at()).toBeNull();
+    focusOn(host, edit("Search"));
+    host.failing = true;
+    expect(await at()).toBeNull();
+  });
+
+  it("not asked about: pressed only while it still wouldn't be", async () => {
+    const { host, pages, window } = await started();
+    const press = (keys: string, meant = NOT_ASKED) => pages.hands.pressKeys(actWindow(window), key(keys), meant);
+    focusOn(host, edit("Search"));
+    expect(await press("Enter")).toBe("ok");
+    focusOn(host, edit("Message Priya"));
+    expect(await press("Enter")).toBe("unconfirmed");
+    expect(await press("Space")).toBe("ok");
+    focusOn(host, button("Send it"));
+    expect(await press("Enter")).toBe("unconfirmed");
+    expect(await press("Enter", { confirmed: true, keyboard: { kind: "Button", name: "Send it", does: "risky", field: null } })).toBe("ok");
+    expect(await press("Enter", { confirmed: true, keyboard: { kind: "Button", name: "Preview", does: "press", field: null } })).toBe("unconfirmed");
+    expect(await press("Ctrl+V")).toBe("no-focus");
+    focusOn(host, edit("Your name"));
+    expect(await press("Ctrl+V")).toBe("ok");
+    expect(host.done.map(({ detail }) => detail)).toEqual(["Enter", "Space", "Enter", "Ctrl+V"]);
   });
 });
 
@@ -323,8 +366,10 @@ describe("whose hands", () => {
     const record = (who: string): TaskHands => ({
       act: async () => { used.push(`${who} act`); return "ok"; },
       typeText: async () => { used.push(`${who} type`); return "ok"; },
-      pressKeys: async () => { used.push(`${who} keys`); return "ok"; },
+      // What let the key through must reach whoever presses it (CLAUDE.md, M45 R2).
+      pressKeys: async (_window, _combo, meant) => { used.push(meant === SHE_SAID_YES ? `${who} keys` : "lost"); return "ok"; },
       boxOf: async () => { used.push(`${who} box`); return null; },
+      keyboardAt: async () => ({ kind: who, name: "", does: "other", field: null }),
     });
     const hands = handsFor(record("web"), record("desktop"), record("plain"));
     const { window } = await started();
@@ -332,11 +377,14 @@ describe("whose hands", () => {
     const { plain: _, ...desktop } = plain;
     const web = { ...desktop, web: { host: "x", loaderId: "L", outline: [], notListed: { inView: 0, outOfView: 0, unnamed: 0 }, framesNotRead: 0 } };
     const send = control(window, "Send it");
+    const kinds: (string | undefined)[] = [];
     for (const at of [plain, web, desktop]) {
+      kinds.push((await hands.keyboardAt!(at))?.kind);
       await hands.act(at, send, { action: "invoke" });
       await hands.typeText(at, "x");
-      await hands.pressKeys(at, key("Tab"));
+      await hands.pressKeys(at, key("Tab"), SHE_SAID_YES);
     }
+    expect(kinds).toEqual(["plain", "web", "desktop"]);
     expect(used).toEqual(["plain act", "plain type", "plain keys", "web act", "web type", "web keys", "desktop act", "desktop type", "desktop keys"]);
   });
 });

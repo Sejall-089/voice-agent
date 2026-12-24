@@ -408,7 +408,8 @@ Each line holds from the part that builds it (M44b to M44e); until then the OUT 
   - **Confirmed (`dangerous`):**
     - a control whose name or automation id holds a word from a fixed list in core (Delete, Send, Buy, Pay,
       Remove, Submit, Post, Sign out and the others in the plan);
-    - a key on a fixed risky list (Enter, Space, Delete, Ctrl+S, Alt+F4 and the others in the plan).
+    - a key on a fixed risky list (Enter, Space, Delete, Ctrl+S, Alt+F4 and the others in the plan). **Changed
+      2026-12-24:** a key is judged by what it would do where the keyboard is (see "Keys" under "Added after v0 (M45)").
   - **`caution`:** every other step. It is shown in the jobs notch, with its box drawn on the control first.
   - A confirm pauses the run. No argument and no model can lower a tier.
 - **What goes to OpenAI each round:** the control names and the window title of the window in front, and, with
@@ -460,13 +461,13 @@ until then M44's lines stand as written.
       accept, allow, authorize, approve, consent, publish, share, reply, comment, follow, like, vote, invite,
       repost, upload, tweet, sign up, register, unsubscribe, deactivate, close account;
     - a submit: a form's button whose type is `submit` or missing, an `<input type=submit|image>`, a
-      `form`-attributed submitter, and Enter;
+      `form`-attributed submitter, and Enter anywhere but a search box or a harmless button or link (Keys, below);
     - a link or button with `download`.
   - **Not asked about any more, on the CDP tiers (her calls, 2026-12-24, after the live pass; F3 and F4).** Both are read
     from the page's structure, and again from the live page just before the click. A risky name on a send's button still asks.
-    - **A search's own button,** when her words ask to search, find or look something up, and the form can only fetch: GET,
-      nothing on the button changing that, one text box, which is a search box, and no password, card, code, file or
-      long-text field. Enter still asks, because it acts wherever the keyboard is.
+    - **A search's own button,** when the form can only fetch: GET, nothing on the button changing that, one text box,
+      which is a search box, and no password, card, code, file or long-text field. At first only when her words asked for
+      a search, and Enter still asked; both changed the same day (Keys, below), so that the button and Enter agree.
     - **A check box or radio button in a form with its own send button,** whatever its name: it counts only once the form
       is sent, and the send still asks. It asks as before outside a form, as a switch, or when the markup says it acts on
       change (`onchange`, `oninput`, `onclick`). A page that acts on a tick from its script alone can't be told apart
@@ -491,9 +492,28 @@ until then M44's lines stand as written.
   those in view, the rest counted; one is pointed at or acted on only once a scroll has brought it into view, except
   over CDP, whose acts scroll first. `scrollTo` scrolls wherever a task may point, a browser's own menus and a private
   window too, since it presses nothing. Two controls in turn (X, Y, X, Y) are going round too.
-- **Keys (her "do what is best"; to be discussed after M45):**
-  - Ctrl+C is confirmed;
-  - in a browser, Ctrl+L, Ctrl+F, Ctrl+T, F5 and Ctrl+R are refused.
+- **Keys: a task asks only before a risky one** (her plan, approved 2026-12-24: `docs/keys-plan.md`). It replaces "a risky
+  key always asks", for the desktop too. A key is judged in core by what it would do **where the keyboard is**; no
+  argument, model or page text can lower it, and **what can't be told asks**.
+
+  | Key | Doesn't ask | Asks |
+  |---|---|---|
+  | Enter | in a search box; on a harmless button, link or menu item | everywhere else |
+  | Space | the same, and while typing in a text field | everywhere else |
+  | Delete | while editing text | everywhere else |
+  | Ctrl+Enter, Shift+Delete | never | always |
+  | Ctrl+S, Ctrl+W, Ctrl+Q, Alt+F4, Ctrl+V | when her own words asked to save, close or paste: one press for each | otherwise |
+  | Ctrl+C, Ctrl+F, and every other key on the list | always | never |
+
+  - **A search box** in a page is one whose form can only fetch (the rule above), or an input in no form that calls itself a
+    search. In an app it is an edit box that calls itself one. A box to write in (message, reply, comment) never is.
+  - **Harmless** is no risky word in the name or id (M44's names and the web words), and in a page nothing that sends a form
+    or downloads. OK, Yes, Continue, Confirm, Next and the like ask too, and so does a control with no name.
+  - **What is text** is decided by the kind of control: File Explorer reports a *file* as editable, because it can be renamed.
+  - **Looked at again just before the press.** A key she wasn't asked about is not pressed if it would now ask. A yes holds
+    for the one place she was asked about.
+  - **Ctrl+V** never goes into a password, card or code field, and in a page only into text. **Ctrl+F** is for apps: in a
+    browser it is refused, with Ctrl+W, Ctrl+Q, Alt+F4 and Alt. Ctrl+L, Ctrl+T, F5 and Ctrl+R are on no list.
 - **What goes to OpenAI each round of a web task:**
   - the site's host (never the path or query) and the page title;
   - the elements' names, roles and states, with field values cut at 100 characters (none for password, card or

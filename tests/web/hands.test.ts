@@ -3,6 +3,8 @@
 // something else), not only what the hands answered. scripts/web-act-check.ts runs the same hands in a real Chrome.
 import { describe, expect, it } from "vitest";
 import { CdpTaskHands } from "../../src/core/browser/CdpTaskHands.ts";
+import type { Keyboard } from "../../src/core/task/keyboard.ts";
+import type { KeyMeant } from "../../src/core/task/keyRisk.ts";
 import { parseKeys, type KeyCombo } from "../../src/core/task/keys.ts";
 import type { ActOutcome, ActRequest, KeysOutcome } from "../../src/core/task/act.ts";
 import type { TaskControl } from "../../src/core/task/types.ts";
@@ -49,9 +51,11 @@ function type(tab: FakeTab, text: string, inFront = YES): Promise<KeysOutcome> {
   const window = tab.window();
   return run(tab, (hands) => hands.typeText(window, text), inFront);
 }
-function press(tab: FakeTab, keys: string, inFront = YES): Promise<KeysOutcome> {
+// As after her yes to a question that couldn't say where the keyboard was, unless `meant` says otherwise.
+const SHE_SAID_YES: KeyMeant = { confirmed: true, keyboard: null };
+function press(tab: FakeTab, keys: string, inFront = YES, meant = SHE_SAID_YES): Promise<KeysOutcome> {
   const window = tab.window();
-  return run(tab, (hands) => hands.pressKeys(window, parseKeys(keys) as KeyCombo), inFront);
+  return run(tab, (hands) => hands.pressKeys(window, parseKeys(keys) as KeyCombo, meant), inFront);
 }
 
 describe("pressing", () => {
@@ -255,7 +259,7 @@ describe("the same control, or nothing", () => {
     expect(await run(tab, (hands) => hands.act(window, plain, PRESS))).toBe("failed");
     expect(await run(tab, (hands) => hands.act(desktop, control, PRESS))).toBe("failed");
     expect(await run(tab, (hands) => hands.typeText(desktop, "x"))).toBe("failed");
-    expect(await run(tab, (hands) => hands.pressKeys(desktop, parseKeys("Tab") as KeyCombo))).toBe("failed");
+    expect(await run(tab, (hands) => hands.pressKeys(desktop, parseKeys("Tab") as KeyCombo, SHE_SAID_YES))).toBe("failed");
     expect(tab.inputs()).toEqual([]);
   });
 });
@@ -287,7 +291,7 @@ describe("no more than was confirmed", () => {
 });
 
 describe("not asked about, so it must still be that (F3, F4)", () => {
-  const SEARCH: ActRequest = { action: "invoke", searching: true };
+  const SEARCH: ActRequest = PRESS;
 
   it("a search is sent; one that has become something else is not", async () => {
     const search = onPage("search", "Search");
@@ -330,8 +334,8 @@ describe("not asked about, so it must still be that (F3, F4)", () => {
   });
 
   it("asked about, it is sent as approved", async () => {
-    const { tab, control } = onPage("search", "Search");
-    tab.element("form").setAttribute("method", "post");
+    const { tab, control } = onPage("form", "Send it");
+    expect(control.web!.searches).toBe(false);
     expect(await act(tab, control, PRESS)).toBe("ok");
     expect(tab.sends).toBe(1);
   });
@@ -516,7 +520,7 @@ describe("where the keyboard is", () => {
       const before = tab.element(field).value;
       tab.element(field).focus();
       expect(await type(tab, "x")).toBe(kind);
-      for (const key of ["Enter", "Space", "Backspace", "Ctrl+A", "Ctrl+C"]) expect(await press(tab, key)).toBe(kind);
+      for (const key of ["Enter", "Space", "Backspace", "Ctrl+A", "Ctrl+C", "Ctrl+V"]) expect(await press(tab, key)).toBe(kind);
       expect([tab.inputs(), tab.sends, tab.element(field).value]).toEqual([[], 0, before]);
       for (const key of ["Tab", "Shift+Tab", "Escape"]) expect(await press(tab, key)).toBe("ok");
     },
@@ -536,7 +540,7 @@ describe("where the keyboard is", () => {
     tab.element("#name").focus();
     tab.goElsewhere();
     expect(await run(tab, (hands) => hands.typeText(window, "x"))).toBe("page-changed");
-    expect(await run(tab, (hands) => hands.pressKeys(window, parseKeys("Enter") as KeyCombo))).toBe("page-changed");
+    expect(await run(tab, (hands) => hands.pressKeys(window, parseKeys("Enter") as KeyCombo, SHE_SAID_YES))).toBe("page-changed");
     expect(tab.inputs()).toEqual([]);
   });
 
@@ -550,8 +554,90 @@ describe("where the keyboard is", () => {
 
   it("a key that is not for a page is not sent", async () => {
     const tab = new FakeTab("form");
-    for (const key of ["Alt", "Alt+F4", "Ctrl+W", "Ctrl+Q"]) expect(await press(tab, key)).toBe("failed");
+    for (const key of ["Alt", "Alt+F4", "Ctrl+W", "Ctrl+Q", "Ctrl+F"]) expect(await press(tab, key)).toBe("failed");
     expect(tab.inputs()).toEqual([]);
+  });
+});
+
+// docs/keys-plan.md.
+const SENDER = "form button:not([type])";
+describe("a key that depends on where the keyboard is", () => {
+  const NOT_ASKED: KeyMeant = { confirmed: false, keyboard: null };
+  const at = (tab: FakeTab): Promise<Keyboard | null> => run(tab, (hands) => hands.keyboardAt(tab.window()));
+
+  it("says where it is, by the page's own report, and sends nothing", async () => {
+    const search = new FakeTab("search");
+    expect(await at(search)).toBeNull();
+    search.element("#q").focus();
+    expect(await at(search)).toMatchObject({ kind: "INPUT", name: "Search for", does: "search", field: null });
+    const form = new FakeTab("form");
+    form.element("#name").focus();
+    expect(await at(form)).toMatchObject({ does: "text" });
+    form.element("#preview").focus();
+    expect(await at(form)).toMatchObject({ kind: "BUTTON", name: "Preview", does: "press" });
+    form.element(SENDER).focus();
+    expect(await at(form)).toMatchObject({ does: "risky" });
+    const fields = new FakeTab("fields");
+    fields.element("#cc").focus();
+    expect(await at(fields)).toMatchObject({ does: "other", field: "card" });
+    expect([search, form, fields].flatMap((tab) => tab.inputs())).toEqual([]);
+  });
+
+  it("not asked about: Enter searches, and goes nowhere else", async () => {
+    const search = new FakeTab("search");
+    search.element("#q").focus();
+    expect(await press(search, "Enter", YES, NOT_ASKED)).toBe("ok");
+    expect(search.sends).toBe(1);
+    for (const change of [
+      (tab: FakeTab) => tab.element("form").setAttribute("method", "post"),
+      (tab: FakeTab) => tab.element("form button").setAttribute("formaction", "/order"),
+      (tab: FakeTab) => tab.element("form button").setAttribute("id", "place-order"),
+    ]) {
+      const tab = new FakeTab("search");
+      tab.element("#q").focus();
+      // Changed only as the last look begins: that look sees it.
+      tab.before.set("Accessibility.getPartialAXTree", () => change(tab));
+      expect(await press(tab, "Enter", YES, NOT_ASKED)).toBe("unconfirmed");
+      expect([tab.sends, tab.inputs()]).toEqual([0, []]);
+    }
+    const form = new FakeTab("form");
+    expect(await press(form, "Enter", YES, NOT_ASKED)).toBe("unconfirmed");
+    form.element("#name").focus();
+    expect(await press(form, "Enter", YES, NOT_ASKED)).toBe("unconfirmed");
+    expect(await press(form, "Space", YES, NOT_ASKED)).toBe("ok");
+    expect(await press(form, "Delete", YES, NOT_ASKED)).toBe("ok");
+    expect(form.sends).toBe(0);
+  });
+
+  it("the page moves the keyboard during the look: not pressed", async () => {
+    const tab = new FakeTab("search");
+    tab.element("#q").focus();
+    tab.before.set("Accessibility.getPartialAXTree", () => tab.element("form button").focus());
+    expect(await press(tab, "Enter", YES, NOT_ASKED)).toBe("no-focus");
+    expect(tab.inputs()).toEqual([]);
+  });
+
+  it("her yes was for one place", async () => {
+    const tab = new FakeTab("form");
+    tab.element(SENDER).focus();
+    const seen = await at(tab);
+    expect(await press(tab, "Enter", YES, { confirmed: true, keyboard: { ...seen!, name: "Something else" } })).toBe("unconfirmed");
+    tab.element("#preview").focus();
+    expect(await press(tab, "Enter", YES, { confirmed: true, keyboard: seen })).toBe("unconfirmed");
+    expect(tab.inputs()).toEqual([]);
+    tab.element(SENDER).focus();
+    expect(await press(tab, "Enter", YES, { confirmed: true, keyboard: seen })).toBe("ok");
+  });
+
+  it("pastes only where text goes", async () => {
+    const tab = new FakeTab("form");
+    expect(await press(tab, "Ctrl+V")).toBe("no-focus");
+    tab.element("#preview").focus();
+    expect(await press(tab, "Ctrl+V")).toBe("no-focus");
+    expect(tab.inputs()).toEqual([]);
+    tab.element("#name").focus();
+    expect(await press(tab, "Ctrl+V")).toBe("ok");
+    expect(tab.inputs()).toEqual(["dispatchKeyEvent:rawKeyDown", "dispatchKeyEvent:keyUp"]);
   });
 });
 
@@ -565,7 +651,7 @@ describe("the page asks something", () => {
       tab.answer();
       expect(await hands.act(window, tab.control("Ask me"), PRESS)).toBe("asked");
       expect(await hands.typeText(window, "x")).toBe("asked");
-      expect(await hands.pressKeys(window, parseKeys("Enter") as KeyCombo)).toBe("asked");
+      expect(await hands.pressKeys(window, parseKeys("Enter") as KeyCombo, SHE_SAID_YES)).toBe("asked");
       expect(tab.sent).toHaveLength(sent);
     });
     expect(tab.element("#said").textContent).toBe("");

@@ -19,7 +19,7 @@ the security surface.
 | Type into any window | Dictation sends keystrokes through Windows `SendInput` | Only on its own hotkey, and only the words you just spoke. |
 | Read the controls of one window, and the taskbar | Windows UI Automation, for "where's the X button?" (pointing) | Off unless you turn it on. It reads the names of the controls, and **never clicks**: it draws a marker and you click. Where the marker goes comes from Windows, never from the picture. |
 | Read and act in Gmail and Notion | Chrome DevTools Protocol, in a separate Chrome it launches for you | Only that Chrome profile. See the next section. |
-| Do a task in a web page | The same, in the same Chrome, and in your own browser if you add the Voice Agent extension to it. In Chrome, Brave or Edge without it, Windows UI Automation | Off unless pointing is on. Sending a form, and anything named like Delete, Buy or Send, asks you first. Two things don't: a search you asked for, and a box ticked in a form (see "Which acts in a page don't ask" below). It never fills in a field the page marks as a password, card or one-time code, never answers a page's own dialog, and stops downloads while it works. A button that a page gives a harmless name is not caught. It may scroll a control into view anywhere it may point, a browser's own menus and a private window included, since a scroll presses nothing. A task that keeps going back to one control, or between two, with nothing changing, is stopped. Without the extension: see below. |
+| Do a task in a web page | The same, in the same Chrome, and in your own browser if you add the Voice Agent extension to it. In Chrome, Brave or Edge without it, Windows UI Automation | Off unless pointing is on. Sending a form, and anything named like Delete, Buy or Send, asks you first. Two things don't: a search, and a box ticked in a form (see "Which acts in a page don't ask" below). It never fills in a field the page marks as a password, card or one-time code, never answers a page's own dialog, and stops downloads while it works. A button that a page gives a harmless name is not caught. It may scroll a control into view anywhere it may point, a browser's own menus and a private window included, since a scroll presses nothing. A task that keeps going back to one control, or between two, with nothing changing, is stopped. Without the extension: see below. |
 | Post to Slack, create Linear and GitHub issues, reply to email | Your own tokens | Every such action is `dangerous`-tier: it always shows a confirm dialog with the exact text first, and nothing is sent until you press the button. |
 | Open apps and websites | A closed list of apps, plus links | It never runs a command or a path a model wrote. |
 | Copy text to the clipboard | `rewrite`, `summarize` | `reversible`-tier: it may run without asking. |
@@ -78,12 +78,28 @@ unless you add it. It lets a task work in the pages you have open, **signed in a
 
 In the agent's Chrome, and in a browser with the extension, sending a form asks first. Two acts don't (chosen 2026-12-24):
 
-- **A search you asked for.** The button that sends it is pressed without asking only when your words ask to search, and
-  the form can only fetch a page, has one text box, and that is a search box. The Enter key still asks.
+- **A search.** The button that sends it, and Enter in its box, are pressed without asking when the form can only fetch a
+  page, has one text box, and that is a search box. Enter also doesn't ask in a box outside any form that calls itself a search.
+  **What this can't see:** a page that calls something a search and does more when it is sent.
 - **A box or radio button in a form,** whatever it's called ("I agree"), when the form has its own send button: it counts
   only when the form is sent, and that asks. A switch, a box outside a form, or one the page marks as acting on a change
   is judged by its name, as any other control is. **What this can't see:** a page whose script acts on the tick by itself,
   with nothing in its markup saying so.
+
+## Which keys ask
+
+A task can press only the keys on a fixed list. Since 2026-12-24 it asks by what the key would do where the keyboard is, not by
+the key's name. The rules are code: the model, a page or an email can't lower them, and anything the app can't tell asks.
+
+- **Enter** doesn't ask in a search box, or on a button, link or menu item with a harmless name. **Space** doesn't
+  in those places or while text is being edited, and **Delete** only while text is being edited. Anywhere else they ask: a chat box, a form's field, a file, an email in a list.
+- **Save, close and paste keys** don't ask when your own words asked for that, once for each. Otherwise they do.
+- **Ctrl+Enter** (often "send") and **Shift+Delete** (delete for good) always ask. Copying (Ctrl+C) never does, though it
+  replaces what was on your clipboard.
+- It looks again just before pressing, and doesn't press if the key would now need a question.
+
+**What this can't see:** an app or a page that gives a control a harmless name, or calls a box a search, and does something else when the
+key is pressed. **Pasted text** can be read by OpenAI in the task's next step, like anything else on the screen.
 
 ## A task in a browser without the extension: residual risk
 

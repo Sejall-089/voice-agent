@@ -1122,6 +1122,7 @@ while ($true) {
       $win = Get-Target $arg
       $inside = 0
       $password = 0
+      $row = "-"
       $focused = $null
       try { $focused = $AE::FocusedElement } catch { }
       if ($null -ne $focused) {
@@ -1134,8 +1135,10 @@ while ($true) {
           try { $node = $walker.GetParent($node) } catch { $node = $null }
           $depth++
         }
+        # The element as a row, for the keys that depend on where the keyboard is (docs/keys-plan.md).
+        try { $row = To-B64 (Task-Row ($focused.GetUpdatedCache($TASK_CACHE)) | ConvertTo-Json -Depth 5 -Compress) } catch { $row = "-" }
       }
-      Write-Output ("FOCUS {0} {1} {2}" -f $fg, $inside, $password)
+      Write-Output ("FOCUS {0} {1} {2} {3}" -f $fg, $inside, $password, $row)
     }
     else {
       Write-Output ("ERR {0}" -f (To-B64 ("unknown command: " + $cmd)))
@@ -1981,10 +1984,11 @@ export function parseDoActLine(line: string): DoActResult | undefined {
 
 export function parseFocusLine(line: string): FocusReply | undefined {
   const parts = line.trim().split(" ");
-  if (parts[0] !== "FOCUS" || parts.length !== 4 || !WHOLE.test(parts[1] ?? "")) return undefined;
+  if (parts[0] !== "FOCUS" || parts.length !== 5 || !WHOLE.test(parts[1] ?? "")) return undefined;
   const [inside, password] = [parts[2], parts[3]];
   if ((inside !== "0" && inside !== "1") || (password !== "0" && password !== "1")) return undefined;
-  return { foreground: Number(parts[1]), inside: inside === "1", password: password === "1" };
+  const row = parts[4] === "-" ? undefined : jsonOf(parts[4]!);
+  return { foreground: Number(parts[1]), inside: inside === "1", password: password === "1", element: row === undefined ? null : asTaskElement(row) };
 }
 
 // --- M45f parsers: a browser's window and its page, for the UI Automation tier (core/web/plain.ts). Pure, as above. ---

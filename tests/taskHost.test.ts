@@ -17,6 +17,7 @@ import { parseCheckRect, parseOpenWindowsLine, parsePageRectLine, parseTaskFront
 import { WindowsTaskHands, actOutcomeOf, keysOutcomeOf } from "../src/main/task/WindowsTaskHands.ts";
 import { ElementNotFoundError } from "../src/core/errors.ts";
 import type { ActRequest, FindReply, FocusReply } from "../src/core/task/act.ts";
+import type { KeyMeant } from "../src/core/task/keyRisk.ts";
 import { parseKeys, type KeyCombo } from "../src/core/task/keys.ts";
 import type { TaskControl } from "../src/core/task/types.ts";
 
@@ -117,10 +118,15 @@ describe("DOACT and FOCUS", () => {
   });
 
   it("reads FOCUS's window, inside and password flags", () => {
-    expect(parseFocusLine("FOCUS 4242 1 0")).toEqual({ foreground: 4242, inside: true, password: false });
-    expect(parseFocusLine("FOCUS 9 0 1")).toEqual({ foreground: 9, inside: false, password: true });
-    expect(parseFocusLine("FOCUS 9 2 0")).toBeUndefined();
-    expect(parseFocusLine("FOCUS 9 1")).toBeUndefined();
+    expect(parseFocusLine("FOCUS 4242 1 0 -")).toEqual({ foreground: 4242, inside: true, password: false, element: null });
+    expect(parseFocusLine("FOCUS 9 0 1 -")).toEqual({ foreground: 9, inside: false, password: true, element: null });
+    for (const bad of ["FOCUS 9 2 0 -", "FOCUS 9 1", "FOCUS 9 1 0", "FOCUS 9 1 0 - -"]) expect(parseFocusLine(bad), bad).toBeUndefined();
+  });
+
+  it("reads the focused element's row; one that can't be read is no element", () => {
+    const row = { controlType: "Edit", name: "Search", automationId: "box", rect: { x: 1, y: 2, width: 3, height: 4 }, enabled: true, offscreen: false, focusable: true, password: false, actions: ["value"], states: { readOnly: "False" } };
+    expect(parseFocusLine(`FOCUS 7 1 0 ${b64(JSON.stringify(row))}`)!.element).toMatchObject({ controlType: "Edit", name: "Search", actions: ["value"], states: { readOnly: "False" }, password: false });
+    expect(parseFocusLine("FOCUS 7 1 0 !!")!.element).toBeNull();
   });
 });
 
@@ -161,7 +167,9 @@ class FakeHosts {
   readonly calls: string[] = [];
   findReply: FindReply | Error = { foreground: 4242, windowRect: WINDOW(), found: [] };
   actResult: DoActResult = "ok";
-  focus: FocusReply = { foreground: 4242, inside: true, password: false };
+  focus: FocusReply = { foreground: 4242, inside: true, password: false, element: null };
+  // What each look at the focus finds, in turn; then `focus`.
+  readonly focuses: FocusReply[] = [];
   sent: SentResult = { kind: "ok" };
   readonly typed: string[] = [];
   readonly combos: { modifiers: readonly number[]; vk: number; extended: boolean }[] = [];
@@ -182,7 +190,7 @@ class FakeHosts {
   async focusIn(handle: number): Promise<FocusReply> {
     this.calls.push(`focus ${handle}`);
     await delay(2);
-    return this.focus;
+    return this.focuses.shift() ?? this.focus;
   }
   async typeInto(handle: number, text: string): Promise<SentResult> {
     this.calls.push(`type ${handle}`);
@@ -197,6 +205,8 @@ class FakeHosts {
     return this.sent;
   }
 }
+
+const NOT_ASKED: KeyMeant = { confirmed: false, keyboard: null };
 
 function WINDOW() {
   return { x: 114, y: 114, width: 1319, height: 893 };
@@ -266,7 +276,7 @@ describe("the real hands, over fakes of the two hosts", () => {
       [{ foreground: 1, inside: true, password: false }, "not-front", 0],
     ] as const) {
       const hosts = new FakeHosts();
-      hosts.focus = focus;
+      hosts.focus = { ...focus, element: null };
       expect(await new WindowsTaskHands(hosts, hosts).typeText({ handle: 4242, windowRect: WINDOW() }, "hello")).toBe(expected);
       expect(hosts.typed).toHaveLength(typed);
       if (typed === 1) expect(hosts.calls).toEqual(["focus 4242", "type 4242"]);
@@ -276,9 +286,10 @@ describe("the real hands, over fakes of the two hosts", () => {
   it("sends a combination's codes from the closed list: modifiers, the key, and its extended flag", async () => {
     const hosts = new FakeHosts();
     const hands = new WindowsTaskHands(hosts, hosts);
-    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Shift+Tab") as KeyCombo);
-    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Ctrl+S") as KeyCombo);
-    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Down") as KeyCombo);
+    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Shift+Tab") as KeyCombo, NOT_ASKED);
+    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Ctrl+S") as KeyCombo, NOT_ASKED);
+    await hands.pressKeys({ handle: 4242, windowRect: WINDOW() }, parseKeys("Down") as KeyCombo, NOT_ASKED);
+    expect(hosts.calls).toEqual(["combo 4242", "combo 4242", "combo 4242"]);
     expect(hosts.combos).toEqual([
       { modifiers: [0x10], vk: 0x09, extended: false },
       { modifiers: [0x11], vk: 0x53, extended: false },
@@ -290,6 +301,79 @@ describe("the real hands, over fakes of the two hosts", () => {
     const hosts = new FakeHosts();
     hosts.sent = { kind: "moved", sent: 6 };
     expect(await new WindowsTaskHands(hosts, hosts).typeText({ handle: 4242, windowRect: WINDOW() }, "hello")).toBe("partial");
+  });
+});
+
+// docs/keys-plan.md. The elements are as her apps reported them on 2026-12-24 (scripts/focus-facts-recon.ps1).
+describe("a key that depends on where the keyboard is, in a window", () => {
+  const AT = { handle: 4242, windowRect: WINDOW() };
+  const on = (controlType: string, name: string, actions: string[], over: Partial<FocusReply> = {}): FocusReply => ({
+    foreground: 4242, inside: true, password: false, ...over,
+    element: {
+      name, controlType, automationId: "", rect: { x: 0, y: 0, width: 9, height: 9 }, enabled: true, offscreen: false, focusable: true, password: false,
+      actions, states: actions.includes("value") ? { readOnly: "False" } : {},
+    },
+  });
+  const search = on("Edit", "Search", ["value"]);
+  const file = on("ListItem", "notes.txt", ["invoke", "select", "value"]);
+  const press = (hosts: FakeHosts, keys: string, meant: KeyMeant) => new WindowsTaskHands(hosts, hosts, () => delay(1)).pressKeys(AT, parseKeys(keys) as KeyCombo, meant);
+
+  it("says where it is; nowhere in this window, or no answer, is null", async () => {
+    const hosts = new FakeHosts();
+    const hands = new WindowsTaskHands(hosts, hosts);
+    hosts.focuses.push(search, file, { ...search, inside: false }, { ...search, foreground: 5 }, { ...search, element: null });
+    expect(await hands.keyboardAt(AT)).toEqual({ kind: "Edit", name: "Search", does: "search", field: null });
+    // A file can be renamed, so it says it can be edited. It is no text.
+    expect(await hands.keyboardAt(AT)).toMatchObject({ kind: "ListItem", does: "other" });
+    for (let i = 0; i < 3; i += 1) expect(await hands.keyboardAt(AT)).toBeNull();
+    hosts.focusIn = () => Promise.reject(new ElementNotFoundError("unreadable", "x"));
+    expect(await hands.keyboardAt(AT)).toBeNull();
+  });
+
+  it("not asked about: pressed only if it still wouldn't be, looked at just before", async () => {
+    const seen = { kind: "Edit", name: "Search", does: "search" as const, field: null };
+    const hosts = new FakeHosts();
+    hosts.focuses.push(search);
+    expect(await press(hosts, "Enter", { confirmed: false, keyboard: seen })).toBe("ok");
+    expect(hosts.calls).toEqual(["focus 4242", "combo 4242"]);
+    for (const [moved, why] of [[file, "unconfirmed"], [{ ...search, element: null }, "unconfirmed"], [{ ...search, inside: false }, "unconfirmed"], [{ ...search, foreground: 5 }, "not-front"]] as const) {
+      const other = new FakeHosts();
+      other.focus = moved;
+      expect(await press(other, "Enter", { confirmed: false, keyboard: seen })).toBe(why);
+      expect(other.combos).toEqual([]);
+    }
+  });
+
+  it("her yes was for one place, which the window may take a moment to give the keyboard back to", async () => {
+    const seen = { kind: "ListItem", name: "notes.txt", does: "other" as const, field: null };
+    const hosts = new FakeHosts();
+    hosts.focuses.push({ ...file, element: null }, file);
+    expect(await press(hosts, "Delete", { confirmed: true, keyboard: seen })).toBe("ok");
+    const other = new FakeHosts();
+    other.focus = on("ListItem", "thesis.docx", ["invoke", "select", "value"]);
+    expect(await press(other, "Delete", { confirmed: true, keyboard: seen })).toBe("unconfirmed");
+    expect(other.combos).toEqual([]);
+    // She was told it can't be said what it would do there, and said yes to that.
+    expect(await press(other, "Delete", { confirmed: true, keyboard: null })).toBe("ok");
+  });
+
+  it("a key that always asks is never sent without her yes", async () => {
+    const hosts = new FakeHosts();
+    hosts.focus = search;
+    expect(await press(hosts, "Shift+Delete", NOT_ASKED)).toBe("unconfirmed");
+    expect(hosts.combos).toEqual([]);
+  });
+
+  it("pastes as text is typed: inside the window, never into a password, card or code field", async () => {
+    for (const [focus, expected] of [
+      [search, "ok"], [{ ...search, password: true }, "password"], [{ ...search, inside: false }, "not-in-window"], [{ ...search, foreground: 1 }, "not-front"],
+      [on("Edit", "Card number", ["value"]), "card"], [on("Edit", "Verification code", ["value"]), "code"],
+    ] as const) {
+      const hosts = new FakeHosts();
+      hosts.focus = focus;
+      expect(await press(hosts, "Ctrl+V", NOT_ASKED)).toBe(expected);
+      expect(hosts.combos).toHaveLength(expected === "ok" ? 1 : 0);
+    }
   });
 });
 

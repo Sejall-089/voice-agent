@@ -19,6 +19,7 @@ import { ACT_TOOLS } from "../../src/core/tools/task/act.ts";
 import { KEY_TOOLS } from "../../src/core/tools/task/keys.ts";
 import { hidesForTask, taskWindow } from "../../src/core/task/controls.ts";
 import { buildCandidates } from "../../src/core/screen/elements.ts";
+import type { Keyboard } from "../../src/core/task/keyboard.ts";
 import { isRiskyControl } from "../../src/core/task/riskyNames.ts";
 import { ACT_BOX_MS } from "../../src/core/tools/task/shared.ts";
 import { FakeLLM } from "../FakeLLM.ts";
@@ -545,13 +546,17 @@ describe("pressKeys", () => {
     await w.planner.run("undo");
     expect(w.shell.confirmMessages).toEqual([]);
     expect(w.gate.said).toEqual(["Step 1: Pressing Ctrl+Z."]);
-    expect(w.hands.calls[0]).toMatchObject({ kind: "keys", handle: 4242, combo: { label: "Ctrl+Z", risky: false } });
+    expect(w.hands.calls[0]).toMatchObject({ kind: "keys", handle: 4242, combo: { label: "Ctrl+Z" } });
   });
 
-  it.each([["Enter"], ["Ctrl+S"], ["Alt+F4"], ["Delete"], ["Space"]])("confirms the risky key %s, and sends nothing when she declines", async (keys) => {
+  // The keyboard's place can't be said here (the fake's default), and her words ask for none of it.
+  it.each([
+    ["Enter", " I can't tell what it will do there."], ["Delete", " I can't tell what it will do there."], ["Space", " I can't tell what it will do there."],
+    ["Ctrl+S", ""], ["Alt+F4", ""], ["Shift+Delete", ""], ["Ctrl+V", " It pastes what's on your clipboard."],
+  ])("asks before %s, and sends nothing when she declines", async (keys, more) => {
     const w = world({ confirms: [false], replies: [call("pressKeys", { keys }), call("done", { summary: "x" })] });
     await w.planner.run("press it");
-    expect(w.shell.confirmMessages).toEqual([`Step 1: Press ${keys} in Untitled - Notepad?`]);
+    expect(w.shell.confirmMessages).toEqual([`Step 1: Press ${keys} in Untitled - Notepad?${more}`]);
     expect(w.shell.confirmLabels).toEqual(["Press keys"]);
     expect(w.hands.calls).toEqual([]);
   });
@@ -559,10 +564,10 @@ describe("pressKeys", () => {
   it("sends a risky key after Yes", async () => {
     const w = world({ confirms: [true], replies: [call("pressKeys", { keys: "enter" }), call("done", { summary: "x" })] });
     await w.planner.run("press enter");
-    expect(w.hands.calls[0]).toMatchObject({ combo: { label: "Enter", risky: true } });
+    expect(w.hands.calls[0]).toMatchObject({ combo: { label: "Enter" }, meant: { confirmed: true, keyboard: null } });
   });
 
-  it.each([["Ctrl+V"], ["Win+R"], ["F5"], ["Ctrl+Alt+Delete"]])("refuses %s: sent to nothing, no dialog", async (keys) => {
+  it.each([["Ctrl+T"], ["Win+R"], ["F5"], ["Ctrl+Alt+Delete"]])("refuses %s: sent to nothing, no dialog", async (keys) => {
     const w = world({ replies: [call("pressKeys", { keys }), call("cannot", { reason: "x" })] });
     await w.planner.run("press it");
     expect(w.shell.confirmMessages).toEqual([]);
@@ -575,6 +580,80 @@ describe("pressKeys", () => {
     await w.planner.run("press enter");
     expect(w.shell.confirmMessages).toHaveLength(1);
     expect(w.hands.calls).toEqual([]);
+  });
+});
+
+// docs/keys-plan.md: the tier, the question, the press and the log line all from one look at where the keyboard is.
+describe("pressKeys, by where the keyboard is and what she asked for", () => {
+  const SEARCH: Keyboard = { kind: "Edit", name: "Search her files", does: "search", field: null };
+  const FILE: Keyboard = { kind: "ListItem", name: "notes.txt", does: "other", field: null };
+
+  it("Enter in a search box: no question, and the hands are told what was seen", async () => {
+    const w = world({ replies: [call("pressKeys", { keys: "Enter" }), call("done", { summary: "x" })] });
+    w.hands.keyboards = [SEARCH];
+    await w.planner.run("press enter");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.gate.said).toEqual(["Step 1: Pressing Enter."]);
+    expect(w.hands.calls).toMatchObject([{ kind: "keys", meant: { confirmed: false, keyboard: SEARCH } }]);
+    expect(w.lines.some((line) => line.includes("| key Enter | on Edit (search) | asks no | tier caution |"))).toBe(true);
+    expect(w.lines.join()).not.toContain("her files");
+  });
+
+  it("Delete on a file: asked, naming it", async () => {
+    const w = world({ confirms: [true], replies: [call("pressKeys", { keys: "Delete" }), call("done", { summary: "x" })] });
+    w.hands.keyboards = [FILE];
+    await w.planner.run("delete the file and save it");
+    expect(w.shell.confirmMessages).toEqual(['Step 1: Press Delete on "notes.txt" in Untitled - Notepad? Anything else selected there goes too.']);
+    expect(w.hands.calls).toMatchObject([{ meant: { confirmed: true, keyboard: FILE } }]);
+    expect(w.lines.some((line) => line.includes("| key Delete | on ListItem (other) | asks other | tier dangerous |"))).toBe(true);
+    expect(w.lines.join()).not.toContain("notes.txt");
+  });
+
+  it("a look that fails can't tell, so it asks", async () => {
+    const w = world({ confirms: [false], replies: [call("pressKeys", { keys: "Enter" }), call("done", { summary: "x" })] });
+    w.hands.keyboards = ["throws"];
+    await w.planner.run("press enter");
+    expect(w.shell.confirmMessages).toHaveLength(1);
+    expect(w.hands.calls).toEqual([]);
+  });
+
+  it("looks only for the keys whose place matters, and afresh for each", async () => {
+    const w = world({
+      confirms: [true],
+      replies: [call("pressKeys", { keys: "Tab" }), call("pressKeys", { keys: "Enter" }), call("pressKeys", { keys: "Ctrl+C" }), call("pressKeys", { keys: "Space" }), call("done", { summary: "x" })],
+    });
+    w.hands.keyboards = [SEARCH, FILE];
+    await w.planner.run("do it");
+    expect(w.hands.keyboardLooks).toBe(2);
+    expect(w.shell.confirmMessages).toEqual(['Step 4: Press Space on "notes.txt" in Untitled - Notepad?']);
+  });
+
+  it("she pauses it during the look: the step is not run on what was seen before", async () => {
+    const w = world({ replies: [call("pressKeys", { keys: "Enter" }), call("done", { summary: "x" })] });
+    w.hands.keyboards = [SEARCH];
+    let paused = false;
+    w.hands.onLook = () => { paused = true; };
+    (w.gate as JobGate).waitIfPaused = () => {
+      const waited = paused;
+      paused = false;
+      return Promise.resolve({ answer: "go", waited });
+    };
+    await w.planner.run("press enter");
+    expect(w.hands.calls).toEqual([]);
+    expect(w.model.calls).toBe(2);
+  });
+
+  it("saving is not asked about once, when her own words asked for it: the second press is", async () => {
+    const twice = [call("pressKeys", { keys: "Ctrl+S" }), call("pressKeys", { keys: "Ctrl+S" }), call("done", { summary: "x" })];
+    const w = world({ confirms: [true], replies: twice });
+    await w.planner.run("save it");
+    expect(w.shell.confirmMessages).toEqual(["Step 2: Press Ctrl+S in Untitled - Notepad?"]);
+    expect(w.hands.calls).toHaveLength(2);
+    // The goal is the model's ("turn on word wrap" here), and her words say no such thing.
+    const other = world({ confirms: [false], replies: [call("pressKeys", { keys: "Ctrl+S" }), call("done", { summary: "x" })] });
+    await other.planner.run("don't save it");
+    expect(other.shell.confirmMessages).toHaveLength(1);
+    expect(other.hands.calls).toEqual([]);
   });
 });
 

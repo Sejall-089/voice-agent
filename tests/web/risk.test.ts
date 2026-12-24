@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { buildWebPage } from "../../src/core/web/page.ts";
 import { isSearchForm, waitsForSend, type FormField, type FormShape } from "../../src/core/web/facts.ts";
-import { asksToSearch, fieldRefusalSentence, webRiskOf, webRiskyWordIn, webTier, WEB_WORDS } from "../../src/core/web/risk.ts";
+import { fieldRefusalSentence, webRiskOf, webRiskyWordIn, webTier, WEB_WORDS } from "../../src/core/web/risk.ts";
 import type { WebElement, WebFacts } from "../../src/core/web/types.ts";
 import { capture, type CaptureName } from "../fakes/web.ts";
 
@@ -46,7 +46,6 @@ const control = (name: string, facts: Partial<Facts> = {}) => ({ name, facts: { 
 describe("confirmed, on the captured pages", () => {
   it.each([
     ["form", "Send it", "submits"],
-    ["search", "Search", "submits"],
     ["odd", "Table send", "submits"],
     ["links", "Get the notes", "downloads"],
     ["checkout", "Place order", "word"],
@@ -165,19 +164,14 @@ describe("a plain search (F3, her call 2026-12-24)", () => {
     expect(isSearchForm(form(over))).toBe(false);
   });
 
-  it("is not asked about only when her words ask for a search, by its button, with no risky word", () => {
+  // Until docs/keys-plan.md her words had to ask for a search too. Now what the button does is enough.
+  it("is not asked about, by its button, with no risky word", () => {
     const search = control("Search", { submits: true, searches: true });
-    expect(webTier(search, "invoke", true)).toBe("caution");
-    expect(webRiskOf(search, "invoke")).toBe("submits");
-    expect(webRiskOf(search, "toggle", true)).toBe("submits");
-    expect(webRiskOf(control("Search", { submits: true }), "invoke", true)).toBe("submits");
-    expect(webRiskOf(control("Search and order", { submits: true, searches: true }), "invoke", true)).toBe("word");
-    expect(webRiskOf(control("Search", { submits: true, searches: true, downloads: true }), "invoke", true)).toBe("downloads");
-  });
-
-  it("her words", () => {
-    for (const words of ["search this site for otters", "go to YouTube and search for lofi", "look up otters here", "Find a blue mug"]) expect(asksToSearch(words), words).toBe(true);
-    for (const words of ["press Go", "send the form", "look at this", "research otters", "do it"]) expect(asksToSearch(words), words).toBe(false);
+    expect(webTier(search, "invoke")).toBe("caution");
+    expect(webRiskOf(search, "toggle")).toBe("submits");
+    expect(webRiskOf(control("Search", { submits: true }), "invoke")).toBe("submits");
+    expect(webRiskOf(control("Search and order", { submits: true, searches: true }), "invoke")).toBe("word");
+    expect(webRiskOf(control("Search", { submits: true, searches: true, downloads: true }), "invoke")).toBe("downloads");
   });
 
   it("on the captured pages: the search form is one, the contact form is not", () => {

@@ -284,13 +284,15 @@ describe("the planner: open then act runs as a task (R1)", () => {
     expect(w.gate.admitted).toEqual([["task"]]);
   });
 
-  it("a send inside the task still asks first (declined, never pressed); the search she asked for does not (F3)", async () => {
+  // Pressing the search's own button is never asked about now, whatever her words (docs/keys-plan.md), so what still asks here
+  // is a key into a place that can't be told.
+  it("a step that may send still asks first (declined, never pressed); the search does not (F3)", async () => {
     const steps = () => [call("setText", { number: 1, text: "lofi" }), call("pressControl", { number: 2 })];
-    const w = world(OPEN, { replies: steps(), confirms: [false] });
+    const w = world(OPEN, { replies: [steps()[0]!, call("pressKeys", { keys: "Enter" })], confirms: [false] });
     const outcome = await w.planner.run("go to example.com and press the first button");
     expect(outcome.taskInstead).toBe("open");
     expect(w.shell.confirmMessages).toHaveLength(1);
-    expect(w.shell.confirmMessages[0]).toContain('Press "Search"');
+    expect(w.shell.confirmMessages[0]).toContain("Press Enter");
     const search = world(OPEN, { replies: [...steps(), call("done", { summary: "Searched." })], confirms: [] });
     expect(await search.planner.run("go to example.com and search for lofi")).toMatchObject({ taskInstead: "open", result: "Searched." });
     expect(search.shell.confirmMessages).toEqual([]);

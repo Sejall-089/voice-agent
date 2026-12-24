@@ -244,8 +244,11 @@ gets out.
   mouse, and never act in the app's own windows, a window running as administrator, a
   terminal, a browser's own menus and pages, a private window, Google's account pages, or a password, card or one-time-code
   field the page marks as one. Downloads are stopped in that browser while a task works in it (not without the
-  extension). Anything like Delete, Send, Save or
-  Enter asks you first. A task stops at 15 steps or 5 minutes. One doing the steps stops if you switch to another window; one
+  extension). Anything like Delete, Send or Pay asks
+  you first. So does a key that could do that where the keyboard is, or that the app can't tell about. To judge a key, the app
+  looks at what has the keyboard: its kind and its name, never what is typed in it. The log keeps the kind only. A task can
+  paste what is on your clipboard (asking first, unless you asked it to paste), and what it pasted is then on the screen that
+  the next step sends. A task stops at 15 steps or 5 minutes. One doing the steps stops if you switch to another window; one
   showing you follows the window you go to.
 - **The Voice Agent extension** (only if you add it to a browser: Settings → Accounts → **Your browsers**) sends nothing
   anywhere but to the app on this PC. When a task begins in that browser it tells the app each window's place, and the

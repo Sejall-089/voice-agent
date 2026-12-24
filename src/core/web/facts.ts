@@ -16,6 +16,7 @@
 // for the button's real `form` just before the click, and refuse one that was not confirmed as a send.
 import type { SnapshotDocument } from "./snapshot.ts";
 import { containsPhrase, idWords, wordsOf } from "../task/riskyNames.ts";
+import { webRiskyWordIn } from "./risk.ts";
 import type { RefusedField } from "./types.ts";
 
 const TABLE_PARTS = ["TABLE", "TBODY", "THEAD", "TFOOT", "TR"];
@@ -75,6 +76,9 @@ export interface FormField {
   placeholder: string;
   // It can be typed into although it is no field (contenteditable).
   editable: boolean;
+  // A button that sends the form somewhere else, or another way (its own `formaction` or `formmethod`). From the live page
+  // only: Enter in a field presses the form's button without naming it.
+  elsewhere?: boolean;
 }
 
 // A form, and what the button in question adds to it.
@@ -104,14 +108,25 @@ function isSearchBox(field: FormField, form: FormShape): boolean {
 // Is sending this form no more than a search? It fetches a page (GET), the button changes nothing about that, and the only
 // thing to type is a search box.
 export function isSearchForm(form: FormShape): boolean {
+  return searchesBy(form, "INPUT");
+}
+
+// Is Enter in the form's own `tag` a search? As above, and no button of the form does anything else: Enter presses one.
+export function isSearchField(form: FormShape, tag: "INPUT" | "TEXTAREA"): boolean {
+  const buttons = form.fields.filter((field) => SENDS.includes(field.type));
+  const other = buttons.some(
+    ({ elsewhere, id, name, ariaLabel }) => elsewhere === true || webRiskyWordIn({ name: "", facts: { idAttr: id, nameAttr: name, ariaLabel } }) !== null,
+  );
+  return !other && searchesBy(form, tag);
+}
+
+function searchesBy(form: FormShape, wanted: "INPUT" | "TEXTAREA"): boolean {
   if (form.more || form.buttonAction !== null) return false;
   if (!["", "get"].includes(form.method) || !["", "get"].includes(form.buttonMethod ?? "")) return false;
   if (/^\s*javascript:/i.test(form.action)) return false;
-  if (form.fields.some(({ tag, type, autocomplete, editable }) => editable || tag === "TEXTAREA" || refusedFieldOf(tag, type, autocomplete) !== null)) {
-    return false;
-  }
-  const boxes = form.fields.filter(({ tag, type }) => tag === "INPUT" && !NOT_TEXT.includes(type));
-  return boxes.length === 1 && isSearchBox(boxes[0]!, form);
+  if (form.fields.some(({ tag, type, autocomplete, editable }) => editable || refusedFieldOf(tag, type, autocomplete) !== null)) return false;
+  const boxes = form.fields.filter(({ tag, type }) => tag === "TEXTAREA" || (tag === "INPUT" && !NOT_TEXT.includes(type)));
+  return boxes.length === 1 && boxes[0]!.tag === wanted && isSearchBox(boxes[0]!, form);
 }
 
 // Does ticking this wait for the form's own send? `acts`: the markup does something when it changes.

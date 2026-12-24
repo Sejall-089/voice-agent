@@ -91,8 +91,13 @@ try {
     const act = (window: TaskWindow, name: string, request: ActRequest = { action: "invoke" }): Promise<ActOutcome> =>
       doing(stopped, (hands) => hands.act(window, named(window, name), request));
     const type = (window: TaskWindow, text: string): Promise<KeysOutcome> => doing(stopped, (hands) => hands.typeText(window, text));
-    const press = (window: TaskWindow, keys: string): Promise<KeysOutcome> =>
-      doing(stopped, (hands) => hands.pressKeys(window, parseKeys(keys) as KeyCombo));
+    // As after her yes, or as a key she was not asked about.
+    const press = (window: TaskWindow, keys: string, confirmed = true): Promise<KeysOutcome> =>
+      doing(stopped, (hands) => hands.pressKeys(window, parseKeys(keys) as KeyCombo, { confirmed, keyboard: null }));
+    const keyboard = (window: TaskWindow): Promise<unknown> => doing(stopped, async (hands) => {
+      const at = await hands.keyboardAt(window);
+      return at === null ? null : [at.kind, at.name, at.does];
+    });
 
     // Pressing.
     let window = await go("widgets.html");
@@ -174,7 +179,6 @@ try {
       const { submits, searches, waits } = named(window, name).web!;
       return { submits, searches, waits };
     };
-    const searching: ActRequest = { action: "invoke", searching: true };
     window = await go("form.html");
     check("a tick in a form waits for its send, and is made", [
       facts("Send me the newsletter"), await act(window, "Send me the newsletter", { action: "toggle" }), await page("document.querySelector('[name=news]').checked"),
@@ -182,10 +186,10 @@ try {
     window = await go("form.html");
     await page("document.querySelector('form').setAttribute('onchange', 'this.submit()')");
     check("...one that has come to act by itself is not", [await act(window, "Send me the newsletter", { action: "toggle" }), await page("document.querySelector('[name=news]').checked"), (await counts()).submits], ["unconfirmed", false, 2]);
-    check("a form that sends is no search", [facts("Send it"), await act(window, "Send it", searching), (await counts()).submits], [{ submits: true, searches: false, waits: false }, "ok", 3]);
+    check("a form that sends is no search", [facts("Send it"), await act(window, "Send it"), (await counts()).submits], [{ submits: true, searches: false, waits: false }, "ok", 3]);
     window = await go("search.html");
     check("a search is one, and is sent", [
-      facts("Search"), await act(window, "Search for", { action: "value", text: "otters" }), await act(window, "Search", searching), await page("location.pathname + location.search"),
+      facts("Search"), await act(window, "Search for", { action: "value", text: "otters" }), await act(window, "Search"), await page("location.pathname + location.search"),
     ], [{ submits: true, searches: true, waits: false }, "ok", "ok", "/results.html?q=otters"]);
     for (const [what, change] of [
       ["POST", "document.querySelector('form').method = 'post'"],
@@ -195,8 +199,32 @@ try {
     ] as const) {
       window = await go("search.html");
       await page(change);
-      check(`...one that turned into something else is not: ${what}`, [await act(window, "Search", searching), await page("location.pathname"), (await counts()).submits], ["unconfirmed", "/search.html", 3]);
+      check(`...one that turned into something else is not: ${what}`, [await act(window, "Search"), await page("location.pathname"), (await counts()).submits], ["unconfirmed", "/search.html", 3]);
     }
+    // docs/keys-plan.md: Enter by where the keyboard is, not asked about. In the real browser's own reading of the page.
+    window = await go("search.html");
+    check("nothing has the keyboard", [await keyboard(window), await press(window, "Enter", false)], [null, "unconfirmed"]);
+    await act(window, "Search for", { action: "value", text: "seals" });
+    check("Enter in the search box searches, unasked", [await keyboard(window), await press(window, "Enter", false), await page("location.pathname + location.search")], [["INPUT", "Search for", "search"], "ok", "/results.html?q=seals"]);
+    window = await go("search.html");
+    await page("document.querySelector('form button').setAttribute('formmethod', 'post'); document.getElementById('q').focus()");
+    check("...not when its button sends", [await press(window, "Enter", false), await page("location.pathname")], ["unconfirmed", "/search.html"]);
+    window = await go("search.html");
+    await page(`document.body.innerHTML = '<input id=a aria-label="Search GitHub"><textarea id=b aria-label="Message Priya"></textarea><form action="/results.html"><textarea id=c name=q role=combobox aria-label=Search></textarea></form><div id=d contenteditable aria-label="Search or write"></div><a id=e href="/form.html">Docs</a>'; window.keys = []; document.addEventListener('keydown', (e) => keys.push(e.target.id))`);
+    const places: unknown[] = [];
+    for (const id of ["a", "b", "c", "d", "e"]) {
+      await page(`document.getElementById('${id}').focus()`);
+      places.push(((await keyboard(window)) as string[] | null)?.[2]);
+    }
+    check("a search box in no form, a chat box, Google's textarea, an editable box, a link", places, ["search", "text", "search", "text", "press"]);
+    await page("document.getElementById('b').focus()");
+    check("Enter in the chat box is not pressed unasked; Space is", [await press(window, "Enter", false), await press(window, "Space", false), await page("keys.join() + '|' + document.getElementById('b').value")], ["unconfirmed", "ok", "b| "]);
+    await page("window.pasted = 0; document.addEventListener('paste', (e) => { e.preventDefault(); pasted += 1; })");
+    check("Ctrl+V reaches the page as a paste (stopped there: no clipboard is read)", [await press(window, "Ctrl+V", false), await page("pasted")], ["ok", 1]);
+    window = await go("form.html");
+    await page("document.querySelector('[name=name], #name').focus()");
+    const sent = (await counts()).submits;
+    check("Enter in a form's field is not pressed unasked", [await press(window, "Enter", false), (await counts()).submits - sent], ["unconfirmed", 0]);
     window = await go("acts.html");
     const pressedAt = Date.now();
     let toldAfter = -1;

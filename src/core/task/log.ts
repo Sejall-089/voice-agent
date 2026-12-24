@@ -56,6 +56,8 @@ export interface TaskLogEntry {
   outcome: TaskLogOutcome;
   // A short code beside the outcome: the bad answer's kind ("bad-number") or the bound ("steps"). Codes only.
   detail?: string;
+  // A key's rule and the kind of place it was judged by (keyRisk.ts `keyNote`). Codes only.
+  key?: string;
   ms: number;
   calls: number;
 }
@@ -65,6 +67,7 @@ export function taskLine(entry: TaskLogEntry): string {
     `round ${entry.round}`,
     `tool ${entry.tool ?? "-"}`,
     `control ${entry.controlType ?? "-"}`,
+    ...(entry.key === undefined ? [] : [entry.key]),
     `tier ${entry.tier ?? "-"}`,
     `outcome ${entry.outcome}${entry.detail === undefined ? "" : ` (${entry.detail})`}`,
     `${entry.ms} ms`,

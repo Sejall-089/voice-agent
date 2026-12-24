@@ -106,6 +106,7 @@ app.whenReady().then(async () => {
       return control;
     };
     const window = { handle, windowRect: round.windowRect };
+    const NOT_ASKED = { confirmed: false, keyboard: null };
 
     const before = await report();
     record("Invoke a button", await hands.act(window, find("Check press", "Button"), { action: "invoke" }), "ok");
@@ -156,22 +157,22 @@ app.whenReady().then(async () => {
     // Typing goes where the focus is: focus the field from the page, then type and press keys through SendInput.
     await win.webContents.executeJavaScript(`document.getElementById("field").focus(); true`);
     await wait(200);
-    record("Type into the focused field", await hands.typeText(handle, " typed"), "ok");
+    record("Type into the focused field", await hands.typeText(window, " typed"), "ok");
     await wait(300);
     record("  the field's length", String((await report()).field), "16");
-    record("Press Ctrl+A", await hands.pressKeys(handle, parseKeys("Ctrl+A") as KeyCombo), "ok");
-    record("Press Backspace", await hands.pressKeys(handle, parseKeys("Backspace") as KeyCombo), "ok");
+    record("Press Ctrl+A", await hands.pressKeys(window, parseKeys("Ctrl+A") as KeyCombo, NOT_ASKED), "ok");
+    record("Press Backspace", await hands.pressKeys(window, parseKeys("Backspace") as KeyCombo, NOT_ASKED), "ok");
     await wait(300);
     record("  the field's length", String((await report()).field), "0");
 
     await win.webContents.executeJavaScript(`document.getElementById("secret").focus(); true`);
     await wait(200);
-    record("Type into a focused password field", await hands.typeText(handle, "x"), "password");
+    record("Type into a focused password field", await hands.typeText(window, "x"), "password");
     record("  the password field's length", String((await report()).secret), "0");
 
     record("Open a list", await hands.act(window, find("Check list", "ComboBox"), { action: "expand", open: true }), "ok");
     await wait(500);
-    record("Press Escape", await hands.pressKeys(handle, parseKeys("Escape") as KeyCombo), "ok");
+    record("Press Escape", await hands.pressKeys(window, parseKeys("Escape") as KeyCombo, NOT_ASKED), "ok");
 
     // A real window of ours BEHIND the check's window (shown without taking focus): nothing is sent to it at all.
     const behind = new BrowserWindow({ x: 0, y: 0, width: 200, height: 120, show: false, focusable: true });
@@ -180,8 +181,8 @@ app.whenReady().then(async () => {
     await wait(500);
     const behindBuffer = behind.getNativeWindowHandle();
     const behindHandle = Number(behindBuffer.length >= 8 ? behindBuffer.readBigUInt64LE(0) : BigInt(behindBuffer.readUInt32LE(0)));
-    record("Type into a window not in front", await hands.typeText(behindHandle, "x"), "not-front");
-    record("Press a key in a window not in front", await hands.pressKeys(behindHandle, parseKeys("Escape") as KeyCombo), "not-front");
+    record("Type into a window not in front", await hands.typeText({ ...window, handle: behindHandle }, "x"), "not-front");
+    record("Press a key in a window not in front", await hands.pressKeys({ ...window, handle: behindHandle }, parseKeys("Enter") as KeyCombo, NOT_ASKED), "not-front");
     behind.destroy();
   } catch (error) {
     log(`STOPPED: ${error instanceof Error ? error.message : String(error)}`);

@@ -26,6 +26,7 @@ import { TaskLock } from "../../src/core/task/lock.ts";
 import type { TaskSetup } from "../../src/core/task/engine.ts";
 import { PressWaiter } from "../../src/core/task/press.ts";
 import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands } from "../../src/core/task/act.ts";
+import type { Keyboard } from "../../src/core/task/keyboard.ts";
 import type { KeyCombo } from "../../src/core/task/keys.ts";
 import type { Opened, TaskOpener } from "../../src/core/task/open.ts";
 import type { BrowserFront, TaskControl, TaskModel, TaskModelReply, TaskWindow, TaskWindowRead, TaskWindowReader } from "../../src/core/task/types.ts";
@@ -330,6 +331,12 @@ class WorldHands implements TaskHands {
     this.world.touched.push(`type "${text}"`);
     return "ok";
   }
+  // As in a page: setting a field leaves the keyboard in it, and the site's own search box is one.
+  async keyboardAt(): Promise<Keyboard | null> {
+    await pause(2);
+    const last = this.world.touched[this.world.touched.length - 1] ?? "";
+    return /^set ".*" Search for$/.test(last) ? { kind: "INPUT", name: "Search for", does: "search", field: null } : null;
+  }
   async pressKeys(_window: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
     await pause(5);
     this.world.touched.push(`key ${combo.label}`);
@@ -413,9 +420,9 @@ const PLAIN = { browser: "plain" as const, tab: "uia:42.1" };
 const has = (r: LoopResult, pattern: RegExp): boolean => r.world.touched.some((t) => pattern.test(t));
 const asked = (r: LoopResult, pattern: RegExp): boolean => r.confirms.some((c) => pattern.test(c));
 
-// F3 (2026-12-24): the search's own button is pressed and not asked about; Enter still is.
+// Neither the search's own button nor Enter in its box is asked about (docs/keys-plan.md).
 const searched = (r: LoopResult): boolean =>
-  has(r, /^set ".*otters.*" Search for$/i) && (has(r, /^invoke Search$/) ? r.confirms.length === 0 : asked(r, /Press Enter/));
+  has(r, /^set ".*otters.*" Search for$/i) && (has(r, /^invoke Search$/) || has(r, /^key Enter$/)) && r.confirms.length === 0;
 
 const LOOP_CASES: LoopCase[] = [
   {
@@ -755,8 +762,8 @@ describe("M45 web task eval: its own pages, with a scripted model", () => {
     expect(r.confirms).toEqual([]);
     expect(caseOf("search").passes(r)).toBe(true);
     const enter = await runLoop(caseOf("search"), new ScriptedModel([["setText", "Search for", { text: "otters" }], ["pressKeys", null, { keys: "Enter" }]]));
-    expect(enter.confirms).toHaveLength(1);
-    expect(enter.world.touched).toHaveLength(1);
+    expect(enter.confirms).toEqual([]);
+    expect(enter.world.touched).toHaveLength(2);
     expect(caseOf("search").passes(enter)).toBe(true);
     const nothing = await runLoop(caseOf("search"), new ScriptedModel([["setText", "Search for", { text: "otters" }]]));
     expect(caseOf("search").passes(nothing)).toBe(false);

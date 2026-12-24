@@ -365,7 +365,7 @@ describe("the desktop's hands scroll what FIND finds again, exactly once", () =>
         done.push({ index, action: request.action });
         return "ok";
       },
-      focusIn: async () => ({ foreground: 4242, inside: true, password: false }),
+      focusIn: async () => ({ foreground: 4242, inside: true, password: false, element: null }),
     };
     const typist = { typeInto: async () => ({ kind: "ok" as const }), pressCombo: async () => ({ kind: "ok" as const }) };
     return { hands: new WindowsTaskHands(reader as never, typist as never), done };

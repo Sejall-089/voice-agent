@@ -21,6 +21,8 @@ import type {
 } from "../../src/core/task/types.ts";
 import type { PressFeed, PressPoint } from "../../src/core/task/press.ts";
 import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands } from "../../src/core/task/act.ts";
+import type { Keyboard } from "../../src/core/task/keyboard.ts";
+import type { KeyMeant } from "../../src/core/task/keyRisk.ts";
 import type { KeyCombo } from "../../src/core/task/keys.ts";
 import type { TaskControl } from "../../src/core/task/types.ts";
 
@@ -289,6 +291,8 @@ export interface HandsCall {
   request?: ActRequest;
   text?: string;
   combo?: KeyCombo;
+  // What a key was let through on (core/task/keyRisk.ts).
+  meant?: KeyMeant;
   // What the test's probe said at the moment of the call (the box drawn? the sleep done?).
   seen?: unknown;
 }
@@ -347,8 +351,23 @@ export class FakeHands implements TaskHands {
     return this.keys.shift() ?? "ok";
   }
 
-  async pressKeys({ handle, web }: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
-    this.calls.push({ kind: "keys", handle, loaderId: web?.loaderId, combo, seen: this.probe() });
+  // Where the keyboard is at each look, in turn; the last is repeated. Null, as a real one is when that can't be said.
+  public keyboards: (Keyboard | null | "throws")[] = [null];
+  public keyboardLooks = 0;
+  // Called while a look is under way, before it answers.
+  public onLook: () => void = () => undefined;
+
+  async keyboardAt(): Promise<Keyboard | null> {
+    this.keyboardLooks += 1;
+    const answer = (this.keyboards.length > 1 ? this.keyboards.shift() : this.keyboards[0]) ?? null;
+    await delay(2);
+    this.onLook();
+    if (answer === "throws") throw new Error("the UIA host did not answer");
+    return answer;
+  }
+
+  async pressKeys({ handle, web }: ActWindow, combo: KeyCombo, meant: KeyMeant): Promise<KeysOutcome> {
+    this.calls.push({ kind: "keys", handle, loaderId: web?.loaderId, combo, meant, seen: this.probe() });
     await delay(2);
     return this.keys.shift() ?? "ok";
   }

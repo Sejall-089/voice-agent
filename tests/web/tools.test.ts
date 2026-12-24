@@ -3,6 +3,7 @@
 // and that nothing she did not approve, and nothing refused, gets as far as the hands.
 import { describe, expect, it } from "vitest";
 import { InMemoryActionLog } from "../../src/core/actionLog.ts";
+import type { Keyboard } from "../../src/core/task/keyboard.ts";
 import type { GateAnswer, JobGate, StepEntry } from "../../src/core/jobs/gate.ts";
 import { NoopMemoryResolver } from "../../src/core/memory/NoopMemoryResolver.ts";
 import { Planner } from "../../src/core/planner.ts";
@@ -139,22 +140,39 @@ describe("what she is asked", () => {
     expect(w.hands.calls).toHaveLength(1);
   });
 
-  it("F3: a search's own button is not asked about when her words ask for a search, and the page is held to that", async () => {
-    const w = await pressed(page("search"), "Search", [], "pressControl", {}, "search this site for otters");
+  // Until docs/keys-plan.md, only when her words asked for a search.
+  it("F3: a search's own button is not asked about; a form's is, whatever her words", async () => {
+    const w = await pressed(page("search"), "Search", [], "pressControl", {}, "press the button");
     expect(w.shell.confirmMessages).toEqual([]);
-    expect(w.hands.calls.map(({ request }) => request)).toEqual([{ action: "invoke", searching: true }]);
-    const other = await pressed(page("search"), "Search", [true], "pressControl", {}, "press the button");
-    expect(other.shell.confirmMessages).toEqual(['Step 1: Press "Search" on www.example.com? It can send a form.']);
-    expect(other.hands.calls.map(({ request }) => request)).toEqual([{ action: "invoke" }]);
-    // The model's goal says nothing about it: only her words count.
+    expect(w.hands.calls.map(({ request }) => request)).toEqual([{ action: "invoke" }]);
     const form = await pressed(page("form"), "Send it", [true], "pressControl", {}, "search this site for otters");
     expect(form.shell.confirmMessages).toHaveLength(1);
   });
 
-  it("F3: Enter in the search box still asks", async () => {
-    const w = world({ window: page("search"), replies: [call("pressKeys", { keys: "Enter" }), DONE], confirms: [true] });
-    await w.planner.run("search this site for otters");
-    expect(w.shell.confirmMessages).toHaveLength(1);
+  // M45 F3 asked here. Her call since (docs/keys-plan.md): Enter in a search box searches.
+  it("Enter in the search box doesn't ask; the hands are told what was seen", async () => {
+    const w = world({ window: page("search"), replies: [call("pressKeys", { keys: "Enter" }), DONE] });
+    const box: Keyboard = { kind: "INPUT", name: "Search for", does: "search", field: null };
+    w.hands.keyboards = [box];
+    await w.planner.run("do it");
+    expect(w.shell.confirmMessages).toEqual([]);
+    expect(w.gate.said).toEqual(["Step 1: Pressing Enter."]);
+    expect(w.hands.calls.map(({ meant }) => meant)).toEqual([{ confirmed: false, keyboard: box }]);
+  });
+
+  it("a key into a field she fills in, or a paste with nowhere to go, is refused before anything is asked", async () => {
+    for (const [keys, keyboard, words] of [
+      ["Enter", { kind: "INPUT", name: "Card", does: "other", field: "card" }, "card details"],
+      ["Ctrl+V", { kind: "INPUT", name: "Code", does: "other", field: "code" }, "one-time code"],
+      ["Ctrl+V", { kind: "BUTTON", name: "Preview", does: "press", field: null }, "ready to be typed into"],
+      ["Ctrl+V", null, "ready to be typed into"],
+    ] as const) {
+      const w = world({ window: page("form"), replies: [call("pressKeys", { keys }), DONE], confirms: [true] });
+      w.hands.keyboards = [keyboard];
+      await w.planner.run("do it");
+      expect([w.hands.calls, w.shell.confirmMessages, w.gate.said], keys).toEqual([[], [], []]);
+      expect(w.model.requests[1]).toContain(words);
+    }
   });
 
   it("a send with a risky word says both", async () => {
@@ -162,6 +180,7 @@ describe("what she is asked", () => {
     const send = window.controls.find(({ name }) => name === "Send it")!;
     send.name = "Search and order";
     const w = await pressed(window, "Search and order", [false], "pressControl", {}, "search for it");
+    expect(w.shell.confirmMessages[0]).toContain("Search and order");
     expect(w.shell.confirmMessages[0]).toContain("It can send a form.");
   });
 
@@ -174,8 +193,8 @@ describe("what she is asked", () => {
     expect(asked[0]).not.toMatch(/example|Step/);
     const keys = world({ window: page("form"), replies: [call("pressKeys", { keys: "Enter" }), DONE], confirms: [true] });
     await keys.planner.run("do it");
-    expect(keys.shell.confirmMessages).toEqual(["Step 1: Press Enter on www.example.com?"]);
-    expect(keys.shell.spoken).toContain("Press Enter?");
+    expect(keys.shell.confirmMessages).toEqual(["Step 1: Press Enter on www.example.com? I can't tell what it will do there."]);
+    expect(keys.shell.spoken).toContain("Press Enter? I can't tell what it will do there.");
     const site = world({ window: page("form"), replies: [call("openSite", { address: "www.other.test" }), DONE], confirms: [false] });
     await site.planner.run("do it");
     expect(site.shell.confirmMessages[0]).toContain("www.other.test");
@@ -241,7 +260,7 @@ describe("what is refused before she is asked anything", () => {
   });
 
   it("a key that is for the browser, not the page", async () => {
-    for (const keys of ["Alt+F4", "Ctrl+W", "Ctrl+Q", "Alt"]) {
+    for (const keys of ["Alt+F4", "Ctrl+W", "Ctrl+Q", "Alt", "Ctrl+F"]) {
       const w = world({ window: page("form"), replies: [call("pressKeys", { keys }), DONE], confirms: [true] });
       await w.planner.run("do it");
       expect([w.hands.calls, w.shell.confirmMessages, w.gate.said], keys).toEqual([[], [], []]);
@@ -251,14 +270,14 @@ describe("what is refused before she is asked anything", () => {
 });
 
 describe("keys and typing", () => {
-  it("Enter and Ctrl+C are confirmed, naming the site; Tab is not", async () => {
+  it("Enter where nothing can be told asks, naming the site; Ctrl+C and Tab don't", async () => {
     const window = page("form");
     const w = world({
-      window, confirms: [true, true],
+      window, confirms: [true],
       replies: [call("pressKeys", { keys: "Enter" }), call("pressKeys", { keys: "Ctrl+C" }), call("pressKeys", { keys: "Tab" }), call("typeText", { text: "hello" }), DONE],
     });
     await w.planner.run("do it");
-    expect(w.shell.confirmMessages).toEqual(["Step 1: Press Enter on www.example.com?", "Step 2: Press Ctrl+C on www.example.com?"]);
+    expect(w.shell.confirmMessages).toEqual(["Step 1: Press Enter on www.example.com? I can't tell what it will do there."]);
     expect(w.hands.calls.map(({ kind, loaderId }) => [kind, loaderId])).toEqual(["keys", "keys", "keys", "type"].map((kind) => [kind, window.web!.loaderId]));
   });
 });
@@ -526,7 +545,7 @@ describe("a page seen without the extension", () => {
   });
 
   it("the keys for the browser, and Ctrl+S, are refused; Enter is asked about", async () => {
-    for (const keys of ["Alt+F4", "Ctrl+W", "Alt", "Ctrl+S"]) {
+    for (const keys of ["Alt+F4", "Ctrl+W", "Alt", "Ctrl+S", "Ctrl+F"]) {
       const w = world({ window: plainPage(), replies: [call("pressKeys", { keys }), DONE], confirms: [true] });
       await w.planner.run("do it");
       expect([w.hands.calls, w.shell.confirmMessages], keys).toEqual([[], []]);
@@ -534,7 +553,7 @@ describe("a page seen without the extension", () => {
     }
     const enter = world({ window: plainPage(), replies: [call("pressKeys", { keys: "Enter" }), DONE], confirms: [true] });
     await enter.planner.run("do it");
-    expect(enter.shell.confirmMessages).toEqual(["Step 1: Press Enter on 127.0.0.1:4100?"]);
+    expect(enter.shell.confirmMessages).toEqual(["Step 1: Press Enter on 127.0.0.1:4100? I can't tell what it will do there."]);
   });
 
   it("the model is shown the site, the title and the list, with a field's kind and never its text", async () => {

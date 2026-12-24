@@ -27,7 +27,7 @@ import type { TaskStepDeps } from "../../task/engine.ts";
 import { isRiskyControl } from "../../task/riskyNames.ts";
 import type { ControlAction, TaskControl } from "../../task/types.ts";
 import type { Tool, ToolDeps, ToolInput, ToolSchema } from "../../types.ts";
-import { asksToSearch, fieldRefusalSentence, webRiskOf, webTier } from "../../web/risk.ts";
+import { fieldRefusalSentence, webRiskOf, webTier } from "../../web/risk.ts";
 import { isPlainRisky } from "../../web/plain.ts";
 import { controlOf, notDone, placeWords, pointAndWait, requireActable, requireInView, spokenPlace, taskOf, withBriefBox } from "./shared.ts";
 
@@ -71,7 +71,7 @@ function riskOf(spec: ControlToolSpec): RiskPolicy<ToolInput, ToolDeps> {
       if (!control.actions.includes(spec.action)) return "caution";
       // M45c. A web page's control: what the page's own structure says a click on it does, and the web words beside
       // M44's (core/web/risk.ts).
-      if (control.web !== undefined) return webTier({ name: control.name, facts: control.web }, spec.action, asksToSearch(deps.task!.instruction));
+      if (control.web !== undefined) return webTier({ name: control.name, facts: control.web }, spec.action);
       // M45f. Without the extension, only a risky word in its name or id can say (her call, 2026-12-23).
       if (control.plain !== undefined) return isPlainRisky(control, spec.action) ? "dangerous" : "caution";
       return isRiskyControl(control) ? "dangerous" : "caution";
@@ -106,7 +106,7 @@ function refuseUnlessActable(task: TaskStepDeps, control: TaskControl, spec: Con
 // download is stopped during a task, so she is never asked to approve a file that will not arrive.
 function alsoDoes(control: TaskControl, spec: ControlToolSpec): string {
   if (control.web === undefined) return "";
-  if (control.web.submits && control.web.optionOf === null) return " It can send a form.";
+  if (control.web.submits && !(control.web.searches && spec.action === "invoke") && control.web.optionOf === null) return " It can send a form.";
   switch (webRiskOf({ name: control.name, facts: control.web }, spec.action)) {
     case "downloads":
       return " I stop downloads during a task, so no file will be saved.";
@@ -163,8 +163,7 @@ function controlTool(spec: ControlToolSpec): Tool {
         task.handedToHer();
         return await pointAndWait(task, control, deps);
       }
-      const asked = spec.request(input);
-      const request: ActRequest = asked.action === "invoke" && control.web !== undefined && asksToSearch(task.instruction) ? { ...asked, searching: true } : asked;
+      const request = spec.request(input);
       const outcome = await withBriefBox(task, control, deps, (sent) =>
         task.hands.act(task.window, control, request, sent),
       );

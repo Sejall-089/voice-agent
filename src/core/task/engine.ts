@@ -18,6 +18,10 @@ import { buildTaskRequest, type StepOutcome, type TaskHistoryEntry } from "./req
 import type { TaskControl, TaskFacts, TaskMode, TaskModel, TaskWindow, TaskWindowReader } from "./types.ts";
 import { NO_PRESSES, PRESS_WAIT_MS, type PressWatch } from "./press.ts";
 import { NO_HANDS, type TaskHands } from "./act.ts";
+import type { Keyboard } from "./keyboard.ts";
+import { keyNote, placeMatters, whyKeyAsks } from "./keyRisk.ts";
+import { comboIn, KEY_PRESSER } from "./keys.ts";
+import { KeyWishes } from "./keyWords.ts";
 import { NotBroughtBack, SwitchedAway } from "./follow.ts";
 import { NOTHING_OPENS, type TaskOpener } from "./open.ts";
 import { PageRefused, TabUnclear } from "../web/pages.ts";
@@ -87,6 +91,10 @@ export interface TaskStepDeps {
   end(why: StepEnd): void;
   // M44d. What acts in the window read this round (TaskSetup.hands, or one that refuses).
   hands: TaskHands;
+  // Where the keyboard is, read before a key that depends on it (docs/keys-plan.md). Null: it can't be said.
+  keyboard: Keyboard | null;
+  // What her own words asked to save, close or paste, less what was already pressed for them.
+  wishes: KeyWishes;
   // M45d. What opens a site or an app, and moves the task there.
   opens: TaskOpener;
   // M44d. This "Do it" step pointed at a control with no action, and she clicked it herself: its outcome is "the
@@ -250,6 +258,9 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
   const history: TaskHistoryEntry[] = [];
   // M45g. Every step run, as the going-round rules compare them.
   const past: PastStep[] = [];
+  const wishes = new KeyWishes(instruction);
+  // This round's key, for its log line.
+  let key: string | undefined;
   // M45 R5 (Sejal's look, 2026-12-24: "1, 3, 4 and there's no 2nd step"). Scrolls so far. One is over before it can be
   // seen, so it has the number of the step it is for. Every bound still counts it.
   let scrolls = 0;
@@ -260,7 +271,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
   const signal = stops.length === 0 ? NEVER_STOPPED : AbortSignal.any(stops);
 
   const log = (entry: Omit<TaskLogEntry, "round" | "calls">): void =>
-    setup.log(taskLine({ ...entry, round, calls: budget.calls }));
+    setup.log(taskLine({ ...entry, ...(key === undefined ? {} : { key }), round, calls: budget.calls }));
   // M44e. A window found not in front ends the run as switched, unless the reason was the keyboard not coming back.
   const switched = (steps: number): TaskEnd =>
     setup.window.focusLost?.() === true ? { kind: "failed", why: "focus", steps } : { kind: "switched", steps };
@@ -279,6 +290,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
 
   for (;;) {
     round += 1;
+    key = undefined;
     if (signal.aborted) return { kind: "stopped", steps: budget.steps };
     // Before anything looks at her window: the look itself gives it the keyboard.
     const before = await resumed();
@@ -353,6 +365,13 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
       log({ tool: "cannot", controlType: null, tier: null, outcome: "cannot", ms: 0 });
       return { kind: "cannot", reason: answer.reason, steps: budget.steps };
     }
+    // Where the keyboard is. Asked before the last check for a pause, so that nothing is awaited after it.
+    const combo = mode === "do" && answer.tool === KEY_PRESSER ? comboIn(answer.input) : null;
+    let keyboard: Keyboard | null = null;
+    if (combo !== null) {
+      if (placeMatters(combo)) keyboard = (await setup.hands?.keyboardAt?.(window).catch(() => null)) ?? null;
+      key = keyNote(combo, keyboard, whyKeyAsks(combo, keyboard, wishes.allows(combo.label)));
+    }
     // The step was picked from a window she has had back since. From here to `runStep`'s own `enterStep` nothing is
     // awaited, so no press can come between.
     const after = await resumed();
@@ -406,6 +425,8 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
           ended = why;
         },
         hands: setup.hands ?? NO_HANDS,
+        keyboard,
+        wishes,
         opens: setup.opens ?? NOTHING_OPENS,
         handedToHer: () => {
           handed = true;

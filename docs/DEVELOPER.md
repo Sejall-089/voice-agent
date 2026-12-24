@@ -1469,7 +1469,8 @@ A real install was taken from one version to the next on this PC (`scripts/updat
 **Tasks: Show me and Do it (M44, closed 18 Dec 2026).** With Pointing on and OpenAI, "show me how to…" walks you
 through a task in the app in front, one box at a time, and "turn on…" does it through UI Automation patterns and a
 closed list of keys, never a mouse click. One bounded loop (`src/core/task/`): 15 steps, 5 minutes, 20 model calls,
-one task at a time, every step through `runStep`; risky names and keys are always confirmed; never in the app's own,
+one task at a time, every step through `runStep`; risky names are always confirmed, and keys by where the keyboard is
+(`docs/keys-plan.md`); never in the app's own,
 elevated, terminal or browser windows, or a password field. Plan `docs/M44-plan.md`; live checklist
 `docs/M44-live-checklist.md`, 40 of 41 ticked, with named gaps in spec.md §9 M44 (5.4, a browser walkthrough, goes to
 M45). **6557 tests green across 263 files (191 skipped).**
@@ -1477,7 +1478,7 @@ M45). **6557 tests green across 263 files (191 skipped).**
 **Tasks on websites (M45, closed 24 Dec 2026).** The same loop works in web pages, by three ways in: the agent's own Chrome over
 its CDP port, your own browsers through the Voice Agent extension (`extension/`, a native messaging bridge in `bridge/`), and UI
 Automation in Chrome, Brave and Edge without it. A click is a CDP click, hit-tested at the element's own box; the mouse never
-moves. Sending a form asks first (not a search that was asked for), and so do risky names. Password, card, code and file fields, other sites' frames, Google's account
+moves. Sending a form asks first (not a search), and so do risky names. Password, card, code and file fields, other sites' frames, Google's account
 pages and private windows are never acted on. Plan `docs/M45-plan.md`; ARCHITECTURE.md §4o; live checklist
 `docs/M45-live-checklist.md`, 33 of 40 ticked, with named gaps in spec.md §9 M45. **7505 tests green across 289 files (205 skipped).**
 

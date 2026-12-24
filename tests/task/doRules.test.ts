@@ -3,7 +3,7 @@
 // the host's FIND reports; the control lists are her R1 fixtures.
 import { describe, expect, it } from "vitest";
 import { RISKY_NAMES, idWords, isRiskyControl, riskyNameIn, wordsOf } from "../../src/core/task/riskyNames.ts";
-import { ALLOWED_KEYS, RISKY_KEYS, asksForAKeyNeverPressed, isCombo, parseKeys } from "../../src/core/task/keys.ts";
+import { KEY_RULES, asksForAKeyNeverPressed, isCombo, parseKeys } from "../../src/core/task/keys.ts";
 import { classifyTarget, notHereSentence, type TargetFacts } from "../../src/core/task/targets.ts";
 import { ACT_RECT_SLACK, isWhereRead, judgeFind, judgeFocus, type FindReply, type FoundElement } from "../../src/core/task/act.ts";
 import { taskWindow } from "../../src/core/task/controls.ts";
@@ -72,43 +72,43 @@ describe("the risky-name list", () => {
 });
 
 describe("the closed list of keys", () => {
-  it("parses every key on both lists to itself, and nothing on the allowed list is risky", () => {
-    for (const label of RISKY_KEYS) {
-      const parsed = parseKeys(label);
-      expect(isCombo(parsed) && parsed.label === label && parsed.risky).toBe(true);
-    }
-    for (const label of ALLOWED_KEYS) {
-      const parsed = parseKeys(label);
-      expect(isCombo(parsed) && parsed.label === label && !parsed.risky).toBe(true);
-    }
+  // Her table (docs/keys-plan.md, approved 2026-12-24), written out: the list is not asked what it holds.
+  it("holds these keys, each with its own rule, and no other", () => {
+    const table = {
+      where: ["Enter", "Space", "Delete"],
+      always: ["Ctrl+Enter", "Shift+Delete"],
+      wished: ["Ctrl+S", "Ctrl+V", "Ctrl+W", "Ctrl+Q", "Alt+F4"],
+      never: [
+        "Tab", "Shift+Tab", "Up", "Down", "Left", "Right", "Escape", "Home", "End", "Page Up", "Page Down", "Backspace", "Ctrl+A", "Ctrl+C", "Ctrl+F",
+        "Ctrl+Z", "Alt",
+      ],
+    };
+    for (const [asks, labels] of Object.entries(table)) for (const label of labels) expect(parseKeys(label), label).toMatchObject({ label, asks });
+    expect(Object.keys(KEY_RULES).sort()).toEqual(Object.values(table).flat().sort());
   });
 
   it.each([
-    ["enter", "Enter", true],
-    ["Return", "Enter", true],
-    ["control + s", "Ctrl+S", true],
-    ["ctrl+enter", "Ctrl+Enter", true],
-    ["shift+del", "Shift+Delete", true],
-    ["ALT+F4", "Alt+F4", true],
-    ["space bar", "Space", true],
-    ["esc", "Escape", false],
-    ["Shift + Tab", "Shift+Tab", false],
-    ["page down", "Page Down", false],
-    ["PgUp", "Page Up", false],
-    ["arrowdown", "Down", false],
-    ["Ctrl+z", "Ctrl+Z", false],
-    ["alt", "Alt", false],
-  ])("%j is %s (risky: %s)", (raw, label, risky) => {
-    const parsed = parseKeys(raw);
-    expect(parsed).toMatchObject({ label, risky });
+    ["enter", "Enter"],
+    ["Return", "Enter"],
+    ["control + s", "Ctrl+S"],
+    ["ctrl+enter", "Ctrl+Enter"],
+    ["shift+del", "Shift+Delete"],
+    ["ALT+F4", "Alt+F4"],
+    ["space bar", "Space"],
+    ["esc", "Escape"],
+    ["Shift + Tab", "Shift+Tab"],
+    ["page down", "Page Down"],
+    ["PgUp", "Page Up"],
+    ["arrowdown", "Down"],
+    ["Ctrl+z", "Ctrl+Z"],
+    ["ctrl+v", "Ctrl+V"],
+    ["alt", "Alt"],
+  ])("%j is %s", (raw, label) => {
+    expect(parseKeys(raw)).toMatchObject({ label });
   });
 
-  // M45c (2026-12-19): it replaces what she had on her clipboard, so it is confirmed. And a browser's own keys stay off
-  // the list.
-  it("confirms Ctrl+C, and knows none of the browser's own keys", () => {
-    expect(parseKeys("ctrl+c")).toMatchObject({ label: "Ctrl+C", risky: true });
-    expect(ALLOWED_KEYS).not.toContain("Ctrl+C");
-    for (const keys of ["Ctrl+L", "Ctrl+F", "Ctrl+T", "Ctrl+R", "F5", "Alt+Left", "Ctrl+Tab"]) expect(isCombo(parseKeys(keys)), keys).toBe(false);
+  it("knows none of the browser's own keys (Ctrl+F is for windows: a page refuses it)", () => {
+    for (const keys of ["Ctrl+L", "Ctrl+T", "Ctrl+R", "F5", "Alt+Left", "Ctrl+Tab"]) expect(isCombo(parseKeys(keys)), keys).toBe(false);
   });
 
   it("orders modifiers Ctrl, Shift, Alt whatever order they were written in", () => {
@@ -117,7 +117,8 @@ describe("the closed list of keys", () => {
   });
 
   it.each([
-    ["Ctrl+V", "unknown"],
+    ["Ctrl+Shift+V", "not-allowed"],
+    ["V", "not-allowed"],
     ["Ctrl+Alt+Delete", "not-allowed"],
     ["F5", "unknown"],
     ["Win", "unknown"],
@@ -324,10 +325,10 @@ describe("finding a control again before an act (her R2 runs)", () => {
   });
 
   it("judges the focus before typing: in front, inside the window, not a password field", () => {
-    expect(judgeFocus({ foreground: 4242, inside: true, password: false }, 4242)).toBe("ok");
-    expect(judgeFocus({ foreground: 5, inside: true, password: false }, 4242)).toBe("not-front");
-    expect(judgeFocus({ foreground: 4242, inside: false, password: false }, 4242)).toBe("not-in-window");
-    expect(judgeFocus({ foreground: 4242, inside: true, password: true }, 4242)).toBe("password");
+    expect(judgeFocus({ foreground: 4242, inside: true, password: false, element: null }, 4242)).toBe("ok");
+    expect(judgeFocus({ foreground: 5, inside: true, password: false, element: null }, 4242)).toBe("not-front");
+    expect(judgeFocus({ foreground: 4242, inside: false, password: false, element: null }, 4242)).toBe("not-in-window");
+    expect(judgeFocus({ foreground: 4242, inside: true, password: true, element: null }, 4242)).toBe("password");
   });
 });
 

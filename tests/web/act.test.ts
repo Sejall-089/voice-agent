@@ -97,22 +97,20 @@ describe("what it would do, from the live page", () => {
     ({ method: "", action: "", role: "", buttonMethod: null, buttonAction: null, more: false, fields: [field({ type: "search" }), field({ tag: "BUTTON", type: "submit" })], ...over });
 
   it("F3: a search she was not asked about must still be one; and nothing else was let through with it", () => {
-    const press = (live: FormShape | null, over: Partial<LiveNode> = {}, searching = true, name = "Next") =>
-      judgePath([{ ...own, type: "submit", inForm: true, form: live, ...over }], control({ submits: true, searches: true }, name), "invoke", searching);
+    const press = (live: FormShape | null, over: Partial<LiveNode> = {}, name = "Next") =>
+      judgePath([{ ...own, type: "submit", inForm: true, form: live, ...over }], control({ submits: true, searches: true }, name), "invoke");
     expect(press(form())).toBe("ok");
     expect(press(form({ method: "post" }))).toBe("unconfirmed");
     expect(press(null)).toBe("unconfirmed");
     expect(press(form(), { id: "place-order" })).toBe("unconfirmed");
     expect(press(form(), { download: true })).toBe("unconfirmed");
-    // Asked about, as it is without her words or with a risky one: what it does was approved.
-    expect(press(form({ method: "post" }), {}, false)).toBe("ok");
-    expect(press(form({ method: "post" }), {}, true, "Delete")).toBe("ok");
+    // Asked about, for its risky word: what it does was approved.
+    expect(press(form({ method: "post" }), {}, "Delete")).toBe("ok");
     // A second send on the way up that is no search.
     expect(judgePath([{ ...own, type: "submit", inForm: true, form: form() }, node({ tag: "BUTTON", type: "submit", inForm: true, form: form({ method: "post" }) })],
-      control({ submits: true, searches: true }), "invoke", true)).toBe("unconfirmed");
-    // A plain button that has joined a search form since: her words ask for a search, and that is what it is.
-    expect(judgePath([{ ...own, type: "submit", inForm: true, form: form() }], control(), "invoke", true)).toBe("ok");
-    expect(judgePath([{ ...own, type: "submit", inForm: true, form: form() }], control(), "invoke")).toBe("unconfirmed");
+      control({ submits: true, searches: true }), "invoke")).toBe("unconfirmed");
+    // A plain button that has joined a search form since: a search is all it does.
+    expect(judgePath([{ ...own, type: "submit", inForm: true, form: form() }], control(), "invoke")).toBe("ok");
   });
 
   it("F4: a tick she was not asked about must still wait for its form's send", () => {

@@ -120,4 +120,42 @@ pressed on a site.
 - **Ctrl+V** sent the way the app sends keys today is taken by a page as a paste. Tried on a page that stopped it: the clipboard was not
   read or changed. Ctrl+C was not tried, because it would have replaced what was on it.
 
-**Step 1, her apps:** `scripts/focus-facts-recon.ps1` (a PowerShell script, where the plan said `.ts`), on her run.
+**Step 1, her apps (2026-12-24, her run of `scripts/focus-facts-recon.ps1`, 18 places; a PowerShell script, where the plan said
+`.ts`).** Kinds only; no name was recorded.
+
+| Where | What Windows reports | So |
+|---|---|---|
+| A Notepad page | Document, editable | text |
+| A file in File Explorer | ListItem that says it is **editable**, and can be opened and selected | not text: Delete asks |
+| The search boxes of File Explorer and Settings | Edit, calling itself a search | a search box |
+| WhatsApp | a Pane only | can't tell: asks |
+| Notepad's Save window | a Pane only | can't tell: asks |
+| Items in a browser page, without the extension | Group or Text | can't tell: asks |
+
+- **The one rule tightened:** the plan said "Delete while editing text", and "editable" would have taken a file for text, because a file can be
+  renamed. What is text is now decided by the kind of control. The table she approved is unchanged.
+
+**Built (2026-12-24).** `core/task/keyboard.ts`, `keyRisk.ts`, `keyWords.ts` and `core/web/keyboard.ts` are new. Differences from the plan:
+- `keyRiskOf` is `whyKeyAsks`; the flag's fourth value is `wished`.
+- A yes holds for one place. After it, the window may take a moment to give the keyboard back, so on the desktop it looks up to 4 times, 100 ms
+  apart. If the keyboard comes back somewhere else, nothing is pressed.
+- The question names only what a key lands on (a button, a link, a file). A window's or a text box's name is left out, since it doesn't say
+  what the key does.
+- A search form that has a button with a risky id, or one that sends it elsewhere, is no search.
+
+**Checked by script (2026-12-24)**
+- Typecheck clean. Full suite: 7,631 passed, 205 skipped, 291 files.
+- **Mutation pass: 55 rules broken, 55 caught.** All nine that the plan names are among them, and so is the argument that tells the press what let it
+  through being dropped on the way (M45 R2's fault).
+- Real browsers, throwaway: `web-act-check` (59 ok, with new steps for Enter in a search box, a form and a chat box, Google's and GitHub's shapes,
+  and Ctrl+V), `web-task-check` (22), `extension-check` (23), `plain-task-check` (38).
+- The real Windows reader named what had the keyboard, 4 times in 4, in about 30 ms once warm.
+- **Not checked:** `scripts/ask-recon/task-act.ts` was brought up to date but not run, since it presses real keys on her desktop. No real-model
+  eval was run; the keys' description to the model did change (Ctrl+V and Ctrl+F were added).
+
+**Known limits**
+- "Close this with Alt+F4" isn't read as asking to close ("close it…" and "close this window…" are), so it asks once.
+- Pressing a *button* in an app uses M44's shorter word list, which has no "order" or "confirm". Keys use the longer list everywhere. Changing the
+  button rule is outside this plan.
+
+Live list: `docs/keys-live-checklist.md`.

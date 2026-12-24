@@ -61,28 +61,36 @@ export function refusedFieldIn(path: readonly LiveNode[]): RefusedField | null {
   return null;
 }
 
-// Would acting along this path do only what the round's read said? `path` is from where a click lands, or from the
-// control itself.
-export function judgePath(path: readonly LiveNode[], control: WebControl, action: ControlAction, searching = false): Judged {
-  const field = refusedFieldIn(path);
-  if (field !== null) return field;
-  if (webTier({ name: control.name, facts: control.web }, action, searching) === "dangerous") return "ok";
+// What a click along this path does, from the live page: the same facts as the round's read (facts.ts).
+export function clickDoes(path: readonly LiveNode[]): { submits: boolean; searches: boolean; downloads: boolean } {
   const nodes = touched(path);
   const sends = nodes.filter(({ type, inForm }) => inForm && (type === "submit" || type === "image"));
+  return {
+    submits: sends.length > 0,
+    searches: sends.length > 0 && sends.every(({ form }) => form !== null && isSearchForm(form)),
+    downloads: nodes.some(({ download }) => download),
+  };
+}
+
+// Would acting along this path do only what the round's read said? `path` is from where a click lands, or from the
+// control itself.
+export function judgePath(path: readonly LiveNode[], control: WebControl, action: ControlAction): Judged {
+  const field = refusedFieldIn(path);
+  if (field !== null) return field;
+  if (webTier({ name: control.name, facts: control.web }, action) === "dangerous") return "ok";
+  const nodes = touched(path);
   const itself = nodes.find(({ same }) => same);
   const does = {
     ...control.web,
-    submits: sends.length > 0,
-    // M45 F3 and F4: not asked about, so it must still be that.
-    searches: sends.length > 0 && sends.every(({ form }) => form !== null && isSearchForm(form)),
+    // M45 F3 and F4: a search and a waiting tick were not asked about, so they must still be that.
+    ...clickDoes(path),
     waits: itself !== undefined && waitsForSend({ ...itself, role: itself.role.trim().toLowerCase() }, itself.form),
-    downloads: nodes.some(({ download }) => download),
   };
   // The risky words of the control as it is now, and of anything inside it that the click goes through.
   const through = path.slice(0, path.findIndex(({ same, labels }) => same || labels) + 1);
   const worse = through.some(
     ({ id, name, ariaLabel }) =>
-      webTier({ name: control.name, facts: { ...does, idAttr: id, nameAttr: name, ariaLabel } }, action, searching) === "dangerous",
+      webTier({ name: control.name, facts: { ...does, idAttr: id, nameAttr: name, ariaLabel } }, action) === "dangerous",
   );
   return worse ? "unconfirmed" : "ok";
 }
@@ -98,7 +106,7 @@ function pressable(node: LiveNode): boolean {
 }
 
 // Where the click would land: on the control?
-export function judgeHit(report: LiveReport, control: WebControl, action: ControlAction, searching = false): Judged {
+export function judgeHit(report: LiveReport, control: WebControl, action: ControlAction): Judged {
   // Another tab is showing in that window: she has moved on from this one.
   if (!report.visible) return "not-front";
   if (!report.connected) return "none";
@@ -110,7 +118,7 @@ export function judgeHit(report: LiveReport, control: WebControl, action: Contro
     .filter(pressable)
     .some(({ text, ariaLabel }) => ![text, ariaLabel].some((words) => candidateName(words) === control.name));
   if (other) return "covered";
-  return judgePath(report.path, control, action, searching);
+  return judgePath(report.path, control, action);
 }
 
 export interface Point {

@@ -23,6 +23,8 @@
 //
 // No text, name or address is ever logged here.
 import type { ActOutcome, ActRequest, ActWindow, KeysOutcome, TaskHands, WebRefusal } from "../task/act.ts";
+import { isTyped, type Keyboard } from "../task/keyboard.ts";
+import { PASTE, placeMatters, stillMeant, type KeyMeant } from "../task/keyRisk.ts";
 import type { KeyCombo } from "../task/keys.ts";
 import type { NativeRect } from "../types.ts";
 import type { ControlAction, TaskControl } from "../task/types.ts";
@@ -44,7 +46,8 @@ import {
 import type { StoppedDownloads } from "../web/downloads.ts";
 import { keyEventsFor, LEAVES_A_FIELD } from "../web/keys.ts";
 import { around, onScreen } from "../web/onScreen.ts";
-import { readableFrames } from "../web/page.ts";
+import { webKeyboard } from "../web/keyboard.ts";
+import { axNodes, readableFrames } from "../web/page.ts";
 import {
   focusedElement, isShowing, labelOf, pickOption, selectAllIn, textIn, viewOnScreen, whatIsThere, type LiveReport, type Picked,
 } from "../web/pageScripts.ts";
@@ -124,7 +127,29 @@ export class CdpTaskHands implements TaskHands {
     })) as KeysOutcome;
   }
 
-  async pressKeys(window: ActWindow, combo: KeyCombo): Promise<KeysOutcome> {
+  // Where the keyboard is, for a key that depends on it. Nothing is sent. Null when it can't be said.
+  async keyboardAt(window: ActWindow): Promise<Keyboard | null> {
+    if (window.web === undefined) return null;
+    try {
+      const focused = await this.focused(window.web.loaderId);
+      return focused === null ? null : await this.keyboardOn(focused);
+    } catch {
+      return null;
+    } finally {
+      void this.deps.cdp.send("Runtime.releaseObjectGroup", { objectGroup: OBJECTS }).catch(() => undefined);
+    }
+  }
+
+  // The name first, and the look at the page last: before a press, nothing is asked after it.
+  private async keyboardOn(focused: Held): Promise<Keyboard> {
+    const reply = await this.send("Accessibility.getPartialAXTree", { backendNodeId: focused.backendNodeId, fetchRelatives: false }).catch(gone);
+    const node = axNodes(record(reply)["nodes"]).find(({ backendNodeId }) => backendNodeId === focused.backendNodeId);
+    const report = await this.look(focused.objectId);
+    if (!report.focused) throw new Refused("no-focus");
+    return webKeyboard(report, node?.name ?? "");
+  }
+
+  async pressKeys(window: ActWindow, combo: KeyCombo, meant: KeyMeant): Promise<KeysOutcome> {
     const loaderId = window.web?.loaderId;
     const events = keyEventsFor(combo);
     if (loaderId === undefined || events === null) return "failed";
@@ -134,6 +159,12 @@ export class CdpTaskHands implements TaskHands {
       if (focused !== null && !LEAVES_A_FIELD.includes(combo.label)) {
         const field = refusedFieldIn((await this.look(focused.objectId)).path);
         if (field !== null) throw new Refused(field);
+      }
+      if (placeMatters(combo)) {
+        const keyboard = focused === null ? null : await this.keyboardOn(focused);
+        if (keyboard !== null && keyboard.field !== null) throw new Refused(keyboard.field);
+        if (combo.label === PASTE && !(keyboard !== null && isTyped(keyboard.does))) throw new Refused("no-focus");
+        if (!stillMeant(combo, keyboard, meant)) throw new Refused("unconfirmed");
       }
       sent();
       for (const event of events) await this.send("Input.dispatchKeyEvent", event);
@@ -202,8 +233,7 @@ export class CdpTaskHands implements TaskHands {
   }
 
   private async press(control: WebControl, request: ActRequest, mark: () => void, told: () => Promise<void> | void): Promise<"ok"> {
-    const searching = request.action === "invoke" && request.searching === true;
-    const { element, expanded } = await this.find(control, request.action, searching);
+    const { element, expanded } = await this.find(control, request.action);
     // Already as asked: pressing it would undo it.
     if (request.action === "expand" && expanded === request.open) return "ok";
     await this.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: element.backendNodeId }).catch(gone);
@@ -213,7 +243,7 @@ export class CdpTaskHands implements TaskHands {
     // before the press.
     await told();
     await this.mustBeInFront();
-    must(judgeHit(await this.underPoint(element, control, point), control, request.action, searching));
+    must(judgeHit(await this.underPoint(element, control, point), control, request.action));
     mark();
     await this.send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
     await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
@@ -264,12 +294,11 @@ export class CdpTaskHands implements TaskHands {
   private async find(
     control: WebControl,
     action: ControlAction,
-    searching = false,
   ): Promise<{ element: Held; report: LiveReport; expanded: boolean | null }> {
     const { element, expanded } = await this.same(control);
     const report = await this.look(element.objectId);
     if (!report.connected) throw new Refused("none");
-    must(judgePath(report.path, control, action, searching));
+    must(judgePath(report.path, control, action));
     return { element, report, expanded };
   }
 

@@ -39,7 +39,7 @@ export interface LiveNode {
   text: string;
   // A label's field, as itself.
   field: LiveNode | null;
-  // M45 F3 and F4. A button's or an input's form, as the browser has it, or null: facts.ts judges it.
+  // M45 F3 and F4. A button's, an input's or a textarea's form, as the browser has it, or null: facts.ts judges it.
   form: FormShape | null;
   // The markup does something when this changes, here or in what holds it.
   acts: boolean;
@@ -139,6 +139,7 @@ export function whatIsThere(this: PageElement, from: PageNode | null): LiveRepor
       ariaLabel: text(element, "aria-label"),
       placeholder: text(element, "placeholder"),
       editable: false,
+      elsewhere: getAttribute.call(element, "formaction") !== null || getAttribute.call(element, "formmethod") !== null,
     }));
     const box = querySelector.call(form, "[contenteditable]:not([contenteditable=false])");
     if (box !== null) fields.push({ tag: "", type: "", autocomplete: "", role: "", id: "", name: "", ariaLabel: "", placeholder: "", editable: true });
@@ -179,7 +180,7 @@ export function whatIsThere(this: PageElement, from: PageNode | null): LiveRepor
       disabled: matches.call(element, ":disabled"),
       text: String(words ?? "").slice(0, 300),
       field: deep && labelled !== null ? describe(labelled, false) : null,
-      form: hasType && element.form !== null && element.form !== undefined ? formShape(element.form as PageElement, element) : null,
+      form: (hasType || is(element, HTMLTextAreaElement)) && element.form !== null && element.form !== undefined ? formShape(element.form as PageElement, element) : null,
       acts: attribute("onclick") !== null || closest.call(element, "[onchange],[oninput]") !== null,
     };
   };
