@@ -4872,8 +4872,11 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
           step, an error that has both a status and a connection fault, the check inside `createRoutine`, and writing to Windows from the code. Each has a test now, and
           its mutation was repeated and caught. The other 3 change nothing, because a second lock refuses the same thing; both of those locks were broken too, and caught.
         - **Eval:** written (`tests/eval/`, M47d), skipped: not run against the real model.
-        - **Not proven yet:** what Windows really keeps for the start entry (`scripts/login-item-recon.cjs`), and so that the uninstaller finds it; a PC really asleep;
-          a time-zone change; the real model making a routine from speech.
+        - **What Windows keeps for the start entry** (`scripts/login-item-recon.cjs`, run from an ordinary terminal 2026-12-25): `"<exe>" <arguments>`, the path in
+          quotes even with no space in it, as `build/installer.nsh` compares. Electron lists the entry by its name, on or off, and says off after Task Manager's Disabled;
+          turning it on again clears that, and turning it off leaves nothing. Its own `openAtLogin` stays false for an entry with a name of its own, so
+          `loginItem.ts` reads `launchItems` instead. No code changed.
+        - **Not proven yet:** the uninstaller taking the entry away, in a real uninstall; a PC really asleep; a time-zone change; the real model making a routine from speech.
   - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
   - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,

@@ -13,8 +13,7 @@ with the cost stated first.
 ## Next, in this order
 
 1. **M47, routines and launch at login: under way.** The plan is `docs/M47-plan.md`, approved 2026-12-25; the scope is spec.md §2, "Added after v0 (M47)".
-   **Now:** all parts are built (M47a to M47g). It waits for her: the live checklist, and her OK for two checks, `scripts/login-item-recon.cjs` (two test values in
-   the registry, a second or two) and the paid eval (about $0.50, up to about $1 with Realtime).
+   **Now:** all parts are built (M47a to M47g). It waits for her: the live checklist, and her OK for the paid eval (about $0.50, up to about $1 with Realtime).
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).
