@@ -379,10 +379,11 @@ Restart the app first.
 **Result: 4 of 4, the same day,** which also ticks 6.1, 11.5 and 11.12: the first pass is 33 of 40, the re-watch 12 of 16. Two new
 findings, R4 and R5, fixed the same day.
 
-- [ ] **11.21** *(R4 and R5.)* Restart the app. Notepad. **Say** "show me how to turn on word wrap". Click **View**, then **File**
+- [x] **11.21** *(R4 and R5.)* Restart the app. Notepad. **Say** "show me how to turn on word wrap". Click **View**, then **File**
       instead of Word wrap, then **View** again when it asks.
       **Expect:** it shows you **Word wrap** again, and your click on it ends the walkthrough. It doesn't say it was going round.
       Log: `outcome gone`, then two of `outcome clicked`.
+  *(Sejal, 2026-12-24: worked right. Log: `pointTo` clicked, gone, clicked, clicked, then `done`.)*
 
 **Still open from the pass, not tied to a fix:** 1.2 (Edge, optional), 2.2 (the agent's Chrome), 4.4 (Get the report), 9.3
 (the guard's tag), and 10.1 and 10.3, which need your own look.
@@ -439,7 +440,7 @@ they were found.
     box goes, and the window is read again. The look took 77 ms, and saw that move.
 - **R2 (11.12): the box flashed on the next page.** Fixed, and seen in 11.19. It was taken down in the same moment as the
   click. Now the click waits 50 ms for the screen, and the last checks on the page come after that wait.
-- **R4 (11.18): the wrong menu once was "going round in circles".** Fixed, waiting for 11.21. View, Word wrap, View, Word wrap is
+- **R4 (11.18): the wrong menu once was "going round in circles".** Fixed, and seen in 11.21. View, Word wrap, View, Word wrap is
   two steps in turn, which the rule stops. But she never clicked the first Word wrap: its menu had closed. A step like that is
   no longer counted in turn. If it keeps happening, it stops at the third **View**.
 - **R5 (11.17): the steps were numbered 1, 3, 4.** Fixed. Step 2 was a scroll, over before it can be seen. A scroll now has the number

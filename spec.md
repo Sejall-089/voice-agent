@@ -13104,7 +13104,8 @@ Post-v0:
               ends at the third View;
             - **R5, the steps read 1, 3, 4.** The second was a scroll. A scroll has the number of the step it is for now, and
               still counts towards the 15;
-            - 9 mutations on R4 and R5, all caught. 7,503 tests passed, 205 skipped; three check scripts passed again. Owed: 11.21.
+            - 9 mutations on R4 and R5, all caught. 7,503 tests passed, 205 skipped; three check scripts passed again. Her look
+              at it, 11.21, worked right the same day.
           - **Gaps, named:**
             - the rules behind `[task for a site search]`, `[one task for several]` and `[walkthrough for show me how]` were not
               seen firing live: the model picked right by itself each time. The eval saw them;
