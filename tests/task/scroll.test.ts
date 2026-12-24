@@ -296,6 +296,26 @@ describe("scrollTo", () => {
   });
 });
 
+// M45 R5: she saw steps 1, 3 and 4; the second was a scroll.
+describe("a scroll has the number of the step it is for", () => {
+  it("so the numbers she sees have no gap; it still counts towards the 15", async () => {
+    const read = withExtra(desktop("Archive"));
+    const number = named(taskWindow(read), "Archive").number;
+    const w = world({ windows: [read], replies: [call("pressControl", { number: 12 }), call("scrollTo", { number }), call("pressControl", { number: 11 }), call("pressControl", { number: 10 }), DONE] });
+    const outcome = await w.planner.run("x");
+    expect(outcome.result).toBe("Done.");
+    expect(w.screen.pointed.map(({ label }) => label.split(":")[0])).toEqual(["Step 1", "Step 2", "Step 3"]);
+    expect(w.gate.said.map((line) => line.split(":")[0])).toEqual(["Step 1", "Step 2", "Step 2", "Step 3"]);
+
+    const only = Array.from({ length: 16 }, () => call("scrollTo", { number }));
+    const reads = only.map((_, i) => ({ ...read, title: `Untitled ${i} - Notepad` }));
+    const many = world({ windows: reads, replies: only });
+    await many.planner.run("x");
+    expect(many.hands.calls).toHaveLength(15);
+    expect(many.lines.at(-1)).toContain("outcome bound");
+  });
+});
+
 describe("whose hands scroll", () => {
   it("each surface's own, and none says it can't", async () => {
     const said: string[] = [];
@@ -469,6 +489,17 @@ describe("going round in circles: the rules", () => {
     expect(run("A", "A", "B", "B")).toBe(false);
     expect(run("A", "B", "C", "A", "B")).toBe(false);
     expect(run("A", "B", "C", "B", "C")).toBe(true);
+  });
+
+  // M45 R4: View, Word wrap (she opened File, so it closed), View, and Word wrap was never pointed at again.
+  it("a step she never took is left out of two in turn, and still counts as the same step on the same read", () => {
+    const gone = (key: string, read = "r"): PastStep => ({ key, read, gone: true });
+    expect(goesRound([step("V"), gone("W"), step("V")], step("W"))).toBe(false);
+    expect(goesRound([step("V"), step("W"), step("V")], step("W"))).toBe(true);
+    // The same mistake twice more: View a third time on the same bar is where it ends.
+    expect(goesRound([step("V"), gone("W", "open"), step("V"), gone("W", "open")], step("V"))).toBe(true);
+    // A control that goes each time by itself.
+    expect(goesRound([gone("W"), gone("W")], step("W"))).toBe(true);
   });
 
   it("a control is the same by where it is, its type, name and id; a step with no control by its tool and input", () => {

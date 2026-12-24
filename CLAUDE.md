@@ -111,10 +111,10 @@ chat 42 of 42; spec.md §9 M45). The live checklist is written (`docs/M45-live-c
 passed on the final tree). **Her live pass 2026-12-24: 26 of 40 ticked, findings F1 to F18. The fixes are built the same day, plan approved
 by her** (spec.md §9 M45): pausing never hands the keyboard back; no extension no longer fails; her words reach a task in more shapes
 (`core/webRequest.ts`); a search she asked for and a tick in a form don't ask (§2 changed, her call); F11 is not to be built. 160 of 164 mutations
-caught (2 equivalent, 2 in dead conditions since removed); the eval: Realtime 27 of 27 and 25 of 27 on her pass's phrases, every old case held; **her re-watch ticked 10 of 16** (the
-first pass is now 32 of 40). Its R1 (the box stayed when its control moved: Exit came under it) and R2 (a flash on the next page) are fixed, 24 mutations
+caught (2 equivalent, 2 in dead conditions since removed); the eval: Realtime 27 of 27 and 25 of 27 on her pass's phrases, every old case held; **her re-watch ticked 10 of 16**. Its R1 (the box stayed when its control moved: Exit came under it) and R2 (a flash on the next page) are fixed, 24 mutations
 caught; R3 (a quick search answering with a question) is fixed in its wording, measured on 20 searches (6 of 6 asked back before, 0 of 14 after).
-Her look is owed (11.17 to 11.20). M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
+Her look 2026-12-24: 4 of 4 (the first pass is now 33 of 40, the re-watch 12 of 16). It found R4 (the wrong menu once was stopped as "going round") and R5
+(a scroll took a step number), both fixed, 9 mutations caught; 11.21 is owed. M40's and M41's open boxes wait on her say. Nothing else is started without a person's say. **The chat model is `gpt-6.1-terra` since 2026-12-14, through the Responses API** (spec.md §3f; the old ones were shut down): built, its paid evals 83 of 85 (both others safe); her live look 3 of 3 (`docs/M41-live-checklist.md` §8). **F7 (speech heard in another language) is built,
   1 of 2 re-watched, its guard seen firing three times in the app's log** (`docs/F7-live-checklist.md`; spec.md §9 F7). Queued: moving the
   Realtime transcription off `gpt-4o-mini-transcribe` before OpenAI shuts it down on 2027-02-26
   (spec.md §9 F7), and M34's seven open findings. **M37's finding 3 (the

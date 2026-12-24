@@ -194,13 +194,14 @@ the app swapped the model's choice (§9).
 
 ## 6. Show me in a browser (M44's F12 again)
 
-- [ ] **6.1** Brave in front. **Say** "show me how to open Brave's settings".
+- [x] **6.1** Brave in front. **Say** "show me how to open Brave's settings".
       **Expect:** a box on the menu button. Click it: the next box reaches **Settings** in the menu, even though the menu
       is taller than your screen (it scrolls to it), and does not go round between the menu button and the address bar.
       Log: `tool scrollTo` then `tool pointTo … outcome clicked`.
   *(Sejal, 2026-12-24: FAILED. It pointed once, at an open tab whose title held the same word, and it was never a walkthrough (`pointAt`, no `[task]` line): F13.)*
   *(Sejal, again 2026-12-24, as "walk me through opening Brave's settings": a walkthrough this time, and it did not go round, so M44's F12 is better. Log: `pointTo` (clicked), `scrollTo | MenuItem | ok`, `pointTo | MenuItem`. But the third box was on the menu's arrow, not on Settings; she reached Settings by herself, and the box waited its 2 minutes (`no-press`): F16.)*
   *(Sejal, 2026-12-24, after the fixes: see 11.9: it got there the second time, but the box was not where it should be (R1).)*
+  *(Sejal, 2026-12-24, third look: worked, as 11.17: it got to Settings, by her click in the box, and did not go round.)*
 
 ## 7. Real sites, read-mostly (decline anything that isn't a search)
 
@@ -296,9 +297,10 @@ log line is seen: if the model picked right by itself (no tag), try again.
 - [x] **11.4** *(F14, box 7.1.)* YouTube in Brave. **Say** "search for lofi".
       **Expect:** YouTube's own results, no question. Nothing is played. Log: `[task on the site in front]`.
   *(Sejal, 2026-12-24, after the fixes: worked right. Log: `[task on the site in front]`.)*
-- [ ] **11.5** *(F14, the other way.)* YouTube still in front. **Say** "search the web for lofi".
+- [x] **11.5** *(F14, the other way.)* YouTube still in front. **Say** "search the web for lofi".
       **Expect:** a web answer, as before. No `[task]` line.
   *(Sejal, 2026-12-24, after the fixes: the web was searched, but the answer was a question back: "are you looking for music recommendations, a playlist vibe, or an explanation of the genre?" R3.)*
+  *(Sejal, 2026-12-24, third look: worked, as 11.20: an answer, and no question. That YouTube in front does not take the search was seen the time before.)*
 - [ ] **11.6** *(F15, box 9.2.)* **Search** page. **Say** "search this site for otters".
       **Expect:** the site is searched. Log: `[task for a site search]`.
   *(Sejal, 2026-12-24, after the fixes: worked right, but the model picked the task by itself, so the tag, and the rule behind it, were not seen.)*
@@ -324,9 +326,10 @@ log line is seen: if the model picked right by itself (no tag), try again.
       **Expect:** the username is filled, the password is not, nothing is pressed, and it says the rest is yours. The end
       line is short (F8).
   *(Sejal, 2026-12-24, after the fixes: worked right. Log: `setText` ok, then done.)*
-- [ ] **11.12** *(F7.)* **Links** page. **Type** "press Go to the widgets page".
+- [x] **11.12** *(F7.)* **Links** page. **Type** "press Go to the widgets page".
       **Expect:** the box is gone by the time the new page shows.
   *(Sejal, 2026-12-24, after the fixes: the box appeared for a moment on the new page. R2.)*
+  *(Sejal, 2026-12-24, third look: worked right, as 11.19: no flash.)*
 - [ ] **11.13** *(F16.)* Notepad in front. **Say** "show me how to turn on word wrap". When the first box shows, click
       **outside** it on something that opens another window.
       **Expect:** it looks again at the window you went to, and doesn't sit waiting. Log: `tool pointTo … outcome elsewhere`.
@@ -356,18 +359,30 @@ log line is seen: if the model picked right by itself (no tag), try again.
 
 Restart the app first.
 
-- [ ] **11.17** *(R1, boxes 6.1 and 11.9.)* Brave in front. **Say** "show me how to open Brave's settings". When the box is on
+- [x] **11.17** *(R1, boxes 6.1 and 11.9.)* Brave in front. **Say** "show me how to open Brave's settings". When the box is on
       **Settings** in the menu, rest the mouse on the small arrow at the menu's end before you click.
       **Expect:** if the menu moves, the box goes at once and comes back on **Settings** where it is now. It is never left on
       another item. **Look before you click:** Exit is the next item down. Log: `tool pointTo … outcome gone`, then `clicked`.
-- [ ] **11.18** *(R1, box 11.13.)* Notepad. **Say** "show me how to turn on word wrap". Click **View**, then **File** instead of
+  *(Sejal, 2026-12-24, third look: worked right. The box came up at the arrow, went, and came back on Settings. Log: `scrollTo`, `pointTo … outcome gone`, `pointTo … outcome clicked`. She saw steps 1, 3 and 4: the second was the scroll (R5).)*
+- [x] **11.18** *(R1, box 11.13.)* Notepad. **Say** "show me how to turn on word wrap". Click **View**, then **File** instead of
       Word wrap.
       **Expect:** the box goes within about half a second, and it shows you **View** again. Log: `outcome gone`.
-- [ ] **11.19** *(R2, box 11.12.)* **Links** page. **Type** "press Go to the widgets page".
+  *(Sejal, 2026-12-24, third look: the box went when she clicked File, and View was shown again, twice. Log: `outcome gone`. But after View it stopped with "I was going round in circles", where it should have shown Word wrap again: R4.)*
+- [x] **11.19** *(R2, box 11.12.)* **Links** page. **Type** "press Go to the widgets page".
       **Expect:** the box is gone before the new page shows, with no flash on it.
+  *(Sejal, 2026-12-24, third look: worked right. Log: `pressControl | Link | ok`.)*
 
-- [ ] **11.20** *(R3, box 11.5.)* **Say** "search the web for lofi".
+- [x] **11.20** *(R3, box 11.5.)* **Say** "search the web for lofi".
       **Expect:** it says what lofi is, with a link to where it found it. It doesn't ask you anything. No `[task]` line.
+  *(Sejal, 2026-12-24, third look: it said what lo-fi is, with a dictionary.com link, and asked nothing. Log: one search, no `[task]` line.)*
+
+**Result: 4 of 4, the same day,** which also ticks 6.1, 11.5 and 11.12: the first pass is 33 of 40, the re-watch 12 of 16. Two new
+findings, R4 and R5, fixed the same day.
+
+- [ ] **11.21** *(R4 and R5.)* Restart the app. Notepad. **Say** "show me how to turn on word wrap". Click **View**, then **File**
+      instead of Word wrap, then **View** again when it asks.
+      **Expect:** it shows you **Word wrap** again, and your click on it ends the walkthrough. It doesn't say it was going round.
+      Log: `outcome gone`, then two of `outcome clicked`.
 
 **Still open from the pass, not tied to a fix:** 1.2 (Edge, optional), 2.2 (the agent's Chrome), 4.4 (Get the report), 9.3
 (the guard's tag), and 10.1 and 10.3, which need your own look.
@@ -416,15 +431,21 @@ they were found.
 
 **From the re-watch (2026-12-24):**
 
-- **R1 (11.9, 11.13): the box stayed where a control had been.** Fixed, waiting for 11.17 and 11.18.
+- **R1 (11.9, 11.13): the box stayed where a control had been.** Fixed, and seen in 11.17 and 11.18.
   - **Why it matters:** a browser's menu scrolls by itself while the mouse is near its arrow. In a throwaway Brave, one row
     more put **Exit** under the box drawn on Settings. That fits her first try, where Brave went away as she clicked. It also
     explains F16's box "on the arrow".
   - **Fix:** the control is looked for before the box is drawn and four times a second while it is up. Moved or closed: the
     box goes, and the window is read again. The look took 77 ms, and saw that move.
-- **R2 (11.12): the box flashed on the next page.** Fixed, waiting for 11.19. It was taken down in the same moment as the
+- **R2 (11.12): the box flashed on the next page.** Fixed, and seen in 11.19. It was taken down in the same moment as the
   click. Now the click waits 50 ms for the screen, and the last checks on the page come after that wait.
-- **R3 (11.5): a web search answered with a question.** Fixed, waiting for 11.20. The right tool ran, but the quick search model
+- **R4 (11.18): the wrong menu once was "going round in circles".** Fixed, waiting for 11.21. View, Word wrap, View, Word wrap is
+  two steps in turn, which the rule stops. But she never clicked the first Word wrap: its menu had closed. A step like that is
+  no longer counted in turn. If it keeps happening, it stops at the third **View**.
+- **R5 (11.17): the steps were numbered 1, 3, 4.** Fixed. Step 2 was a scroll, over before it can be seen. A scroll now has the number
+  of the step it is for.
+- **Not explained:** a run just before 11.18's ended as done after her click on View alone. She did not report it.
+- **R3 (11.5): a web search answered with a question.** Fixed, and seen in 11.20. The right tool ran, but the quick search model
   asked what she meant by a one-word search, without searching. Its instructions now say to search for a bare topic and
   never ask back. On 20 real searches: the old wording asked 6 of 6, the new one 0 of 14.
 

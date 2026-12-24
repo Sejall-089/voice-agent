@@ -13,7 +13,7 @@ import { TASK_LIMITS, TaskBudget, TaskClock, boundSentence, type Bound, type Tas
 import { taskWindow } from "./controls.ts";
 import type { TaskLock } from "./lock.ts";
 import { taskLine, type TaskLogEntry } from "./log.ts";
-import { SHOW_TOOLS, allowedIn, menuFor } from "./menus.ts";
+import { BOTH_TOOLS, SHOW_TOOLS, allowedIn, menuFor } from "./menus.ts";
 import { buildTaskRequest, type StepOutcome, type TaskHistoryEntry } from "./request.ts";
 import type { TaskControl, TaskFacts, TaskMode, TaskModel, TaskWindow, TaskWindowReader } from "./types.ts";
 import { NO_PRESSES, PRESS_WAIT_MS, type PressWatch } from "./press.ts";
@@ -250,6 +250,9 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
   const history: TaskHistoryEntry[] = [];
   // M45g. Every step run, as the going-round rules compare them.
   const past: PastStep[] = [];
+  // M45 R5 (Sejal's look, 2026-12-24: "1, 3, 4 and there's no 2nd step"). Scrolls so far. One is over before it can be
+  // seen, so it has the number of the step it is for. Every bound still counts it.
+  let scrolls = 0;
   let round = 0;
   setup.window.start?.(mode, { tab: args.tab ?? null, wanted: `${instruction} ${goal}`, paused: () => gate.isPaused() });
   // The notch's Stop, or Cancel on the browser's bar: both end a model's answer and a wait on her at once.
@@ -377,8 +380,9 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     let ended: StepEnd | null = null;
     let handed = false;
     let elsewhere: "elsewhere" | "gone" | null = null;
+    const index = budget.steps - scrolls;
     const ran = await runStep(tool, answer.input, {
-      index: budget.steps,
+      index,
       gate,
       task: {
         instruction,
@@ -386,7 +390,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
         window,
         mode,
         clock,
-        index: budget.steps,
+        index,
         signal,
         pausing: gate.pausing(),
         presses: setup.presses ?? NO_PRESSES,
@@ -444,6 +448,8 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
       }
     }
 
+    if (BOTH_TOOLS.includes(tool.name)) scrolls += 1;
+    if ((elsewhere as "elsewhere" | "gone" | null) === "gone") past[past.length - 1] = { ...step, gone: true };
     let outcome: StepOutcome;
     switch (ran.status) {
       case "ok":

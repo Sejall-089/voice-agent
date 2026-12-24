@@ -350,6 +350,32 @@ describe("a walkthrough step (pointTo)", () => {
       expect(w.feed.listening).toBe(0);
     });
 
+    // M45 R4, as she did it: View, File instead of Word wrap, View, Word wrap. Number 11 stands in for Word wrap.
+    it("the wrong menu once is not going round: after View again, the same item is pointed at again", async () => {
+      const hands = new FakeHands();
+      const replies = [12, 11, 12, 11].map((number) => call("pointTo", { number }));
+      const w = world({ replies: [...replies, call("done", { summary: "Done." })], hands });
+      const running = w.planner.run("show me how to turn on word wrap");
+      const pressBox = (): void => {
+        const { x, y } = w.screen.pointed.at(-1)!.rect;
+        w.feed.press(x + 2, y + 2);
+      };
+      for (let shown = 1; shown <= 4; shown += 1) {
+        while (w.screen.pointed.length < shown || w.feed.listening === 0) await tick();
+        if (shown !== 2) {
+          pressBox();
+        } else {
+          hands.there = [false];
+          w.timer.expire(CONTROL_LOOK_MS);
+          await tick(8);
+          w.timer.expire(GONE_GRACE_MS);
+        }
+        while (w.feed.listening > 0) await tick();
+      }
+      expect((await running).result).toBe("Done.");
+      expect(w.lines.filter((line) => line.includes("tool pointTo")).map((line) => /outcome (\w+)/.exec(line)?.[1])).toEqual(["clicked", "gone", "clicked", "clicked"]);
+    });
+
     it("has already moved when the box would be drawn: none is", async () => {
       const hands = new FakeHands();
       hands.there = [false];

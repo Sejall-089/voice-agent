@@ -7,7 +7,8 @@
 //     the same input), chosen twice before while the window read exactly as it does now. Whatever it did, it changed
 //     nothing that can be read.
 //   - TWO STEPS IN TURN: the steps' controls, with a step repeated at once counted once, end in X, Y, X, Y. F12's
-//     "menu, address bar, address bar, menu, address bar" is that, and is stopped at its fifth step.
+//     "menu, address bar, address bar, menu, address bar" is that, and is stopped at its fifth step. A step whose control
+//     went before she clicked it is left out (M45 R4, below): the first rule still counts it, so this has an end too.
 // A control is the same when its window or page, its type, its name and its automation id are: a control of another
 // page (a new document) or another window (a dialog) is another control.
 import type { ToolInput } from "../types.ts";
@@ -20,6 +21,9 @@ export interface PastStep {
   key: string;
   // The window as it read when the step was picked (readKey).
   read: string;
+  // M45 R4 (Sejal's look, 2026-12-24). What it pointed at moved or closed before she clicked it, so she never took the
+  // step. She opened another menu by mistake, was shown View again, and Word wrap after it was stopped as going round.
+  gone?: boolean;
 }
 
 // Where a round's window is: a page read over CDP by its document, one seen through UI Automation by its page, else the
@@ -62,7 +66,7 @@ export function readKey(window: TaskWindow): string {
 export function goesRound(past: readonly PastStep[], next: PastStep): boolean {
   if (past.filter((step) => step.key === next.key && step.read === next.read).length >= 2) return true;
   const keys: string[] = [];
-  for (const { key } of [...past, next]) if (keys[keys.length - 1] !== key) keys.push(key);
+  for (const { key } of [...past.filter((step) => step.gone !== true), next]) if (keys[keys.length - 1] !== key) keys.push(key);
   if (keys.length < 4) return false;
   const [a, b, c, d] = keys.slice(-4);
   return a !== b && a === c && b === d;

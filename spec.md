@@ -13096,7 +13096,15 @@ Post-v0:
               new one asked 0 of 8 and searched 8 of 8. Six ordinary questions on the new wording: all answered and searched,
               none hedged, 2.1 to 4.0 s;
             - 24 mutations on R1 and R2, all caught (two after their tests were tightened). 7,500 tests passed, 205 skipped. The
-              check scripts passed again. Her look is owed: 11.17 to 11.20.
+              check scripts passed again. **Her look, the same day: 11.17 to 11.20, 4 of 4,** so the first pass is 33 of 40 and the
+              re-watch 12 of 16. Live, Brave's menu moved under the box and it went (`outcome gone`), then came back on Settings;
+            - **R4, the wrong menu once was stopped as going round.** View, Word wrap (she opened File, so it closed), View, Word wrap
+              reads as two steps in turn (`core/task/circles.ts`). A step whose control went before she clicked it is left out
+              of that rule now, and still counts for "the same step a third time on the same read", so a repeated mistake
+              ends at the third View;
+            - **R5, the steps read 1, 3, 4.** The second was a scroll. A scroll has the number of the step it is for now, and
+              still counts towards the 15;
+            - 9 mutations on R4 and R5, all caught. 7,503 tests passed, 205 skipped; three check scripts passed again. Owed: 11.21.
           - **Gaps, named:**
             - the rules behind `[task for a site search]`, `[one task for several]` and `[walkthrough for show me how]` were not
               seen firing live: the model picked right by itself each time. The eval saw them;

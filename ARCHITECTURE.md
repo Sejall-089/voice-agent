@@ -1197,7 +1197,7 @@ or nothing.
   through `FIND`/`WEBFIND` (with `all`, since a page's rows out of view are marked off screen), or
   `DOM.scrollIntoViewIfNeeded`. A control out of view on a UI Automation read is refused until scrolled to
   (`requireInView`). `core/task/circles.ts` ends the run before a step that would go round: the same control a third
-  time on an unchanged read, or two in turn.
+  time on an unchanged read, or two in turn (a step whose control went before she clicked it is left out of "in turn").
 - **What asks (M45 F3, F4).** `facts.ts` reads from the page's structure whether a send is only a search (`isSearchForm`)
   and whether a tick only counts once its form is sent (`waitsForSend`). `risk.ts` decides with her own words
   (`asksToSearch`), and `act.ts` judges the same rule again on the live page just before the click.
