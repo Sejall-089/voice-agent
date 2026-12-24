@@ -1,7 +1,7 @@
 # Keys: live checklist
 
 > **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked. Re-watch: 2 of 3** (1.3 and 3.3 seen fixed as R1 and R3). R2 stopped at another fault, now fixed: R5 seen,
-> R6 at the end is the one box left. A ticked
+> R7 at the end is the one box left. A ticked
 > box means **a person at the keyboard watched it happen in the running app**. No test or script earns a tick.
 > An open box means *not seen by a person*, not *failing*.
 >
@@ -163,3 +163,20 @@ is K4.
       **"save it with Ctrl+S and close it with Alt+F4"**
       **Expect:** no Save window and no question; Notepad closes, and it says "The window closed, so I stopped there. I did 2 steps."
       Log: `outcome closed`.
+  *(Sejal, 2026-12-24, open: Notepad closed and the ending was right: "The window closed, so I stopped there. I did 6 steps.", `outcome closed`. K7's fix is
+  seen. But there was a Save window, Enter was asked about twice, and Ctrl+S was pressed twice more. Finding K8.)*
+
+**K8 (R6). Too many steps around the Save window.** Two causes, both ours:
+- **The model wasn't told which key it had pressed**, only "pressKeys: it worked", so it saved again. **Fixed:** the steps so far name the key.
+- **Enter was asked about for the wrong window.** The Save window came up while Notepad was being read. Windows lists a dialog's controls in the window
+  behind it too (seen with two test windows), so the model picked Enter for the Save window while the app held Notepad. It asked, and after her yes it
+  refused, because Notepad wasn't in front; then it asked again. The log shows this for every first Enter she approved there. **Fixed:** when another of the
+  task's own windows has come up in front during the read, that one is read instead.
+
+The Save window itself isn't from the app: in one of her tries the same Ctrl+S saved with none (17:09 in the log). Notepad shows it for a note
+that has no file yet. One question before Enter there stays (K4).
+
+- [ ] **R7** A **new** Notepad note, never saved, with a few words in it. Type: **"save it with Ctrl+S and close it with Alt+F4"**. When it asks about Enter, say yes; when it
+      points at Save, click it. Either is fine.
+      **Expect:** at most one question, Ctrl+S pressed once, then Notepad closes by itself.
+      Log: `another of its windows came up while it was read`, one `key Ctrl+S`, `outcome closed`.

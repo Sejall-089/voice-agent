@@ -119,6 +119,8 @@ export const HAND_BACK_WAIT_MS = 600;
 const HAND_BACK_POLL_MS = 100;
 // How many windows may close while they are being read before it is a failure after all.
 const CLOSED_LIMIT = 2;
+// How many times a window that came up over the one just read is read instead.
+const COVERED_LIMIT = 2;
 // How long a window that has left the screen is given to be gone (scripts/alt-f4-recon.ps1: Notepad was, within 2 s).
 export const CLOSING_LIMIT_MS = 2_000;
 // M45d. How long an app's window is waited for, and how long before one that was already open is taken as the answer.
@@ -242,16 +244,32 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     if (this.current === null || this.root === null) return await this.readFirst();
     // She pressed Save in the window that was being read, and it closed (her live look, 2026-12-24, 3.2). That is no failure:
     // what comes to the front in its place is judged and read instead.
-    for (let closed = 0; ; closed += 1) {
+    let covered = 0;
+    for (let closed = 0; ; ) {
       const handle = await this.inFront(this.current, this.root);
+      let read: TaskWindowRead | TaskWindow;
       try {
-        return await this.readAt(handle, true);
+        read = await this.readAt(handle, true);
       } catch (error) {
         if (closed === CLOSED_LIMIT || (await this.host.rectOf(handle)) !== null) throw error;
+        closed += 1;
         this.host.log("[task] the window closed while it was read");
         await this.cameToFront((now) => now.handle !== 0 && now.handle !== handle);
+        continue;
       }
+      if (covered === COVERED_LIMIT || !(await this.isCovered(handle))) return read;
+      covered += 1;
+      this.host.log("[task] another of its windows came up while it was read");
     }
+  }
+
+  // Keys K8. Has another of the task's own windows come up in front of the one just read? Notepad's Save window came up while
+  // Notepad was read: its controls were in Notepad's list, and every key and press meant for them was then for a window that
+  // was not in front. A page is read by its browser's window, whatever bubble is over it.
+  private async isCovered(handle: number): Promise<boolean> {
+    if (this.onPage || this.onPlain) return false;
+    const front = await this.host.front();
+    return front.handle !== handle && judgeFront(front, this.root!, this.host.ownWindows()) === "task";
   }
 
   // The window to read this round, judged by whose is in front.

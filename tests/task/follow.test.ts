@@ -228,6 +228,38 @@ describe("later rounds", () => {
     expect(host.calls.filter((call) => call === `read ${NOTEPAD}`).length).toBe(11);
   });
 
+  // Keys K8 (her look, 2026-12-24, R6). Ctrl+S, Notepad read, and its Save window up by the end of the read: Enter was then asked
+  // about for Notepad, and refused after her yes because Notepad was not in front.
+  describe("another window comes up in front while one is being read", () => {
+    it("one of the task's own is read instead", async () => {
+      const { host, window } = await afterFirst("do");
+      host.comesUpOver.set(NOTEPAD, [FONT_DIALOG]);
+      await expect(window.read()).resolves.toMatchObject({ handle: FONT_DIALOG, title: "Font" });
+      expect(await window.stillInFront()).toBe(true);
+      expect(host.lines).toContain("[task] another of its windows came up while it was read");
+    });
+
+    it("another app's, or one of ours, is not: what was read is what is judged before the act, as before", async () => {
+      for (const up of [OTHER, ISLAND]) {
+        const { host, window } = await afterFirst("do");
+        host.comesUpOver.set(NOTEPAD, [up]);
+        await expect(window.read()).resolves.toMatchObject({ handle: NOTEPAD });
+        expect(host.calls).not.toContain(`read ${OTHER}`);
+      }
+    });
+
+    it("two that keep covering each other are given up on after two", async () => {
+      const { host, window } = await afterFirst("do");
+      const other = 102;
+      host.all.set(other, { ...host.all.get(FONT_DIALOG)! });
+      host.comesUpOver.set(NOTEPAD, [FONT_DIALOG]);
+      host.comesUpOver.set(FONT_DIALOG, [other, other]);
+      host.comesUpOver.set(other, [FONT_DIALOG, FONT_DIALOG]);
+      await window.read();
+      expect(host.lines.filter((line) => line.includes("came up while it was read"))).toHaveLength(2);
+    });
+  });
+
   // Her live look, 2026-12-24 (3.2): she pressed Save in the Save window, and the task stopped with "couldn't read". Seen
   // again with two real windows: the first read answers, the window goes, the second read fails.
   describe("the window closes while it is being read", () => {

@@ -380,6 +380,18 @@ describe("a browser window, round after round", () => {
     await expect(window.read()).rejects.toBeInstanceOf(SwitchedAway);
   });
 
+  // Keys K8. A list or bubble of the browser's own is in front of its window: the page is still what is read, and once.
+  it("a bubble of the browser's over the page: the page is read once, not again and again", async () => {
+    const { pc, window } = await inChrome();
+    pc.list.push({ ...pc.all().find(({ handle }) => handle === HERS)!, handle: 77, title: "" });
+    // Up only once the read has begun.
+    let looks = 0;
+    pc.front = async () => ({ handle: (looks += 1) === 1 ? HERS : 77, rootOwner: HERS });
+    pc.lines.length = 0;
+    expect(((await window.read()) as TaskWindow).title).toBe("Links");
+    expect(pc.lines.filter((line) => line.includes("came up while it was read"))).toEqual([]);
+  });
+
   it("a tab she opened herself ends it", async () => {
     const { chrome, window } = await inChrome();
     chrome.tab(HERS, "form");

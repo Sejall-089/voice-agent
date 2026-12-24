@@ -504,7 +504,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
         outcome = { kind: "failed" };
     }
     log({ tool: tool.name, controlType, tier, outcome: outcome.kind, ms });
-    history.push({ tool: tool.name, control: answer.control, outcome });
+    history.push({ tool: tool.name, control: answer.control, ...(combo === null ? {} : { key: combo.label }), outcome });
 
     // After an act in "Do it": wait for the window to settle, and stop if she has switched windows.
     if (mode === "do" && outcome.kind === "ok") {

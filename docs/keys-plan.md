@@ -176,6 +176,11 @@ pressed on a site.
 - Full suite: 7,655 passed. Mutation pass: 12 rules broken, 12 caught. `web-task-check` and `extension-check` passed. `plain-task-check` failed 13 lines once,
   from its first act on, then passed 38 of 38 twice with its window watched as being in front: most likely the window had lost the front (not proven).
 
+**R6 (2026-12-24):** the ending is right; two more fixes (K8)
+- **The steps so far name the key** (`request.ts`, `historyLine`). A change to what the model is told, checked by tests only: no real-model eval was run.
+- **A window of the task's own that comes up during the read is read instead** (`follow.ts`, `isCovered`), at most twice in a round.
+- Full suite: 7,659 passed. Mutation pass: 7 rules broken, 7 caught, one only after a test was added for it (a browser's bubble over a page).
+
 **Open, needs her say:** the buttons of Windows' older dialogs reach the app as "Pane" with no action (K4). Fixing it would let a task press Yes, Save or
 Delete in them, so it needs its own plan.
 

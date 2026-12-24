@@ -50,6 +50,9 @@ export type StepOutcome =
 export interface TaskHistoryEntry {
   tool: string;
   control: TaskControl | null;
+  // Keys K8. The key it pressed, by its name on the closed list. Without it the model was told only that "pressKeys" worked,
+  // and saved again.
+  key?: string;
   outcome: StepOutcome;
 }
 
@@ -208,7 +211,8 @@ function outcomeWords(outcome: StepOutcome): string {
 
 export function historyLine(index: number, entry: TaskHistoryEntry): string {
   const on = entry.control === null ? "" : ` on "${screenText(entry.control.name)}"`;
-  return `${index}. ${entry.tool}${on}: ${outcomeWords(entry.outcome)}.`;
+  const key = entry.key === undefined ? "" : ` ${entry.key}`;
+  return `${index}. ${entry.tool}${key}${on}: ${outcomeWords(entry.outcome)}.`;
 }
 
 export function buildTaskRequest(args: {

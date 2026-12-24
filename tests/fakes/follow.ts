@@ -62,6 +62,8 @@ export class FakeHost implements FollowHost {
   // This window closes just after it is read, and `next` has the front `lagMs` later (nothing has it until then). As her
   // reader reports it: the next read of it fails, and it has no place. `chain`: so does each one that comes up after it.
   closesAfterRead: { handle: number; next: number; lagMs: number; chain?: boolean } | null = null;
+  // Each time `over` is read, the next of these comes up in front of it, as Notepad's Save window does a moment after Ctrl+S.
+  readonly comesUpOver = new Map<number, number[]>();
   // Still there, and can't be read.
   readonly unreadable = new Set<number>();
 
@@ -89,6 +91,8 @@ export class FakeHost implements FollowHost {
       this.landsAt = { at: this.clock + lagMs, handle: next };
       this.closesAfterRead = chain === true ? { handle: next, next: next + 1, lagMs, chain } : null;
     }
+    const up = this.comesUpOver.get(handle)?.shift();
+    if (up !== undefined) this.foreground = up;
     const elements = window.reads.length > 1 ? window.reads.shift()! : window.reads[0]!;
     return { title: window.title, windowRect: window.rect, elements };
   }

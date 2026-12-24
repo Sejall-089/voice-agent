@@ -286,6 +286,7 @@ describe("one round's request", () => {
         { tool: "pressKeys", control: null, outcome: { kind: "refused", sentence: "That key isn't one I press." } },
         { tool: "pointTo", control: view, outcome: { kind: "clicked" } },
         { tool: "toggleControl", control: view, outcome: { kind: "failed" } },
+        { tool: "pressKeys", control: null, key: "Ctrl+S", outcome: { kind: "ok" } },
       ],
       reask: true,
     });
@@ -293,6 +294,7 @@ describe("one round's request", () => {
     expect(request).toContain("2. pressKeys: it was not done: That key isn't one I press..");
     expect(request).toContain('3. pointTo on "View": the user clicked it.');
     expect(request).toContain('4. toggleControl on "View": it failed.');
+    expect(request).toContain("5. pressKeys Ctrl+S: it worked.");
     expect(request.endsWith(REASK_LINE)).toBe(true);
   });
 

@@ -307,7 +307,7 @@ describe("refusals before anything is acted on", () => {
     expect(w.screen.pointed).toEqual([]);
     expect(w.model.requests[1]).toContain(`1. pressControl on "View": it was not done: ${sentence}.`);
     expect(w.model.requests[2]).toContain(`2. typeText: it was not done: ${sentence}.`);
-    expect(w.model.requests[3]).toContain(`3. pressKeys: it was not done: ${sentence}.`);
+    expect(w.model.requests[3]).toContain(`3. pressKeys Tab: it was not done: ${sentence}.`);
   });
 
   it("refuses an action the control does not offer, and acts on nothing", async () => {
@@ -364,7 +364,7 @@ describe("F10: a refusal comes before any confirm or line, never after an approv
     expect(w.shell.confirmMessages).toEqual([]);
     expect(w.gate.said).toEqual([]);
     expect(w.hands.calls).toEqual([]);
-    expect(w.model.requests[1]).toContain("1. pressKeys: it was not done: ");
+    expect(w.model.requests[1]).toContain("1. pressKeys Delete: it was not done: ");
   });
 
   it.each(KINDS)("a risky control in a %s window: no dialog, no line, nothing pressed", async (target) => {
@@ -399,7 +399,7 @@ describe("F10: a refusal comes before any confirm or line, never after an approv
     const w = world({ target: "desktop", confirms: [true], replies: [call("pressKeys", { keys: "Delete" }), call("cannot", { reason: "x" })] });
     await w.planner.run("Delete this file.");
     expect(w.shell.confirmMessages).toEqual([]);
-    expect(w.model.requests[1]).toContain("1. pressKeys: it was not done: I don't act on the taskbar or the desktop.");
+    expect(w.model.requests[1]).toContain("1. pressKeys Delete: it was not done: I don't act on the taskbar or the desktop.");
   });
 
   it("a greyed-out risky control in an ordinary window: refused before its dialog", async () => {
