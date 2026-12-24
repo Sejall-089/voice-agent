@@ -22,6 +22,8 @@ export type TaskLogOutcome =
   | "cannot"
   | "bound"
   | "switched"
+  // Keys K7: the task's own window closed.
+  | "closed"
   | "read-failed"
   | "model-failed"
   // M44c: no press inside the box within the wait, or presses could not be watched.

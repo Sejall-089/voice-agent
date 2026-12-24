@@ -67,11 +67,11 @@ export class FakeTaskWindow implements TaskWindowReader {
   public reads = 0;
   public afterActs = 0;
   private readonly windows: (TaskWindowRead | TaskWindow)[];
-  private readonly after: ("same" | "switched")[];
+  private readonly after: ("same" | "switched" | "closed")[];
 
   // `windows`: what each read returns, in order; the last is repeated. `after`: each afterAct's answer, "same"
   // when the queue is empty.
-  constructor(windows: (TaskWindowRead | TaskWindow)[], after: ("same" | "switched")[] = [], private readonly failRead = false) {
+  constructor(windows: (TaskWindowRead | TaskWindow)[], after: ("same" | "switched" | "closed")[] = [], private readonly failRead = false) {
     this.windows = [...windows];
     this.after = [...after];
   }
@@ -88,7 +88,7 @@ export class FakeTaskWindow implements TaskWindowReader {
     return next;
   }
 
-  // M44e. What each read throws, in order (the real reader's NotBroughtBack and SwitchedAway); `undefined`: none.
+  // M44e. What each read throws, in order (the real reader's NotBroughtBack, SwitchedAway and WindowClosed); `undefined`: none.
   public readThrows: (Error | undefined)[] = [];
   // M44e. The modes `start` was called with, and what `focusLost` answers.
   public readonly started: string[] = [];
@@ -123,7 +123,7 @@ export class FakeTaskWindow implements TaskWindowReader {
     return this.windows.length > 1 ? this.windows.shift()! : this.windows[0]!;
   }
 
-  async afterAct(): Promise<"same" | "switched"> {
+  async afterAct(): Promise<"same" | "switched" | "closed"> {
     await delay(2);
     this.afterActs += 1;
     return this.after.shift() ?? "same";

@@ -21,8 +21,8 @@ import { NO_HANDS, type TaskHands } from "./act.ts";
 import type { Keyboard } from "./keyboard.ts";
 import { keyNote, placeMatters, whyKeyAsks } from "./keyRisk.ts";
 import { comboIn, KEY_PRESSER } from "./keys.ts";
-import { KeyWishes } from "./keyWords.ts";
-import { NotBroughtBack, SwitchedAway } from "./follow.ts";
+import { KeyWishes, keyWordsIn } from "./keyWords.ts";
+import { NotBroughtBack, SwitchedAway, WindowClosed } from "./follow.ts";
 import { NOTHING_OPENS, type TaskOpener } from "./open.ts";
 import { PageRefused, TabUnclear } from "../web/pages.ts";
 import { PageAsked } from "../web/watch.ts";
@@ -119,6 +119,8 @@ export type TaskEnd =
   | { kind: "expired"; steps: number }
   | { kind: "declined"; steps: number }
   | { kind: "switched"; steps: number }
+  // Keys K7. The task's own window closed. `asked`: her words asked for something to be closed, so this is no refusal.
+  | { kind: "closed"; asked: boolean; steps: number }
   | { kind: "no-press"; steps: number }
   | { kind: "asked"; steps: number }
   // M45d. A page nothing is done in, or a tab that could not be told: `sentence` is one of core/web/pages.ts's.
@@ -132,6 +134,8 @@ export const MODEL_FAILED = "I couldn't reach the model, so I stopped.";
 export const TWO_BAD_ANSWERS = "I couldn't work out the next step, so I stopped.";
 export const NOT_IN_THIS_MODE = "I was only showing you the steps, so I stopped instead of doing one.";
 export const SWITCHED = "You switched windows, so I stopped.";
+// Says only what is known. Whether everything she asked for was done by then is not.
+export const WINDOW_CLOSED = "The window closed, so I stopped there.";
 export const STOPPED = "Stopped.";
 export const BAR_CANCELLED = "You stopped it from the browser's bar.";
 export const DECLINED_STEP = "You didn't approve that, so I stopped.";
@@ -168,6 +172,8 @@ export function endSentence(end: TaskEnd, limits: TaskLimits = TASK_LIMITS): str
       return `${DECLINED_STEP} ${stepsDone(end.steps)}`;
     case "switched":
       return `${SWITCHED} ${stepsDone(end.steps)}`;
+    case "closed":
+      return end.steps === 0 ? `${WINDOW_CLOSED} Nothing was done.` : `${WINDOW_CLOSED} I did ${end.steps} ${end.steps === 1 ? "step" : "steps"}.`;
     case "no-press":
       return `${NO_PRESS} ${stepsDone(end.steps)}`;
     case "asked":
@@ -275,6 +281,7 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
   // M44e. A window found not in front ends the run as switched, unless the reason was the keyboard not coming back.
   const switched = (steps: number): TaskEnd =>
     setup.window.focusLost?.() === true ? { kind: "failed", why: "focus", steps } : { kind: "switched", steps };
+  const windowClosed = (): TaskEnd => ({ kind: "closed", asked: keyWordsIn(instruction).close !== "no", steps: budget.steps });
   const bound = (which: Bound): TaskEnd => {
     log({ tool: null, controlType: null, tier: null, outcome: "bound", detail: which, ms: 0 });
     return { kind: "bound", bound: which, steps: budget.steps };
@@ -310,6 +317,10 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
       if (error instanceof NotBroughtBack) {
         log({ tool: null, controlType: null, tier: null, outcome: "focus-lost", ms: now() - readStarted });
         return { kind: "failed", why: "focus", steps: budget.steps };
+      }
+      if (error instanceof WindowClosed) {
+        log({ tool: null, controlType: null, tier: null, outcome: "closed", ms: now() - readStarted });
+        return windowClosed();
       }
       if (error instanceof SwitchedAway) {
         log({ tool: null, controlType: null, tier: null, outcome: "switched", ms: now() - readStarted });
@@ -499,9 +510,9 @@ async function runRounds(args: RunArgs): Promise<TaskEnd> {
     if (mode === "do" && outcome.kind === "ok") {
       const settled = await setup.window.afterAct();
       // Paused as the step ended: where she is now is not her leaving the task.
-      if (settled === "switched" && !gate.isPaused()) {
-        log({ tool: tool.name, controlType, tier, outcome: "switched", ms: 0 });
-        return { kind: "switched", steps: budget.steps };
+      if (settled !== "same" && !gate.isPaused()) {
+        log({ tool: tool.name, controlType, tier, outcome: settled, ms: 0 });
+        return settled === "closed" ? windowClosed() : { kind: "switched", steps: budget.steps };
       }
     }
   }

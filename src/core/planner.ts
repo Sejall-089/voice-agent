@@ -760,7 +760,7 @@ export class Planner {
   private async endTask(instruction: string, mode: "show" | "do", end: TaskEnd, setup: TaskSetup): Promise<PlannerOutcome> {
     const result = endSentence(end, setup.limits);
     const status: ActionStatus =
-      end.kind === "done"
+      end.kind === "done" || (end.kind === "closed" && end.asked)
         ? "ok"
         : end.kind === "stopped" || end.kind === "declined"
           ? "cancelled"

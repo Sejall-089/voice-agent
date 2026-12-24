@@ -73,6 +73,14 @@ export class SwitchedAway extends Error {
   }
 }
 
+// Keys K7. The task's own window is gone: a step closed it, or it closed. Not her moving on, though the run ends either way.
+export class WindowClosed extends Error {
+  constructor() {
+    super("the task's window closed");
+    this.name = "WindowClosed";
+  }
+}
+
 // What the reader needs from main (the UIA host, the input host, the island). Async throughout, as the real ones are.
 export interface FollowHost {
   // The window the hotkey snapshotted for this instruction, or null when there was none.
@@ -111,6 +119,8 @@ export const HAND_BACK_WAIT_MS = 600;
 const HAND_BACK_POLL_MS = 100;
 // How many windows may close while they are being read before it is a failure after all.
 const CLOSED_LIMIT = 2;
+// How long a window that has left the screen is given to be gone (scripts/alt-f4-recon.ps1: Notepad was, within 2 s).
+export const CLOSING_LIMIT_MS = 2_000;
 // M45d. How long an app's window is waited for, and how long before one that was already open is taken as the answer.
 export const LAUNCH_LIMIT_MS = 8_000;
 export const ALREADY_OPEN_MS = 2_500;
@@ -206,6 +216,28 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
   }
 
   async read(): Promise<TaskWindowRead | TaskWindow> {
+    try {
+      return await this.readNext();
+    } catch (error) {
+      const elsewhere = error instanceof SwitchedAway || error instanceof NotBroughtBack;
+      if (elsewhere && this.mode === "do" && (await this.closed())) throw new WindowClosed();
+      throw error;
+    }
+  }
+
+  // Is the window the task was in gone altogether? Asked only once the run is ending: it says why, never whether to go on.
+  // A closing window can be off the screen a moment before it is gone, and it still has a place until then. One that is on the
+  // screen is not closing, so her switching is told at once.
+  private async closed(): Promise<boolean> {
+    const { root } = this;
+    if (root === null) return false;
+    for (const until = this.host.now() + CLOSING_LIMIT_MS; ; await this.host.sleep(HAND_BACK_POLL_MS)) {
+      if ((await this.host.rectOf(root)) === null) return true;
+      if (this.host.now() >= until || (await this.host.windows()).some(({ handle }) => handle === root)) return false;
+    }
+  }
+
+  private async readNext(): Promise<TaskWindowRead | TaskWindow> {
     if (this.returning) await this.comeBack();
     if (this.current === null || this.root === null) return await this.readFirst();
     // She pressed Save in the window that was being read, and it closed (her live look, 2026-12-24, 3.2). That is no failure:
@@ -363,7 +395,7 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
 
   // After an act in "Do it": a window the act opens takes a moment to come up, so the front is watched until it
   // has not changed for SETTLE_STEADY_MS (at most SETTLE_LIMIT_MS), then judged.
-  async afterAct(): Promise<"same" | "switched"> {
+  async afterAct(): Promise<"same" | "switched" | "closed"> {
     if (this.root === null) return "switched";
     let last = await this.host.front();
     let steadySince = this.host.now();
@@ -378,7 +410,8 @@ export class FollowingTaskWindow implements TaskWindowReader, TaskOpener {
     }
     // One of ours in front is not her moving on: the next read gives the keyboard back.
     if (judgeFront(last, this.root, this.host.ownWindows()) !== "elsewhere") return "same";
-    return (await this.popUp(last)) ? "same" : "switched";
+    if (await this.popUp(last)) return "same";
+    return (await this.closed()) ? "closed" : "switched";
   }
 
   // M45d. Is the window in front one the task's own page opened, or went back to?

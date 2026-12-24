@@ -19,6 +19,7 @@ import {
   READ_FAILED,
   STOPPED,
   SWITCHED,
+  WINDOW_CLOSED,
   TWO_BAD_ANSWERS,
   startSentence,
   type TaskSetup,
@@ -26,7 +27,7 @@ import {
 import type { TaskFacts, TaskModelReply, TaskWindowRead } from "../../src/core/task/types.ts";
 import type { Tool } from "../../src/core/types.ts";
 import { FakeLLM } from "../FakeLLM.ts";
-import { NotBroughtBack, SwitchedAway } from "../../src/core/task/follow.ts";
+import { NotBroughtBack, SwitchedAway, WindowClosed } from "../../src/core/task/follow.ts";
 import { TASK_TOOL, TASK_TOOL_NAME, TASKS_NEED_OPENAI, type TaskOff } from "../../src/core/task/meta.ts";
 import { APP_IN_FRONT_LABEL, CHOOSE_SYSTEM } from "../../src/core/llm/prompt.ts";
 import { notSetUpSentence } from "../../src/core/setup.ts";
@@ -65,7 +66,7 @@ function world(options: {
   mode?: "show" | "do";
   replies: (TaskModelReply | "network-error" | "hang")[];
   windows?: TaskWindowRead[];
-  after?: ("same" | "switched")[];
+  after?: ("same" | "switched" | "closed")[];
   tools?: Tool[];
   facts?: TaskFacts;
   setup?: Partial<TaskSetup>;
@@ -374,6 +375,26 @@ describe("Stop, a switched window, and failures", () => {
     expect(outcome.result).toBe(`${SWITCHED} I did 1 step before that.`);
     expect(w.calls.length).toBe(1);
     expect(w.window.afterActs).toBe(1);
+  });
+
+  it("the window closes after an act: it stops there and says so, as done only when she asked for something to be closed", async () => {
+    const press = call("pressControl", { number: 12 });
+    const ended = async (words: string) => {
+      const w = world({ after: ["closed"], replies: [press, press] });
+      const { result, status } = await w.planner.run(words);
+      expect([w.calls.length, w.lines.some((line) => line.includes("outcome closed"))]).toEqual([1, true]);
+      return { result, status };
+    };
+    expect(await ended("save it and close it")).toEqual({ result: `${WINDOW_CLOSED} I did 1 step.`, status: "ok" });
+    expect(await ended("turn on word wrap")).toEqual({ result: `${WINDOW_CLOSED} I did 1 step.`, status: "refused" });
+  });
+
+  it("the window is found closed at the next read: the same", async () => {
+    const press = call("pressControl", { number: 12 });
+    const w = world({ replies: [press, press] });
+    w.window.readThrows = [undefined, new WindowClosed()];
+    expect(await w.planner.run("close Notepad")).toMatchObject({ result: `${WINDOW_CLOSED} I did 1 step.`, status: "ok" });
+    expect(w.calls.length).toBe(1);
   });
 
   it("stops when the window can't be read or the model can't be reached", async () => {

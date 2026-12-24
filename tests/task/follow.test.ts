@@ -14,6 +14,8 @@ import {
   NotBroughtBack,
   Paused,
   SwitchedAway,
+  WindowClosed,
+  CLOSING_LIMIT_MS,
   appNameOf,
   judgeFront,
 } from "../../src/core/task/follow.ts";
@@ -320,6 +322,64 @@ describe("afterAct: did the act keep her in the task's window?", () => {
       if (host.clock >= 150 + host.handBackLagMs && host.foreground === NOTEPAD) host.bringUp(OTHER);
     };
     expect(await window.afterAct()).toBe("switched");
+  });
+
+  // Keys K7 (her look, 2026-12-24, R4): Alt+F4 closed Notepad, and she was told she had switched windows.
+  it("the task's own window is gone: closed, whatever has the front, and the same from a dialog of its", async () => {
+    const { host, window } = await afterFirst();
+    host.close(NOTEPAD, OTHER);
+    expect(await window.afterAct()).toBe("closed");
+    const dialog = await afterFirst();
+    dialog.host.bringUp(FONT_DIALOG);
+    await dialog.window.read();
+    dialog.host.close(NOTEPAD, OTHER);
+    expect(await dialog.window.afterAct()).toBe("closed");
+  });
+
+  it("off the screen a moment before it is gone: waited for, and only for so long", async () => {
+    const { host, window } = await afterFirst();
+    host.close(NOTEPAD, OTHER, 1_500);
+    expect(await window.afterAct()).toBe("closed");
+    const hidden = await afterFirst();
+    hidden.host.close(NOTEPAD, OTHER, 60_000);
+    const from = hidden.host.clock;
+    expect(await hidden.window.afterAct()).toBe("switched");
+    expect(hidden.host.clock - from).toBeLessThanOrEqual(CLOSING_LIMIT_MS + 500);
+  });
+
+  it("still on the screen: her switching is told at once", async () => {
+    const { host, window } = await afterFirst();
+    host.bringUp(OTHER);
+    const from = host.clock;
+    expect(await window.afterAct()).toBe("switched");
+    expect(host.clock - from).toBeLessThanOrEqual(400);
+  });
+
+  it("only a dialog of the task's closes, and another app has the front: switched", async () => {
+    const { host, window } = await afterFirst();
+    host.bringUp(FONT_DIALOG);
+    await window.read();
+    host.all.delete(FONT_DIALOG);
+    host.bringUp(OTHER);
+    expect(await window.afterAct()).toBe("switched");
+  });
+
+  it("it goes later, before the next read: closed too, with another app or one of ours in front, and nothing else is read", async () => {
+    for (const next of [OTHER, ISLAND]) {
+      const { host, window } = await afterFirst();
+      host.close(NOTEPAD, next);
+      host.handBackWorks = false;
+      host.calls.length = 0;
+      await expect(window.read()).rejects.toBeInstanceOf(WindowClosed);
+      expect(host.calls.filter((entry) => entry.startsWith("read"))).toEqual([]);
+    }
+  });
+
+  it("Show me goes on to the window she is in, as before", async () => {
+    const { host, window } = reader("show");
+    await window.read();
+    host.close(NOTEPAD, OTHER);
+    await expect(window.read()).resolves.toMatchObject({ handle: OTHER });
   });
 
   it("before any read: switched (there is no task window to be in)", async () => {

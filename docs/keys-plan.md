@@ -171,6 +171,11 @@ pressed on a site.
   Opening a site, and going to a tab that is already loading, still wait up to 10 seconds (`taskPages.ts`, `untilLoaded`).
 - Mutation pass: 10 rules broken, 10 caught. `ComboApart` itself is C# in the host script, which no test reaches: the check script and her look cover it.
 
+**Her last look (2026-12-24):** R5 done; Alt+F4 closes Notepad (R4), and one more fix (K7)
+- **The task's own window closing is not her switching** (`follow.ts`, `WindowClosed`; `engine.ts`, the end `closed`). The run still ends there.
+- Full suite: 7,655 passed. Mutation pass: 12 rules broken, 12 caught. `web-task-check` and `extension-check` passed. `plain-task-check` failed 13 lines once,
+  from its first act on, then passed 38 of 38 twice with its window watched as being in front: most likely the window had lost the front (not proven).
+
 **Open, needs her say:** the buttons of Windows' older dialogs reach the app as "Pane" with no action (K4). Fixing it would let a task press Yes, Save or
 Delete in them, so it needs its own plan.
 

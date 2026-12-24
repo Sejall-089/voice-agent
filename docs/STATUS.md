@@ -4,7 +4,7 @@
 leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, and M42 to M45. **Published:** 1.0.0-beta.5. M43 to M45 came after it.
-**Tests:** 7,647 passed, 205 skipped, 291 files.
+**Tests:** 7,655 passed, 205 skipped, 291 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
@@ -12,9 +12,8 @@ with the cost stated first.
 ## Next, in this order
 
 1. **Keys: a task asks only before a risky key.** Built and checked by script 2026-12-24 (`docs/keys-plan.md`). Her live look: 9 of 12.
-   Re-watch: 2 of 3.
-   Two more faults found and fixed (Alt+F4 in Notepad, a page that never finishes loading). They wait for a last look at 2 boxes, R4 and R5:
-   `docs/keys-live-checklist.md`, at the end.
+   Its re-watches
+   found and fixed four more faults. One box is left, R6 (what it says once it has closed the window): `docs/keys-live-checklist.md`, at the end.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. After it: M47 to M51 (`docs/capabilities-roadmap.md`).
 

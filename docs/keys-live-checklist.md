@@ -1,7 +1,7 @@
 # Keys: live checklist
 
-> **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked. Re-watch: 2 of 3** (1.3 and 3.3 seen fixed as R1 and R3). R2 stopped at another fault, now fixed: 2 boxes
-> at the end, R4 and R5. A ticked
+> **FIRST PASS DONE, 2026-12-24, by Sejal: 9 of 12 ticked. Re-watch: 2 of 3** (1.3 and 3.3 seen fixed as R1 and R3). R2 stopped at another fault, now fixed: R5 seen,
+> R6 at the end is the one box left. A ticked
 > box means **a person at the keyboard watched it happen in the running app**. No test or script earns a tick.
 > An open box means *not seen by a person*, not *failing*.
 >
@@ -146,5 +146,20 @@ Restart the app first. **Type** the sentences.
 - [ ] **R4** Open two.txt and type a few words in it. Close any other Notepad tab you want to keep open, because Alt+F4 closes the whole window.
       Then: **"save it with Ctrl+S and close it with Alt+F4"**
       **Expect:** saved, then Notepad closes, with no question, and it says it's done. Log: one `key Alt+F4 | asks no`, then `done`.
-- [ ] **R5** Google's home page, in the browser with the extension: **"put otters in the search box and press Enter"**
+  *(Sejal, 2026-12-24, open: Alt+F4 closed Notepad, first time, with no question, so K5's fix is seen. Before it a Save window came up, with a
+  question before Enter and a box on Save. And the task ended with "You switched windows". Finding K7.)*
+- [x] **R5** Google's home page, in the browser with the extension: **"put otters in the search box and press Enter"**
       **Expect:** the results, and it says it's done a few seconds later. Stay on that window. Log: `key Enter` in well under 10000 ms, then `done`.
+  *(Sejal, 2026-12-24: done right. Log: `key Enter | on TEXTAREA (search) | asks no`, 4186 ms, then `done`.)*
+
+**K7 (R4). It closed Notepad, then said "You switched windows".** With Notepad gone another window has the front, and any other window in front counted as
+her leaving. **Fixed:** when the task's own window is gone, it says "The window closed, so I stopped there. I did 4 steps.", and it counts as done when her words
+asked to close something. It still never goes on in the window that comes up next. A window that has left the screen is given up to 2 seconds
+to be gone.
+The Save window: Notepad shows one for a note that isn't saved as a file yet, so that was most likely such a note (not checked). The question before Enter there
+is K4.
+
+- [ ] **R6** two.txt, opened from your **keys test** folder, with a few words typed in it. Close any other Notepad tab you want to keep open. Type:
+      **"save it with Ctrl+S and close it with Alt+F4"**
+      **Expect:** no Save window and no question; Notepad closes, and it says "The window closed, so I stopped there. I did 2 steps."
+      Log: `outcome closed`.

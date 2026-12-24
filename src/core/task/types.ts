@@ -88,8 +88,9 @@ export interface TaskWindowReader {
   read(): Promise<TaskWindowRead | TaskWindow>;
   // After an act: wait for the window to settle (recon R5: up to 3 s), then say whether the window in front is
   // still the one acted in, or one that appeared because of the act ("same"), or one she switched to
-  // ("switched"). Never called in show mode, where her own click moves things on.
-  afterAct(): Promise<"same" | "switched">;
+  // ("switched"), or whatever came up when the task's own window closed ("closed"). Never called in show mode, where
+  // her own click moves things on.
+  afterAct(): Promise<"same" | "switched" | "closed">;
   // M44c. Is the window this round read still the one in front, where it was? Asked by pointTo just before it
   // draws, so a box is never drawn over a window she has switched to (M15's asymmetry, pointAt.ts step 4). A
   // check that cannot say is false.

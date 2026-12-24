@@ -100,6 +100,7 @@ export class FakeHost implements FollowHost {
   }
   async rectOf(handle: number): Promise<NativeRect | null> {
     await tick();
+    this.land();
     return this.all.get(handle)?.rect ?? null;
   }
   async handBack(target: number, own: readonly number[]): Promise<void> {
@@ -113,7 +114,7 @@ export class FakeHost implements FollowHost {
   async windows(): Promise<readonly OpenWindow[]> {
     await tick();
     return [...this.all]
-      .filter(([handle, window]) => window.rootOwner === handle && window.title !== "")
+      .filter(([handle, window]) => window.rootOwner === handle && window.title !== "" && !this.hidden.has(handle))
       .map(([handle, window]) => ({ handle, pid: window.facts.pid, title: window.title, image: window.facts.image, rect: window.rect }));
   }
   // The input host's own rule: only while the window it was told of is the one in front.
@@ -137,11 +138,20 @@ export class FakeHost implements FollowHost {
   log(line: string): void {
     this.lines.push(line);
   }
+  // Off the screen, and still there until this time: it has a place, and is not listed (measured on a real window, 2026-12-24).
+  readonly hidden = new Map<number, number>();
+  // A window closes, with the ones it owns, and `next` has the front. It is gone `lagMs` after it leaves the screen.
+  close(root: number, next: number, lagMs = 0): void {
+    for (const [handle, { rootOwner }] of [...this.all]) if (rootOwner === root) this.hidden.set(handle, this.clock + lagMs);
+    this.foreground = next;
+    this.land();
+  }
   // Her own click, or a window an act opened, coming to the front.
   bringUp(handle: number): void {
     this.foreground = handle;
   }
   private land(): void {
+    for (const [handle, goneAt] of [...this.hidden]) if (this.clock >= goneAt) (this.hidden.delete(handle), this.all.delete(handle));
     if (this.landsAt !== null && this.clock >= this.landsAt.at) {
       this.foreground = this.landsAt.handle;
       this.landsAt = null;
