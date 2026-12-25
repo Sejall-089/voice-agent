@@ -33,7 +33,7 @@ const ROUGH = "hey, the build is broke again, someone needs to fix it asap, i ca
 const NOTES = "standup: login fix merged, search still slow on big accounts, demo moved to thursday";
 
 // The installed app's menu with nothing but a key: every feature a stub with its installed-app sentence.
-const sentence = (feature: Feature): string => notSetUpSentence(feature, true);
+const sentence = (feature: Feature): string => notSetUpSentence(feature);
 const connectorStubs = loadConnectorTools({
   configText: readFileSync(new URL("../../connectors.json", import.meta.url), "utf8"),
   readKey: () => undefined,

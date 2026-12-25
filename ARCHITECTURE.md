@@ -1260,6 +1260,21 @@ A routine is her words, a rule for its days and one or more times (`src/core/rou
   at the job gate and waits in the jobs notch, 24 hours or until the next run replaces it. Its yes still goes through `shell.confirm()`, which says when it was prepared.
 - **The page** (`routinesPage.ts`) sends ids, and words and a schedule for an edit, which goes through the same check. A deleted routine is hidden and not run at once, and deleted
   after its Undo (`undoDeletes.ts`, shared with History). Quitting names the next slot that would be lost (`quittingLoses`).
+
+## 4q. Signing in with Google (M47 part 2)
+
+`core/google/` decides, `main/google/` is the address on this PC and what the build put in.
+
+- **Which Google project** (`google.ts` `googleClient`): hers when both halves are set, else the app's, else none. The app's ID and secret come from the
+  repository's secrets when GitHub builds the installer (`release.yml`, `electron.vite.config.ts`, `appGoogle.ts`), and are nowhere else.
+- **Two sign-ins, one scope each.** A token is saved with the client it came from (`google.<service>.client`). With another client it is never used, and the page asks to sign in again.
+- **The flow** (`GoogleSignIn.ts`, `oauth.ts`): one at a time, five minutes, PKCE and `state`, a loopback listener that answers once. A request without the state is nothing, an `error` included.
+  What Google granted is checked against what was asked. No text of Google's is shown or logged.
+- **Asked at every request** (`GoogleAuth.ts`, `credentials()`), so Disconnect holds at once and signing in again needs no restart. The menu is still settled at start, so the first
+  sign-in does.
+- **Disconnect** clears here first. Google is told only when no other sign-in uses the same client, because its revoke ends all of that project's.
+- **The limit of 100.** Google shows it on its own page and sends the browser nowhere, so it looks like any sign-in that wasn't finished. The app says what it may be, and offers a ready-written issue.
+  `google-sign-in.json` on master, read before a new sign-in with the app's client, pauses new people.
 - **Starting with Windows** (`loginItem.ts`): turned on once by the installed app, then hers. The switch shows what Windows says, not what the app last asked. `--at-login` opens
   no window, and a restart she asks for drops it.
 

@@ -142,6 +142,12 @@ any app. It sees less of the page there, so:
   line of defence, the app's log file masks anything shaped like a key or token, and this run's
   own key values, before it writes a line. An exported log masks them again, along with email
   addresses and your Windows user folder (see PRIVACY.md).
+- **Signing in with Google** happens in your own browser, comes back to an address on this PC that is open only while a sign-in waits,
+  and is accepted once, with a value only this sign-in knows (`state`) and Google's PKCE check.
+  - **The app's own Google ID and secret can be dug out of the installer,** as with any desktop app; Google doesn't treat them as hidden.
+    They give no access to anyone's calendar. The worst someone can do is sign in as "Voice Agent" with their own program, and use up
+    the 100 people Google allows it.
+  - Another program running as you could read the token, as it could your keys.
 - **Prompt injection.** An email, a web page or a clipboard can contain text written to steer the
   model. That is why sending, filing and creating always stop at a confirm dialog that shows the
   exact action. Read the dialog before you press it.

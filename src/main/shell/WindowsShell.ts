@@ -638,14 +638,7 @@ export class WindowsShell implements OSShell, VoiceShell, SpeechShell {
   // covered in the page, which lights everything when the voice stops or after a wait.
   private echoOf(text: string, look: ResultLook | undefined): NotchEcho {
     const shown = look ?? ANSWER;
-    return { text, look: shown, willSpeak: this.speech !== null, button: buttonFor(shown, this.packaged) };
-  }
-
-  // M39b. Whether this is the installed app (main sets it from app.isPackaged): Google Calendar's
-  // not-set-up reply gets no button there (core/notch/look.ts setupButton).
-  private packaged = false;
-  setPackaged(packaged: boolean): void {
-    this.packaged = packaged;
+    return { text, look: shown, willSpeak: this.speech !== null, button: buttonFor(shown) };
   }
 
   // M43a. The pages the result on screen vouched for. Replaced by every result, so a page a past answer

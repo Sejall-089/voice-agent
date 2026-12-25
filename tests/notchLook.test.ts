@@ -23,20 +23,19 @@ describe("lookForStatus: red broke, grey can't do, else the answer", () => {
 
 describe("setupButton", () => {
   it("Slack, Linear and GitHub open their own Accounts card", () => {
-    expect(setupButton("slack", true)).toEqual({ label: "Set up", target: { page: "accounts", card: "slack" } });
-    expect(setupButton("linear", true)).toEqual({ label: "Set up", target: { page: "accounts", card: "linear" } });
-    expect(setupButton("github", true)).toEqual({ label: "Set up", target: { page: "accounts", card: "github" } });
+    expect(setupButton("slack")).toEqual({ label: "Set up", target: { page: "accounts", card: "slack" } });
+    expect(setupButton("linear")).toEqual({ label: "Set up", target: { page: "accounts", card: "linear" } });
+    expect(setupButton("github")).toEqual({ label: "Set up", target: { page: "accounts", card: "github" } });
   });
   it("Gmail and Notion both open the Chrome card", () => {
-    expect(setupButton("gmail", true)?.target).toEqual({ page: "accounts", card: "chrome" });
-    expect(setupButton("notion", true)?.target).toEqual({ page: "accounts", card: "chrome" });
+    expect(setupButton("gmail").target).toEqual({ page: "accounts", card: "chrome" });
+    expect(setupButton("notion").target).toEqual({ page: "accounts", card: "chrome" });
   });
   it("Pointing is turned on, on Voice and privacy", () => {
-    expect(setupButton("pointing", true)).toEqual({ label: "Turn on", target: { page: "voice-privacy", card: "pointing" } });
+    expect(setupButton("pointing")).toEqual({ label: "Turn on", target: { page: "voice-privacy", card: "pointing" } });
   });
-  it("Google Calendar has no button in the packaged app", () => {
-    expect(setupButton("calendar", true)).toBeNull();
-    expect(setupButton("calendar", false)).not.toBeNull();
+  it("Google Calendar opens the Google card", () => {
+    expect(setupButton("calendar")).toEqual({ label: "Set up", target: { page: "accounts", card: "google" } });
   });
 });
 
@@ -109,7 +108,7 @@ describe("the chooseFile look", () => {
   });
 
   it("gets no Settings button: the page draws its own, labelled by the app", () => {
-    expect(buttonFor(OFFER, true)).toBeNull();
+    expect(buttonFor(OFFER)).toBeNull();
     expect(CHOOSE_FILE).toBe("Choose a file…");
   });
 });

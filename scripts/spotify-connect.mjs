@@ -5,7 +5,7 @@
 // It opens Spotify's consent page in your normal browser, catches the redirect on a loopback
 // server, exchanges the code, and prints a refresh token to paste into .env.
 //
-// Same shape and same reasoning as scripts/calendar-connect.mjs — a loopback flow in a thing
+// Same shape and same reasoning as the calendar sign-in that was here (M13; now src/core/google) — a loopback flow in a thing
 // that runs once and exits, rather than a window, an IPC path and a hotkey added to the surface
 // of a running assistant for an operation you do once. Plain ESM, no build step, no imports
 // from /core; the app reads the token from .env like every other secret.

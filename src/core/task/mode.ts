@@ -8,7 +8,7 @@ import { notHereSentence } from "./targets.ts";
 
 // With Pointing off a task is not available at all (her answer: "Do it" comes with Pointing). M44e: the pointing
 // card's own not-set-up sentence, so the reply and its "Turn on" button match every other Pointing-off reply.
-export const TASK_NEEDS_POINTING = notSetUpSentence("pointing", false);
+export const TASK_NEEDS_POINTING = notSetUpSentence("pointing");
 
 // Why "do" became "show", said once at the start.
 export const SHOW_ONLY_BROWSER = "In this browser I can only show you the steps, not do them.";

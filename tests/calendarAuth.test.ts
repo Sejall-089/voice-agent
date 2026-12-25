@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { GoogleCalendarAuth } from "../src/core/calendar/GoogleCalendarAuth.ts";
+import { GoogleAuth } from "../src/core/google/GoogleAuth.ts";
 import { CalendarAuthError } from "../src/core/errors.ts";
 import type { FetchLike, TokenResponse } from "../src/core/calendar/CalendarAuth.ts";
 
@@ -49,10 +49,9 @@ function auth(
     now?: () => number;
   } = {},
 ) {
-  return new GoogleCalendarAuth({
-    clientId: "client-id.apps.googleusercontent.com",
-    clientSecret: SECRET,
-    refreshToken: "refreshToken" in options ? options.refreshToken : REFRESH,
+  const refreshToken = "refreshToken" in options ? options.refreshToken : REFRESH;
+  return new GoogleAuth({
+    credentials: () => (refreshToken === undefined ? null : { clientId: "client-id.apps.googleusercontent.com", clientSecret: SECRET, refreshToken }),
     ...(options.fetchFn ? { fetchFn: options.fetchFn } : {}),
     ...(options.now ? { now: options.now } : {}),
   });
@@ -160,14 +159,6 @@ describe("classifying a failure", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("treats an empty refresh token the same as a missing one", async () => {
-    const { fetchFn, calls } = fakeFetch([okToken()]);
-    await expect(auth({ refreshToken: "", fetchFn }).getAccessToken()).rejects.toThrow(
-      /not connected/i,
-    );
-    expect(calls).toHaveLength(0);
-  });
-
   it("reads Google's invalid_grant as a revoked connection", async () => {
     const { fetchFn } = fakeFetch([
       { ok: false, status: 400, body: JSON.stringify({ error: "invalid_grant" }) },
@@ -177,7 +168,7 @@ describe("classifying a failure", () => {
 
     expect(error).toBeInstanceOf(CalendarAuthError);
     expect((error as CalendarAuthError).reason).toBe("revoked");
-    expect((error as Error).message).toContain("npm run calendar:connect");
+    expect((error as Error).message).toContain("sign in to Google again on the Accounts page");
   });
 
   it("does NOT call a server error a revoked connection", async () => {

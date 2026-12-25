@@ -23,6 +23,7 @@ import type {
 } from "../core/settingsForm.ts";
 import type { HistoryItem } from "../core/history.ts";
 import type { RoutineEditFields, RoutineItem, RoutineReply } from "../core/routines/page.ts";
+import type { GoogleServiceId, GoogleView } from "../core/google/google.ts";
 import type { SettingsTarget } from "../core/notch/look.ts";
 import type { SetupStep } from "../core/firstSetup.ts";
 import type { RestartToUpdateReply, UpdateView } from "../core/updates.ts";
@@ -115,6 +116,19 @@ const settings = {
   },
   chromeCheck(): Promise<ChromeReply> {
     return ipcRenderer.invoke("settings:chrome-check");
+  },
+  // M47 part 2. Signing in with Google, in the person's own browser. The page asks `google` how one that is waiting is going.
+  google(): Promise<GoogleView | null> {
+    return ipcRenderer.invoke("settings:google");
+  },
+  googleStart(service: GoogleServiceId): Promise<GoogleView | null> {
+    return ipcRenderer.invoke("settings:google-start", service);
+  },
+  googleCancel(): Promise<GoogleView | null> {
+    return ipcRenderer.invoke("settings:google-cancel");
+  },
+  googleDisconnect(service: GoogleServiceId): Promise<GoogleView | null> {
+    return ipcRenderer.invoke("settings:google-disconnect", service);
   },
   // M45e. The Voice Agent extension in her browsers. `browsersCopy`: "folder", or a browser's id for its extensions page.
   browsers(): Promise<BrowsersView | null> {

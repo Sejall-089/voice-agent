@@ -34,25 +34,23 @@ const schemas = (tools: readonly Tool[]) => toToolSchemas([...tools]);
 
 describe("the sentences", () => {
   it("are the fixed text above", () => {
-    expect(notSetUpSentence("gmail", true)).toBe(GMAIL);
-    expect(notSetUpSentence("slack", true)).toBe(SLACK);
+    expect(notSetUpSentence("gmail")).toBe(GMAIL);
+    expect(notSetUpSentence("slack")).toBe(SLACK);
   });
 
-  it("say Calendar isn't available in the installed app (no npm, no .env), and how to connect it from source", () => {
-    // H-B2b-1: a stranger with the installed app can neither run npm nor edit .env.
-    expect(notSetUpSentence("calendar", true)).toBe("Google Calendar isn't available in this version of the app.");
-    expect(notSetUpSentence("calendar", false)).toMatch(/npm run calendar:connect/);
+  it("say Calendar is signed in to, with no npm and no .env (M47 part 2)", () => {
+    expect(notSetUpSentence("calendar")).toBe("Google Calendar isn't set up yet. Sign in with Google.");
   });
 
   it("in the installed app, no sentence tells the user to run npm, edit .env or build from source", () => {
     for (const feature of ["gmail", "notion", "slack", "linear", "github", "calendar", "pointing"] as const) {
-      expect(notSetUpSentence(feature, true), feature).not.toMatch(/npm|\.env|from source|README/i);
+      expect(notSetUpSentence(feature), feature).not.toMatch(/npm|\.env|from source|README/i);
     }
   });
 
   it("never quote anything a model, server or user wrote — no argument reaches them", () => {
-    // The function takes a feature name and a flag; nothing else could flow into the sentence.
-    expect(notSetUpSentence.length).toBe(2);
+    // The function takes a feature name; nothing else could flow into the sentence.
+    expect(notSetUpSentence.length).toBe(1);
   });
 });
 

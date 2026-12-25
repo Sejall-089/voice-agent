@@ -31,6 +31,7 @@ import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { historyPage } from "../src/core/history.ts";
 import { InMemoryJobStore, type JobRecord } from "../src/core/jobs/JobStore.ts";
 import type { HistoryDeleteCheck } from "../src/core/memory/clearHistory.ts";
+import type { GoogleView } from "../src/core/google/google.ts";
 import type { SettingsTarget } from "../src/core/notch/look.ts";
 import { HistoryDeletes, UNDO_MS } from "../src/main/settings/historyDeletes.ts";
 import { SettingsNavigation } from "../src/main/settings/settingsWindowOptions.ts";
@@ -195,6 +196,12 @@ function world(
         },
       },
       chromeActive: options.chromeActive ?? false,
+      google: {
+        view: () => GOOGLE,
+        start: (service) => (calls.push(`google:start:${service}`), { ...GOOGLE, waiting: service }),
+        cancel: () => (calls.push("google:cancel"), GOOGLE),
+        disconnect: async (service) => (calls.push(`google:disconnect:${service}`), GOOGLE),
+      },
       browsers: {
         view: () => BROWSERS,
         add: async () => ({ view: (calls.push("browsers:add"), BROWSERS), sentence: null }),
@@ -362,6 +369,38 @@ const secretRows = (store: InMemorySettings): (string | null)[] =>
 // M45e.
 const BROWSERS = { on: true, folder: "C:\\data\\browser\\extension", browsers: [{ id: "brave", name: "Brave", extensions: "brave://extensions", state: "none" as const }] };
 
+// M47 part 2.
+const GOOGLE: GoogleView = { setup: "app", services: [{ id: "calendar", state: "connected" }], waiting: null, last: null, restart: false };
+
+describe("the Google card's calls", () => {
+  it("starts, stops and ends a sign-in by the service's name, and by nothing else", async () => {
+    const w = world();
+    const payload = (await w.call("settings:get")) as SettingsPayload;
+    expect(payload.google).toEqual(GOOGLE);
+    expect(payload.status.find((row) => row.label === "Google Calendar")?.state).toBe("set");
+    expect(await w.call("settings:google")).toEqual(GOOGLE);
+    expect(await w.call("settings:google-start", "email")).toMatchObject({ waiting: "email" });
+    await w.call("settings:google-cancel");
+    await w.call("settings:google-disconnect", "calendar");
+    const done = [...w.calls];
+    expect(done).toEqual(["google:start:email", "google:cancel", "google:disconnect:calendar"]);
+    for (const other of ["drive", "__proto__", 4, undefined, { id: "calendar" }]) {
+      expect(await w.call("settings:google-start", other)).toBeNull();
+      expect(await w.call("settings:google-disconnect", other)).toBeNull();
+    }
+    expect(w.calls).toEqual(done);
+  });
+
+  it("Tell the developer opens an issue with fixed words, on this app's page and nowhere else", async () => {
+    const w = world();
+    await w.call("settings:help", "google-limit");
+    const url = new URL(w.opened[0]!);
+    expect(url.origin + url.pathname).toBe("https://github.com/Sejall-089/voice-agent/issues/new");
+    expect(url.searchParams.get("title")).toBe("Google sign-in may have reached its limit");
+    expect(url.searchParams.get("body")).toMatch(/limit of 100 people/);
+  });
+});
+
 describe("the browsers card's calls", () => {
   it("adds and removes, and copies only the app's own addresses, by name", async () => {
     const w = world();
@@ -423,6 +462,10 @@ describe("every channel answers the settings window only", () => {
     ["settings:set-hotkey", ["Alt+Space"]],
     ["settings:quit", [true]],
     // M45e
+    ["settings:google", []],
+    ["settings:google-start", ["calendar"]],
+    ["settings:google-cancel", []],
+    ["settings:google-disconnect", ["calendar"]],
     ["settings:browsers", []],
     ["settings:browsers-add", []],
     ["settings:browsers-remove", []],
@@ -462,6 +505,10 @@ describe("every channel answers the settings window only", () => {
       "settings:delete-all",
       "settings:export-log",
       "settings:get",
+      "settings:google",
+      "settings:google-cancel",
+      "settings:google-disconnect",
+      "settings:google-start",
       "settings:help",
       "settings:history-ask-again",
       "settings:history-copy",

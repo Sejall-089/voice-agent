@@ -31,6 +31,7 @@ export const SECRET_KEYS: readonly string[] = [
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
   "GOOGLE_REFRESH_TOKEN",
+  "GOOGLE_EMAIL_REFRESH_TOKEN",
 ];
 
 // Plain (non-secret) values the settings window can write.

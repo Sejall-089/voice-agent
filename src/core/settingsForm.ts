@@ -8,6 +8,7 @@ import type { SetupStep } from "./firstSetup.ts";
 import type { SpendView } from "./spend.ts";
 import type { UpdateView } from "./updates.ts";
 import type { SettingsTarget } from "./notch/look.ts";
+import type { GoogleState, GoogleView } from "./google/google.ts";
 
 // What crosses the settings window's IPC (src/main/settings/settingsHandlers.ts ↔
 // src/preload/settings.ts). Here, in core, so the renderer can name the types without importing
@@ -42,6 +43,8 @@ export interface SettingsPayload {
   chrome: { active: boolean; fromEnv: boolean; verified: boolean };
   // M45e. Her browsers, and the Voice Agent extension in them.
   browsers: BrowsersView;
+  // M47 part 2. Signing in with Google.
+  google: GoogleView;
   // M35 (B5). Where the app keeps its data, and — once, right after "Delete all my data" — the
   // sentence saying what was deleted (null otherwise).
   data: { folder: string; wiped: string | null };
@@ -135,6 +138,9 @@ export type HelpId =
   | "linear-keys"
   | "github-tokens"
   | "vc-redist"
+  // M47 part 2: how to make a Google setup of one's own; and an issue, ready written, for the developer.
+  | "google-setup"
+  | "google-limit"
   // M42c: pages of Windows' own Settings app.
   | "microphone-privacy"
   | "sound-input";
@@ -238,7 +244,13 @@ export const SECTIONS: readonly SectionDef[] = [
   },
 ];
 
-export const FIELD_KEYS: readonly string[] = SECTIONS.flatMap((section) => section.fields.map((f) => f.key));
+// M47 part 2. "Use your own Google setup", inside the Google card. Not one of the cards above.
+export const GOOGLE_SETUP_FIELDS: readonly FieldDef[] = [
+  { key: "GOOGLE_CLIENT_ID", label: "Client ID", kind: "secret", hint: "Ends with .apps.googleusercontent.com" },
+  { key: "GOOGLE_CLIENT_SECRET", label: "Client secret", kind: "secret" },
+];
+
+export const FIELD_KEYS: readonly string[] = [...SECTIONS.flatMap((section) => section.fields), ...GOOGLE_SETUP_FIELDS].map((f) => f.key);
 
 // One sentence per bad field. Checked in MAIN before anything is saved; the window shows the same
 // sentences. Nothing here echoes a secret's value back.
@@ -267,6 +279,9 @@ export function validateChanges(changes: Readonly<Record<string, string>>): stri
           problems.push("A Slack webhook URL starts with https://hooks.slack.com/.");
         }
         break;
+      case "GOOGLE_CLIENT_ID":
+        if (!value.endsWith(".apps.googleusercontent.com")) problems.push("A Google client ID ends with .apps.googleusercontent.com.");
+        break;
       case "LLM_PLANNING_MODEL":
       case "LLM_TASK_MODEL":
         if (!OPENAI_MODELS.includes(value)) problems.push(`Pick a model from the list (${OPENAI_MODELS.join(", ")}).`);
@@ -290,6 +305,8 @@ export function validateChanges(changes: Readonly<Record<string, string>>): stri
 }
 
 function labelOf(key: string): string {
+  const google = GOOGLE_SETUP_FIELDS.find((field) => field.key === key);
+  if (google !== undefined) return `Google ${google.label.toLowerCase().replace("id", "ID")}`;
   for (const section of SECTIONS) {
     const field = section.fields.find((f) => f.key === key);
     if (field !== undefined) {
@@ -320,25 +337,33 @@ export function slackMode(view: Readonly<Record<string, FieldView>>): SlackMode 
 }
 
 // The status list. One row per feature, from the resolved config and the connector menu.
-export type FeatureState = "set" | "not-set" | "off" | "source-only";
+export type FeatureState = "set" | "not-set" | "off";
 
 export interface FeatureRow {
   label: string;
   state: FeatureState;
   detail: string;
   // M39g. Where "Set up →" takes the user: the page and card of the Voice Agent window that sets
-  // this feature up. Null when nothing in the window can (Calendar in the installed app).
-  target: SettingsTarget | null;
+  // this feature up.
+  target: SettingsTarget;
 }
+
+const GOOGLE_ROW: Readonly<Record<GoogleView["services"][number]["id"], string>> = { calendar: "Google Calendar", email: "Reading your email" };
+const GOOGLE_DETAIL: Readonly<Record<GoogleState, [FeatureState, string]>> = {
+  none: ["not-set", "Sign in with Google."],
+  connected: ["set", "Ready."],
+  env: ["set", "Ready."],
+  again: ["not-set", "Sign in with Google again."],
+};
 
 const has = (config: Config, key: string): boolean => (config[key]?.trim() ?? "").length > 0;
 
 export function featureStatus(
   config: Config,
-  options: { packaged: boolean; connectorStubs: readonly string[]; chromeVerified?: boolean },
+  options: { connectorStubs: readonly string[]; chromeVerified?: boolean; google: Pick<GoogleView, "services"> },
 ): FeatureRow[] {
   const stubbed = (prefix: string): boolean => options.connectorStubs.some((name) => name.startsWith(`${prefix}__`));
-  const row = (label: string, state: FeatureState, detail: string, target: SettingsTarget | null): FeatureRow => ({
+  const row = (label: string, state: FeatureState, detail: string, target: SettingsTarget): FeatureRow => ({
     label,
     state,
     detail,
@@ -382,16 +407,7 @@ export function featureStatus(
       : options.chromeVerified === true
         ? row("Gmail and Notion", "set", "Ready (the agent's Chrome).", accounts("chrome"))
         : row("Gmail and Notion", "not-set", "Launch Chrome for the agent.", accounts("chrome")),
-    options.packaged
-      ? row("Google Calendar", "source-only", "Not available in this version of the app.", null)
-      : has(config, "GOOGLE_CLIENT_ID") && has(config, "GOOGLE_CLIENT_SECRET") && has(config, "GOOGLE_REFRESH_TOKEN")
-        ? row("Google Calendar", "set", "Ready.", accounts("calendar"))
-        : row(
-            "Google Calendar",
-            "not-set",
-            "Run npm run calendar:connect and set the GOOGLE values in .env.",
-            accounts("calendar"),
-          ),
+    ...options.google.services.map(({ id, state }) => row(GOOGLE_ROW[id], ...GOOGLE_DETAIL[state], accounts("google"))),
     config["POINTING_ENABLED"] === "1"
       ? row("Pointing", "set", "On.", voicePrivacy("pointing"))
       : row("Pointing", "off", "Off. Turn it on.", voicePrivacy("pointing")),

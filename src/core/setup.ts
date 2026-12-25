@@ -26,7 +26,7 @@ export function isFeature(value: string): value is Feature {
   return FEATURES.includes(value);
 }
 
-export function notSetUpSentence(feature: Feature, packaged: boolean): string {
+export function notSetUpSentence(feature: Feature): string {
   switch (feature) {
     case "gmail":
       return "Gmail isn't set up yet. Launch Chrome for the agent and sign in to Gmail in that window.";
@@ -39,9 +39,7 @@ export function notSetUpSentence(feature: Feature, packaged: boolean): string {
     case "github":
       return "GitHub isn't set up yet. Add a GitHub token and the repository.";
     case "calendar":
-      return packaged
-        ? "Google Calendar isn't available in this version of the app."
-        : "Google Calendar isn't set up. Run npm run calendar:connect and put the three GOOGLE values in .env, then restart.";
+      return "Google Calendar isn't set up yet. Sign in with Google.";
     case "pointing":
       return "Pointing is off. Turn it on, then restart the app.";
   }

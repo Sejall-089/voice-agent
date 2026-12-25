@@ -581,7 +581,7 @@ describe("offering task (M44e)", () => {
   });
 
   it("Pointing off: the pointing card's sentence and its Turn on look; nothing read, no model asked", async () => {
-    const w = world({ replies: [], noSetup: true, taskOff: { sentence: notSetUpSentence("pointing", false), feature: "pointing" } });
+    const w = world({ replies: [], noSetup: true, taskOff: { sentence: notSetUpSentence("pointing"), feature: "pointing" } });
     const outcome = await w.planner.run("turn on word wrap");
     expect(outcome).toMatchObject({ status: "refused", result: "Pointing is off. Turn it on, then restart the app." });
     expect(w.shell.looks.at(-1)).toEqual({ kind: "notSetUp", features: ["pointing"] });
@@ -598,7 +598,7 @@ describe("offering task (M44e)", () => {
   });
 
   it("the engine's own Pointing check speaks with the same sentence and look", async () => {
-    expect(TASK_NEEDS_POINTING).toBe(notSetUpSentence("pointing", false));
+    expect(TASK_NEEDS_POINTING).toBe(notSetUpSentence("pointing"));
     const w = world({ replies: [], facts: { ...ON, pointing: false } });
     await w.planner.run("turn on word wrap");
     expect(w.shell.looks.at(-1)).toEqual({ kind: "notSetUp", features: ["pointing"] });

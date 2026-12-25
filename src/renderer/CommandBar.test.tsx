@@ -628,8 +628,8 @@ describe("the notch's states (M39b)", () => {
     expect(bridge.sent).toEqual(['openSetup:{"page":"accounts","card":"slack"}']);
   });
 
-  it("NOT SET UP with no button (Google Calendar in the installed app): the sentence alone", () => {
-    bridge.fire("echo", echo("Google Calendar isn't available in this version of the app.", { kind: "notSetUp", features: ["calendar"] }));
+  it("NOT SET UP with no button: the sentence alone", () => {
+    bridge.fire("echo", echo("Google Calendar isn't set up yet. Sign in with Google.", { kind: "notSetUp", features: ["calendar"] }));
     expect(kind()).toBe("notSetUp");
     expect(host.querySelector(".setup-button")).toBeNull();
   });

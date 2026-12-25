@@ -6,6 +6,7 @@ import type { HistoryItem } from "../../core/history.ts";
 import { HISTORY_PAGE_SIZE } from "../../core/historyPageSize.ts";
 import { HISTORY_UNDO_MS } from "../../core/historySearch.ts";
 import type { RoutineItem, RoutineReply } from "../../core/routines/page.ts";
+import type { GoogleView } from "../../core/google/google.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
 import type { FieldView } from "../../core/secrets.ts";
 import { featureStatus, type SaveReply, type SettingsPayload } from "../../core/settingsForm.ts";
@@ -47,10 +48,12 @@ function view(overrides: Record<string, FieldView> = {}): Record<string, FieldVi
   };
 }
 
+const GOOGLE: GoogleView = { setup: "app", services: [{ id: "calendar", state: "none" }], waiting: null, last: null, restart: false };
+
 function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
   return {
     view: view(),
-    status: featureStatus({}, { packaged: true, connectorStubs: [] }),
+    status: featureStatus({}, { google: GOOGLE, connectorStubs: [] }),
     firstRun: false,
     spend: { usd: 0.42, unpriced: 0, since: null, limit: null, reached: false },
     updates: { version: "1.0.0-beta.1", state: { kind: "current" as const }, sentence: "It's up to date." },
@@ -67,6 +70,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     startWithWindows: { on: true, canChange: true, note: null },
     chrome: { active: false, fromEnv: false, verified: false },
     browsers: { on: false, folder: "C:\\data\\browser\\extension", browsers: [] },
+    google: GOOGLE,
     data: { folder: "C:\\Users\\me\\AppData\\Roaming\\voice-agent", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
     hotkeys: [
@@ -445,15 +449,14 @@ describe("deep links", () => {
   });
 
   it("Status: 'Set up →' on a row that is not set takes you to its card; a set row has none", async () => {
-    const status = featureStatus({ OPENAI_API_KEY: "sk-x" }, { packaged: true, connectorStubs: [] });
+    const status = featureStatus({ OPENAI_API_KEY: "sk-x" }, { google: GOOGLE, connectorStubs: [] });
     const { bridge } = fakeBridge(payload({ status }));
     await mount(bridge);
     await goTo("Status");
     const row = (label: string): Element =>
       [...page().querySelectorAll(".status li")].find((li) => li.querySelector(".status-label")?.textContent === label)!;
     expect(buttonIn(row("OpenAI"), "Set up →")).toBeNull();
-    // Calendar in the installed app: nothing in the window sets it up.
-    expect(buttonIn(row("Google Calendar"), "Set up →")).toBeNull();
+    expect(buttonIn(row("Google Calendar"), "Set up →")).not.toBeNull();
     await click(buttonIn(row("Linear"), "Set up →"));
     expect(pageName()).toBe("accounts");
     expect(card("linear").classList.contains("lit")).toBe(true);
@@ -857,13 +860,13 @@ describe("Test and help", () => {
   });
 
   it("each card says Connected or Not set up, from main's status rows", async () => {
-    const status = featureStatus({ OPENAI_API_KEY: "sk-x" }, { packaged: true, connectorStubs: [] });
+    const status = featureStatus({ OPENAI_API_KEY: "sk-x" }, { google: GOOGLE, connectorStubs: [] });
     const { bridge } = fakeBridge(payload({ status }));
     await mount(bridge);
     await goTo("Accounts");
     expect(card("openai").querySelector(".badge")?.textContent).toBe("Connected");
     expect(card("slack").querySelector(".badge")?.textContent).toBe("Not set up");
-    expect(card("calendar").querySelector(".badge")?.textContent).toBe("Not in this version");
+    expect(card("google").querySelector(".badge")?.textContent).toBe("Not set up");
   });
 });
 

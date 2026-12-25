@@ -455,7 +455,7 @@ describe("when the calendar is not connected", () => {
 
     expect(outcome.status).toBe("refused");
     expect(outcome.result).toContain("not connected to your Google Calendar");
-    expect(outcome.result).toContain("npm run calendar:connect");
+    expect(outcome.result).toContain("sign in with Google on the Accounts page");
     // NOT wrapped in "Something went wrong" — this is a thing to fix, not a malfunction.
     expect(outcome.result).not.toContain("Something went wrong");
     expect(log.getLast()?.status).toBe("refused");
@@ -474,7 +474,7 @@ describe("when the calendar is not connected", () => {
       // Same remedy, different explanation — which is the point of naming them separately.
       expect(outcome.status).toBe("refused");
       expect(outcome.result).toContain(phrase);
-      expect(outcome.result).toContain("npm run calendar:connect");
+      expect(outcome.result).toContain("sign in to Google again on the Accounts page");
     }
   });
 
@@ -506,7 +506,7 @@ describe("when the calendar is not connected", () => {
     const calendar = new UnavailableCalendar();
     await expect(calendar.listUpcoming()).rejects.toBeInstanceOf(CalendarAuthError);
     await expect(calendar.calendarTimeZone()).rejects.toThrow(/not connected/i);
-    await expect(calendar.createEvent()).rejects.toThrow(/npm run calendar:connect/);
+    await expect(calendar.createEvent()).rejects.toThrow(/sign in with Google/);
   });
 });
 

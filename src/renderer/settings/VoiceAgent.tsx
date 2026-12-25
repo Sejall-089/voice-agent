@@ -200,7 +200,7 @@ export function VoiceAgent(): JSX.Element {
         {page === "history" && <History />}
         {page === "routines" && <Routines payload={payload} setPayload={setPayload} />}
         {page === "accounts" && (
-          <Accounts payload={payload} spot={spot} onSaved={onSaved} reload={reload} onRestart={() => void onRestart("chrome")} />
+          <Accounts payload={payload} spot={spot} onSaved={onSaved} reload={reload} onRestart={(card) => void onRestart(card)} />
         )}
         {page === "voice-privacy" && (
           <VoicePrivacy

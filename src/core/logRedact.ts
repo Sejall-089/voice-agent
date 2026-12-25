@@ -38,6 +38,7 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /https:\/\/hooks\.slack\.com\/services\/[^\s"'<>]+/g, // Slack webhook URLs (the URL is the secret)
   /\bGOCSPX-[A-Za-z0-9_-]{10,}/g, // Google OAuth client secrets
   /\b1\/\/[A-Za-z0-9_-]{20,}/g, // Google refresh tokens
+  /\bya29\.[A-Za-z0-9._-]{20,}/g, // Google access tokens
   /\bAIza[A-Za-z0-9_-]{30,}/g, // Google API keys
 ];
 const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/g;

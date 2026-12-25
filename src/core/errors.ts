@@ -54,14 +54,14 @@ export class CalendarAuthError extends UserFixableError {
 // which one it is knows whether to expect it to happen again. The reconnect finishes with a
 // paste into `.env`, so it needs a restart to take effect — saying "try again" alone would send
 // someone round a loop that cannot work.
-const RECONNECT = "run `npm run calendar:connect`, paste the token into .env, and restart me";
+const RECONNECT = "sign in to Google again on the Accounts page";
 
 export function calendarAuthError(reason: CalendarAuthReason): CalendarAuthError {
   switch (reason) {
     case "not-connected":
       return new CalendarAuthError(
         reason,
-        `I'm not connected to your Google Calendar yet — ${RECONNECT}.`,
+        "I'm not connected to your Google Calendar yet — sign in with Google on the Accounts page.",
       );
     case "expired":
       return new CalendarAuthError(

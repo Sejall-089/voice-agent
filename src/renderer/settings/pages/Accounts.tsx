@@ -13,6 +13,7 @@ import { ServiceLogo } from "../../notch/ServiceLogo.tsx";
 import { BrowsersCard } from "../BrowsersCard.tsx";
 import { Card, type Spot } from "../Card.tsx";
 import { Field, SaveRow } from "../Field.tsx";
+import { GoogleCard } from "../GoogleCard.tsx";
 import { useCardForm } from "../useCardForm.ts";
 
 // M39g. Accounts: one card per connection, "Connected" or "Not set up" from the Status rows (the
@@ -26,21 +27,17 @@ const STATUS_LABEL: Readonly<Record<string, string>> = {
   linear: "Linear",
   github: "GitHub",
   chrome: "Gmail and Notion",
-  calendar: "Google Calendar",
 };
 const LOGO: Readonly<Record<string, Feature | undefined>> = {
   slack: "slack",
   linear: "linear",
   github: "github",
   chrome: "gmail",
-  calendar: "calendar",
 };
 
 function Badge({ payload, card }: { payload: SettingsPayload; card: string }): JSX.Element {
-  const row = payload.status.find((candidate) => candidate.label === STATUS_LABEL[card]);
-  const connected = row?.state === "set";
-  const text = row?.state === "source-only" ? "Not in this version" : connected ? "Connected" : "Not set up";
-  return <span className={`badge ${connected ? "badge-ok" : "badge-off"}`}>{text}</span>;
+  const connected = payload.status.find((candidate) => candidate.label === STATUS_LABEL[card])?.state === "set";
+  return <span className={`badge ${connected ? "badge-ok" : "badge-off"}`}>{connected ? "Connected" : "Not set up"}</span>;
 }
 
 function AppMark(): JSX.Element {
@@ -52,17 +49,17 @@ export function Accounts(props: {
   spot: Spot | null;
   onSaved: (reply: SaveReply) => void;
   reload: () => Promise<void>;
-  onRestart: () => void;
+  onRestart: (card: string) => void;
 }): JSX.Element {
-  const { payload, spot } = props;
+  const { payload, spot, onRestart } = props;
   return (
     <>
       {SECTIONS.filter((section) => section.id !== "pointing").map((section) => (
         <SectionCard key={section.id} section={section} {...props} />
       ))}
-      <ChromeCard {...props} />
+      <ChromeCard {...props} onRestart={() => onRestart("chrome")} />
       <BrowsersCard first={payload.browsers} spot={spot} />
-      <CalendarCard payload={payload} spot={spot} />
+      <GoogleCard {...props} onRestart={() => onRestart("google")} />
     </>
   );
 }
@@ -212,23 +209,6 @@ function ChromeCard(props: {
           </button>
         )}
       </div>
-    </Card>
-  );
-}
-
-// Google Calendar: set up from source only (M13); the installed app says it is not in this version.
-function CalendarCard({ payload, spot }: { payload: SettingsPayload; spot: Spot | null }): JSX.Element {
-  const row = payload.status.find((candidate) => candidate.label === "Google Calendar");
-  return (
-    <Card
-      id="calendar"
-      spot={spot}
-      title="Google Calendar"
-      icon={<ServiceLogo feature="calendar" />}
-      badge={<Badge payload={payload} card="calendar" />}
-      tone={row?.state === "source-only" ? "muted" : undefined}
-    >
-      <p className="intro">{row?.detail ?? ""}</p>
     </Card>
   );
 }

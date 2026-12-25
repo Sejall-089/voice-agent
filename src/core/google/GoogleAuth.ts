@@ -1,5 +1,6 @@
 import { calendarAuthError } from "../errors.ts";
-import type { CalendarAuth, FetchLike } from "./CalendarAuth.ts";
+import type { CalendarAuth, FetchLike } from "../calendar/CalendarAuth.ts";
+import type { GoogleCredentials } from "./google.ts";
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
@@ -12,12 +13,10 @@ const EXPIRY_SKEW_MS = 60_000;
 // means handing out a dead token.
 const DEFAULT_LIFETIME_MS = 5 * 60_000;
 
-export interface GoogleCalendarAuthOptions {
-  clientId: string;
-  clientSecret: string;
-  // Obtained once by `npm run calendar:connect` and pasted into .env. A SECRET: it never
-  // appears in a log line, an error message, or a thrown string (spec §10).
-  refreshToken: string | undefined;
+export interface GoogleAuthOptions {
+  // Asked at every request, so that a Disconnect holds at once and signing in again needs no restart (M47 part 2). Null:
+  // not signed in. SECRETS: they never appear in a log line, an error message, or a thrown string (spec §10).
+  credentials: () => GoogleCredentials | null;
   // Injected so the token exchange is testable without a network. Defaults to real `fetch`.
   fetchFn?: FetchLike;
   now?: () => number;
@@ -25,27 +24,23 @@ export interface GoogleCalendarAuthOptions {
 
 // The real `CalendarAuth`: exchanges a long-lived refresh token for short-lived access tokens.
 //
-// The access token is held in MEMORY only, never written anywhere. The refresh token lives in
-// `.env` and is the only thing that persists — which is the whole reason this class is small.
-// A token file would have meant a second secret store, a file format to keep in sync with the
-// connect script, and the first exception to this repo's "secrets only from .env" rule.
-export class GoogleCalendarAuth implements CalendarAuth {
-  private readonly clientId: string;
-  private readonly clientSecret: string;
-  private readonly refreshToken: string | undefined;
+// The access token is held in MEMORY only, never written anywhere. The refresh token is kept as
+// every other key is (core/secrets.ts).
+export class GoogleAuth implements CalendarAuth {
+  private readonly credentials: () => GoogleCredentials | null;
   private readonly fetchFn: FetchLike;
   private readonly now: () => number;
 
   private accessToken: string | null = null;
   private expiresAt = 0;
+  // Which sign-in the access token came from. Another one's is never handed out.
+  private from: string | null = null;
   // The single in-flight refresh. Two tools in one instruction must not both go and get a
   // token — Google would issue two, and the second would quietly invalidate the first.
   private refreshing: Promise<string> | null = null;
 
-  constructor(options: GoogleCalendarAuthOptions) {
-    this.clientId = options.clientId;
-    this.clientSecret = options.clientSecret;
-    this.refreshToken = options.refreshToken;
+  constructor(options: GoogleAuthOptions) {
+    this.credentials = options.credentials;
     this.fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
     this.now = options.now ?? Date.now;
   }
@@ -54,8 +49,15 @@ export class GoogleCalendarAuth implements CalendarAuth {
     // Refuse BEFORE reaching the network. There is nothing to ask Google for, and a request
     // that cannot succeed should not be made — it would only turn a clear "you haven't
     // connected yet" into whatever Google's error happens to say.
-    if (this.refreshToken === undefined || this.refreshToken.length === 0) {
+    const credentials = this.credentials();
+    if (credentials === null) {
+      this.invalidate();
       throw calendarAuthError("not-connected");
+    }
+    if (this.from !== credentials.refreshToken) {
+      this.invalidate();
+      this.refreshing = null;
+      this.from = credentials.refreshToken;
     }
 
     if (this.accessToken !== null && this.now() < this.expiresAt - EXPIRY_SKEW_MS) {
@@ -63,9 +65,12 @@ export class GoogleCalendarAuth implements CalendarAuth {
     }
 
     // Everyone who arrives during a refresh waits on the same one.
-    this.refreshing ??= this.refresh(this.refreshToken).finally(() => {
-      this.refreshing = null;
-    });
+    if (this.refreshing === null) {
+      const refreshing = this.refresh(credentials).finally(() => {
+        if (this.refreshing === refreshing) this.refreshing = null;
+      });
+      this.refreshing = refreshing;
+    }
 
     return this.refreshing;
   }
@@ -77,24 +82,20 @@ export class GoogleCalendarAuth implements CalendarAuth {
 
   // Strike the two secrets out of text that came from somewhere else. Everything this file
   // writes itself is secret-free by construction; this is for the one message that isn't.
-  private redact(text: string): string {
-    let safe = text;
-    for (const secret of [this.refreshToken, this.clientSecret]) {
-      if (secret !== undefined && secret.length > 0) safe = safe.split(secret).join("[redacted]");
-    }
-    return safe;
+  private redact(text: string, { refreshToken, clientSecret }: GoogleCredentials): string {
+    return [refreshToken, clientSecret].reduce((safe, secret) => safe.split(secret).join("[redacted]"), text);
   }
 
-  private async refresh(refreshToken: string): Promise<string> {
+  private async refresh(credentials: GoogleCredentials): Promise<string> {
     let response;
     try {
       response = await this.fetchFn(TOKEN_ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
-          client_id: this.clientId,
-          client_secret: this.clientSecret,
-          refresh_token: refreshToken,
+          client_id: credentials.clientId,
+          client_secret: credentials.clientSecret,
+          refresh_token: credentials.refreshToken,
           grant_type: "refresh_token",
         }).toString(),
       });
@@ -106,7 +107,7 @@ export class GoogleCalendarAuth implements CalendarAuth {
       // did not write, and an HTTP client is entitled to quote the request it failed to send.
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `Could not reach Google to refresh calendar access: ${this.redact(message)}`,
+        `Could not reach Google to refresh calendar access: ${this.redact(message, credentials)}`,
       );
     }
 
@@ -115,7 +116,7 @@ export class GoogleCalendarAuth implements CalendarAuth {
     if (!response.ok) {
       // `invalid_grant` is Google's answer for a refresh token that no longer works — revoked
       // in the account's security settings, or aged out because the Cloud project is still in
-      // "Testing" (those expire after 7 days; see .env.example). The two are indistinguishable
+      // "Testing" (those expire after 7 days; docs/google-setup.md). The two are indistinguishable
       // from the response, and the fix is the same, so they share one reason.
       if (errorCode(body) === "invalid_grant") {
         throw calendarAuthError("revoked");
@@ -126,8 +127,11 @@ export class GoogleCalendarAuth implements CalendarAuth {
     }
 
     const token = parseToken(body);
-    this.accessToken = token.accessToken;
-    this.expiresAt = this.now() + token.lifetimeMs;
+    // She may have signed out, or in as someone else, while Google was answering.
+    if (this.from === credentials.refreshToken) {
+      this.accessToken = token.accessToken;
+      this.expiresAt = this.now() + token.lifetimeMs;
+    }
     return token.accessToken;
   }
 }

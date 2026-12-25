@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SECRET_KEYS, SETTABLE_KEYS } from "../src/core/config.ts";
+import type { GoogleState } from "../src/core/google/google.ts";
 import { FIELD_KEYS, SECTIONS, featureStatus, validateChanges } from "../src/core/settingsForm.ts";
 
 // M35. What the settings window offers and what main accepts from it (core/settingsForm.ts).
@@ -82,10 +83,11 @@ describe("validateChanges", () => {
 });
 
 describe("featureStatus", () => {
-  const rows = (config: Record<string, string>, packaged = true, stubs: string[] = []) =>
-    Object.fromEntries(featureStatus(config, { packaged, connectorStubs: stubs }).map((r) => [r.label, r.state]));
+  const google = (state: GoogleState) => ({ services: [{ id: "calendar" as const, state }] });
+  const rows = (config: Record<string, string>, calendar: GoogleState = "none", stubs: string[] = []) =>
+    Object.fromEntries(featureStatus(config, { google: google(calendar), connectorStubs: stubs }).map((r) => [r.label, r.state]));
 
-  it("a fresh install: OpenAI required, everything optional not set, Calendar from source only, pointing off", () => {
+  it("a fresh install: OpenAI required, everything optional not set, pointing off", () => {
     expect(rows({})).toEqual({
       OpenAI: "not-set",
       "Voice input and dictation": "not-set",
@@ -94,7 +96,7 @@ describe("featureStatus", () => {
       Linear: "not-set",
       GitHub: "not-set",
       "Gmail and Notion": "not-set",
-      "Google Calendar": "source-only",
+      "Google Calendar": "not-set",
       Pointing: "off",
     });
   });
@@ -110,23 +112,19 @@ describe("featureStatus", () => {
       LINEAR_API_KEY: "k",
       GITHUB_TOKEN: "t",
       CHROME_DEBUG_URL: "http://127.0.0.1:9222",
-      GOOGLE_CLIENT_ID: "a",
-      GOOGLE_CLIENT_SECRET: "b",
-      GOOGLE_REFRESH_TOKEN: "c",
       POINTING_ENABLED: "1",
     };
-    expect(Object.values(rows(config, false)).every((state) => state === "set")).toBe(true);
+    expect(Object.values(rows(config, "connected")).every((state) => state === "set")).toBe(true);
   });
 
-  // H-B2b-1: the installed app's user was told to run `npm run calendar:connect` and edit .env.
-  it("installed: Calendar says it isn't available in this version, and NO row tells the user to use npm, .env or source", () => {
-    const fresh = featureStatus({}, { packaged: true, connectorStubs: [] });
+  // H-B2b-1: the installed app's user was once told to run a script and edit .env. M47 part 2: Google signs in in the app.
+  it("installed: NO row tells the user to use npm, .env or source, and Calendar goes to the Google card", () => {
+    const fresh = featureStatus({}, { google: google("none"), connectorStubs: [] });
     expect(fresh.find((r) => r.label === "Google Calendar")).toEqual({
       label: "Google Calendar",
-      state: "source-only",
-      detail: "Not available in this version of the app.",
-      // M39g: and nothing in the window can set it up, so no "Set up →".
-      target: null,
+      state: "not-set",
+      detail: "Sign in with Google.",
+      target: { page: "accounts", card: "google" },
     });
     // Everything an installed app can be configured with — CHROME_DEBUG_URL is from-source only,
     // and the installed app's config never has it (core/config.ts).
@@ -142,20 +140,33 @@ describe("featureStatus", () => {
         GITHUB_TOKEN: "t",
         POINTING_ENABLED: "1",
       },
-      { packaged: true, connectorStubs: [], chromeVerified: true },
+      { google: google("connected"), connectorStubs: [], chromeVerified: true },
     );
     for (const row of [...fresh, ...configured]) {
       expect(row.detail, row.label).not.toMatch(/npm|\.env|from source|README/i);
     }
   });
 
-  it("from source, the Calendar row still says how to connect it", () => {
-    const row = featureStatus({}, { packaged: false, connectorStubs: [] }).find((r) => r.label === "Google Calendar");
-    expect(row?.detail).toMatch(/npm run calendar:connect/);
+  it("Google: a row for each sign-in this build has, and one that belongs to another setup is not set up", () => {
+    const both = featureStatus({}, { google: { services: [{ id: "calendar", state: "again" }, { id: "email", state: "env" }] }, connectorStubs: [] });
+    expect(both.filter((r) => r.target.card === "google").map((r) => [r.label, r.state, r.detail])).toEqual([
+      ["Google Calendar", "not-set", "Sign in with Google again."],
+      ["Reading your email", "set", "Ready."],
+    ]);
+  });
+
+  it("her own Google setup's two fields are checked and named", () => {
+    expect(FIELD_KEYS).toContain("GOOGLE_CLIENT_ID");
+    expect(FIELD_KEYS).toContain("GOOGLE_CLIENT_SECRET");
+    expect(validateChanges({ GOOGLE_CLIENT_ID: "12-ab.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "x" })).toEqual([]);
+    expect(validateChanges({ GOOGLE_CLIENT_ID: "GOCSPX-x" })).toEqual(["A Google client ID ends with .apps.googleusercontent.com."]);
+    expect(validateChanges({ GOOGLE_CLIENT_SECRET: "a b" })[0]).toContain("Google client secret");
+    // A sign-in is never something the page can save.
+    expect(validateChanges({ GOOGLE_REFRESH_TOKEN: "1//x" })).toEqual(['"GOOGLE_REFRESH_TOKEN" is not a setting.']);
   });
 
   it("a connector with its key but a tool still stubbed (no team / repo) is not set up", () => {
-    expect(rows({ LINEAR_API_KEY: "k" }, true, ["linear__create_issue"])["Linear"]).toBe("not-set");
-    expect(rows({ LINEAR_API_KEY: "k" }, true, ["github__get_issue"])["Linear"]).toBe("set");
+    expect(rows({ LINEAR_API_KEY: "k" }, "none", ["linear__create_issue"])["Linear"]).toBe("not-set");
+    expect(rows({ LINEAR_API_KEY: "k" }, "none", ["github__get_issue"])["Linear"]).toBe("set");
   });
 });

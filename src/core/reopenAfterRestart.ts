@@ -12,7 +12,7 @@ import type { SettingsStore } from "./settings.ts";
 export const REOPEN_AFTER_RESTART = "app.reopenAfterRestart";
 
 // The cards a Restart now can be pressed from, and the ones a "Set up" button can light.
-const CARDS = new Set(["voice", "chrome", "openai", "slack", "linear", "github", "calendar", "pointing", "spending"]);
+const CARDS = new Set(["voice", "chrome", "openai", "slack", "linear", "github", "google", "pointing", "spending"]);
 
 export interface ReopenTarget {
   page: SettingsPage;

@@ -17,7 +17,7 @@ import {
   session,
   shell as electronShell,
 } from "electron";
-import { SECRET_KEYS, resolveConfig, retiredNotes, type Config } from "../core/config.ts";
+import { SECRET_KEYS, resolveConfig, retiredNotes, type Config, type Resolved } from "../core/config.ts";
 import { agentEndpoint, fixedEndpoint, type ChromeEndpoint } from "../core/browser/chromeEndpoint.ts";
 import { chromeProfileDir, chromeSource, chromeVerified } from "../core/browser/chromeHelper.ts";
 import { hearMyNames, includeClipboard, privateDictation, readStoredSettings, seeScreen, sendWhileSpeaking, tidyDictation, voiceMode, SavedSecrets } from "../core/secrets.ts";
@@ -139,7 +139,11 @@ import { UnavailableGmail } from "../core/gmail/UnavailableGmail.ts";
 import { ChromeNotion } from "../core/notion/ChromeNotion.ts";
 import { UnavailableNotion } from "../core/notion/UnavailableNotion.ts";
 import { GoogleCalendar } from "../core/calendar/GoogleCalendar.ts";
-import { GoogleCalendarAuth } from "../core/calendar/GoogleCalendarAuth.ts";
+import { GoogleAuth } from "../core/google/GoogleAuth.ts";
+import { GoogleSignIn } from "../core/google/GoogleSignIn.ts";
+import { GOOGLE_SERVICE_IDS, googleClient, googleCredentials, type GoogleServiceId } from "../core/google/google.ts";
+import { appGoogle, signInsPaused } from "./google/appGoogle.ts";
+import { listenOnThisPc, randomToken, sha256Url } from "./google/loopback.ts";
 import { UnavailableCalendar } from "../core/calendar/UnavailableCalendar.ts";
 import { UnavailableWebSearch } from "../core/search/UnavailableWebSearch.ts";
 import { FileDocumentReader, READABLE_EXTENSIONS } from "./files/readDocument.ts";
@@ -154,7 +158,6 @@ import { UnavailableChooser } from "../core/screen/UnavailableChooser.ts";
 import { flightStartFor } from "../core/screen/flight.ts";
 import { InMemoryDraftStore } from "../core/draft.ts";
 import type {
-  CalendarSurface,
   GmailSurface,
   NotionSurface,
   Transcriber,
@@ -463,7 +466,6 @@ app.whenReady().then(async () => {
   keepOutOfCaptures(commandBar);
 
   const shell = new WindowsShell(commandBar);
-  shell.setPackaged(app.isPackaged);
   guardPage(commandBar, "notch", {
     name: "the notch",
     onGone: () => shell.pageGone(),
@@ -597,11 +599,15 @@ app.whenReady().then(async () => {
   }
   // M35 (B7): the downloaded voice pack's paths, the LOWEST layer — settings and .env still win.
   const speechPack = readSpeechDefaults(userDataFolder);
-  const resolved = resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: stored.values, defaults: speechPack });
+  // As the saved settings (and, from source, .env) give it at the moment it is asked.
+  const resolveNow = (): Resolved =>
+    resolveConfig({ packaged: resolveAsInstalled, env: process.env, stored: readStoredSettings(settings, savedSecrets).values, defaults: speechPack });
+  const resolved = resolveNow();
   const { config } = resolved;
   for (const note of retiredNotes(resolved)) console.warn(`[main] ${note}`);
   // M35 (B5): the keys this run holds are masked in the log by value, not only by shape.
-  fileLog.setKnownSecrets(SECRET_KEYS.map((key) => config[key] ?? "").filter((value) => value.trim() !== ""));
+  const builtInGoogle = appGoogle();
+  fileLog.setKnownSecrets([...SECRET_KEYS.map((key) => config[key] ?? ""), builtInGoogle?.secret ?? ""].filter((value) => value.trim() !== ""));
 
   // M18. APPS_EXTRA is read HERE, in composition — /core never touches process.env — and
   // handed to the shell as a built catalog. The shell already works without this (its default
@@ -794,9 +800,31 @@ app.whenReady().then(async () => {
   void browsers.start();
   const notion = createNotion(chromeEndpoint);
   // M13: same idea, a different gate — not a browser to drive but a connected Google account.
-  // The check is synchronous and offline (is there a refresh token?), so nothing on the network
+  // The check is synchronous and offline (is there a sign-in?), so nothing on the network
   // decides what the model is offered.
-  const calendar = createCalendar(config);
+  const googleOffered: readonly GoogleServiceId[] = ["calendar"];
+  const googleAtStart = { ...resolved, client: googleClient(config, builtInGoogle), store: settings };
+  const google = new GoogleSignIn({
+    offered: googleOffered,
+    onMenu: GOOGLE_SERVICE_IDS.filter((id) => googleCredentials(id, googleAtStart) !== null),
+    resolve: resolveNow,
+    client: (now) => googleClient(now, builtInGoogle),
+    store: settings,
+    save: (changes) => savedSecrets.save(changes),
+    listen: listenOnThisPc,
+    open: (url) => electronShell.openExternal(url),
+    fetchFn: (url, init) => fetch(url, init),
+    paused: () => signInsPaused(),
+    random: randomToken,
+    sha256: sha256Url,
+    after: (ms, run) => {
+      const timer = setTimeout(run, ms);
+      return () => clearTimeout(timer);
+    },
+    log: (line) => console.log(line),
+  });
+  const calendar =
+    google.credentials("calendar") === null ? null : new GoogleCalendar({ auth: new GoogleAuth({ credentials: () => google.credentials("calendar") }) });
   // M14: same gate shape again — a capability the app cannot exercise is never offered.
   const synthesizer = createSynthesizer(config);
   speechEngine = synthesizer;
@@ -929,9 +957,6 @@ app.whenReady().then(async () => {
   const connectorToolNames = new Set<string>();
   // M35. Each feature that is not set up stays on the menu with its fixed sentence (core/setup.ts);
   // the planner refuses a plan naming it before anything runs. A configured feature is unchanged.
-  // `resolveAsInstalled`, not `app.isPackaged`: the question is "does this run read .env?". With
-  // --ignore-env it does not, so advice to edit .env would be advice the run cannot take (H-B2b-1).
-  const notSetUp = (feature: Feature): string => notSetUpSentence(feature, resolveAsInstalled);
   const connectorTools = createConnectorTools(
     createConnectingNotice({
       attachedTool: () => jobs.attachedTool(),
@@ -939,7 +964,7 @@ app.whenReady().then(async () => {
       narrate: (line) => shell.narrate(line),
     }),
     config,
-    (def) => notSetUp(def.id as Feature),
+    (def) => notSetUpSentence(def.id as Feature),
   );
   // M43c. One reader for the app; it holds nothing between reads (pdfjs is loaded on first use).
   const documents = new FileDocumentReader();
@@ -966,11 +991,11 @@ app.whenReady().then(async () => {
     // M43a. On the menu as itself with OpenAI, as a stub saying so with another provider.
     webSearch: webSearch !== null,
     notSetUp: {
-      ...(gmail === null ? { gmail: notSetUp("gmail") } : {}),
-      ...(notion === null ? { notion: notSetUp("notion") } : {}),
-      ...(calendar === null ? { calendar: notSetUp("calendar") } : {}),
-      ...(pointing ? {} : { pointing: notSetUp("pointing") }),
-      ...(slackConfigured(config) ? {} : { slack: notSetUp("slack") }),
+      ...(gmail === null ? { gmail: notSetUpSentence("gmail") } : {}),
+      ...(notion === null ? { notion: notSetUpSentence("notion") } : {}),
+      ...(calendar === null ? { calendar: notSetUpSentence("calendar") } : {}),
+      ...(pointing ? {} : { pointing: notSetUpSentence("pointing") }),
+      ...(slackConfigured(config) ? {} : { slack: notSetUpSentence("slack") }),
     },
   });
   const stubbed = tools.filter((tool) => tool.notSetUp !== undefined).map((tool) => tool.name);
@@ -1014,15 +1039,8 @@ app.whenReady().then(async () => {
       {
         store: settings,
         secrets: savedSecrets,
-        resolve: () =>
-          resolveConfig({
-            packaged: resolveAsInstalled,
-            env: process.env,
-            stored: readStoredSettings(settings, savedSecrets).values,
-            defaults: speechPack,
-          }),
-        // As for `notSetUp` above: the status list tells a run that ignores .env what an installed
-        // app's user would be told. Restarting is a different question and keeps `app.isPackaged`.
+        resolve: resolveNow,
+        // Does this run read .env? Restarting is a different question and keeps `app.isPackaged`.
         packaged: resolveAsInstalled,
         canRestart: canRelaunch({ packaged: app.isPackaged, devServerUrl: process.env["ELECTRON_RENDERER_URL"] }),
         connectorStubs: connectorTools.stubs.map((tool) => tool.name),
@@ -1035,6 +1053,7 @@ app.whenReady().then(async () => {
         chrome: chromeLauncher,
         chromeActive: chromeEndpoint !== null,
         browsers,
+        google,
         // relaunch + QUIT, not exit: `app.exit` skips will-quit, which is where the PowerShell hosts,
         // the warm Piper process and the overlay are released — they would have outlived the restart.
         // The new copy starts once this one has exited, after its single-instance lock is gone.
@@ -1675,7 +1694,7 @@ app.whenReady().then(async () => {
   } else {
     // Not OpenAI first: turning Pointing on would not be enough.
     taskOff =
-      taskModel === null ? { sentence: TASKS_NEED_OPENAI } : { sentence: notSetUp("pointing"), feature: "pointing" };
+      taskModel === null ? { sentence: TASKS_NEED_OPENAI } : { sentence: notSetUpSentence("pointing"), feature: "pointing" };
     console.log(`[main] tasks: off (${taskModel === null ? "not OpenAI" : "Pointing is off"})`);
   }
   const pillController = new PillController({
@@ -1927,27 +1946,6 @@ function createGmail(endpoint: ChromeEndpoint | null): GmailSurface | null {
 // The same Chrome as Gmail (M11): one browser, a second app surface in it.
 function createNotion(endpoint: ChromeEndpoint | null): NotionSurface | null {
   return endpoint === null ? null : new ChromeNotion({ endpoint });
-}
-
-// M13. All three are read HERE, in composition — /core never touches process.env, and the
-// refresh token is a secret that is never logged (spec §10). Missing credentials disable one
-// capability rather than breaking the app: the tools are simply not on the menu.
-function createCalendar(config: Config): CalendarSurface | null {
-  const clientId = config["GOOGLE_CLIENT_ID"];
-  const clientSecret = config["GOOGLE_CLIENT_SECRET"];
-  const refreshToken = config["GOOGLE_REFRESH_TOKEN"];
-
-  if (!clientId || !clientSecret || !refreshToken) {
-    console.log(
-      "[main] Calendar tools disabled - run `npm run calendar:connect` and set " +
-        "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REFRESH_TOKEN",
-    );
-    return null;
-  }
-
-  return new GoogleCalendar({
-    auth: new GoogleCalendarAuth({ clientId, clientSecret, refreshToken }),
-  });
 }
 
 // M19. The connector tools for this run: apps reached over MCP rather than through a hand-built

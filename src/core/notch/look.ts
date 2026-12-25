@@ -132,18 +132,17 @@ export interface SettingsTarget {
   card: string;
 }
 
-// The button a not-set-up feature gets, or null for none. Google Calendar is not in the packaged
-// app, so it is grey with no button (Part A, "Not set up" replies). Pointing is turned on, not set
-// up, and lives on the Voice and privacy page.
+// The button a not-set-up feature gets. Pointing is turned on, not set up, and lives on the Voice
+// and privacy page.
 export interface SetupButton {
   label: "Set up" | "Turn on" | "Open settings" | "Change limit";
   target: SettingsTarget;
 }
 
-export function setupButton(feature: Feature, packaged: boolean): SetupButton | null {
+export function setupButton(feature: Feature): SetupButton {
   switch (feature) {
     case "calendar":
-      return packaged ? null : { label: "Set up", target: { page: "accounts", card: "calendar" } };
+      return { label: "Set up", target: { page: "accounts", card: "google" } };
     case "pointing":
       return { label: "Turn on", target: { page: "voice-privacy", card: "pointing" } };
     case "gmail":
@@ -163,19 +162,18 @@ export const FIRST_RUN_TARGET: SettingsTarget = { page: "accounts", card: "opena
 // M42d. Where the monthly limit is changed.
 export const SPENDING_TARGET: SettingsTarget = { page: "status", card: "spending" };
 
-// The button a result's look gets, decided in main (which knows whether this is the packaged app):
-// a not-set-up reply's first feature's, "Open settings" on the first run, "Change limit" at the monthly
+// The button a result's look gets: a not-set-up reply's first feature's, "Open settings" on the first run, "Change limit" at the monthly
 // limit, none otherwise.
-export function buttonFor(look: ResultLook, packaged: boolean): SetupButton | null {
+export function buttonFor(look: ResultLook): SetupButton | null {
   if (look.kind === "firstRun") return { label: "Open settings", target: FIRST_RUN_TARGET };
   if (look.kind === "overLimit") return { label: "Change limit", target: SPENDING_TARGET };
-  if (look.kind === "notSetUp" && look.features.length > 0) return setupButton(look.features[0]!, packaged);
+  if (look.kind === "notSetUp" && look.features.length > 0) return setupButton(look.features[0]!);
   return null;
 }
 
 // A settings target sent back over IPC by the renderer, checked: only the pages and cards this
 // file can produce.
-const CARDS = new Set(["calendar", "pointing", "chrome", "browsers", "slack", "linear", "github", "openai", "spending"]);
+const CARDS = new Set(["google", "pointing", "chrome", "browsers", "slack", "linear", "github", "openai", "spending"]);
 export function readSettingsTarget(value: unknown): SettingsTarget | null {
   if (typeof value !== "object" || value === null) return null;
   const { page, card } = value as Record<string, unknown>;

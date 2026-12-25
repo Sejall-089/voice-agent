@@ -372,6 +372,23 @@ select {
   margin: 8px 0;
 }
 
+/* M47 part 2: one Google sign-in, what it is for and its button. */
+.google-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.google-what {
+  flex: 1;
+}
+
+.google-what .hint {
+  display: block;
+  font-size: 12px;
+}
+
 .card-actions {
   display: flex;
   flex-wrap: wrap;

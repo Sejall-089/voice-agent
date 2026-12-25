@@ -14,6 +14,12 @@ import { injectCsp } from "./src/main/csp.ts";
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
+    // M47 part 2. The app's own Google sign-in, from the repository's secrets when GitHub builds the installer; empty
+    // anywhere else (src/main/google/appGoogle.ts).
+    define: {
+      __GOOGLE_CLIENT_ID__: JSON.stringify(process.env["VOICE_AGENT_GOOGLE_CLIENT_ID"] ?? ""),
+      __GOOGLE_CLIENT_SECRET__: JSON.stringify(process.env["VOICE_AGENT_GOOGLE_CLIENT_SECRET"] ?? ""),
+    },
     build: {
       lib: { entry: resolve("src/main/main.ts") },
     },

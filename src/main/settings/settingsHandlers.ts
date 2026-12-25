@@ -39,6 +39,7 @@ import { parseLimit, usdLabel, type SpendView } from "../../core/spend.ts";
 import type { RestartToUpdateReply, UpdateView } from "../../core/updates.ts";
 import type { SettingsTarget } from "../../core/notch/look.ts";
 import type { RoutineItem, RoutineReply } from "../../core/routines/page.ts";
+import { isGoogleService, type GoogleServiceId, type GoogleView } from "../../core/google/google.ts";
 import { rememberReopen } from "../../core/reopenAfterRestart.ts";
 import {
   featureStatus,
@@ -90,6 +91,12 @@ export const HELP_URLS: Readonly<Record<HelpId, string>> = {
   // M35 (B7): Microsoft's own download of the Visual C++ Redistributable (x64), for a PC where the
   // voice programs exit 0xC0000135. We redistribute nothing of Microsoft's.
   "vc-redist": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+  "google-setup": "https://github.com/Sejall-089/voice-agent/blob/master/docs/google-setup.md",
+  // M47 part 2. Fixed words: nothing about the person or the PC goes with it, and nothing is sent until they press Submit.
+  "google-limit": `https://github.com/Sejall-089/voice-agent/issues/new?${new URLSearchParams({
+    title: "Google sign-in may have reached its limit",
+    body: "I couldn't sign in with Google. The app may have reached Google's limit of 100 people.\n\nWhat Google's page said:\n",
+  }).toString()}`,
   // M42c: Windows' own Settings app, for a microphone that is blocked or silent.
   "microphone-privacy": "ms-settings:privacy-microphone",
   "sound-input": "ms-settings:sound",
@@ -124,6 +131,8 @@ export interface SettingsDeps {
   // Notion are on THIS run's menu already (so a passing check needs no restart).
   chrome: { launch(): Promise<ChromeCheck>; check(): Promise<ChromeCheck> };
   chromeActive: boolean;
+  // M47 part 2. Signing in with Google (src/core/google/GoogleSignIn.ts).
+  google: { view(): GoogleView; start(service: GoogleServiceId): GoogleView; cancel(): GoogleView; disconnect(service: GoogleServiceId): Promise<GoogleView> };
   // M45e. The Voice Agent extension in her browsers (src/main/browser/Browsers.ts).
   browsers: { view(): BrowsersView; add(): Promise<BrowsersReply>; remove(): Promise<BrowsersReply> };
   relaunch: () => void;
@@ -298,10 +307,11 @@ export function createSettingsIpc(
 
   const payload = (): SettingsPayload => {
     const { config, source } = deps.resolve();
+    const google = deps.google.view();
     return {
       view: settingsView(config, source),
       status: featureStatus(config, {
-        packaged: deps.packaged,
+        google,
         connectorStubs: deps.connectorStubs,
         chromeVerified: chromeVerified(deps.store),
       }),
@@ -323,6 +333,7 @@ export function createSettingsIpc(
         verified: chromeVerified(deps.store),
       },
       browsers: deps.browsers.view(),
+      google,
       data: { folder: deps.data.folder, wiped: takeWiped() },
       voice: { state: deps.voice.status(), sizeLabel: packSizeLabel() },
       hotkeys: deps.hotkeys(),
@@ -542,6 +553,12 @@ export function createSettingsIpc(
     "settings:chrome-launch": guarded("chrome-launch", async () => chromeAnswer(await deps.chrome.launch())),
 
     "settings:chrome-check": guarded("chrome-check", async () => chromeAnswer(await deps.chrome.check())),
+
+    // M47 part 2. The page names a service, and is never told an ID, a secret or a token.
+    "settings:google": guarded("google", async () => deps.google.view()),
+    "settings:google-start": guarded("google-start", async (service) => (isGoogleService(service) ? deps.google.start(service) : null)),
+    "settings:google-cancel": guarded("google-cancel", async () => deps.google.cancel()),
+    "settings:google-disconnect": guarded("google-disconnect", async (service) => (isGoogleService(service) ? await deps.google.disconnect(service) : null)),
 
     // M45e. The page names a browser by id, or nothing: what is copied is the app's own.
     "settings:browsers": guarded("browsers", async () => deps.browsers.view()),

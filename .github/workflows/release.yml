@@ -39,7 +39,11 @@ jobs:
       # No cache here: what is released is installed from the lock file alone.
       - run: npm ci
       # The typecheck, the whole suite, the build, the licences, the installer, its SHA-256 and its notes.
+      # M47 part 2: the app's own Google sign-in. Without these two the installer is built the same, with no Google button.
       - run: npm run release
+        env:
+          VOICE_AGENT_GOOGLE_CLIENT_ID: ${{ secrets.VOICE_AGENT_GOOGLE_CLIENT_ID }}
+          VOICE_AGENT_GOOGLE_CLIENT_SECRET: ${{ secrets.VOICE_AGENT_GOOGLE_CLIENT_SECRET }}
       - name: Install it, and check the install
         shell: pwsh
         run: |

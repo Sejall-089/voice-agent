@@ -12,7 +12,6 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p extension/tsconfig.json",
     "test": "node scripts/vitest.mjs run",
-    "calendar:connect": "node scripts/calendar-connect.mjs",
     "spotify:connect": "node scripts/spotify-connect.mjs",
     "spotify:recon": "node scripts/spotify-recon.mjs",
     "linear:recon": "node scripts/linear-recon.mjs",

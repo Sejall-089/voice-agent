@@ -51,7 +51,7 @@
 // Read `redact()` before changing anything about what gets written.
 //
 // Plain ESM, node built-ins plus dotenv, no build step, no imports from /core — the same shape
-// as scripts/notion-recon.mjs and scripts/calendar-connect.mjs.
+// as scripts/notion-recon.mjs and the calendar sign-in that was here (M13; now src/core/google).
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";

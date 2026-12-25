@@ -12,8 +12,8 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). She will need 15 minutes in Google's console before its part E, and
-   one live checklist at the end. Then 1.0.0-beta.6.
+1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). A to E are built. Next: F, reading email. Before the live checklist she needs
+   15 minutes in Google's console (`docs/google-setup.md`, and DEVELOPER.md, "The app's own Google project"). Then 1.0.0-beta.6.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).

@@ -102,6 +102,7 @@ These need an account connected first, in the app's window (the gear in the notc
 | Say | Needs |
 |---|---|
 | "Send these notes to the design channel" | Slack |
+| "What's on today?" / "Move the design review to 4" | Google Calendar (Accounts → Google → Sign in with Google) |
 | "Reply and say I can't make Tuesday" | Gmail, in a separate Chrome the app opens |
 | "Add a note that the launch moved to Friday" | Notion, in that same Chrome |
 | "File an issue called …" | Linear or GitHub |
@@ -162,7 +163,8 @@ to update**, or quit from the Status page. It never updates in the middle of som
 - Alt+Space normally opens a window's own menu (move, minimise, close). While the app runs, it doesn't.
 - A routine runs every hour at most. If your PC was off, it runs late the same day, or not at all once the day is over. It can't read
   your email yet.
-- Google Calendar works only when running from source.
+- Google Calendar: Google says it hasn't checked this app, and lets 100 people in all sign in to it. After that new sign-ins stop, and you can
+  still [use your own Google setup](docs/google-setup.md), which is free.
 - Some work PCs block it.
 
 ## If something goes wrong

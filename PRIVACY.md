@@ -188,7 +188,13 @@ text in a confirm dialog:
 - **Linear / GitHub:** the issue title and body you approved, to the team or repository you set.
   Searches send your search words.
 - **Gmail / Notion:** these run inside the separate Chrome the app launched, signed in as you.
-- **Google Calendar** (run-from-source only): event reads, and the creates and moves you approve.
+- **Google Calendar:** event reads, and the creates and moves you ask for. Ones with guests wait for your yes.
+  - **Signing in** happens in your own browser, on Google's page. The app never sees your password. Google gives it a token, which is
+    kept on this PC as your keys are, and it may read and change events, and nothing else of your calendar.
+  - Before a new sign-in the app reads one small public file on GitHub, which says whether new sign-ins are paused. Nothing about you is sent;
+    GitHub's servers see your IP address. With your own Google setup it isn't read.
+  - **Disconnect** (Accounts → Google) deletes the token here and asks Google to end it. **Tell the developer** only opens a GitHub page with
+    a few fixed words: nothing is sent until you press Submit there.
 
 ## Updates
 

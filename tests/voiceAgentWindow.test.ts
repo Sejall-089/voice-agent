@@ -68,7 +68,7 @@ describe("the Status page's hotkeys", () => {
 });
 
 describe("the Status rows' Set up links (M39g)", () => {
-  const fresh = featureStatus({}, { packaged: false, connectorStubs: [] });
+  const fresh = featureStatus({}, { google: { services: [{ id: "calendar", state: "none" }] }, connectorStubs: [] });
 
   // Re-justified for M39g: the rows used to point "below" on one long page. The Status page is a
   // page of its own now, so no row may say "below", and each carries the card instead.
@@ -76,30 +76,28 @@ describe("the Status rows' Set up links (M39g)", () => {
     for (const row of fresh) expect(row.detail, row.label).not.toMatch(/below/i);
   });
 
-  it("every row that can be set up names a real page and card; Calendar in the installed app names none", () => {
+  it("every row that can be set up names a real page and card", () => {
     for (const row of fresh) {
-      expect(row.target, row.label).not.toBeNull();
-      expect(SETTINGS_PAGES).toContain(row.target!.page);
+      expect(SETTINGS_PAGES).toContain(row.target.page);
+      expect(row.target.card, row.label).not.toBe("");
     }
-    const installed = featureStatus({}, { packaged: true, connectorStubs: [] });
-    expect(installed.find((row) => row.label === "Google Calendar")?.target).toBeNull();
   });
 
   it("goes where the notch's own Set up button goes, for each feature both name", () => {
     const byLabel = Object.fromEntries(fresh.map((row) => [row.label, row.target]));
-    expect(byLabel["Slack"]).toEqual(setupButton("slack", false)?.target);
-    expect(byLabel["Linear"]).toEqual(setupButton("linear", false)?.target);
-    expect(byLabel["GitHub"]).toEqual(setupButton("github", false)?.target);
-    expect(byLabel["Gmail and Notion"]).toEqual(setupButton("gmail", false)?.target);
-    expect(byLabel["Pointing"]).toEqual(setupButton("pointing", false)?.target);
-    expect(byLabel["Google Calendar"]).toEqual(setupButton("calendar", false)?.target);
+    expect(byLabel["Slack"]).toEqual(setupButton("slack").target);
+    expect(byLabel["Linear"]).toEqual(setupButton("linear").target);
+    expect(byLabel["GitHub"]).toEqual(setupButton("github").target);
+    expect(byLabel["Gmail and Notion"]).toEqual(setupButton("gmail").target);
+    expect(byLabel["Pointing"]).toEqual(setupButton("pointing").target);
+    expect(byLabel["Google Calendar"]).toEqual(setupButton("calendar").target);
     expect(byLabel["OpenAI"]).toEqual({ page: "accounts", card: "openai" });
     expect(byLabel["Voice input and dictation"]).toEqual({ page: "voice-privacy", card: "voice" });
   });
 
   it("the setup button's targets still pass the check main makes on them", () => {
     for (const feature of ["slack", "linear", "github", "gmail", "notion", "pointing", "calendar"] as const) {
-      const target = setupButton(feature, false)!.target;
+      const target = setupButton(feature).target;
       expect(readSettingsTarget(target), feature).toEqual(target);
     }
   });

@@ -4892,7 +4892,8 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
       - [x] **C. The warning when quitting.**
       - [x] **D. The screen**: volume and media alone, the rest after Start. The check at saving finds which
             one a routine is (`needsYou`). A task she starts gets no picture of her screen.
-      - [ ] **E. Sign in with Google.**
+      - [x] **E. Sign in with Google** (ARCHITECTURE.md §4q). Built against a stand-in Google; a real sign-in
+            is hers, on the checklist. The Email button comes with F.
       - [ ] **F. Reading email.**
       - [ ] **G. Checks, the paid eval on her say, the live checklist.**
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.

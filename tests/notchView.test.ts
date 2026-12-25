@@ -167,37 +167,32 @@ describe("the bars", () => {
 
 describe("buttonFor: the white button beside a reply", () => {
   it("first run: Open settings, at the OpenAI card", () => {
-    expect(buttonFor({ kind: "firstRun" }, true)).toEqual({ label: "Open settings", target: { page: "accounts", card: "openai" } });
+    expect(buttonFor({ kind: "firstRun" })).toEqual({ label: "Open settings", target: { page: "accounts", card: "openai" } });
   });
 
   it("at the monthly limit: Change limit, at the spending card, which the settings window accepts", () => {
-    const button = buttonFor({ kind: "overLimit" }, true);
+    const button = buttonFor({ kind: "overLimit" });
     expect(button).toEqual({ label: "Change limit", target: { page: "status", card: "spending" } });
     expect(readSettingsTarget(button!.target)).toEqual(button!.target);
   });
 
   it("an update: no settings button; the page draws Restart to update itself (M42f)", () => {
-    expect(buttonFor({ kind: "update" }, true)).toBeNull();
+    expect(buttonFor({ kind: "update" })).toBeNull();
   });
 
   it("not set up: the FIRST named feature's button", () => {
-    expect(buttonFor({ kind: "notSetUp", features: ["linear", "slack"] }, true)).toEqual({
+    expect(buttonFor({ kind: "notSetUp", features: ["linear", "slack"] })).toEqual({
       label: "Set up",
       target: { page: "accounts", card: "linear" },
     });
-    expect(buttonFor({ kind: "notSetUp", features: ["pointing"] }, true)?.label).toBe("Turn on");
-  });
-
-  it("Google Calendar in the installed app: none; from source: Set up", () => {
-    expect(buttonFor({ kind: "notSetUp", features: ["calendar"] }, true)).toBeNull();
-    expect(buttonFor({ kind: "notSetUp", features: ["calendar"] }, false)?.label).toBe("Set up");
+    expect(buttonFor({ kind: "notSetUp", features: ["pointing"] })?.label).toBe("Turn on");
   });
 
   it("an answer, an error and a can't-do get none", () => {
-    expect(buttonFor({ kind: "answer" }, true)).toBeNull();
-    expect(buttonFor({ kind: "error" }, true)).toBeNull();
-    expect(buttonFor({ kind: "cantDo" }, true)).toBeNull();
-    expect(buttonFor({ kind: "notSetUp", features: [] }, true)).toBeNull();
+    expect(buttonFor({ kind: "answer" })).toBeNull();
+    expect(buttonFor({ kind: "error" })).toBeNull();
+    expect(buttonFor({ kind: "cantDo" })).toBeNull();
+    expect(buttonFor({ kind: "notSetUp", features: [] })).toBeNull();
   });
 });
 

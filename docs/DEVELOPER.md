@@ -762,8 +762,7 @@ Escape does: the bar closes, nothing is sent, and Settings comes up in front. It
   - **Delete all my data**: a native confirm, then a restart that deletes the memory database
     (keys included), the logs and the agent's Chrome profile, before anything opens. PRIVACY.md
     has the details.
-- a status list. In the installed app (and a run with `--ignore-env`) it says Google Calendar isn't
-  available in this version; it never tells you to run npm or edit `.env`.
+- a status list. It never tells you to run npm or edit `.env`.
 
 **The data folder** is `%APPDATA%\voice-agent` (or the `--data-dir` folder):
 - `memory.db`: memory, the action log, jobs, settings and the encrypted keys;
@@ -839,7 +838,7 @@ failed only after you pressed Send.
 | `WHISPER_EXE_PATH` · `WHISPER_MODEL_PATH` · `WHISPER_LANGUAGE` | Voice on this computer **and** dictation (M12). Optional. Used when *How it hears you* is **On this computer**, when OpenAI Realtime can't be reached, and for dictation with Private dictation on (M41f). Leave them blank and dictation and the bar's microphone work only through OpenAI Realtime; typed commands work exactly as before. |
 | `HOTKEY` | Optional. Pins the instruction-bar combo instead of letting the app pick the first free one. |
 | `DICTATE_HOTKEY` | Optional. Pins the **dictation** combo (M12) — separate from `HOTKEY` above. Needs OpenAI Realtime or `WHISPER_*` set, or there's no transcriber to dictate with. |
-| `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GOOGLE_REFRESH_TOKEN` | Tasks 12-14 (M13). All three, or the calendar tools aren't offered at all. The refresh token comes from `npm run calendar:connect` — it's a **secret**, and the app never logs it or puts it in an error. |
+| `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GOOGLE_REFRESH_TOKEN` | Tasks 12-14 (M13). The first two are your own Google setup, and can be set on the Accounts page instead. The token comes from **Sign in with Google** there; one put in `.env` is used as it is. All **secrets**: the app never logs them or puts them in an error. |
 | `CHROME_DEBUG_URL` | From source only (M35): a Chrome you started yourself, for the Gmail and Notion tools. It overrides the agent's own Chrome, which the installed app starts from Settings ("Launch Chrome for the agent"). Blank: those tools use the agent's Chrome once its check has passed, and otherwise say they aren't set up. |
 | `LINEAR_API_KEY` | Optional (M19). The Linear connector's key; blank, and the Linear tools say they are not set up. A **secret**. See "Setting up Linear". |
 | `GITHUB_TOKEN` | Optional (M20). A fine-grained token with **Issues: Read and write** on one repository, named by `GITHUB_OWNER` / `GITHUB_REPO`; blank, and the GitHub tools say they are not set up. A **secret**. See "Setting up GitHub". |
@@ -1023,17 +1022,18 @@ you could read before it went anywhere. A calendar event is structured data — 
 an end, a guest list — so there's nothing to tweak in place, and an API doesn't break when
 Google reskins.
 
-One-time setup, in the [Cloud Console](https://console.cloud.google.com): new project → enable
-the **Google Calendar API** → OAuth consent screen (External) → Credentials → OAuth client ID →
-**Desktop app**. Put the client ID and secret in `.env`, then:
+A build from source has no Google sign-in of its own, so it needs yours: [google-setup.md](google-setup.md). Put the client ID and
+secret in **Accounts → Google → Use your own Google setup** (or in `.env`), press **Sign in with Google**, and restart. It opens your
+normal browser, not an Electron window, because Google blocks OAuth in embedded webviews. How it works: ARCHITECTURE.md §4q.
 
-```bash
-npm run calendar:connect     # opens your normal browser, prints a refresh token
-```
-
-Paste the token into `.env` as `GOOGLE_REFRESH_TOKEN` and **restart the app**. The consent flow
-runs in a standalone script, not in an Electron window, because Google blocks OAuth in embedded
-webviews — that's their policy, not a preference here.
+**The app's own Google project (for whoever releases the app).** Installed copies sign in through one Google project that is only for
+that, never a person's own: Google's 100 people is for the project's whole life, and Google may switch sign-in off for all of a full one.
+- **Making it:** the steps of [google-setup.md](google-setup.md), in a new project, published ("In production"). Then on GitHub, in this repository's **Settings → Secrets
+  and variables → Actions**, add `VOICE_AGENT_GOOGLE_CLIENT_ID` and `VOICE_AGENT_GOOGLE_CLIENT_SECRET`. The next release has them. Without them it is built the
+  same, with no Google button.
+- **How many have signed in:** Google Cloud Console → that project → **Google Auth Platform → Audience**, "OAuth user cap".
+- **Stopping new sign-ins at once:** change `google-sign-in.json` on master to `{ "newSignIns": "off" }`. People already signed in go on. It takes a few minutes to be seen.
+- **At 100** Google itself refuses new people. Nothing is ever paid by the app: having it checked is something a person orders, about $500 to $4,500 a year for email.
 
 **Two things that look like bugs and aren't:**
 

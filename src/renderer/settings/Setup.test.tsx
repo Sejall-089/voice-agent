@@ -30,7 +30,7 @@ const HOTKEY: HotkeyChoice = {
 function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
   return {
     view: {},
-    status: featureStatus({}, { packaged: true, connectorStubs: [] }),
+    status: featureStatus({}, { google: { services: [] }, connectorStubs: [] }),
     firstRun: false,
     spend: { usd: 0.42, unpriced: 0, since: null, limit: null, reached: false },
     updates: { version: "1.0.0-beta.1", state: { kind: "current" as const }, sentence: "It's up to date." },
@@ -47,6 +47,7 @@ function payload(overrides: Partial<SettingsPayload> = {}): SettingsPayload {
     startWithWindows: { on: false, canChange: true, note: null },
     chrome: { active: false, fromEnv: false, verified: false },
     browsers: { on: false, folder: "C:\\data\\browser\\extension", browsers: [] },
+    google: { setup: "app", services: [{ id: "calendar", state: "none" }], waiting: null, last: null, restart: false },
     data: { folder: "C:\\x", wiped: null },
     voice: { state: { state: "not-installed" }, sizeLabel: "about 240 MB" },
     hotkeys: [{ label: "Open the notch and listen", keys: "Alt+Space" }],
