@@ -161,7 +161,7 @@ export interface RoutinesDeps {
   list(): RoutineItem[];
   runNow(id: string): RoutineReply;
   setPaused(id: string, paused: boolean): RoutineReply;
-  edit(id: string, given: { what: unknown; days: unknown; time: unknown }): Promise<RoutineReply>;
+  edit(id: string, given: { what: unknown; when: unknown }): Promise<RoutineReply>;
   delete(id: string): RoutineReply;
   undo(id: string): boolean;
 }
@@ -724,7 +724,7 @@ export function createSettingsIpc(
       return { opened: true };
     }),
 
-    // M47e. The Routines page. A routine is named by id; an edit's words, days and time are checked where they are used.
+    // M47e. The Routines page. A routine is named by id; an edit's words and schedule are checked where they are used.
     "settings:routines": guarded("routines", async () => deps.routines()?.list() ?? null),
     "settings:routine-run": guarded("routine-run", async (id) => (isEntryId(id) ? (deps.routines()?.runNow(id) ?? null) : null)),
     "settings:routine-pause": guarded("routine-pause", async (id, paused) =>
@@ -732,8 +732,8 @@ export function createSettingsIpc(
     ),
     "settings:routine-edit": guarded("routine-edit", async (id, given) => {
       if (!isEntryId(id) || typeof given !== "object" || given === null) return null;
-      const { what, days, time } = given as Record<string, unknown>;
-      return (await deps.routines()?.edit(id, { what, days, time })) ?? null;
+      const { what, when } = given as Record<string, unknown>;
+      return (await deps.routines()?.edit(id, { what, when })) ?? null;
     }),
     "settings:routine-delete": guarded("routine-delete", async (id) => (isEntryId(id) ? (deps.routines()?.delete(id) ?? null) : null)),
     "settings:routine-undo": guarded("routine-undo", async (id) =>

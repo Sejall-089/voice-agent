@@ -109,6 +109,8 @@ const ADDED_COLUMNS: readonly { table: string; column: string; type: string }[] 
   { table: "jobs", column: "input", type: "TEXT" },
   // M47b: the routine whose run a job is. NULL for everything she asked for herself.
   { table: "jobs", column: "routine_id", type: "TEXT" },
+  // M47 part 2: the whole schedule, as JSON. NULL on a routine saved before it, which `days` and `time` describe.
+  { table: "routines", column: "schedule", type: "TEXT" },
 ];
 
 export function migrate(db: DatabaseType): string[] {

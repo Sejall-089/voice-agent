@@ -560,7 +560,28 @@ at login out of the "Still out" lists of M23, M42 and M44. Each line holds from 
   key in place. Turned off here or in Task Manager, it stays off. It opens no window. The switch is on the Routines page; run from the code, it is grey.
   Delete all my data and the uninstaller take it away.
 - **Still out:** email in routines, Calendar in the installed app (M48), sending without her yes, acting on the screen or in web pages, resuming a half-done run, hourly,
-  monthly and one-off schedules, a tray icon.
+  monthly and one-off schedules, a tray icon. (Part 2, below, takes all of these in but sending without her yes, resuming and the tray icon.)
+
+**Added after v0 (M47 part 2: routines, finished) — plan approved by Sejal 2026-12-25 (`docs/M47-part2-plan.md`).** Each line holds from the part that builds it
+(A to F); until then M47's stand. What M47 says and this doesn't change still holds: her words, her yes to every send and create, never twice, detached, silent.
+- **When (A, B).** A rule and its times. The rule: weekdays, every one to four weeks; a day of the month, or its first to fourth or last of a weekday; or one date.
+  The times: at least 60 minutes apart, her call. Refused in words: more often than hourly, every other day, yearly, two days of a month.
+- **Her words and the schedule must be of one kind (B).** The model works out days and times; code reads from her sentence how often she asked for, and refuses a
+  schedule that isn't that. The question before saving says how many runs it is, above one a day.
+- **Late, with several times in a day (A).** The latest one due today runs, once. The earlier ones are written down as missed.
+- **Once only (A).** It never runs on a later day. Missed for its whole day, the notch says so. It leaves the list a day after its end.
+- **Bounds (A).** 20 routines still to run, 48 runs a day over all of them, and the monthly limit as before.
+- **In a plan of several steps, `createRoutine` is kept and nothing else runs (B),** and its result says so. Two of them are refused.
+- **Quitting (C)** says which routine is next and that it won't run while the app is closed, and asks once more.
+- **The screen (D).** `systemVolume` and `mediaControl` run alone. `openApp`, `openTarget`, `searchSpotify` and the task loop wait for her Start in the notch, at every
+  run, up to 24 hours or until the next one; then they go through every gate a request of hers does. Nothing is planned before Start.
+- **Sign in with Google (E),** in the installed app too: Calendar and Email, two sign-ins with a button each, through her own browser. It takes Google sign-in out of M48. The
+  app's own Google ID is put in when GitHub builds the installer, and is never in the repository. Google lets 100 people in all use an app it hasn't checked, and refuses the rest;
+  the app then says so and offers to tell the developer. Nothing in the app can buy the check, and nobody is charged.
+- **Email (F),** read only (`gmail.readonly`), in routines and when asked. What came from an email, or from a summary of one, goes only to a summary, the answer, or a send she says
+  yes to: never into a search, a link or anything opened. Never logged.
+- **Still out:** a routine that sends without her yes, changes the calendar, Notion or what the app remembers, or makes a routine; sending, deleting or marking email; opening the app by
+  itself or waking the PC; other mail services; several Google accounts; resuming a half-done run; a tray icon.
 
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
@@ -4862,7 +4883,20 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
   - [x] **M47 — routines and launch at login.** [Record](docs/milestones/M47.md)
-  - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
+  - [ ] **M47 part 2 — routines, finished.** Plan: `docs/M47-part2-plan.md`. §2 has its scope.
+        Before M46, on Sejal's say (2026-12-25).
+      - [x] **A. Schedules**: more than once a day, every other week, by the month, once only.
+      - [x] **B. Asking and the page.** Code reads the kind of schedule from her words
+            (`request.ts`, `whatSheAsked` and `agrees`), and a plan with a routine in it keeps only
+            the routine.
+      - [ ] **C. The warning when quitting.**
+      - [ ] **D. The screen**: volume and media alone, the rest after Start.
+      - [ ] **E. Sign in with Google.**
+      - [ ] **F. Reading email.**
+      - [ ] **G. Checks, the paid eval on her say, the live checklist.**
+      - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
+  - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's
+        M47). Google sign-in moved to M47 part 2.
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
   - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,
         quotas and billing. Planned only after the beta has run.

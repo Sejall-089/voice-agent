@@ -5,6 +5,7 @@ import { SqliteMemory } from "../../src/core/memory/SqliteMemory.ts";
 import { createDatabase } from "../../src/core/memory/db.ts";
 import { buildRegistry } from "../../src/core/registry.ts";
 import { SqliteRoutineStore, type Routine } from "../../src/core/routines/RoutineStore.ts";
+import { weekly } from "../../src/core/routines/schedule.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
 import type { ActionLogEntry, CapturedContext, LLMClient, ToolChoice, WebSearchSurface } from "../../src/core/types.ts";
 import { createRoutineJobs } from "../../src/main/jobs/JobRunner.ts";
@@ -147,7 +148,7 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
     undoIsOver: () => undoTimers.splice(0).forEach((callback) => callback()),
     add(id: string, over: Partial<Routine> = {}) {
       store.add(
-        { id, what: NEWS, schedule: { days: [1, 2, 3, 4, 5], time: 9 * 60 }, sends: [], paused: false, activeFrom: "2026-12-27 20:00", ...over },
+        { id, what: NEWS, schedule: weekly([1, 2, 3, 4, 5], 9 * 60), sends: [], paused: false, activeFrom: "2026-12-27 20:00", ...over },
         w.clock.now,
       );
     },

@@ -2,6 +2,7 @@ import { APIConnectionError, AuthenticationError } from "openai";
 import { describe, expect, it } from "vitest";
 import { createRoutineJobs, neverReached, ROUTINE_RETRY_MS } from "../../src/main/jobs/JobRunner.ts";
 import { ALREADY_RUNNING, ANOTHER_RUNNING } from "../../src/main/routines/RoutineRunner.ts";
+import { weekly } from "../../src/core/routines/schedule.ts";
 import { InMemorySpeechStore } from "../../src/core/speechStore.ts";
 import { plan, settle, tool } from "../jobWorld.ts";
 import { at, NEWS, POST, world } from "./runWorld.ts";
@@ -114,6 +115,44 @@ describe("not on time", () => {
     expect(w.outcomes()).toEqual([{ id: "news", slot: "2026-12-28 09:00", outcome: "missed" }]);
   });
 
+  it("by the hour, asleep over three of them: the latest once, and the others are only written down", async () => {
+    const w = world();
+    w.add("news", { schedule: weekly([1], 540, 600, 660, 720) });
+    await w.tickAt(at(28, 11, 20));
+    expect(w.rows()).toMatchObject([{ state: "done", note: "Late: this was for 11:00 AM." }]);
+    await w.tickAt(at(28, 11, 21));
+    await w.tickAt(at(28, 12, 0));
+    expect(w.model.asked).toHaveLength(2);
+    expect(w.outcomes()).toEqual([
+      { id: "news", slot: "2026-12-28 09:00", outcome: "missed" },
+      { id: "news", slot: "2026-12-28 10:00", outcome: "missed" },
+      { id: "news", slot: "2026-12-28 11:00", outcome: "done" },
+      { id: "news", slot: "2026-12-28 12:00", outcome: "done" },
+    ]);
+  });
+
+  it("a message still waiting when the next hour comes: the new one takes its place", async () => {
+    const w = world();
+    w.add("post", { what: POST, sends: ["sendMessage"], schedule: weekly([1], 540, 600) });
+    await w.tickAt(at(28, 9, 0));
+    await w.tickAt(at(28, 10, 0));
+    expect(w.outcomes()).toMatchObject([{ outcome: "replaced" }, { slot: "2026-12-28 10:00", outcome: "running" }]);
+    expect(w.rows()).toHaveLength(1);
+  });
+
+  it("another routine's turn: nothing is written yet, so all of its times are still to be dealt with", async () => {
+    const w = world();
+    w.add("first");
+    w.add("hourly", { schedule: weekly([1], 540, 600) });
+    let letGo = (): void => undefined;
+    w.set.hold = new Promise((resolve) => (letGo = resolve));
+    await w.tickAt(at(28, 10, 0));
+    expect(w.outcomes()).toEqual([{ id: "first", slot: "2026-12-28 09:00", outcome: "running" }]);
+    letGo();
+    await settle();
+    expect(w.outcomes().slice(1)).toMatchObject([{ slot: "2026-12-28 09:00", outcome: "missed" }, { slot: "2026-12-28 10:00", outcome: "done" }]);
+  });
+
   it("the clock put back after it ran: not again", async () => {
     const w = world();
     w.add("news");
@@ -134,6 +173,52 @@ describe("not on time", () => {
     expect(after.model.asked).toEqual([]);
     expect(after.outcomes()).toEqual([{ id: "news", slot: "2026-12-28 09:00", outcome: "interrupted" }]);
     expect(after.rows().map((row) => row.state)).toEqual(["interrupted"]);
+  });
+});
+
+describe("once only", () => {
+  const ONCE = { schedule: { rule: { kind: "once", date: "2026-12-28" }, times: [540] } } as const;
+
+  it("runs once, stays on the page for a day, and is then gone", async () => {
+    const w = world();
+    w.add("news", ONCE);
+    await w.tickAt(at(28, 9, 0));
+    expect(w.page.list()).toMatchObject([{ next: null, last: { text: "Last run: today at 9:00 AM, done" } }]);
+    await w.tickAt(at(29, 9, 0));
+    expect(w.page.list()).toHaveLength(1);
+    await w.tickAt(at(29, 9, 1));
+    expect(w.page.list()).toEqual([]);
+    expect(w.model.asked).toHaveLength(1);
+    expect(w.lines.at(-1)).toBe("[routines] news: over, and taken off the list");
+  });
+
+  it("its whole day missed: not run, the notch says so once, and it stays a day from then", async () => {
+    const w = world();
+    w.add("news", ONCE);
+    await w.tickAt(at(31, 8, 0));
+    await w.tickAt(at(31, 8, 1));
+    expect(w.model.asked).toEqual([]);
+    expect(w.rows()).toEqual([{ state: "failed", result: "This was for Monday at 9:00 AM, and the app wasn't running. It didn't run.", note: null }]);
+    expect(w.page.list()).toHaveLength(1);
+    await w.tickAt(at(32, 8, 1));
+    expect(w.page.list()).toEqual([]);
+  });
+
+  it("a message of one waits for her as long as any other, and its routine with it", async () => {
+    const w = world();
+    w.add("post", { what: POST, sends: ["sendMessage"], ...ONCE });
+    await w.tickAt(at(28, 9, 0));
+    await w.tickAt(at(29, 9, 30));
+    expect([w.rows(), w.store.list()]).toMatchObject([[{ state: "needs-you" }], [{ id: "post" }]]);
+  });
+
+  it("paused over its day: not run, nothing said, and gone a day later", async () => {
+    const w = world();
+    w.add("news", { ...ONCE, paused: true });
+    await w.tickAt(at(29, 12, 0));
+    expect([w.rows(), w.store.list().length]).toEqual([[], 1]);
+    await w.tickAt(at(30, 0, 0));
+    expect([w.rows(), w.store.list().length]).toEqual([[], 0]);
   });
 });
 
@@ -190,7 +275,7 @@ describe("a message waits for her yes", () => {
   it("one waiting doesn't hold up another routine", async () => {
     const w = world();
     await waiting(w);
-    w.add("news", { schedule: { days: [1], time: 9 * 60 + 5 } });
+    w.add("news", { schedule: weekly([1], 9 * 60 + 5) });
     await w.tickAt(at(28, 9, 5));
     expect(w.searches).toHaveLength(1);
   });
@@ -335,7 +420,7 @@ describe("Run now", () => {
   it("not on top of itself or of another, and its 9:00 run is then skipped with a line", async () => {
     const w = world({ now: at(28, 8, 59) });
     w.add("news");
-    w.add("other", { schedule: { days: [6], time: 60 } });
+    w.add("other", { schedule: weekly([6], 60) });
     w.set.hold = new Promise(() => undefined);
     w.runner.runNow("news");
     expect(w.runner.runNow("news")).toEqual({ started: false, sentence: ALREADY_RUNNING });

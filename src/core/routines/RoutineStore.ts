@@ -1,5 +1,5 @@
 import type { Database } from "better-sqlite3";
-import type { Schedule, Timed, Weekday } from "./schedule.ts";
+import { weekly, type Schedule, type Timed, type Weekday } from "./schedule.ts";
 
 // Her routines, and what became of each run (M47b). Two tables of the app's one database (core/memory/db.ts).
 //
@@ -7,6 +7,8 @@ import type { Schedule, Timed, Weekday } from "./schedule.ts";
 // The database refuses the second claim, so no timer, clock change, crash or restart can run the same slot again.
 
 export const MAX_ROUTINES = 20;
+// Over all of them, on a day when every one runs.
+export const MAX_RUNS_A_DAY = 48;
 // Her words are a line, not a document (core/tools/remember.ts has the same rule for a fact).
 export const ROUTINE_WORDS_MAX = 500;
 
@@ -56,8 +58,7 @@ export interface RoutineEdit {
 export interface RoutineStore {
   list(): Routine[];
   get(id: string): Routine | null;
-  // False when there are MAX_ROUTINES already.
-  add(routine: Routine, at: number): boolean;
+  add(routine: Routine, at: number): void;
   edit(id: string, edit: RoutineEdit): boolean;
   // Resuming moves `activeFrom`, so what was due while it was paused is not run at once.
   setPaused(id: string, paused: boolean, activeFrom: string): boolean;
@@ -77,6 +78,7 @@ interface RoutineRow {
   what: string;
   days: string;
   time: number;
+  schedule: string | null;
   sends: string;
   paused: number;
   active_from: string;
@@ -92,10 +94,12 @@ interface RunRow {
 
 const list = (text: string): string[] => (text === "" ? [] : text.split(","));
 
+// `days` stays empty beside a `schedule`, so a version of the app that can't read one never runs the routine.
 const fromRow = (row: RoutineRow): Routine => ({
   id: row.id,
   what: row.what,
-  schedule: { days: list(row.days).map((day) => Number(day) as Weekday), time: row.time },
+  schedule:
+    row.schedule === null ? weekly(list(row.days).map((day) => Number(day) as Weekday), row.time) : (JSON.parse(row.schedule) as Schedule),
   sends: list(row.sends),
   paused: row.paused === 1,
   activeFrom: row.active_from,
@@ -113,31 +117,27 @@ export class SqliteRoutineStore implements RoutineStore {
     return row === undefined ? null : fromRow(row);
   }
 
-  add(routine: Routine, at: number): boolean {
-    const { changes } = this.db
+  add(routine: Routine, at: number): void {
+    this.db
       .prepare(
-        `INSERT INTO routines (id, what, days, time, sends, paused, active_from, created_at)
-         SELECT @id, @what, @days, @time, @sends, @paused, @activeFrom, @at
-          WHERE (SELECT COUNT(*) FROM routines) < @most`,
+        `INSERT INTO routines (id, what, days, time, schedule, sends, paused, active_from, created_at)
+         VALUES (@id, @what, '', 0, @schedule, @sends, @paused, @activeFrom, @at)`,
       )
       .run({
         id: routine.id,
         what: routine.what,
-        days: routine.schedule.days.join(","),
-        time: routine.schedule.time,
+        schedule: JSON.stringify(routine.schedule),
         sends: routine.sends.join(","),
         paused: routine.paused ? 1 : 0,
         activeFrom: routine.activeFrom,
         at,
-        most: MAX_ROUTINES,
       });
-    return changes === 1;
   }
 
   edit(id: string, edit: RoutineEdit): boolean {
     const { changes } = this.db
-      .prepare(`UPDATE routines SET what = ?, days = ?, time = ?, sends = ?, active_from = ? WHERE id = ?`)
-      .run(edit.what, edit.schedule.days.join(","), edit.schedule.time, edit.sends.join(","), edit.activeFrom, id);
+      .prepare(`UPDATE routines SET what = ?, days = '', time = 0, schedule = ?, sends = ?, active_from = ? WHERE id = ?`)
+      .run(edit.what, JSON.stringify(edit.schedule), edit.sends.join(","), edit.activeFrom, id);
     return changes === 1;
   }
 

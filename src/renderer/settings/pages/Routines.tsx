@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HISTORY_UNDO_MS } from "../../../core/historySearch.ts";
 import type { SettingsPayload } from "../../../core/settingsForm.ts";
+import type { ScheduleFields } from "../../../core/routines/schedule.ts";
 import type { RoutineEditFields, RoutineItem, RoutineReply } from "../../../core/routines/page.ts";
 import { PauseIcon, PencilIcon, PlayIcon, TrashIcon } from "../settingsIcons.tsx";
 
@@ -24,6 +25,19 @@ const DAYS = [
   { code: "sat", letter: "S", name: "Saturday" },
   { code: "sun", letter: "S", name: "Sunday" },
 ] as const;
+
+// How it repeats, as the first field shows it: `repeat` and `everyWeeks` in one.
+const REPEATS = [
+  { value: "1", label: "Every week" },
+  { value: "2", label: "Every other week" },
+  { value: "3", label: "Every 3 weeks" },
+  { value: "4", label: "Every 4 weeks" },
+  { value: "monthly", label: "Every month" },
+  { value: "once", label: "Once" },
+] as const;
+
+const NTH = ["First", "Second", "Third", "Fourth", "Last"] as const;
+const MOST_TIMES = 24;
 
 type Toast = { kind: "undo"; id: string } | { kind: "note"; sentence: string };
 
@@ -110,7 +124,7 @@ export function Routines({
                 <div className="routine-main">
                   <div className="routine-what">{item.what}</div>
                   <div className="routine-line">
-                    {[item.schedule, item.paused ? "Paused" : `Next: ${item.next}`, item.asks].filter(Boolean).join(" · ")}
+                    {[item.schedule, item.paused ? "Paused" : item.next === null ? "Finished" : `Next: ${item.next}`, item.asks].filter(Boolean).join(" · ")}
                   </div>
                   {item.last !== null && (
                     <div className={item.last.needsYou ? "routine-line needs-you" : "routine-line"}>{item.last.text}</div>
@@ -181,7 +195,7 @@ export function Routines({
 
 // The fields start from the routine as it was when Edit was pressed, and keep what is typed while the list refreshes.
 function Edit({ item, onClose }: { item: RoutineItem; onClose: () => void }): JSX.Element {
-  const [fields, setFields] = useState<RoutineEditFields>({ what: item.what, days: item.days, time: item.time });
+  const [fields, setFields] = useState<RoutineEditFields>({ what: item.what, when: item.when });
   const [checking, setChecking] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -214,37 +228,13 @@ function Edit({ item, onClose }: { item: RoutineItem; onClose: () => void }): JS
           onChange={(event) => setFields({ ...fields, what: event.target.value })}
         />
       </label>
+      <When when={fields.when} disabled={checking} onChange={(when) => setFields({ ...fields, when })} />
       <div className="routine-when">
-        <div className="days" role="group" aria-label="Days">
-          {DAYS.map(({ code, letter, name }) => {
-            const on = fields.days.includes(code);
-            return (
-              <button
-                key={code}
-                type="button"
-                className={on ? "day-button on" : "day-button"}
-                aria-label={name}
-                aria-pressed={on}
-                disabled={checking}
-                onClick={() => setFields({ ...fields, days: on ? fields.days.filter((day) => day !== code) : [...fields.days, code] })}
-              >
-                {letter}
-              </button>
-            );
-          })}
-        </div>
-        <input
-          type="time"
-          aria-label="Time"
-          value={fields.time}
-          disabled={checking}
-          onChange={(event) => setFields({ ...fields, time: event.target.value })}
-        />
         <div className="routine-buttons">
           <button type="button" className="btn" disabled={checking} onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn primary" disabled={checking || fields.days.length === 0 || fields.what.trim() === ""}>
+          <button type="submit" className="btn primary" disabled={checking || !isWhole(fields.when) || fields.what.trim() === ""}>
             {checking ? "Checking…" : "Save"}
           </button>
         </div>
@@ -255,5 +245,125 @@ function Edit({ item, onClose }: { item: RoutineItem; onClose: () => void }): JS
         </p>
       )}
     </form>
+  );
+}
+
+// Is every field that is showing filled in? Main judges what they say.
+function isWhole({ repeat, days, monthWeek, date, times }: ScheduleFields): boolean {
+  if (times.length === 0 || times.includes("")) return false;
+  return repeat === "weekly" ? days.length > 0 : repeat === "once" ? date !== null && date !== "" : monthWeek === null || days.length === 1;
+}
+
+// An hour after the last one, while the day has one left.
+function anotherTime(times: readonly string[]): string {
+  const last = [...times].sort().at(-1) ?? "08:00";
+  const hour = Number(last.slice(0, 2)) + 1;
+  return `${String(hour > 23 ? 9 : hour).padStart(2, "0")}:${last.slice(3) || "00"}`;
+}
+
+function When({ when, disabled, onChange }: { when: ScheduleFields; disabled: boolean; onChange: (next: ScheduleFields) => void }): JSX.Element {
+  const { repeat, days, everyWeeks, monthDay, monthWeek, date, times } = when;
+  const onRepeat = (value: string): void => {
+    if (value === "once") onChange({ ...when, repeat: "once" });
+    else if (value === "monthly") onChange({ ...when, repeat: "monthly", monthDay: monthWeek === null ? (monthDay ?? 1) : null });
+    else onChange({ ...when, repeat: "weekly", everyWeeks: Number(value) });
+  };
+  // "3" is the 3rd, "nth 1" the first of a weekday.
+  const onMonth = (value: string): void => {
+    if (value.startsWith("nth ")) onChange({ ...when, monthDay: null, monthWeek: Number(value.slice(4)), days: [days[0] ?? "mon"] });
+    else onChange({ ...when, monthDay: Number(value), monthWeek: null });
+  };
+  return (
+    <>
+      <div className="routine-when">
+        <select aria-label="Repeats" value={repeat === "weekly" ? String(everyWeeks) : repeat} disabled={disabled} onChange={(event) => onRepeat(event.target.value)}>
+          {REPEATS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {repeat === "weekly" && (
+          <div className="days" role="group" aria-label="Days">
+            {DAYS.map(({ code, letter, name }) => {
+              const on = days.includes(code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  className={on ? "day-button on" : "day-button"}
+                  aria-label={name}
+                  aria-pressed={on}
+                  disabled={disabled}
+                  onClick={() => onChange({ ...when, days: on ? days.filter((day) => day !== code) : [...days, code] })}
+                >
+                  {letter}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {repeat === "monthly" && (
+          <select
+            aria-label="Day of the month"
+            value={monthWeek === null ? String(monthDay) : `nth ${monthWeek}`}
+            disabled={disabled}
+            onChange={(event) => onMonth(event.target.value)}
+          >
+            {Array.from({ length: 31 }, (_, i) => (
+              <option key={i} value={String(i + 1)}>
+                {i === 30 ? "Last day" : `Day ${i + 1}`}
+              </option>
+            ))}
+            {NTH.map((name, i) => (
+              <option key={name} value={`nth ${i + 1}`}>
+                {name}…
+              </option>
+            ))}
+          </select>
+        )}
+        {repeat === "monthly" && monthWeek !== null && (
+          <select aria-label="Weekday" value={days[0]} disabled={disabled} onChange={(event) => onChange({ ...when, days: [event.target.value] })}>
+            {DAYS.map(({ code, name }) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+        {repeat === "once" && (
+          <input type="date" aria-label="Date" value={date ?? ""} disabled={disabled} onChange={(event) => onChange({ ...when, date: event.target.value })} />
+        )}
+      </div>
+      <div className="routine-when">
+        {times.map((time, i) => (
+          <span className="routine-time" key={i}>
+            <input
+              type="time"
+              aria-label="Time"
+              value={time}
+              disabled={disabled}
+              onChange={(event) => onChange({ ...when, times: times.map((old, at) => (at === i ? event.target.value : old)) })}
+            />
+            {times.length > 1 && (
+              <button
+                type="button"
+                className="link"
+                aria-label={`Remove ${time}`}
+                disabled={disabled}
+                onClick={() => onChange({ ...when, times: times.filter((_, at) => at !== i) })}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        {times.length < MOST_TIMES && (
+          <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ...when, times: [...times, anotherTime(times)] })}>
+            Add a time
+          </button>
+        )}
+      </div>
+    </>
   );
 }

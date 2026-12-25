@@ -1243,19 +1243,20 @@ or nothing.
 
 ## 4p. Routines — the same planner, with nobody at the PC (M47)
 
-A routine is her words, the weekdays and one time (`src/core/routines/`). **Her words are saved, not a plan**: they are planned again at every run, so
+A routine is her words, a rule for its days and one or more times (`src/core/routines/`). **Her words are saved, not a plan**: they are planned again at every run, so
 "today" is that day.
 
-- **Making one** (`createRoutine`, `dangerous`). It is refused in any chain, before the plan starts and again as it runs, so nothing a step read can become a routine.
-  Code checks her own sentence for something that repeats (`request.ts`), and saves that sentence less its schedule: the model's cut when only the schedule is missing from it, else a cut of its own. Then the words are planned by
+- **Making one** (`createRoutine`, `dangerous`). In a plan of several steps it is run alone and the others are dropped (`runChain`), so nothing a step read can become a routine.
+  Code reads from her own sentence how often she asked for (`request.ts` `whatSheAsked`), refuses a schedule from the model of any other kind (`agrees`), and saves that sentence less its schedule: the model's cut when only the schedule is missing from it, else a cut of its own. Then the words are planned by
   the real routine planner over tools with their handlers taken out (`routineKeeper.ts`): what a run would refuse is refused now, and the sending tools the plan used are saved with it.
 - **The menu** (`menu.ts`) is a closed list of names. Everything else stays on it as a stub with a fixed sentence, so the refusal is code's. A send it wasn't saved with is a stub
   too. A read whose risk is raised at run time becomes `dangerous`, never `caution`: nobody is there to hear it announced.
 - **When** (`schedule.ts`, `RoutineRunner.ts`). Every 30 seconds, and at wake, the clock on the wall is asked which slots are due. A slot is a local date and time.
   It is **claimed** in the database, unique per routine and slot, before anything starts, so no crash, clock change or restart runs it twice.
+  Of several slots due on one day only the latest runs; the others are written down as missed.
 - **A run is a detached job** (`createRoutineJobs`) over a planner that is not given her screen, window, files, Chrome or the task loop (`routinePlanner.ts`). A send stops
   at the job gate and waits in the jobs notch, 24 hours or until the next run replaces it. Its yes still goes through `shell.confirm()`, which says when it was prepared.
-- **The page** (`routinesPage.ts`) sends ids, and words, days and a time for an edit, which goes through the same check. A deleted routine is hidden and not run at once, and deleted
+- **The page** (`routinesPage.ts`) sends ids, and words and a schedule for an edit, which goes through the same check. A deleted routine is hidden and not run at once, and deleted
   after its Undo (`undoDeletes.ts`, shared with History).
 - **Starting with Windows** (`loginItem.ts`): turned on once by the installed app, then hers. The switch shows what Windows says, not what the app last asked. `--at-login` opens
   no window, and a restart she asks for drops it.

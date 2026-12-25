@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createDatabase } from "../../src/core/memory/db.ts";
-import { MAX_ROUTINES, SqliteRoutineStore } from "../../src/core/routines/RoutineStore.ts";
+import { SqliteRoutineStore } from "../../src/core/routines/RoutineStore.ts";
+import { weekly } from "../../src/core/routines/schedule.ts";
 import type { Routine } from "../../src/core/routines/RoutineStore.ts";
 
 // What is kept about her routines (M47b), on the real SQLite.
 
 const NEWS: Routine = {
-  id: "r1", what: "tell me the top AI news, briefly", schedule: { days: [1, 5, 0], time: 540 },
+  id: "r1", what: "tell me the top AI news, briefly", schedule: weekly([1, 5, 0], 540),
   sends: ["sendMessage", "linear__create_issue"], paused: false, activeFrom: "2026-12-28 08:00",
 };
 const open = () => {
@@ -24,21 +25,31 @@ describe("a routine", () => {
     expect(store.get("r1")).toEqual(NEWS);
     expect(store.get("nobody")).toBeNull();
   });
-  it("stops at twenty", () => {
-    expect(MAX_ROUTINES).toBe(20);
-    const { store } = open();
-    for (let n = 0; n < MAX_ROUTINES; n += 1) expect(store.add({ ...NEWS, id: `r${n}` }, n)).toBe(true);
-    expect(store.add({ ...NEWS, id: "one-more" }, 99)).toBe(false);
-    expect(store.list()).toHaveLength(MAX_ROUTINES);
+  it("one saved before part 2 is read as it was, and stays so until it is edited", () => {
+    const { db, store } = open();
+    db.exec(`INSERT INTO routines (id, what, days, time, sends, paused, active_from, created_at) VALUES ('old', 'the news', '1,5,0', 540, '', 0, '2026-12-28 08:00', 1)`);
+    expect(store.get("old")!.schedule).toEqual({ rule: { kind: "week", days: [1, 5, 0], every: 1, from: "" }, times: [540] });
+  });
+  // An older version of the app reads `days` alone: it must find no day to run one on, rather than the wrong ones.
+  it("a new or edited one leaves the old columns empty", () => {
+    const { db, store } = open();
+    const twice = { rule: { kind: "month", day: 1 }, times: [540, 1080] } as const;
+    store.add({ ...NEWS, schedule: twice }, 1);
+    const columns = () => db.prepare("SELECT days, time FROM routines").all();
+    expect(columns()).toEqual([{ days: "", time: 0 }]);
+    db.exec("UPDATE routines SET days = '1', time = 540, schedule = NULL");
+    store.edit("r1", { ...NEWS, schedule: twice });
+    expect(columns()).toEqual([{ days: "", time: 0 }]);
+    expect(store.get("r1")!.schedule).toEqual(twice);
   });
   it("is edited, paused and resumed, each from the moment given", () => {
     const { store } = open();
     store.add(NEWS, 1);
-    store.edit("r1", { what: "the weather", schedule: { days: [2], time: 60 }, sends: [], activeFrom: "2026-12-28 10:00" });
-    expect(store.get("r1")).toEqual({ ...NEWS, what: "the weather", schedule: { days: [2], time: 60 }, sends: [], activeFrom: "2026-12-28 10:00" });
+    store.edit("r1", { what: "the weather", schedule: weekly([2], 60), sends: [], activeFrom: "2026-12-28 10:00" });
+    expect(store.get("r1")).toEqual({ ...NEWS, what: "the weather", schedule: weekly([2], 60), sends: [], activeFrom: "2026-12-28 10:00" });
     store.setPaused("r1", true, "2026-12-28 11:00");
     expect(store.get("r1")).toMatchObject({ paused: true, activeFrom: "2026-12-28 11:00" });
-    expect(store.edit("nobody", { what: "x", schedule: { days: [1], time: 1 }, sends: [], activeFrom: "" })).toBe(false);
+    expect(store.edit("nobody", { what: "x", schedule: weekly([1], 1), sends: [], activeFrom: "" })).toBe(false);
   });
   it("is deleted with its runs, and nobody else's", () => {
     const { db, store } = open();

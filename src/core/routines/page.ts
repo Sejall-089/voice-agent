@@ -1,4 +1,4 @@
-import { DAY_CODES, localNow, nextInWords, pastInWords, scheduleInWords, timeOfDay, WEEK, type LocalNow } from "./schedule.ts";
+import { fieldsOf, localNow, nextInWords, pastInWords, scheduleInWords, type LocalNow, type ScheduleFields } from "./schedule.ts";
 import { sendsInWords } from "./draft.ts";
 import type { Routine, RoutineRun, RunOutcome } from "./RoutineStore.ts";
 
@@ -9,23 +9,21 @@ export interface RoutineItem {
   what: string;
   // "Every weekday at 9:00 AM"
   schedule: string;
-  // "tomorrow at 9:00 AM", or null while paused.
+  // "tomorrow at 9:00 AM", or null while paused and when it is over.
   next: string | null;
   // "Asks you before each Slack message", or null when it only looks things up.
   asks: string | null;
   paused: boolean;
   // The last run in words, and whether it is something for her to do.
   last: { text: string; needsYou: boolean } | null;
-  // For the fields of an edit: codes from DAY_CODES, and "HH:MM".
-  days: string[];
-  time: string;
+  // For the fields of an edit.
+  when: ScheduleFields;
 }
 
-// What the page sends for an edit. Main checks all of it (draft.ts settleDraft).
+// What the page sends for an edit. Main checks all of it (draft.ts).
 export interface RoutineEditFields {
   what: string;
-  days: string[];
-  time: string;
+  when: ScheduleFields;
 }
 
 export type RoutineReply = { ok: true } | { ok: false; sentence: string };
@@ -40,7 +38,7 @@ const ENDED: Readonly<Record<Exclude<RunOutcome, "running">, string>> = {
   expired: "it waited for your yes for a day, and nothing was sent",
   replaced: "replaced by the next run before you answered",
   interrupted: "cut off when the app closed",
-  missed: "skipped, because the app wasn't running that day",
+  missed: "skipped, because the app wasn't running then",
   "over-limit": "skipped, because this month's spending limit was reached",
   "still-running": "skipped, because the run before it was still going",
 };
@@ -61,7 +59,7 @@ export function lastInWords(run: RoutineRun, now: LocalNow, waiting: boolean): {
 export function routineItem(
   routine: Routine,
   now: LocalNow,
-  runs: { last: RoutineRun | null; ranToday: boolean; waiting: boolean },
+  runs: { last: RoutineRun | null; hasRun: (slot: string) => boolean; waiting: boolean },
 ): RoutineItem {
   const { schedule } = routine;
   const sends = sendsInWords(routine.sends);
@@ -69,12 +67,10 @@ export function routineItem(
     id: routine.id,
     what: routine.what,
     schedule: scheduleInWords(schedule),
-    next: nextInWords(routine, now, runs.ranToday)?.replace(/^(Today|Tomorrow|Next)/, (word) => word.toLowerCase()) ?? null,
+    next: nextInWords(routine, now, runs.hasRun)?.replace(/^(Today|Tomorrow|Next)/, (word) => word.toLowerCase()) ?? null,
     asks: sends === null ? null : `Asks you before each ${sends}`,
     paused: routine.paused,
     last: runs.last === null ? null : lastInWords(runs.last, now, runs.waiting),
-    // Both run Monday to Sunday.
-    days: DAY_CODES.filter((_, index) => schedule.days.includes(WEEK[index]!)),
-    time: timeOfDay(schedule.time),
+    when: fieldsOf(schedule),
   };
 }

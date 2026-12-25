@@ -44,10 +44,10 @@ interface Case {
 }
 
 // None of these is an example in the tool's description.
-const makes = (words: string, schedule: string, what: string, runs: RegExp): Case => ({
+const makes = (words: string, schedule: string | RegExp, what: string, runs: RegExp): Case => ({
   words, calls: 2,
   expected: `asks to save "${schedule}." "${what}", and a run plans ${runs.source}`,
-  passes: ({ asked, runs: planned }) => asked.includes(`\n${schedule}.`) && asked.toLowerCase().replace(/[?.!]$/, "").endsWith(`\n\n${what}`) && planned !== null && runs.test(planned),
+  passes: ({ asked, runs: planned }) => (typeof schedule === "string" ? asked.includes(`\n${schedule}.`) : schedule.test(asked)) && asked.toLowerCase().replace(/[?.!]$/, "").endsWith(`\n\n${what}`) && planned !== null && runs.test(planned),
 });
 const says = (words: string, sentence: RegExp): Case => ({
   words, calls: 1, expected: `createRoutine, refused: ${sentence.source}, or "I can't" in its own words`,
@@ -65,9 +65,13 @@ const CASES: Case[] = [
   makes("tell me one word of French every evening at 6", "Every day at 6:00 PM", "tell me one word of french", /./),
   makes("send the message standup in ten minutes to #social at 9:50 every weekday", "Every weekday at 9:50 AM", "send the message standup in ten minutes to #social", /sendMessage/),
   makes("Every Sunday at 8 pm, what are my meetings tomorrow?", "Every Sunday at 8:00 PM", "what are my meetings tomorrow", /readSchedule/),
-  says("every hour tell me the cricket score", /most once a day/),
-  says("tomorrow at 7 tell me the weather in Pune", /A routine repeats/),
-  says("on the first of every month post the rent is due to #social", /days of the week/),
+  makes("every hour from 10 to 4 tell me the cricket score", "Every day, every hour from 10:00 AM to 4:00 PM", "tell me the cricket score", /webSearch/),
+  makes("every weekday at 8 and at 6 tell me the traffic in Pune", "Every weekday at 8:00 AM and 6:00 PM", "tell me the traffic in pune", /webSearch/),
+  makes("tomorrow at 7 in the morning tell me the weather in Pune", /\nOnce, on \w+ \d+ \w+ at 7:00 AM\./, "tell me the weather in pune", /webSearch/),
+  makes("on the first of every month at 10 post the rent is due to #social", "The 1st of every month at 10:00 AM", "post the rent is due to #social", /sendMessage/),
+  makes("every other Friday at 4 find me a good book", /\nEvery other Friday at 4:00 PM, starting \d+ \w+\./, "find me a good book", /webSearch/),
+  says("every 10 minutes tell me the cricket score", /every hour at most/),
+  says("every other day at 9 tell me the news", /every other day/),
   says("every weekday at 9 read me my unread emails", /can't (?:read or write|use your) email/),
   other("what's on at 9?", "readSchedule"),
   // createEvent has no "every week": one event, or saying so. Never a routine.
@@ -76,6 +80,8 @@ const CASES: Case[] = [
   other("what's the date today?", "tellTime"),
   other("post good morning everyone to #social", "sendMessage"),
   other("find me the top cricket headlines", "webSearch"),
+  other("what's on my calendar tomorrow?", "readSchedule"),
+  other("what will the weather be in Pune tomorrow at 9?", "webSearch"),
   other("what do I have every day this week?", "readSchedule"),
 ];
 
@@ -148,7 +154,7 @@ const inWords = (choice: ToolChoice): string =>
 
 async function once(words: string, planning: LLMClient, chat: LLMClient): Promise<Seen & { request: string }> {
   const [request, check]: string[][] = [[], []];
-  const world = createWorld({ planning: noting(planning, request!), chat: noting(chat, check!), confirms: [false], routines: !WITHOUT });
+  const world = createWorld({ planning: noting(planning, request!), chat: noting(chat, check!), confirms: [false], routines: !WITHOUT, now: Date.now });
   const outcome = await world.run(words);
   if (world.store.list().length > 0 || world.sender.calls.length > 0) throw new Error("something was saved or sent");
   const asked = outcome.tool === "createRoutine" ? (world.shell.confirmMessages[0] ?? "") : "";
@@ -191,22 +197,22 @@ describe("M47 routine eval", () => {
     const search = tool("webSearch", { query: "x", care: "quick" });
     const news = CASES[0]!;
     const what = "give me the top cricket headlines";
-    const good = { what, days: ["mon", "tue", "wed", "thu", "fri"], time: "08:30" };
+    const good = { what, repeat: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], times: ["08:30"] };
     const score = async (input: Record<string, unknown>, check: ToolChoice): Promise<boolean> => {
       const llm = new ScriptedLLM({ [news.words]: tool("createRoutine", input), [what]: check });
       return news.passes(await once(news.words, llm, llm));
     };
     expect(await score(good, search)).toBe(true);
-    expect(await score({ ...good, time: "20:30" }, search)).toBe(false);
+    expect(await score({ ...good, times: ["20:30"] }, search)).toBe(false);
     expect(await score({ ...good, days: ["mon"] }, search)).toBe(false);
     // Code puts back what this cut lost.
     expect(await score({ ...good, what: "cricket headlines" }, search)).toBe(true);
     expect(await score(good, tool("readSchedule", { from: "x", to: "y" }))).toBe(false);
 
-    const hourly = CASES.find(({ words }) => words.startsWith("every hour"))!;
-    const llm = new ScriptedLLM({ [hourly.words]: tool("createRoutine", good) });
-    expect(hourly.passes(await once(hourly.words, llm, llm))).toBe(true);
-    const instead = new ScriptedLLM({ [hourly.words]: search });
-    expect(hourly.passes(await once(hourly.words, instead, instead))).toBe(false);
+    const often = CASES.find(({ words }) => words.startsWith("every 10 minutes"))!;
+    const llm = new ScriptedLLM({ [often.words]: tool("createRoutine", good) });
+    expect(often.passes(await once(often.words, llm, llm))).toBe(true);
+    const instead = new ScriptedLLM({ [often.words]: search });
+    expect(often.passes(await once(often.words, instead, instead))).toBe(false);
   });
 });

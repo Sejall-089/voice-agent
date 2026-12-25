@@ -5,10 +5,10 @@ import { ClipboardMemory } from "../../core/clipboardMemory.ts";
 import { UserFixableError } from "../../core/errors.ts";
 import { JobShell, type ForegroundShell } from "../../core/jobs/JobShell.ts";
 import { OPEN_GATE } from "../../core/jobs/gate.ts";
-import { TOO_MANY, type RoutineCheck, type RoutineDraft, type RoutineKeeper, type RoutineSaved } from "../../core/routines/draft.ts";
+import { TOO_MANY, TOO_MANY_RUNS, type RoutineCheck, type RoutineDraft, type RoutineKeeper, type RoutineSaved } from "../../core/routines/draft.ts";
 import { NOTHING_TO_READ, ROUTINE_SENDS } from "../../core/routines/menu.ts";
-import { MAX_ROUTINES, type RoutineEdit, type RoutineStore } from "../../core/routines/RoutineStore.ts";
-import { localNow, nextInWords, slotNow } from "../../core/routines/schedule.ts";
+import { MAX_ROUTINES, MAX_RUNS_A_DAY, type RoutineEdit, type RoutineStore } from "../../core/routines/RoutineStore.ts";
+import { isOver, localNow, nextInWords, slotNow, type LocalNow, type Schedule } from "../../core/routines/schedule.ts";
 import { InMemorySpeechStore } from "../../core/speechStore.ts";
 import type { LLMClient, Tool } from "../../core/types.ts";
 import { neverReached, NOTHING_CAPTURED } from "../jobs/JobRunner.ts";
@@ -107,8 +107,16 @@ export interface RoutineKeeperDeps {
 export class Routines implements RoutineKeeper {
   constructor(private readonly deps: RoutineKeeperDeps) {}
 
-  full(): boolean {
-    return this.deps.store.list().length >= MAX_ROUTINES;
+  now(): LocalNow {
+    return localNow(this.deps.now());
+  }
+
+  // Paused ones count: resuming one asks nothing. One that is over doesn't.
+  noRoom(schedule: Schedule, editing: string | null): string | null {
+    const others = this.deps.store.list().filter((routine) => routine.id !== editing && !isOver(routine.schedule, this.now()));
+    if (editing === null && others.length >= MAX_ROUTINES) return TOO_MANY;
+    const runs = others.reduce((sum, routine) => sum + routine.schedule.times.length, schedule.times.length);
+    return runs > MAX_RUNS_A_DAY ? TOO_MANY_RUNS : null;
   }
 
   async check(what: string): Promise<RoutineCheck> {
@@ -125,9 +133,12 @@ export class Routines implements RoutineKeeper {
     const at = localNow(now());
     // Slots up to this minute are not its own, so one made at 10:00 for 9:00 first runs on its next day.
     const routine = { id: `r-${randomUUID().slice(0, 8)}`, what, schedule, sends, paused: false, activeFrom: slotNow(at) };
-    if (!store.add(routine, now())) return { ok: false, sentence: TOO_MANY };
+    // Asked again: another may have been saved while her yes was waited for.
+    const full = this.noRoom(schedule, null);
+    if (full !== null) return { ok: false, sentence: full };
+    store.add(routine, now());
     log(`[routines] ${routine.id}: saved`);
-    return { ok: true, next: nextInWords(routine, at, false) };
+    return { ok: true, next: nextInWords(routine, at, () => false) };
   }
 
   edit(id: string, { what, schedule, sends }: RoutineDraft): boolean {

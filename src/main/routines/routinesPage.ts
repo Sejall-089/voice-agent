@@ -1,21 +1,21 @@
 import { UserFixableError } from "../../core/errors.ts";
-import { settleDraft } from "../../core/routines/draft.ts";
+import { settleDraft, settleSchedule } from "../../core/routines/draft.ts";
 import { routineItem, type RoutineItem, type RoutineReply } from "../../core/routines/page.ts";
 import type { RoutineStore } from "../../core/routines/RoutineStore.ts";
-import { localNow, slotAt, slotNow } from "../../core/routines/schedule.ts";
+import { localNow, slotNow } from "../../core/routines/schedule.ts";
 import { UndoDeletes, type UndoDeletesDeps } from "../settings/undoDeletes.ts";
 import { NOT_CHECKED, type Routines } from "./routineKeeper.ts";
 import { NO_SUCH_ROUTINE, type RoutineRunner } from "./RoutineRunner.ts";
 
 // What the Routines page can do (M47e), behind src/main/settings/settingsHandlers.ts. The page names a routine by id and
-// sends words, days and a time for an edit; everything it sends is checked here or in what this calls.
+// sends words and a schedule for an edit; everything it sends is checked here or in what this calls.
 //
 // A DELETED ROUTINE IS GONE FROM THE MOMENT IT IS PRESSED: during its Undo it is not listed, not run (RoutineRunner asks
 // `hidden`), and can't be edited. The delete itself waits, so Undo brings back all of it, a message waiting for her yes too.
 
 export interface RoutinesPageDeps {
   store: RoutineStore;
-  keeper: Pick<Routines, "full" | "check" | "edit">;
+  keeper: Pick<Routines, "now" | "noRoom" | "check" | "edit">;
   runner: Pick<RoutineRunner, "runNow" | "stop" | "isWaiting">;
   deletes: UndoDeletes;
   // As the runner's: an edit costs a planning call.
@@ -52,7 +52,7 @@ export class RoutinesPage {
       .map((routine) =>
         routineItem(routine, now, {
           last: store.lastRun(routine.id),
-          ranToday: store.hasRun(routine.id, slotAt(now.date, routine.schedule.time)),
+          hasRun: (slot) => store.hasRun(routine.id, slot),
           waiting: runner.isWaiting(routine.id),
         }),
       );
@@ -73,12 +73,16 @@ export class RoutinesPage {
   }
 
   // The same check as saving one (draft.ts), so an edit can't make a routine that asking couldn't.
-  async edit(id: string, given: { what: unknown; days: unknown; time: unknown }): Promise<RoutineReply> {
-    if (!this.isThere(id)) return GONE;
+  async edit(id: string, given: { what: unknown; when: unknown }): Promise<RoutineReply> {
+    const routine = this.deps.store.get(id);
+    if (routine === null || !this.isThere(id)) return GONE;
     const limit = this.deps.overLimit();
     if (limit !== null) return { ok: false, sentence: limit };
     try {
-      const draft = await settleDraft(this.deps.keeper, given, false);
+      const { keeper } = this.deps;
+      const when = typeof given.when === "object" && given.when !== null ? (given.when as Record<string, unknown>) : {};
+      const schedule = settleSchedule(when, keeper.now(), routine.schedule.rule);
+      const draft = await settleDraft(keeper, { what: given.what, schedule }, id);
       // Asked again: the check takes seconds, and she may have deleted it meanwhile.
       return this.isThere(id) && this.deps.keeper.edit(id, draft) ? { ok: true } : GONE;
     } catch (error) {

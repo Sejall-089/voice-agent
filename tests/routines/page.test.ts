@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { lastInWords } from "../../src/core/routines/page.ts";
 import type { RoutineRun, RunOutcome } from "../../src/core/routines/RoutineStore.ts";
-import { NO_TIME, NO_WORDS } from "../../src/core/routines/draft.ts";
+import { NO_TIME, NO_WORDS, PASSED } from "../../src/core/routines/draft.ts";
+import { TOO_OFTEN } from "../../src/core/routines/request.ts";
+import { weekly } from "../../src/core/routines/schedule.ts";
 import { localNow, pastInWords } from "../../src/core/routines/schedule.ts";
 import { NOT_CHECKED } from "../../src/main/routines/routineKeeper.ts";
 import { NO_SUCH_ROUTINE } from "../../src/main/routines/RoutineRunner.ts";
@@ -11,7 +13,8 @@ import { at, NEWS, POST, world } from "./runWorld.ts";
 // The Routines page's own side in main (M47e): what it is told, and what its buttons do, on the real runner, notch and database.
 
 const GONE = { ok: false, sentence: NO_SUCH_ROUTINE };
-const EDIT = { what: "tell me the weather", days: ["tue"], time: "10:30" };
+const TUESDAY = { repeat: "weekly", days: ["tue"], everyWeeks: 1, monthDay: null, monthWeek: null, date: null, times: ["10:30"] };
+const EDIT = { what: "tell me the weather", when: TUESDAY };
 
 describe("a time that has been, in words", () => {
   const now = localNow(at(28, 8, 0));
@@ -38,7 +41,7 @@ describe("how the last run went", () => {
   ])("%s: %s", (outcome, text) => expect(lastInWords(run(outcome), now, false)).toEqual({ text, needsYou: false }));
 
   it("a missed day is named by its own day, not by when the app noticed", () => {
-    expect(lastInWords(run("missed", { slot: "2026-12-26 22:05" }), now, false).text).toBe("Last run: Saturday at 10:05 PM, skipped, because the app wasn't running that day");
+    expect(lastInWords(run("missed", { slot: "2026-12-26 22:05" }), now, false).text).toBe("Last run: Saturday at 10:05 PM, skipped, because the app wasn't running then");
   });
 });
 
@@ -46,10 +49,10 @@ describe("the list", () => {
   it("words, times, what it asks and the fields of an edit", () => {
     const w = world({ now: at(28, 8, 0) });
     w.add("news");
-    w.add("post", { what: POST, sends: ["sendMessage"], schedule: { days: [6, 0], time: 22 * 60 + 5 }, paused: true });
+    w.add("post", { what: POST, sends: ["sendMessage"], schedule: weekly([6, 0], 22 * 60 + 5), paused: true });
     expect(w.page.list()).toEqual([
-      { id: "news", what: NEWS, schedule: "Every weekday at 9:00 AM", next: "today at 9:00 AM", asks: null, paused: false, last: null, days: ["mon", "tue", "wed", "thu", "fri"], time: "09:00" },
-      { id: "post", what: POST, schedule: "Every Saturday and Sunday at 10:05 PM", next: null, asks: "Asks you before each Slack message", paused: true, last: null, days: ["sat", "sun"], time: "22:05" },
+      { id: "news", what: NEWS, schedule: "Every weekday at 9:00 AM", next: "today at 9:00 AM", asks: null, paused: false, last: null, when: { ...TUESDAY, days: ["mon", "tue", "wed", "thu", "fri"], times: ["09:00"] } },
+      { id: "post", what: POST, schedule: "Every Saturday and Sunday at 10:05 PM", next: null, asks: "Asks you before each Slack message", paused: true, last: null, when: { ...TUESDAY, days: ["sat", "sun"], times: ["22:05"] } },
     ]);
   });
 
@@ -98,13 +101,16 @@ describe("an edit", () => {
     w.set.checked = { ok: true, sends: ["sendMessage"] };
     expect(await w.page.edit("news", { ...EDIT, what: "  tell me\n the weather " })).toEqual({ ok: true });
     expect(w.checks).toEqual(["tell me the weather"]);
-    expect(w.store.get("news")).toMatchObject({ what: "tell me the weather", schedule: { days: [2], time: 630 }, sends: ["sendMessage"], activeFrom: "2026-12-28 08:00" });
+    expect(w.store.get("news")).toMatchObject({ what: "tell me the weather", schedule: weekly([2], 630), sends: ["sendMessage"], activeFrom: "2026-12-28 08:00" });
   });
 
   it.each([
-    [{ ...EDIT, days: [] }, NO_TIME],
-    [{ ...EDIT, days: ["tue", "someday"] }, NO_TIME],
-    [{ ...EDIT, time: "25:00" }, NO_TIME],
+    [{ ...EDIT, when: { ...TUESDAY, days: [] } }, NO_TIME],
+    [{ ...EDIT, when: { ...TUESDAY, days: ["tue", "someday"] } }, NO_TIME],
+    [{ ...EDIT, when: { ...TUESDAY, times: ["25:00"] } }, NO_TIME],
+    [{ ...EDIT, when: "tomorrow" }, NO_TIME],
+    [{ ...EDIT, when: { ...TUESDAY, times: ["09:00", "09:30"] } }, TOO_OFTEN],
+    [{ ...EDIT, when: { ...TUESDAY, repeat: "once", date: "2026-12-27" } }, PASSED],
     [{ ...EDIT, what: "  " }, NO_WORDS],
     [{ ...EDIT, what: 7 }, NO_WORDS],
   ])("what the page can't send: %j", async (given, sentence) => {

@@ -1,4 +1,5 @@
 import type { RoutineKeeper } from "./routines/draft.ts";
+import { ALONE, CREATE_ROUTINE } from "./tools/createRoutine.ts";
 import { createHash } from "node:crypto";
 import { endSentence, runTask, startSentence, type TaskEnd, type TaskSetup, type TaskStepDeps } from "./task/engine.ts";
 import { decideMode } from "./task/mode.ts";
@@ -823,7 +824,7 @@ export class Planner {
   private routineCheck(): Pick<PrepareDeps, "routines"> {
     const { routines } = this;
     if (routines === undefined) return {};
-    return { routines: { full: () => routines.full(), check: (what) => routines.check(what) } };
+    return { routines: { now: () => routines.now(), noRoom: (...asked) => routines.noRoom(...asked), check: (what) => routines.check(what) } };
   }
 
   private menuNames(): string[] {
@@ -1253,6 +1254,17 @@ export class Planner {
     const setUp = checkNotSetUp(steps, this.registry);
     if (!setUp.ok) {
       return await this.refusePlan(instruction, proposed, setUp.reason, notSetUpLook(setUp));
+    }
+
+    // M47 part 2: "what's on my calendar today, tell me that every morning at 9" comes back as two steps. The routine is kept
+    // and nothing else runs, so no step can come before it, and its result says so. Two routines are refused below.
+    const routines = steps.filter((step) => step.tool === CREATE_ROUTINE);
+    const makesOne = this.registry.find((tool) => tool.name === CREATE_ROUTINE);
+    if (routines.length === 1 && steps.length > 1 && makesOne !== undefined) {
+      const stopped = await this.admit(instruction, [makesOne]);
+      if (stopped !== null) return stopped;
+      const input = { ...routines[0]!.arguments, [ALONE]: true };
+      return { ...(await this.runStep(instruction, makesOne, input, context, SINGLE)), routineAlone: true };
     }
 
     // A blank the model wrote that nothing will fill — "{selected_text}" (core/chain.ts,

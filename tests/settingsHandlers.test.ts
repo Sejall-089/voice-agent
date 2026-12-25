@@ -412,7 +412,7 @@ describe("every channel answers the settings window only", () => {
     ["settings:routines", []],
     ["settings:routine-run", ["r1"]],
     ["settings:routine-pause", ["r1", true]],
-    ["settings:routine-edit", ["r1", { what: "x", days: ["mon"], time: "09:00" }]],
+    ["settings:routine-edit", ["r1", { what: "x", when: { repeat: "weekly" } }]],
     ["settings:routine-delete", ["r1"]],
     ["settings:routine-undo", ["r1"]],
     // M42c
@@ -1036,19 +1036,19 @@ describe("settings:delete-all", () => {
 });
 
 describe("the Routines page's calls (M47e)", () => {
-  it("each reaches the routines with the id, and an edit with its three fields and nothing else", async () => {
+  it("each reaches the routines with the id, and an edit with its words and schedule and nothing else", async () => {
     const w = world();
     expect(await w.call("settings:routines")).toEqual([]);
     expect(await w.call("settings:routine-run", "r1")).toEqual({ ok: true });
     expect(await w.call("settings:routine-pause", "r1", false)).toEqual({ ok: true });
-    expect(await w.call("settings:routine-edit", "r1", { what: "x", days: ["mon"], time: "09:00", sends: ["sendMessage"] })).toEqual({ ok: false, sentence: "No." });
+    expect(await w.call("settings:routine-edit", "r1", { what: "x", when: { repeat: "weekly" }, sends: ["sendMessage"] })).toEqual({ ok: false, sentence: "No." });
     expect(await w.call("settings:routine-delete", "r1")).toEqual({ ok: true });
     expect(await w.call("settings:routine-undo", "r1")).toEqual({ restored: true });
     expect(w.calls).toEqual([
       "routines:list",
       "routines:run:r1",
       "routines:pause:r1:false",
-      'routines:edit:r1:{"what":"x","days":["mon"],"time":"09:00"}',
+      'routines:edit:r1:{"what":"x","when":{"repeat":"weekly"}}',
       "routines:delete:r1",
       "routines:undo:r1",
     ]);

@@ -1223,7 +1223,8 @@ describe("History", () => {
 describe("the Routines page", () => {
   const NEWS: RoutineItem = {
     id: "r1", what: "tell me the top AI news", schedule: "Every weekday at 9:00 AM", next: "tomorrow at 9:00 AM", asks: null, paused: false,
-    last: { text: "Last run: today at 9:00 AM, done", needsYou: false }, days: ["mon", "tue", "wed", "thu", "fri"], time: "09:00",
+    last: { text: "Last run: today at 9:00 AM, done", needsYou: false }, 
+    when: { repeat: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], everyWeeks: 1, monthDay: null, monthWeek: null, date: null, times: ["09:00"] },
   };
   const POST: RoutineItem = {
     ...NEWS, id: "r2", what: "post good morning", next: null, asks: "Asks you before each Slack message", paused: true,
@@ -1326,8 +1327,52 @@ describe("the Routines page", () => {
     await click(buttonIn(row("r1"), "Sunday"));
     await act(async () => void (await vi.advanceTimersByTimeAsync(REFRESH_MS)));
     await click(buttonIn(row("r1"), "Save"));
-    expect(calls).toContainEqual(["routineEdit", "r1", { what: "tell me the weather", days: ["tue", "wed", "thu", "fri", "sun"], time: "07:30" }]);
+    expect(calls).toContainEqual(["routineEdit", "r1", { what: "tell me the weather", when: { ...NEWS.when, days: ["tue", "wed", "thu", "fri", "sun"], times: ["07:30"] } }]);
     expect(row("r1").querySelector("form")).toBeNull();
+  });
+
+  it("an edit can make it monthly, once, or several times a day; each shows only its own fields", async () => {
+    const { calls } = await open();
+    const pick = async (label: string, value: string): Promise<void> => {
+      const field = row("r1").querySelector(`select[aria-label="${label}"]`) as HTMLSelectElement;
+      await act(async () => {
+        field.value = value;
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    };
+    const shown = (): string[] => [...row("r1").querySelectorAll("select, [role=group], input")].map((field) => field.getAttribute("aria-label") ?? "What").slice(1);
+    const save = async (): Promise<unknown> => {
+      await click(buttonIn(row("r1"), "Save"));
+      return (calls.filter(([name]) => name === "routineEdit").at(-1)![2] as { when: unknown }).when;
+    };
+    await click(buttonIn(row("r1"), "Edit"));
+    expect(shown()).toEqual(["Repeats", "Days", "Time"]);
+    await click(buttonIn(row("r1"), "Add a time"));
+    await click(buttonIn(row("r1"), "Add a time"));
+    await click(buttonIn(row("r1"), "Remove 10:00"));
+    await pick("Repeats", "2");
+    expect(await save()).toEqual({ ...NEWS.when, everyWeeks: 2, times: ["09:00", "11:00"] });
+
+    await click(buttonIn(row("r1"), "Edit"));
+    await pick("Repeats", "monthly");
+    expect(shown()).toEqual(["Repeats", "Day of the month", "Time"]);
+    await pick("Day of the month", "nth 1");
+    expect(shown()).toEqual(["Repeats", "Day of the month", "Weekday", "Time"]);
+    await pick("Weekday", "fri");
+    expect(await save()).toEqual({ ...NEWS.when, repeat: "monthly", days: ["fri"], monthWeek: 1 });
+
+    await click(buttonIn(row("r1"), "Edit"));
+    await pick("Repeats", "once");
+    expect(shown()).toEqual(["Repeats", "Date", "Time"]);
+    // No date yet.
+    expect(buttonIn(row("r1"), "Save")!.disabled).toBe(true);
+    await setValue(row("r1").querySelector("input[type=date]") as HTMLInputElement, "2027-01-03");
+    expect(await save()).toEqual({ ...NEWS.when, repeat: "once", date: "2027-01-03" });
+  });
+
+  it("a once-only one that has run says it is finished", async () => {
+    await open({ routines: [{ ...NEWS, next: null }] });
+    expect(row("r1").textContent).toContain("Every weekday at 9:00 AM · Finished");
   });
 
   it("a refused edit says why and keeps the fields; no days can't be saved; Cancel sends nothing", async () => {

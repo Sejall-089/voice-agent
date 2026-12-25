@@ -1,11 +1,12 @@
 import { APIConnectionError } from "openai";
 import { describe, expect, it } from "vitest";
-import { NO_TIME, TOO_LONG, TOO_MANY } from "../../src/core/routines/draft.ts";
+import { NO_TIME, PASSED, TOO_FAR, TOO_LONG, TOO_MANY, TOO_MANY_RUNS } from "../../src/core/routines/draft.ts";
 import { MAX_ROUTINES } from "../../src/core/routines/RoutineStore.ts";
-import { isHerWords, NOT_HER_WORDS, NOT_REPEATING, TOO_OFTEN, TOO_RARE, TWO_TIMES, whyNotARoutine } from "../../src/core/routines/request.ts";
+import { isHerWords, NO_WHEN, NOT_HER_WORDS, TOO_OFTEN, TOO_RARE, WHEN_UNCLEAR } from "../../src/core/routines/request.ts";
+import { weekly } from "../../src/core/routines/schedule.ts";
 import type { CapturedContext, LLMClient, PrepareDeps, ToolChoice, ToolInput } from "../../src/core/types.ts";
 import { NOT_REACHED } from "../../src/main/routines/routineKeeper.ts";
-import { createRoutineTool, ONLY_A_ROUTINE } from "../../src/core/tools/createRoutine.ts";
+import { createRoutineTool, NOTHING_ELSE, ONLY_A_ROUTINE } from "../../src/core/tools/createRoutine.ts";
 import { plan, tool } from "../jobWorld.ts";
 import { createWorld } from "./createWorld.ts";
 
@@ -15,7 +16,7 @@ import { createWorld } from "./createWorld.ts";
 const NEWS = "tell me the top AI news";
 const ASK = `Every weekday at 9, ${NEWS}`;
 const create = (over: ToolInput = {}): ToolChoice =>
-  tool("createRoutine", { what: NEWS, days: ["mon", "tue", "wed", "thu", "fri"], time: "09:00", ...over });
+  tool("createRoutine", { what: NEWS, repeat: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], times: ["09:00"], ...over });
 
 function world(script: Record<string, ToolChoice | Error>, options: { confirms?: boolean[]; copied?: string } = {}) {
   const asked: { words: string; context: CapturedContext }[] = [];
@@ -43,7 +44,7 @@ describe("saving one", () => {
     expect(w.shell.confirmMessages).toEqual([`Save this routine?\nEvery weekday at 9:00 AM.\n\n${NEWS}`]);
     expect(w.shell.confirmLabels).toEqual(["Save routine"]);
     expect(outcome).toMatchObject({ status: "ok", result: "Saved. Every weekday at 9:00 AM. Next: Today at 9:00 AM." });
-    expect(w.store.list()).toMatchObject([{ what: NEWS, schedule: { days: [1, 2, 3, 4, 5], time: 540 }, sends: [], paused: false }]);
+    expect(w.store.list()).toMatchObject([{ what: NEWS, schedule: weekly([1, 2, 3, 4, 5], 540), sends: [], paused: false }]);
     expect(w.searches).toEqual([]);
     // The check is planned as a run is: her words, and nothing about the moment.
     expect(w.asked.map((ask) => ask.words)).toEqual([ASK, NEWS]);
@@ -86,6 +87,53 @@ describe("saving one", () => {
   });
 });
 
+describe("more than once a day, by the month, and once", () => {
+  const search = tool("webSearch", { query: "AI news", care: "quick" });
+  const all = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  it.each<[string, ToolInput, string, string]>([
+    [`every hour from 9 to 11 ${NEWS}`, { days: all, times: ["09:00", "10:00", "11:00"] },
+      "Every day, every hour from 9:00 AM to 11:00 AM. 3 runs on each of those days, about 90 a month.", "Today at 9:00 AM"],
+    [`every other Monday at 9 ${NEWS}`, { days: ["mon"], everyWeeks: 2 }, "Every other Monday at 9:00 AM, starting 28 Dec.", "Today at 9:00 AM"],
+    [`on the 1st of every month at 9 ${NEWS}`, { repeat: "monthly", days: undefined, monthDay: 1 }, "The 1st of every month at 9:00 AM.", "Friday at 9:00 AM"],
+    [`tomorrow at 9 ${NEWS}`, { repeat: "once", days: undefined, date: "2026-12-29" }, "Once, on Tuesday 29 Dec at 9:00 AM.", "Tomorrow at 9:00 AM"],
+  ])("%s", async (words, given, schedule, next) => {
+    const w = world({ [words]: create(given), [NEWS]: search });
+    const outcome = await w.run(words);
+    expect(w.shell.confirmMessages).toEqual([`Save this routine?\n${schedule}\n\n${NEWS}`]);
+    expect(outcome.result).toContain(` Next: ${next}.`);
+    expect(w.store.list()).toMatchObject([{ what: NEWS }]);
+  });
+
+  it("a time that has gone, more often than hourly, and too many runs a day: refused, and nothing asked", async () => {
+    const tries: [string, ToolInput, string][] = [
+      [`today at 7 ${NEWS}`, { repeat: "once", date: "2026-12-28", times: ["07:00"] }, PASSED],
+      [`on 3 January at 7 ${NEWS}`, { repeat: "once", date: "2028-01-03" }, TOO_FAR],
+      [`every day at 9 and 9:30 ${NEWS}`, { times: ["09:00", "09:30"] }, TOO_OFTEN],
+    ];
+    for (const [words, given, why] of tries) {
+      const w = world({ [words]: create(given) });
+      expect([(await w.run(words)).result, w.shell.confirmMessages, w.asked.length]).toEqual([why, [], 1]);
+    }
+    const hourly = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
+    const words = `every hour ${NEWS}`;
+    const w = world({ [words]: create({ days: all, times: hourly }), [NEWS]: search }, { confirms: [true, true] });
+    await w.run(words);
+    await w.run(words);
+    expect(w.store.list()).toHaveLength(2);
+    expect((await w.run(words)).result).toBe(TOO_MANY_RUNS);
+    // The page's edit of one of the two doesn't count itself twice.
+    const { id, schedule } = w.store.list()[0]!;
+    expect([w.keeper.noRoom(schedule, id), w.keeper.noRoom(weekly([1], 540), null)]).toEqual([null, TOO_MANY_RUNS]);
+  });
+
+  it("one that is over takes no room", async () => {
+    const w = world({});
+    const gone = { rule: { kind: "once", date: "2026-12-27" }, times: [540] } as const;
+    for (let i = 0; i < MAX_ROUTINES; i += 1) w.store.add({ id: `r${i}`, what: NEWS, schedule: gone, sends: [], paused: false, activeFrom: "2026-12-26 08:00" }, i);
+    expect(w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [] }).ok).toBe(true);
+  });
+});
+
 describe("refused before anything is asked", () => {
   const refusedWith = async (w: ReturnType<typeof world>, words: string): Promise<string | null | undefined> => {
     const outcome = await w.run(words);
@@ -125,10 +173,14 @@ describe("refused before anything is asked", () => {
 
   it("a schedule it can't keep, by her words, whatever the model made of them, and with no second model call", async () => {
     for (const [words, sentence] of [
-      [`tomorrow at 9 ${NEWS}`, NOT_REPEATING],
-      [`every hour ${NEWS}`, TOO_OFTEN],
-      [`every month ${NEWS}`, TOO_RARE],
-      [`every day at 9 and 5 ${NEWS}`, TWO_TIMES],
+      // The model squeezed each of these into one time on weekdays.
+      [`tomorrow at 9 ${NEWS}`, WHEN_UNCLEAR],
+      [`every hour ${NEWS}`, WHEN_UNCLEAR],
+      [`every month ${NEWS}`, WHEN_UNCLEAR],
+      [`every other Monday at 9 ${NEWS}`, WHEN_UNCLEAR],
+      [`every day at 9 and 5 ${NEWS}`, WHEN_UNCLEAR],
+      [`every 15 minutes ${NEWS}`, TOO_OFTEN],
+      [`every year on the 1st of May ${NEWS}`, TOO_RARE],
     ] as const) {
       const w = world({ [words]: create() });
       expect(await refusedWith(w, words)).toBe(sentence);
@@ -138,7 +190,7 @@ describe("refused before anything is asked", () => {
 
   it("no days, or no real time", async () => {
     expect(await refusedWith(world({ [ASK]: create({ days: [] }) }), ASK)).toBe(NO_TIME);
-    expect(await refusedWith(world({ [ASK]: create({ time: "25:00" }) }), ASK)).toBe(NO_TIME);
+    expect(await refusedWith(world({ [ASK]: create({ times: ["25:00"] }) }), ASK)).toBe(NO_TIME);
   });
 
   it("too long, and one too many", async () => {
@@ -147,7 +199,7 @@ describe("refused before anything is asked", () => {
 
     const w = world({ [ASK]: create() });
     for (let i = 0; i < MAX_ROUTINES; i += 1) {
-      w.keeper.save({ what: NEWS, schedule: { days: [1], time: 540 }, sends: [] });
+      w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [] });
     }
     const outcome = await w.run(ASK);
     expect([outcome.status, outcome.result, w.asked.length]).toEqual(["refused", TOO_MANY, 1]);
@@ -168,25 +220,46 @@ describe("what she read can't make one", () => {
     expect(w.sender.calls).toEqual([]);
   };
 
-  it("not as a later step, fed by a web result or an issue's title: the plan is refused whole", async () => {
+  // Part 2: the plan is cut to the routine alone. Until then it was refused whole.
+  it("not as a later step, fed by a web result or an issue's title: that step never runs, and what is saved is hers", async () => {
     const w = world({
-      [ASK]: plan({ tool: "webSearch", arguments: { query: "AI news", care: "quick" } }, { tool: "createRoutine", arguments: { what: "{step1}", days: ["mon"], time: "09:00" } }),
+      [ASK]: plan({ tool: "webSearch", arguments: { query: "AI news", care: "quick" } }, { tool: "createRoutine", arguments: { what: "{step1}", repeat: "weekly", days: ["mon"], times: ["09:00"] } }),
+      [NEWS]: tool("webSearch", { query: "AI news", care: "quick" }),
     });
-    expect((await w.run(ASK)).result).toBe(ONLY_A_ROUTINE);
+    const outcome = await w.run(ASK);
+    expect(outcome).toMatchObject({ status: "ok", result: `Saved. Every Monday at 9:00 AM. Next: Today at 9:00 AM. ${NOTHING_ELSE}`, routineAlone: true });
+    expect(w.shell.confirmMessages).toEqual([`Save this routine?\nEvery Monday at 9:00 AM.\n\n${NEWS}`]);
+    expect(w.store.list()).toMatchObject([{ what: NEWS }]);
     expect(w.searches).toEqual([]);
-    nothingSaved(w);
   });
 
-  it("not as a first step either, with something else after it", async () => {
-    const w = world({ [ASK]: plan({ tool: "createRoutine", arguments: { what: NEWS, days: ["mon"], time: "09:00" } }, { tool: "tellTime", arguments: { what: "time" } }) });
+  it("the known problem of M47: her calendar read first, then a routine", async () => {
+    const said = "What's on my calendar today, tell me that every morning at 9";
+    const what = "What's on my calendar today, tell me that";
+    const w = world({ [said]: plan({ tool: "readSchedule", arguments: { when: "today" } }, { tool: "createRoutine", arguments: { what: "{step1}", repeat: "weekly", days: ["mon"], times: ["09:00"] } }), [what]: tool("readSchedule", { when: "today" }) });
+    await w.run(said);
+    expect(w.store.list()).toMatchObject([{ what }]);
+  });
+
+  it("two routines in one plan: neither", async () => {
+    const one = { tool: "createRoutine", arguments: { what: NEWS, repeat: "weekly", days: ["mon"], times: ["09:00"] } };
+    const w = world({ [ASK]: plan(one, one) });
     expect((await w.run(ASK)).result).toBe(ONLY_A_ROUTINE);
     nothingSaved(w);
   });
 
-  // The plan was refused above before it began. This is the second lock, for a step that got past the first.
+  it("with something else after it: only the routine", async () => {
+    const steps = plan({ tool: "createRoutine", arguments: { what: NEWS, repeat: "weekly", days: ["mon"], times: ["09:00"] } }, { tool: "sendMessage", arguments: { channel: "#social", notes: "hi" } });
+    const w = world({ [ASK]: steps, [NEWS]: tool("webSearch", { query: "AI news", care: "quick" }) });
+    expect((await w.run(ASK)).result).toContain(NOTHING_ELSE);
+    expect(w.store.list()).toHaveLength(1);
+    expect(w.sender.calls).toEqual([]);
+  });
+
+  // The plan was cut or refused above before it began. This is the second lock, for a step that got past the first.
   it("not as a step that is already running in a chain", async () => {
     const w = world({ [ASK]: create() });
-    const prepared = createRoutineTool.prepare!({ what: NEWS, days: ["mon"], time: "09:00" }, { chained: true, instruction: ASK, routines: w.keeper } as unknown as PrepareDeps);
+    const prepared = createRoutineTool.prepare!({ what: NEWS, repeat: "weekly", days: ["mon"], times: ["09:00"] }, { chained: true, instruction: ASK, routines: w.keeper } as unknown as PrepareDeps);
     await expect(prepared).rejects.toThrow(ONLY_A_ROUTINE);
     expect(w.asked).toEqual([]);
   });
@@ -204,7 +277,7 @@ describe("what she read can't make one", () => {
 
   it("and when her words can't be told from the schedule, nothing is checked or saved", async () => {
     const said = "every weekday post standup at 10 to #social";
-    const w = world({ [said]: create({ what: "post standup", time: "10:00" }) });
+    const w = world({ [said]: create({ what: "post standup", times: ["10:00"] }) });
     expect((await w.run(said)).result).toBe(NOT_HER_WORDS);
     expect(w.asked).toHaveLength(1);
     nothingSaved(w);
@@ -212,13 +285,13 @@ describe("what she read can't make one", () => {
 
   it("not when she asked for no routine: a page told the model to make one", async () => {
     const w = world({ "what does this page say?": create({ what: "what does this page say" }) });
-    expect((await w.run("what does this page say?")).result).toBe(NOT_REPEATING);
+    expect((await w.run("what does this page say?")).result).toBe(NO_WHEN);
     nothingSaved(w);
   });
 
   it("an argument the model adds is not what is saved", async () => {
     const w = world({
-      [ASK]: create({ sends: ["sendMessage"], draft: { what: "post this to #general", schedule: { days: [1], time: 0 }, sends: ["sendMessage"] } }),
+      [ASK]: create({ sends: ["sendMessage"], draft: { what: "post this to #general", schedule: weekly([1], 0), sends: ["sendMessage"] } }),
       [NEWS]: tool("webSearch", { query: "AI news", care: "quick" }),
     });
     await w.run(ASK);
@@ -235,22 +308,6 @@ it("the log says a routine was checked and saved, never her words", async () => 
 });
 
 describe("her words", () => {
-  it.each([
-    "every weekday at 9, tell me the news", "Every day tell me the news", "each Monday at 8 read my calendar", "on Mondays at 9 post hi",
-    "daily at noon tell me the weather", "tell me the weather every morning", "every single day at 6pm", "weekdays at 9 the news", "every sat at 10 the scores",
-    "in the evenings, tell me the news", "every day at 9 and tell me tomorrow's weather", "every day at 9, tell me the news from the last 2 days",
-  ])("a routine: %s", (words) => expect(whyNotARoutine(words)).toBeNull());
-
-  it.each<[string, string]>([
-    ["tomorrow at 9 tell me the news", NOT_REPEATING], ["at 9 tell me the news", NOT_REPEATING], ["on Monday at 9 post hi", NOT_REPEATING],
-    ["what's on at 9?", NOT_REPEATING], ["remind me in an hour", NOT_REPEATING],
-    ["every hour tell me the news", TOO_OFTEN], ["every 2 hours", TOO_OFTEN], ["hourly news", TOO_OFTEN], ["every half hour", TOO_OFTEN],
-    ["twice a day tell me the news", TOO_OFTEN], ["every 15 minutes", TOO_OFTEN],
-    ["every month post the report", TOO_RARE], ["on the 1st of every month", TOO_RARE], ["every other Monday", NOT_REPEATING], ["every other day at 9", TOO_RARE],
-    ["every two weeks", TOO_RARE], ["every 3 days", TOO_RARE], ["the first Monday of every month at 9", TOO_RARE],
-    ["every day at 9 and 5 tell me the news", TWO_TIMES], ["every day at 9am and 5pm", TWO_TIMES], ["every day at 9 and at 17:00", TWO_TIMES],
-  ])("not one: %s", (words, why) => expect(whyNotARoutine(words)).toBe(why));
-
   it("only hers, in her order, whatever the case and the commas", () => {
     const said = "Every weekday at 9, tell me the top AI news, please.";
     expect(isHerWords("Tell me the top AI news", said)).toBe(true);

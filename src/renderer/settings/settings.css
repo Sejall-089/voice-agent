@@ -1100,6 +1100,17 @@ kbd {
   color: var(--on-accent);
 }
 
+.routine-when select {
+  width: auto;
+}
+
+.routine-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+input[type="date"],
 input[type="time"] {
   padding: 6px 10px;
   border: 1px solid var(--line);

@@ -1,29 +1,33 @@
 import { UserFixableError } from "../errors.ts";
-import { asksInWords, NO_ROUTINES_HERE, settleDraft, type RoutineDraft } from "../routines/draft.ts";
-import { NOT_HER_WORDS, whatToSave, whyNotARoutine } from "../routines/request.ts";
-import { DAY_CODES, scheduleInWords } from "../routines/schedule.ts";
+import { asksInWords, NO_ROUTINES_HERE, settleDraft, settleSchedule, type RoutineDraft } from "../routines/draft.ts";
+import { agrees, NOT_HER_WORDS, whatSheAsked, whatToSave, WHEN_UNCLEAR } from "../routines/request.ts";
+import { DAY_CODES, howManyInWords, scheduleInWords } from "../routines/schedule.ts";
 import type { Tool, ToolInput } from "../types.ts";
 
 // "Every weekday at 9, tell me the top AI news" (M47d). What it saves runs by itself afterwards, so:
 //
-//   - ALONE IN ITS PLAN (`preflight`): no step can come before it, so nothing a page, an email or a search result said can
+//   - ALONE IN ITS PLAN (the planner, and `preflight`): no step can come before it, so nothing a page, an email or a search result said can
 //     become a routine or part of one.
 //   - HER WORDS ONLY, AND ALL OF THEM (`prepare`): what is saved is her sentence less the schedule (request.ts whatToSave).
 //   - CHECKED NOW (`prepare`): the words are planned as a run would plan them, and nothing is run.
 //   - `dangerous`: the window shows the schedule in fixed words and, under it, exactly the words that are saved. That yes
 //     is to saving it. Each message it later wants to send asks again.
 
-export const ONLY_A_ROUTINE = "Ask for a routine by itself, with nothing before or after it.";
+export const CREATE_ROUTINE = "createRoutine";
+export const ONLY_A_ROUTINE = "Ask for one routine at a time, with nothing before or after it.";
+// Set by the planner when it took this call out of a plan of several steps (`runChain`).
+export const ALONE = "takenFromAPlan";
+export const NOTHING_ELSE = "I only saved the routine. I did nothing else now.";
 
 // `prepare` puts the settled draft here; the model has no such argument, and one it made up is replaced.
 const draftOf = (args: ToolInput): RoutineDraft => args["draft"] as RoutineDraft;
 
 export const createRoutineTool: Tool = {
-  name: "createRoutine",
+  name: CREATE_ROUTINE,
   description:
-    "Save something for the app to do by itself again and again, at a time of day: 'every weekday at 9, tell me the top AI " +
-    "news', 'each Monday morning post the week's goals to #team'. Use it whenever the user asks for something to be done " +
-    "repeatedly or later: also for 'every hour', 'on the 1st of the month' or 'tomorrow at 9', which it answers itself. " +
+    "Save something for the app to do by itself later, once or again and again: 'every weekday at 9, tell me the top AI " +
+    "news', 'each Monday morning post the week's goals to #team', 'every hour from 9 to 5', 'on the 1st of every month', " +
+    "'tomorrow at 9'. Use it whenever the user asks for something to be done repeatedly or later. " +
     "Do it INSTEAD of doing the thing now, and never as a step of a plan. NOT for a calendar event that repeats ('a " +
     "meeting every Monday at 9'), and not for a question about a day or a time ('what's on at 9?').",
   inputSchema: {
@@ -35,17 +39,29 @@ export const createRoutineTool: Tool = {
           "What to do each time, in the user's OWN words, copied exactly with only the days and the time left out: 'tell me " +
           "the top AI news'. Keep their order, even if it reads oddly. Never reworded, reordered, corrected or added to.",
       },
+      repeat: {
+        type: "string",
+        enum: ["weekly", "monthly", "once"],
+        description: "'weekly' goes by days of the week, every day and every hour included; 'monthly' by the month; 'once' is one date, like 'tomorrow'.",
+      },
       days: {
         type: "array",
         items: { type: "string", enum: DAY_CODES },
-        description: "The days it runs. 'every day' is all seven; 'weekdays' is mon to fri.",
+        description: "For weekly, the days it runs: 'every day' is all seven; 'weekdays' is mon to fri. For monthly, only with monthWeek: the one day.",
       },
-      time: {
-        type: "string",
-        description: "One time of day, 24-hour, 'HH:MM'. With no time given: morning 09:00, afternoon 14:00, evening 18:00, otherwise 09:00.",
+      everyWeeks: { type: "integer", minimum: 1, maximum: 4, description: "For weekly: 2 for 'every other week' or 'every other Monday'. Otherwise left out." },
+      monthDay: { type: "integer", minimum: 1, maximum: 31, description: "For monthly: the day of the month, 31 for its last day." },
+      monthWeek: { type: "integer", minimum: 1, maximum: 5, description: "For monthly by a weekday, instead of monthDay: 1 for 'the first Monday', 5 for the last." },
+      date: { type: "string", description: "For once: the date, 'YYYY-MM-DD'." },
+      times: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Each time of day it runs, 24-hour 'HH:MM'. Usually one. 'every hour from 9 to 5' is all nine, 09:00 to 17:00. By the hour " +
+          "with no start and end given: from 09:00 to 18:00. With no time given: morning 09:00, afternoon 14:00, evening 18:00, otherwise 09:00.",
       },
     },
-    required: ["what", "days", "time"],
+    required: ["what", "repeat", "times"],
     additionalProperties: false,
   },
   risk: "dangerous",
@@ -58,23 +74,27 @@ export const createRoutineTool: Tool = {
   prepare: async (args, { chained, instruction, routines }): Promise<ToolInput> => {
     if (chained) throw new UserFixableError(ONLY_A_ROUTINE);
     if (routines === undefined) throw new UserFixableError(NO_ROUTINES_HERE);
-    const why = whyNotARoutine(instruction);
-    if (why !== null) throw new UserFixableError(why);
-    const what = whatToSave(String(args["what"] ?? ""), instruction, String(args["time"] ?? ""));
+    const asked = whatSheAsked(instruction);
+    if (typeof asked === "string") throw new UserFixableError(asked);
+    const now = routines.now();
+    const schedule = settleSchedule(args, now);
+    if (!agrees(asked, schedule, instruction, now)) throw new UserFixableError(WHEN_UNCLEAR);
+    const what = whatToSave(String(args["what"] ?? ""), instruction, schedule, asked);
     if (what === null) throw new UserFixableError(NOT_HER_WORDS);
-    const draft = await settleDraft(routines, { what, days: args["days"], time: args["time"] }, true);
+    const draft = await settleDraft(routines, { what, schedule }, null);
     return { ...args, what: draft.what, draft };
   },
   confirmSummary: (args) => {
     const { what, schedule, sends } = draftOf(args);
-    const asks = asksInWords(sends);
-    return `Save this routine?\n${scheduleInWords(schedule)}.${asks === null ? "" : ` ${asks}`}\n\n${what}`;
+    const about = [`${scheduleInWords(schedule)}.`, howManyInWords(schedule), asksInWords(sends)].filter((line) => line !== null);
+    return `Save this routine?\n${about.join(" ")}\n\n${what}`;
   },
   handler: (args, { routines }) => {
     if (routines === undefined) throw new UserFixableError(NO_ROUTINES_HERE);
     const draft = draftOf(args);
     const saved = routines.save(draft);
     if (!saved.ok) throw new UserFixableError(saved.sentence);
-    return Promise.resolve(`Saved. ${scheduleInWords(draft.schedule)}.${saved.next === null ? "" : ` Next: ${saved.next}.`}`);
+    const next = saved.next === null ? "" : ` Next: ${saved.next}.`;
+    return Promise.resolve(`Saved. ${scheduleInWords(draft.schedule)}.${next}${args[ALONE] === true ? ` ${NOTHING_ELSE}` : ""}`);
   },
 };

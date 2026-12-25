@@ -1,9 +1,11 @@
 import type { JobView } from "../../core/jobs/JobManager.ts";
 import {
-  dueSlot,
-  isLate,
+  dueSlots,
+  isOver,
   lateNote,
   localNow,
+  minutesLate,
+  missedInWords,
   missedSlot,
   type LocalNow,
 } from "../../core/routines/schedule.ts";
@@ -18,6 +20,9 @@ import type { RoutineJob } from "../jobs/JobRunner.ts";
 // ONE AT A TIME, so her own jobs keep their slots. A run waiting for her yes is not in the way.
 
 export const TICK_MS = 30_000;
+
+// How long a once-only routine stays on the page after its end.
+export const OVER_FOR_MS = 24 * 60 * 60_000;
 
 export const ALREADY_RUNNING = "That routine is running now.";
 export const ANOTHER_RUNNING = "Another routine is running. Try again in a moment.";
@@ -67,10 +72,20 @@ export class RoutineRunner {
     for (const routine of store.list()) {
       if (hidden.has(routine.id)) continue;
       const missed = missedSlot(routine, now);
-      if (missed !== null && this.claim(routine, missed, "missed") !== null) log(`[routines] ${routine.id}: ${missed} missed, that day is over`);
+      if (missed !== null && this.claim(routine, missed, "missed") !== null) {
+        log(`[routines] ${routine.id}: ${missed} missed, that day is over`);
+        // One that repeats says so on the page, and runs again. This one never will.
+        if (routine.schedule.rule.kind === "once") this.deps.jobs.skipRoutine(routine.what, routine.id, missedInWords(missed, now));
+      }
+      if (this.leaves(routine, now)) {
+        store.remove(routine.id);
+        log(`[routines] ${routine.id}: over, and taken off the list`);
+        continue;
+      }
 
-      const slot = dueSlot(routine, now);
-      if (slot === null || store.hasRun(routine.id, slot)) continue;
+      const [slot, ...earlier] = dueSlots(routine, now);
+      if (slot === undefined || store.hasRun(routine.id, slot)) continue;
+      if (this.isBusy(routine.id) || !this.anyBusy()) for (const old of earlier.reverse()) this.claim(routine, old, "missed");
       if (this.isBusy(routine.id)) {
         this.claim(routine, slot, "still-running");
         log(`[routines] ${routine.id}: ${slot} skipped, its last run is still going`);
@@ -125,15 +140,15 @@ export class RoutineRunner {
       log(`[routines] ${routine.id}: the run waiting for a yes was replaced`);
     }
 
-    const late = at !== null && isLate(routine.schedule, at);
+    const late = at === null ? 0 : minutesLate(slot, at);
     const { id, ended } = this.deps.start({
       routineId: routine.id,
       what: routine.what,
       sends: routine.sends,
-      note: late ? lateNote(routine.schedule) : null,
+      note: late > 0 ? lateNote(slot) : null,
     });
     this.going.set(routine.id, { runId, jobId: id });
-    log(`[routines] ${routine.id}: ${slot} started as ${id}${late ? `, ${at.minutes - routine.schedule.time} minutes late` : ""}`);
+    log(`[routines] ${routine.id}: ${slot} started as ${id}${late > 0 ? `, ${late} minutes late` : ""}`);
     void ended.then((outcome) => {
       store.settle(runId, outcome);
       if (this.going.get(routine.id)?.runId === runId) this.going.delete(routine.id);
@@ -141,6 +156,15 @@ export class RoutineRunner {
       // Another may have been waiting its turn.
       this.tick();
     });
+  }
+
+  // Is this a once-only routine that ended a day ago? One waiting for her yes stays.
+  private leaves(routine: Routine, now: LocalNow): boolean {
+    if (!isOver(routine.schedule, now) || this.going.has(routine.id)) return false;
+    const last = this.deps.store.lastRun(routine.id);
+    // Paused over its date, it has no run to count from.
+    const ended = last?.at ?? new Date(`${routine.schedule.rule.kind === "once" ? routine.schedule.rule.date : now.date}T23:59:00`).getTime();
+    return this.deps.now() - ended > OVER_FOR_MS;
   }
 
   private claim(routine: Routine, slot: string, outcome: RunOutcome): number | null {

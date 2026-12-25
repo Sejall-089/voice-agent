@@ -36,8 +36,9 @@ Read `docs/STATUS.md`, then the parts of `spec.md` and `ARCHITECTURE.md` your wo
   Voice Agent extension) or UI Automation. A CDP click is hit-tested at the element's own box. There is no OS mouse
   click (an older Windows dialog's push button is sent Windows' own press message: `docs/dialogs-plan.md`), and nothing is acted on in a browser's own interface, a cross-origin frame, a password, card, code or file
   field, Google's account pages or a private window. The extension and its native host are a surface she approved.
-  **M47's routines and launch at login are in scope from the part that builds each** (spec.md §2, "Added after v0 (M47)"): look-ups run
-  alone, and a send or a create in one still waits for her yes at every run.
+  **M47's routines and launch at login are in scope from the part that builds each** (spec.md §2, "Added after v0 (M47)" and "(M47 part 2)"): look-ups run
+  alone, and a send or a create in one still waits for her yes at every run. Part 2 adds hourly, monthly and once-only schedules, volume and media keys alone, everything else on
+  the screen after her Start, and Google sign-in with read-only email.
 - **Two process tiers (roadmap v2, 2026-12-10).** The **full process** (Plan Mode, recon, a
   mutation pass, a live checklist, her ticks) applies to anything that can send, delete, click,
   pay or run on its own. The **light process** (the typecheck, the suite, one person's look)

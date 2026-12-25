@@ -928,7 +928,7 @@ export interface PrepareDeps {
   channelDirectory?: ChannelDirectory;
   senderMode?: "bot";
   // M47d. Checks a routine's words, and saves nothing: `save` is the handler's, after her yes.
-  routines?: Pick<RoutineKeeper, "full" | "check">;
+  routines?: Pick<RoutineKeeper, "now" | "noRoom" | "check">;
 }
 
 // What a chain's pre-flight hands a tool's own checks (M22): the plan's steps as WRITTEN — before
@@ -1275,6 +1275,8 @@ export interface PlannerOutcome {
   // M43c. Present only when the model chose readPage or readFile and the window in front needed the other, so
   // that one ran instead (core/pageRequest.ts). The `[main]` line says "[reader for the window in front]".
   readerSwapped?: true;
+  // M47 part 2. A plan's one `createRoutine` was run alone, and its other steps were not.
+  routineAlone?: true;
   // M45 eval, R3. Present only when the model chose summarize (the clipboard) for the page in a browser, so readPage
   // ran instead (core/pageRequest.ts, readerInsteadOfSummary). The `[main]` line says "[page reader for summarize]".
   summaryRead?: true;
