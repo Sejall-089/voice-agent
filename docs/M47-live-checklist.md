@@ -1,7 +1,6 @@
 # M47: live checklist (routines, and starting with Windows)
 
-> **RUN BY SEJAL 2026-12-25: 10 of 12 ticked, 2 open** (5.2, whose fix waits for the re-watch; 5.3, not reported). Two findings, both fixed; the re-watch is
-> at the end. A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script
+> **DONE: 12 of 12 ticked, and the re-watch 3 of 3 (Sejal, 2026-12-25).** Two findings, both fixed and re-watched. A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script
 > earns a tick. An open box means *not seen by a person*, not *failing*.
 >
 > A routine is something the app does by itself at a time you choose. Look-ups run alone; a Slack message or a new issue waits for your yes
@@ -85,10 +84,10 @@ Windows warns that it isn't signed, as before. If the installed app has never ha
 - [x] **5.1** *(2026-12-25: "worked right")* Open **Routines** in its window.
       **Expect:** "Start Voice Agent with Windows" is already ticked, with nothing in orange under it.
       *(Log: `start with Windows: turned on, as by default`.)*
-- [ ] **5.2** Sign out of Windows and in again (Start, your picture, Sign out). Wait half a minute.
+- [x] **5.2** *(2026-12-25: no window opened, but the hotkey had no internet yet: F2. Its fix was watched in R2)* Sign out of Windows and in again (Start, your picture, Sign out). Wait half a minute.
       **Expect:** no Voice Agent window opens, and Alt+Space works. Task Manager's **Startup apps** lists Voice Agent as Enabled.
       *(Log: `started with Windows - no window opened`.)*
-- [ ] **5.3** Untick the box on the Routines page, then look at **Startup apps** again.
+- [x] **5.3** *(2026-12-25: watched as R3: "all three worked")* Untick the box on the Routines page, then look at **Startup apps** again.
       **Expect:** Voice Agent is gone from the list. Tick it again if you want to keep it.
 
 ## Known gaps, so nobody mistakes them for failures while testing
@@ -104,12 +103,12 @@ Windows warns that it isn't signed, as before. If the installed app has never ha
 
 - **F1 (2026-12-25).** "when routine happens, it should not say answer ready, instead something about the routine info". Nobody had just asked anything, so "Answer
   ready" told her nothing. **Fixed:** a routine's finished run says "Routine: " and her own words, cut with "…" when long. Waiting ("Needs your OK") and failed
-  ("Didn't work") are as before, and so are jobs she asks for herself. Not re-watched yet.
+  ("Didn't work") are as before, and so are jobs she asks for herself. Re-watched the same day: R1.
 - **F2 (2026-12-25), box 5.2.** After signing in again, the hotkey said "Couldn't transcribe that: OpenAI Realtime failed while connecting (unavailable)."
   **Cause:** there was no internet yet. The app had started with no window, as it should. Her three presses, 28 to 54 seconds later, found no way to OpenAI (the log:
   `timeout`, `ENOTFOUND`, `timeout`), and Windows' own record shows the Wi-Fi drop and join again right after the third. The installed app has no speech files of
   its own to use instead. **Fixed:** what it says. The reason was known and thrown away; it now says "I can't reach OpenAI. Check your internet connection, then try
-  again.", and a rejected key says that. Nothing was sent or lost. Not re-watched yet.
+  again.", and a rejected key says that. Nothing was sent or lost. Re-watched the same day: R2.
 
 ## Re-watch, after the fixes
 
@@ -119,11 +118,14 @@ About 5 minutes. Quit the app, then install the new build over the one you have:
 Start-Process "dist\Voice-Agent-Setup-1.0.0-beta.5.exe"
 ```
 
-- [ ] **R1** (F1) On the Routines page, press **Run now** on the news routine and watch the notch.
+- [x] **R1** *(2026-12-25: "all three worked")* (F1) On the Routines page, press **Run now** on the news routine and watch the notch.
       **Expect:** when it finishes, "Routine: " and the start of your words, for about 4 seconds, then the dot.
       *(Log: `[routines] r-…: manual … ended, done`.)*
-- [ ] **R2** (F2) Turn Wi-Fi off, press Alt+Space, say anything and press Enter. Then turn it on again.
+- [x] **R2** *(2026-12-25: "all three worked")* (F2) Turn Wi-Fi off, press Alt+Space, say anything and press Enter. Then turn it on again.
       **Expect:** "I can't reach OpenAI. Check your internet connection, then try again."
       *(Log: `[realtime] not connected (…)`. This is the same fault as after signing in, without signing out again.)*
-- [ ] **R3** (5.3, not reported) Untick **Start Voice Agent with Windows** on the Routines page, look at Task Manager's **Startup apps**, then tick it again.
+- [x] **R3** *(2026-12-25: "all three worked")* (5.3, not reported) Untick **Start Voice Agent with Windows** on the Routines page, look at Task Manager's **Startup apps**, then tick it again.
       **Expect:** Voice Agent goes from the list, and comes back.
+
+**From the log:** R1, the run started and `ended, done`. R2, `not connected (ENOTFOUND)`, and the next press, with Wi-Fi back, connected and was heard. R3, `start with
+Windows: off`, then `on`.

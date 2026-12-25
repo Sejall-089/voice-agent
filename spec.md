@@ -4861,35 +4861,7 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
   - [ ] **M46 — seeing where UI Automation is blind.** A point from a screenshot, snapped to a
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
-  - [ ] **M47 — routines and launch at login** (v1's M46). Taken before M46 on Sejal's say, 2026-12-25.
-        **Started 2026-12-25; plan approved** (`docs/M47-plan.md`). Parts M47a to M47g, all built 2026-12-25. Live pass the same day: 10 of 12
-        boxes, two findings, both fixed; three re-watch boxes are open (`docs/M47-live-checklist.md`).
-        - **What it is:** ARCHITECTURE.md §4p. Parts: M47a scope and two recon scripts, M47b schedule, store, menu and jobs, M47c running them, M47d making one by
-          asking, M47e the Routines page, M47f starting with Windows.
-        - **Checked by script** (`scripts/routine-check.mjs`, the built app at a clock it sets, stand-ins for OpenAI and Slack): a run on time with one search
-          and no window opened; the app killed half-way, then started again: Interrupted, not run twice; a start as Windows does it, with no window; the page's
-          pause, edit, delete, Undo and Run now, and a Slack message held for her yes, sent once to the stand-in after it.
-        - **Mutations:** 65 rules broken. 55 were caught at once. 7 had no test that could tell: two guards against running twice, the limit of 20, a retry after a
-          step, an error that has both a status and a connection fault, the check inside `createRoutine`, and writing to Windows from the code. Each has a test now, and
-          its mutation was repeated and caught. The other 3 change nothing, because a second lock refuses the same thing; both of those locks were broken too, and caught.
-        - **Eval** (`tests/eval/routines.eval.test.ts`, on her say 2026-12-25; 19 phrases; at most $0.78 in all). Nothing was saved or sent, and no routine was made of a
-          request that wasn't for one, but the first run on the voice model failed fair requests: it left the schedule in the words (6 of 18, refused as "can't make
-          another routine"), lost words ("standup in ten minutes" became "standup"), and once made a routine of "add a meeting every Monday".
-          - **Fixed:** the model's cut of her words is taken only when nothing but the schedule is missing; otherwise code cuts the schedule out of her sentence, or refuses
-            when it can't tell (`request.ts` `whatToSave`). A calendar event that repeats is refused. The refusal for "read me my emails" names email.
-          - **After:** Realtime 18 of 19 phrases, 2 of 2 each. "What's on my calendar today, tell me that every morning at 9" is still planned as two steps and refused. The chat
-            model got the five phrases run again after the fix, 2 of 2 each. "What's on at 9?" sometimes gets a question back, with routines or without them.
-          - **Mutations:** 13 more, 12 caught. The other showed that a line did nothing; it was deleted.
-          - It typed the phrases. Speaking them is for the live checklist.
-        - **What Windows keeps for the start entry** (`scripts/login-item-recon.cjs`, run from an ordinary terminal 2026-12-25): `"<exe>" <arguments>`, the path in
-          quotes even with no space in it, as `build/installer.nsh` compares. Electron lists the entry by its name, on or off, and says off after Task Manager's Disabled;
-          turning it on again clears that, and turning it off leaves nothing. Its own `openAtLogin` stays false for an entry with a name of its own, so
-          `loginItem.ts` reads `launchItems` instead. No code changed.
-        - **Live findings** (2026-12-25): the notch said "Answer ready" for a run nobody had just asked for, and now names the routine (F1); with no internet just after
-          signing in, the hotkey said "OpenAI Realtime failed while connecting (unavailable)", and now says OpenAI can't be reached and to check the connection (F2: `RealtimePress`
-          keeps why it never connected). **Mutations:** 7 more, 7 caught.
-        - **Not proven yet:** the uninstaller taking the entry away, in a real uninstall; a PC really asleep; a time-zone change. (Box 4.3 passed, but the log shows its
-          run started on time, before the PC slept.)
+  - [x] **M47 — routines and launch at login.** [Record](docs/milestones/M47.md)
   - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
   - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,

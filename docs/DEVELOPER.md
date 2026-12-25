@@ -1482,7 +1482,7 @@ moves. Sending a form asks first (not a search), and so do risky names. Password
 pages and private windows are never acted on. Plan `docs/M45-plan.md`; ARCHITECTURE.md §4o; live checklist
 `docs/M45-live-checklist.md`, 33 of 40 ticked, with named gaps in spec.md §9 M45. **7505 tests green across 289 files (205 skipped).**
 
-**Routines and launch at login (M47, built 25 Dec 2026, not yet run live).** "Every weekday at 9, tell me the top AI news" is saved on a yes and runs by itself: look-ups alone, a send
+**Routines and launch at login (M47, closed 25 Dec 2026).** "Every weekday at 9, tell me the top AI news" is saved on a yes and runs by itself: look-ups alone, a send
 or a create waiting for a yes at every run. Plan `docs/M47-plan.md`; ARCHITECTURE.md §4p; live checklist `docs/M47-live-checklist.md`. `npm run build`, then
 `node scripts/routine-check.mjs`, runs the built app at a clock it sets, with stand-ins for OpenAI and Slack (about a minute and a quarter). From source, `--clock=<date time>` moves the
 routines' clock (only with `--data-dir`), and `--at-login` starts as Windows would, with no window.
@@ -1500,7 +1500,7 @@ things: the app used by many people, and doing tasks by voice. In order:
 4. Web search and reading files and pages (M43, closed 2026-12-17).
 5. A task engine that does things for you, in desktop apps (M44, closed 2026-12-18) and on websites (M45, closed 2026-12-24).
 6. Pointing and clicking where Windows exposes no controls (M46).
-7. Routines (M47), more apps (M48) and learned preferences (M49).
+7. Routines (M47, closed 2026-12-25), more apps (M48) and learned preferences (M49).
 8. Hosted accounts (M50), then Mac (M51).
 
 Each milestone gets its own plan before any code.

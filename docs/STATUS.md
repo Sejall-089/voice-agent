@@ -3,8 +3,8 @@
 **2026-12-25.** Read this first. It is the only page that says what is open, next and queued, and it stays one page: a finished item
 leaves it. The record of each finished milestone is in `docs/milestones/`.
 
-**Done:** M0 to M39, pointing at the taskbar, M42 to M45, and the keys plan (a task asks only before a risky
-key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 came after it.
+**Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47, and the keys plan (a task asks only before a risky
+key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 and M47 came after it.
 **Tests:** 7,935 passed, 224 skipped, 301 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
@@ -12,17 +12,14 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **M47, routines and launch at login: under way.** The plan is `docs/M47-plan.md`, approved 2026-12-25; the scope is spec.md §2, "Added after v0 (M47)".
-   **Now:** all parts are built (M47a to M47g). Her live pass: 10 of 12 boxes, two findings, both fixed. It waits for her re-watch.
-2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
+1. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
-3. M48 to M51 (`docs/capabilities-roadmap.md`).
+2. M48 to M51 (`docs/capabilities-roadmap.md`).
 
 ## Waiting for Sejal
 
 | What | Where |
 |---|---|
-| M47, routines and starting with Windows: the re-watch, 3 boxes, about 5 minutes | `docs/M47-live-checklist.md` |
 | M40, the new hearing model: 8 boxes, none looked at. F7's last box goes with them | `docs/M40-live-checklist.md`, `docs/F7-live-checklist.md` |
 | M41, hear faster: 4.4, 5.3 to 5.5, 6.1, 6.2, 7.6, 7.8 | `docs/M41-live-checklist.md` |
 | The caption shows the sentence as written: 4 boxes | `docs/caption-live-checklist.md` |
@@ -44,6 +41,8 @@ with the cost stated first.
 
 Each record names its own. The ones a new session is likeliest to meet:
 
+- **M47:** not proven: a late run after a real sleep, the uninstaller removing the start entry, a time-zone change. Google Calendar in a routine works only
+  from source (M48).
 - **M45:** Firefox, Opera, Vivaldi and Arc without the extension are Show me only. A page that acts on a tick from its script alone
   can't be told apart. Boxes not run: 1.2, 2.2, 4.4. Five backup rules and one path were not seen live (9.2, 9.3, 11.6, 11.8, 11.9, 11.13).
 - **Old Windows dialogs:** box 3, pressing Yes on "Replace it?" after her yes, was not watched since its last fix (D2 in `docs/dialogs-live-checklist.md`).
