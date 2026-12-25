@@ -5,7 +5,7 @@ leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 and M47 came after it.
-**Tests:** 8,197 passed, 241 skipped, 305 files.
+**Tests:** 8,199 passed, 239 skipped, 305 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
