@@ -130,7 +130,7 @@ describe("an edit", () => {
   it("is checked with the new words, then saved with what the check found it sends", async () => {
     const w = world({ now: at(28, 8, 0) });
     w.add("news");
-    w.set.checked = { ok: true, sends: ["sendMessage"], needsYou: true };
+    w.set.checked = { ok: true, sends: ["sendMessage"], needsYou: true, onlyWords: false };
     expect(await w.page.edit("news", { ...EDIT, what: "  tell me\n the weather " })).toEqual({ ok: true });
     expect(w.checks).toEqual(["tell me the weather"]);
     expect(w.store.get("news")).toMatchObject({ what: "tell me the weather", schedule: weekly([2], 630), sends: ["sendMessage"], needsYou: true, activeFrom: "2026-12-28 08:00" });

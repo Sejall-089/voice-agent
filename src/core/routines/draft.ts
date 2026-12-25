@@ -14,9 +14,11 @@ export interface RoutineDraft {
   sends: readonly string[];
   // And whether they need her screen: a run then waits for her Start.
   needsYou: boolean;
+  // Its check used no tool at all: each run is an answer in words, or a sentence saying it can't.
+  onlyWords: boolean;
 }
 
-export type RoutineCheck = { ok: true; sends: readonly string[]; needsYou: boolean } | { ok: false; sentence: string };
+export type RoutineCheck = { ok: true; sends: readonly string[]; needsYou: boolean; onlyWords: boolean } | { ok: false; sentence: string };
 
 export type RoutineSaved = { ok: true; next: string | null } | { ok: false; sentence: string };
 
@@ -69,7 +71,7 @@ export async function settleDraft(
   if (full !== null) throw new UserFixableError(full);
   const checked = await keeper.check(what);
   if (!checked.ok) throw new UserFixableError(checked.sentence);
-  return { what, schedule: given.schedule, sends: checked.sends, needsYou: checked.needsYou };
+  return { what, schedule: given.schedule, sends: checked.sends, needsYou: checked.needsYou, onlyWords: checked.onlyWords };
 }
 
 const SENDS_IN_WORDS: Readonly<Record<string, string>> = {
@@ -83,8 +85,11 @@ export function sendsInWords(sends: readonly string[]): string | null {
   return sends.length === 0 ? null : sends.map((name) => SENDS_IN_WORDS[name] ?? "message").join(" and each ");
 }
 
+export const ONLY_WORDS = "It will only answer in words: it won't look anything up or do anything.";
+
 // "It will ask you before each Slack message.", or null when it runs with nobody there.
-export function asksInWords({ sends, needsYou }: Pick<RoutineDraft, "sends" | "needsYou">): string | null {
+export function asksInWords({ sends, needsYou, onlyWords }: Pick<RoutineDraft, "sends" | "needsYou"> & { onlyWords?: boolean }): string | null {
+  if (onlyWords) return ONLY_WORDS;
   const each = sendsInWords(sends);
   if (!needsYou) return each === null ? null : `It will ask you before each ${each}.`;
   return `It will wait for you to press Start${each === null ? "" : `, and ask you before each ${each}`}.`;

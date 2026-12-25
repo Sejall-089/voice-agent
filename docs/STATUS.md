@@ -5,14 +5,14 @@ leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 and M47 came after it.
-**Tests:** 8,199 passed, 239 skipped, 305 files.
+**Tests:** 8,214 passed, 239 skipped, 305 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
 
 ## Next, in this order
 
-1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). A to F are built, and G's scripts, mutations and checklist (`docs/M47-part2-live-checklist.md`) are done. Owed: the paid check, on her yes, and her sitting. Before it she needs
+1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). A to F are built, and G's scripts, mutations and checklist (`docs/M47-part2-live-checklist.md`) and the paid check are done. Owed: her sitting. Before it she needs
    15 minutes in Google's console (`docs/google-setup.md`, and DEVELOPER.md, "The app's own Google project"). Then 1.0.0-beta.6.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).

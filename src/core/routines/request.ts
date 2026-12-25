@@ -119,6 +119,11 @@ export function whatSheAsked(instruction: string): Asked | string {
   return has(ONE_DAY, instruction) && (has(AT, instruction) || has(`${PART}|tonight`, instruction)) ? { ...asked, kind: "once" } : NO_WHEN;
 }
 
+// "Every day at 7", "every hour from 10 to 4": all seven days, with no day named anywhere. The voice model sometimes leaves the
+// days out of these (the part 2 eval), and her words say them.
+export const saysEveryDay = (instruction: string, { kind, weeks }: Asked): boolean =>
+  kind === "week" && weeks === 1 && !has(`${NAMED}s?|${SHORT}|(?:week|work|working\\s+|business\\s+)days?|weekends?|weeks?|weekly`, instruction);
+
 // Is this the kind of schedule she asked for?
 export function agrees(asked: Asked, { rule, times }: Schedule, instruction: string, now: LocalNow): boolean {
   const { hours, runs } = asked;

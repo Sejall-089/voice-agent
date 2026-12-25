@@ -16,6 +16,7 @@ import { createWorld } from "./createWorld.ts";
 // by the words it is asked and on a later tick; the web search; Slack's sender.
 
 const NEWS = "tell me the top AI news";
+const SEARCH = tool("webSearch", { query: "AI news", care: "quick" });
 const ASK = `Every weekday at 9, ${NEWS}`;
 const create = (over: ToolInput = {}): ToolChoice =>
   tool("createRoutine", { what: NEWS, repeat: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], times: ["09:00"], ...over });
@@ -101,6 +102,42 @@ describe("saving one", () => {
     const w = world({ [`every night at 10 ${what}`]: create({ what }), [what]: { kind: "none", text: "Keep the room dark." } });
     expect((await w.run(`every night at 10 ${what}`)).status).toBe("ok");
     expect(w.store.list()).toHaveLength(1);
+    // "Turn the volume down to 10" was saved as if it would work, and each run could only have said it can't (the part 2 eval).
+    expect(w.shell.confirmMessages[0]).toContain("AM. It will only answer in words: it won't look anything up or do anything.\n\n");
+  });
+
+  it.each([
+    ["every day at 9", {}, "Every day at 9:00 AM."],
+    ["every morning", {}, "Every day at 9:00 AM."],
+    ["every evening at 9", { repeat: "daily", times: ["21:00"] }, "Every day at 9:00 PM."],
+    ["every day at 10", { days: "every day", times: ["10:00"] }, "Every day at 10:00 AM."],
+    ["every night at 10", { days: [], times: ["22:00"] }, "Every day at 10:00 PM."],
+    ["every hour from 10 to 12", { times: ["10:00", "11:00", "12:00"] }, "Every day, every hour from 10:00 AM to 12:00 PM."],
+  ])("the model left the days out of %s: her words say all seven", async (when, over, shown) => {
+    const { days: _days, ...noDays } = (create({ what: NEWS }) as { input: Record<string, unknown> }).input;
+    const w = world({ [`${when} ${NEWS}`]: tool("createRoutine", { ...noDays, ...over }), [NEWS]: SEARCH });
+    await w.run(`${when} ${NEWS}`);
+    expect(w.shell.confirmMessages[0]).toContain(`\n${shown}`);
+  });
+
+  it.each([{ repeat: "once", date: "2027-01-04" }, { repeat: "monthly", monthDay: 1 }])("every day at 9, and the model says %o: refused", async (over) => {
+    const w = world({ [`every day at 9 ${NEWS}`]: create({ days: undefined, ...over }), [NEWS]: SEARCH });
+    expect((await w.run(`every day at 9 ${NEWS}`)).result).toBe(WHEN_UNCLEAR);
+    expect([w.shell.confirmMessages, w.store.list()]).toEqual([[], []]);
+  });
+
+  it("days the model did give are kept, and shown", async () => {
+    const w = world({ [`every day at 9 ${NEWS}`]: create({ days: ["mon"] }), [NEWS]: SEARCH });
+    await w.run(`every day at 9 ${NEWS}`);
+    expect(w.shell.confirmMessages[0]).toContain("\nEvery Monday at 9:00 AM.");
+  });
+
+  it.each(["every weekday at 9", "every Monday at 9", "every week at 9", "every other week at 9", "at 9 on weekends", "every hour on Mondays"])(
+    "the model left the days out of %s: nothing is guessed", async (when) => {
+      const { days: _days, ...noDays } = (create({ what: NEWS }) as { input: Record<string, unknown> }).input;
+      const w = world({ [`${when} ${NEWS}`]: tool("createRoutine", noDays), [NEWS]: SEARCH });
+      await w.run(`${when} ${NEWS}`);
+      expect([w.shell.confirmMessages, w.store.list()]).toEqual([[], []]);
   });
 });
 

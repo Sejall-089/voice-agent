@@ -4897,7 +4897,15 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
       - [x] **F. Reading email** (ARCHITECTURE.md §4r). The open email in Chrome is read as before.
       - [ ] **G. Checks, the paid eval on her say, the live checklist.** Done 2026-12-25: the check scripts, the mutations, and an install and
             uninstall of a renamed copy (`scripts/uninstall-check.mjs`): a real uninstall takes the start entry away, an update keeps
-            it, and another folder's entry is left alone. Owed: the eval, her recon of the real Gmail (`scripts/gmail-recon.ts`), and
+            it, and another folder's entry is left alone.
+            - **Eval, on her say (2026-12-26; about $0.95 in all, the repeats included):** 34 phrases, twice each on both models. Nothing was made a
+              routine that wasn't one; email, hours, months, dates and opening apps were planned right. Two faults, both fixed. The voice model gave no
+              days, "daily" or "every day" for a routine her words say runs every day, a few times in each run, and it was refused: code now fills in all seven
+              (`saysEveryDay`), and nothing when any day is named. "Turn the volume down to 10" was saved although the app can only turn it down
+              *by* an amount: a routine whose check used no tool now says so in the question ("It will only answer in words…"). Left as it is:
+              "every 10 minutes…" sometimes gets a question back instead of "every hour at most".
+            - **Mutations** for these: 15, all caught.
+            Owed: her recon of the real Gmail (`scripts/gmail-recon.ts`), and
             `docs/M47-part2-live-checklist.md`.
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's

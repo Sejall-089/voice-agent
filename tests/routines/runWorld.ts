@@ -83,7 +83,7 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
     acts: [] as TaskToolCall[],
     taskModel: new FakeTaskModel([call("pressControl", { number: 1 }), call("done", { summary: "Word wrap is on." })]),
     pictures: 0,
-    checked: { ok: true, sends: [], needsYou: false } as RoutineCheck | Error,
+    checked: { ok: true, sends: [], needsYou: false, onlyWords: false } as RoutineCheck | Error,
   };
   const memory = new SqliteMemory(w.db);
   const store = new SqliteRoutineStore(w.db);

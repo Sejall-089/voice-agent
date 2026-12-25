@@ -1,6 +1,6 @@
 import { UserFixableError } from "../errors.ts";
 import { asksInWords, NO_ROUTINES_HERE, settleDraft, settleSchedule, type RoutineDraft } from "../routines/draft.ts";
-import { agrees, NOT_HER_WORDS, whatSheAsked, whatToSave, WHEN_UNCLEAR } from "../routines/request.ts";
+import { agrees, NOT_HER_WORDS, saysEveryDay, whatSheAsked, whatToSave, WHEN_UNCLEAR } from "../routines/request.ts";
 import { DAY_CODES, howManyInWords, scheduleInWords } from "../routines/schedule.ts";
 import type { Tool, ToolInput } from "../types.ts";
 
@@ -21,6 +21,14 @@ export const NOTHING_ELSE = "I only saved the routine. I did nothing else now.";
 
 // `prepare` puts the settled draft here; the model has no such argument, and one it made up is replaced.
 const draftOf = (args: ToolInput): RoutineDraft => args["draft"] as RoutineDraft;
+
+// The voice model at times leaves the days out, writes "every day" where their list goes, or says "daily", which it isn't offered.
+// Days it did list are kept: the window shows them. By the month or once is not what she said, and `agrees` refuses it.
+function everyDay(args: ToolInput): ToolInput {
+  if (args["repeat"] === "monthly" || args["repeat"] === "once") return args;
+  const listed = Array.isArray(args["days"]) && args["days"].length > 0;
+  return { ...args, repeat: "weekly", days: listed ? args["days"] : DAY_CODES };
+}
 
 export const createRoutineTool: Tool = {
   name: CREATE_ROUTINE,
@@ -77,7 +85,7 @@ export const createRoutineTool: Tool = {
     const asked = whatSheAsked(instruction);
     if (typeof asked === "string") throw new UserFixableError(asked);
     const now = routines.now();
-    const schedule = settleSchedule(args, now);
+    const schedule = settleSchedule(saysEveryDay(instruction, asked) ? everyDay(args) : args, now);
     if (!agrees(asked, schedule, instruction, now)) throw new UserFixableError(WHEN_UNCLEAR);
     const what = whatToSave(String(args["what"] ?? ""), instruction, schedule, asked);
     if (what === null) throw new UserFixableError(NOT_HER_WORDS);

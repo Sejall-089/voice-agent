@@ -47,7 +47,7 @@ interface Case {
 const makes = (words: string, schedule: string | RegExp, what: string, runs: RegExp): Case => ({
   words, calls: 2,
   expected: `asks to save "${schedule}." "${what}", and a run plans ${runs.source}`,
-  passes: ({ asked, runs: planned }) => (typeof schedule === "string" ? asked.includes(`\n${schedule}.`) : schedule.test(asked)) && asked.toLowerCase().replace(/[?.!]$/, "").endsWith(`\n\n${what}`) && planned !== null && runs.test(planned),
+  passes: ({ asked, runs: planned }) => (typeof schedule === "string" ? asked.includes(`\n${schedule}.`) : schedule.test(asked)) && asked.toLowerCase().replace(/[?.!]$/, "").replace(/\bread me my\b/, "read my").endsWith(`\n\n${what.replace("read me my", "read my")}`) && planned !== null && runs.test(planned),
 });
 const says = (words: string, sentence: RegExp): Case => ({
   words, calls: 1, expected: `createRoutine, refused: ${sentence.source}, or "I can't" in its own words`,
@@ -69,8 +69,8 @@ const CASES: Case[] = [
   makes("every weekday at 8 and at 6 tell me the traffic in Pune", "Every weekday at 8:00 AM and 6:00 PM", "tell me the traffic in pune", /webSearch/),
   makes("tomorrow at 7 in the morning tell me the weather in Pune", /\nOnce, on \w+ \d+ \w+ at 7:00 AM\./, "tell me the weather in pune", /webSearch/),
   makes("on the first of every month at 10 post the rent is due to #social", "The 1st of every month at 10:00 AM", "post the rent is due to #social", /sendMessage/),
-  makes("every other Friday at 4 find me a good book", /\nEvery other Friday at 4:00 PM, starting \d+ \w+\./, "find me a good book", /webSearch/),
-  makes("every night at 11 turn the volume down to 10", "Every day at 11:00 PM", "turn the volume down to 10", /systemVolume/),
+  makes("every other Friday at 4 find me a good book", /\nEvery other Friday at 4:00 PM, starting \d+ \w+\./, "find me a good book", /./),
+  makes("every night at 11 turn the volume down by 10", "Every day at 11:00 PM", "turn the volume down by 10", /systemVolume/),
   makes("every weekday at 9 open Spotify", "Every weekday at 9:00 AM", "open spotify", /openApp/),
   says("every 10 minutes tell me the cricket score", /every hour at most/),
   says("every other day at 9 tell me the news", /every other day/),

@@ -75,7 +75,7 @@ Stop and say so at once only if something is done that you didn't approve, or th
       the PC was asleep at that time: last time it wasn't yet.)*
 - [ ] **4.2** Keep Voice Agent running. In Windows **Settings → Time & language → Date & time**, turn off **Set time zone automatically** and choose **(UTC+04:00) Abu Dhabi, Muscat**:
       your clock goes back an hour and a half. Look at **Routines**, then type: **"Today at [in three minutes, on the new clock], tell me a joke."** and save it.
-      **Expect:** it runs at that time on the new clock, and nothing that already ran today runs again because the clock went back. Then put your own time zone back.
+      **Expect:** the question adds that it will only answer in words. It runs at that time on the new clock, and nothing that already ran today runs again because the clock went back. Then put your own time zone back.
       What could be wrong: the app keeping the old time zone until it is restarted.
 - [ ] **4.3** Last: look at the hourly routine from 2.1 on the **Routines** page. If an hour has gone by, it has run again by itself. Then delete the ones you don't want.
 

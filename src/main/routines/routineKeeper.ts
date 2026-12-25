@@ -95,10 +95,10 @@ export async function checkRoutine(surfaces: RoutineSurfaces, shell: ForegroundS
     { as: (tool) => hollow(tool, tried), taskOff: surfaces.screen.tasks === undefined ? surfaces.screen.taskOff : { sentence: STARTS_A_TASK } },
   );
   const { status, result } = await planner.run(what, NOTHING_CAPTURED);
-  if (result === STARTS_A_TASK) return { ok: true, sends: [], needsYou: true };
+  if (result === STARTS_A_TASK) return { ok: true, sends: [], needsYou: true, onlyWords: false };
   if (status === "ok" || status === "answered") {
     const uses = (names: readonly string[]): string[] => names.filter((name) => tried.tools.includes(name));
-    return { ok: true, sends: uses(ROUTINE_SENDS), needsYou: uses(ROUTINE_SCREEN).length > 0 };
+    return { ok: true, sends: uses(ROUTINE_SENDS), needsYou: uses(ROUTINE_SCREEN).length > 0, onlyWords: tried.tools.length === 0 };
   }
   return { ok: false, sentence: tried.refused ?? result ?? NOT_CHECKED };
 }
@@ -131,11 +131,11 @@ export class Routines implements RoutineKeeper {
       if (neverReached(error)) return { ok: false, sentence: NOT_REACHED };
       throw error;
     });
-    this.deps.log(`[routines] checked: ${checked.ok ? `ok, sends with ${checked.sends.join(", ") || "nothing"}${checked.needsYou ? ", waits for Start" : ""}` : "refused"}`);
+    this.deps.log(`[routines] checked: ${checked.ok ? `ok, sends with ${checked.sends.join(", ") || "nothing"}${checked.needsYou ? ", waits for Start" : ""}${checked.onlyWords ? ", only words" : ""}` : "refused"}`);
     return checked;
   }
 
-  save({ what, schedule, sends, needsYou }: RoutineDraft): RoutineSaved {
+  save({ what, schedule, sends, needsYou }: Omit<RoutineDraft, "onlyWords">): RoutineSaved {
     const { store, now, log } = this.deps;
     const at = localNow(now());
     // Slots up to this minute are not its own, so one made at 10:00 for 9:00 first runs on its next day.
