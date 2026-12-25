@@ -1,5 +1,6 @@
 import { fieldsOf, localNow, nextInWords, pastInWords, scheduleInWords, slotInWords, type LocalNow, type ScheduleFields } from "./schedule.ts";
-import { sendsInWords } from "./draft.ts";
+import type { PauseReason } from "../jobs/JobManager.ts";
+import { asksInWords } from "./draft.ts";
 import type { Routine, RoutineRun, RunOutcome } from "./RoutineStore.ts";
 
 // What the Routines page shows of one routine (M47e). Main writes every word here, so the page works nothing out.
@@ -11,7 +12,7 @@ export interface RoutineItem {
   schedule: string;
   // "tomorrow at 9:00 AM", or null while paused and when it is over.
   next: string | null;
-  // "Asks you before each Slack message", or null when it only looks things up.
+  // "Asks you before each Slack message", "Waits for you to press Start", or null when it needs nothing of her.
   asks: string | null;
   paused: boolean;
   // The last run in words, and whether it is something for her to do.
@@ -28,23 +29,28 @@ export interface RoutineEditFields {
 
 export type RoutineReply = { ok: true } | { ok: false; sentence: string };
 
-export const WAITING_FOR_YOU = "Waiting for your yes in the notch";
+export const WAITING_FOR_YES = "Waiting for your yes in the notch";
+export const WAITING_FOR_START = "Ready in the notch, waiting for you to press Start";
+// One she started, and then left for something else.
+export const WAITING_FOR_YOU = "Paused in the notch, waiting for you";
 export const RUNNING_NOW = "Running now";
 
 const ENDED: Readonly<Record<Exclude<RunOutcome, "running">, string>> = {
   done: "done",
   failed: "it didn't work",
   cancelled: "cancelled",
-  expired: "it waited for your yes for a day, and nothing was sent",
-  replaced: "replaced by the next run before you answered",
+  expired: "it waited for you for a day, and stopped there",
+  replaced: "replaced by the next run before you got to it",
   interrupted: "cut off when the app closed",
   missed: "skipped, because the app wasn't running then",
   "over-limit": "skipped, because this month's spending limit was reached",
   "still-running": "skipped, because the run before it was still going",
 };
 
-export function lastInWords(run: RoutineRun, now: LocalNow, waiting: boolean): { text: string; needsYou: boolean } {
-  if (waiting) return { text: WAITING_FOR_YOU, needsYou: true };
+export function lastInWords(run: RoutineRun, now: LocalNow, waiting: PauseReason | null): { text: string; needsYou: boolean } {
+  if (waiting !== null) {
+    return { text: { confirm: WAITING_FOR_YES, start: WAITING_FOR_START, "foreground-only": WAITING_FOR_YOU }[waiting], needsYou: true };
+  }
   if (run.outcome === "running") return { text: RUNNING_NOW, needsYou: false };
   // A missed one was written down on a later day: its own day is in its slot.
   const [date = "", time = ""] = run.slot.split(" ");
@@ -67,17 +73,18 @@ export function quittingLoses(next: string | null, now: LocalNow): string | null
 export function routineItem(
   routine: Routine,
   now: LocalNow,
-  runs: { last: RoutineRun | null; hasRun: (slot: string) => boolean; waiting: boolean },
+  runs: { last: RoutineRun | null; hasRun: (slot: string) => boolean; waiting: PauseReason | null },
 ): RoutineItem {
   const { schedule } = routine;
-  const sends = sendsInWords(routine.sends);
+  const asks = asksInWords(routine);
   const next = nextInWords(routine, now, runs.hasRun);
   return {
     id: routine.id,
     what: routine.what,
     schedule: scheduleInWords(schedule),
     next: next === null ? null : inside(next),
-    asks: sends === null ? null : `Asks you before each ${sends}`,
+    // "It will ask you", as the question before saving had it.
+    asks: asks === null ? null : asks.replace(/^It will ask/, "Asks").replace(/^It will wait/, "Waits").replace(", and ask", ", and asks").replace(/\.$/, ""),
     paused: routine.paused,
     last: runs.last === null ? null : lastInWords(runs.last, now, runs.waiting),
     when: fieldsOf(schedule),

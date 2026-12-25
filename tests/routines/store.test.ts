@@ -8,7 +8,7 @@ import type { Routine } from "../../src/core/routines/RoutineStore.ts";
 
 const NEWS: Routine = {
   id: "r1", what: "tell me the top AI news, briefly", schedule: weekly([1, 5, 0], 540),
-  sends: ["sendMessage", "linear__create_issue"], paused: false, activeFrom: "2026-12-28 08:00",
+  sends: ["sendMessage", "linear__create_issue"], needsYou: true, paused: false, activeFrom: "2026-12-28 08:00",
 };
 const open = () => {
   const db = createDatabase(":memory:");
@@ -20,15 +20,15 @@ describe("a routine", () => {
   it("comes back exactly as it was saved, with no sends too", () => {
     const { store } = open();
     store.add(NEWS, 1);
-    store.add({ ...NEWS, id: "r2", sends: [], paused: true }, 2);
-    expect(store.list()).toEqual([NEWS, { ...NEWS, id: "r2", sends: [], paused: true }]);
+    store.add({ ...NEWS, id: "r2", sends: [], needsYou: false, paused: true }, 2);
+    expect(store.list()).toEqual([NEWS, { ...NEWS, id: "r2", sends: [], needsYou: false, paused: true }]);
     expect(store.get("r1")).toEqual(NEWS);
     expect(store.get("nobody")).toBeNull();
   });
   it("one saved before part 2 is read as it was, and stays so until it is edited", () => {
     const { db, store } = open();
     db.exec(`INSERT INTO routines (id, what, days, time, sends, paused, active_from, created_at) VALUES ('old', 'the news', '1,5,0', 540, '', 0, '2026-12-28 08:00', 1)`);
-    expect(store.get("old")!.schedule).toEqual({ rule: { kind: "week", days: [1, 5, 0], every: 1, from: "" }, times: [540] });
+    expect(store.get("old")).toMatchObject({ schedule: { rule: { kind: "week", days: [1, 5, 0], every: 1, from: "" }, times: [540] }, needsYou: false });
   });
   // An older version of the app reads `days` alone: it must find no day to run one on, rather than the wrong ones.
   it("a new or edited one leaves the old columns empty", () => {
@@ -45,11 +45,11 @@ describe("a routine", () => {
   it("is edited, paused and resumed, each from the moment given", () => {
     const { store } = open();
     store.add(NEWS, 1);
-    store.edit("r1", { what: "the weather", schedule: weekly([2], 60), sends: [], activeFrom: "2026-12-28 10:00" });
-    expect(store.get("r1")).toEqual({ ...NEWS, what: "the weather", schedule: weekly([2], 60), sends: [], activeFrom: "2026-12-28 10:00" });
+    store.edit("r1", { what: "the weather", schedule: weekly([2], 60), sends: [], needsYou: false, activeFrom: "2026-12-28 10:00" });
+    expect(store.get("r1")).toEqual({ ...NEWS, what: "the weather", schedule: weekly([2], 60), sends: [], needsYou: false, activeFrom: "2026-12-28 10:00" });
     store.setPaused("r1", true, "2026-12-28 11:00");
     expect(store.get("r1")).toMatchObject({ paused: true, activeFrom: "2026-12-28 11:00" });
-    expect(store.edit("nobody", { what: "x", schedule: weekly([1], 1), sends: [], activeFrom: "" })).toBe(false);
+    expect(store.edit("nobody", { what: "x", schedule: weekly([1], 1), sends: [], needsYou: false, activeFrom: "" })).toBe(false);
   });
   it("is deleted with its runs, and nobody else's", () => {
     const { db, store } = open();

@@ -320,6 +320,7 @@ function stateDetail(job: JobView): string {
     : [where, tool].filter((part) => part.length > 0).join(" · ");
   switch (job.state) {
     case "needs-you":
+      if (job.waitingFor === "start") return "Ready. Press Start when you're at the screen.";
       return job.waitingFor === "foreground-only"
         ? `Needs you at the screen${at ? ` — ${at}` : ""}`
         : `Needs your OK${at ? ` — ${at}` : ""}`;
@@ -351,13 +352,13 @@ function stateDetail(job: JobView): string {
 // What each row offers (M39d). The page draws the first as the row's button (Review…, Resume,
 // Open) and the cancel or dismiss as the × it reveals; a row with no button has only the ×.
 //
-//   waiting        review (or resume, at the screen), and × CANCELS it — the job is still live,
+//   waiting        review (or resume, at the screen; or start, a routine's run), and × CANCELS it — the job is still live,
 //                  so taking it out of the list means stopping it. "Cancelled. Nothing was sent."
 //   running        × cancels it (none once cancelling: there is nothing more it could do).
 //   ended          open shows its result in the island; × dismisses the row.
 function actionsOf(job: JobView): PillAction[] {
   if (job.state === "needs-you") {
-    return [job.waitingFor === "foreground-only" ? "resume" : "review", "cancel"];
+    return [job.waitingFor === "start" ? "start" : job.waitingFor === "foreground-only" ? "resume" : "review", "cancel"];
   }
   // No second cancel on a job already cancelling (M27): there is nothing more it could do.
   if (job.state === "running" || job.state === "queued") return job.cancelRequested ? [] : ["cancel"];
@@ -429,6 +430,8 @@ function verbOf(tool: string | null): string {
 function wordOf(job: JobView): { word: string; tone: CompactTone; spinner: boolean } {
   switch (job.state) {
     case "needs-you":
+      // Named, as a routine's result is: nobody has just asked for it.
+      if (job.waitingFor === "start") return { word: `Ready: ${clip(job.instruction, TITLE_CHARS)}`, tone: "amber", spinner: false };
       return {
         word: job.waitingFor === "foreground-only" ? "Needs you" : "Needs your OK",
         tone: "amber",

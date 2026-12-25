@@ -4,6 +4,8 @@ import { NO_TIME, PASSED, TOO_FAR, TOO_LONG, TOO_MANY, TOO_MANY_RUNS } from "../
 import { MAX_ROUTINES } from "../../src/core/routines/RoutineStore.ts";
 import { isHerWords, NO_WHEN, NOT_HER_WORDS, TOO_OFTEN, TOO_RARE, WHEN_UNCLEAR } from "../../src/core/routines/request.ts";
 import { weekly } from "../../src/core/routines/schedule.ts";
+import { KEY_NOT_PRESSED } from "../../src/core/task/keys.ts";
+import type { TaskOff } from "../../src/core/task/meta.ts";
 import type { CapturedContext, LLMClient, PrepareDeps, ToolChoice, ToolInput } from "../../src/core/types.ts";
 import { NOT_REACHED } from "../../src/main/routines/routineKeeper.ts";
 import { createRoutineTool, NOTHING_ELSE, ONLY_A_ROUTINE } from "../../src/core/tools/createRoutine.ts";
@@ -18,7 +20,7 @@ const ASK = `Every weekday at 9, ${NEWS}`;
 const create = (over: ToolInput = {}): ToolChoice =>
   tool("createRoutine", { what: NEWS, repeat: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], times: ["09:00"], ...over });
 
-function world(script: Record<string, ToolChoice | Error>, options: { confirms?: boolean[]; copied?: string } = {}) {
+function world(script: Record<string, ToolChoice | Error>, options: { confirms?: boolean[]; copied?: string; taskOff?: TaskOff } = {}) {
   const asked: { words: string; context: CapturedContext }[] = [];
   const completed: string[] = [];
   const llm: LLMClient = {
@@ -87,6 +89,38 @@ describe("saving one", () => {
   });
 });
 
+describe("one that needs her screen", () => {
+  const step = { tool: "openApp", arguments: { app: "Spotify" } };
+  const app = tool(step.tool, step.arguments);
+  it.each<[string, ToolChoice, string]>([
+    ["open Spotify", app, "It will wait for you to press Start."],
+    ["open my playlist in Spotify and play it", { kind: "task", goal: "play the playlist", mode: "do" }, "It will wait for you to press Start."],
+    ["find the news and open Spotify", plan({ tool: "webSearch", arguments: { query: "news", care: "quick" } }, step), "It will wait for you to press Start."],
+    ["post hello to #social and open Spotify", plan({ tool: "sendMessage", arguments: { channel: "#social", notes: "hello" } }, step),
+      "It will wait for you to press Start, and ask you before each Slack message."],
+  ])("%s: the question says so, it is saved so, and nothing is opened", async (what, choice, asks) => {
+    const w = world({ [`every day at 9 ${what}`]: create({ what }), [what]: choice });
+    await w.run(`every day at 9 ${what}`);
+    expect(w.shell.confirmMessages).toEqual([`Save this routine?\nEvery weekday at 9:00 AM. ${asks}\n\n${what}`]);
+    expect(w.store.list()).toMatchObject([{ what, needsYou: true }]);
+    expect([w.shell.actions, w.searches, w.sender.calls]).toEqual([[], [], []]);
+  });
+
+  it("volume alone needs nobody, and no key is pressed by the check", async () => {
+    const w = world({ "every night at 10 mute": create({ what: "mute", times: ["22:00"] }), mute: tool("systemVolume", { direction: "mute" }) });
+    await w.run("every night at 10 mute");
+    expect(w.store.list()).toMatchObject([{ what: "mute", needsYou: false }]);
+    expect(w.shell.actions).toEqual([]);
+  });
+
+  it("where the app can't do tasks, it says why, and saves nothing", async () => {
+    const what = "turn on dark mode";
+    const w = world({ [`every day at 9 ${what}`]: create({ what }), [what]: { kind: "task", goal: what, mode: "do" } }, { taskOff: { sentence: "Tasks need OpenAI as the model provider." } });
+    expect((await w.run(`every day at 9 ${what}`)).result).toBe("Tasks need OpenAI as the model provider.");
+    expect([w.shell.confirmMessages, w.store.list()]).toEqual([[], []]);
+  });
+});
+
 describe("more than once a day, by the month, and once", () => {
   const search = tool("webSearch", { query: "AI news", care: "quick" });
   const all = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -129,8 +163,8 @@ describe("more than once a day, by the month, and once", () => {
   it("one that is over takes no room", async () => {
     const w = world({});
     const gone = { rule: { kind: "once", date: "2026-12-27" }, times: [540] } as const;
-    for (let i = 0; i < MAX_ROUTINES; i += 1) w.store.add({ id: `r${i}`, what: NEWS, schedule: gone, sends: [], paused: false, activeFrom: "2026-12-26 08:00" }, i);
-    expect(w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [] }).ok).toBe(true);
+    for (let i = 0; i < MAX_ROUTINES; i += 1) w.store.add({ id: `r${i}`, what: NEWS, schedule: gone, sends: [], needsYou: false, paused: false, activeFrom: "2026-12-26 08:00" }, i);
+    expect(w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [], needsYou: false }).ok).toBe(true);
   });
 });
 
@@ -145,11 +179,10 @@ describe("refused before anything is asked", () => {
 
   it.each<[string, ToolChoice, string]>([
     ["read me my emails", tool("readEmail"), "A routine can't read or write email yet."],
-    // As the real model plans it, 3 times in 3 (the M47 eval).
-    ["read me my unread emails", { kind: "task" } as ToolChoice, "A routine can't use your email, or open or control anything on your screen."],
     ["summarize this", tool("summarize"), "A routine can't use what you copied or what is on your screen."],
     ["post this to #social", tool("sendMessage", { channel: "#social" }), "A routine can't use what you copied or what is on your screen."],
-    ["open Spotify", tool("openApp", { app: "Spotify" }), "A routine can't open or control anything on your screen."],
+    ["show me where Spotify is", tool("pointAt", { target: "Spotify" }), "A routine can't point at things on your screen."],
+    ["press F12", { kind: "task", goal: "press F12", mode: "do" }, KEY_NOT_PRESSED],
     ["make a routine", create(), "A routine can't make another routine."],
     ["post hello to the team", tool("sendMessage", { channel: "the team", notes: "hello" }),
       'I don\'t know which channel "the team" means — teach me with: remember the team is #your-channel.'],
@@ -199,13 +232,13 @@ describe("refused before anything is asked", () => {
 
     const w = world({ [ASK]: create() });
     for (let i = 0; i < MAX_ROUTINES; i += 1) {
-      w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [] });
+      w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [], needsYou: false });
     }
     const outcome = await w.run(ASK);
     expect([outcome.status, outcome.result, w.asked.length]).toEqual(["refused", TOO_MANY, 1]);
     expect(w.store.list()).toHaveLength(MAX_ROUTINES);
     // One saved while her yes was waited for took the last place.
-    expect(w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [] })).toEqual({ ok: false, sentence: TOO_MANY });
+    expect(w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [], needsYou: false })).toEqual({ ok: false, sentence: TOO_MANY });
     expect(w.store.list()).toHaveLength(MAX_ROUTINES);
   });
 

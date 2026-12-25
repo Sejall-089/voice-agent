@@ -16,7 +16,7 @@ import { NO_SUCH_ROUTINE, type RoutineRunner } from "./RoutineRunner.ts";
 export interface RoutinesPageDeps {
   store: RoutineStore;
   keeper: Pick<Routines, "now" | "noRoom" | "check" | "edit">;
-  runner: Pick<RoutineRunner, "runNow" | "stop" | "isWaiting">;
+  runner: Pick<RoutineRunner, "runNow" | "stop" | "waitingFor">;
   deletes: UndoDeletes;
   // As the runner's: an edit costs a planning call.
   overLimit: () => string | null;
@@ -53,7 +53,7 @@ export class RoutinesPage {
         routineItem(routine, now, {
           last: store.lastRun(routine.id),
           hasRun: (slot) => store.hasRun(routine.id, slot),
-          waiting: runner.isWaiting(routine.id),
+          waiting: runner.waitingFor(routine.id),
         }),
       );
   }

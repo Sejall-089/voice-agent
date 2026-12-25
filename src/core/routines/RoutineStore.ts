@@ -19,6 +19,8 @@ export interface Routine extends Timed {
   schedule: Schedule;
   // The sending tools its words planned when it was saved. A run may use no other (core/routines/menu.ts).
   sends: readonly string[];
+  // Its words need her screen, so each run waits for her Start (ROUTINE_SCREEN, or a task).
+  needsYou: boolean;
 }
 
 export type RunOutcome =
@@ -26,9 +28,9 @@ export type RunOutcome =
   | "done"
   | "failed"
   | "cancelled"
-  // Waited for her yes for a day, and nobody answered.
+  // Waited for her yes, or her Start, for a day, and nobody answered.
   | "expired"
-  // Was waiting for her yes when its next run came.
+  // Was still waiting for her when its next run came.
   | "replaced"
   // The app stopped while it was going. Not run again.
   | "interrupted"
@@ -52,6 +54,7 @@ export interface RoutineEdit {
   what: string;
   schedule: Schedule;
   sends: readonly string[];
+  needsYou: boolean;
   activeFrom: string;
 }
 
@@ -80,6 +83,7 @@ interface RoutineRow {
   time: number;
   schedule: string | null;
   sends: string;
+  needs_you: number | null;
   paused: number;
   active_from: string;
 }
@@ -101,6 +105,7 @@ const fromRow = (row: RoutineRow): Routine => ({
   schedule:
     row.schedule === null ? weekly(list(row.days).map((day) => Number(day) as Weekday), row.time) : (JSON.parse(row.schedule) as Schedule),
   sends: list(row.sends),
+  needsYou: row.needs_you === 1,
   paused: row.paused === 1,
   activeFrom: row.active_from,
 });
@@ -120,14 +125,15 @@ export class SqliteRoutineStore implements RoutineStore {
   add(routine: Routine, at: number): void {
     this.db
       .prepare(
-        `INSERT INTO routines (id, what, days, time, schedule, sends, paused, active_from, created_at)
-         VALUES (@id, @what, '', 0, @schedule, @sends, @paused, @activeFrom, @at)`,
+        `INSERT INTO routines (id, what, days, time, schedule, sends, needs_you, paused, active_from, created_at)
+         VALUES (@id, @what, '', 0, @schedule, @sends, @needsYou, @paused, @activeFrom, @at)`,
       )
       .run({
         id: routine.id,
         what: routine.what,
         schedule: JSON.stringify(routine.schedule),
         sends: routine.sends.join(","),
+        needsYou: routine.needsYou ? 1 : 0,
         paused: routine.paused ? 1 : 0,
         activeFrom: routine.activeFrom,
         at,
@@ -136,8 +142,8 @@ export class SqliteRoutineStore implements RoutineStore {
 
   edit(id: string, edit: RoutineEdit): boolean {
     const { changes } = this.db
-      .prepare(`UPDATE routines SET what = ?, days = '', time = 0, schedule = ?, sends = ?, active_from = ? WHERE id = ?`)
-      .run(edit.what, JSON.stringify(edit.schedule), edit.sends.join(","), edit.activeFrom, id);
+      .prepare(`UPDATE routines SET what = ?, days = '', time = 0, schedule = ?, sends = ?, needs_you = ?, active_from = ? WHERE id = ?`)
+      .run(edit.what, JSON.stringify(edit.schedule), edit.sends.join(","), edit.needsYou ? 1 : 0, edit.activeFrom, id);
     return changes === 1;
   }
 

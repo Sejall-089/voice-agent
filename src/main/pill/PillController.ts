@@ -17,6 +17,7 @@ import type { SettingsStore } from "../../core/settings.ts";
 //   review    let a job that is waiting on a confirm go on to OPEN THE NATIVE DIALOG. It
 //             approves nothing; the yes or no is given in that dialog, by a person.
 //   resume    bring a job that needs the screen back in front of the user.
+//   start     the same, for a routine's run that has been waiting to begin (M47 part 2).
 //   cancel    stop a job. On a waiting or running row it is the × (M39d); if the job then
 //             leaves the list, what its run said about it ("Cancelled. Nothing was sent.") is
 //             shown for a moment as a notice.
@@ -160,7 +161,7 @@ export class PillController {
     if (item === undefined || !item.actions.some((action) => action === rawAction)) {
       // The action name is logged only when it is one of ours: anything else came from the
       // page as free text.
-      const known = ["review", "resume", "cancel", "dismiss", "open"].includes(rawAction);
+      const known = ["review", "resume", "start", "cancel", "dismiss", "open"].includes(rawAction);
       this.say(
         `action dropped: ${known ? `"${rawAction}"` : "an unknown action"} is not offered ` +
           `${item === undefined ? "(no such row)" : `by this row (${item.state})`}`,
@@ -174,7 +175,8 @@ export class PillController {
     let outcome: string;
     switch (rawAction) {
       case "review":
-      case "resume": {
+      case "resume":
+      case "start": {
         const result = this.deps.manager.resume(rawId);
         if (result === "busy") {
           // The one action that did NOT happen: the list stays open, because the sentence
@@ -225,7 +227,7 @@ export class PillController {
     // reopen the pill for each (M26's first live finding). The list stays open while anything
     // is still listed, and closes when the last row goes — the reducer's "nothing left to show",
     // reached through the job change above.
-    if (rawAction === "review" || rawAction === "resume") {
+    if (rawAction === "review" || rawAction === "resume" || rawAction === "start") {
       this.dispatch({ type: "collapse" }, `the "${rawAction}" button`);
     }
   }

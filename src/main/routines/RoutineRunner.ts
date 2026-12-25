@@ -1,4 +1,4 @@
-import type { JobView } from "../../core/jobs/JobManager.ts";
+import type { JobView, PauseReason } from "../../core/jobs/JobManager.ts";
 import {
   dueSlots,
   isOver,
@@ -17,7 +17,7 @@ import type { RoutineJob } from "../jobs/JobRunner.ts";
 // Every TICK_MS it asks the clock on the wall which slots are due (core/routines/schedule.ts), and CLAIMS each before
 // anything of it starts. The claim is what makes a slot run once: nothing here keeps count.
 //
-// ONE AT A TIME, so her own jobs keep their slots. A run waiting for her yes is not in the way.
+// ONE AT A TIME, so her own jobs keep their slots. A run waiting for her is not in the way.
 
 export const TICK_MS = 30_000;
 
@@ -34,7 +34,7 @@ export interface RoutineRunnerDeps {
   // The one place a run starts (JobRunner.createRoutineJobs).
   start: (job: RoutineJob) => { id: string; ended: Promise<RunOutcome> };
   jobs: {
-    get(id: string): Pick<JobView, "state"> | null;
+    get(id: string): Pick<JobView, "state" | "waitingFor"> | null;
     replaceWaiting(routineId: string): boolean;
     skipRoutine(instruction: string, routineId: string, why: string): string;
     cancel(id: string): boolean;
@@ -116,10 +116,10 @@ export class RoutineRunner {
     return { started: true };
   }
 
-  // Whether its message is waiting for her yes in the notch.
-  isWaiting(routineId: string): boolean {
+  // What its run is waiting for in the notch: her yes, or her Start. Null when it isn't.
+  waitingFor(routineId: string): PauseReason | null {
     const going = this.going.get(routineId);
-    return going !== undefined && this.deps.jobs.get(going.jobId)?.state === "needs-you";
+    return going === undefined ? null : (this.deps.jobs.get(going.jobId)?.waitingFor ?? null);
   }
 
   // The routine is being deleted: its run stops, and one waiting for her yes is not sent.
@@ -145,6 +145,7 @@ export class RoutineRunner {
       routineId: routine.id,
       what: routine.what,
       sends: routine.sends,
+      needsYou: routine.needsYou,
       note: late > 0 ? lateNote(slot) : null,
     });
     this.going.set(routine.id, { runId, jobId: id });
@@ -171,7 +172,7 @@ export class RoutineRunner {
     return this.deps.store.claim(routine.id, slot, outcome, this.deps.now());
   }
 
-  // Going, and not waiting for her yes.
+  // Going, and not waiting for her.
   private isBusy(routineId: string): boolean {
     const going = this.going.get(routineId);
     return going !== undefined && this.deps.jobs.get(going.jobId)?.state !== "needs-you";

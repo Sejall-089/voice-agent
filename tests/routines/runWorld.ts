@@ -7,6 +7,14 @@ import { buildRegistry } from "../../src/core/registry.ts";
 import { SqliteRoutineStore, type Routine } from "../../src/core/routines/RoutineStore.ts";
 import { weekly } from "../../src/core/routines/schedule.ts";
 import { InMemorySettings } from "../../src/core/settings.ts";
+import { UnavailableElements } from "../../src/core/screen/UnavailableElements.ts";
+import type { TaskSetup } from "../../src/core/task/engine.ts";
+import { FollowingTaskWindow } from "../../src/core/task/follow.ts";
+import { TaskLock } from "../../src/core/task/lock.ts";
+import { PressWaiter } from "../../src/core/task/press.ts";
+import { pointToTool } from "../../src/core/tools/task/pointTo.ts";
+import { FakeHost, NOTEPAD } from "../fakes/follow.ts";
+import { call, FakePressFeed, FakeTaskModel, taskTool, type TaskToolCall } from "../fakes/task.ts";
 import type { ActionLogEntry, CapturedContext, LLMClient, ToolChoice, WebSearchSurface } from "../../src/core/types.ts";
 import { createRoutineJobs } from "../../src/main/jobs/JobRunner.ts";
 import { PillController } from "../../src/main/pill/PillController.ts";
@@ -66,7 +74,13 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
     waits: [] as number[],
     lines: [] as string[],
     checks: [] as string[],
-    checked: { ok: true, sends: [] } as RoutineCheck | Error,
+    // The windows on her desktop. `front` is what has the keyboard; the app's own snapshot of it is taken at Start.
+    host: new FakeHost(),
+    front: NOTEPAD,
+    acts: [] as TaskToolCall[],
+    taskModel: new FakeTaskModel([call("pressControl", { number: 1 }), call("done", { summary: "Word wrap is on." })]),
+    pictures: 0,
+    checked: { ok: true, sends: [], needsYou: false } as RoutineCheck | Error,
   };
   const memory = new SqliteMemory(w.db);
   const store = new SqliteRoutineStore(w.db);
@@ -100,6 +114,20 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
     return { text: "Three things happened.", sources: [], searches: 1 };
   };
   const tools = buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, connectors: [], jobs: true, webSearch: true });
+  const elements = Object.assign(new UnavailableElements(), {
+    frontApp: () => Promise.resolve({ own: { process: "notepad", description: "Notepad", product: "" }, hosted: null }),
+    frontKind: () => Promise.resolve("other" as const),
+  });
+  const tasks: TaskSetup = {
+    model: w.taskModel,
+    window: new FollowingTaskWindow(w.host),
+    tools: [pointToTool, taskTool("pressControl", { calls: w.acts })],
+    facts: () => Promise.resolve({ pointing: true, english: true, browser: "none", tab: null, ownInFront: false }),
+    lock: new TaskLock(),
+    log: (line) => w.lines.push(line),
+    presses: new PressWaiter(new FakePressFeed()),
+    screenshot: () => Promise.resolve((w.pictures += 1, null)),
+  };
   let ticking = (): void => undefined;
   const runner = new RoutineRunner({
     store,
@@ -113,11 +141,16 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
         w.waits.push(ms);
         await new Promise((resolve) => setTimeout(resolve, 0));
       },
-      buildPlanner: (parts, sends) =>
+      started: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        w.host.snapshotHandle = w.front;
+        w.host.foreground = w.front;
+      },
+      buildPlanner: (parts, may) =>
         buildRoutinePlanner(
-          { llm: w.model, tools, memory, sender: w.sender, calendar: new FakeCalendar(), channelDirectory: undefined, jobs, webSearch: { search } },
+          { llm: w.model, tools, memory, sender: w.sender, calendar: new FakeCalendar(), channelDirectory: undefined, jobs, webSearch: { search }, screen: { elements, tasks, taskOff: undefined } },
           parts,
-          sends,
+          may,
         ),
     }),
     jobs,
@@ -148,7 +181,7 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
     undoIsOver: () => undoTimers.splice(0).forEach((callback) => callback()),
     add(id: string, over: Partial<Routine> = {}) {
       store.add(
-        { id, what: NEWS, schedule: weekly([1, 2, 3, 4, 5], 9 * 60), sends: [], paused: false, activeFrom: "2026-12-27 20:00", ...over },
+        { id, what: NEWS, schedule: weekly([1, 2, 3, 4, 5], 9 * 60), sends: [], paused: false, needsYou: false, activeFrom: "2026-12-27 20:00", ...over },
         w.clock.now,
       );
     },

@@ -85,7 +85,9 @@ export function statusAnswer(jobs: readonly JobSummary[]): StatusAnswer {
         ? " (needs your OK)"
         : job.state === "needs-you" && job.waitingFor === "foreground-only"
           ? " (needs you at the screen)"
-          : "";
+          : job.state === "needs-you" && job.waitingFor === "start"
+            ? " (ready: press Start)"
+            : "";
     return `- ${LABEL[job.state]}${why}: "${clip(job.instruction)}"`;
   });
 

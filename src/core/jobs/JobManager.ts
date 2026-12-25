@@ -31,7 +31,8 @@ import { EXPIRY_MS, MAX_RUNNING, REPLACED_BY_NEXT_RUN, ROUTINE_EXPIRY_MS, expire
 // until the planner asks to be admitted — so a status question is answered at once however
 // many jobs are busy. A job that is waiting for the user gives its slot back.
 
-export type PauseReason = "confirm" | "foreground-only";
+// "start": a routine's run that needs her screen, before anything of it is planned (M47 part 2).
+export type PauseReason = "confirm" | "foreground-only" | "start";
 
 export interface JobView {
   id: string;
@@ -456,6 +457,14 @@ export class JobManager implements JobsReader {
     return { answer: await this.pause(job, "foreground-only"), waited: true };
   }
 
+  // M47 part 2. A routine's run that needs her screen waits here before it is planned. Her Start is `resume`, which puts the
+  // job in front of her.
+  waitForStart(id: string): Promise<GateAnswer> {
+    const job = this.jobs.get(id);
+    if (job === undefined || TERMINAL.includes(job.state) || job.cancelRequested) return Promise.resolve("cancelled");
+    return this.pause(job, "start");
+  }
+
   private beforeConfirm(id: string): Promise<{ answer: GateAnswer; waited: boolean }> {
     const job = this.jobs.get(id);
     if (job === undefined || TERMINAL.includes(job.state) || job.cancelRequested) {
@@ -622,7 +631,7 @@ export class JobManager implements JobsReader {
   }
 
   // The pill's button for a waiting job. For a confirm this only lets the job go on to OPEN
-  // THE DIALOG; it approves nothing. For a foreground-only step it re-attaches the job.
+  // THE DIALOG; it approves nothing. For a foreground-only step, or a run waiting for her Start, it attaches the job.
   resume(id: string): ResumeResult {
     const job = this.jobs.get(id);
     if (job === undefined || job.state !== "needs-you" || job.wake === null) return "not-waiting";
@@ -632,7 +641,7 @@ export class JobManager implements JobsReader {
       this.expire(job);
       return "expired";
     }
-    if (job.pauseReason === "foreground-only") {
+    if (job.pauseReason !== "confirm") {
       if (this.hasAttached() || !this.foregroundFree()) return "busy";
       job.attached = true;
     }

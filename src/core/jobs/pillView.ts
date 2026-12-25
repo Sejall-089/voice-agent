@@ -11,7 +11,7 @@ export type PillMode = "hidden" | "running" | "needs-you" | "failed" | "done" | 
 // What a row's button asks main to do. NONE OF THEM APPROVES ANYTHING: "review" opens the
 // confirm dialog, where the yes or no is given. "open" (M39d) shows a finished job's result in
 // the island.
-export type PillAction = "review" | "resume" | "cancel" | "dismiss" | "open";
+export type PillAction = "review" | "resume" | "start" | "cancel" | "dismiss" | "open";
 
 // Which app a job is about, for its icon (core/jobs/pill.ts `serviceOfTool`). "app": none of the
 // services, or no step yet: the app's own mark.

@@ -1186,6 +1186,7 @@ app.whenReady().then(async () => {
     channelDirectory: slackDirectory ?? undefined,
     jobs,
     webSearch: webSearch ?? new UnavailableWebSearch(),
+    screen: { elements: elements ? timedElements(elements, Date.now, console.log) : new UnavailableElements(), tasks: taskSetup, taskOff },
   });
   const routineStore = new SqliteRoutineStore(db);
   const routineKeeper = new Routines({ store: routineStore, surfaces: routineSurfaces, shell, now: appNow, log: (line) => console.log(line) });
@@ -1757,7 +1758,8 @@ app.whenReady().then(async () => {
       speech: speechStore,
       now: appNow,
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      buildPlanner: (parts, sends) => buildRoutinePlanner(routineSurfaces(), parts, sends),
+      buildPlanner: (parts, may) => buildRoutinePlanner(routineSurfaces(), parts, may),
+      started: () => shell.snapshotPointTarget(),
     }),
     jobs,
     hidden: () => deletes.hidden(),

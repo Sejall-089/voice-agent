@@ -85,8 +85,9 @@ export const createRoutineTool: Tool = {
     return { ...args, what: draft.what, draft };
   },
   confirmSummary: (args) => {
-    const { what, schedule, sends } = draftOf(args);
-    const about = [`${scheduleInWords(schedule)}.`, howManyInWords(schedule), asksInWords(sends)].filter((line) => line !== null);
+    const draft = draftOf(args);
+    const { what, schedule } = draft;
+    const about = [`${scheduleInWords(schedule)}.`, howManyInWords(schedule), asksInWords(draft)].filter((line) => line !== null);
     return `Save this routine?\n${about.join(" ")}\n\n${what}`;
   },
   handler: (args, { routines }) => {

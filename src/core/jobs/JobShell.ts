@@ -35,7 +35,12 @@ export interface JobHandle {
   inTask(): boolean;
   // M47c. A line for the confirm of a job that waited, saying when what it asks about was made. Absent or null: none.
   confirmNote?(): string | null;
+  // M47 part 2. A routine's run may press a media key with nobody there. Nothing else on the screen.
+  readonly mayPressMediaKeys?: boolean;
 }
+
+export const NEEDS_YOU_HERE = "That needs you at the screen, and this job is running in the background.";
+export const KEY_REFUSED = "Windows didn't let me press that key. The PC may be locked, or a program run as administrator may be in front.";
 
 // The real shell, plus the one indicator that is not part of the OSShell contract.
 export type ForegroundShell = OSShell & { showThinking(on: boolean): void };
@@ -81,15 +86,17 @@ export class JobShell implements OSShell {
       case "speak":
         // Silence, and a success: "the app did not speak" is a supported state (M14).
         return Promise.resolve({ ok: true });
+      case "mediaKey":
+        if (this.job.mayPressMediaKeys === true) {
+          return this.real.executeAction(action).then((pressed) => (pressed.ok ? pressed : { ok: false, error: KEY_REFUSED }));
+        }
+        return Promise.resolve({ ok: false, error: NEEDS_YOU_HERE });
       default:
         // Opening a tab or an app, writing the clipboard, pressing a media key: each acts on
         // the user's screen NOW, and every tool that asks for one is foreground-only, so a
         // detached job should have paused before reaching here. If one arrives anyway it is
         // refused rather than done behind someone's back.
-        return Promise.resolve({
-          ok: false,
-          error: "That needs you at the screen, and this job is running in the background.",
-        });
+        return Promise.resolve({ ok: false, error: NEEDS_YOU_HERE });
     }
   }
 

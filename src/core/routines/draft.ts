@@ -12,9 +12,11 @@ export interface RoutineDraft {
   schedule: Schedule;
   // What the check found its words need to send. Never an argument, a model's or the page's.
   sends: readonly string[];
+  // And whether they need her screen: a run then waits for her Start.
+  needsYou: boolean;
 }
 
-export type RoutineCheck = { ok: true; sends: readonly string[] } | { ok: false; sentence: string };
+export type RoutineCheck = { ok: true; sends: readonly string[]; needsYou: boolean } | { ok: false; sentence: string };
 
 export type RoutineSaved = { ok: true; next: string | null } | { ok: false; sentence: string };
 
@@ -67,7 +69,7 @@ export async function settleDraft(
   if (full !== null) throw new UserFixableError(full);
   const checked = await keeper.check(what);
   if (!checked.ok) throw new UserFixableError(checked.sentence);
-  return { what, schedule: given.schedule, sends: checked.sends };
+  return { what, schedule: given.schedule, sends: checked.sends, needsYou: checked.needsYou };
 }
 
 const SENDS_IN_WORDS: Readonly<Record<string, string>> = {
@@ -81,8 +83,9 @@ export function sendsInWords(sends: readonly string[]): string | null {
   return sends.length === 0 ? null : sends.map((name) => SENDS_IN_WORDS[name] ?? "message").join(" and each ");
 }
 
-// "It will ask you before each Slack message.", or null.
-export function asksInWords(sends: readonly string[]): string | null {
+// "It will ask you before each Slack message.", or null when it runs with nobody there.
+export function asksInWords({ sends, needsYou }: Pick<RoutineDraft, "sends" | "needsYou">): string | null {
   const each = sendsInWords(sends);
-  return each === null ? null : `It will ask you before each ${each}.`;
+  if (!needsYou) return each === null ? null : `It will ask you before each ${each}.`;
+  return `It will wait for you to press Start${each === null ? "" : `, and ask you before each ${each}`}.`;
 }

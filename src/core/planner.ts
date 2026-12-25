@@ -700,15 +700,15 @@ export class Planner {
     requested: "show" | "do",
     context: CapturedContext,
   ): Promise<PlannerOutcome> {
+    // M45 F12. Before anything is said or a browser's bar comes up.
+    const words = wordsOf(instruction);
+    if (asksForAKeyNeverPressed(words.slice(pastFillers(words)))) return await this.refuseLone(instruction, "task", KEY_NOT_PRESSED);
     const setup = this.tasks;
     if (setup === undefined) {
       const off = this.taskOff;
       if (off === undefined) return await this.refuseLone(instruction, "task", TASK_NOT_AVAILABLE);
       return await this.refuseLone(instruction, "task", off.sentence, notSetUpLook({ features: off.feature === undefined ? [] : [off.feature] }));
     }
-    // M45 F12. Before anything is said or a browser's bar comes up.
-    const words = wordsOf(instruction);
-    if (asksForAKeyNeverPressed(words.slice(pastFillers(words)))) return await this.refuseLone(instruction, "task", KEY_NOT_PRESSED);
     const facts = await setup.facts();
     const decided = decideMode(requested, instruction, facts);
     if (decided.kind === "refuse") {

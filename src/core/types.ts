@@ -773,7 +773,7 @@ export interface JobSummary {
   instruction: string;
   state: JobState;
   // What a job in `needs-you` is waiting for, or null.
-  waitingFor: "confirm" | "foreground-only" | null;
+  waitingFor: "confirm" | "foreground-only" | "start" | null;
   // The tool it is on, or stopped at. A NAME from the registry, never text a model wrote.
   tool: string | null;
 }

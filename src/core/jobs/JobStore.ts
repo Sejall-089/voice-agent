@@ -29,7 +29,7 @@ export interface JobRecord {
   step: number;
   total: number;
   tool: string | null;
-  pauseReason: "confirm" | "foreground-only" | null;
+  pauseReason: "confirm" | "foreground-only" | "start" | null;
   pauseSince: number | null;
   // THE WRITE-AHEAD MARKER. Set immediately before a handler is called and cleared when it
   // returns or throws. A record found with this set after a restart is a step that may have
@@ -250,7 +250,7 @@ export function fromRow(row: Row): JobRecord {
     total: row.total,
     tool: row.tool,
     pauseReason:
-      row.pause_reason === "confirm" || row.pause_reason === "foreground-only"
+      row.pause_reason === "confirm" || row.pause_reason === "foreground-only" || row.pause_reason === "start"
         ? row.pause_reason
         : null,
     pauseSince: row.pause_since,

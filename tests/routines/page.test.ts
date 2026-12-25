@@ -38,10 +38,10 @@ describe("how the last run went", () => {
     ["interrupted", "Last run: today at 9:12 AM, cut off when the app closed"],
     ["over-limit", "Last run: today at 9:12 AM, skipped, because this month's spending limit was reached"],
     ["running", "Running now"],
-  ])("%s: %s", (outcome, text) => expect(lastInWords(run(outcome), now, false)).toEqual({ text, needsYou: false }));
+  ])("%s: %s", (outcome, text) => expect(lastInWords(run(outcome), now, null)).toEqual({ text, needsYou: false }));
 
   it("a missed day is named by its own day, not by when the app noticed", () => {
-    expect(lastInWords(run("missed", { slot: "2026-12-26 22:05" }), now, false).text).toBe("Last run: Saturday at 10:05 PM, skipped, because the app wasn't running then");
+    expect(lastInWords(run("missed", { slot: "2026-12-26 22:05" }), now, null).text).toBe("Last run: Saturday at 10:05 PM, skipped, because the app wasn't running then");
   });
 });
 
@@ -68,6 +68,17 @@ describe("the list", () => {
     w.add("post", { what: POST, sends: ["sendMessage"] });
     await w.tickAt(at(28, 9, 0));
     expect(w.page.list()[0]!.last).toEqual({ text: "Waiting for your yes in the notch", needsYou: true });
+  });
+});
+
+describe("one that waits for Start", () => {
+  it("says it is ready in the notch, and Run now makes it ready too, not run", async () => {
+    const w = world({ now: at(28, 8, 0) });
+    w.add("open", { needsYou: true });
+    expect(w.page.list()[0]!.asks).toBe("Waits for you to press Start");
+    expect(w.page.runNow("open")).toEqual({ ok: true });
+    expect(w.page.list()[0]!.last).toEqual({ text: "Ready in the notch, waiting for you to press Start", needsYou: true });
+    expect(w.model.asked).toEqual([]);
   });
 });
 
@@ -119,10 +130,11 @@ describe("an edit", () => {
   it("is checked with the new words, then saved with what the check found it sends", async () => {
     const w = world({ now: at(28, 8, 0) });
     w.add("news");
-    w.set.checked = { ok: true, sends: ["sendMessage"] };
+    w.set.checked = { ok: true, sends: ["sendMessage"], needsYou: true };
     expect(await w.page.edit("news", { ...EDIT, what: "  tell me\n the weather " })).toEqual({ ok: true });
     expect(w.checks).toEqual(["tell me the weather"]);
-    expect(w.store.get("news")).toMatchObject({ what: "tell me the weather", schedule: weekly([2], 630), sends: ["sendMessage"], activeFrom: "2026-12-28 08:00" });
+    expect(w.store.get("news")).toMatchObject({ what: "tell me the weather", schedule: weekly([2], 630), sends: ["sendMessage"], needsYou: true, activeFrom: "2026-12-28 08:00" });
+    expect(w.page.list()[0]!.asks).toBe("Waits for you to press Start, and asks you before each Slack message");
   });
 
   it.each([

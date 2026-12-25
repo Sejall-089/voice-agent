@@ -37,6 +37,7 @@ export interface PillHandlers {
 export const ACTION_LABEL: Readonly<Record<PillAction, string>> = {
   review: "Review…",
   resume: "Resume",
+  start: "Start",
   open: "Open",
   cancel: "Cancel",
   dismiss: "Dismiss",
@@ -46,7 +47,7 @@ export const ACTION_LABEL: Readonly<Record<PillAction, string>> = {
 export const DISMISS_ALL_LABEL = "Clear all";
 
 // Which of a row's actions is its button, and which its ×.
-const PRIMARY: readonly PillAction[] = ["review", "resume", "open"];
+const PRIMARY: readonly PillAction[] = ["review", "resume", "start", "open"];
 const CLOSE: readonly PillAction[] = ["cancel", "dismiss"];
 
 // The service logos, as in the island (../notch/ServiceLogo.tsx, ../assets/logos/SOURCES.md).

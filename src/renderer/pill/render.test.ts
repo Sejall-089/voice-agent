@@ -112,7 +112,7 @@ describe("renderPill: the open list", () => {
   });
 
   it("NO BUTTON SAYS APPROVE, SEND OR YES: the labels are fixed, and none of them is a decision", () => {
-    expect(ACTION_LABEL).toEqual({ review: "Review…", resume: "Resume", open: "Open", cancel: "Cancel", dismiss: "Dismiss" });
+    expect(ACTION_LABEL).toEqual({ review: "Review…", resume: "Resume", start: "Start", open: "Open", cancel: "Cancel", dismiss: "Dismiss" });
     const { root } = draw({ ...VIEW, dismissAll: true });
     expect(root.querySelector(".dismiss-all")).not.toBeNull();
     // The list's buttons. The notch itself is a button too, but its words are the job's status

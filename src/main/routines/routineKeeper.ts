@@ -6,7 +6,7 @@ import { UserFixableError } from "../../core/errors.ts";
 import { JobShell, type ForegroundShell } from "../../core/jobs/JobShell.ts";
 import { OPEN_GATE } from "../../core/jobs/gate.ts";
 import { TOO_MANY, TOO_MANY_RUNS, type RoutineCheck, type RoutineDraft, type RoutineKeeper, type RoutineSaved } from "../../core/routines/draft.ts";
-import { NOTHING_TO_READ, ROUTINE_SENDS } from "../../core/routines/menu.ts";
+import { NOTHING_TO_READ, ROUTINE_SCREEN, ROUTINE_SENDS } from "../../core/routines/menu.ts";
 import { MAX_ROUTINES, MAX_RUNS_A_DAY, type RoutineEdit, type RoutineStore } from "../../core/routines/RoutineStore.ts";
 import { isOver, localNow, nextInWords, slotNow, type LocalNow, type Schedule } from "../../core/routines/schedule.ts";
 import { InMemorySpeechStore } from "../../core/speechStore.ts";
@@ -26,6 +26,9 @@ export const NOT_REACHED = "I couldn't reach OpenAI to check that, so nothing wa
 
 // Stands for what a step would have found, where a later step is handed it.
 const STAND_IN = "(what this step finds)";
+
+// What the check's planner "refuses" a task with: never shown, only recognised. A task has no steps to try before it runs.
+const STARTS_A_TASK = "(a task)";
 
 interface Tried {
   tools: string[];
@@ -86,12 +89,14 @@ export async function checkRoutine(surfaces: RoutineSurfaces, shell: ForegroundS
       gate: OPEN_GATE,
       clipboard: new ClipboardMemory(),
     },
-    "any",
-    (tool) => hollow(tool, tried),
+    { sends: "any", screen: true },
+    { as: (tool) => hollow(tool, tried), taskOff: surfaces.screen.tasks === undefined ? surfaces.screen.taskOff : { sentence: STARTS_A_TASK } },
   );
   const { status, result } = await planner.run(what, NOTHING_CAPTURED);
+  if (result === STARTS_A_TASK) return { ok: true, sends: [], needsYou: true };
   if (status === "ok" || status === "answered") {
-    return { ok: true, sends: ROUTINE_SENDS.filter((name) => tried.tools.includes(name)) };
+    const uses = (names: readonly string[]): string[] => names.filter((name) => tried.tools.includes(name));
+    return { ok: true, sends: uses(ROUTINE_SENDS), needsYou: uses(ROUTINE_SCREEN).length > 0 };
   }
   return { ok: false, sentence: tried.refused ?? result ?? NOT_CHECKED };
 }
@@ -124,15 +129,15 @@ export class Routines implements RoutineKeeper {
       if (neverReached(error)) return { ok: false, sentence: NOT_REACHED };
       throw error;
     });
-    this.deps.log(`[routines] checked: ${checked.ok ? `ok, sends with ${checked.sends.join(", ") || "nothing"}` : "refused"}`);
+    this.deps.log(`[routines] checked: ${checked.ok ? `ok, sends with ${checked.sends.join(", ") || "nothing"}${checked.needsYou ? ", waits for Start" : ""}` : "refused"}`);
     return checked;
   }
 
-  save({ what, schedule, sends }: RoutineDraft): RoutineSaved {
+  save({ what, schedule, sends, needsYou }: RoutineDraft): RoutineSaved {
     const { store, now, log } = this.deps;
     const at = localNow(now());
     // Slots up to this minute are not its own, so one made at 10:00 for 9:00 first runs on its next day.
-    const routine = { id: `r-${randomUUID().slice(0, 8)}`, what, schedule, sends, paused: false, activeFrom: slotNow(at) };
+    const routine = { id: `r-${randomUUID().slice(0, 8)}`, what, schedule, sends, needsYou, paused: false, activeFrom: slotNow(at) };
     // Asked again: another may have been saved while her yes was waited for.
     const full = this.noRoom(schedule, null);
     if (full !== null) return { ok: false, sentence: full };
@@ -141,8 +146,8 @@ export class Routines implements RoutineKeeper {
     return { ok: true, next: nextInWords(routine, at, () => false) };
   }
 
-  edit(id: string, { what, schedule, sends }: RoutineDraft): boolean {
-    const edit: RoutineEdit = { what, schedule, sends, activeFrom: slotNow(localNow(this.deps.now())) };
+  edit(id: string, { what, schedule, sends, needsYou }: RoutineDraft): boolean {
+    const edit: RoutineEdit = { what, schedule, sends, needsYou, activeFrom: slotNow(localNow(this.deps.now())) };
     const done = this.deps.store.edit(id, edit);
     if (done) this.deps.log(`[routines] ${id}: edited`);
     return done;

@@ -7,7 +7,8 @@ import type { JobManager } from "../../core/jobs/JobManager.ts";
 import { JobLog, JobShell, JobSpeechStore, RoutineLog } from "../../core/jobs/JobShell.ts";
 import type { ForegroundShell, JobHandle } from "../../core/jobs/JobShell.ts";
 import type { InstructionInput } from "../../core/jobs/JobStore.ts";
-import { QUEUED_NOTICE } from "../../core/jobs/messages.ts";
+import { CANCELLED_BEFORE_START, EXPIRED, QUEUED_NOTICE } from "../../core/jobs/messages.ts";
+import type { RoutineMay } from "../../core/routines/menu.ts";
 import { preparedNote } from "../../core/routines/schedule.ts";
 import type { Clock } from "../../core/timing.ts";
 import type { Captured } from "../../core/planner.ts";
@@ -244,13 +245,17 @@ export interface RoutineJob {
   routineId: string;
   what: string;
   sends: readonly string[];
+  // It needs her screen: nothing of it starts before she presses Start.
+  needsYou: boolean;
   // "Late: this was for 9:00 AM.", or null.
   note: string | null;
 }
 
 export interface RoutineJobDeps extends Pick<JobRunnerDeps, "manager" | "shell" | "log" | "speech" | "now"> {
   // The planner for one run, over the menu that routine may use (main/routines/routinePlanner.ts).
-  buildPlanner: (parts: JobPlannerParts, sends: readonly string[]) => JobPlanner;
+  buildPlanner: (parts: JobPlannerParts, may: RoutineMay) => JobPlanner;
+  // She pressed Start: which window is hers is read now, as the hotkey does for a request of hers.
+  started: () => Promise<void>;
   wait: (ms: number) => Promise<void>;
 }
 
@@ -259,20 +264,34 @@ export function createRoutineJobs(deps: RoutineJobDeps): (job: RoutineJob) => { 
   const { manager } = deps;
   const now = deps.now ?? Date.now;
 
-  return ({ routineId, what, sends, note }) => {
+  return ({ routineId, what, sends, needsYou, note }) => {
     const id = manager.submitRoutine(what, { routineId, note });
     return { id, ended: run().catch(() => "failed" as const) };
 
     async function run(): Promise<EndState> {
+      let readyFrom: number | null = null;
       const handle: JobHandle = {
         ...handleFor(manager, id),
+        mayPressMediaKeys: true,
         confirmNote: () => {
           const since = manager.waitedFrom(id);
-          return since === null ? null : preparedNote(since, now());
+          // Her Start came before anything was prepared: that wait is not what the note is about.
+          return since === null || since === readyFrom ? null : preparedNote(since, now());
         },
       };
       const shell = new JobShell(deps.shell, handle, Promise.resolve(NOTHING_CAPTURED.context));
       const log = new RoutineLog(deps.log, handle);
+      if (needsYou) {
+        const answer = await manager.waitForStart(id);
+        if (answer !== "go") {
+          const result = answer === "expired" ? (manager.gateFor(id).expiredText?.() ?? EXPIRED) : CANCELLED_BEFORE_START;
+          log.logAction({ ts: new Date(now()).toISOString(), instruction: what, tool: null, arguments: null, result, status: answer });
+          manager.finish(id, answer, result);
+          return answer;
+        }
+        readyFrom = manager.waitedFrom(id);
+        await deps.started();
+      }
       const planner = deps.buildPlanner(
         {
           shell,
@@ -283,7 +302,7 @@ export function createRoutineJobs(deps: RoutineJobDeps): (job: RoutineJob) => { 
           // Its own: the shared one remembers HER last clipboard, for her next request.
           clipboard: new ClipboardMemory(),
         },
-        sends,
+        { sends, screen: needsYou },
       );
 
       let outcome: PlannerOutcome | undefined;
@@ -295,7 +314,8 @@ export function createRoutineJobs(deps: RoutineJobDeps): (job: RoutineJob) => { 
           // Only a run that never got an answer from the model, and has done nothing. A step entered (`step`) may have
           // sent something, so that is never tried again.
           const untouched = manager.get(id)?.step === 0 && !manager.isCancelRequested(id);
-          if (tries >= ROUTINE_TRIES || !untouched || !neverReached(error)) throw error;
+          // One she started tells her at once instead: she is there.
+          if (needsYou || tries >= ROUTINE_TRIES || !untouched || !neverReached(error)) throw error;
           console.log(`[routines] ${id}: no connection, try ${tries} of ${ROUTINE_TRIES}`);
           await deps.wait(ROUTINE_RETRY_MS);
           if (manager.isCancelRequested(id)) throw error;
