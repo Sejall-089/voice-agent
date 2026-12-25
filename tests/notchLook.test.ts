@@ -35,6 +35,7 @@ describe("setupButton", () => {
     expect(setupButton("pointing")).toEqual({ label: "Turn on", target: { page: "voice-privacy", card: "pointing" } });
   });
   it("Google Calendar opens the Google card", () => {
+    expect(setupButton("email")).toEqual({ label: "Set up", target: { page: "accounts", card: "google" } });
     expect(setupButton("calendar")).toEqual({ label: "Set up", target: { page: "accounts", card: "google" } });
   });
 });

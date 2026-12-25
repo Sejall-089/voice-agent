@@ -1278,6 +1278,20 @@ A routine is her words, a rule for its days and one or more times (`src/core/rou
 - **Starting with Windows** (`loginItem.ts`): turned on once by the installed app, then hers. The switch shows what Windows says, not what the app last asked. `--at-login` opens
   no window, and a restart she asks for drops it.
 
+## 4r. Reading her inbox (M47 part 2)
+
+`readInbox` (`tools/readInbox.ts`) over `gmail/GmailInbox.ts`, read only. It is not `readEmail`, which reads the one email open in the app's Chrome.
+
+- **Asked of Gmail:** the labels INBOX and UNREAD, the time in seconds, and the sender in quotes with everything Gmail could read as an operator taken out. The 20 newest; one deleted
+  meanwhile is left out, and any other failure stops the answer, so an email is never missed in silence. Refusals are read in `google/GoogleApi.ts`, which the calendar shares.
+- **What an email is made into** (`gmail/inboxMap.ts`): its plain text, else its page's words; characters nobody can see taken out; 2,000 characters; each link only the name of its site.
+- **An email is written by a stranger.** The tool declares `strangersWords`, and code does the rest:
+  - `checkStrangersWords` (`chain.ts`), before anything runs: a step that takes such a result, or anything made from one, must be of a tool that always asks. The check of a routine at saving meets the
+    same rule (`wouldAsk`, since that check takes every confirm out).
+  - `withoutStrangersWords` (`recentTurns.ts`): the next planning call sees what she asked and not what was answered.
+  - `runInstruction.ts` writes only the answer's length to the log. `elaborate` declares it too, since it can read out the rest of such an answer.
+  - Links are taken out of the answer as well, so nothing in it can be pressed.
+
 ---
 
 ## 5. Memory data model

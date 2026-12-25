@@ -35,6 +35,8 @@ export type LLMPurpose =
   | "readPage"
   // M43c. Answering a request about the selected file (core/tools/readFile.ts), on the task model.
   | "readFile"
+  // M47 part 2. Answering a request about her inbox (core/tools/readInbox.ts), on the task model.
+  | "readInbox"
   // M44b. One round of a task (core/task/engine.ts), on the task model.
   | "task";
 

@@ -1,6 +1,6 @@
-import { calendarAuthError } from "../errors.ts";
+import { googleAuthError } from "../errors.ts";
 import type { CalendarAuth, FetchLike } from "../calendar/CalendarAuth.ts";
-import type { GoogleCredentials } from "./google.ts";
+import type { GoogleCredentials, GoogleServiceId } from "./google.ts";
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
@@ -17,6 +17,8 @@ export interface GoogleAuthOptions {
   // Asked at every request, so that a Disconnect holds at once and signing in again needs no restart (M47 part 2). Null:
   // not signed in. SECRETS: they never appear in a log line, an error message, or a thrown string (spec §10).
   credentials: () => GoogleCredentials | null;
+  // Which sign-in it is, for what a failure says. The calendar's when not given.
+  service?: GoogleServiceId;
   // Injected so the token exchange is testable without a network. Defaults to real `fetch`.
   fetchFn?: FetchLike;
   now?: () => number;
@@ -28,6 +30,7 @@ export interface GoogleAuthOptions {
 // every other key is (core/secrets.ts).
 export class GoogleAuth implements CalendarAuth {
   private readonly credentials: () => GoogleCredentials | null;
+  private readonly service: GoogleServiceId;
   private readonly fetchFn: FetchLike;
   private readonly now: () => number;
 
@@ -41,6 +44,7 @@ export class GoogleAuth implements CalendarAuth {
 
   constructor(options: GoogleAuthOptions) {
     this.credentials = options.credentials;
+    this.service = options.service ?? "calendar";
     this.fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
     this.now = options.now ?? Date.now;
   }
@@ -52,7 +56,7 @@ export class GoogleAuth implements CalendarAuth {
     const credentials = this.credentials();
     if (credentials === null) {
       this.invalidate();
-      throw calendarAuthError("not-connected");
+      throw googleAuthError("not-connected", this.service);
     }
     if (this.from !== credentials.refreshToken) {
       this.invalidate();
@@ -119,7 +123,7 @@ export class GoogleAuth implements CalendarAuth {
       // "Testing" (those expire after 7 days; docs/google-setup.md). The two are indistinguishable
       // from the response, and the fix is the same, so they share one reason.
       if (errorCode(body) === "invalid_grant") {
-        throw calendarAuthError("revoked");
+        throw googleAuthError("revoked", this.service);
       }
       // Anything else — a 500, a rate limit, a misconfigured client — is a real failure.
       // Reports the STATUS only: the request body held the client secret and the refresh token.

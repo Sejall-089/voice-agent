@@ -17,6 +17,7 @@ import { draftReplyTool } from "./tools/draftReply.ts";
 import { reviseDraftTool } from "./tools/reviseDraft.ts";
 import { sendReplyTool } from "./tools/sendReply.ts";
 import { readEmailTool } from "./tools/readEmail.ts";
+import { readInboxTool } from "./tools/readInbox.ts";
 import { addToPageTool } from "./tools/addToPage.ts";
 import { readScheduleTool } from "./tools/readSchedule.ts";
 import { createEventTool } from "./tools/createEvent.ts";
@@ -77,6 +78,9 @@ export const notionTools: Tool[] = [addToPageTool];
 // in the environment — so no network call decides what is on the menu.
 export const calendarTools: Tool[] = [readScheduleTool, createEventTool, moveEventTool];
 
+// Her inbox (M47 part 2). Its own Google sign-in, apart from the calendar's.
+export const inboxTools: Tool[] = [readInboxTool];
+
 // The speech tool (M14). Gated on the app being able to SPEAK, which is a different kind of
 // gate again: not a browser to drive or an account to reach, but whether this install has a
 // synthesizer configured at all. With no voice nothing ever fills the store `elaborate` reads
@@ -121,6 +125,8 @@ export interface RegistryOptions {
   notion?: boolean;
   // Optional (defaults to not offered) — whether the app has credentials for a Google account.
   calendar?: boolean;
+  // Optional (defaults to not offered) — whether she has signed in with Google to have her email read (M47 part 2).
+  email?: boolean;
   // Optional (defaults to not offered) — whether this install can speak (M14). Decided in
   // main.ts by the same "is it configured?" check the others use, on the piper paths.
   speech?: boolean;
@@ -146,7 +152,7 @@ export interface RegistryOptions {
   // plan naming one before anything runs (core/chain.ts, `checkNotSetUp`). A feature passed as
   // `true` above is never stubbed, and with this option absent the menu is exactly what it was.
   // `slack` swaps `sendMessage` for its stub (it was always on the menu, configured or not).
-  notSetUp?: Partial<Record<"gmail" | "notion" | "calendar" | "pointing" | "slack", string>>;
+  notSetUp?: Partial<Record<"gmail" | "notion" | "calendar" | "email" | "pointing" | "slack", string>>;
   // M35. Connector tools whose connector is NOT configured, already stubbed (core/mcp/load.ts).
   connectorStubs?: readonly Tool[];
   // M43a. Web search: true when this run has a search (OpenAI as the provider), false when it hasn't
@@ -179,6 +185,8 @@ export function buildRegistry(options: RegistryOptions): Tool[] {
   else tools.push(...stubs(notionTools, missing.notion, "notion"));
   if (options.calendar === true) tools.push(...calendarTools);
   else tools.push(...stubs(calendarTools, missing.calendar, "calendar"));
+  if (options.email === true) tools.push(...inboxTools);
+  else tools.push(...stubs(inboxTools, missing.email, "email"));
   if (options.speech === true) tools.push(...speechTools);
   if (options.pointing === true) tools.push(...pointingTools);
   else tools.push(...stubs(pointingTools, missing.pointing, "pointing"));
@@ -204,6 +212,7 @@ export function findTool(name: string): Tool | undefined {
     ...gmailTools,
     ...notionTools,
     ...calendarTools,
+    ...inboxTools,
     ...speechTools,
     ...pointingTools,
     ...jobTools,

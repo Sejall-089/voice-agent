@@ -8,6 +8,7 @@ import { Planner } from "../src/core/planner.ts";
 import {
   buildRegistry,
   calendarTools,
+  inboxTools,
   gmailTools,
   notionTools,
   pointingTools,
@@ -39,11 +40,12 @@ describe("the sentences", () => {
   });
 
   it("say Calendar is signed in to, with no npm and no .env (M47 part 2)", () => {
+    expect(notSetUpSentence("email")).toBe("Reading your email isn't set up yet. Sign in with Google for Email.");
     expect(notSetUpSentence("calendar")).toBe("Google Calendar isn't set up yet. Sign in with Google.");
   });
 
   it("in the installed app, no sentence tells the user to run npm, edit .env or build from source", () => {
-    for (const feature of ["gmail", "notion", "slack", "linear", "github", "calendar", "pointing"] as const) {
+    for (const feature of ["gmail", "notion", "slack", "linear", "github", "calendar", "email", "pointing"] as const) {
       expect(notSetUpSentence(feature), feature).not.toMatch(/npm|\.env|from source|README/i);
     }
   });
@@ -69,18 +71,18 @@ describe("the menu", () => {
     notion: false,
     calendar: false,
     pointing: false,
-    notSetUp: { gmail: GMAIL, notion: "n", calendar: "c", pointing: "p", slack: SLACK },
+    notSetUp: { gmail: GMAIL, notion: "n", calendar: "c", email: "e", pointing: "p", slack: SLACK },
   });
 
   it("shows the model EXACTLY the real tools — name, description, schema — when they are stubs", () => {
-    const real = buildRegistry({ gmail: true, notion: true, calendar: true, pointing: true });
+    const real = buildRegistry({ gmail: true, notion: true, calendar: true, email: true, pointing: true });
     expect(schemas(stubbed)).toEqual(schemas(real));
   });
 
   it("marks every stub, and only those", () => {
     const marked = stubbed.filter((tool) => tool.notSetUp !== undefined).map((tool) => tool.name);
     expect(marked.sort()).toEqual(
-      [...gmailTools, ...notionTools, ...calendarTools, ...pointingTools, sendMessageTool].map((t) => t.name).sort(),
+      [...gmailTools, ...notionTools, ...calendarTools, ...inboxTools, ...pointingTools, sendMessageTool].map((t) => t.name).sort(),
     );
     expect(stubbed.find((tool) => tool.name === "sendMessage")?.notSetUp).toBe(SLACK);
   });

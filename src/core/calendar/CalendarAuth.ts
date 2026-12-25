@@ -5,12 +5,12 @@
 // know nothing about `CdpSession`. That is what lets `FakeCalendar` exist without faking an
 // OAuth flow at all, which is the thing there is no honest way to fake.
 //
-// Everything here throws `CalendarAuthError` with a NAMED reason rather than a generic failure.
+// Everything here throws `GoogleAuthError` with a NAMED reason rather than a generic failure.
 // "I was never connected", "it aged out" and "Google cut it off" are three different facts about
 // the world, all fixable by the user in about a minute, and none of them are a malfunction.
 export interface CalendarAuth {
   // A valid access token, refreshing first if the cached one is gone or nearly gone.
-  // Throws CalendarAuthError when there is no way to get one.
+  // Throws GoogleAuthError when there is no way to get one.
   getAccessToken(): Promise<string>;
   // Tell it the token it just handed out was rejected, so the next call fetches a fresh one
   // instead of confidently reusing something Google has already refused.

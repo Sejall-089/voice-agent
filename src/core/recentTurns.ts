@@ -15,6 +15,20 @@ export const EARLIER_TURNS_MAX = 2;
 // alone is three rows; this leaves room for two such chains and the previous turn.
 export const EARLIER_TURNS_FETCH = 10;
 
+// M47 part 2. The rows with an email's words in them, without the words: a request is planned by a model that is shown the
+// turns before it, and an email must not reach the model that picks what to do. Her own request stays, so "and the one from
+// Priya?" can still be understood and her email read again. A chain's rows share an instruction, and any of them may hold
+// what an earlier one read.
+export const WORDS_LEFT_OUT = "(Shown to the user. You are not shown it: it has words from their email.)";
+
+export function withoutStrangersWords(recent: readonly ActionLogEntry[], isStrangers: (tool: string) => boolean): ActionLogEntry[] {
+  const strangers = (row: ActionLogEntry): boolean => row.tool !== null && isStrangers(row.tool);
+  return recent.map((row) => {
+    if (!strangers(row) && !recent.some((other) => strangers(other) && other.instruction === row.instruction)) return row;
+    return { ...row, arguments: strangers(row) ? row.arguments : null, result: row.result === null ? null : WORDS_LEFT_OUT };
+  });
+}
+
 // The turns a planning call is sent: the previous one, and up to EARLIER_TURNS_MAX before it.
 //
 // The previous turn is the last row the user was in front of, unless it is older than

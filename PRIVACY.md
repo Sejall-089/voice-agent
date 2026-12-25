@@ -93,6 +93,9 @@ Some tools then make a second call with more:
 
 - **email and page text the tools read:** the open Gmail message for a reply, the open Notion
   page for an addition;
+- **your Gmail inbox, when you ask about it or a routine of yours does** (off until you sign in with Google for Email): who each email is
+  from, its subject, its time and up to 2,000 characters of its text, for at most 20 emails, with what you asked. No attachments. The app doesn't save or
+  log the emails; your history keeps the answer, as it does any other;
 - **the text being summarized, rewritten or formatted for Slack;**
 - **facts from memory the task needs,** such as your preferred tone and your name for a reply;
 - **pointing** (off unless you turn it on): the names of the controls in one window ("File",
@@ -188,6 +191,8 @@ text in a confirm dialog:
 - **Linear / GitHub:** the issue title and body you approved, to the team or repository you set.
   Searches send your search words.
 - **Gmail / Notion:** these run inside the separate Chrome the app launched, signed in as you.
+- **Gmail inbox** (a separate Google sign-in, for Email): the app asks Google for the newest emails that match, and can only read. What it
+  reads is used to answer you and for nothing else.
 - **Google Calendar:** event reads, and the creates and moves you ask for. Ones with guests wait for your yes.
   - **Signing in** happens in your own browser, on Google's page. The app never sees your password. Google gives it a token, which is
     kept on this PC as your keys are, and it may read and change events, and nothing else of your calendar.

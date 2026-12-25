@@ -22,6 +22,8 @@ import { buildRoutinePlanner } from "../../src/main/routines/routinePlanner.ts";
 import { RoutineRunner } from "../../src/main/routines/RoutineRunner.ts";
 import { FakeCalendar } from "../FakeCalendar.ts";
 import { FakeWebhookSender } from "../botChainHarness.ts";
+import { GmailInbox } from "../../src/core/gmail/GmailInbox.ts";
+import { FakeGmail } from "../google/fakeGmail.ts";
 import { LiveClipboardShell, settle, tool } from "../jobWorld.ts";
 import type { RoutineCheck } from "../../src/core/routines/draft.ts";
 import { Routines } from "../../src/main/routines/routineKeeper.ts";
@@ -63,6 +65,7 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
     model: new Model(),
     shell: new LiveClipboardShell({ clipboard: "something private she copied", confirms: [true] }),
     sender: new FakeWebhookSender(),
+    gmail: new FakeGmail(),
     settings: new InMemorySettings(),
     searches: [] as string[],
     // Holds every search until it is let go.
@@ -113,7 +116,7 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
     await (w.hold ?? new Promise<void>((resolve) => setTimeout(resolve, 0)));
     return { text: "Three things happened.", sources: [], searches: 1 };
   };
-  const tools = buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, connectors: [], jobs: true, webSearch: true });
+  const tools = buildRegistry({ gmail: true, notion: true, calendar: true, email: true, speech: true, pointing: true, connectors: [], jobs: true, webSearch: true });
   const elements = Object.assign(new UnavailableElements(), {
     frontApp: () => Promise.resolve({ own: { process: "notepad", description: "Notepad", product: "" }, hosted: null }),
     frontKind: () => Promise.resolve("other" as const),
@@ -148,7 +151,7 @@ export function world(options: { db?: ReturnType<typeof createDatabase>; now?: n
       },
       buildPlanner: (parts, may) =>
         buildRoutinePlanner(
-          { llm: w.model, tools, memory, sender: w.sender, calendar: new FakeCalendar(), channelDirectory: undefined, jobs, webSearch: { search }, screen: { elements, tasks, taskOff: undefined } },
+          { llm: w.model, tools, memory, sender: w.sender, calendar: new FakeCalendar(), inbox: new GmailInbox({ auth: w.gmail.auth, fetchFn: w.gmail.fetch }), channelDirectory: undefined, jobs, webSearch: { search }, screen: { elements, tasks, taskOff: undefined } },
           parts,
           may,
         ),

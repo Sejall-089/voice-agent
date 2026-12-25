@@ -139,9 +139,11 @@ import { UnavailableGmail } from "../core/gmail/UnavailableGmail.ts";
 import { ChromeNotion } from "../core/notion/ChromeNotion.ts";
 import { UnavailableNotion } from "../core/notion/UnavailableNotion.ts";
 import { GoogleCalendar } from "../core/calendar/GoogleCalendar.ts";
+import { GmailInbox } from "../core/gmail/GmailInbox.ts";
+import { UnavailableInbox } from "../core/gmail/UnavailableInbox.ts";
 import { GoogleAuth } from "../core/google/GoogleAuth.ts";
 import { GoogleSignIn } from "../core/google/GoogleSignIn.ts";
-import { GOOGLE_SERVICE_IDS, googleClient, googleCredentials, type GoogleServiceId } from "../core/google/google.ts";
+import { GOOGLE_SERVICE_IDS, googleClient, googleCredentials } from "../core/google/google.ts";
 import { appGoogle, signInsPaused } from "./google/appGoogle.ts";
 import { listenOnThisPc, randomToken, sha256Url } from "./google/loopback.ts";
 import { UnavailableCalendar } from "../core/calendar/UnavailableCalendar.ts";
@@ -802,10 +804,9 @@ app.whenReady().then(async () => {
   // M13: same idea, a different gate — not a browser to drive but a connected Google account.
   // The check is synchronous and offline (is there a sign-in?), so nothing on the network
   // decides what the model is offered.
-  const googleOffered: readonly GoogleServiceId[] = ["calendar"];
-  const googleAtStart = { ...resolved, client: googleClient(config, builtInGoogle), store: settings };
+    const googleAtStart = { ...resolved, client: googleClient(config, builtInGoogle), store: settings };
   const google = new GoogleSignIn({
-    offered: googleOffered,
+    offered: GOOGLE_SERVICE_IDS,
     onMenu: GOOGLE_SERVICE_IDS.filter((id) => googleCredentials(id, googleAtStart) !== null),
     resolve: resolveNow,
     client: (now) => googleClient(now, builtInGoogle),
@@ -825,6 +826,9 @@ app.whenReady().then(async () => {
   });
   const calendar =
     google.credentials("calendar") === null ? null : new GoogleCalendar({ auth: new GoogleAuth({ credentials: () => google.credentials("calendar") }) });
+  // M47 part 2. Her inbox, a sign-in of its own.
+  const inbox =
+    google.credentials("email") === null ? null : new GmailInbox({ auth: new GoogleAuth({ service: "email", credentials: () => google.credentials("email") }) });
   // M14: same gate shape again — a capability the app cannot exercise is never offered.
   const synthesizer = createSynthesizer(config);
   speechEngine = synthesizer;
@@ -972,6 +976,7 @@ app.whenReady().then(async () => {
     gmail: gmail !== null,
     notion: notion !== null,
     calendar: calendar !== null,
+    email: inbox !== null,
     speech: synthesizer !== null,
     // Both halves, or neither: something to READ the window with and something to ASK.
     pointing: elements !== null && chooser !== null && screenSurfaceOrNull !== null,
@@ -994,6 +999,7 @@ app.whenReady().then(async () => {
       ...(gmail === null ? { gmail: notSetUpSentence("gmail") } : {}),
       ...(notion === null ? { notion: notSetUpSentence("notion") } : {}),
       ...(calendar === null ? { calendar: notSetUpSentence("calendar") } : {}),
+      ...(inbox === null ? { email: notSetUpSentence("email") } : {}),
       ...(pointing ? {} : { pointing: notSetUpSentence("pointing") }),
       ...(slackConfigured(config) ? {} : { slack: notSetUpSentence("slack") }),
     },
@@ -1202,6 +1208,7 @@ app.whenReady().then(async () => {
     memory,
     sender,
     calendar: calendar ?? new UnavailableCalendar(),
+    inbox: inbox ?? new UnavailableInbox(),
     channelDirectory: slackDirectory ?? undefined,
     jobs,
     webSearch: webSearch ?? new UnavailableWebSearch(),
@@ -1246,6 +1253,7 @@ app.whenReady().then(async () => {
       taskSetup,
       taskOff,
       routineKeeper,
+      inbox ?? new UnavailableInbox(),
     );
 
   // The speech queue, wired both ways: the session plays THROUGH the shell, and the shell

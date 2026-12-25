@@ -103,6 +103,7 @@ These need an account connected first, in the app's window (the gear in the notc
 |---|---|
 | "Send these notes to the design channel" | Slack |
 | "What's on today?" / "Move the design review to 4" | Google Calendar (Accounts → Google → Sign in with Google) |
+| "Summarise my unread email" / "Any mail from Priya today?" | Your Gmail inbox, read only (Accounts → Google → Email) |
 | "Reply and say I can't make Tuesday" | Gmail, in a separate Chrome the app opens |
 | "Add a note that the launch moved to Friday" | Notion, in that same Chrome |
 | "File an issue called …" | Linear or GitHub |
@@ -127,6 +128,8 @@ first. It's new and lightly tested.
 By default, each request sends OpenAI what you said, **the text on your clipboard, and one picture of the
 screen you're on**. So don't press the hotkey with a password copied, or with something private showing. Both
 have a switch, under **Voice and privacy**. Your recordings and the pictures are never saved by the app.
+
+When you ask about your inbox, by yourself or in a routine, the emails it reads go to OpenAI to be answered from.
 
 When it searches the web, it sends OpenAI the search and your country and time zone, and nothing else.
 The app never opens web pages itself.
@@ -161,9 +164,9 @@ to update**, or quit from the Status page. It never updates in the middle of som
 - The dictation hotkey can't be changed, and the app doesn't show it if it had to take other keys. The main
   one can be changed, on the Status page.
 - Alt+Space normally opens a window's own menu (move, minimise, close). While the app runs, it doesn't.
-- A routine runs every hour at most. If your PC was off, it runs late the same day, or not at all once the day is over. It can't read
-  your email yet.
-- Google Calendar: Google says it hasn't checked this app, and lets 100 people in all sign in to it. After that new sign-ins stop, and you can
+- A routine runs every hour at most. If your PC was off, it runs late the same day, or not at all once the day is over.
+- It reads at most your 20 newest matching emails at a time, and only the beginning of a long one. It never sends, deletes or marks email this way.
+- Google sign-in (calendar and email): Google says it hasn't checked this app, and lets 100 people in all sign in to it. After that new sign-ins stop, and you can
   still [use your own Google setup](docs/google-setup.md), which is free.
 - Some work PCs block it.
 

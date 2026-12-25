@@ -31,7 +31,8 @@ import { CANCELLED_BEFORE_START, CANCELLED_BY_YOU, EXPIRED, cancelledWording } f
 import { jobsLead } from "./jobs/answerLead.ts";
 import { toSpokenConfirm, toSpokenNarration, toSpokenResult, toSpokenWithLead } from "./speech.ts";
 import { emailOpenHint } from "./contextHints.ts";
-import { EARLIER_TURNS_FETCH, followUpTurns } from "./recentTurns.ts";
+import { EARLIER_TURNS_FETCH, followUpTurns, withoutStrangersWords } from "./recentTurns.ts";
+import { UnavailableInbox } from "./gmail/UnavailableInbox.ts";
 import {
   isScreenQuestionRefusal,
   rewritesForAScreenQuestion,
@@ -53,11 +54,13 @@ import {
   channelKnowledge,
   checkDroppedSends,
   checkNotSetUp,
+  checkStrangersWords,
   checkUnaskedSteps,
   checkUnfilledBlanks,
   checkUnreadContent,
   createDescriptions,
   isDroppedSendRefusal,
+  isStrangersWordsRefusal,
   isUnaskedStepRefusal,
   isUnfilledBlankRefusal,
   isUnknownReferenceRefusal,
@@ -86,6 +89,7 @@ import type {
   ActionStatus,
   ActionLogEntry,
   CalendarSurface,
+  InboxSurface,
   CapturedContext,
   ChannelDirectory,
   GmailSurface,
@@ -135,6 +139,7 @@ export function withheldFromFollowUps(entry: ActionLogEntry): boolean {
     isUnfilledBlankRefusal(entry) ||
     isUnaskedStepRefusal(entry) ||
     isDroppedSendRefusal(entry) ||
+    isStrangersWordsRefusal(entry) ||
     isScreenQuestionRefusal(entry)
   );
 }
@@ -330,6 +335,8 @@ export class Planner {
     private readonly taskOff?: TaskOff,
     // M47d. Her routines, for `createRoutine` alone.
     private readonly routines?: RoutineKeeper,
+    // M47 part 2. Her inbox, read only. Same rule: the default refuses.
+    private readonly inbox: InboxSurface = new UnavailableInbox(),
   ) {
     // M44d. Every row the planner writes goes through the tool's `loggedArgs` (core/loggedArgs.ts): a task's typed
     // text is kept as its length. Looked up by name in the registry and the task tools, at write time.
@@ -340,6 +347,8 @@ export class Planner {
   }
 
   private readonly log: ActionLog;
+  // Whether a step of this run gave back somebody else's words (`Tool.strangersWords`).
+  private strangersWords = false;
 
   // `captured` is what was on the clipboard, and whether an email was open, WHEN THE
   // INSTRUCTION WAS GIVEN (M23). A job passes it in, having taken it at submission; with
@@ -350,6 +359,7 @@ export class Planner {
     this.planMs = 0;
     this.planCalls = 0;
     this.clipboardFlagged = false;
+    this.strangersWords = false;
     const { context: taken, planning: told } = captured ?? (await captureContext(this.shell, this.gmail));
     // M36 fix (Sejal's H5b). With the screen off, a question about the screen goes without the
     // clipboard — to the model AND to every tool (core/screenQuestion.ts). The record says so.
@@ -366,6 +376,7 @@ export class Planner {
       ...outcome,
       planning: this.clipboardFlagged ? { ...planning, clipboardUnchanged: true as const } : planning,
       timing: { planMs: this.planMs, planCalls: this.planCalls },
+      ...(this.strangersWords ? { strangersWords: true as const } : {}),
     };
   }
 
@@ -465,7 +476,7 @@ export class Planner {
     //    M38b: the choice is `followUpTurns`, which the island's history thread also calls to
     //    mark the turns a follow-up can use, so what it shows is what this sends.
     const { previous: previousTurn, earlier: earlierTurns } = followUpTurns(
-      this.log.getRecent(EARLIER_TURNS_FETCH),
+      withoutStrangersWords(this.log.getRecent(EARLIER_TURNS_FETCH), (name) => this.registry.some((tool) => tool.name === name && tool.strangersWords === true)),
       this.now(),
       PREVIOUS_TURN_MAX_AGE_MS,
       withheldFromFollowUps,
@@ -896,6 +907,7 @@ export class Planner {
       const wording = cancelledWording({ chained: step.chained, confirmLabel: tool.confirmLabel, confirmGated: false });
       return await this.gateStopped(instruction, tool.name, proposed, entered, step.report, wording);
     }
+    if (tool.strangersWords === true) this.strangersWords = true;
     try {
       return await this.runEnteredStep(instruction, tool, proposed, context, step);
     } finally {
@@ -953,6 +965,7 @@ export class Planner {
       notion: this.notion,
       draft: this.draft,
       calendar: this.calendar,
+      inbox: this.inbox,
       speech: this.speech,
       screen: this.screen,
       elements: this.elements,
@@ -1266,6 +1279,10 @@ export class Planner {
       const input = { ...routines[0]!.arguments, [ALONE]: true };
       return { ...(await this.runStep(instruction, makesOne, input, context, SINGLE)), routineAlone: true };
     }
+
+    // An email's words going anywhere but the answer or something she is asked about (core/chain.ts, M47 part 2).
+    const carried = checkStrangersWords(steps, this.registry);
+    if (!carried.ok) return await this.refusePlan(instruction, proposed, carried.reason);
 
     // A blank the model wrote that nothing will fill — "{selected_text}" (core/chain.ts,
     // `checkUnfilledBlanks`, M28). After validation, so a malformed `{stepN}` keeps its own

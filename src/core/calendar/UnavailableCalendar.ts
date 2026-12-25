@@ -1,4 +1,4 @@
-import { calendarAuthError } from "../errors.ts";
+import { googleAuthError } from "../errors.ts";
 import type { CalendarEvent, CalendarSurface } from "../types.ts";
 
 // The default `CalendarSurface` (M13) — the exact counterpart of `UnavailableSender`,
@@ -10,26 +10,26 @@ import type { CalendarEvent, CalendarSurface } from "../types.ts";
 // registry.buildRegistry), so this is the second line of defence, not the first.
 //
 // One difference from its three predecessors, and it is the point of the class: it rejects with
-// a `CalendarAuthError`, not a bare `Error`. "I was never connected to your calendar" is
+// a `GoogleAuthError`, not a bare `Error`. "I was never connected to your calendar" is
 // something the user can fix in a minute, and the planner shows it verbatim and logs it as
 // `refused` rather than dressing it up as a malfunction.
 export class UnavailableCalendar implements CalendarSurface {
   calendarTimeZone(): Promise<string> {
-    return Promise.reject(calendarAuthError("not-connected"));
+    return Promise.reject(googleAuthError("not-connected"));
   }
   listUpcoming(): Promise<CalendarEvent[]> {
-    return Promise.reject(calendarAuthError("not-connected"));
+    return Promise.reject(googleAuthError("not-connected"));
   }
   findEvent(): Promise<CalendarEvent[]> {
-    return Promise.reject(calendarAuthError("not-connected"));
+    return Promise.reject(googleAuthError("not-connected"));
   }
   getEvent(): Promise<CalendarEvent> {
-    return Promise.reject(calendarAuthError("not-connected"));
+    return Promise.reject(googleAuthError("not-connected"));
   }
   createEvent(): Promise<CalendarEvent> {
-    return Promise.reject(calendarAuthError("not-connected"));
+    return Promise.reject(googleAuthError("not-connected"));
   }
   moveEvent(): Promise<CalendarEvent> {
-    return Promise.reject(calendarAuthError("not-connected"));
+    return Promise.reject(googleAuthError("not-connected"));
   }
 }

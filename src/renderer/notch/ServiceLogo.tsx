@@ -14,6 +14,7 @@ import { PointerIcon } from "./icons.tsx";
 export const LOGOS: Readonly<Record<Exclude<Feature, "pointing">, string>> = {
   gmail,
   calendar,
+  email: gmail,
   slack,
   notion,
   linear,

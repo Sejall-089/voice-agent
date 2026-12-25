@@ -44,11 +44,13 @@ function hollow(tool: Tool, tried: Tried): Tool {
   return {
     ...rest,
     risk: "safe",
+    // For the plan's own checks, which a run will meet too.
+    ...(tool.risk === "dangerous" ? { wouldAsk: true as const } : {}),
     prepare: async (args, deps) => {
       try {
         const reads = typeof tool.readsContext === "function" ? tool.readsContext(args) : tool.readsContext === true;
-        // What she copied, which a run never has. (`readSchedule` declares it too, and reads the calendar.)
-        if (reads && tool.name !== "readSchedule") throw new UserFixableError(NOTHING_TO_READ);
+        // What she copied, which a run never has. (These two declare it, and read her calendar and her inbox.)
+        if (reads && !["readSchedule", "readInbox"].includes(tool.name)) throw new UserFixableError(NOTHING_TO_READ);
         return (await tool.prepare?.(args, { ...deps, llm: NO_MODEL })) ?? args;
       } catch (error) {
         if (error instanceof UserFixableError) tried.refused ??= error.message;

@@ -1,7 +1,7 @@
 import { UnavailableDocuments } from "../../core/files/UnavailableDocuments.ts";
 import { InMemoryDraftStore } from "../../core/draft.ts";
 import { UnavailableGmail } from "../../core/gmail/UnavailableGmail.ts";
-import type { JobsReader, LLMClient, Memory, Tool } from "../../core/types.ts";
+import type { InboxSurface, JobsReader, LLMClient, Memory, Tool } from "../../core/types.ts";
 import { UnavailableNotion } from "../../core/notion/UnavailableNotion.ts";
 import { Planner } from "../../core/planner.ts";
 import { NOT_SAVED_FOR_SCREEN, routineMenu, type RoutineMay } from "../../core/routines/menu.ts";
@@ -23,6 +23,7 @@ export interface RoutineSurfaces {
   memory: Memory;
   sender: NonNullable<PlannerArgs[5]>;
   calendar: NonNullable<PlannerArgs[9]>;
+  inbox: InboxSurface;
   channelDirectory: PlannerArgs[16];
   jobs: JobsReader;
   webSearch: NonNullable<PlannerArgs[21]>;
@@ -74,5 +75,8 @@ export function buildRoutinePlanner(surfaces: RoutineSurfaces, parts: JobPlanner
     new UnavailableDocuments(),
     screen?.tasks === undefined ? undefined : withoutPictures(screen.tasks),
     check !== undefined ? check.taskOff : screen !== null ? screen.taskOff : { sentence: NOT_SAVED_FOR_SCREEN },
+    // A run can't make a routine.
+    undefined,
+    surfaces.inbox,
   );
 }

@@ -784,6 +784,26 @@ export interface JobsReader {
   list(): readonly JobSummary[];
 }
 
+// One email of her inbox, as the app reads it (core/gmail/inboxMap.ts). Somebody else wrote it.
+export interface InboxEmail {
+  from: string;
+  subject: string;
+  // Milliseconds, or null when Gmail didn't say.
+  received: number | null;
+  body: string;
+  // The end of a long one is left out.
+  cut: boolean;
+}
+export interface InboxRead {
+  // Newest first.
+  emails: InboxEmail[];
+  // There were more than are here.
+  more: boolean;
+}
+export interface InboxSurface {
+  read(query: { unread: boolean; since: number | null; from: string | null }): Promise<InboxRead>; // SAFE
+}
+
 // Dependencies handed to every tool handler (injected, never global — spec §10).
 export interface ToolDeps {
   context: CapturedContext;
@@ -803,6 +823,8 @@ export interface ToolDeps {
   // M13. Same idea again — an unconnected default, so a tool can never reach a calendar the
   // app was not configured to use.
   calendar: CalendarSurface;
+  // M47 part 2. Her inbox, read only. The same unavailable default.
+  inbox: InboxSurface;
   // M14. What the app held back the last time it spoke a summary instead of the whole thing.
   // Scratch state owned by the planner (one per app run), handed down like `draft` — see
   // core/speechStore.ts for why it deliberately never reaches SQLite.
@@ -1105,6 +1127,12 @@ export interface Tool extends ToolSchema {
   // Deliberately absent on tools that read something ELSE: a tracker search or memory lookup is
   // not "this email", and must not excuse a create that invented its content.
   readsContext?: boolean | ((args: ToolInput) => boolean);
+  // What this tool gives back has somebody else's words in it, taken from her email (M47 part 2). In a plan it may go only
+  // into a step that always asks her first (core/chain.ts, `checkStrangersWords`). It is not shown to the model again with
+  // a later request (core/recentTurns.ts), and the log file has its length alone.
+  strangersWords?: true;
+  // Set on a tool whose confirm has been taken out for a check that acts on nothing (routineKeeper.ts): the real one always asks.
+  wouldAsk?: true;
   // The words that mean the user ASKED for this tool's step (M30): "summarize", "boil down" for
   // `summarize`. Read by `checkUnaskedSteps` (core/chain.ts), which refuses a plan with a step of
   // this tool BEFORE a create (`contentArg`) unless the instruction says one of THESE words. Each
@@ -1250,6 +1278,8 @@ export interface PlannerOutcome {
   // and the 2a retry). Set by `Planner.run` on every outcome; `runInstruction.ts` puts it on the
   // `[main]` line when its call site is timed (core/timing.ts).
   timing?: { planMs: number; planCalls: number };
+  // M47 part 2. A tool of this run declares `strangersWords`: the result is not written to the log file.
+  strangersWords?: true;
   // The plan as its preview showed it (M29): each step's tool and the phrase that stood for it,
   // in order. Present exactly when a preview was shown. `runInstruction.ts` puts it on the
   // `[main]` line, so which tool stood behind which preview line can be read off the console

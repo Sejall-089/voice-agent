@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { GoogleCalendar } from "../src/core/calendar/GoogleCalendar.ts";
-import { CalendarAuthError, UserFixableError } from "../src/core/errors.ts";
+import { GoogleAuthError, UserFixableError } from "../src/core/errors.ts";
 import type { CalendarAuth } from "../src/core/calendar/CalendarAuth.ts";
 
 // GoogleCalendar was deliberately left untested when M13 shipped — thin transport, the same
@@ -109,8 +109,8 @@ describe("classifying a 403", () => {
 
     const error = await instance.calendarTimeZone().catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(CalendarAuthError);
-    expect((error as CalendarAuthError).reason).toBe("insufficient-scope");
+    expect(error).toBeInstanceOf(GoogleAuthError);
+    expect((error as GoogleAuthError).reason).toBe("insufficient-scope");
     expect((error as Error).message).toContain("not allowed to do that");
     // The message must not promise that reconnecting fixes it, because usually it doesn't.
     expect((error as Error).message).not.toMatch(/revoked/i);
@@ -127,7 +127,7 @@ describe("classifying a 403", () => {
     const error = await instance.calendarTimeZone().catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(UserFixableError);
-    expect(error).not.toBeInstanceOf(CalendarAuthError);
+    expect(error).not.toBeInstanceOf(GoogleAuthError);
     expect((error as Error).message).toContain("isn't enabled");
   });
 
@@ -163,7 +163,7 @@ describe("classifying everything else", () => {
 
     const error = await instance.calendarTimeZone().catch((e: unknown) => e);
 
-    expect((error as CalendarAuthError).reason).toBe("expired");
+    expect((error as GoogleAuthError).reason).toBe("expired");
     // Dropped, so the next instruction fetches a fresh one instead of reusing something
     // Google has already refused.
     expect(auth.invalidated).toBe(1);

@@ -1,4 +1,4 @@
-import { calendarAuthError, type CalendarAuthReason } from "../src/core/errors.ts";
+import { googleAuthError, type GoogleAuthReason } from "../src/core/errors.ts";
 import type { CalendarEvent, CalendarSurface, EventDraft } from "../src/core/types.ts";
 
 // A calendar that exists only in memory (M13) — the same role FakeGmail and FakeNotion play.
@@ -17,8 +17,8 @@ export interface FakeCalendarOptions {
   // When set, EVERY operation rejects with this — a calendar that isn't reachable.
   failWith?: string;
   // When set, every operation rejects with the NAMED auth failure. Separate from `failWith`
-  // because the whole point of CalendarAuthError is that it is not an ordinary breakage.
-  authFailure?: CalendarAuthReason;
+  // because the whole point of GoogleAuthError is that it is not an ordinary breakage.
+  authFailure?: GoogleAuthReason;
   // Optional shared ordering log, same role as FakeGmail's and FakeNotion's — lets a test
   // compare the order of events across doubles ("narration went out before anything was
   // created").
@@ -36,7 +36,7 @@ export class FakeCalendar implements CalendarSurface {
   private events: CalendarEvent[];
   private readonly zone: string;
   private readonly failWith: string | undefined;
-  private readonly authFailure: CalendarAuthReason | undefined;
+  private readonly authFailure: GoogleAuthReason | undefined;
   private readonly timeline: string[] | undefined;
   private nextId = 1;
 
@@ -58,7 +58,7 @@ export class FakeCalendar implements CalendarSurface {
   }
 
   private guard(): void {
-    if (this.authFailure !== undefined) throw calendarAuthError(this.authFailure);
+    if (this.authFailure !== undefined) throw googleAuthError(this.authFailure);
     if (this.failWith !== undefined) throw new Error(this.failWith);
   }
 

@@ -1014,7 +1014,7 @@ after that, or no page open at all, is an honest refusal.
 **Known limits:** Chrome tab only — the Notion **desktop app** is a different, unverified
 transport and isn't supported.
 
-### Setting up Google Calendar (optional)
+### Setting up Google sign-in: the calendar, and reading email (optional)
 
 The only integration that talks to a real **API** rather than driving a browser. That's not a
 change of principle: Gmail and Notion needed a DOM because the point was a live, editable draft
@@ -1024,7 +1024,8 @@ Google reskins.
 
 A build from source has no Google sign-in of its own, so it needs yours: [google-setup.md](google-setup.md). Put the client ID and
 secret in **Accounts → Google → Use your own Google setup** (or in `.env`), press **Sign in with Google**, and restart. It opens your
-normal browser, not an Electron window, because Google blocks OAuth in embedded webviews. How it works: ARCHITECTURE.md §4q.
+normal browser, not an Electron window, because Google blocks OAuth in embedded webviews. How it works: ARCHITECTURE.md §4q. **Email** has its own button there and its own
+sign-in, read only; "summarise my unread email" then works by voice and in a routine (`readInbox`, ARCHITECTURE.md §4r).
 
 **The app's own Google project (for whoever releases the app).** Installed copies sign in through one Google project that is only for
 that, never a person's own: Google's 100 people is for the project's whole life, and Google may switch sign-in off for all of a full one.

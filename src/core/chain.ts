@@ -793,6 +793,32 @@ export function checkNotSetUp(
   return sentences.length === 0 ? { ok: true } : { ok: false, reason: sentences.join(" "), features };
 }
 
+// --- An email's words, and where a plan may put them (M47 part 2) -----------------------------
+//
+// An email can be written to steer whatever reads it. So what a tool that reads one gives back (`Tool.strangersWords`) may go,
+// by `{stepN}`, only into a step that ALWAYS asks her first, where she sees all of it. Not into a search, a link or a page,
+// which would carry it out or act on it, and not into anything kept. What such a step gives back counts the same.
+export const STRANGERS_WORDS =
+  "What an email says can go into my answer, or into a message or an issue you say yes to, and nowhere else. So I didn't start that.";
+
+const alwaysAsks = ({ risk, wouldAsk }: Pick<Tool, "risk" | "wouldAsk">): boolean =>
+  wouldAsk === true || (typeof risk === "string" ? risk === "dangerous" : risk.tiers.every((tier) => tier === "dangerous"));
+
+export function checkStrangersWords(steps: readonly PlannedStep[], tools: readonly Pick<Tool, "name" | "risk" | "strangersWords" | "wouldAsk">[]): PlanCheck {
+  const has = new Set<number>();
+  for (const [index, step] of steps.entries()) {
+    const tool = declared(tools, step.tool);
+    const given = placeholdersIn(step.arguments).some((reference) => has.has(reference.step));
+    if (given && (tool === undefined || !alwaysAsks(tool))) return { ok: false, reason: STRANGERS_WORDS };
+    if (given || tool?.strangersWords === true) has.add(index + 1);
+  }
+  return { ok: true };
+}
+
+export function isStrangersWordsRefusal(entry: Pick<ActionLogEntry, "status" | "tool" | "result">): boolean {
+  return entry.status === "refused" && entry.tool === null && entry.result === STRANGERS_WORDS;
+}
+
 // Kept out of the next planning call's previous turn, like the refusals above.
 export function isDroppedSendRefusal(entry: Pick<ActionLogEntry, "status" | "tool" | "result">): boolean {
   return entry.status === "refused" && entry.tool === null && entry.result === DROPPED_SEND;

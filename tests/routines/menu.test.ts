@@ -22,18 +22,19 @@ const connectors = loadConnectorTools({
   readKey: () => "unused",
   connect: (def) => new UnavailableConnection(def.label),
 }).tools;
-const APP = buildRegistry({ gmail: true, notion: true, calendar: true, speech: true, pointing: true, connectors, jobs: true, routines: true, webSearch: true });
+const APP = buildRegistry({ gmail: true, notion: true, calendar: true, email: true, speech: true, pointing: true, connectors, jobs: true, routines: true, webSearch: true });
 
 // As her words are checked at saving.
 const CHECK = { sends: "any", screen: true } as const;
-const EMAIL = "A routine can't read or write email yet.";
+const OPEN_EMAIL = "A routine can't read the email you have open. It can read your inbox: ask for your unread email, or for email from someone.";
+const EMAIL = "A routine can't write email.";
 const EVENTS = "A routine can't add or move calendar events. It can read your calendar.";
 const COPIED = "A routine can't use what you copied or what is on your screen.";
 const EXPECTED: Readonly<Record<string, string>> = {
   webSearch: "alone", readSchedule: "alone", summarize: "alone", recall: "alone", tellTime: "alone", giveLink: "alone",
   linear__search_issues: "alone", linear__get_issue: "alone", github__list_issues: "alone", github__get_issue: "alone",
   sendMessage: "asks", linear__create_issue: "asks", github__create_issue: "asks",
-  readEmail: EMAIL, draftReply: EMAIL, reviseDraft: EMAIL, sendReply: EMAIL,
+  readInbox: "alone", readEmail: OPEN_EMAIL, draftReply: EMAIL, reviseDraft: EMAIL, sendReply: EMAIL,
   addToPage: "A routine can't write to Notion yet.",
   createEvent: EVENTS, moveEvent: EVENTS,
   remember: "A routine can't change what I remember.",
@@ -114,7 +115,7 @@ describe("a routine's menu", () => {
     const slack = notSetUpTool(APP.find((tool) => tool.name === "sendMessage")!, "Slack isn't set up yet.", "slack");
     expect(routineMenu([slack], CHECK)[0]).toMatchObject({ notSetUp: "Slack isn't set up yet.", notSetUpFeature: "slack" });
     const gmail = notSetUpTool(APP.find((tool) => tool.name === "readEmail")!, "Gmail isn't set up yet.", "gmail");
-    expect(routineMenu([gmail], CHECK)[0]?.notSetUp).toBe(EMAIL);
+    expect(routineMenu([gmail], CHECK)[0]?.notSetUp).toBe(OPEN_EMAIL);
     expect(routineMenu([gmail], CHECK)[0]?.notSetUpFeature).toBeUndefined();
   });
 

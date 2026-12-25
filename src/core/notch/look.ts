@@ -142,6 +142,7 @@ export interface SetupButton {
 export function setupButton(feature: Feature): SetupButton {
   switch (feature) {
     case "calendar":
+    case "email":
       return { label: "Set up", target: { page: "accounts", card: "google" } };
     case "pointing":
       return { label: "Turn on", target: { page: "voice-privacy", card: "pointing" } };

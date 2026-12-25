@@ -17,7 +17,7 @@ export class UnresolvedReferenceError extends UserFixableError {
   }
 }
 
-// The three ways Google Calendar can be un-callable through no fault of the code (M13).
+// The ways Google can be un-callable through no fault of the code (M13; her email too since M47 part 2).
 //
 // Named, not generic, on purpose: "I'm not connected to your calendar yet" and "Google revoked
 // this app's access" are different facts with different fixes, and both are different again
@@ -29,19 +29,19 @@ export class UnresolvedReferenceError extends UserFixableError {
 // reconnect — and reconnecting requests the SAME permissions, so it could never have helped.
 // "Connected, but not permitted to do this" is a genuinely different state with a genuinely
 // different fix, and collapsing it into "revoked" produced a loop instead of an answer.
-export type CalendarAuthReason =
+export type GoogleAuthReason =
   | "not-connected"
   | "expired"
   | "revoked"
   | "insufficient-scope";
 
-export class CalendarAuthError extends UserFixableError {
+export class GoogleAuthError extends UserFixableError {
   constructor(
-    public readonly reason: CalendarAuthReason,
+    public readonly reason: GoogleAuthReason,
     message: string,
   ) {
     super(message);
-    this.name = "CalendarAuthError";
+    this.name = "GoogleAuthError";
   }
 }
 
@@ -51,36 +51,35 @@ export class CalendarAuthError extends UserFixableError {
 // All three end in the same instruction, and that is honest rather than lazy: the REMEDY is the
 // same (reconnect), and what differs is the EXPLANATION — "I was never connected", "it aged
 // out", "Google cut it off" are three different facts about the world, and a user who is told
-// which one it is knows whether to expect it to happen again. The reconnect finishes with a
-// paste into `.env`, so it needs a restart to take effect — saying "try again" alone would send
-// someone round a loop that cannot work.
+// which one it is knows whether to expect it to happen again.
 const RECONNECT = "sign in to Google again on the Accounts page";
 
-export function calendarAuthError(reason: CalendarAuthReason): CalendarAuthError {
+export function googleAuthError(reason: GoogleAuthReason, service: "calendar" | "email" = "calendar"): GoogleAuthError {
+  const what = service === "calendar" ? "Google Calendar" : "Gmail";
   switch (reason) {
     case "not-connected":
-      return new CalendarAuthError(
+      return new GoogleAuthError(
         reason,
-        "I'm not connected to your Google Calendar yet — sign in with Google on the Accounts page.",
+        `I'm not connected to your ${what} yet — sign in with Google on the Accounts page.`,
       );
     case "expired":
-      return new CalendarAuthError(
+      return new GoogleAuthError(
         reason,
-        `My Google Calendar access expired and couldn't be renewed — ${RECONNECT}.`,
+        `My ${what} access expired and couldn't be renewed — ${RECONNECT}.`,
       );
     case "revoked":
-      return new CalendarAuthError(
+      return new GoogleAuthError(
         reason,
-        `Google revoked this app's access to your calendar — ${RECONNECT}.`,
+        `Google revoked this app's access to your ${service} — ${RECONNECT}.`,
       );
     case "insufficient-scope":
       // Deliberately does NOT say "reconnect and it'll work". The grant is missing a
       // permission this build asks for, and if the connect script requests the same scopes it
       // did last time, reconnecting changes nothing — so it says what is actually true and
       // points at the one thing that would.
-      return new CalendarAuthError(
+      return new GoogleAuthError(
         reason,
-        "I'm connected to your Google Calendar but not allowed to do that — the permission " +
+        `I'm connected to your ${what} but not allowed to do that — the permission ` +
           "granted doesn't cover it. If you connected before this app last changed what it " +
           `asks for, ${RECONNECT}.`,
       );

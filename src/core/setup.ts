@@ -19,9 +19,9 @@ import type { Tool } from "./types.ts";
 // Pointing: core/notch/look.ts setupButton), so the sentences no longer say how to open Settings.
 // They still say what to add there, which is what the voice reads out.
 
-export type Feature = "gmail" | "notion" | "slack" | "linear" | "github" | "calendar" | "pointing";
+export type Feature = "gmail" | "notion" | "slack" | "linear" | "github" | "calendar" | "email" | "pointing";
 
-const FEATURES: readonly string[] = ["gmail", "notion", "slack", "linear", "github", "calendar", "pointing"];
+const FEATURES: readonly string[] = ["gmail", "notion", "slack", "linear", "github", "calendar", "email", "pointing"];
 export function isFeature(value: string): value is Feature {
   return FEATURES.includes(value);
 }
@@ -40,6 +40,8 @@ export function notSetUpSentence(feature: Feature): string {
       return "GitHub isn't set up yet. Add a GitHub token and the repository.";
     case "calendar":
       return "Google Calendar isn't set up yet. Sign in with Google.";
+    case "email":
+      return "Reading your email isn't set up yet. Sign in with Google for Email.";
     case "pointing":
       return "Pointing is off. Turn it on, then restart the app.";
   }

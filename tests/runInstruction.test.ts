@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createRunInstruction } from "../src/main/runInstruction.ts";
 import { Planner } from "../src/core/planner.ts";
 import { registry } from "../src/core/registry.ts";
@@ -44,6 +44,17 @@ describe("createRunInstruction (the single planner call site)", () => {
     await expect(createRunInstruction(exploding, shell)("summarize this")).resolves.toBeUndefined();
 
     expect(shell.thinking).toEqual([true, false]);
+  });
+
+  it("writes an answer to the log, and of one from her email only its length (M47 part 2)", async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    const planner = (more: object) => ({ run: () => Promise.resolve({ status: "ok", tool: "x", result: "the words", ...more } as PlannerOutcome) });
+    await createRunInstruction(planner({}), new MockShell({ context: CONTEXT }))("a");
+    await createRunInstruction(planner({ strangersWords: true }), new MockShell({ context: CONTEXT }))("b");
+    spy.mockRestore();
+    expect(lines.map((line) => line.includes("the words"))).toEqual([true, false]);
+    expect(lines[1]).toContain("(9 characters, not written here");
   });
 
   it("does not show the indicator when there is nothing to run", async () => {

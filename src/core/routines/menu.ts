@@ -17,6 +17,7 @@ const MEDIA_KEYS: readonly string[] = ["systemVolume", "mediaControl"];
 export const ROUTINE_ALONE: readonly string[] = [
   "webSearch",
   "readSchedule",
+  "readInbox",
   "summarize",
   "recall",
   "tellTime",
@@ -41,16 +42,17 @@ export const NOT_SAVED_WITH_THAT = "This routine wasn't saved to send or create 
 
 export const NOT_SAVED_FOR_SCREEN = "This routine wasn't saved to use your screen. Edit it on the Routines page.";
 
-const EMAIL = "A routine can't read or write email yet.";
+const OPEN_EMAIL = "A routine can't read the email you have open. It can read your inbox: ask for your unread email, or for email from someone.";
+const WRITE_EMAIL = "A routine can't write email.";
 export const CALENDAR_CHANGES = "A routine can't add or move calendar events. It can read your calendar.";
 const COPIED = "A routine can't use what you copied or what is on your screen.";
 export const NOTHING_TO_READ = COPIED;
 
 const WHY_NOT: Readonly<Record<string, string>> = {
-  readEmail: EMAIL,
-  draftReply: EMAIL,
-  reviseDraft: EMAIL,
-  sendReply: EMAIL,
+  readEmail: OPEN_EMAIL,
+  draftReply: WRITE_EMAIL,
+  reviseDraft: WRITE_EMAIL,
+  sendReply: WRITE_EMAIL,
   addToPage: "A routine can't write to Notion yet.",
   createEvent: CALENDAR_CHANGES,
   moveEvent: CALENDAR_CHANGES,

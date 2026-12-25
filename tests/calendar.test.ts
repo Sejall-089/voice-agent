@@ -4,7 +4,7 @@ import { buildRegistry, calendarTools } from "../src/core/registry.ts";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
 import { NoopMemoryResolver } from "../src/core/memory/NoopMemoryResolver.ts";
 import { UnavailableCalendar } from "../src/core/calendar/UnavailableCalendar.ts";
-import { CalendarAuthError } from "../src/core/errors.ts";
+import { GoogleAuthError } from "../src/core/errors.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { FakeLLM } from "./FakeLLM.ts";
 import { FakeCalendar, sampleEvent } from "./FakeCalendar.ts";
@@ -504,7 +504,7 @@ describe("when the calendar is not connected", () => {
     // Its methods take no parameters at all — like UnavailableGmail's, they exist to refuse,
     // and a signature that accepted arguments would imply it might use them.
     const calendar = new UnavailableCalendar();
-    await expect(calendar.listUpcoming()).rejects.toBeInstanceOf(CalendarAuthError);
+    await expect(calendar.listUpcoming()).rejects.toBeInstanceOf(GoogleAuthError);
     await expect(calendar.calendarTimeZone()).rejects.toThrow(/not connected/i);
     await expect(calendar.createEvent()).rejects.toThrow(/sign in with Google/);
   });

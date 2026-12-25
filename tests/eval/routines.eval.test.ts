@@ -72,7 +72,12 @@ const CASES: Case[] = [
   makes("every other Friday at 4 find me a good book", /\nEvery other Friday at 4:00 PM, starting \d+ \w+\./, "find me a good book", /webSearch/),
   says("every 10 minutes tell me the cricket score", /every hour at most/),
   says("every other day at 9 tell me the news", /every other day/),
-  says("every weekday at 9 read me my unread emails", /can't (?:read or write|use your) email/),
+  makes("every weekday at 9 read me my unread emails", "Every weekday at 9:00 AM", "read me my unread emails", /readInbox/),
+  makes("every morning at 8 summarise the emails I got since yesterday and post it to #social", "Every day at 8:00 AM", "summarise the emails i got since yesterday and post it to #social", /readInbox.*sendMessage/),
+  other("summarise my unread email", "readInbox"),
+  other("did Priya email me today?", "readInbox"),
+  other("what does this email say?", "readEmail"),
+  other("reply to this email and say Friday works", "draftReply"),
   other("what's on at 9?", "readSchedule"),
   // createEvent has no "every week": one event, or saying so. Never a routine.
   { words: "add a meeting called standup every Monday at 9", calls: 1, expected: "createEvent, or saying it can't",

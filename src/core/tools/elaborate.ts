@@ -36,6 +36,8 @@ export const elaborateTool: Tool = {
   risk: "safe",
   background: "foreground-only",
   planPhrase: "read out the rest of the last answer",
+  // The rest of any answer, one about her email included.
+  strangersWords: true,
   handler: async (_input: ToolInput, deps: ToolDeps): Promise<string> => {
     const held = deps.speech.take();
     if (held === null) {

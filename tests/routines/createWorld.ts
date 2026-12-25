@@ -11,6 +11,8 @@ import type { LLMClient, Tool } from "../../src/core/types.ts";
 import { Routines } from "../../src/main/routines/routineKeeper.ts";
 import { FakeWebhookSender } from "../botChainHarness.ts";
 import { FakeCalendar } from "../FakeCalendar.ts";
+import { GmailInbox } from "../../src/core/gmail/GmailInbox.ts";
+import { FakeGmail } from "../google/fakeGmail.ts";
 import { LiveClipboardShell } from "../jobWorld.ts";
 
 // One request through the real planner, its `createRoutine`, the check, the menu and the database, for create.test.ts and
@@ -30,10 +32,12 @@ export function createWorld(options: { planning: LLMClient; chat: LLMClient; con
     },
   };
   const tools = buildRegistry({
-    gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, routines: options.routines ?? true, webSearch: true,
+    gmail: true, notion: true, calendar: true, email: true, speech: true, pointing: true, jobs: true, routines: options.routines ?? true, webSearch: true,
     connectors: options.connectors ?? [],
   });
   const calendar = new FakeCalendar();
+  const gmail = new FakeGmail();
+  const inbox = new GmailInbox({ auth: gmail.auth, fetchFn: gmail.fetch });
   const jobs = { list: () => [] } as never;
   // 2026-12-28, a Monday, 8:00 in the morning.
   const now = options.now ?? ((): number => new Date(2026, 11, 28, 8, 0).getTime());
@@ -43,7 +47,7 @@ export function createWorld(options: { planning: LLMClient; chat: LLMClient; con
   const log = new InMemoryActionLog();
   const keeper = new Routines({
     store,
-    surfaces: () => ({ llm: options.chat, tools, memory, sender, calendar, channelDirectory: undefined, jobs, webSearch, screen: { elements: new UnavailableElements(), tasks, taskOff: options.taskOff } }),
+    surfaces: () => ({ llm: options.chat, tools, memory, sender, calendar, inbox, channelDirectory: undefined, jobs, webSearch, screen: { elements: new UnavailableElements(), tasks, taskOff: options.taskOff } }),
     shell: Object.assign(shell, { showThinking: () => undefined }),
     now,
     log: (line) => lines.push(line),
@@ -51,8 +55,8 @@ export function createWorld(options: { planning: LLMClient; chat: LLMClient; con
   const u = undefined;
   const args = [
     options.planning, shell, tools, memory, log, sender, u, u, u, calendar, u, u, u, u, () => Promise.resolve(), u, u, u, jobs, u, u, webSearch,
-    u, u, u, keeper,
+    u, u, u, keeper, inbox,
   ] as unknown as ConstructorParameters<typeof Planner>;
   const planner = new Planner(...args);
-  return { memory, store, shell, sender, searches, lines, log, keeper, tools, run: (words: string) => planner.run(words) };
+  return { gmail, memory, store, shell, sender, searches, lines, log, keeper, tools, run: (words: string) => planner.run(words) };
 }

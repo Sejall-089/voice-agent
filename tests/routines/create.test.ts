@@ -81,6 +81,21 @@ describe("saving one", () => {
     expect([w.searches, w.sender.calls]).toEqual([[], []]);
   });
 
+  it("her email, and her email posted on her yes: checked with no email read (M47 part 2)", async () => {
+    const [sum, post] = ["summarize my unread email", "post what my email says to #social"];
+    const reads = { tool: "readInbox", arguments: { ask: "summarize it", unread: true } };
+    const w = world({
+      [`every day at 8 ${sum}`]: create({ what: sum, times: ["08:30"] }),
+      [sum]: tool(reads.tool, reads.arguments),
+      [`every day at 9 ${post}`]: create({ what: post }),
+      [post]: plan(reads, { tool: "sendMessage", arguments: { channel: "#social", notes: "{step1}" } }),
+    }, { confirms: [true, true] });
+    await w.run(`every day at 8 ${sum}`);
+    await w.run(`every day at 9 ${post}`);
+    expect(w.store.list().map(({ sends }) => sends).sort()).toEqual([[], ["sendMessage"]]);
+    expect([w.gmail.asked, w.completed, w.sender.calls]).toEqual([[], [], []]);
+  });
+
   it("answered in words is a routine too", async () => {
     const what = "give me one tip for sleeping better";
     const w = world({ [`every night at 10 ${what}`]: create({ what }), [what]: { kind: "none", text: "Keep the room dark." } });
@@ -178,7 +193,7 @@ describe("refused before anything is asked", () => {
   };
 
   it.each<[string, ToolChoice, string]>([
-    ["read me my emails", tool("readEmail"), "A routine can't read or write email yet."],
+    ["read this email to me", tool("readEmail"), "A routine can't read the email you have open. It can read your inbox: ask for your unread email, or for email from someone."],
     ["summarize this", tool("summarize"), "A routine can't use what you copied or what is on your screen."],
     ["post this to #social", tool("sendMessage", { channel: "#social" }), "A routine can't use what you copied or what is on your screen."],
     ["show me where Spotify is", tool("pointAt", { target: "Spotify" }), "A routine can't point at things on your screen."],

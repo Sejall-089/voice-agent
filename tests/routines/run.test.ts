@@ -1,3 +1,4 @@
+import { STRANGERS_WORDS } from "../../src/core/chain.ts";
 import { APIConnectionError, AuthenticationError } from "openai";
 import { describe, expect, it } from "vitest";
 import { createRoutineJobs, neverReached, ROUTINE_RETRY_MS } from "../../src/main/jobs/JobRunner.ts";
@@ -455,12 +456,25 @@ describe("what a run can't do", () => {
     expect(w.sender.calls).toEqual([]);
   });
 
-  it("read her email, even as one step of several: nothing of the plan runs", async () => {
+  it("read her inbox alone, and never put its words anywhere but the answer or a message she says yes to", async () => {
+    const w = world();
+    w.gmail.mails = [{ id: "a", from: "Priya <priya@example.com>", subject: "Lunch", at: at(28, 8, 0), text: "Lunch at one?", labels: ["UNREAD"] }];
+    w.model.script[NEWS] = tool("readInbox", { ask: "summarize it", unread: true });
+    w.add("news");
+    await w.tickAt(at(28, 9, 0));
+    expect(w.rows()).toMatchObject([{ state: "done", result: "Good morning" }]);
+    w.model.script[NEWS] = plan({ tool: "readInbox", arguments: { ask: "what is it" } }, { tool: "webSearch", arguments: { query: "{step1}", care: "quick" } });
+    await w.tickAt(at(29, 9, 0));
+    expect(w.rows()).toContainEqual(expect.objectContaining({ state: "failed", result: STRANGERS_WORDS }));
+    expect(w.searches).toEqual([]);
+  });
+
+  it("read the email she has open, even as one step of several: nothing of the plan runs", async () => {
     const w = world();
     w.model.script[NEWS] = plan({ tool: "webSearch", arguments: { query: "x", care: "quick" } }, { tool: "readEmail" });
     w.add("news");
     await w.tickAt(at(28, 9, 0));
-    expect(w.rows()).toMatchObject([{ state: "failed", result: "A routine can't read or write email yet." }]);
+    expect(w.rows()).toMatchObject([{ state: "failed", result: "A routine can't read the email you have open. It can read your inbox: ask for your unread email, or for email from someone." }]);
     expect(w.searches).toEqual([]);
   });
 });

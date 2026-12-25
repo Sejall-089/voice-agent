@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { GoogleAuth } from "../src/core/google/GoogleAuth.ts";
-import { CalendarAuthError } from "../src/core/errors.ts";
+import { GoogleAuthError } from "../src/core/errors.ts";
 import type { FetchLike, TokenResponse } from "../src/core/calendar/CalendarAuth.ts";
 
 // The one piece of M13 that talks to Google directly, tested with an injected `fetch` so no
@@ -56,6 +56,22 @@ function auth(
     ...(options.now ? { now: options.now } : {}),
   });
 }
+
+describe("whose sign-in it is (M47 part 2)", () => {
+  it("a failure names Gmail for her email, and the calendar otherwise", async () => {
+    const says = async (service: "email" | undefined, body: { ok: boolean; status: number; body: string } | null): Promise<string> => {
+      const { fetchFn } = fakeFetch([body ?? {}]);
+      const credentials = body === null ? null : { clientId: "c", clientSecret: SECRET, refreshToken: REFRESH };
+      const thrown = await new GoogleAuth({ ...(service === undefined ? {} : { service }), credentials: () => credentials, fetchFn }).getAccessToken().catch((error: unknown) => error);
+      return (thrown as Error).message;
+    };
+    const revoked = { ok: false, status: 400, body: JSON.stringify({ error: "invalid_grant" }) };
+    expect(await says("email", null)).toContain("I'm not connected to your Gmail yet");
+    expect(await says(undefined, null)).toContain("I'm not connected to your Google Calendar yet");
+    expect(await says("email", revoked)).not.toMatch(/calendar/i);
+    expect(await says(undefined, revoked)).toMatch(/calendar/i);
+  });
+});
 
 describe("getting a token", () => {
   it("exchanges the refresh token for an access token", async () => {
@@ -152,7 +168,7 @@ describe("classifying a failure", () => {
     const { fetchFn, calls } = fakeFetch([okToken()]);
     const instance = auth({ refreshToken: undefined, fetchFn });
 
-    await expect(instance.getAccessToken()).rejects.toBeInstanceOf(CalendarAuthError);
+    await expect(instance.getAccessToken()).rejects.toBeInstanceOf(GoogleAuthError);
     await expect(instance.getAccessToken()).rejects.toThrow(/not connected/i);
     // There is nothing to ask Google for. A doomed request would only replace a clear message
     // with whatever Google's error happens to say.
@@ -166,8 +182,8 @@ describe("classifying a failure", () => {
 
     const error = await auth({ fetchFn }).getAccessToken().catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(CalendarAuthError);
-    expect((error as CalendarAuthError).reason).toBe("revoked");
+    expect(error).toBeInstanceOf(GoogleAuthError);
+    expect((error as GoogleAuthError).reason).toBe("revoked");
     expect((error as Error).message).toContain("sign in to Google again on the Accounts page");
   });
 
@@ -178,7 +194,7 @@ describe("classifying a failure", () => {
 
     const error = await auth({ fetchFn }).getAccessToken().catch((e: unknown) => e);
 
-    expect(error).not.toBeInstanceOf(CalendarAuthError);
+    expect(error).not.toBeInstanceOf(GoogleAuthError);
     expect((error as Error).message).toContain("503");
   });
 
@@ -187,7 +203,7 @@ describe("classifying a failure", () => {
 
     const error = await auth({ fetchFn }).getAccessToken().catch((e: unknown) => e);
 
-    expect(error).not.toBeInstanceOf(CalendarAuthError);
+    expect(error).not.toBeInstanceOf(GoogleAuthError);
     expect((error as Error).message).toMatch(/could not reach google/i);
   });
 
@@ -203,7 +219,7 @@ describe("classifying a failure", () => {
 
     const error = await auth({ fetchFn }).getAccessToken().catch((e: unknown) => e);
 
-    expect(error).not.toBeInstanceOf(CalendarAuthError);
+    expect(error).not.toBeInstanceOf(GoogleAuthError);
     expect((error as Error).message).toContain("502");
   });
 });
