@@ -4895,7 +4895,10 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
       - [x] **E. Sign in with Google** (ARCHITECTURE.md §4q). Built against a stand-in Google; a real sign-in
             is hers, on the checklist.
       - [x] **F. Reading email** (ARCHITECTURE.md §4r). The open email in Chrome is read as before.
-      - [ ] **G. Checks, the paid eval on her say, the live checklist.**
+      - [ ] **G. Checks, the paid eval on her say, the live checklist.** Done 2026-12-25: the check scripts, the mutations, and an install and
+            uninstall of a renamed copy (`scripts/uninstall-check.mjs`): a real uninstall takes the start entry away, an update keeps
+            it, and another folder's entry is left alone. Owed: the eval, her recon of the real Gmail (`scripts/gmail-recon.ts`), and
+            `docs/M47-part2-live-checklist.md`.
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's
         M47). Google sign-in moved to M47 part 2.

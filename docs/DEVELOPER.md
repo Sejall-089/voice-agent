@@ -1488,6 +1488,7 @@ pages and private windows are never acted on. Plan `docs/M45-plan.md`; ARCHITECT
 or a create waiting for a yes at every run. Plan `docs/M47-plan.md`; ARCHITECTURE.md §4p; live checklist `docs/M47-live-checklist.md`. `npm run build`, then
 `node scripts/routine-check.mjs`, runs the built app at a clock it sets, with stand-ins for OpenAI and Slack (about a minute and a quarter). From source, `--clock=<date time>` moves the
 routines' clock (only with `--data-dir`), and `--at-login` starts as Windows would, with no window.
+`node scripts/uninstall-check.mjs <installer>`, from an ordinary terminal, installs and removes a copy built under another name and checks the start entry goes with it.
 
 **To release a version:** change `version` in `package.json`, commit and push, then
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
