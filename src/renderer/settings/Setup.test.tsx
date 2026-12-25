@@ -75,6 +75,7 @@ function fakeBridge(initial: SettingsPayload) {
   const bridge = {
     get: () => Promise.resolve(current),
     updates: () => Promise.resolve(current.updates),
+    google: () => Promise.resolve(current.google),
     takeTarget: () => {
       const taken = said.target;
       said.target = null;
