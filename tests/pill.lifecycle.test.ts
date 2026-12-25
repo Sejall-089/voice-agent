@@ -708,6 +708,9 @@ describe("the diagnostic log: one line per pill event, with its reason", () => {
     w.controller.onAction(id, "<script>alert(1)</script>");
     w.controller.onAction(id, "review"); // a real action, not offered by a failed row
     w.controller.onAction("no-such-job", "cancel");
+    w.controller.onAction(id, "start");
+    expect(w.lines.at(-1)).toContain('action dropped: "start" is not offered');
+    w.lines.pop();
     w.controller.onAction(42, null);
     const said = w.lines.map((line) => line.split(" pill ")[1]);
     expect(said).toEqual([

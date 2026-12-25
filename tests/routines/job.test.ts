@@ -73,6 +73,21 @@ describe("how long a run waits for her yes", () => {
   });
 });
 
+describe("waiting for her Start", () => {
+  it("is there, behind her, saying what it waits for", () => {
+    const { manager } = world();
+    const id = run(manager);
+    void manager.waitForStart(id);
+    expect(manager.get(id)).toMatchObject({ state: "needs-you", waitingFor: "start", attached: false });
+  });
+  it("one already cancelled doesn't wait", async () => {
+    const { manager } = world();
+    const id = run(manager);
+    manager.cancel(id);
+    expect(await manager.waitForStart(id)).toBe("cancelled");
+  });
+});
+
 describe("its next run replaces one still waiting", () => {
   it("drops it, says so, and takes it out of the notch", async () => {
     const { manager } = world();

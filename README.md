@@ -91,6 +91,7 @@ cancels.
 | "Go to Wikipedia and look up otters" / "Tick the newsletter box on this page" | It does the steps in the web page, opening the site first if it isn't in front, with Pointing on. It asks before sending a form (not for a search) or anything like Pay. It never fills in a password, card number or code: it does the rest and tells you what's left. Sign in yourself first |
 | "Summarize this page" / "What's the price on this page?" | It reads the web page in front of you (Chrome, Edge or Brave) and answers, with Pointing on. It reads the page from the screen and never fetches it, so pages you're signed in to work |
 | "Every weekday at 9, tell me the top AI news" / "Every hour from 9 to 5, …" / "On the 1st of every month, …" / "Tomorrow at 9, …" | It saves a routine and does it by itself at that time, with a chime and the answer in the notch. One that posts to Slack or files an issue waits for your yes each time |
+| "Every night at 10, mute" / "Every weekday at 9, open Spotify" | Volume and play or pause happen by themselves. Anything else on your screen waits in the notch for you to press **Start** |
 | "What's in this file?" / "Summarize this PDF" | Select one file in File Explorer or on the desktop first, or press **Choose a file…** when it asks. It reads a text file, a PDF or a Word .docx and answers, with Pointing on. A file that's only in OneDrive is never downloaded: open it once first |
 
 **Dictation:** hold **Ctrl+M** in any app, speak, and let go. Your words are typed where the cursor is. If another
@@ -110,7 +111,7 @@ Tasks also need OpenAI as the model provider.
 
 **Routines** are listed on the **Routines** page of the app's window, where you can pause, change, run or delete them. They run
 while the app is open, so the app starts with Windows, quietly and with no window. That's on by default; the switch is on the same
-page.
+page. If you quit the app, it tells you which routine won't run.
 
 **It can also read its answers aloud, and hear you without OpenAI.** Both need extra voice files (about
 240 MB): press **Download voice files** in the app's window.

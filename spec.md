@@ -4889,8 +4889,9 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
       - [x] **B. Asking and the page.** Code reads the kind of schedule from her words
             (`request.ts`, `whatSheAsked` and `agrees`), and a plan with a routine in it keeps only
             the routine.
-      - [ ] **C. The warning when quitting.**
-      - [ ] **D. The screen**: volume and media alone, the rest after Start.
+      - [x] **C. The warning when quitting.**
+      - [x] **D. The screen**: volume and media alone, the rest after Start. The check at saving finds which
+            one a routine is (`needsYou`). A task she starts gets no picture of her screen.
       - [ ] **E. Sign in with Google.**
       - [ ] **F. Reading email.**
       - [ ] **G. Checks, the paid eval on her say, the live checklist.**

@@ -269,14 +269,12 @@ export function createRoutineJobs(deps: RoutineJobDeps): (job: RoutineJob) => { 
     return { id, ended: run().catch(() => "failed" as const) };
 
     async function run(): Promise<EndState> {
-      let readyFrom: number | null = null;
       const handle: JobHandle = {
         ...handleFor(manager, id),
         mayPressMediaKeys: true,
         confirmNote: () => {
           const since = manager.waitedFrom(id);
-          // Her Start came before anything was prepared: that wait is not what the note is about.
-          return since === null || since === readyFrom ? null : preparedNote(since, now());
+          return since === null ? null : preparedNote(since, now());
         },
       };
       const shell = new JobShell(deps.shell, handle, Promise.resolve(NOTHING_CAPTURED.context));
@@ -289,7 +287,6 @@ export function createRoutineJobs(deps: RoutineJobDeps): (job: RoutineJob) => { 
           manager.finish(id, answer, result);
           return answer;
         }
-        readyFrom = manager.waitedFrom(id);
         await deps.started();
       }
       const planner = deps.buildPlanner(

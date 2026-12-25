@@ -7,8 +7,8 @@
 // folder), and every request the app would make is answered inside it by a stand-in, or refused. The model's and Slack's
 // answers have the real ones' shapes (tests/fakes/openaiReply.ts).
 //
-// Its three parts run side by side, each with an app and a folder of its own: about a minute and a quarter. It shows the jobs
-// notch, one confirm window and the Voice Agent window, and plays a chime or two.
+// Its four parts run side by side, each with an app and a folder of its own: about a minute and a quarter. It shows the jobs
+// notch, one confirm window and the Voice Agent window, and plays a chime or two. One part turns the PC's volume down 2% and up again.
 //
 // What no unit test can say: that the real app starts a run with nobody pressing anything, that no window of it takes the
 // keyboard, that the real confirm window says when the message was written, that the Routines
@@ -34,14 +34,14 @@ if (half === undefined) {
         resolve(code === 0);
       });
     });
-  const passed = await Promise.all([run("on-time"), run("killed"), run("page")]);
-  console.log(passed.every(Boolean) ? "\nALL THREE PARTS PASSED" : "\nFAILED: see above");
+  const passed = await Promise.all([run("on-time"), run("killed"), run("page"), run("part2")]);
+  console.log(passed.every(Boolean) ? "\nALL FOUR PARTS PASSED" : "\nFAILED: see above");
   process.exit(passed.every(Boolean) ? 0 : 1);
 }
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const electron = createRequire(import.meta.url)("electron");
-const PORT = { "on-time": 9347, killed: 9348, page: 9349 }[half];
+const PORT = { "on-time": 9347, killed: 9348, page: 9349, part2: 9350 }[half];
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "va-routine-"));
 const empty = fs.mkdtempSync(path.join(os.tmpdir(), "va-routine-cwd-"));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -133,6 +133,8 @@ function standIn(hang) {
       if (request.tools?.length > 5) {
         const asked = JSON.stringify(request.input.slice(1));
         globalThis.__calls.push({ to: "plan", picture: asked.includes("input_image"), asked: /AI news/.test(asked) ? "news" : /social/.test(asked) ? "post" : "other" });
+        const volume = /volume (up|down)/.exec(asked);
+        if (volume !== null) return calls("systemVolume", { direction: volume[1], percent: 2 });
         if (/email/.test(asked)) return calls("readEmail", { query: "from Priya" });
         return /social/.test(asked) ? calls("sendMessage", { channel: "#social", notes: "good morning" }) : calls("webSearch", { query: "top AI news", care: "quick" });
       }
@@ -148,8 +150,10 @@ function standIn(hang) {
 const EVERY_DAY = "1,2,3,4,5,6,0";
 function seed(routines) {
   const db = new DatabaseSync(path.join(folder, "memory.db"));
-  const add = db.prepare("INSERT INTO routines (id, what, days, time, sends, paused, active_from, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, 1)");
-  for (const r of routines) add.run(r.id, r.what, r.days ?? EVERY_DAY, r.time, r.sends ?? "", r.from ?? "2026-12-28 00:00");
+  const add = db.prepare("INSERT INTO routines (id, what, days, time, sends, paused, active_from, created_at, schedule, needs_you) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?)");
+  routines.forEach((r, i) =>
+    add.run(r.id, r.what, r.schedule ? "" : (r.days ?? EVERY_DAY), r.time ?? 0, r.sends ?? "", r.from ?? "2026-12-28 00:00", i, r.schedule ? JSON.stringify(r.schedule) : null, r.needsYou ? 1 : 0),
+  );
   db.close();
 }
 const runs = () => {
@@ -203,6 +207,48 @@ async function onTime() {
   const posts = calls.filter((call) => call.to === "slack");
   check(posts.length === 1 && String(question).includes(JSON.parse(posts[0].body).text), "after her yes, the stand-in Slack got the text that was shown, once");
   check((await until(() => runs().includes("post 2026-12-28 09:00 done"), 8_000)) === true, "and the run is written down as done");
+}
+
+// M47 part 2. The volume goes down 2% and up 2%, for real.
+async function part2() {
+  console.log("\nHourly, once only, Start, the volume, and quitting");
+  start("2026-12-28T11:20:00");
+  check((await said("[main] ready", 40_000)) === true, "the app started");
+  await evaluate(`(${standIn})(false)`);
+  const everyDay = { kind: "week", days: [1, 2, 3, 4, 5, 6, 0], every: 1, from: "2026-12-28" };
+  seed([
+    { id: "hourly", what: NEWS, schedule: { rule: everyDay, times: [540, 600, 660, 720] } },
+    { id: "once", what: NEWS, schedule: { rule: { kind: "once", date: "2026-12-28" }, times: [660] } },
+    { id: "gone", what: "tell me the football score", schedule: { rule: { kind: "once", date: "2026-12-27" }, times: [660] }, from: "2026-12-26 00:00" },
+    { id: "quieter", what: "turn the volume down a bit", schedule: { rule: everyDay, times: [660] } },
+    { id: "louder", what: "turn the volume up a bit", schedule: { rule: everyDay, times: [660] } },
+    { id: "ready", what: "open my music", schedule: { rule: everyDay, times: [660] }, needsYou: true },
+  ]);
+  const ended = (id, how) => runs().includes(`${id} ${how}`);
+  await until(() => ended("louder", "2026-12-28 11:00 done") && ended("ready", "2026-12-28 11:00 running"), 60_000);
+  const hourly = runs().filter((line) => line.startsWith("hourly"));
+  check(hourly.join() === "hourly 2026-12-28 09:00 missed,hourly 2026-12-28 10:00 missed,hourly 2026-12-28 11:00 done", "hourly, started at 11:20: the 11:00 one ran, the two before it were missed", hourly.join("; "));
+  check(/hourly: 2026-12-28 11:00 started as \S+, 2\d minutes late/.test(started.output), "and it was late");
+  check(ended("once", "2026-12-28 11:00 done"), "a once-only one ran");
+  check(ended("gone", "2026-12-27 11:00 missed"), "one whose day is over was not run");
+  check(ended("quieter", "2026-12-28 11:00 done") && ended("louder", "2026-12-28 11:00 done"), "the volume went down and up with nobody asked");
+  await inPage("pill", "window.pill.expand(true)");
+  const list = String(await until(async () => { const text = String(await inPage("pill", "document.body.innerText")); return text.includes("Start") && text; }));
+  check(/This was for yesterday at 11:00 AM, and the app wasn't running\. It didn't run\./.test(list), "and the notch says so");
+  check(list.includes("Ready. Press Start"), "one that needs her screen is ready, with a Start button");
+  const others = async () => (await evaluate("globalThis.__calls")).filter((call) => call.asked === "other").length;
+  const before = await others();
+  check(!(await windows()).some((w) => w.focused), "no window took the keyboard");
+  await pressIn("pill", "Start");
+  check((await until(() => ended("ready", "2026-12-28 11:00 done"), 15_000)) === true && (await others()) === before + 1, "it was planned only after Start, and then ran");
+
+  await evaluate(`(() => { const { BrowserWindow, ipcMain } = process.mainModule.require("electron"); const bar = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("index.html")); ipcMain.emit("commandbar:open-settings", { sender: bar.webContents }); return true; })()`);
+  await until(() => pressIn("settings", "Status"));
+  await until(() => pressIn("settings", "Quit Voice Agent"));
+  const warning = await until(() => inPage("settings", `[...document.querySelectorAll('[role="status"]')].map((x) => x.textContent).find((x) => x.includes("won't run"))`));
+  check(String(warning).includes("Your next routine is today at 12:00 PM, and it won't run while Voice Agent is closed."), "quitting says what won't run", String(warning));
+  await pressIn("settings", "Quit anyway");
+  check((await until(() => started.exitCode !== null, 10_000)) === true, "Quit anyway quits");
 }
 
 async function killed() {
@@ -305,7 +351,7 @@ async function page() {
 }
 
 try {
-  await { killed, "on-time": onTime, page }[half]();
+  await { killed, "on-time": onTime, page, part2 }[half]();
 } catch (error) {
   check(false, "the check ran to its end", String(error));
   console.log(started?.output.slice(-1_500));

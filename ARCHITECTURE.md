@@ -1254,10 +1254,12 @@ A routine is her words, a rule for its days and one or more times (`src/core/rou
 - **When** (`schedule.ts`, `RoutineRunner.ts`). Every 30 seconds, and at wake, the clock on the wall is asked which slots are due. A slot is a local date and time.
   It is **claimed** in the database, unique per routine and slot, before anything starts, so no crash, clock change or restart runs it twice.
   Of several slots due on one day only the latest runs; the others are written down as missed.
+- **The screen** (M47 part 2). A detached run may press media keys (`JobShell`), and nothing else. One whose words need more (`needsYou`, found by the check and saved with it) waits at
+  `JobManager.waitForStart` before it is planned. Her Start attaches it, reads which window is hers, and only then builds a planner that has the window reader and the task loop.
 - **A run is a detached job** (`createRoutineJobs`) over a planner that is not given her screen, window, files, Chrome or the task loop (`routinePlanner.ts`). A send stops
   at the job gate and waits in the jobs notch, 24 hours or until the next run replaces it. Its yes still goes through `shell.confirm()`, which says when it was prepared.
 - **The page** (`routinesPage.ts`) sends ids, and words and a schedule for an edit, which goes through the same check. A deleted routine is hidden and not run at once, and deleted
-  after its Undo (`undoDeletes.ts`, shared with History).
+  after its Undo (`undoDeletes.ts`, shared with History). Quitting names the next slot that would be lost (`quittingLoses`).
 - **Starting with Windows** (`loginItem.ts`): turned on once by the installed app, then hers. The switch shows what Windows says, not what the app last asked. `--at-login` opens
   no window, and a restart she asks for drops it.
 

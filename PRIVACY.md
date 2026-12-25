@@ -272,6 +272,9 @@ days and the time, and how its runs went.
 - **When it is saved or edited,** your words go to the model API once, to check that a routine can do them.
 - **When it runs,** the model API gets your words and what the routine looks up: a web search, your calendar, Linear or GitHub.
   It gets nothing about the moment: no picture of the screen, no clipboard, no app name, and nothing you asked before.
+- **One that needs your screen waits for you to press Start,** at every run, and nothing is sent before that. Then it works as if you had
+  just asked: the model API gets the name of the app in front and, for a task, the names of the controls in its window, but no
+  picture of the screen.
 - **What other people would see waits for you.** A Slack message, or a new Linear or GitHub issue, is prepared and then waits for
   your yes at every run, for a day at most. Without it nothing is sent.
 - The log has the routine's number, its times, how it ended and its answer, as for any request. It doesn't have the routine's words.

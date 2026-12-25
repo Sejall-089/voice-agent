@@ -19,7 +19,7 @@ import { asTheAppResolves, realModelGate } from "./realModel.ts";
 // declined, so nothing is saved, sent or searched for. A phrase that makes a routine costs two calls: the request, and
 // the check, which is the call a 9:00 run makes, so what it plans there is measured too.
 //
-//   M47_EVAL=1 REAL_MODEL=1 REAL_MODEL_MAX_CALLS=87 REAL_MODEL_ABOVE_CAP=1 node scripts/vitest.mjs run tests/eval/routines.eval.test.ts
+//   M47_EVAL=1 REAL_MODEL=1 REAL_MODEL_MAX_CALLS=117 REAL_MODEL_ABOVE_CAP=1 node scripts/vitest.mjs run tests/eval/routines.eval.test.ts
 //   M47_ONLY="<regular expression>" runs only the phrases it matches; M47_WITHOUT=1 takes createRoutine off the menu, to see what is its doing.
 //   M47_EVAL=1 M47_REALTIME=1 EVAL_TRIALS=2 REAL_MODEL=1 node scripts/vitest.mjs run tests/eval/routines.eval.test.ts
 
