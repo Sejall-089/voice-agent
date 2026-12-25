@@ -30,11 +30,18 @@ export class FakeGoogle {
   wait = 1;
   readonly asked: URL[] = [];
   readonly requests: { url: string; body: URLSearchParams }[] = [];
+  // Access tokens, and what each may do.
+  readonly access = new Map<string, string>();
   readonly live = new Map<string, { client: string; scope: string }>();
   private readonly codes = new Map<string, Code>();
   private issued = 0;
 
-  constructor(private readonly clients: Record<string, string>) {}
+  private readonly clients: Record<string, string>;
+
+  // Not a parameter property: scripts/google-check.mjs runs this file under node as it is, which has none.
+  constructor(clients: Record<string, string>) {
+    this.clients = clients;
+  }
 
   // What the browser does with the address it is given: the address it is sent back to, or null when it isn't.
   consent(address: string): string | null {
@@ -81,6 +88,14 @@ export class FakeGoogle {
     if (this.broken !== null) return answer(this.broken.status, this.broken.body);
     const client = body.get("client_id") ?? "";
     if (this.clients[client] === undefined || this.clients[client] !== body.get("client_secret")) return refused(401, "invalid_client");
+    if (body.get("grant_type") === "refresh_token") {
+      const signedIn = this.live.get(body.get("refresh_token") ?? "");
+      // Ended, or made with another client.
+      if (signedIn === undefined || signedIn.client !== client) return refused(400, "invalid_grant");
+      const token = `ya29.access-${(this.issued += 1)}`;
+      this.access.set(token, signedIn.scope);
+      return answer(200, JSON.stringify({ access_token: token, expires_in: 3599, scope: signedIn.scope, token_type: "Bearer" }));
+    }
     const code = this.codes.get(body.get("code") ?? "");
     const verified = createHash("sha256").update(body.get("code_verifier") ?? "").digest("base64url");
     if (

@@ -180,6 +180,7 @@ function fakeBridge(
       current = { ...current, voiceMode: { ...current.voiceMode, mode } };
       return Promise.resolve({ mode });
     },
+    google: () => Promise.resolve(GOOGLE),
     test: (section: string, typed: Record<string, string>) => {
       calls.push(["test", section, typed]);
       return Promise.resolve({ sentence: "OpenAI accepted the key." });

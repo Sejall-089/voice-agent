@@ -1024,7 +1024,8 @@ Google reskins.
 
 A build from source has no Google sign-in of its own, so it needs yours: [google-setup.md](google-setup.md). Put the client ID and
 secret in **Accounts → Google → Use your own Google setup** (or in `.env`), press **Sign in with Google**, and restart. It opens your
-normal browser, not an Electron window, because Google blocks OAuth in embedded webviews. How it works: ARCHITECTURE.md §4q. **Email** has its own button there and its own
+normal browser, not an Electron window, because Google blocks OAuth in embedded webviews. How it works: ARCHITECTURE.md §4q. `node scripts/google-check.mjs` drives the built app through both
+sign-ins and both readers against a stand-in Google, in about a minute. **Email** has its own button there and its own
 sign-in, read only; "summarise my unread email" then works by voice and in a routine (`readInbox`, ARCHITECTURE.md §4r).
 
 **The app's own Google project (for whoever releases the app).** Installed copies sign in through one Google project that is only for

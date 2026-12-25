@@ -36,6 +36,8 @@ export class FakeGmail {
   broken: { status: number; body: string } | null = null;
   offline = false;
   readonly asked: { method: string; url: URL }[] = [];
+  // Whether an access token is one Google gave for email.
+  accepts: (token: string) => boolean = (token) => token === "ya29.email";
   mostAtOnce = 0;
   invalidated = 0;
   private open = 0;
@@ -60,7 +62,7 @@ export class FakeGmail {
 
   private answer(method: string, url: URL, authorization: string | null): { status: number; body: string } {
     if (this.broken !== null) return this.broken;
-    if (authorization !== "Bearer ya29.email") return refusal(401, "authError", "Invalid Credentials");
+    if (!this.accepts(authorization?.replace("Bearer ", "") ?? "")) return refusal(401, "authError", "Invalid Credentials");
     // `gmail.readonly` allows nothing else.
     if (method !== "GET") return refusal(403, "insufficientPermissions", "Insufficient Permission");
     const path = /^\/gmail\/v1\/users\/me\/messages(?:\/([^/]+))?$/.exec(url.pathname);

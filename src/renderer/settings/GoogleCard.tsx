@@ -31,6 +31,9 @@ export function GoogleCard(props: {
   // What another card's save, or this one's, changed.
   useEffect(() => setView(payload.google), [payload.google]);
 
+  // The payload is as old as the window; Google may have ended a sign-in since.
+  useEffect(() => void window.settings.google().then((next) => next !== null && setView(next)), []);
+
   const { waiting } = view;
   useEffect(() => {
     if (waiting === null) return;

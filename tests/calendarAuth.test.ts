@@ -73,6 +73,18 @@ describe("whose sign-in it is (M47 part 2)", () => {
   });
 });
 
+describe("a sign-in Google has ended", () => {
+  it("is told on once, with the token it was; a lost connection is not that", async () => {
+    const ended: string[] = [];
+    const make = (answer: { ok: boolean; status: number; body: string }) =>
+      new GoogleAuth({ credentials: () => ({ clientId: "c", clientSecret: SECRET, refreshToken: REFRESH }), onEnded: (token) => ended.push(token), fetchFn: fakeFetch([answer]).fetchFn });
+    await expect(make({ ok: false, status: 500, body: "{}" }).getAccessToken()).rejects.toThrow("HTTP 500");
+    expect(ended).toEqual([]);
+    await expect(make({ ok: false, status: 400, body: JSON.stringify({ error: "invalid_grant" }) }).getAccessToken()).rejects.toThrow(/revoked/);
+    expect(ended).toEqual([REFRESH]);
+  });
+});
+
 describe("getting a token", () => {
   it("exchanges the refresh token for an access token", async () => {
     const { fetchFn, calls } = fakeFetch([okToken()]);

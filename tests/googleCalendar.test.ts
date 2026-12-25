@@ -166,7 +166,14 @@ describe("classifying everything else", () => {
     expect((error as GoogleAuthError).reason).toBe("expired");
     // Dropped, so the next instruction fetches a fresh one instead of reusing something
     // Google has already refused.
-    expect(auth.invalidated).toBe(1);
+    expect(auth.invalidated).toBe(2);
+  });
+
+  it("asks once more with a fresh token, and what was asked is done once (M47 part 2)", async () => {
+    const auth = fakeAuth();
+    const { instance, urls } = calendar([{ status: 401, body: {} }, { body: { timeZone: "Asia/Kolkata" } }], auth);
+    expect(await instance.calendarTimeZone()).toBe("Asia/Kolkata");
+    expect([urls.length, auth.invalidated]).toEqual([2, 1]);
   });
 
   it("never echoes a response body back on a server error", async () => {

@@ -335,6 +335,31 @@ describe("Disconnect", () => {
     expect(w.google.requests.at(-1)!.url).toBe("https://oauth2.googleapis.com/revoke");
   });
 
+  it("one Google has ended: signing in again is offered, and the other's Disconnect still tells Google", async () => {
+    const w = await both();
+    const old = w.config["GOOGLE_EMAIL_REFRESH_TOKEN"]!;
+    // Told late, of one she has replaced: nothing changes.
+    w.signIn.endedAtGoogle("email", "1//an-older-one");
+    expect(state(w, "email")).toBe("connected");
+    w.signIn.endedAtGoogle("email", old);
+    expect([state(w, "calendar"), state(w, "email")]).toEqual(["connected", "again"]);
+    expect(w.signIn.credentials("email")).toBeNull();
+    w.signIn.start("email");
+    await w.settled();
+    expect(state(w, "email")).toBe("connected");
+    w.signIn.endedAtGoogle("email", w.config["GOOGLE_EMAIL_REFRESH_TOKEN"]!);
+    expect((await w.signIn.disconnect("calendar")).last?.sentence).toBe(DISCONNECTED);
+    expect(w.google.live.size).toBe(0);
+  });
+
+  it("disconnected after Google ended it: a new sign-in starts clean", async () => {
+    const w = await both();
+    w.signIn.endedAtGoogle("email", w.config["GOOGLE_EMAIL_REFRESH_TOKEN"]!);
+    await w.signIn.disconnect("email");
+    expect(state(w, "email")).toBe("none");
+    expect(w.store.get("google.email.ended")).toBe("");
+  });
+
   it("Google can't be reached: gone here at once, and it says what is left to do", async () => {
     const w = world();
     w.signIn.start("calendar");

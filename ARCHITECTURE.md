@@ -1272,6 +1272,7 @@ A routine is her words, a rule for its days and one or more times (`src/core/rou
   What Google granted is checked against what was asked. No text of Google's is shown or logged.
 - **Asked at every request** (`GoogleAuth.ts`, `credentials()`), so Disconnect holds at once and signing in again needs no restart. The menu is still settled at start, so the first
   sign-in does.
+- **When Google ends one** (she removed it on Google's page, say), the request that finds out marks it (`endedAtGoogle`), and the page offers to sign in again.
 - **Disconnect** clears here first. Google is told only when no other sign-in uses the same client, because its revoke ends all of that project's.
 - **The limit of 100.** Google shows it on its own page and sends the browser nowhere, so it looks like any sign-in that wasn't finished. The app says what it may be, and offers a ready-written issue.
   `google-sign-in.json` on master, read before a new sign-in with the app's client, pauses new people.

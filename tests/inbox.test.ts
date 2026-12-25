@@ -61,7 +61,7 @@ describe("reading the inbox", () => {
   });
 
   it.each([
-    ["authError", refusal(401, "authError", "Invalid Credentials"), "My Gmail access expired", 1],
+    ["authError", refusal(401, "authError", "Invalid Credentials"), "My Gmail access expired", 2],
     ["no permission", refusal(403, "insufficientPermissions", "SENTINEL"), "I'm connected to your Gmail but not allowed", 0],
     ["not turned on", refusal(403, "accessNotConfigured", "SENTINEL"), "The Gmail API isn't enabled", 0],
     ["a workplace's rule", refusal(403, "domainPolicy", "SENTINEL"), "Whoever runs your Google account doesn't let apps use Gmail.", 0],

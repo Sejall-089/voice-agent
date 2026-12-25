@@ -19,6 +19,8 @@ export interface GoogleAuthOptions {
   credentials: () => GoogleCredentials | null;
   // Which sign-in it is, for what a failure says. The calendar's when not given.
   service?: GoogleServiceId;
+  // Told when Google says this sign-in is over.
+  onEnded?: (refreshToken: string) => void;
   // Injected so the token exchange is testable without a network. Defaults to real `fetch`.
   fetchFn?: FetchLike;
   now?: () => number;
@@ -31,6 +33,7 @@ export interface GoogleAuthOptions {
 export class GoogleAuth implements CalendarAuth {
   private readonly credentials: () => GoogleCredentials | null;
   private readonly service: GoogleServiceId;
+  private readonly onEnded: (refreshToken: string) => void;
   private readonly fetchFn: FetchLike;
   private readonly now: () => number;
 
@@ -45,6 +48,7 @@ export class GoogleAuth implements CalendarAuth {
   constructor(options: GoogleAuthOptions) {
     this.credentials = options.credentials;
     this.service = options.service ?? "calendar";
+    this.onEnded = options.onEnded ?? (() => undefined);
     this.fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
     this.now = options.now ?? Date.now;
   }
@@ -111,7 +115,7 @@ export class GoogleAuth implements CalendarAuth {
       // did not write, and an HTTP client is entitled to quote the request it failed to send.
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `Could not reach Google to refresh calendar access: ${this.redact(message, credentials)}`,
+        `Could not reach Google to refresh ${this.service} access: ${this.redact(message, credentials)}`,
       );
     }
 
@@ -123,11 +127,12 @@ export class GoogleAuth implements CalendarAuth {
       // "Testing" (those expire after 7 days; docs/google-setup.md). The two are indistinguishable
       // from the response, and the fix is the same, so they share one reason.
       if (errorCode(body) === "invalid_grant") {
+        this.onEnded(credentials.refreshToken);
         throw googleAuthError("revoked", this.service);
       }
       // Anything else — a 500, a rate limit, a misconfigured client — is a real failure.
       // Reports the STATUS only: the request body held the client secret and the refresh token.
-      throw new Error(`Google refused to refresh calendar access (HTTP ${response.status}).`);
+      throw new Error(`Google refused to refresh ${this.service} access (HTTP ${response.status}).`);
     }
 
     const token = parseToken(body);

@@ -46,18 +46,20 @@ export interface GoogleNow {
   store: Pick<SettingsStore, "get">;
 }
 
-// again: there is a token, and it came from another Google setup than the one in use.
+// again: there is a token, and it came from another Google setup than the one in use, or Google has ended it.
 // env: from .env, which this app only reads.
 export type GoogleState = "none" | "connected" | "again" | "env";
 
 export const signedInWithKey = (service: GoogleServiceId): string => `google.${service}.client`;
+// "yes" once Google has said the sign-in is over.
+export const endedKey = (service: GoogleServiceId): string => `google.${service}.ended`;
 
 export function googleState(service: GoogleServiceId, { config, source, client, store }: GoogleNow): GoogleState {
   const { tokenKey } = GOOGLE_SERVICES[service];
   if (text(config[tokenKey]) === "") return "none";
   if (client === null) return "again";
   if (source[tokenKey] === "env") return "env";
-  return store.get(signedInWithKey(service)) === client.id ? "connected" : "again";
+  return store.get(signedInWithKey(service)) === client.id && store.get(endedKey(service)) !== "yes" ? "connected" : "again";
 }
 
 export interface GoogleCredentials {

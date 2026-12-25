@@ -5,6 +5,7 @@ import type { SettingsStore } from "../settings.ts";
 import {
   GOOGLE_SERVICES,
   GOOGLE_SERVICE_IDS,
+  endedKey,
   googleCredentials,
   googleState,
   signedInWithKey,
@@ -104,6 +105,13 @@ export class GoogleSignIn {
     return googleCredentials(service, this.now());
   }
 
+  // Google refused `refreshToken` for good: the page offers to sign in again. Not one she has replaced meanwhile.
+  endedAtGoogle(service: GoogleServiceId, refreshToken: string): void {
+    if (this.credentials(service)?.refreshToken !== refreshToken) return;
+    this.deps.store.set(endedKey(service), "yes");
+    this.deps.log(`[google] ${service}: ended at Google`);
+  }
+
   // Opens the browser. The page asks `view` how it is going.
   start(service: GoogleServiceId): GoogleView {
     if (this.waiting === null && this.deps.offered.includes(service) && googleState(service, this.now()) !== "env") {
@@ -128,8 +136,9 @@ export class GoogleSignIn {
     const saved = await deps.save({ [tokenKey]: "" });
     if (!saved.ok) return this.ended(service, { ok: false, sentence: "That didn't work. Try again.", log: "not disconnected" });
     deps.store.set(signedInWithKey(service), "");
+    deps.store.set(endedKey(service), "");
     // Telling Google ends every sign-in of this person's to that Google project, so not while another still needs it.
-    const other = GOOGLE_SERVICE_IDS.find((id) => id !== service && googleState(id, this.now()) !== "none" && deps.store.get(signedInWithKey(id)) === from);
+    const other = GOOGLE_SERVICE_IDS.find((id) => id !== service && deps.store.get(endedKey(id)) !== "yes" && googleState(id, this.now()) !== "none" && deps.store.get(signedInWithKey(id)) === from);
     if (other !== undefined) {
       const sentence = `${DISCONNECTED} Google still lists Voice Agent, because ${GOOGLE_SERVICES[other].label} uses it.`;
       return this.ended(service, { ok: true, sentence, log: "disconnected; Google not told, the other is still signed in" });
@@ -205,6 +214,7 @@ export class GoogleSignIn {
       const saved = await deps.save({ [tokenKey]: answer.refreshToken });
       if (!saved.ok) return { ok: false, sentence: SAVE_FAILED, log: "signed in, but the sign-in could not be kept" };
       deps.store.set(signedInWithKey(service), client.id);
+      deps.store.set(endedKey(service), "");
       return { ok: true, sentence: SIGNED_IN, log: `signed in with ${client.own ? "her own" : "the app's"} Google setup` };
     };
 

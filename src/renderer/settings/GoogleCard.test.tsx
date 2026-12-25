@@ -20,7 +20,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-async function show(google: Partial<GoogleView>, canRestart = true) {
+async function show(google: Partial<GoogleView>, canRestart = true, since?: Partial<GoogleView>) {
   const w = { calls: [] as unknown[][], next: { ...VIEW, ...google }, reloads: 0, restarts: 0 };
   const answer = (...call: unknown[]) => {
     w.calls.push(call);
@@ -39,6 +39,7 @@ async function show(google: Partial<GoogleView>, canRestart = true) {
     canRestart,
     view: { GOOGLE_CLIENT_ID: { secret: true, set: false, source: null }, GOOGLE_CLIENT_SECRET: { secret: true, set: false, source: null } },
   } as unknown as SettingsPayload;
+  if (since !== undefined) w.next = { ...w.next, ...since };
   host = document.createElement("div");
   root = createRoot(host);
   await act(async () =>
@@ -46,6 +47,8 @@ async function show(google: Partial<GoogleView>, canRestart = true) {
       <GoogleCard payload={payload} spot={null} onSaved={() => undefined} reload={async () => void (w.reloads += 1)} onRestart={() => void (w.restarts += 1)} />,
     ),
   );
+  await act(async () => vi.advanceTimersByTimeAsync(10));
+  expect(w.calls.splice(0)).toEqual([["google"]]);
   const head = host.querySelector<HTMLButtonElement>(".card-head")!;
   // One that is waiting is open already, however the page was left.
   expect(head.getAttribute("aria-expanded")).toBe(String(w.next.waiting !== null));
@@ -60,6 +63,13 @@ const press = async (b: HTMLButtonElement | null) => {
 };
 
 describe("the Google card", () => {
+  it("shows a sign-in that Google ended while the window was open", async () => {
+    await show({ services: [{ id: "calendar", state: "connected" }, { id: "email", state: "connected" }] }, true,
+      { services: [{ id: "calendar", state: "connected" }, { id: "email", state: "again" }] });
+    expect(button(row("email"), "Sign in again")).not.toBeNull();
+    expect(button(row("calendar"), "Sign in again")).toBeNull();
+  });
+
   it("has a button for each sign-in, and says what each is for: email's text goes to OpenAI", async () => {
     const w = await show({});
     expect(row("email").textContent).toMatch(/can't send, delete or mark anything\. What it reads goes to OpenAI/);

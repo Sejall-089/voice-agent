@@ -30,7 +30,8 @@ export interface GoogleApiOptions {
 export class GoogleApi {
   constructor(private readonly options: GoogleApiOptions) {}
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // `again`: the second try, after Google turned an access token down.
+  async request<T>(method: string, path: string, body?: unknown, again = false): Promise<T> {
     const { service, base, auth, fetchFn } = this.options;
     const token = await auth.getAccessToken();
 
@@ -49,10 +50,11 @@ export class GoogleApi {
     }
 
     if (response.status === 401) {
-      // The token was accepted when we got it and is being refused now. Drop it so the next
-      // instruction fetches a fresh one instead of confidently reusing something Google has
-      // already said no to — and tell the user in the one word that fits: expired.
+      // The token was accepted when we got it and is being refused now, so nothing was done. Drop it and ask for a fresh
+      // one, once: if the sign-in itself is over, that is where Google says so, and the Accounts page then offers to sign
+      // in again. Refused a second time, it is told in the one word that fits: expired.
       auth.invalidate();
+      if (!again) return await this.request<T>(method, path, body, true);
       throw googleAuthError("expired", service);
     }
     if (!response.ok) throw classify(service, response.status, await response.text());

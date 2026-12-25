@@ -825,10 +825,10 @@ app.whenReady().then(async () => {
     log: (line) => console.log(line),
   });
   const calendar =
-    google.credentials("calendar") === null ? null : new GoogleCalendar({ auth: new GoogleAuth({ credentials: () => google.credentials("calendar") }) });
+    google.credentials("calendar") === null ? null : new GoogleCalendar({ auth: new GoogleAuth({ credentials: () => google.credentials("calendar"), onEnded: (token) => google.endedAtGoogle("calendar", token) }) });
   // M47 part 2. Her inbox, a sign-in of its own.
   const inbox =
-    google.credentials("email") === null ? null : new GmailInbox({ auth: new GoogleAuth({ service: "email", credentials: () => google.credentials("email") }) });
+    google.credentials("email") === null ? null : new GmailInbox({ auth: new GoogleAuth({ service: "email", credentials: () => google.credentials("email"), onEnded: (token) => google.endedAtGoogle("email", token) }) });
   // M14: same gate shape again — a capability the app cannot exercise is never offered.
   const synthesizer = createSynthesizer(config);
   speechEngine = synthesizer;
