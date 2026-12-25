@@ -1,8 +1,8 @@
 import { UserFixableError } from "../../core/errors.ts";
 import { settleDraft, settleSchedule } from "../../core/routines/draft.ts";
-import { routineItem, type RoutineItem, type RoutineReply } from "../../core/routines/page.ts";
+import { quittingLoses, routineItem, type RoutineItem, type RoutineReply } from "../../core/routines/page.ts";
 import type { RoutineStore } from "../../core/routines/RoutineStore.ts";
-import { localNow, slotNow } from "../../core/routines/schedule.ts";
+import { localNow, nextSlot, slotNow } from "../../core/routines/schedule.ts";
 import { UndoDeletes, type UndoDeletesDeps } from "../settings/undoDeletes.ts";
 import { NOT_CHECKED, type Routines } from "./routineKeeper.ts";
 import { NO_SUCH_ROUTINE, type RoutineRunner } from "./RoutineRunner.ts";
@@ -56,6 +56,20 @@ export class RoutinesPage {
           waiting: runner.isWaiting(routine.id),
         }),
       );
+  }
+
+  // For the question before quitting.
+  quittingLoses(): string | null {
+    const { store, deletes } = this.deps;
+    const now = localNow(this.deps.now());
+    const next = store
+      .list()
+      .filter(({ id }) => !deletes.hidden().has(id))
+      .map((routine) => nextSlot(routine, now, (slot) => store.hasRun(routine.id, slot)))
+      .filter((slot) => slot !== null)
+      // Slots sort as text.
+      .sort();
+    return quittingLoses(next[0] ?? null, now);
   }
 
   runNow(id: string): RoutineReply {

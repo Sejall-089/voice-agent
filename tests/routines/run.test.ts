@@ -113,6 +113,8 @@ describe("not on time", () => {
     await w.tickAt(at(29, 8, 1));
     expect(w.model.asked).toEqual([]);
     expect(w.outcomes()).toEqual([{ id: "news", slot: "2026-12-28 09:00", outcome: "missed" }]);
+    // Said on the page only: it runs again.
+    expect(w.rows()).toEqual([]);
   });
 
   it("by the hour, asleep over three of them: the latest once, and the others are only written down", async () => {

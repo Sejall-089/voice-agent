@@ -71,6 +71,27 @@ describe("the list", () => {
   });
 });
 
+describe("before quitting", () => {
+  it("the soonest of those that are on, and nothing when none is due", () => {
+    const w = world({ now: at(28, 8, 0) });
+    expect(w.page.quittingLoses()).toBeNull();
+    w.add("evening", { schedule: weekly([0, 1, 2, 3, 4, 5, 6], 18 * 60) });
+    w.add("paused", { schedule: weekly([1], 9 * 60), paused: true });
+    w.add("deleted", { schedule: weekly([1], 10 * 60) });
+    w.add("later", { schedule: weekly([2], 9 * 60) });
+    w.page.delete("deleted");
+    const said = (when: string) => `Your next routine is ${when}, and it won't run while Voice Agent is closed.`;
+    expect(w.page.quittingLoses()).toBe(said("today at 6:00 PM"));
+    w.store.claim("evening", "2026-12-28 18:00", "done", at(28, 18, 0));
+    w.clock.now = at(28, 18, 0);
+    expect(w.page.quittingLoses()).toBe(said("tomorrow at 9:00 AM"));
+    for (const id of ["evening", "later"]) w.page.setPaused(id, true);
+    expect(w.page.quittingLoses()).toBeNull();
+    w.add("new year", { schedule: { rule: { kind: "month", day: 31 }, times: [540] }, activeFrom: "2026-12-31 20:00" });
+    expect(w.page.quittingLoses()).toBe(said("on 31 Jan at 9:00 AM"));
+  });
+});
+
 describe("Pause and Run now", () => {
   it("paused doesn't run; resumed after its time, it waits for the next day", async () => {
     const w = world({ now: at(28, 8, 0) });
@@ -119,6 +140,14 @@ describe("an edit", () => {
     expect(await w.page.edit("news", given)).toEqual({ ok: false, sentence });
     expect(w.checks).toEqual([]);
     expect(w.store.get("news")!.what).toBe(NEWS);
+  });
+
+  it("a new time for one every other week leaves its weeks as they were", async () => {
+    const w = world({ now: at(28, 8, 0) });
+    const rule = { kind: "week", days: [2], every: 2, from: "2026-12-21" } as const;
+    w.add("news", { schedule: { rule, times: [540] } });
+    expect(await w.page.edit("news", { ...EDIT, when: { ...TUESDAY, everyWeeks: 2 } })).toEqual({ ok: true });
+    expect(w.store.get("news")!.schedule).toEqual({ rule, times: [630] });
   });
 
   it("refused by the check, over the limit, or failing: nothing is saved, and it says why", async () => {

@@ -1,4 +1,4 @@
-import { fieldsOf, localNow, nextInWords, pastInWords, scheduleInWords, type LocalNow, type ScheduleFields } from "./schedule.ts";
+import { fieldsOf, localNow, nextInWords, pastInWords, scheduleInWords, slotInWords, type LocalNow, type ScheduleFields } from "./schedule.ts";
 import { sendsInWords } from "./draft.ts";
 import type { Routine, RoutineRun, RunOutcome } from "./RoutineStore.ts";
 
@@ -56,6 +56,14 @@ export function lastInWords(run: RoutineRun, now: LocalNow, waiting: boolean): {
   return { text: `Last run: ${when}, ${ENDED[run.outcome]}`, needsYou: false };
 }
 
+// In the middle of a sentence.
+const inside = (when: string): string => when.replace(/^(Today|Tomorrow|Next)/, (word) => word.toLowerCase());
+
+// What quitting loses, or null when nothing is due.
+export function quittingLoses(next: string | null, now: LocalNow): string | null {
+  return next === null ? null : `Your next routine is ${/^\d/.test(slotInWords(next, now)) ? "on " : ""}${inside(slotInWords(next, now))}, and it won't run while Voice Agent is closed.`;
+}
+
 export function routineItem(
   routine: Routine,
   now: LocalNow,
@@ -63,11 +71,12 @@ export function routineItem(
 ): RoutineItem {
   const { schedule } = routine;
   const sends = sendsInWords(routine.sends);
+  const next = nextInWords(routine, now, runs.hasRun);
   return {
     id: routine.id,
     what: routine.what,
     schedule: scheduleInWords(schedule),
-    next: nextInWords(routine, now, runs.hasRun)?.replace(/^(Today|Tomorrow|Next)/, (word) => word.toLowerCase()) ?? null,
+    next: next === null ? null : inside(next),
     asks: sends === null ? null : `Asks you before each ${sends}`,
     paused: routine.paused,
     last: runs.last === null ? null : lastInWords(runs.last, now, runs.waiting),

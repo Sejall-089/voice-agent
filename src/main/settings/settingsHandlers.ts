@@ -164,6 +164,7 @@ export interface RoutinesDeps {
   edit(id: string, given: { what: unknown; when: unknown }): Promise<RoutineReply>;
   delete(id: string): RoutineReply;
   undo(id: string): boolean;
+  quittingLoses(): string | null;
 }
 
 export interface HistoryDeps {
@@ -523,9 +524,11 @@ export function createSettingsIpc(
       return { ok, sentence, hotkey: deps.hotkey.choice() } satisfies HotkeyReply;
     }),
 
-    // M42c. The only way to close the app besides Task Manager. Asks once more when work would be lost.
+    // M42c. The only way to close the app besides Task Manager. Asks once more, in one question, when work would be lost or
+    // a routine would not run.
     "settings:quit": guarded("quit", async (anyway) => {
-      if (anyway !== true && deps.app.busy()) return { quitting: false, sentence: QUIT_BUSY } satisfies QuitReply;
+      const loses = [deps.app.busy() ? QUIT_BUSY : null, deps.routines()?.quittingLoses() ?? null].filter((why) => why !== null);
+      if (anyway !== true && loses.length > 0) return { quitting: false, sentence: loses.join(" ") } satisfies QuitReply;
       deps.log("[settings] quit");
       deps.app.quit();
       return { quitting: true } satisfies QuitReply;

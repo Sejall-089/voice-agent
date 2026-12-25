@@ -204,6 +204,9 @@ describe("refused before anything is asked", () => {
     const outcome = await w.run(ASK);
     expect([outcome.status, outcome.result, w.asked.length]).toEqual(["refused", TOO_MANY, 1]);
     expect(w.store.list()).toHaveLength(MAX_ROUTINES);
+    // One saved while her yes was waited for took the last place.
+    expect(w.keeper.save({ what: NEWS, schedule: weekly([1], 540), sends: [] })).toEqual({ ok: false, sentence: TOO_MANY });
+    expect(w.store.list()).toHaveLength(MAX_ROUTINES);
   });
 
   it("OpenAI can't be reached for the check", async () => {

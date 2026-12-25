@@ -91,6 +91,7 @@ function world(
     // M42c
     openai?: OpenAiCheck;
     busy?: boolean;
+    quittingLoses?: string;
     // M39g
     jobs?: JobRecord[];
     copyFails?: boolean;
@@ -279,6 +280,7 @@ function world(
               edit: async (id, given) => (calls.push(`routines:edit:${id}:${JSON.stringify(given)}`), { ok: false, sentence: "No." }),
               delete: (id) => (calls.push(`routines:delete:${id}`), { ok: true }),
               undo: (id) => (calls.push(`routines:undo:${id}`), true),
+              quittingLoses: () => options.quittingLoses ?? null,
             },
       hotkeys: () => [{ label: "Open the notch and listen", keys: "Ctrl+Shift+Space" }],
       hotkey: {
@@ -1243,6 +1245,15 @@ describe("quitting and the hotkey", () => {
     expect(await busy.call("settings:quit", false)).toEqual({ quitting: false, sentence: QUIT_BUSY });
     expect(busy.calls).toEqual([]);
     expect(await busy.call("settings:quit", true)).toEqual({ quitting: true });
+  });
+
+  it("a routine that would not run is asked about too, in the same question", async () => {
+    const loses = "Your next routine is today at 6:00 PM, and it won't run while Voice Agent is closed.";
+    const w = world({ quittingLoses: loses });
+    expect(await w.call("settings:quit", false)).toEqual({ quitting: false, sentence: loses });
+    expect(w.calls).toEqual([]);
+    expect(await world({ busy: true, quittingLoses: loses }).call("settings:quit", false)).toEqual({ quitting: false, sentence: `${QUIT_BUSY} ${loses}` });
+    expect(await w.call("settings:quit", true)).toEqual({ quitting: true });
   });
 
   it("passes the choice on, and the answer back", async () => {

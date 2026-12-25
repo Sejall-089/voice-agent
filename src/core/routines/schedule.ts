@@ -351,9 +351,8 @@ export function firstDate(rule: Rule, today: string): string | null {
   return null;
 }
 
-// "Today at 9:00 AM", "Tomorrow at 9:00 AM", "Monday at 9:00 AM", "1 Feb at 9:00 AM", or null while paused and when none is left.
-// `taken`: has that slot been dealt with?
-export function nextInWords(routine: Timed, now: LocalNow, taken: (slot: string) => boolean): string | null {
+// The next slot it will run at, or null while paused and when none is left. `taken`: has that slot been dealt with?
+export function nextSlot(routine: Timed, now: LocalNow, taken: (slot: string) => boolean): string | null {
   if (routine.paused) return null;
   const { rule, times } = routine.schedule;
   const due = dueSlots(routine, now)[0];
@@ -364,15 +363,25 @@ export function nextInWords(routine: Timed, now: LocalNow, taken: (slot: string)
       // One whose time has just come is still next until its run is claimed.
       return slot > routine.activeFrom && (ahead > 0 || time > now.minutes || slot === due) && !taken(slot);
     });
-    if (time !== undefined) {
-      const day = NAMES[weekdayOf(date)];
-      const when = ahead === 0 ? "Today" : ahead === 1 ? "Tomorrow" : ahead < 7 ? day : ahead === 7 ? `Next ${day}` : dayAndMonth(date);
-      return `${when} at ${timeInWords(time)}`;
-    }
+    if (time !== undefined) return slotAt(date, time);
     // A clock put back can leave every slot of a day taken. Far enough ahead there is nothing to say.
     if (ahead > 366) return null;
   }
   return null;
+}
+
+// "Today at 9:00 AM", "Tomorrow at 9:00 AM", "Monday at 9:00 AM", "1 Feb at 9:00 AM".
+export function slotInWords(slot: string, now: LocalNow): string {
+  const date = slot.slice(0, 10);
+  const ahead = daysBetween(now.date, date);
+  const day = NAMES[weekdayOf(date)];
+  const when = ahead === 0 ? "Today" : ahead === 1 ? "Tomorrow" : ahead < 7 ? day : ahead === 7 ? `Next ${day}` : dayAndMonth(date);
+  return `${when} at ${timeInWords(minutesOf(slot))}`;
+}
+
+export function nextInWords(routine: Timed, now: LocalNow, taken: (slot: string) => boolean): string | null {
+  const slot = nextSlot(routine, now, taken);
+  return slot === null ? null : slotInWords(slot, now);
 }
 
 // A once-only routine whose last time has come: it never runs again.
