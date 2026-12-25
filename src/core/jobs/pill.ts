@@ -32,7 +32,7 @@ export type { CompactTone, JobService, PillAction, PillCompact, PillItem, PillMo
 //   didn't finish  red: "Didn't work", "Expired", "Interrupted", "Stopped partway". Stays until
 //               each is seen, as before (`isShown`).
 //   running     a spinner and a verb ("Sending", "Reading", "Working").
-//   done        blue "Answer ready", until its list has been opened with it in it — then a
+//   done        blue "Answer ready", or "Routine: " and her words after a routine's run (M47), until its list has been opened with it in it — then a
 //               minute more (M26).
 //   hidden      no window at all.
 //
@@ -441,7 +441,9 @@ function wordOf(job: JobView): { word: string; tone: CompactTone; spinner: boole
         ? { word: "Cancelling", tone: "working", spinner: true }
         : { word: verbOf(job.tool), tone: "working", spinner: true };
     case "done":
-      return { word: "Answer ready", tone: "blue", spinner: false };
+      // A routine's run names the routine (M47 F1): nobody has just asked, so "Answer ready" answers nothing. Cut short by the
+      // page's own ellipsis.
+      return { word: job.routineId == null ? "Answer ready" : `Routine: ${clip(job.instruction, TITLE_CHARS)}`, tone: "blue", spinner: false };
     case "failed":
       return { word: "Didn't work", tone: "red", spinner: false };
     case "expired":

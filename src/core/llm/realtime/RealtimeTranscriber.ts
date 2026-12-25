@@ -75,7 +75,7 @@ export class RealtimeTranscriber implements Transcriber {
     if (press === null) return this.local(clip, null);
 
     const session = await press.ready();
-    if (session === null) return this.local(clip, REALTIME_NOT_USED, new RealtimeError("connect", "unavailable"));
+    if (session === null) return this.local(clip, REALTIME_NOT_USED, new RealtimeError("connect", press.whyNot() ?? "unavailable"));
 
     // M41c. Streamed as it was spoken: only the commit is left. Any failure here is after audio
     // went, so whisper hears the WAV and the bar says the recording reached OpenAI.

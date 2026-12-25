@@ -17,6 +17,7 @@ describe("on time", () => {
 
     await w.tickAt(at(28, 9, 0, 20));
     expect(w.rows()).toEqual([{ state: "done", result: "Three things happened.", note: null }]);
+    expect(w.pill.view().compact?.word).toBe("Routine: tell me the top AI news");
     await w.tickAt(at(28, 9, 0, 50));
     await w.tickAt(at(28, 21, 0));
     expect(w.searches).toEqual(["top AI news"]);

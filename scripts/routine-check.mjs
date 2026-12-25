@@ -260,6 +260,8 @@ async function page() {
   check((await shows("news", "Next: today at 9:00 AM")) === true, "a routine is listed with its next run", (await row("news")).replace(/\s+/g, " "));
   await press("news", "Run now");
   check((await shows("news", "Last run: today at 8:0")) === true && (await row("news")).includes("done"), "Run now ran it, and the page says so by itself");
+  const label = `document.querySelector(".word")?.textContent ?? document.querySelector(".dot")?.getAttribute("aria-label") ?? ""`;
+  check((await until(async () => String(await inPage("pill", label)).startsWith("Routine: "), 8_000)) === true, "the notch names the routine, not an answer", String(await inPage("pill", label)));
   await press("post", "Run now");
   check((await shows("post", "Waiting for your yes in the notch", 15_000)) === true, "a message waits for her yes, and the page says so");
   const look = process.argv.find((arg) => arg.startsWith("--look="))?.slice(7);

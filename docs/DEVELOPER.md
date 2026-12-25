@@ -636,7 +636,7 @@ hotkey again, it carries on in the background while you say the next thing.
   amber, beside the app's logo, and a short **chime** plays. (Until M39d this was a status pill at
   the bottom right.)
 - **The notch names the most urgent job** in one word: a spinner and *Sending*, amber *Needs
-  your OK*, blue *Answer ready*, red *Didn't work*, and "+N" for the others. After 4 seconds the
+  your OK*, blue *Answer ready* (after a routine's run, *Routine:* and your words), red *Didn't work*, and "+N" for the others. After 4 seconds the
   word folds to the logo and a coloured dot. The island covers it while the island is up.
 - **Rest the pointer on the notch** to see the list (a click works too). **Review…** opens the
   same confirm dialog as always — the notch itself never approves anything. **Resume** brings

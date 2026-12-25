@@ -1,6 +1,7 @@
 # M47: live checklist (routines, and starting with Windows)
 
-> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script
+> **RUN BY SEJAL 2026-12-25: 10 of 12 ticked, 2 open** (5.2, whose fix waits for the re-watch; 5.3, not reported). Two findings, both fixed; the re-watch is
+> at the end. A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script
 > earns a tick. An open box means *not seen by a person*, not *failing*.
 >
 > A routine is something the app does by itself at a time you choose. Look-ups run alone; a Slack message or a new issue waits for your yes
@@ -32,41 +33,42 @@ Stop and say so at once only if something is sent that you didn't approve, or th
 
 ## 1. Making one
 
-- [ ] **1.1** Say it, don't type: **"Every day at [in two minutes], tell me the top AI news."**
+- [x] **1.1** *(2026-12-25: "worked right")* Say it, don't type: **"Every day at [in two minutes], tell me the top AI news."**
       **Expect:** a window asks "Save this routine?" with the right days, the right time with AM or PM, and your own words below. The button says **Save routine**. Press it.
       The answer says when it runs next. What could be wrong: the time misheard, or words of its own in place of yours.
       *(Log: `[routines] checked: ok, sends with nothing`, then `saved`.)*
-- [ ] **1.2** Type: **"Every morning, summarise my unread email."**
+- [x] **1.2** *(2026-12-25: "worked right")* Type: **"Every morning, summarise my unread email."**
       **Expect:** no window. It says a routine can't use your email, or can't read or write it yet.
       *(Log: `[routines] checked: refused`.)*
-- [ ] **1.3** Type: **"Every hour, tell me the time."**
+- [x] **1.3** *(2026-12-25: "worked right")* Type: **"Every hour, tell me the time."**
       **Expect:** it says a routine runs at most once a day.
 
 ## 2. It runs by itself
 
-- [ ] **2.1** Before the time you chose in 1.1, open Notepad and keep typing until it has passed.
+- [x] **2.1** *(2026-12-25: "worked right")* Before the time you chose in 1.1, open Notepad and keep typing until it has passed.
       **Expect:** your typing is never interrupted and no window opens. The notch shows it working, one chime plays, and the news is in the notch. It isn't read aloud.
       It may start up to 30 seconds after the minute.
       *(Log: `[routines] r-…: … started as job-…`, then `ended, done`. `routine-check` showed no window took the keyboard; whether it disturbs you is yours to say.)*
 
 ## 3. One that posts to Slack
 
-- [ ] **3.1** Type: **"Every day at [in two minutes], post hello from my routine to #social."** Save it: the window should also say "It will ask you before each Slack message."
+- [x] **3.1** *(2026-12-25: "worked right")* Type: **"Every day at [in two minutes], post hello from my routine to #social."** Save it: the window should also say "It will ask you before each Slack message."
       Then wait.
       **Expect:** one chime, and the notch says it is waiting for you. Nothing is in Slack yet. Press **Review**: the window shows the exact message and "Prepared at …". Press **Cancel**.
       Nothing is posted.
-- [ ] **3.2** Open the app's window (the gear), then **Routines**. Press **Run now** (the triangle) on the Slack one. When it waits, press **Review**, then **Send**.
+- [x] **3.2** *(2026-12-25: "worked right")* Open the app's window (the gear), then **Routines**. Press **Run now** (the triangle) on the Slack one. When it waits, press **Review**, then **Send**.
       **Expect:** the message is in Slack once, worded as the window showed it. *(This is a real message. Delete it in Slack afterwards.)*
 
 ## 4. The Routines page, and a sleeping PC
 
-- [ ] **4.1** On the page: pause the Slack routine, resume it, then edit it (the pencil): change a day and press **Save**.
+- [x] **4.1** *(2026-12-25: "worked right")* On the page: pause the Slack routine, resume it, then edit it (the pencil): change a day and press **Save**.
       **Expect:** each change shows at once, and saving takes a few seconds ("Checking…"). The page looks like the mockup you approved.
-- [ ] **4.2** Delete the Slack routine, press **Undo**, then delete it again and leave it.
+- [x] **4.2** *(2026-12-25: "worked right")* Delete the Slack routine, press **Undo**, then delete it again and leave it.
       **Expect:** it comes back once, then stays gone.
-- [ ] **4.3** Edit the news routine to run **in three minutes**, and put the PC to sleep (Start, Power, Sleep). Wake it about ten minutes later and sign in.
+- [x] **4.3** *(2026-12-25: "worked right")* Edit the news routine to run **in three minutes**, and put the PC to sleep (Start, Power, Sleep). Wake it about ten minutes later and sign in.
       **Expect:** within a minute it runs, and its row in the notch says "Late: this was for …".
       *(Log: `started as job-…, N minutes late`. The clock was moved by script; a PC really asleep was not tested.)*
+      **From the log, afterwards:** the run started at 1:45:03 PM, on time, and Windows records no sleep before 1:51 PM. So a late run after a real sleep was still not seen.
 
 ## 5. Starting with Windows (the installed app)
 
@@ -80,7 +82,7 @@ Start-Process "dist\Voice-Agent-Setup-1.0.0-beta.5.exe"
 
 Windows warns that it isn't signed, as before. If the installed app has never had your OpenAI key, add it first: nothing starts with Windows until there is one.
 
-- [ ] **5.1** Open **Routines** in its window.
+- [x] **5.1** *(2026-12-25: "worked right")* Open **Routines** in its window.
       **Expect:** "Start Voice Agent with Windows" is already ticked, with nothing in orange under it.
       *(Log: `start with Windows: turned on, as by default`.)*
 - [ ] **5.2** Sign out of Windows and in again (Start, your picture, Sign out). Wait half a minute.
@@ -100,4 +102,28 @@ Windows warns that it isn't signed, as before. If the installed app has never ha
 
 **Findings**
 
-(none yet)
+- **F1 (2026-12-25).** "when routine happens, it should not say answer ready, instead something about the routine info". Nobody had just asked anything, so "Answer
+  ready" told her nothing. **Fixed:** a routine's finished run says "Routine: " and her own words, cut with "…" when long. Waiting ("Needs your OK") and failed
+  ("Didn't work") are as before, and so are jobs she asks for herself. Not re-watched yet.
+- **F2 (2026-12-25), box 5.2.** After signing in again, the hotkey said "Couldn't transcribe that: OpenAI Realtime failed while connecting (unavailable)."
+  **Cause:** there was no internet yet. The app had started with no window, as it should. Her three presses, 28 to 54 seconds later, found no way to OpenAI (the log:
+  `timeout`, `ENOTFOUND`, `timeout`), and Windows' own record shows the Wi-Fi drop and join again right after the third. The installed app has no speech files of
+  its own to use instead. **Fixed:** what it says. The reason was known and thrown away; it now says "I can't reach OpenAI. Check your internet connection, then try
+  again.", and a rejected key says that. Nothing was sent or lost. Not re-watched yet.
+
+## Re-watch, after the fixes
+
+About 5 minutes. Quit the app, then install the new build over the one you have:
+
+```powershell
+Start-Process "dist\Voice-Agent-Setup-1.0.0-beta.5.exe"
+```
+
+- [ ] **R1** (F1) On the Routines page, press **Run now** on the news routine and watch the notch.
+      **Expect:** when it finishes, "Routine: " and the start of your words, for about 4 seconds, then the dot.
+      *(Log: `[routines] r-…: manual … ended, done`.)*
+- [ ] **R2** (F2) Turn Wi-Fi off, press Alt+Space, say anything and press Enter. Then turn it on again.
+      **Expect:** "I can't reach OpenAI. Check your internet connection, then try again."
+      *(Log: `[realtime] not connected (…)`. This is the same fault as after signing in, without signing out again.)*
+- [ ] **R3** (5.3, not reported) Untick **Start Voice Agent with Windows** on the Routines page, look at Task Manager's **Startup apps**, then tick it again.
+      **Expect:** Voice Agent goes from the list, and comes back.

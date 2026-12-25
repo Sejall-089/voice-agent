@@ -454,6 +454,18 @@ export function accountProblem(code: unknown, type?: unknown): string | null {
 // `code` is a short token from the API (`invalid_api_key`, `timeout`, `closed`), checked to be
 // one. The API's own MESSAGE is never kept: recon (M37a) found a wrong key's error quoting the
 // key, masked. `type` repeats the phase so the console's `describeFailure` prints it.
+// A system's codes for a request that never got anywhere.
+export const NO_CONNECTION_CODES: ReadonlySet<string> = new Set([
+  "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+// M47 F2: just signed in to Windows, with the Wi-Fi not up yet, she was told "OpenAI Realtime failed while connecting (unavailable)."
+export const CANT_REACH_OPENAI = "I can't reach OpenAI. Check your internet connection, then try again.";
+
+// `timeout` is a missing connection only while connecting: later on, something was already sent.
+const cantReach = (phase: RealtimePhase, code: string): boolean =>
+  phase === "connect" && (NO_CONNECTION_CODES.has(code) || code === "timeout" || code === "unreachable");
+
 export type RealtimePhase = "connect" | "transcribe" | "plan";
 
 export class RealtimeError extends Error {
@@ -465,7 +477,12 @@ export class RealtimeError extends Error {
     code: string,
   ) {
     const safe = /^[a-z0-9_.-]{1,64}$/i.test(code) ? code : "error";
-    super(accountProblem(safe) ?? `OpenAI Realtime failed while ${phase === "connect" ? "connecting" : phase === "transcribe" ? "transcribing" : "planning"} (${safe}).`);
+    super(
+      accountProblem(safe) ??
+        (cantReach(phase, safe)
+          ? CANT_REACH_OPENAI
+          : `OpenAI Realtime failed while ${phase === "connect" ? "connecting" : phase === "transcribe" ? "transcribing" : "planning"} (${safe}).`),
+    );
     this.name = "RealtimeError";
     this.type = phase;
     this.code = safe;

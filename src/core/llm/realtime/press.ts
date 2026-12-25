@@ -18,6 +18,7 @@ export interface RealtimePressOptions {
 export class RealtimePress {
   private session: RealtimeSession | null = null;
   private ended = false;
+  private why: string | null = null;
   private readonly ready_: Promise<RealtimeSession | null>;
   // M41c. The recording as it is spoken, when "Send while I speak" is on; null otherwise.
   readonly stream: RealtimeStream | null;
@@ -48,7 +49,10 @@ export class RealtimePress {
           resolve(null);
           return;
         }
-        if (session === null && code !== undefined) onUnavailable(code);
+        if (session === null && code !== undefined) {
+          this.why = code;
+          onUnavailable(code);
+        }
         this.session = session;
         // M41c. The kept chunks go now, BEFORE `ready()` answers anyone.
         if (session === null) stream?.unavailable();
@@ -74,6 +78,11 @@ export class RealtimePress {
   async ready(): Promise<RealtimeSession | null> {
     const session = await this.ready_;
     return this.ended ? null : session;
+  }
+
+  // Why there was never a connection: a code, or null when there was one, or none was waited for.
+  whyNot(): string | null {
+    return this.why;
   }
 
   // Stop using it: a step failed, so the rest of this instruction goes the local way.

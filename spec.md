@@ -2251,7 +2251,7 @@ black notch, drawn as one SVG path like the island (`notchPath`), holding:
   | waiting for the screen (foreground-only) | "Needs you" | amber |
   | running | its verb beside a spinner ("Sending", "Summarizing", "Creating"…, fixed per tool; "Working" otherwise), or "Cancelling" | white |
   | queued | "Queued" | white |
-  | done | "Answer ready" | blue |
+  | done | "Answer ready"; after a routine's run, "Routine: " and her words, cut with "…" (M47) | blue |
   | failed / expired / interrupted | "Didn't work" / "Expired" / "Interrupted" | red |
   | cancelled after a step ran | "Stopped partway" | red |
 
@@ -2261,10 +2261,10 @@ Urgency, most first: waiting, then what did not finish, then running or queued, 
 equals the most recently changed. A job cancelled before any step ran is never counted. **The
 full label shows for 4 s (`LABEL_MS`) after what it says changes** (the top job, its word, or N),
 then folds to the icon and a dot in the word's colour (96 px wide; the word stays as the dot's
-`aria-label`). A finished job therefore **peeks** "Answer ready" for 4 s; the notch itself stays
+`aria-label`). A finished job therefore **peeks** "Answer ready" (or its routine, M47) for 4 s; the notch itself stays
 until the job has been seen, as below (M26's rule is kept: done stays until seen). Every word fits
 whole at 280 px with a logo and "+12", in a real window (`scripts/jobs-notch-label-recon.cjs`,
-144 of 144). Until M39d the label was every group counted ("1 running · 2 done"), measured
+144 of 144; 168 of 168 since M47, a long routine cut with "…"). Until M39d the label was every group counted ("1 running · 2 done"), measured
 off-screen at its natural width (M27); that label and its measuring round trip are gone.
 
 **A notice** (M39d): a fixed sentence shown in the notch for 4 s (`NOTICE_MS`) with no icon. Two
@@ -4862,8 +4862,8 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
         control, shown with a countdown, and confirmed unless the step is harmless. Recon and an
         eval first, on her say.
   - [ ] **M47 — routines and launch at login** (v1's M46). Taken before M46 on Sejal's say, 2026-12-25.
-        **Started 2026-12-25; plan approved** (`docs/M47-plan.md`). Parts M47a to M47g, all built 2026-12-25. Waiting for the live
-        checklist (`docs/M47-live-checklist.md`).
+        **Started 2026-12-25; plan approved** (`docs/M47-plan.md`). Parts M47a to M47g, all built 2026-12-25. Live pass the same day: 10 of 12
+        boxes, two findings, both fixed; three re-watch boxes are open (`docs/M47-live-checklist.md`).
         - **What it is:** ARCHITECTURE.md §4p. Parts: M47a scope and two recon scripts, M47b schedule, store, menu and jobs, M47c running them, M47d making one by
           asking, M47e the Routines page, M47f starting with Windows.
         - **Checked by script** (`scripts/routine-check.mjs`, the built app at a clock it sets, stand-ins for OpenAI and Slack): a run on time with one search
@@ -4885,7 +4885,11 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
           quotes even with no space in it, as `build/installer.nsh` compares. Electron lists the entry by its name, on or off, and says off after Task Manager's Disabled;
           turning it on again clears that, and turning it off leaves nothing. Its own `openAtLogin` stays false for an entry with a name of its own, so
           `loginItem.ts` reads `launchItems` instead. No code changed.
-        - **Not proven yet:** the uninstaller taking the entry away, in a real uninstall; a PC really asleep; a time-zone change; the real model making a routine from speech.
+        - **Live findings** (2026-12-25): the notch said "Answer ready" for a run nobody had just asked for, and now names the routine (F1); with no internet just after
+          signing in, the hotkey said "OpenAI Realtime failed while connecting (unavailable)", and now says OpenAI can't be reached and to check the connection (F2: `RealtimePress`
+          keeps why it never connected). **Mutations:** 7 more, 7 caught.
+        - **Not proven yet:** the uninstaller taking the entry away, in a real uninstall; a PC really asleep; a time-zone change. (Box 4.3 passed, but the log shows its
+          run started on time, before the PC slept.)
   - [ ] **M48 — more apps**: add an MCP server, OAuth in the app, several accounts (v1's M47).
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).
   - [ ] **M50 — hosted accounts.** Sign-in, a key-holding proxy, short-lived Realtime tokens,

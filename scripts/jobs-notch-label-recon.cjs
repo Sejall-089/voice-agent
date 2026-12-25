@@ -58,6 +58,9 @@ const WORDS = [
   { word: "Creating", tone: "working", spinner: true, mode: "running" },
   { word: "Queued", tone: "working", spinner: false, mode: "running" },
   { word: "Answer ready", tone: "blue", spinner: false, mode: "done" },
+  // M47: her own words, so the longest is cut with "…" by the page. Everything else must still fit beside it.
+  { word: "Routine: tell me the news", tone: "blue", spinner: false, mode: "done" },
+  { word: "Routine: find the top AI news and post it to the social channel for everyone", tone: "blue", spinner: false, mode: "done", mayCut: true },
   { word: "Didn't work", tone: "red", spinner: false, mode: "failed" },
   { word: "Stopped partway", tone: "red", spinner: false, mode: "failed" },
   { word: "Interrupted", tone: "red", spinner: false, mode: "failed" },
@@ -128,7 +131,7 @@ app.whenReady().then(async () => {
             };
           })()`);
           cases += 1;
-          const bad = read.wordCut || read.contentOverflow || read.outsideBody;
+          const bad = (read.wordCut && w.mayCut !== true) || read.contentOverflow || read.outsideBody;
           if (bad) cut += 1;
           console.log(
             `[recon] ${bad ? "BAD " : "ok  "} ${full ? "full  " : "folded"} ${JSON.stringify(w.word).padEnd(18)} ${service.padEnd(8)} +${more}: ` +

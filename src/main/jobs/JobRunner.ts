@@ -14,6 +14,7 @@ import type { Captured } from "../../core/planner.ts";
 import type { SpeechStore } from "../../core/speechStore.ts";
 import type { ActionLog, LLMClient, PlannerOutcome } from "../../core/types.ts";
 import type { OSShell } from "../shell/OSShell.ts";
+import { NO_CONNECTION_CODES } from "../../core/errors.ts";
 import { createRunInstruction, failureText } from "../runInstruction.ts";
 
 // One instruction becomes one job (M23). This is the call site that used to be
@@ -324,10 +325,6 @@ export function createRoutineJobs(deps: RoutineJobDeps): (job: RoutineJob) => { 
   };
 }
 
-const NO_CONNECTION = new Set([
-  "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT",
-]);
-
 // Did the request never get an answer? The SDKs' own classes for it, or a system error's code, here or in a cause. An
 // answer that said no (a wrong key, no credit left) has a status, and is not this.
 export function neverReached(error: unknown): boolean {
@@ -336,7 +333,7 @@ export function neverReached(error: unknown): boolean {
     if (typeof (at as { status?: unknown }).status === "number") return false;
     if (/^APIConnection(?:Timeout)?Error$/.test(at.constructor.name)) return true;
     const code = (at as { code?: unknown }).code;
-    if (typeof code === "string" && NO_CONNECTION.has(code)) return true;
+    if (typeof code === "string" && NO_CONNECTION_CODES.has(code)) return true;
     at = (at as { cause?: unknown }).cause;
   }
   return false;

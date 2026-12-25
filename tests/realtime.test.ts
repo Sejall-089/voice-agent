@@ -611,8 +611,31 @@ describe("the bar's transcriber: Realtime, with the computer's whisper behind it
 
   it("no whisper to fall back on: the Realtime failure itself, in fixed words", async () => {
     const { transcriber, lines } = setup({ connect: "bad_key" }, { whisper: false });
-    await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("OpenAI Realtime failed while connecting (unavailable).");
+    await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("OpenAI rejected your key. Check it in Settings, under Accounts.");
     expect(lines).toEqual([]);
+  });
+
+  // M47 F2: the first minute after signing in to Windows, as her log had it.
+  it.each(["ENOTFOUND", "ECONNREFUSED", "timeout", "unreachable"])("no whisper and no internet (%s): says to check the connection", async (code) => {
+    const press = new RealtimePress(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      throw new RealtimeError("connect", code);
+    }, 1_000);
+    const transcriber = new RealtimeTranscriber({ press: () => press, transcribeModel: "gpt-transcribe", local: null, notify: () => undefined });
+    await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("I can't reach OpenAI. Check your internet connection, then try again.");
+  });
+
+  it("no answer in time at all is the same", async () => {
+    const press = new RealtimePress(() => new Promise<RealtimeSession>(() => undefined), 5);
+    const transcriber = new RealtimeTranscriber({ press: () => press, transcribeModel: "gpt-transcribe", local: null, notify: () => undefined });
+    await expect(transcriber.transcribe(clip(SPEECH))).rejects.toThrow("I can't reach OpenAI.");
+  });
+
+  it("a connection that failed for another reason, or later on, isn't blamed on the internet", () => {
+    expect(new RealtimeError("connect", "closed_1011").message).toBe("OpenAI Realtime failed while connecting (closed_1011).");
+    expect(new RealtimeError("connect", "http_500").message).not.toContain("internet");
+    expect(new RealtimeError("transcribe", "timeout").message).not.toContain("internet");
+    expect(new RealtimeError("plan", "ECONNRESET").message).not.toContain("internet");
   });
 
   // F7: Sejal's "what is this?" came back from the model as Japanese, though English was asked for.

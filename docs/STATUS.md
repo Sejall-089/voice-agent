@@ -5,7 +5,7 @@ leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 came after it.
-**Tests:** 7,928 passed, 224 skipped, 301 files.
+**Tests:** 7,935 passed, 224 skipped, 301 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
@@ -13,7 +13,7 @@ with the cost stated first.
 ## Next, in this order
 
 1. **M47, routines and launch at login: under way.** The plan is `docs/M47-plan.md`, approved 2026-12-25; the scope is spec.md §2, "Added after v0 (M47)".
-   **Now:** all parts are built (M47a to M47g). It waits for her live checklist. The paid eval ran 2026-12-25, and what it found is fixed.
+   **Now:** all parts are built (M47a to M47g). Her live pass: 10 of 12 boxes, two findings, both fixed. It waits for her re-watch.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).
@@ -22,7 +22,7 @@ with the cost stated first.
 
 | What | Where |
 |---|---|
-| M47, routines and starting with Windows: 12 boxes, about 20 minutes, none looked at | `docs/M47-live-checklist.md` |
+| M47, routines and starting with Windows: the re-watch, 3 boxes, about 5 minutes | `docs/M47-live-checklist.md` |
 | M40, the new hearing model: 8 boxes, none looked at. F7's last box goes with them | `docs/M40-live-checklist.md`, `docs/F7-live-checklist.md` |
 | M41, hear faster: 4.4, 5.3 to 5.5, 6.1, 6.2, 7.6, 7.8 | `docs/M41-live-checklist.md` |
 | The caption shows the sentence as written: 4 boxes | `docs/caption-live-checklist.md` |

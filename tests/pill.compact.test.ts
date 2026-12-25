@@ -86,6 +86,15 @@ describe("the compact notch names the most urgent job", () => {
     }
   });
 
+  it("a routine's finished run names the routine; waiting or failed, it says so as any job does", () => {
+    const routine = { routineId: "r-1", instruction: "tell me the top AI news" };
+    expect(pillView(withJobs([job("done", routine)])).compact).toMatchObject({ word: "Routine: tell me the top AI news", tone: "blue", full: true });
+    expect(pillView(withJobs([job("done", { ...routine, instruction: "news ".repeat(60) })])).compact!.word.length).toBeLessThan(80);
+    expect(pillView(withJobs([job("needs-you", routine)])).compact).toMatchObject({ word: "Needs your OK" });
+    expect(pillView(withJobs([job("failed", routine)])).compact).toMatchObject({ word: "Didn't work" });
+    expect(pillView(withJobs([job("done", { routineId: null })])).compact).toMatchObject({ word: "Answer ready" });
+  });
+
   it("of two equally urgent, the one that changed most recently", () => {
     const older = job("running", { tool: "readEmail", updatedAt: T0 - 5_000 });
     const newer = job("running", { tool: "summarize", updatedAt: T0 });
