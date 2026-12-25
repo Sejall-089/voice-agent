@@ -12,7 +12,7 @@ import { LiveClipboardShell } from "../jobWorld.ts";
 
 // One request through the real planner, its `createRoutine`, the check, the menu and the database, for create.test.ts and
 // the eval. `planning` plans the request and `chat` the check, which in the app are two models with Realtime chosen.
-export function createWorld(options: { planning: LLMClient; chat: LLMClient; confirms?: boolean[]; copied?: string; connectors?: readonly Tool[] }) {
+export function createWorld(options: { planning: LLMClient; chat: LLMClient; confirms?: boolean[]; copied?: string; connectors?: readonly Tool[]; routines?: boolean }) {
   const db = createDatabase(":memory:");
   const memory = new SqliteMemory(db);
   const store = new SqliteRoutineStore(db);
@@ -27,7 +27,7 @@ export function createWorld(options: { planning: LLMClient; chat: LLMClient; con
     },
   };
   const tools = buildRegistry({
-    gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, routines: true, webSearch: true,
+    gmail: true, notion: true, calendar: true, speech: true, pointing: true, jobs: true, routines: options.routines ?? true, webSearch: true,
     connectors: options.connectors ?? [],
   });
   const calendar = new FakeCalendar();

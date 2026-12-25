@@ -32,7 +32,7 @@ export const NOT_IN_A_ROUTINE = "A routine can't do that.";
 export const NOT_SAVED_WITH_THAT = "This routine wasn't saved to send or create that. Edit it on the Routines page.";
 
 const EMAIL = "A routine can't read or write email yet.";
-const CALENDAR_CHANGES = "A routine can't add or move calendar events. It can read your calendar.";
+export const CALENDAR_CHANGES = "A routine can't add or move calendar events. It can read your calendar.";
 const COPIED = "A routine can't use what you copied or what is on your screen.";
 export const NOTHING_TO_READ = COPIED;
 const SCREEN = "A routine can't open or control anything on your screen.";
@@ -58,7 +58,8 @@ const WHY_NOT: Readonly<Record<string, string>> = {
   createRoutine: "A routine can't make another routine.",
 };
 
-export const TASK_NOT_IN_A_ROUTINE: TaskOff = { sentence: SCREEN };
+// The model plans "read me my unread emails" as a task, 3 times in 3 (the M47 eval), so the sentence has to be true of that too.
+export const TASK_NOT_IN_A_ROUTINE: TaskOff = { sentence: "A routine can't use your email, or open or control anything on your screen." };
 
 const refused = (tool: Tool, sentence: string): Tool => {
   // Its own "not set up" button, if it had one, would offer to set up something a routine can't use anyway.

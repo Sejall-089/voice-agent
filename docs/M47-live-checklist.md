@@ -37,7 +37,7 @@ Stop and say so at once only if something is sent that you didn't approve, or th
       The answer says when it runs next. What could be wrong: the time misheard, or words of its own in place of yours.
       *(Log: `[routines] checked: ok, sends with nothing`, then `saved`.)*
 - [ ] **1.2** Type: **"Every morning, summarise my unread email."**
-      **Expect:** no window. It says a routine can't read or write email yet.
+      **Expect:** no window. It says a routine can't use your email, or can't read or write it yet.
       *(Log: `[routines] checked: refused`.)*
 - [ ] **1.3** Type: **"Every hour, tell me the time."**
       **Expect:** it says a routine runs at most once a day.

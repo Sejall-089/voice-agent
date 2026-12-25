@@ -1247,7 +1247,7 @@ A routine is her words, the weekdays and one time (`src/core/routines/`). **Her 
 "today" is that day.
 
 - **Making one** (`createRoutine`, `dangerous`). It is refused in any chain, before the plan starts and again as it runs, so nothing a step read can become a routine.
-  Code checks her own sentence for something that repeats (`request.ts`), and that the saved words are cut from hers, in her order. Then the words are planned by
+  Code checks her own sentence for something that repeats (`request.ts`), and saves that sentence less its schedule: the model's cut when only the schedule is missing from it, else a cut of its own. Then the words are planned by
   the real routine planner over tools with their handlers taken out (`routineKeeper.ts`): what a run would refuse is refused now, and the sending tools the plan used are saved with it.
 - **The menu** (`menu.ts`) is a closed list of names. Everything else stays on it as a stub with a fixed sentence, so the refusal is code's. A send it wasn't saved with is a stub
   too. A read whose risk is raised at run time becomes `dangerous`, never `caution`: nobody is there to hear it announced.

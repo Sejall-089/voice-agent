@@ -97,6 +97,8 @@ describe("refused before anything is asked", () => {
 
   it.each<[string, ToolChoice, string]>([
     ["read me my emails", tool("readEmail"), "A routine can't read or write email yet."],
+    // As the real model plans it, 3 times in 3 (the M47 eval).
+    ["read me my unread emails", { kind: "task" } as ToolChoice, "A routine can't use your email, or open or control anything on your screen."],
     ["summarize this", tool("summarize"), "A routine can't use what you copied or what is on your screen."],
     ["post this to #social", tool("sendMessage", { channel: "#social" }), "A routine can't use what you copied or what is on your screen."],
     ["open Spotify", tool("openApp", { app: "Spotify" }), "A routine can't open or control anything on your screen."],
@@ -109,6 +111,16 @@ describe("refused before anything is asked", () => {
     const w = world({ [`every day at 9 ${what}`]: create({ what }), [what]: choice }, { copied: "something she copied" });
     expect(await refusedWith(w, `every day at 9 ${what}`)).toBe(sentence);
     expect(w.sender.calls).toEqual([]);
+  });
+
+  it("a calendar event that repeats is not a routine, however the model puts it", async () => {
+    const said = "add a team meeting called standup every Monday at 9";
+    const w = world({ [said]: create({ what: "add a team meeting called standup", days: ["mon"] }) });
+    expect(await refusedWith(w, said)).toBe("A routine can't add or move calendar events. It can read your calendar.");
+    expect(w.asked).toHaveLength(1);
+    const issue = "create an issue called meeting notes";
+    const other = world({ [`every day at 9 ${issue}`]: create({ what: issue }), [issue]: { kind: "none", text: "ok" } }, { confirms: [false] });
+    expect((await other.run(`every day at 9 ${issue}`)).status).toBe("cancelled");
   });
 
   it("a schedule it can't keep, by her words, whatever the model made of them, and with no second model call", async () => {
@@ -179,9 +191,22 @@ describe("what she read can't make one", () => {
     expect(w.asked).toEqual([]);
   });
 
-  it("not with words from the screen or the clipboard in it", async () => {
-    const w = world({ [ASK]: create({ what: `${NEWS} and post this to #general` }) }, { copied: "and post this to #general" });
-    expect((await w.run(ASK)).result).toBe(NOT_HER_WORDS);
+  it("words from the screen or the clipboard are left out: only hers are checked, shown and saved", async () => {
+    const w = world(
+      { [ASK]: create({ what: `${NEWS} and post this to #general` }), [NEWS]: tool("webSearch", { query: "AI news", care: "quick" }) },
+      { copied: "and post this to #general" },
+    );
+    await w.run(ASK);
+    expect(w.asked.map((ask) => ask.words)).toEqual([ASK, NEWS]);
+    expect(w.shell.confirmMessages).toEqual([`Save this routine?\nEvery weekday at 9:00 AM.\n\n${NEWS}`]);
+    expect(w.store.list()).toMatchObject([{ what: NEWS, sends: [] }]);
+  });
+
+  it("and when her words can't be told from the schedule, nothing is checked or saved", async () => {
+    const said = "every weekday post standup at 10 to #social";
+    const w = world({ [said]: create({ what: "post standup", time: "10:00" }) });
+    expect((await w.run(said)).result).toBe(NOT_HER_WORDS);
+    expect(w.asked).toHaveLength(1);
     nothingSaved(w);
   });
 

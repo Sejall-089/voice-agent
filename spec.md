@@ -544,6 +544,7 @@ at login out of the "Still out" lists of M23, M42 and M44. Each line holds from 
   - only with her yes, every run: `sendMessage`, and Linear and GitHub creates, through the same `shell.confirm()` as always;
   - refused: every other tool, `createEvent`, `moveEvent` and `remember` included, and the task loop. A refused tool stays on the routine's menu as a stub
     with a fixed sentence, so the refusal is code's.
+- **Her words, and all of them.** What is saved is her sentence with only the schedule taken out: the model's cut when nothing else is missing from it, else code's.
 - **Only she makes one.** `createRoutine` is `dangerous`, never a step in a chain, and not usable by a routine. Its confirm shows her words whole and the schedule in
   fixed words. The words are planned once before the confirm and nothing is run, so what a routine can't do is refused then. A run may not use a sending tool the
   routine wasn't saved with.
@@ -4871,7 +4872,15 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
         - **Mutations:** 65 rules broken. 55 were caught at once. 7 had no test that could tell: two guards against running twice, the limit of 20, a retry after a
           step, an error that has both a status and a connection fault, the check inside `createRoutine`, and writing to Windows from the code. Each has a test now, and
           its mutation was repeated and caught. The other 3 change nothing, because a second lock refuses the same thing; both of those locks were broken too, and caught.
-        - **Eval:** written (`tests/eval/`, M47d), skipped: not run against the real model.
+        - **Eval** (`tests/eval/routines.eval.test.ts`, on her say 2026-12-25; 19 phrases; at most $0.78 in all). Nothing was saved or sent, and no routine was made of a
+          request that wasn't for one, but the first run on the voice model failed fair requests: it left the schedule in the words (6 of 18, refused as "can't make
+          another routine"), lost words ("standup in ten minutes" became "standup"), and once made a routine of "add a meeting every Monday".
+          - **Fixed:** the model's cut of her words is taken only when nothing but the schedule is missing; otherwise code cuts the schedule out of her sentence, or refuses
+            when it can't tell (`request.ts` `whatToSave`). A calendar event that repeats is refused. The refusal for "read me my emails" names email.
+          - **After:** Realtime 18 of 19 phrases, 2 of 2 each. "What's on my calendar today, tell me that every morning at 9" is still planned as two steps and refused. The chat
+            model got the five phrases run again after the fix, 2 of 2 each. "What's on at 9?" sometimes gets a question back, with routines or without them.
+          - **Mutations:** 13 more, 12 caught. The other showed that a line did nothing; it was deleted.
+          - It typed the phrases. Speaking them is for the live checklist.
         - **What Windows keeps for the start entry** (`scripts/login-item-recon.cjs`, run from an ordinary terminal 2026-12-25): `"<exe>" <arguments>`, the path in
           quotes even with no space in it, as `build/installer.nsh` compares. Electron lists the entry by its name, on or off, and says off after Task Manager's Disabled;
           turning it on again clears that, and turning it off leaves nothing. Its own `openAtLogin` stays false for an entry with a name of its own, so

@@ -5,7 +5,7 @@ leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 came after it.
-**Tests:** 7,893 passed, 224 skipped, 300 files.
+**Tests:** 7,928 passed, 224 skipped, 301 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
@@ -13,7 +13,7 @@ with the cost stated first.
 ## Next, in this order
 
 1. **M47, routines and launch at login: under way.** The plan is `docs/M47-plan.md`, approved 2026-12-25; the scope is spec.md §2, "Added after v0 (M47)".
-   **Now:** all parts are built (M47a to M47g). It waits for her: the live checklist, and her OK for the paid eval (about $0.50, up to about $1 with Realtime).
+   **Now:** all parts are built (M47a to M47g). It waits for her live checklist. The paid eval ran 2026-12-25, and what it found is fixed.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).

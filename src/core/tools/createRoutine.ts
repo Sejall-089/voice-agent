@@ -1,6 +1,6 @@
 import { UserFixableError } from "../errors.ts";
 import { asksInWords, NO_ROUTINES_HERE, settleDraft, type RoutineDraft } from "../routines/draft.ts";
-import { isHerWords, NOT_HER_WORDS, whyNotARoutine } from "../routines/request.ts";
+import { NOT_HER_WORDS, whatToSave, whyNotARoutine } from "../routines/request.ts";
 import { DAY_CODES, scheduleInWords } from "../routines/schedule.ts";
 import type { Tool, ToolInput } from "../types.ts";
 
@@ -8,7 +8,7 @@ import type { Tool, ToolInput } from "../types.ts";
 //
 //   - ALONE IN ITS PLAN (`preflight`): no step can come before it, so nothing a page, an email or a search result said can
 //     become a routine or part of one.
-//   - HER WORDS ONLY (`prepare`): `what` must be a cut of what she said (request.ts isHerWords).
+//   - HER WORDS ONLY, AND ALL OF THEM (`prepare`): what is saved is her sentence less the schedule (request.ts whatToSave).
 //   - CHECKED NOW (`prepare`): the words are planned as a run would plan them, and nothing is run.
 //   - `dangerous`: the window shows the schedule in fixed words and, under it, exactly the words that are saved. That yes
 //     is to saving it. Each message it later wants to send asks again.
@@ -33,7 +33,7 @@ export const createRoutineTool: Tool = {
         type: "string",
         description:
           "What to do each time, in the user's OWN words, copied exactly with only the days and the time left out: 'tell me " +
-          "the top AI news'. Never reworded, corrected or added to.",
+          "the top AI news'. Keep their order, even if it reads oddly. Never reworded, reordered, corrected or added to.",
       },
       days: {
         type: "array",
@@ -60,8 +60,9 @@ export const createRoutineTool: Tool = {
     if (routines === undefined) throw new UserFixableError(NO_ROUTINES_HERE);
     const why = whyNotARoutine(instruction);
     if (why !== null) throw new UserFixableError(why);
-    if (!isHerWords(String(args["what"] ?? ""), instruction)) throw new UserFixableError(NOT_HER_WORDS);
-    const draft = await settleDraft(routines, { what: args["what"], days: args["days"], time: args["time"] }, true);
+    const what = whatToSave(String(args["what"] ?? ""), instruction, String(args["time"] ?? ""));
+    if (what === null) throw new UserFixableError(NOT_HER_WORDS);
+    const draft = await settleDraft(routines, { what, days: args["days"], time: args["time"] }, true);
     return { ...args, what: draft.what, draft };
   },
   confirmSummary: (args) => {

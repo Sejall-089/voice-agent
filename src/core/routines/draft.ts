@@ -1,4 +1,5 @@
 import { UserFixableError } from "../errors.ts";
+import { CALENDAR_CHANGES } from "./menu.ts";
 import { MAX_ROUTINES, ROUTINE_WORDS_MAX } from "./RoutineStore.ts";
 import { readDays, readTime, type Schedule } from "./schedule.ts";
 
@@ -30,6 +31,11 @@ export const TOO_LONG = `That is too long for a routine. Keep it under ${ROUTINE
 export const NO_WORDS = "Say what the routine should do.";
 export const NO_TIME = "I didn't get which days, or what time. Say them, like: every weekday at 9.";
 
+// "Add a meeting called standup every Monday at 9" (the M47 eval): the voice model made a routine of it, and the check let it
+// through, since the model answers it with a question. Every Monday it would have asked nobody when the meeting is.
+const ADDS_AN_EVENT =
+  /^(?:please )?(?:add|create|schedule|book|set up|put|make|arrange) (?:(?:a|an|the|my|our|new|weekly|daily|team|recurring|repeating|calendar) )*(?:meeting|event|appointment)\b/i;
+
 // Throws a UserFixableError with the sentence for her. `isNew`: an edit doesn't need room for one more.
 export async function settleDraft(
   keeper: Pick<RoutineKeeper, "full" | "check">,
@@ -42,6 +48,7 @@ export async function settleDraft(
   const what = typeof given.what === "string" ? given.what.replace(/\s+/g, " ").trim() : "";
   if (what === "") throw new UserFixableError(NO_WORDS);
   if (what.length > ROUTINE_WORDS_MAX) throw new UserFixableError(TOO_LONG);
+  if (ADDS_AN_EVENT.test(what)) throw new UserFixableError(CALENDAR_CHANGES);
   if (isNew && keeper.full()) throw new UserFixableError(TOO_MANY);
   const checked = await keeper.check(what);
   if (!checked.ok) throw new UserFixableError(checked.sentence);
