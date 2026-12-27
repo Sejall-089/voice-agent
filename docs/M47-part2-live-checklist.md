@@ -1,6 +1,6 @@
 # M47 part 2: live checklist (routines, finished)
 
-> **RUN 2026-12-27 by Sejal: 12 of 12 ticked, 5.1 and 5.2 on the installed 1.0.0-beta.6 draft.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
+> **RUN 2026-12-27 by Sejal: 12 of 12 ticked, 5.1 and 5.2 on the installed 1.0.0-beta.6 draft. Closed the same day; she published it.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
 > tick. An open box means *not seen by a person*, not *failing*.
 >
 > Routines can now run up to once an hour, monthly or once only; use the calendar, your email and the volume by themselves; and wait for your

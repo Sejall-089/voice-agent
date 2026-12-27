@@ -3,8 +3,8 @@
 **2026-12-27.** Read this first. It is the only page that says what is open, next and queued, and it stays one page: a finished item
 leaves it. The record of each finished milestone is in `docs/milestones/`.
 
-**Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47, and the keys plan (a task asks only before a risky
-key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 and M47 came after it.
+**Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47 and its part 2, and the keys plan (a task asks only before a risky
+key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.6 (2026-12-27), with all of these.
 **Tests:** 8,296 passed, 248 skipped, 306 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
@@ -12,11 +12,9 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). A to F are built, and G's scripts, mutations and checklist (`docs/M47-part2-live-checklist.md`) and the paid check are done. Her sitting (2026-12-27) found two faults,
-   F3 and F4, both fixed; every box is ticked (2026-12-27). She made the second Google project, for everyone else, and put its ID and secret on GitHub (2026-12-27). **1.0.0-beta.6 is a draft on GitHub:** she installed it, and 5.1 and 5.2 worked. Left: she presses Publish, and says whether part 2 is closed.
-2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
+1. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
-3. M48 to M51 (`docs/capabilities-roadmap.md`).
+2. M48 to M51 (`docs/capabilities-roadmap.md`).
 
 ## Waiting for Sejal
 
@@ -43,8 +41,8 @@ with the cost stated first.
 
 Each record names its own. The ones a new session is likeliest to meet:
 
-- **M47:** not proven: a late run after a real sleep, the uninstaller removing the start entry, a time-zone change. Google Calendar in a routine works only
-  from source (M48).
+- **M47 part 2:** "In 10 minutes, tell me…" may be done at once, not later. Nothing at Google's limit of 100 people has been seen for real. How many have signed in: DEVELOPER.md, "The app's own
+  Google project".
 - **M45:** Firefox, Opera, Vivaldi and Arc without the extension are Show me only. A page that acts on a tick from its script alone
   can't be told apart. Boxes not run: 1.2, 2.2, 4.4. Five backup rules and one path were not seen live (9.2, 9.3, 11.6, 11.8, 11.9, 11.13).
 - **Old Windows dialogs:** box 3, pressing Yes on "Replace it?" after her yes, was not watched since its last fix (D2 in `docs/dialogs-live-checklist.md`).

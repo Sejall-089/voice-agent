@@ -1503,7 +1503,7 @@ things: the app used by many people, and doing tasks by voice. In order:
 4. Web search and reading files and pages (M43, closed 2026-12-17).
 5. A task engine that does things for you, in desktop apps (M44, closed 2026-12-18) and on websites (M45, closed 2026-12-24).
 6. Pointing and clicking where Windows exposes no controls (M46).
-7. Routines (M47, closed 2026-12-25), more apps (M48) and learned preferences (M49).
+7. Routines (M47, closed 2026-12-25; part 2, 2026-12-27), more apps (M48) and learned preferences (M49).
 8. Hosted accounts (M50), then Mac (M51).
 
 Each milestone gets its own plan before any code.

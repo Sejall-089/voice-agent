@@ -65,7 +65,7 @@ Only the maintainer does this ([docs/SIGNING.md](docs/SIGNING.md)).
    `npm run release` on GitHub's Windows, installs the result silently, runs `--smoke-test` on the installed
    copy, and leaves a **draft** release: the installer, its `.blockmap`, `.sha256` and `latest.yml`, with the notes as its text. A
    version with a `-` in it is marked as a pre-release.
-4. Read the draft and press **Publish**. Installed copies find it within a day.
+4. Read the draft and press **Publish**. Installed copies find it within a day. Don't leave it long: from the tag until then, every installed copy's look for updates fails.
 
 Running the workflow by hand (**Run workflow** on the Actions tab) builds and checks everything and publishes
 nothing: a rehearsal.
