@@ -1,6 +1,6 @@
 # M47 part 2: live checklist (routines, finished)
 
-> **RUN 2026-12-27 by Sejal: 8 of 11 ticked; 4.1 and 4.2 found one fault (F3), and are to be looked at again. 5.1 waits for the release.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
+> **RUN 2026-12-27 by Sejal: 9 of 11 ticked. 4.1 was watched too, and is open for one word: "Late" (F4, fixed). 5.1 waits for the release.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
 > tick. An open box means *not seen by a person*, not *failing*.
 >
 > Routines can now run up to once an hour, monthly or once only; use the calendar, your email and the volume by themselves; and wait for your
@@ -73,10 +73,14 @@ Stop and say so at once only if something is done that you didn't approve, or th
       Leave it asleep until five minutes after that time, then wake it and sign in.
       **Expect:** within a minute it runs, and its row says "Late: this was for …". *(Log: `started as job-…, N minutes late`. Claude Code checks in Windows' own record that
       the PC was asleep at that time: last time it wasn't yet.)*
-- [ ] **4.2** Keep Voice Agent running. In Windows **Settings → Time & language → Date & time**, turn off **Set time zone automatically** and choose **(UTC+04:00) Abu Dhabi, Muscat**:
+      **Re-watch, 2026-12-27:** "it tell the routine and answers but nowhere late is mentioned". The run after a real sleep is proven: due at 2:34 PM, Windows has the PC
+      asleep from 2:33:11 to 2:38:13, and it ran one second after waking. Four minutes was under the five that counted as late: F4.
+- [x] **4.2** *(2026-12-27, the re-watch: "done right")* Keep Voice Agent running. In Windows **Settings → Time & language → Date & time**, turn off **Set time zone automatically** and choose **(UTC+04:00) Abu Dhabi, Muscat**:
       your clock goes back an hour and a half. Look at **Routines**, then type: **"Today at [in three minutes, on the new clock], tell me a joke."** and save it.
       **Expect:** the question adds that it will only answer in words. It runs at that time on the new clock, and nothing that already ran today runs again because the clock went back. Then put your own time zone back.
       What could be wrong: the app keeping the old time zone until it is restarted.
+      **From the log:** the zone chosen was 7 hours ahead of UTC, not 4, so the clock went forward. The joke ran on time by the new clock, and the hourly one, due by then, ran late. Put back,
+      nothing ran again. In the first sitting the clock did go back, to Abu Dhabi's, for a minute and a half, and nothing ran again then either.
 - [x] **4.3** *(2026-12-27: "all worked right")* Last: look at the hourly routine from 2.1 on the **Routines** page. If an hour has gone by, it has run again by itself. Then delete the ones you don't want.
 
 The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps its own sign-in now.
@@ -102,6 +106,9 @@ The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps i
   would do it now, code asks it once more, and after that does nothing and says so (`isForLater`). A message can't go out early that way either. The log says
   `[asked again: for later]`. A paid check on the voice model the same day found that it then often gave the date in a form the app refused; code now takes the date
   from her words. "At 5 PM, tell me…", with no day, works too: the next 5 PM. So nothing has yet been seen of what 4.1 and 4.2 were for: a real sleep, and another time zone.
+
+- **F4 (2026-12-27), box 4.1.** "nowhere late is mentioned". **Cause:** only a run more than 5 minutes late said so, and this one was 4. **Fixed:** two minutes or more is late. `routine-check`
+  now reads "Late: this was for 7:00 AM." off the notch itself; before, it only read the log.
 
 ## Re-watch, after the fix
 

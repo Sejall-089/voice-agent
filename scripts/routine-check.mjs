@@ -198,6 +198,8 @@ async function onTime() {
   console.log("\nReview");
   const pillText = await until(() => inPage("pill", "document.body.innerText"));
   await inPage("pill", "window.pill.expand(true)");
+  // Read off the notch, not from the log: what she looks for after her PC has slept.
+  check((await until(async () => String(await inPage("pill", "document.body.innerText")).includes("Late: this was for 7:00 AM."), 5_000)) === true, "the list shows that the 7:00 one was late");
   const pressed = await until(() => pressIn("pill", "Review"), 10_000);
   check(pressed === true, "the waiting message has a Review button", pressed ? "" : String(pillText).slice(0, 200));
   const question = await until(() => inPage("confirm", "document.querySelector('.confirm-approve') && document.body.innerText"), 10_000);

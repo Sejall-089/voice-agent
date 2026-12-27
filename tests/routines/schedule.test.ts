@@ -213,7 +213,7 @@ describe("the run that was missed", () => {
 
 describe("late, next, and over", () => {
   it("more than five minutes after its time is late", () => {
-    expect([minutesLate("2026-12-28 09:00", monday("09:05")), minutesLate("2026-12-28 09:00", monday("09:06"))]).toEqual([0, 6]);
+    expect(["09:00", "09:01", "09:02", "09:04"].map((at) => minutesLate("2026-12-28 09:00", monday(at)))).toEqual([0, 0, 2, 4]);
     expect(lateNote("2026-12-28 09:00")).toBe("Late: this was for 9:00 AM.");
   });
   it("says when it runs next", () => {

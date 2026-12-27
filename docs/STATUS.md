@@ -12,8 +12,8 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). A to F are built, and G's scripts, mutations and checklist (`docs/M47-part2-live-checklist.md`) and the paid check are done. Her sitting (2026-12-27) found one fault,
-   F3, fixed; 4.1 and 4.2 are to be looked at again. Before the release she makes the second Google project, for everyone else (`docs/google-setup.md`, and DEVELOPER.md, "The app's own Google project"). Then 1.0.0-beta.6.
+1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). A to F are built, and G's scripts, mutations and checklist (`docs/M47-part2-live-checklist.md`) and the paid check are done. Her sitting (2026-12-27) found two faults,
+   F3 and F4, both fixed; the word "Late" (4.1) is to be seen with 5.1, at the release. Before it she makes the second Google project, for everyone else (`docs/google-setup.md`, and DEVELOPER.md, "The app's own Google project"). Then 1.0.0-beta.6.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).

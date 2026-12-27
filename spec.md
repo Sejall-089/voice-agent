@@ -4918,7 +4918,9 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
               asked about. Where her words settle the date, code now says it, and a date with the routine's own time after it is read. Run
               again after that (7 phrases twice, about $0.10): 13 of 14. The miss was tomorrow's date for "today", refused; code's date now holds there too.
             - **Mutations** for these: 23. 19 were caught at once; three got a test and were caught; one line changed nothing and was taken out.
-            Owed: boxes 4.1 (a real sleep) and 4.2 (another time zone) in `docs/M47-part2-live-checklist.md`; 5.1 at the release.
+            - **Her re-watch (2026-12-27):** a run after a real sleep, by Windows' own record, and one after a changed time zone both worked. The first was 4 minutes late and
+              didn't say so, since late began after 5: now from 2 (F4).
+            Owed: the word "Late" on her screen (4.1) and 5.1, both at the release.
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's
         M47). Google sign-in moved to M47 part 2.

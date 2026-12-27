@@ -330,9 +330,9 @@ export function missedSlot(routine: Timed, now: LocalNow): string | null {
 
 const minutesOf = (slot: string): number => readTime(slot.slice(11)) ?? 0;
 
-// How late a run starting now is, in minutes. A tick is up to 30 seconds after the time, and a run may wait for another
-// routine's: that is not late.
-export const LATE_AFTER_MINUTES = 5;
+// How late a run starting now is, in minutes. A tick is up to 30 seconds after the time, so one minute is not late. Two are: it was 5 until Sejal
+// woke her PC 4 minutes after one was due, and nothing said it was late (part 2, F4).
+export const LATE_AFTER_MINUTES = 1;
 export function minutesLate(slot: string, now: LocalNow): number {
   const late = now.minutes - minutesOf(slot);
   return late > LATE_AFTER_MINUTES ? late : 0;
