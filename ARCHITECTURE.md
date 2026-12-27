@@ -1302,6 +1302,24 @@ A routine is her words, a rule for its days and one or more times (`src/core/rou
 
 ---
 
+## 4s. What the 50-task test changed (2026-12-27)
+
+Rules in code around the same planner, from what the models really sent (`docs/milestones/speed-and-accuracy.md`). None of them skips a check or a gate.
+
+- **Picked by code** (`planner.ts`, `pick`): a request that can only mean one thing gets no planning call. `plainRequest.ts` has the closed list (the clock, volume, media keys,
+  "summarize / read / explain this page or file"), matched against the whole sentence; `factRequest.ts` has "change my X to Y" for a fact that is already saved. What is
+  picked goes through `dispose` like a model's choice.
+- **Put right:** `messageWords.ts` takes a dictated message from her words when the model sent her whole sentence or nothing. `Tool.putRight` corrects a tool's own arguments: a
+  channel as she named it, and a connector's pinned `aliases` (GitHub's `description` for `body`). A lone summary for "translate … into French" runs `rewrite`.
+- **Asked once more** (`askedAct.ts`): a send or a translation answered in words, or a plan whose message leaves out what it read (`chain.ts`, `losesWhatWasRead`). Never more than
+  two planning calls for one request, whichever rule asks.
+- **Words while it works** (`Tool.saysWhile`): said by the tool, once it knows there is something to wait for, on a lone request only.
+- **An answer said while it is written** (`earlySpeech.ts`, `Tool.spokenAsWritten`): `complete` streams when it is given `onText`. What is said early must be the start of what
+  `toSpokenResult` would say of the finished answer; at the end only the rest is said, and if the two disagree the whole answer is. The screen and the log get the finished answer.
+- **One connection kept ready:** §4i.
+
+---
+
 ## 5. Memory data model
 
 Two tables. `facts` carries the epistemic metadata (confidence, version, active) so

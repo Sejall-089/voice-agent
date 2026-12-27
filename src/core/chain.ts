@@ -783,12 +783,15 @@ export const READ_NOT_SENT =
 const SENDS_IT =
   /\b(?:send|post|share|forward|message)\s+(?:it|that|them|(?:the|a)\s+(?:summary|result|results|answer|list|schedule|details))\s+(?:to|in|on|into)\b/i;
 
+// Whether she asks for something made in this request to be sent on: "… and post it to the social channel".
+export const sendsItOn = (instruction: string): boolean => SENDS_IT.test(instruction);
+
 export function losesWhatWasRead(
   instruction: string,
   steps: readonly PlannedStep[],
   tools: readonly Pick<Tool, "name" | "risk" | "askedWithCreateBy">[],
 ): boolean {
-  if (!SENDS_IT.test(instruction)) return false;
+  if (!sendsItOn(instruction)) return false;
   return steps.some((step, index) => {
     if (declared(tools, step.tool)?.risk !== "safe") return false;
     const later = steps.slice(index + 1);

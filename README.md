@@ -101,7 +101,7 @@ These need an account connected first, in the app's window (the gear in the notc
 
 | Say | Needs |
 |---|---|
-| "Send these notes to the design channel" | Slack |
+| "Send these notes to the design channel" / "Tell my team the build is fixed" | Slack |
 | "What's on today?" / "Move the design review to 4" | Google Calendar (Accounts → Google → Sign in with Google) |
 | "Summarise my unread email" / "Any mail from Priya today?" | Your Gmail inbox, read only (Accounts → Google → Email) |
 | "Reply and say I can't make Tuesday" | Gmail, in a separate Chrome the app opens |

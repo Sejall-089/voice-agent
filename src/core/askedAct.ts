@@ -1,6 +1,7 @@
-import { asksFor, losesWhatWasRead, type ChannelKnowledge } from "./chain.ts";
+import { asksFor, losesWhatWasRead, sendsItOn, type ChannelKnowledge } from "./chain.ts";
 import { SAYS_COPIED, wordsIn } from "./messageWords.ts";
 import { pastFillers } from "./pageRequest.ts";
+import { CREATE_ROUTINE } from "./tools/createRoutine.ts";
 import { translatesInto } from "./translateRequest.ts";
 import type { PlannedStep, Tool, ToolChoice } from "./types.ts";
 
@@ -14,16 +15,19 @@ import type { PlannedStep, Tool, ToolChoice } from "./types.ts";
 //     there's no Slack connection available" with `sendMessage` on its menu (3 of 15 Slack tries).
 //   - She asked to TRANSLATE what she copied and got words, or nothing at all.
 //   - The plan reads something, and its message leaves that out (core/chain.ts, `losesWhatWasRead`).
+//   - She asked for something to be made AND posted, and the answer has no sending in it ("summarize what I copied and post it to the social
+//     channel": `summarize` alone, 2 of 3 in the second paid run, 2026-12-27). A routine is left alone: its own words hold the sending.
 //
 // ONE EXTRA ASK PER REQUEST, whichever of these applies: the planner never asks a third time. Whatever comes back the second time goes
 // down the ordinary path, with every check and gate. So this can only cost a second, and can never let anything through.
-export type AskAgain = { why: "a send, answered in words" | "a translation, answered in words" | "not what was read"; sentence: string };
+export type AskAgain = { why: "a send, answered in words" | "a send, left out" | "a translation, answered in words" | "not what was read"; sentence: string };
 
 export const SEND_TOOL = "sendMessage";
 export const TRANSLATE_TOOL = "rewrite";
 
 export const CALL_SEND = `(There is a tool for this: call ${SEND_TOOL}, which posts to a Slack channel. Don't answer in words.)`;
 export const CALL_TRANSLATE = `(There is a tool for this: call ${TRANSLATE_TOOL}, with the language as its \`tone\`. Don't answer in words.)`;
+export const ADD_THE_SEND = `(You left out the last part: it has to be posted too. Answer with a plan whose last step is ${SEND_TOOL}, with {step1} in its \`notes\`.)`;
 export const SEND_WHAT_WAS_READ =
   "(The message must hold what the earlier step reads. Put {step1} in `notes`, or the number of the step that reads it; don't describe it in your own words.)";
 
@@ -36,6 +40,10 @@ export function asksForASend(instruction: string, channels: ChannelKnowledge): b
   const words = wordsIn(instruction).map((word) => word.text);
   const at = pastFillers(words);
   if (!SEND_LEADS.has(words[at] ?? "") || TO_HER.has(words[at + 1] ?? "")) return false;
+  return namesAChannel(words, instruction, channels);
+}
+
+function namesAChannel(words: readonly string[], instruction: string, channels: ChannelKnowledge): boolean {
   if (words.some((word) => word === "slack" || word === "channel" || /^#[a-z0-9]/.test(word))) return true;
   return asksFor(instruction, ["send", "post", "share", "tell", "let ... know", "message", "ping", "notify", "inform"], channels);
 }
@@ -47,12 +55,18 @@ export function askAgain(
   canonical: (name: string) => string,
   channels: () => ChannelKnowledge,
 ): AskAgain | null {
-  if (choice.kind === "plan") {
-    const steps: PlannedStep[] = choice.steps.map((step) => ({ ...step, tool: canonical(step.tool) }));
-    return losesWhatWasRead(instruction, steps, tools) ? { why: "not what was read", sentence: SEND_WHAT_WAS_READ } : null;
+  const offered = (name: string): boolean => tools.some((tool) => tool.name === name);
+  if (choice.kind === "plan" || choice.kind === "tool") {
+    const steps: PlannedStep[] = (choice.kind === "plan" ? choice.steps : [{ tool: choice.name, arguments: choice.input, describe: "" }]).map((step) => ({
+      ...step,
+      tool: canonical(step.tool),
+    }));
+    if (losesWhatWasRead(instruction, steps, tools)) return { why: "not what was read", sentence: SEND_WHAT_WAS_READ };
+    const leftOut = offered(SEND_TOOL) && sendsItOn(instruction) && !steps.some((step) => step.tool === SEND_TOOL || step.tool === CREATE_ROUTINE);
+    if (!leftOut || !namesAChannel(wordsIn(instruction).map((word) => word.text), instruction, channels())) return null;
+    return { why: "a send, left out", sentence: ADD_THE_SEND };
   }
   if (choice.kind !== "none") return null;
-  const offered = (name: string): boolean => tools.some((tool) => tool.name === name);
   if (offered(SEND_TOOL) && asksForASend(instruction, channels())) return { why: "a send, answered in words", sentence: CALL_SEND };
   // "Translate 'good morning' into French" is answered in words, and rightly. So only what she copied, or an answer with nothing in it.
   const empty = (choice.text?.trim() ?? "") === "";

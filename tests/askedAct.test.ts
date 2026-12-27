@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryActionLog } from "../src/core/actionLog.ts";
-import { asksForASend, CALL_SEND, CALL_TRANSLATE } from "../src/core/askedAct.ts";
+import { ADD_THE_SEND, asksForASend, CALL_SEND, CALL_TRANSLATE } from "../src/core/askedAct.ts";
 import { channelKnowledge } from "../src/core/chain.ts";
 import { createDatabase } from "../src/core/memory/db.ts";
 import { SqliteMemory } from "../src/core/memory/SqliteMemory.ts";
@@ -174,6 +174,46 @@ describe("asked once more when a send was answered in words", () => {
     "share a fun fact",
   ])("%j does not", (instruction) => {
     expect(asksForASend(instruction, channelKnowledge(memory))).toBe(false);
+  });
+});
+
+// The second paid run (2026-12-27): `summarize` alone, 2 of 3. The answers here are the model's own.
+describe("asked once more when the sending was left out", () => {
+  const say = "Summarize what I copied and post it to the social channel.";
+  const alone: ToolChoice = { kind: "tool", name: "summarize", input: { style: "one sentence" } };
+  const both: ToolChoice = { kind: "plan", steps: [
+    { tool: "summarize", arguments: { style: "one sentence" }, describe: "" },
+    { tool: "sendMessage", arguments: { channel: "social channel", notes: "{step1}" }, describe: "" },
+  ] };
+
+  it("asks again, and then does both, after her yes", async () => {
+    const w = world([alone, both]);
+    const outcome = await w.run(say);
+    expect(w.llm.asked).toEqual([say, `${say}\n\n${ADD_THE_SEND}`]);
+    expect(outcome).toMatchObject({ status: "ok", askedAgain: "a send, left out" });
+    expect(w.shell.confirmMessages).toHaveLength(1);
+    expect(w.sender.calls.map((call) => call.channel)).toEqual(["#social"]);
+  });
+
+  it("does what it can when it is left out again, and sends nothing", async () => {
+    const w = world([alone, alone]);
+    expect(await w.run(say)).toMatchObject({ status: "ok", tool: "summarize" });
+    expect(w.llm.asked).toHaveLength(2);
+    expect(w.sender.calls).toEqual([]);
+  });
+
+  it.each<[string, ToolChoice]>([
+    // Nothing to post, or nowhere that is a channel.
+    ["Summarize what I copied.", alone],
+    ["Summarize what I copied so I can send it to Dana.", alone],
+    ["Summarize the Slack message I copied.", alone],
+    [say, both],
+    // The routine's own words hold the sending.
+    [say, { kind: "tool", name: "createRoutine", input: {} }],
+  ])("%j is asked once", async (instruction, choice) => {
+    const w = world([choice]);
+    await w.run(instruction);
+    expect(w.llm.asked).toEqual([instruction]);
   });
 });
 
