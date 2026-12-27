@@ -15,14 +15,14 @@ The same 50 spoken tasks, three times each, on the real models with a pretend PC
 | The time, volume, music (5 tasks) | 2.9 s | **0.9 s** |
 | Web search and a summary (3 tasks): first sound | 5.7 s | **2.2 s** (says what it is doing) |
 | The same three: the answer itself | 5.7 s | 5.3 s |
-| Every other task (41) | 2.9 s | 2.6 s |
+| Every other task (42) | 2.9 s | 2.5 s |
 | Connection ready after the press, median | 1.7 s | **0.3 s** (the kept one was used 145 times in 150) |
 
 Twelve tasks got better and three got worse (below). The kit has no web page, file or inbox in it, so those three readers were not measured.
 
 **The five misses:**
 - "Summarize what I copied and post it to the social channel", 2 of 3: planned as the summary alone. Fixed after the run in code (the request is asked for once more) and replayed over all 246 saved
-  answers of both runs: it fires on 3, all of them misses, and on nothing that was right. Not tried again on the real model.
+  answers of both runs: it fires on 3, all of them misses, and on nothing that was right. Not tried again on the real model: box 1.3.
 - "Show me how to change the font in Notepad", 2 of 3 (1 of 3 before): went round in circles, or gave up after three right boxes. Known, left alone.
 - "Remember that my manager is Priya", 1 of 3: the model wrote it over her team's channel. The question said so ("Change what I remember for "team" from #design-team to Priya?"). Seen once in 6 tries; left alone,
   since a rule that the fact's name must be in her words would refuse "I like formal messages".

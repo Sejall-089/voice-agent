@@ -35,11 +35,14 @@ Stop and say so at once only if something is sent that you didn't approve, or th
       This was wrong 3 times in 3.
 - [ ] **1.2** With the same sentence still copied, say: **"Send this to the social channel on Slack."**
       **Expect:** now the message **is** what you copied, and the channel is #social. **Cancel**.
-- [ ] **1.3** Say: **"Translate what I copied into French."**
+- [ ] **1.3** Still with that sentence copied, say: **"Summarize what I copied and post it to the social channel."**
+      **Expect:** a question for #social whose message is a short version of what you copied. **Cancel**. What could be wrong: it only gives you the summary and
+      never asks about posting (2 times in 3 in the last test; the fix came after it). *(Log, when the fix was needed: `[asked again: a send, left out]`.)*
+- [ ] **1.4** Say: **"Translate what I copied into French."**
       **Expect:** the French text is shown, and it is what you paste next.
-- [ ] **1.4** Say: **"Change my team channel to general."**
+- [ ] **1.5** Say: **"Change my team channel to general."**
       **Expect:** it asks whether to change your team from its channel to #general. Press **No**, so nothing changes.
-- [ ] **1.5** *(Only if GitHub and Gmail in the agent's Chrome are set up.)* Open an email there and say: **"Read this email and file it as a GitHub issue."**
+- [ ] **1.6** *(Only if GitHub and Gmail in the agent's Chrome are set up.)* Open an email there and say: **"Read this email and file it as a GitHub issue."**
       **Expect:** a question with a title and a text taken from the email. **Cancel**.
 
 ## 2. Hearing something sooner
