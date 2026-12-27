@@ -1,6 +1,6 @@
 # Fixes and speed after the 50-task test: the record
 
-Approved by Sejal 2026-12-27 (`docs/speed-and-accuracy-plan.md`; spec.md §2, "fixes and speed"). Built the same day. **Open:** boxes 3.3 and 3.4 of `docs/speed-and-accuracy-live-checklist.md`.
+Approved by Sejal 2026-12-27 (`docs/speed-and-accuracy-plan.md`; spec.md §2, "fixes and speed"). Built the same day. **Open:** box 3.4 of `docs/speed-and-accuracy-live-checklist.md`.
 How it works: ARCHITECTURE.md §4s and §4i.
 
 ## The result
@@ -52,6 +52,6 @@ Five expected no line while a routine is set up.
 ## Not proven yet
 
 - A question after a real sleep: box 3.4. (A long answer starting early, and the kept connection in the app itself, were seen on 2026-12-27: 1.5 s early, and used on all four presses after the first.)
-- The first word when she talks at once: box 3.3. The microphone takes about 0.4 s to start, 1.2 s at worst, as it did before this work.
+- The first word when she talks at once: box 3.3. The microphone takes about 0.4 s to start, 1.2 s at worst, as it did before this work. Sejal's decision, 2026-12-27: leave it as it is.
 - Rewriting and translating still say nothing for about 4 s. They were not on the approved list of six.
 - The faster lane at twice the price, and less thinking: not measured, off (her answers, 2026-12-27).

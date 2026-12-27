@@ -79,9 +79,9 @@ Stop and say so at once only if something is sent that you didn't approve, or th
   were right 3 times in 3 in the paid run. She reported "all four worked". The log beside it:
   - **1.3** Both steps ran, she approved, and it was posted. The model planned the post by itself, so the new rule (`asked again: a send, left out`) was not needed and has still not run on the real model.
   - **2.1** `picked by code`, and `spoken 1.5 s before it was finished`. This is the first long answer started early for real.
-  - **3.3 stays open.** The kept connection was used both times (335 and 302 ms), and Notepad opened both times, but the first press was heard as "Notepad.": "Open" was lost. **Cause:** the microphone needs a moment to
+  - **3.3 stays unticked, a known gap by her decision** ("Leave it as is", 2026-12-27). The kept connection was used both times (335 and 302 ms), and Notepad opened both times, but the first press was heard as "Notepad.": "Open" was lost. **Cause:** the microphone needs a moment to
     start after the key, and took 0.7 s that time. Over the 73 held presses in the log it took 0.4 s (median), 1.2 s at worst. Older than this work and not changed by it. The notch says "Listening…" from the key press,
-    before the microphone is on. Not fixed.
+    before the microphone is on. Offered: show "Listening…" only once it is on. She chose to leave it.
   - **3.4 stays open.** The kept connection was closed as the PC went to sleep (22:49). Half a minute after it woke (22:57) nothing had been asked yet, so a question after sleep is still to be seen.
 - **2026-12-27, first try: on the wrong copy, so nothing counts.** She reported "Slack not set up, shows steps". The installed beta.6 was still open, so `npm run dev` closed at once and said nothing;
   the two requests in the log went to beta.6, which has no Slack key of its own (the key is in `.env`, which only the copy run from source reads). Fixed: the copy that closes now says why.
