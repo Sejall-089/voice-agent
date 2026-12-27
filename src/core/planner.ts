@@ -1,6 +1,7 @@
 import type { RoutineKeeper } from "./routines/draft.ts";
 import { isForLater } from "./routines/request.ts";
 import { askAgain, TRANSLATE_TOOL } from "./askedAct.ts";
+import { factToChange } from "./factRequest.ts";
 import { translatesInto } from "./translateRequest.ts";
 import { onlySendsTheReply } from "./messageWords.ts";
 import { ALONE, CREATE_ROUTINE, FOR_LATER, FOR_LATER_TOOLS, NOT_NOW } from "./tools/createRoutine.ts";
@@ -127,6 +128,7 @@ function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const REMEMBER = "remember";
 const SEND_REPLY = "sendReply";
 const WRITES_REPLY: readonly string[] = ["draftReply", "reviseDraft"];
 
@@ -496,6 +498,9 @@ export class Planner {
     // the MODEL only: `asked` goes to the two planning calls below, and every tool, `prepare`
     // and gate keeps `context` exactly as captured.
     const asked = this.clipboardFact(context, previousTurn);
+    // A request code can tell by itself (`pick`) needs no planning call. It is disposed of like any other answer.
+    const picked = this.pick(instruction);
+    if (picked !== null) return { ...(await this.dispose(instruction, picked.choice, context, false)), picked: picked.why };
     let choice = await this.ask(
       instruction,
       asked,
@@ -577,6 +582,22 @@ export class Planner {
       context.selectedText,
     );
     return descriptions.length === 0 ? outcome : { ...outcome, descriptions };
+  }
+
+  // The tool a request can only mean, read from her words alone. Which tool, and nothing after that: its checks, its dialog and its refusals are the
+  // same as when a model picks it. Null for every other request, which the model plans.
+  private pick(instruction: string): { why: string; choice: Exclude<ToolChoice, { kind: "multiple" }> } | null {
+    const fact = this.registry.some((tool) => tool.name === REMEMBER) && !isForLater(instruction) ? this.factToChange(instruction) : null;
+    return fact === null ? null : { why: "a fact to change", choice: { kind: "tool", name: REMEMBER, input: fact } };
+  }
+
+  // A memory that can't be read leaves it to the model, and `remember` says what is wrong.
+  private factToChange(instruction: string): ToolInput | null {
+    try {
+      return factToChange(instruction, this.memory);
+    } catch {
+      return null;
+    }
   }
 
   // A plan too, when a routine is in it: `runChain` keeps that step alone.

@@ -1319,6 +1319,8 @@ export interface PlannerOutcome {
   onlySent?: true;
   // A summary was planned for a request to translate, and `rewrite` ran in its place (core/translateRequest.ts).
   translateAsked?: true;
+  // Code picked the tool from her words, with no planning call, and why (core/planner.ts, `pick`).
+  picked?: string;
   // M45 eval, R3. Present only when the model chose summarize (the clipboard) for the page in a browser, so readPage
   // ran instead (core/pageRequest.ts, readerInsteadOfSummary). The `[main]` line says "[page reader for summarize]".
   summaryRead?: true;

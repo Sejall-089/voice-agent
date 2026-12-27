@@ -84,6 +84,7 @@ export const githubConnector: ConnectorDef = {
         required: ["title"],
         additionalProperties: false,
       },
+      aliases: { description: "body" },
       // Something appears in a repository other people read, under the user's name, with no
       // undo this app can offer. The dialog shows the whole of it first.
       risk: "dangerous",

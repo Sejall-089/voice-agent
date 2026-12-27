@@ -369,6 +369,15 @@ describe("linear__search_issues and linear__get_issue", () => {
     ],
   });
 
+  it.each([
+    ["a key code fixes", { team: "query" }],
+    ["a key the model already has", { limit: "query" }],
+    ["a key the tool does not have", { search: "words" }],
+  ])("refuses to build a tool with another name for, or that is, %s", (_label, aliases) => {
+    const def = sharing({ team: "Engineering" });
+    expect(() => build({}, { ...def, tools: def.tools.map((tool) => ({ ...tool, aliases })) })).toThrow("can't stand for");
+  });
+
   it("refuses to build a tool whose fixed key is also one the model may send", () => {
     expect(() => build({}, sharing({ limit: 5 }))).toThrow(
       'linear__search_issues: "limit" is fixed in code, so it must not be in inputSchema.',

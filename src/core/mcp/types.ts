@@ -85,6 +85,10 @@ export interface ConnectorToolDef {
   // sent. Must set `additionalProperties: false`: an argument that is not listed here cannot
   // reach the server, which is the whole of how `save_issue` is narrowed to "create".
   inputSchema: JSONSchema;
+  // Names the model gives one of these arguments that this schema does not have, each with the one it means (the 50-task test: 5 of 6 issues for
+  // GitHub came with `description` in place of `body`, and the pair was refused every time). PINNED HERE, name by name. Used only when the right one
+  // is missing or blank; every other unknown name is still refused. Checked at startup: a name in the schema or fixed by code can't be one.
+  aliases?: Readonly<Record<string, string>>;
   // The tier, decided in code. OMITTED means unclassified, which is `caution` — or `dangerous`
   // if the name looks like a delete or a send. A tool is `safe` only by being declared so here.
   risk?: Risk;

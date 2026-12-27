@@ -88,6 +88,13 @@ export function buildConnectorTools(
     if (shared !== undefined) {
       throw new Error(`${name}: "${shared}" is fixed in code, so it must not be in inputSchema.`);
     }
+    const aliases = Object.entries(tool.aliases ?? {});
+    for (const [alias, meant] of aliases) {
+      const taken = Object.hasOwn(tool.inputSchema.properties, alias) || Object.hasOwn(tool.fixed?.(settings) ?? {}, alias);
+      if (taken || !Object.hasOwn(tool.inputSchema.properties, meant)) {
+        throw new Error(`${name}: "${alias}" can't stand for "${meant}".`);
+      }
+    }
     const validateOwn = ajv.compile(tool.inputSchema);
 
     const remoteTool = async (): Promise<RemoteTool> => {
@@ -170,6 +177,9 @@ export function buildConnectorTools(
       // Which arguments are a create's title and body, from the pinned definition (core/chain.ts,
       // `checkUnreadContent`). Absent on every tool that creates nothing.
       ...(tool.contentArg === undefined ? {} : { contentArg: tool.contentArg }),
+      // An argument by the name the model gives it (types.ts, `aliases`). With the right one there too, both stay, and the call is refused below for
+      // the name it doesn't know: which of the two texts she meant is not something to guess.
+      ...(aliases.length === 0 ? {} : { putRight: (args: ToolInput) => aliases.reduce(renamed, args) }),
       // Arguments are literals to SEND. Memory resolution rewrites any string that starts with
       // "the" or "my" — and this install's fact for "the team" is a Slack channel, which would
       // otherwise arrive at Linear as a team name. Same reasoning as `remember` and `openApp`.
@@ -257,6 +267,14 @@ function listing(app: string, tool: ConnectorToolDef, final: ToolInput): string 
 function inline(tool: ConnectorToolDef, final: ToolInput): string {
   const parts = Object.entries(final).map(([key, value]) => `${key}: ${show(value)}`);
   return parts.length > 0 ? `${tool.name} (${parts.join(", ")})` : tool.name;
+}
+
+function renamed(args: ToolInput, [alias, meant]: [string, string]): ToolInput {
+  if (!Object.hasOwn(args, alias)) return args;
+  const given = args[meant];
+  if (given !== undefined && given !== null && !(typeof given === "string" && given.trim() === "")) return args;
+  const { [alias]: value, ...rest } = args;
+  return { ...rest, [meant]: value };
 }
 
 function show(value: unknown): string {

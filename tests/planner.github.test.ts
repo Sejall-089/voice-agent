@@ -444,3 +444,36 @@ describe("a failed GitHub step stops the chain", () => {
     expect(said).not.toContain("STOP");
   });
 });
+
+// The 50-task test, 2026-12-27: 5 of 6 issues came with `description` in place of `body` and were refused.
+describe("an issue whose text came under another name", () => {
+  const lone = (input: ToolInput): ToolChoice => ({ kind: "tool", name: "github__create_issue", input });
+
+  it("is created with that text, after the dialog that shows it", async () => {
+    const h = harness(lone({ title: TITLE, description: "Clicking Log in does nothing." }), { confirms: [true] });
+    const outcome = await h.planner.run("Open a GitHub issue: clicking log in does nothing");
+    expect(outcome.status).toBe("ok");
+    expect(h.shell.confirmMessages[0]).toContain("Clicking Log in does nothing.");
+    expect(h.github.created).toMatchObject([{ owner: OWNER, repo: REPO, arguments: { method: "create", title: TITLE, body: "Clicking Log in does nothing." } }]);
+  });
+
+  it("is created in a plan too, with what the earlier step read", async () => {
+    const steps = [BUG_CHAIN[0]!, step("functions.github__create_issue", { title: TITLE, description: "{step1}" }, "file it")];
+    const h = harness(plan(steps), { confirms: [true] });
+    await h.planner.run("file this bug on GitHub");
+    expect(h.github.created).toMatchObject([{ arguments: { body: formatEmail(BUG_EMAIL) } }]);
+  });
+
+  it.each([
+    ["an empty body", { title: TITLE, body: "  ", description: "The text." }, 1],
+    ["another text in the body", { title: TITLE, body: "One text.", description: "Another." }, 0],
+    ["a name that stands for nothing", { title: TITLE, details: "The text." }, 0],
+    ["one that would change an old issue", { title: TITLE, description: "The text.", issue_number: 7 }, 0],
+  ])("with %s", async (_label, input, created) => {
+    const h = harness(lone(input), { confirms: [true] });
+    await h.planner.run("Open a GitHub issue saying the text");
+    expect(h.github.created).toHaveLength(created);
+    if (created === 1) expect(h.github.created[0]).toMatchObject({ arguments: { body: "The text." } });
+    else expect(h.shell.confirmMessages).toEqual([]);
+  });
+});
