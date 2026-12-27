@@ -1,7 +1,7 @@
 # Where the project is
 
 **2026-12-27.** Read this first. It is the only page that says what is open, next and queued, and it stays one page: a finished item
-leaves it. The record of each finished milestone is in `docs/milestones/`.
+leaves it. The record of each finished milestone is in `docs/milestones/`. The prompt for the next session, and what there is to choose between: `docs/next-handover.md`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47 and its part 2, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), old Windows dialogs (`docs/dialogs-plan.md`), and the fixes and speed after the 50-task test
@@ -13,7 +13,7 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **Memory:** decide whether it gets forgetting and tidying (M34's list, below) or stops being called the differentiator.
+1. **Memory:** decide whether it gets forgetting and tidying (M34's list, below; part of M49) or stops being called the differentiator.
 2. **M46, points from a screenshot** where UI Automation is blind, only if several apps she really uses need it. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).
@@ -26,7 +26,7 @@ with the cost stated first.
 | M40, the new hearing model: 8 boxes, none looked at. F7's last box goes with them | `docs/M40-live-checklist.md`, `docs/F7-live-checklist.md` |
 | M41, hear faster: 4.4, 5.3 to 5.5, 6.1, 6.2, 7.6, 7.8 | `docs/M41-live-checklist.md` |
 | The caption shows the sentence as written: 4 boxes | `docs/caption-live-checklist.md` |
-| The demo video and outside testers. The SignPath application waits for both | `docs/M42-live-checklist.md` 5.3 and 5.5, `docs/signpath-application.md` |
+| The demo video, with a new script that shows a task. The SignPath application waits for it, and for outside testers, whom she has dropped for now | `docs/M42-live-checklist.md` 5.3 and 5.5, `docs/signpath-application.md` |
 | Whether typed text should stay planned by Realtime (M43 F1) | `docs/M43-live-checklist.md` |
 
 ## Queued: nothing here starts without her say
@@ -37,8 +37,9 @@ with the cost stated first.
 - **"How do I switch to dark mode?"** is answered in words, not pointed at (`docs/notepad-font-live-checklist.md`, F2).
 - **M44:** "show me how to…" misheard (F5); "search settings for…" started as Show me about 1 time in 3 on Realtime (F3); F13's
   wording.
-- **Speed-ups put off:** separate work side by side, approved parts built while she is away, two or three outside testers before
-  M46.
+- **After the 50-task test:** a few words while it rewrites or translates; the slow end in real use; the faster lane and less thinking (a paid test first); a second set of tasks.
+- **Small things:** the GitHub page's description, and closing the checklists from before M40 (`docs/next-handover.md`).
+- **Process speed-ups put off:** separate work side by side, and approved parts built while she is away.
 
 ## Closed with named gaps
 

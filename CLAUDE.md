@@ -567,6 +567,16 @@ patterns behind them — each cost a real debugging session.
 - **A stop must log which reason it was (dialogs, D2).** "switched" covered several different causes, so the log could not prove the one fixed. After a second
   failed re-watch, reproduce it on windows a script opens and make the log tell the causes apart, before asking her again.
 
+### The 50-task test
+
+- **A better total can hide tasks that got worse.** 126 of 150 became 145, and three tasks had got worse. Put two runs side by side task by task, and find the cause of each one that
+  got worse. Read every miss by hand first: two of the test's own pass rules were wrong.
+- **Keep every answer a paid run bought.** A rule in code that judges the model's answer can be replayed over the saved ones for free. The rule for a send that was left out was tried on 246: it fired on 3, all
+  of them misses, and on nothing that was right.
+- **Know which copy she ran before reading her report.** `npm run dev` closed without a word because the installed app was open, and two checks were made on the old version. Look in the log for the
+  version, and for a line that only the new code writes.
+- **Give her only what nothing else can show.** Of 14 boxes she was given, the paid run and the scripts had covered ten.
+
 ## Scope added mid-milestone
 
 If something is added to a milestone's plan AFTER its build order is written, **fold it into the

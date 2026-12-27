@@ -705,6 +705,9 @@ cp .env.example .env      # then fill in the keys below
 npm run dev               # press Alt+Space anywhere
 ```
 
+**Quit the installed app first** (its Status page, **Quit**). Only one copy runs at a time and the installed one starts with Windows, so this one would close at once: the terminal says so
+and gives the prompt back. The two also keep their keys apart: this one reads `.env`, the installed one only its own Settings.
+
 **One hotkey: `Alt+Space`.** It opens the command bar *and* starts listening, so you
 decide whether to speak or type after the bar is up. It replaces Windows' window menu (Alt+Space
 → move, minimise, close) while the app runs.
@@ -1491,8 +1494,8 @@ routines' clock (only with `--data-dir`), and `--at-login` starts as Windows wou
 `node scripts/uninstall-check.mjs <installer>`, from an ordinary terminal, installs and removes a copy built under another name and checks the start entry goes with it.
 
 **Fixes and speed after the 50-task test (27 Dec 2026).** Plain requests picked by code, messages taken from her own words, a few words while it works, and one Realtime connection kept ready. Plan
-`docs/speed-and-accuracy-plan.md`; ARCHITECTURE.md §4s; numbers in `docs/milestones/speed-and-accuracy.md`. Two free scripts ask the real thing about the kept connection:
-`scripts/spare-connection-recon.ts` (5 minutes idle) and `scripts/spare-press-recon.ts` (a press on it). **8557 tests green across 312 files (248 skipped).**
+`docs/speed-and-accuracy-plan.md`; ARCHITECTURE.md §4s; numbers in `docs/milestones/speed-and-accuracy.md`. The 50-task kit is not in this repo: it is
+the folder `voice-agent-bench` beside it, with its own README. Two free scripts ask the real thing about the kept connection: `scripts/spare-connection-recon.ts` (5 minutes idle) and `scripts/spare-press-recon.ts` (a press on it). **8557 tests green across 312 files (248 skipped).**
 
 **To release a version:** change `version` in `package.json`, write what is new in `docs/releases/<version>.md`, commit and push, then
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
