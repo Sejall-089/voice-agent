@@ -51,7 +51,7 @@ Five expected no line while a routine is set up.
 
 ## Not proven yet
 
-- A question after a real sleep: box 3.4. (A long answer starting early, and the kept connection in the app itself, were seen on 2026-12-27: 1.5 s early, and used on all five presses after the first.)
+- A question after a real sleep: box 3.4. (A long answer starting early, and the kept connection in the app itself, were seen on 2026-12-27: 1.5 s early, and used on all four presses after the first.)
 - The first word when she talks at once: box 3.3. The microphone takes about 0.4 s to start, 1.2 s at worst, as it did before this work.
 - Rewriting and translating still say nothing for about 4 s. They were not on the approved list of six.
 - The faster lane at twice the price, and less thinking: not measured, off (her answers, 2026-12-27).
