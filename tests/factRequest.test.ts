@@ -44,6 +44,7 @@ describe("a saved fact she asks to change", () => {
     "change my team channel to general and tell them",
     "change my team channel to general then say hi",
     "change my team channel to general tomorrow",
+    "tomorrow at 9 change my team channel to general",
     "set my team channel to general at 5",
     "change my team channel",
     "change my team channel to",

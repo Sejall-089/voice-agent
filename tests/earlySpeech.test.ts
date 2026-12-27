@@ -11,7 +11,8 @@ import { SqliteMemory } from "../src/core/memory/SqliteMemory.ts";
 import { Planner } from "../src/core/planner.ts";
 import { buildRegistry, registry } from "../src/core/registry.ts";
 import { toSpokenResult } from "../src/core/speech.ts";
-import type { CapturedContext, LLMClient, Tool, ToolChoice } from "../src/core/types.ts";
+import { readInboxTool } from "../src/core/tools/readInbox.ts";
+import type { CapturedContext, LLMClient, Tool, ToolChoice, ToolDeps } from "../src/core/types.ts";
 import { MockShell } from "../src/main/shell/MockShell.ts";
 import { SpeechSession } from "../src/main/shell/SpeechSession.ts";
 import { FakeSender } from "./FakeSender.ts";
@@ -202,6 +203,24 @@ describe("a lone request that takes a while", () => {
     expect(outcome.spokeEarlyMs).toBeGreaterThanOrEqual(0);
   });
 
+  it("does not say early what a tool didn't declare is spoken as it is written", async () => {
+    const other: Tool = {
+      name: "other",
+      description: "",
+      inputSchema: { type: "object", properties: {} },
+      risk: "safe",
+      background: "ok",
+      planPhrase: "do another thing",
+      resolvesReferences: false,
+      handler: (_input, deps) => deps.llm.complete("s", "u", "summarize", null, deps.onText),
+    };
+    const w = world(new Writer({ kind: "tool", name: "other", input: {} }, ANSWER), { tools: [other] });
+    const outcome = await w.planner.run("Do the other thing.");
+    expect(outcome).toMatchObject({ status: "ok", result: ANSWER });
+    expect(outcome.spokeEarlyMs).toBeUndefined();
+    expect(w.spoken()).toHaveLength(1);
+  });
+
   it("says nothing extra when there was nothing to do", async () => {
     const w = world(new Writer(SUMMARIZE, ANSWER), { shell: new MockShell({ context: { ...COPIED, selectedText: null } }) });
     await w.planner.run("Summarize what I copied.");
@@ -275,6 +294,13 @@ it("the slow tools, and only they, have a few fixed words to say, and only a too
   }
 });
 
-it("an email's link is taken out of what is said early as well", () => {
+it("an email's link is taken out of what is said early as well", async () => {
   expect(readyToSay(withoutLinks("Pay at https://bank.example.com/x now. Then"))).toBe("Pay at, link: bank.example.com now.");
+  const heard: string[] = [];
+  const llm = { complete: (...[, , , , onText]: Parameters<LLMClient["complete"]>) => (onText?.("Pay at https://bank.example.com/x now."), Promise.resolve("Paid.")) };
+  const email = { from: "A <a@example.com>", subject: "S", received: 0, body: "T", cut: false };
+  const inbox = { read: () => Promise.resolve({ emails: [email], more: false }) };
+  await readInboxTool.handler({ ask: "x" }, { llm, inbox, onText: (text: string) => void heard.push(text) } as unknown as ToolDeps);
+  expect(heard).toHaveLength(1);
+  expect(heard[0]).not.toContain("https://");
 });

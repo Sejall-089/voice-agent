@@ -13,11 +13,12 @@ const NAMES = "Names she uses: Priya, #design-team.";
 function world() {
   const opened: { transport: FakeRealtimeTransport; script: FakeScript }[] = [];
   const log: string[] = [];
-  const state = { wanted: true, offline: false };
+  const state = { wanted: true, offline: false, tries: 0 };
   const connect = (vocabulary: string | null): Promise<RealtimeSession> => {
     const script: FakeScript = {};
     const transport = new FakeRealtimeTransport(script);
     const open = (): Promise<FakeRealtimeTransport> => {
+      state.tries += 1;
       if (state.offline) return Promise.reject(new Error("no network"));
       opened.push({ transport, script });
       return new Promise((resolve) => setTimeout(() => resolve(transport), 20));
@@ -139,6 +140,18 @@ describe("a connection kept ready", () => {
     expect(w.opened).toHaveLength(3);
   });
 
+  it("is one press's alone: another press while it is in use opens its own", async () => {
+    const w = await afterOnePress();
+    const second = w.press();
+    const third = w.press();
+    await later();
+    const both = [await second.ready(), await third.ready()];
+    expect(both[0]).not.toBeNull();
+    expect(both[1]).not.toBeNull();
+    expect(both[0]).not.toBe(both[1]);
+    expect(w.opened).toHaveLength(3);
+  });
+
   it("that broke while it waited is replaced at once", async () => {
     const w = await afterOnePress();
     w.opened[1]!.transport.close();
@@ -198,7 +211,7 @@ describe("a connection kept ready", () => {
     expect(await first.ready()).toBeNull();
     first.close();
     await later();
-    expect(w.spare.ready).toBe(false);
+    expect(w.state.tries).toBe(1);
     w.spare.prepare();
     await later();
     expect(w.spare.ready).toBe(false);

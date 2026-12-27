@@ -141,6 +141,12 @@ describe("asked once more when a send was answered in words", () => {
     expect(w.sender.calls).toEqual([]);
   });
 
+  it("does not ask again after an answer that was already asked for twice", async () => {
+    const w = world([{ kind: "multiple", tools: ["sendMessage", "sendMessage"] }, cant]);
+    expect(await w.run(say)).toMatchObject({ status: "answered" });
+    expect(w.llm.asked).toHaveLength(2);
+  });
+
   it("does not ask again when sending is not on the menu", async () => {
     const w = world([cant], { tools: registry.filter((tool) => tool.name !== "sendMessage") });
     await w.run(say);
@@ -186,6 +192,13 @@ describe("translating what she copied", () => {
     const outcome = await w.run(say);
     expect(w.llm.asked[1]).toBe(`${say}\n\n${CALL_TRANSLATE}`);
     expect(outcome).toMatchObject({ status: "ok", tool: "rewrite", askedAgain: "a translation, answered in words" });
+  });
+
+  it("leaves the translation the model chose as it is", async () => {
+    const w = world([{ kind: "tool", name: "rewrite", input: { tone: "formal French" } }]);
+    const outcome = await w.run(say);
+    expect(outcome.translateAsked).toBeUndefined();
+    expect(w.llm.systems[0]).toContain("formal French");
   });
 
   it("leaves a summary a summary, and an answer in words an answer", async () => {

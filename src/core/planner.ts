@@ -589,7 +589,6 @@ export class Planner {
   // The tool a request can only mean, read from her words alone. Which tool, and nothing after that: its checks, its dialog and its refusals are the
   // same as when a model picks it. Null for every other request, which the model plans.
   private async pick(instruction: string): Promise<{ why: string; choice: Exclude<ToolChoice, { kind: "multiple" }> } | null> {
-    if (isForLater(instruction)) return null;
     const plain = await plainRequest(instruction, this.registry, () => this.frontKind());
     if (plain !== null) return { why: "a plain request", choice: { kind: "tool", name: plain.tool, input: plain.input } };
     const fact = this.registry.some((tool) => tool.name === REMEMBER) ? this.factToChange(instruction) : null;
