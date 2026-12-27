@@ -1,4 +1,7 @@
-import { losesWhatWasRead } from "./chain.ts";
+import { asksFor, losesWhatWasRead, type ChannelKnowledge } from "./chain.ts";
+import { SAYS_COPIED, wordsIn } from "./messageWords.ts";
+import { pastFillers } from "./pageRequest.ts";
+import { translatesInto } from "./translateRequest.ts";
 import type { PlannedStep, Tool, ToolChoice } from "./types.ts";
 
 // When an answer is worth asking for once more (the 50-task test, 2026-12-27).
@@ -7,22 +10,54 @@ import type { PlannedStep, Tool, ToolChoice } from "./types.ts";
 // (tools/createRoutine.ts, FOR_LATER). This is the third: the answer plainly isn't what she asked for, by a rule in code, and the model
 // gets it right most of the time. One fixed sentence is added after her own words, naming what was missing.
 //
-// ONE EXTRA ASK PER REQUEST, whichever of the three applies: the planner never asks a third time. Whatever comes back the second time goes
+//   - She asked for a SEND and got words. Live and in the test, the Realtime planner said "I can't send a message to Slack from here,
+//     there's no Slack connection available" with `sendMessage` on its menu (3 of 15 Slack tries).
+//   - She asked to TRANSLATE what she copied and got words, or nothing at all.
+//   - The plan reads something, and its message leaves that out (core/chain.ts, `losesWhatWasRead`).
+//
+// ONE EXTRA ASK PER REQUEST, whichever of these applies: the planner never asks a third time. Whatever comes back the second time goes
 // down the ordinary path, with every check and gate. So this can only cost a second, and can never let anything through.
-export type AskAgain = { why: "not what was read"; sentence: string };
+export type AskAgain = { why: "a send, answered in words" | "a translation, answered in words" | "not what was read"; sentence: string };
 
+export const SEND_TOOL = "sendMessage";
+export const TRANSLATE_TOOL = "rewrite";
+
+export const CALL_SEND = `(There is a tool for this: call ${SEND_TOOL}, which posts to a Slack channel. Don't answer in words.)`;
+export const CALL_TRANSLATE = `(There is a tool for this: call ${TRANSLATE_TOOL}, with the language as its \`tone\`. Don't answer in words.)`;
 export const SEND_WHAT_WAS_READ =
   "(The message must hold what the earlier step reads. Put {step1} in `notes`, or the number of the step that reads it; don't describe it in your own words.)";
+
+const SEND_LEADS: ReadonlySet<string> = new Set(["send", "post", "share", "tell", "let", "message", "ping", "notify", "inform"]);
+const TO_HER: ReadonlySet<string> = new Set(["me", "us"]);
+
+// Whether she asked for a message to be sent on Slack: the request begins with a word of sending, not to herself ("tell me…"), and names
+// Slack, a channel, or somewhere memory knows. "How do I send a message on Slack?" begins with a question, and words are its answer.
+export function asksForASend(instruction: string, channels: ChannelKnowledge): boolean {
+  const words = wordsIn(instruction).map((word) => word.text);
+  const at = pastFillers(words);
+  if (!SEND_LEADS.has(words[at] ?? "") || TO_HER.has(words[at + 1] ?? "")) return false;
+  if (words.some((word) => word === "slack" || word === "channel" || /^#[a-z0-9]/.test(word))) return true;
+  return asksFor(instruction, ["send", "post", "share", "tell", "let ... know", "message", "ping", "notify", "inform"], channels);
+}
 
 export function askAgain(
   instruction: string,
   choice: ToolChoice,
   tools: readonly Pick<Tool, "name" | "risk" | "askedWithCreateBy">[],
   canonical: (name: string) => string,
+  channels: () => ChannelKnowledge,
 ): AskAgain | null {
   if (choice.kind === "plan") {
     const steps: PlannedStep[] = choice.steps.map((step) => ({ ...step, tool: canonical(step.tool) }));
     return losesWhatWasRead(instruction, steps, tools) ? { why: "not what was read", sentence: SEND_WHAT_WAS_READ } : null;
+  }
+  if (choice.kind !== "none") return null;
+  const offered = (name: string): boolean => tools.some((tool) => tool.name === name);
+  if (offered(SEND_TOOL) && asksForASend(instruction, channels())) return { why: "a send, answered in words", sentence: CALL_SEND };
+  // "Translate 'good morning' into French" is answered in words, and rightly. So only what she copied, or an answer with nothing in it.
+  const empty = (choice.text?.trim() ?? "") === "";
+  if (offered(TRANSLATE_TOOL) && translatesInto(instruction) !== null && (empty || SAYS_COPIED.test(instruction))) {
+    return { why: "a translation, answered in words", sentence: CALL_TRANSLATE };
   }
   return null;
 }

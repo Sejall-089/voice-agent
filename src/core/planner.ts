@@ -1,6 +1,7 @@
 import type { RoutineKeeper } from "./routines/draft.ts";
 import { isForLater } from "./routines/request.ts";
-import { askAgain } from "./askedAct.ts";
+import { askAgain, TRANSLATE_TOOL } from "./askedAct.ts";
+import { translatesInto } from "./translateRequest.ts";
 import { onlySendsTheReply } from "./messageWords.ts";
 import { ALONE, CREATE_ROUTINE, FOR_LATER, FOR_LATER_TOOLS, NOT_NOW } from "./tools/createRoutine.ts";
 import { createHash } from "node:crypto";
@@ -554,7 +555,7 @@ export class Planner {
       }
     }
     // The answer plainly isn't what she asked for (core/askedAct.ts): asked once more, unless it already was, just above.
-    const again = wrapped === null && this.planCalls === 1 ? askAgain(instruction, choice, this.registry, (name) => canonicalToolName(name, menu)) : null;
+    const again = wrapped === null && this.planCalls === 1 ? askAgain(instruction, choice, this.registry, (name) => canonicalToolName(name, menu), () => channelKnowledge(this.memory)) : null;
     if (again !== null) {
       choice = await this.ask(`${instruction}\n\n${again.sentence}`, asked, this.menu(), previousTurn, "retry", earlierTurns);
       if (choice.kind === "multiple") return await this.refuseMultiple(instruction, choice.tools, MULTIPLE_TOOL_CALLS);
@@ -660,8 +661,9 @@ export class Planner {
     const swapped = isReader(found.name) ? readerForWindow(found.name, front, this.registry) : null;
     // M45 eval, R3: "summarize this page" planned as summarize (the clipboard), with a browser in front, reads the page.
     const pageReader = readerInsteadOfSummary(instruction, found.name, front, this.registry);
-    const tool = pageReader ?? swapped ?? instead ?? found;
-    const input = pageReader !== null ? { ask: instruction } : choice.input;
+    const translated = pageReader === null ? this.translateInstead(instruction, found.name) : null;
+    const tool = pageReader ?? swapped ?? instead ?? translated?.tool ?? found;
+    const input = pageReader !== null ? { ask: instruction } : (translated?.input ?? this.putRight(tool, choice.input, instruction));
     const name = tool.name;
     // F6 (core/linkRequest.ts): a link to the user's own page is never given, whatever the model guessed.
     if (givesOwnLink(instruction, name)) return await this.refuseLone(instruction, choice.name, OWN_LINK_NOT_GIVEN);
@@ -696,7 +698,21 @@ export class Planner {
     const ran = await this.runLone(instruction, tool, input, context, front);
     if (pageReader !== null) return { ...ran, summaryRead: true };
     if (swapped !== null) return { ...ran, readerSwapped: true };
+    if (translated !== null) return { ...ran, translateAsked: true };
     return instead === null ? ran : { ...ran, linkAsked: true };
+  }
+
+  // The tool's own correction of its arguments (`Tool.putRight`), or the arguments as they are.
+  private putRight(tool: Tool, input: ToolInput, instruction: string): ToolInput {
+    return tool.putRight === undefined ? input : tool.putRight(input, { instruction, memory: { resolve: (reference) => this.memory.resolve(reference) } });
+  }
+
+  // "Translate what I copied into French" planned as a summary of it (core/translateRequest.ts): the tool that translates, in that language.
+  private translateInstead(instruction: string, chosen: string): { tool: Tool; input: ToolInput } | null {
+    if (chosen !== CLIPBOARD_SUMMARIZER) return null;
+    const language = translatesInto(instruction);
+    const tool = this.registry.find((candidate) => candidate.name === TRANSLATE_TOOL);
+    return language === null || tool === undefined ? null : { tool, input: { tone: language } };
   }
 
   // The window in front, asked only for the tools a rule needs it for (a read of the window costs a round trip).
@@ -1281,10 +1297,11 @@ export class Planner {
     // model wrote it — to be refused, by name, by the validation below. `proposed` is kept
     // untouched for the record of what was actually sent.
     const menu = this.menuNames();
-    const steps: readonly PlannedStep[] = proposed.map((step) => ({
-      ...step,
-      tool: canonicalToolName(step.tool, menu),
-    }));
+    const steps: readonly PlannedStep[] = proposed.map((step) => {
+      const name = canonicalToolName(step.tool, menu);
+      const tool = this.registry.find((candidate) => candidate.name === name);
+      return { ...step, tool: name, ...(tool === undefined ? {} : { arguments: this.putRight(tool, step.arguments, instruction) }) };
+    });
 
     // Everything structurally knowable is settled BEFORE the plan is narrated. Announcing a
     // plan and then dying on step 2 because step 2 named a tool that does not exist would have
@@ -1387,8 +1404,9 @@ export class Planner {
       // And the same reader rules (core/pageRequest.ts, M43c and the M45 eval's R3).
       const swapped = isReader(found.name) ? readerForWindow(found.name, front, this.registry) : null;
       const pageReader = readerInsteadOfSummary(instruction, found.name, front, this.registry);
-      const tool = pageReader ?? swapped ?? instead ?? found;
-      const input = pageReader !== null ? { ask: instruction } : only.arguments;
+      const translated = pageReader === null ? this.translateInstead(instruction, found.name) : null;
+      const tool = pageReader ?? swapped ?? instead ?? translated?.tool ?? found;
+      const input = pageReader !== null ? { ask: instruction } : (translated?.input ?? only.arguments);
       if (givesOwnLink(instruction, tool.name)) return await this.refusePlan(instruction, proposed, OWN_LINK_NOT_GIVEN);
       const asked = await this.askBeforeLoneCall(instruction, tool, input);
       if (asked !== null) return asked;
@@ -1397,6 +1415,7 @@ export class Planner {
       const ran = await this.runLone(instruction, tool, input, context, front);
       if (pageReader !== null) return { ...ran, summaryRead: true };
       if (swapped !== null) return { ...ran, readerSwapped: true };
+      if (translated !== null) return { ...ran, translateAsked: true };
       return instead === null ? ran : { ...ran, linkAsked: true };
     }
 

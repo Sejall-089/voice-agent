@@ -307,6 +307,28 @@ async function slackChannelName(channel: string, directory: ChannelDirectory | u
   throw new UnresolvedReferenceError(slackRefusalText(lookup, channel));
 }
 
+// "social channel on Slack" → "social channel": where a message goes is a channel's name, and Slack is where all of them are. The Realtime planner
+// sent the whole phrase, and Slack was asked for a channel by that name (8 refusals in the action log, 2 of them for this).
+export function withoutSlack(name: string): string {
+  const bare = name
+    .trim()
+    .replace(/^((?:the|my|our)\s+)?slack(?:'s)?\s+(?!channel$)(?=\S)/i, "$1")
+    .replace(/\s+(?:on|in)\s+slack$/i, "")
+    .trim();
+  return bare.length > 0 ? bare : name.trim();
+}
+
+// The channel as SHE named it (`Tool.putRight`). Besides the above: she said "my team" and the model sent "team", which is a name to look for in
+// Slack, where "the team" is what memory knows. So a bare word goes back to being a reference, when her own sentence has it as one and memory
+// knows it. Never a guess: the words are hers, and the dialog names the channel.
+export function channelAsSaid(channel: string, instruction: string, memory: Pick<Memory, "resolve">): string {
+  const name = withoutSlack(channel).replace(/^our\s+/i, "the ");
+  if (name.startsWith("#") || /^(?:my|the)\s/i.test(name)) return name;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const asReference = new RegExp(`\\b(?:my|the|our)\\s+${escaped}(?![\\w-])`, "i").test(instruction);
+  return asReference && memory.resolve(`the ${name}`) !== null ? `the ${name}` : name;
+}
+
 // "the help channel" → "help channel"; "my design channel" → "design channel". Only a leading
 // the / my / our is dropped; `resolveSlackName` then tries the rest as written, without
 // "channel", and with spaces as hyphens (M22 prompt 11 — so "the new channel" can be
@@ -450,7 +472,7 @@ const NOT_A_MESSAGE =
 export const sendMessageTool: Tool = {
   name: "sendMessage",
   description:
-    "Format the user's notes into a clean message and send it to a team chat channel. Use this " +
+    "Format the user's notes into a clean message and send it to a Slack channel. Use this " +
     "when the user asks to send, post, share, or message notes to a channel or a group of people. " +
     "Pass `channel` exactly as the user referred to it (e.g. 'the team', '#design-team') — it will " +
     "be resolved against their saved facts. Put the raw notes in `notes` if they are in the " +
@@ -491,6 +513,8 @@ export const sendMessageTool: Tool = {
   // the model.
   askedWithCreateBy: ["send", "post", "tell", "let ... know", "share", "message", "ping"],
   confirmLabel: "Send",
+  putRight: (args, { instruction, memory }) =>
+    typeof args["channel"] === "string" ? { ...args, channel: channelAsSaid(args["channel"], instruction, memory) } : args,
   // Only `channel` is a reference. `notes` is the user's message, to be sent as written — left
   // undeclared, a body that read "the team" was swapped for the fact it named.
   referenceArgs: ["channel"],

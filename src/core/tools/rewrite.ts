@@ -20,15 +20,15 @@ export const rewriteTool: Tool = {
   description:
     "Rewrite the user's currently selected text (captured from the clipboard) in a given tone, " +
     "and copy the result back to the clipboard. Use this when the user asks to rewrite, rephrase, " +
-    "reword, polish, or change the tone of the selected/copied text. If the user names a tone " +
-    "(e.g. 'more formal', 'warmer', 'punchier'), pass it as `tone`.",
+    "reword, polish, translate, or change the tone of the selected/copied text. If the user names a tone " +
+    "(e.g. 'more formal', 'warmer', 'punchier') or a language, pass it as `tone`.",
   inputSchema: {
     type: "object",
     properties: {
       tone: {
         type: "string",
         description:
-          "The tone to rewrite in, e.g. 'formal', 'concise and warm'. Omit if the user didn't say.",
+          "The tone to rewrite in, e.g. 'formal', 'concise and warm', or the language to translate into, e.g. 'French'. Omit if the user didn't say.",
       },
     },
     required: [],

@@ -31,20 +31,20 @@ const MAX_WHO_WORDS = 5;
 
 const ONLY_POINTS =
   /^(?:about\s+)?(?:this|these|those|that|it|them)(?:\s+(?:notes?|text|message|update|summary|email|list|file|page|link))?[\s.!?]*$/i;
-const SAYS_COPIED = /\b(?:copied|clipboard|selected|selection|highlighted)\b/i;
+export const SAYS_COPIED = /\b(?:copied|clipboard|selected|selection|highlighted)\b/i;
 // A first word that makes the rest a subject, an order or a question, not a message.
 const NOT_A_MESSAGE: ReadonlySet<string> = new Set([
   "about", "to", "of", "what", "how", "why", "who", "where", "when", "which", "whether", "if", "regarding",
 ]);
 
-interface Word {
+export interface Word {
   // Lower case, the punctuation around it gone. A leading "#" stays.
   text: string;
   start: number;
   end: number;
 }
 
-function wordsIn(instruction: string): Word[] {
+export function wordsIn(instruction: string): Word[] {
   return [...instruction.matchAll(/\S+/g)]
     .map((match) => ({
       text: match[0].toLowerCase().replace(/[‘’]/g, "'").replace(/^[^a-z0-9#']+|[^a-z0-9']+$/g, ""),

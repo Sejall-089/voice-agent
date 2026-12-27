@@ -1109,6 +1109,10 @@ export interface Tool extends ToolSchema {
   // refused, and a valid answer is saved as a fact. An argument with no entry is refused as
   // before. Declarative, like `risk` — the planner never knows which tool it is asking for.
   askForReference?: Readonly<Record<string, ReferenceQuestion>>;
+  // Puts right the arguments a model gets wrong the same way every time: a key by another name, a channel with "on Slack" after it (the
+  // 50-task test). Called once for each call and each step of a plan, before any check, and its answer replaces the arguments for everything after,
+  // so the dialog shows what will be done. Her words and memory's look-up, and nothing else: it can't ask, read or do anything.
+  putRight?: (args: ToolInput, deps: { instruction: string; memory: Pick<Memory, "resolve"> }) => ToolInput;
   // A chain's own check of this step, run by the pre-flight AFTER every reference is settled and
   // BEFORE step 1 (M22). It sees the arguments as the plan wrote them — a `{stepN}` is still a
   // placeholder here, which it is nowhere later — and returns a refusal in the tool's words, or
@@ -1313,6 +1317,8 @@ export interface PlannerOutcome {
   askedAgain?: string;
   // "Send the reply" was planned with a step that writes one first, and only the send ran (core/messageWords.ts).
   onlySent?: true;
+  // A summary was planned for a request to translate, and `rewrite` ran in its place (core/translateRequest.ts).
+  translateAsked?: true;
   // M45 eval, R3. Present only when the model chose summarize (the clipboard) for the page in a browser, so readPage
   // ran instead (core/pageRequest.ts, readerInsteadOfSummary). The `[main]` line says "[page reader for summarize]".
   summaryRead?: true;
