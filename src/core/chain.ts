@@ -687,7 +687,8 @@ function clausesOf(instruction: string): string[][] {
     );
 }
 
-function isKnownDestination(words: readonly string[], channels: ChannelKnowledge): boolean {
+// Also asked by core/messageWords.ts: who a dictated message is for.
+export function isKnownDestination(words: readonly string[], channels: ChannelKnowledge): boolean {
   if (words.length === 1 && CHANNEL_NAME.test(words[0] ?? "")) return true;
   const value = channels.resolve(words.join(" "))?.trim().toLowerCase() ?? "";
   if (CHANNEL_NAME.test(value)) return true;
@@ -764,6 +765,40 @@ export function checkDroppedSends(
   return droppedSends(instruction, steps, tools, channels).length === 0
     ? { ok: true }
     : { ok: false, reason: DROPPED_SEND };
+}
+
+// --- What was read, missing from the message (the 50-task test, 2026-12-27) ---------------------
+//
+// THE FAILURE. "Check my calendar for tomorrow and send it to my team" came back once as readSchedule, then a sendMessage whose `notes`
+// were the model's own: "Tomorrow's schedule is being reviewed — please plan around any listed meetings." The calendar was read and
+// thrown away, and a made-up message was offered under the user's name.
+//
+// THE RULE. A plan is wrong when the instruction says to send "it" (`SENDS_IT`), a step that only reads (`risk: "safe"`) comes before a
+// send, and no later step carries that step's result. The planner asks the model once more (core/askedAct.ts) and then refuses.
+// "This" and "these" are left out: with something copied they are the clipboard. Like the checks above it reads the instruction and
+// declarations, never the clipboard and never a tool's name.
+export const READ_NOT_SENT =
+  "My plan would have sent a message without what I'd read for it, so I didn't start. Ask me again, or for one thing at a time.";
+
+const SENDS_IT =
+  /\b(?:send|post|share|forward|message)\s+(?:it|that|them|(?:the|a)\s+(?:summary|result|results|answer|list|schedule|details))\s+(?:to|in|on|into)\b/i;
+
+export function losesWhatWasRead(
+  instruction: string,
+  steps: readonly PlannedStep[],
+  tools: readonly Pick<Tool, "name" | "risk" | "askedWithCreateBy">[],
+): boolean {
+  if (!SENDS_IT.test(instruction)) return false;
+  return steps.some((step, index) => {
+    if (declared(tools, step.tool)?.risk !== "safe") return false;
+    const later = steps.slice(index + 1);
+    if (!later.some((after) => declared(tools, after.tool)?.askedWithCreateBy !== undefined)) return false;
+    return !later.some((after) => placeholdersIn(after.arguments).some((reference) => reference.step === index + 1));
+  });
+}
+
+export function isReadNotSentRefusal(entry: Pick<ActionLogEntry, "status" | "tool" | "result">): boolean {
+  return entry.status === "refused" && entry.tool === null && entry.result === READ_NOT_SENT;
 }
 
 // A plan naming a feature that is not set up (M35, core/setup.ts). Judged FIRST — before every

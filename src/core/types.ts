@@ -1309,6 +1309,10 @@ export interface PlannerOutcome {
   routineAlone?: true;
   // M47 part 2, F3. She named a later time first and the model would have done it now, so it was asked once more.
   askedForLater?: true;
+  // The model was asked once more, and why (core/askedAct.ts). For the `[main]` line only.
+  askedAgain?: string;
+  // "Send the reply" was planned with a step that writes one first, and only the send ran (core/messageWords.ts).
+  onlySent?: true;
   // M45 eval, R3. Present only when the model chose summarize (the clipboard) for the page in a browser, so readPage
   // ran instead (core/pageRequest.ts, readerInsteadOfSummary). The `[main]` line says "[page reader for summarize]".
   summaryRead?: true;

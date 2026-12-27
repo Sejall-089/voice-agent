@@ -1,5 +1,7 @@
 import type { RoutineKeeper } from "./routines/draft.ts";
 import { isForLater } from "./routines/request.ts";
+import { askAgain } from "./askedAct.ts";
+import { onlySendsTheReply } from "./messageWords.ts";
 import { ALONE, CREATE_ROUTINE, FOR_LATER, FOR_LATER_TOOLS, NOT_NOW } from "./tools/createRoutine.ts";
 import { createHash } from "node:crypto";
 import { endSentence, runTask, startSentence, type TaskEnd, type TaskSetup, type TaskStepDeps } from "./task/engine.ts";
@@ -56,6 +58,9 @@ import {
   checkDroppedSends,
   checkNotSetUp,
   checkStrangersWords,
+  isReadNotSentRefusal,
+  losesWhatWasRead,
+  READ_NOT_SENT,
   checkUnaskedSteps,
   checkUnfilledBlanks,
   checkUnreadContent,
@@ -121,6 +126,9 @@ function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const SEND_REPLY = "sendReply";
+const WRITES_REPLY: readonly string[] = ["draftReply", "reviseDraft"];
+
 const REFUSAL = "I can't do that yet — I don't have a tool for that.";
 
 // M32. A previous turn older than this is not handed to the model. The previous turn exists to
@@ -140,6 +148,7 @@ export function withheldFromFollowUps(entry: ActionLogEntry): boolean {
     isUnfilledBlankRefusal(entry) ||
     isUnaskedStepRefusal(entry) ||
     isDroppedSendRefusal(entry) ||
+    isReadNotSentRefusal(entry) ||
     isStrangersWordsRefusal(entry) ||
     isScreenQuestionRefusal(entry)
   );
@@ -521,6 +530,7 @@ export class Planner {
     //     shape — a lone call by that name, or a plan with a step by that name — and is turned
     //     into it here, after EACH ask, so it is retried and refused like any multi-call answer.
     //     Never unwrapped, and never through `logMiss`: it is not a tool anyone could build.
+    const menu = this.menuNames();
     const wrapped = parallelWrapperCalls(choice);
     if (wrapped !== null) choice = { kind: "multiple", tools: wrapped };
     if (choice.kind === "multiple") {
@@ -543,8 +553,14 @@ export class Planner {
         return await this.refuseMultiple(instruction, choice.tools, packing ? OVER_STEP_CAP : MULTIPLE_TOOL_CALLS);
       }
     }
+    // The answer plainly isn't what she asked for (core/askedAct.ts): asked once more, unless it already was, just above.
+    const again = wrapped === null && this.planCalls === 1 ? askAgain(instruction, choice, this.registry, (name) => canonicalToolName(name, menu)) : null;
+    if (again !== null) {
+      choice = await this.ask(`${instruction}\n\n${again.sentence}`, asked, this.menu(), previousTurn, "retry", earlierTurns);
+      if (choice.kind === "multiple") return await this.refuseMultiple(instruction, choice.tools, MULTIPLE_TOOL_CALLS);
+    }
 
-    const outcome = await this.dispose(instruction, choice, context, wrapped !== null);
+    const outcome = { ...(await this.dispose(instruction, choice, context, wrapped !== null)), ...(again === null ? {} : { askedAgain: again.why }) };
     // M30, for the `[main]` line only: where each create's description came from — the clipboard
     // as it is, something else, or an earlier step (core/chain.ts, `createDescriptions`). Judged on
     // the answer as sent, whatever then became of it, so a refused plan is described too.
@@ -554,7 +570,6 @@ export class Planner {
         : choice.kind === "tool"
           ? [{ tool: choice.name, arguments: choice.input, describe: "" }]
           : [];
-    const menu = this.menuNames();
     const descriptions = createDescriptions(
       sent.map((step) => ({ ...step, tool: canonicalToolName(step.tool, menu) })),
       this.registry,
@@ -611,6 +626,12 @@ export class Planner {
     //     exactly the order a lone instruction does. There is deliberately no second
     //     implementation of the gate for chains to drift away from.
     if (choice.kind === "plan") {
+      // "Send the reply", and nothing else: the reply that is there goes, and no step writes a new one over it first
+      // (core/messageWords.ts). Its dialog shows the whole of it.
+      const names = choice.steps.map((step) => canonicalToolName(step.tool, this.menuNames()));
+      if (names.length > 1 && names.at(-1) === SEND_REPLY && names.slice(0, -1).every((name) => WRITES_REPLY.includes(name)) && onlySendsTheReply(instruction)) {
+        return { ...(await this.dispose(instruction, { kind: "tool", name: SEND_REPLY, input: {} }, context, false)), onlySent: true };
+      }
       // After a wrapper retry the model had packed several actions into one "step", and its new
       // plan may have quietly left one out to fit — so the preview says how many it planned.
       return await this.runChain(instruction, choice.steps, context, afterWrapperRetry);
@@ -1335,6 +1356,9 @@ export class Planner {
     if (!dropped.ok) {
       return await this.refusePlan(instruction, proposed, dropped.reason);
     }
+
+    // A message without what was read for it (core/chain.ts, `losesWhatWasRead`). Asked once more by now, and still so.
+    if (losesWhatWasRead(instruction, steps, this.registry)) return await this.refusePlan(instruction, proposed, READ_NOT_SENT);
 
     // M43a follow-up (F5, core/linkRequest.ts): a plan of several steps that opens a site when the
     // words asked for its link. Refused as a whole; a one-step plan is changed to giveLink below.

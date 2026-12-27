@@ -39,6 +39,8 @@ Read `docs/STATUS.md`, then the parts of `spec.md` and `ARCHITECTURE.md` your wo
   **M47's routines and launch at login are in scope from the part that builds each** (spec.md §2, "Added after v0 (M47)" and "(M47 part 2)"): look-ups run
   alone, and a send or a create in one still waits for her yes at every run. Part 2 adds hourly, monthly and once-only schedules, volume and media keys alone, everything else on
   the screen after her Start, and Google sign-in with read-only email.
+  **Fixes and speed after the 50-task test are in scope from the part that builds each** (spec.md §2, "fixes and speed"): a closed list of plain requests picked by code with the same
+  gates after it, a few fixed words spoken while it works, and one Realtime connection kept ready up to 5 minutes with nothing of hers on it before a press.
 - **Two process tiers (roadmap v2, 2026-12-10).** The **full process** (Plan Mode, recon, a
   mutation pass, a live checklist, her ticks) applies to anything that can send, delete, click,
   pay or run on its own. The **light process** (the typecheck, the suite, one person's look)

@@ -1,6 +1,8 @@
 import { UnresolvedReferenceError, UserFixableError } from "../errors.ts";
 import { checkReference } from "../memory/checkReference.ts";
-import { hasPlaceholder } from "../chain.ts";
+import { channelKnowledge, hasPlaceholder } from "../chain.ts";
+import { isClipboardText } from "../contextHints.ts";
+import { dictatedMessage, MESSAGE_UNCLEAR } from "../messageWords.ts";
 import type {
   CapturedContext,
   ChannelDirectory,
@@ -575,7 +577,8 @@ export const sendMessageTool: Tool = {
   //
   // So for a lone send this does, in order, and refuses at the first that fails:
   //   1. the channel is one we can name (the same check the confirm and the handler make)
-  //   2. a message the user GAVE IN THE INSTRUCTION is taken as written, and that is all
+  //   2. a message the user GAVE IN THE INSTRUCTION is taken as written, and that is all; one the model left there
+  //      is taken from her words (core/messageWords.ts)
   //   3. otherwise the text is the clipboard's: there must be some
   //   4. and the formatter's reply to it must be a message, not a request for one (`isMessage`)
   // and returns the arguments with `notes` set to the exact text to post. The planner hands
@@ -614,12 +617,20 @@ export const sendMessageTool: Tool = {
     }
 
     // The user's own message: as written. `args` already carries it in `notes`, untouched.
-    if (messageFromInstruction(args, deps.instruction) !== null) return args;
-
-    // No message in the instruction (or only the instruction echoed back), so this is about
-    // what was copied. Read from the clipboard directly — never through `notes`, which at this
-    // point is either absent or the echo.
     const raw = deps.context.selectedText;
+    const given = messageFromInstruction(args, deps.instruction);
+    if (given !== null && !isClipboardText(given, raw)) return args;
+
+    // The model gave no message of its own: nothing, the instruction echoed back, or the clipboard's text. Did SHE say one?
+    // (core/messageWords.ts: "tell my team the build is fixed" was offered with the clipboard in it, 3 of 3.)
+    const channel = typeof args["channel"] === "string" ? args["channel"] : "";
+    const dictated = dictatedMessage(deps.instruction, channel, channelKnowledge(deps.memory));
+    if (dictated.kind === "said") return { ...args, notes: dictated.text };
+    if (given !== null) return args;
+    if (dictated.kind === "unclear") throw new UserFixableError(MESSAGE_UNCLEAR);
+
+    // No message in the instruction, so this is about what was copied. Read from the clipboard directly — never through
+    // `notes`, which at this point is either absent or the echo.
     if (raw === null || raw.trim().length === 0) throw new UserFixableError(NOTHING_TO_SEND);
 
     const formatted = (await deps.llm.complete(FORMAT_SYSTEM, raw, "format")).trim();

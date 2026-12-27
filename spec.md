@@ -583,6 +583,21 @@ at login out of the "Still out" lists of M23, M42 and M44. Each line holds from 
 - **Still out:** a routine that sends without her yes, changes the calendar, Notion or what the app remembers, or makes a routine; sending, deleting or marking email; opening the app by
   itself or waking the PC; other mail services; several Google accounts; resuming a half-done run; a tray icon.
 
+**Added after v0 (fixes and speed after the 50-task test) — plan approved by Sejal 2026-12-27 (`docs/speed-and-accuracy-plan.md`).** No new ability. Each line holds
+from the part that builds it (A to E).
+- **A dictated message is taken from her words (A),** by code, when the model sends back her whole sentence as the message or none at all ("tell my team the build is fixed"). The
+  clipboard goes into a message only when she didn't dictate one. A plan that reads something and then sends "it" must carry what was read. "Send the reply", said alone, only sends.
+- **Asked once more (A, B).** When she asked for a send or a translation and the model answered in words, or its plan lost what was read, it is asked once more with a fixed
+  sentence. Never more than two planning calls for one request, whichever rules apply.
+- **A saved fact changed by name (C).** "Change my team channel to general" is `remember`, picked by code, only for a fact the app already has. It asks before changing it, as before.
+- **A few fixed words while it works (D),** spoken for the tools that answer after a second model call; `pointAt` stays an icon. And the first sentence of an answer may be spoken
+  while the rest is being written, when it is the start of what would be said at the end. Both on a lone request only, never in a chain or a routine's run.
+- **Plain requests are picked by code (E),** with no planning call: the time, the date, volume, play / pause / next / previous, "summarize / read / explain this page or file". Only when
+  the whole sentence is on a closed list in core. Code only picks the tool; every check and gate after that is the same, and nothing on the list sends, creates or deletes.
+- **One Realtime connection kept ready (E),** for up to 5 minutes after she used the app. Nothing of hers goes on it before a press; each press uses its own, once. It is let go when the
+  PC sleeps, a key or a voice setting changes, Realtime is off, or the app quits. This changes M37's "after each press a Realtime socket opens" and nothing else about what is sent or when.
+- **Still out:** paying more for a faster lane, and turning the models' thinking down. Both need paid measurements first.
+
 **Explicitly OUT of scope for v0 (do not build, do not scaffold):**
 - ~~Voice / speech-to-text.~~ **Moved into scope in M7**, after v0 was complete and
   live-verified. It was out of v0 deliberately — voice is a second way to produce the
