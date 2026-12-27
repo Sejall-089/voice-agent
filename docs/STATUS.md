@@ -12,9 +12,11 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
+1. **The 50-task measurement**, paid (about $2), put off by her until M47 was done. The kit is ready, outside this repo. It gives the success rate of everyday tasks, and what fails most is fixed next.
+2. **Memory:** decide whether it gets forgetting and tidying (M34's list, below) or stops being called the differentiator.
+3. **M46, points from a screenshot** where UI Automation is blind, only if several apps she really uses need it. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
-2. M48 to M51 (`docs/capabilities-roadmap.md`).
+4. M48 to M51 (`docs/capabilities-roadmap.md`).
 
 ## Waiting for Sejal
 

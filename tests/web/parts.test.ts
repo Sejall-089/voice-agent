@@ -179,7 +179,8 @@ describe("settling", () => {
   it("a dialog ends it", async () => {
     const tab = new FakeTab("dialogs");
     const watch = await PageWatch.start(tab);
-    setTimeout(() => tab.ask("alert"), 3);
+    // As the page is being read, not after a time: the page here is quiet for about 10 ms, and a busy PC opened it too late.
+    tab.before.set("Runtime.callFunctionOn", () => tab.ask("alert"));
     expect(await settlePage(tab, watch, timed())).toBe("asked");
     tab.answer();
   });
