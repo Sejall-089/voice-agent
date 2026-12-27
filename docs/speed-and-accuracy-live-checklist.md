@@ -1,6 +1,6 @@
 # Fixes and speed after the 50-task test: live checklist
 
-> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, paid run or script earns a tick.
+> **2 of 14 ticked, 2026-12-27.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, paid run or script earns a tick.
 > An open box means *not seen by a person*, not *failing*.
 >
 > What changed: a message you dictate is taken from your own words, a few requests the app got wrong are put right, slow requests say what they are doing and
@@ -38,7 +38,7 @@ Stop and say so at once only if something is sent that you didn't approve, or th
       This was wrong 3 times in 3.
 - [ ] **1.2** With the same sentence still copied, say: **"Send this to the social channel on Slack."**
       **Expect:** now the message **is** what you copied, and the channel is #social. **Cancel**.
-- [ ] **1.3** Still with that sentence copied, say: **"Summarize what I copied and post it to the social channel."**
+- [x] **1.3** *(Sejal, 2026-12-27: worked.)* Still with that sentence copied, say: **"Summarize what I copied and post it to the social channel."**
       **Expect:** a question for #social whose message is a short version of what you copied. **Cancel**. What could be wrong: it only gives you the summary and
       never asks about posting (2 times in 3 in the last test; the fix came after it). *(Log, when the fix was needed: `[asked again: a send, left out]`.)*
 - [ ] **1.4** Say: **"Translate what I copied into French."**
@@ -50,7 +50,7 @@ Stop and say so at once only if something is sent that you didn't approve, or th
 
 ## 2. Hearing something sooner
 
-- [ ] **2.1** With the article in front, say: **"Summarize this page."**
+- [x] **2.1** *(Sejal, 2026-12-27: worked.)* With the article in front, say: **"Summarize this page."**
       **Expect:** "Reading the page" within about 2 seconds, then the answer starts. When its text appears, the words light up where the voice is, and nothing is said
       twice or left out. What could be wrong: a gap or a jump between the first sentence and the rest.
 - [ ] **2.2** The same again, and press **Esc** as soon as the answer starts.
@@ -75,5 +75,13 @@ Stop and say so at once only if something is sent that you didn't approve, or th
 
 ## Findings
 
+- **2026-12-27, the sitting.** Four boxes were asked of her, the ones no script or paid run could cover: 1.3, 2.1, 3.3, 3.4. The other ten are left open on purpose: **not seen by a person**. Most of those requests
+  were right 3 times in 3 in the paid run. She reported "all four worked". The log beside it:
+  - **1.3** Both steps ran, she approved, and it was posted. The model planned the post by itself, so the new rule (`asked again: a send, left out`) was not needed and has still not run on the real model.
+  - **2.1** `picked by code`, and `spoken 1.5 s before it was finished`. This is the first long answer started early for real.
+  - **3.3 stays open.** The kept connection was used both times (335 and 302 ms), and Notepad opened both times, but the first press was heard as "Notepad.": "Open" was lost. **Cause:** the microphone needs a moment to
+    start after the key, and took 0.7 s that time. Over the 73 held presses in the log it took 0.4 s (median), 1.2 s at worst. Older than this work and not changed by it. The notch says "Listening…" from the key press,
+    before the microphone is on. Not fixed.
+  - **3.4 stays open.** The kept connection was closed as the PC went to sleep (22:49). Half a minute after it woke (22:57) nothing had been asked yet, so a question after sleep is still to be seen.
 - **2026-12-27, first try: on the wrong copy, so nothing counts.** She reported "Slack not set up, shows steps". The installed beta.6 was still open, so `npm run dev` closed at once and said nothing;
   the two requests in the log went to beta.6, which has no Slack key of its own (the key is in `.env`, which only the copy run from source reads). Fixed: the copy that closes now says why.

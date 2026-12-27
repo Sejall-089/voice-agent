@@ -12,8 +12,8 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **Fixes and speed after the 50-task test:** built 2026-12-27, and measured again: 145 of 150 right (126 before), first sound 2.4 s (3.0 before). Waiting for Sejal's sitting:
-   `docs/speed-and-accuracy-live-checklist.md`, 14 boxes, about 15 minutes. Then a new version, on her say. Record: `docs/milestones/speed-and-accuracy.md`.
+1. **Fixes and speed after the 50-task test:** built 2026-12-27, and measured again: 145 of 150 right (126 before), first sound 2.4 s (3.0 before). Her sitting, 2026-12-27: 1.3 and 2.1 ticked.
+   Left: 3.4 (one question after the PC slept), and 3.3, where the microphone started too late for the first word. Then a new version, on her say. Record: `docs/milestones/speed-and-accuracy.md`.
 2. **Memory:** decide whether it gets forgetting and tidying (M34's list, below) or stops being called the differentiator.
 3. **M46, points from a screenshot** where UI Automation is blind, only if several apps she really uses need it. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
@@ -23,7 +23,7 @@ with the cost stated first.
 
 | What | Where |
 |---|---|
-| Fixes and speed: 14 boxes, one sitting | `docs/speed-and-accuracy-live-checklist.md` |
+| Fixes and speed: 3.3 and 3.4. The other ten are left unseen on purpose | `docs/speed-and-accuracy-live-checklist.md` |
 | M40, the new hearing model: 8 boxes, none looked at. F7's last box goes with them | `docs/M40-live-checklist.md`, `docs/F7-live-checklist.md` |
 | M41, hear faster: 4.4, 5.3 to 5.5, 6.1, 6.2, 7.6, 7.8 | `docs/M41-live-checklist.md` |
 | The caption shows the sentence as written: 4 boxes | `docs/caption-live-checklist.md` |
