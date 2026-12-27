@@ -4905,7 +4905,12 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
               *by* an amount: a routine whose check used no tool now says so in the question ("It will only answer in words…"). Left as it is:
               "every 10 minutes…" sometimes gets a question back instead of "every hour at most".
             - **Mutations** for these: 15, all caught.
-            Owed: her recon of the real Gmail (`scripts/gmail-recon.ts`), and
+            - **The real Gmail** (`scripts/gmail-recon.ts`, run by her 2026-12-27; counts and times only). As the tests assumed: a name or an address finds a
+              sender, an empty list has no `messages`, a missing email is a 404, a wrong token a 401. Not as assumed: `internalDate`, which the app took for
+              the arrival time, is the sender's date, 7 of 99 out of order and by up to 15 hours. Gmail's list and `after:` go by arrival. The app sorted
+              its emails, and told the model their times, by the wrong one; now by the first `Received` line (5 mutations, all caught). Her Google project was also
+              still in "Testing", and publishing it needed links Google doesn't ask for: in `docs/google-setup.md` now.
+            Owed:
             `docs/M47-part2-live-checklist.md`.
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's

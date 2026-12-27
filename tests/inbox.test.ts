@@ -42,7 +42,7 @@ describe("reading the inbox", () => {
     expect(await ids({ unread: true, since: NOON - HOUR, from: "ravi@example.com" })).toEqual(["ravi"]);
   });
 
-  it("the newest 20, newest first though they arrive in any order, a few at a time, and says there were more", async () => {
+  it("the newest 20, newest first though the answers come in any order, a few at a time, and says there were more", async () => {
     const { gmail, inbox } = reader(Array.from({ length: 23 }, (_, i) => mail(`m${i}`, { at: NOON - i * HOUR })));
     const read = await inbox.read(ALL);
     expect(read.emails.map(({ subject }) => subject)).toEqual(Array.from({ length: 20 }, (_, i) => `About m${i}`));
@@ -51,6 +51,20 @@ describe("reading the inbox", () => {
     expect(gmail.asked.every(({ method }) => method === "GET")).toBe(true);
     gmail.mails = gmail.mails.slice(0, 20);
     expect((await inbox.read(ALL)).more).toBe(false);
+  });
+
+  it("goes by when an email reached her, not by the date its sender wrote", async () => {
+    // Sent 15 hours before it came, and one whose sender's clock is ahead.
+    const { inbox } = reader([
+      mail("late", { at: NOON, written: NOON - 15 * HOUR }),
+      mail("plain", { at: NOON - HOUR }),
+      mail("ahead", { at: NOON - 2 * HOUR, written: NOON + 5 * HOUR }),
+      mail("before", { at: NOON - 9 * HOUR, written: NOON }),
+    ]);
+    const since = (await inbox.read({ ...ALL, since: NOON - 3 * HOUR })).emails;
+    expect(since.map(({ subject, received }) => [subject, received])).toEqual([
+      ["About late", NOON], ["About plain", NOON - HOUR], ["About ahead", NOON - 2 * HOUR],
+    ]);
   });
 
   it("one deleted in between is left out; nothing found is an empty list", async () => {
@@ -117,6 +131,13 @@ describe("what an email is made into", () => {
     const long = read(part("text/plain", `a\u200b\u200bb${"x".repeat(3000)}`));
     expect([long.body.length, long.cut, long.body.slice(0, 3)]).toEqual([MAX_EMAIL_CHARS, true, "abx"]);
     expect(read(part("text/plain", "short")).cut).toBe(false);
+  });
+
+  it("its time is on the first Received line, which is Google's; with none that can be read, the date Gmail has for it", () => {
+    const at = (...lines: string[]) => toInboxEmail({ internalDate: "5000", payload: { headers: lines.map((value) => ({ name: "Received", value })) } }).received;
+    const google = "by 2002:a05 with SMTP id x; Sun, 27 Dec 2026 01:20:03 -0800 (PST)";
+    expect(at(google, "from evil.example; Fri, 1 Jan 2038 00:00:00 +0000")).toBe(Date.UTC(2026, 11, 27, 9, 20, 3));
+    expect([at(), at("by 2002:a05; no date at all")]).toEqual([5000, 5000]);
   });
 
   it("an email made badly is read as far as it goes", () => {

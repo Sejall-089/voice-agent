@@ -30,8 +30,7 @@ export class GmailInbox implements InboxSurface {
       const read = await Promise.all(ids.slice(at, at + AT_ONCE).map((id) => this.one(id)));
       emails.push(...read.filter((email) => email !== null));
     }
-    // Google's page doesn't promise an order.
-    emails.sort((a, b) => (b.received ?? 0) - (a.received ?? 0));
+    // In Google's order, the last to arrive first. Its page doesn't say so; her inbox did, 148 of 148 (scripts/gmail-recon.ts).
     return { emails, more: typeof list.nextPageToken === "string" && list.nextPageToken !== "" };
   }
 

@@ -17,9 +17,9 @@ Stop and say so at once only if something is done that you didn't approve, or th
 
 **Before you start**
 
-1. **Your own Google project** (about 5 minutes): in [console.cloud.google.com](https://console.cloud.google.com), choose the project you already use for the
+1. *(Done 2026-12-27.)* **Your own Google project** (about 5 minutes): in [console.cloud.google.com](https://console.cloud.google.com), choose the project you already use for the
    calendar. Turn on **Gmail API**, and add `https://www.googleapis.com/auth/gmail.readonly` ([steps 2 and 4](google-setup.md)).
-2. **See that Google answers as the tests assume.** This opens Google's page once, only reads, and prints counts and yes or no: no sender, subject or word of
+2. *(Done 2026-12-27; one fault found and fixed.)* **See that Google answers as the tests assume.** This opens Google's page once, only reads, and prints counts and yes or no: no sender, subject or word of
    any email. Paste what it prints to Claude Code **before going on**: a surprise here is fixed first.
 
    ```powershell

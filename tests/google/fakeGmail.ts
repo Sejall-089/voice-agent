@@ -8,8 +8,10 @@ export interface Mail {
   id: string;
   from: string;
   subject: string;
-  // Milliseconds.
+  // When it arrived, in milliseconds. What Gmail lists by, and what `after` goes by.
   at: number;
+  // The date its sender wrote on it, when that is another. Gmail gives this one as `internalDate`.
+  written?: number;
   // Labels beside INBOX.
   labels?: string[];
   inbox?: boolean;
@@ -25,6 +27,9 @@ export const refusal = (code: number, reason: string, message: string): { status
   status: code,
   body: JSON.stringify({ error: { code, message, errors: [{ message, domain: "global", reason }] } }),
 });
+
+// "Sun, 27 Dec 2026 01:20:03 -0800 (PST)", as Google writes it.
+const pacific = (at: number): string => `${new Date(at - 8 * 3_600_000).toUTCString().replace("GMT", "-0800")} (PST)`;
 
 export class FakeGmail {
   mails: Mail[] = [];
@@ -79,8 +84,8 @@ export class FakeGmail {
     return {
       status: 200,
       body: JSON.stringify({
-        // The newest, in no order: Google's page promises none.
-        messages: found.slice(0, most).reverse().map(({ id }) => ({ id, threadId: id })),
+        // The last to arrive first, as in her inbox (scripts/gmail-recon.ts, 2026-12-27).
+        messages: found.slice(0, most).map(({ id }) => ({ id, threadId: id })),
         ...(found.length > most ? { nextPageToken: "0987" } : {}),
         resultSizeEstimate: found.length,
       }),
@@ -109,12 +114,20 @@ export class FakeGmail {
     const mail = this.mails.find((each) => each.id === id);
     if (mail === undefined || this.gone.has(id)) return refusal(404, "notFound", "Requested entity was not found.");
     if (this.failing.has(id)) return refusal(500, "backendError", "Backend Error");
-    const headers = [{ name: "Delivered-To", value: "her@example.com" }, { name: "From", value: mail.from }, { name: "SUBJECT", value: mail.subject }];
+    const sent = mail.written ?? mail.at;
+    // The newest Received line is on top: Google's own. Those under it were there before.
+    const headers = [
+      { name: "Delivered-To", value: "her@example.com" },
+      { name: "Received", value: `by 2002:a05:6a10:1 with SMTP id x1csp1; ${pacific(mail.at)}` },
+      { name: "Received", value: `from mail.example.com (mail.example.com. [192.0.2.1]) by mx.google.com; ${pacific(sent)}` },
+      { name: "Date", value: new Date(sent).toUTCString() },
+      { name: "From", value: mail.from }, { name: "SUBJECT", value: mail.subject },
+    ];
     const payload = { ...((mail.payload as object | undefined) ?? part("text/plain", mail.text ?? "")), headers };
     return {
       status: 200,
       body: JSON.stringify({
-        id, threadId: id, labelIds: this.labelsOf(mail), snippet: mail.snippet ?? "", internalDate: String(mail.at),
+        id, threadId: id, labelIds: this.labelsOf(mail), snippet: mail.snippet ?? "", internalDate: String(mail.written ?? mail.at),
         ...(format === "full" ? { payload } : {}),
       }),
     };

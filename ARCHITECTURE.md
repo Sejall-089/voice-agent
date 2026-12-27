@@ -1283,9 +1283,11 @@ A routine is her words, a rule for its days and one or more times (`src/core/rou
 
 `readInbox` (`tools/readInbox.ts`) over `gmail/GmailInbox.ts`, read only. It is not `readEmail`, which reads the one email open in the app's Chrome.
 
-- **Asked of Gmail:** the labels INBOX and UNREAD, the time in seconds, and the sender in quotes with everything Gmail could read as an operator taken out. The 20 newest; one deleted
+- **Asked of Gmail:** the labels INBOX and UNREAD, the time in seconds, and the sender in quotes with everything Gmail could read as an operator taken out. The 20 last to arrive, in Gmail's own order; one deleted
   meanwhile is left out, and any other failure stops the answer, so an email is never missed in silence. Refusals are read in `google/GoogleApi.ts`, which the calendar shares.
 - **What an email is made into** (`gmail/inboxMap.ts`): its plain text, else its page's words; characters nobody can see taken out; 2,000 characters; each link only the name of its site.
+- **Its time** is when it reached her: the first `Received` line. Gmail lists by that and `after:` goes by it. `internalDate` is the date the sender wrote, up to 15 hours out in her
+  inbox (`scripts/gmail-recon.ts`, 2026-12-27), so it is used only when there is no such line. Gmail allows a person 6,000 units a minute, and 20 whole emails are 1,205.
 - **An email is written by a stranger.** The tool declares `strangersWords`, and code does the rest:
   - `checkStrangersWords` (`chain.ts`), before anything runs: a step that takes such a result, or anything made from one, must be of a tool that always asks. The check of a routine at saving meets the
     same rule (`wouldAsk`, since that check takes every confirm out).

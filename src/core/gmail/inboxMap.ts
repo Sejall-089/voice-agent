@@ -48,7 +48,10 @@ export function toInboxEmail(message: GmailMessage): InboxEmail {
     const found = headers.find((each) => typeof each?.name === "string" && each.name.toLowerCase() === name)?.value;
     return typeof found === "string" ? tidy(found) : "";
   };
-  const received = Number(message.internalDate);
+  // When it reached her: the first Received line, which Google's own server writes. `internalDate` is the date its SENDER wrote, up to
+  // 15 hours out in her inbox (scripts/gmail-recon.ts, 2026-12-27), so it is only for an email with no such line.
+  const arrived = Date.parse(header("received").split(";").at(-1)!.trim());
+  const received = Number.isFinite(arrived) ? arrived : Number(message.internalDate);
   const body = tidy(withoutLinks(bodyOf(message.payload) || (typeof message.snippet === "string" ? decodeEntities(message.snippet) : "")));
   return {
     from: header("from"),

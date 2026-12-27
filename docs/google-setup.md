@@ -11,10 +11,14 @@ yours. It is free and takes about ten minutes. Google moves these pages around n
 4. **Say what it may ask for.** Under **Data access**, press **Add or remove scopes** and add:
    - `https://www.googleapis.com/auth/calendar.events` for the calendar;
    - `https://www.googleapis.com/auth/gmail.readonly` for email.
-5. **Publish it.** Under **Audience**, press **Publish app**, so it says **In production**. Left in "Testing", Google ends every sign-in after 7 days.
-   You don't need to send it for verification.
-6. **Make the ID.** Under **Clients**, press **Create client**, choose **Desktop app**, and create it. Copy the **Client ID** and the **Client secret**.
-7. In Voice Agent, open **Accounts → Google → Use your own Google setup**, paste both, and press **Save**. Then press **Sign in with Google**.
+5. **Fill in the links Google wants before it will publish.** Under **Branding**, below the logo, give a home page and a privacy policy, and under
+   **Authorised domains** add the site they are on. Google doesn't mark these as needed, but **Publish app** stays grey without them. This
+   project's own pages will do: `https://github.com/Sejall-089/voice-agent`, `https://github.com/Sejall-089/voice-agent/blob/master/PRIVACY.md` and
+   `github.com`. Leave the logo empty: adding one means a review by Google. Press **Save**.
+6. **Publish it.** Under **Audience**, press **Publish app**, so it says **In production**. Left in "Testing", Google ends every sign-in after 7 days.
+   It then says your app requires verification. You don't need to send it.
+7. **Make the ID.** Under **Clients**, press **Create client**, choose **Desktop app**, and create it. Copy the **Client ID** and the **Client secret**.
+8. In Voice Agent, open **Accounts → Google → Use your own Google setup**, paste both, and press **Save**. Then press **Sign in with Google**.
 
 Google shows a page that says it hasn't verified this app. It is your own project: choose **Advanced**, then **Go to** its name.
 

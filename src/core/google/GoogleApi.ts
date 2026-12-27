@@ -71,8 +71,9 @@ function classify(id: GoogleServiceId, status: number, body: string): Error {
   const { service, api } = NAMES[id];
   const reason = googleErrorReason(body);
   if (reason === "rateLimitExceeded" || reason === "userRateLimitExceeded" || status === 429) {
-    // Transient. Nothing to fix, nothing to reconnect — just too fast.
-    return new Error(`${service} is rate-limiting this app — try again in a moment.`);
+    // Transient. Nothing to fix, nothing to reconnect — just too fast. Google counts by the minute (for Gmail, about 4 readings
+    // of 20 emails).
+    return new Error(`${service} is rate-limiting this app — try again in a minute.`);
   }
   if (status === 403) {
     if (reason === "insufficientPermissions" || reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT") {
