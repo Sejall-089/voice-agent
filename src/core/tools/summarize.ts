@@ -37,6 +37,8 @@ export const summarizeTool: Tool = {
     "summarize", "summarise", "summary", "condense", "shorten", "tl;dr", "tldr", "tl dr",
     "sum up", "shorter", "brief", "gist", "key points", "short version", "boil down",
   ],
+  saysWhile: "Summarizing…",
+  spokenAsWritten: true,
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const text = deps.context.selectedText;
     if (!text || text.trim().length === 0) {
@@ -44,6 +46,7 @@ export const summarizeTool: Tool = {
     }
     const style = typeof input["style"] === "string" ? input["style"] : null;
     const user = style ? `Summarize in this style: ${style}.\n\n${text}` : text;
-    return deps.llm.complete(SUMMARIZE_SYSTEM, user, "summarize");
+    await deps.working?.();
+    return deps.llm.complete(SUMMARIZE_SYSTEM, user, "summarize", null, deps.onText);
   },
 };

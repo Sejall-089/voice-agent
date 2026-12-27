@@ -133,6 +133,8 @@ export const readFileTool: Tool = {
   planPhrase: "read the selected file",
   // Reads what the user is looking at (core/chain.ts, `checkUnreadContent`).
   readsContext: true,
+  saysWhile: "Reading the file…",
+  spokenAsWritten: true,
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const asked = typeof input["ask"] === "string" ? input["ask"].trim() : "";
     const ask = asked === "" ? "Summarize the file." : asked;
@@ -142,8 +144,9 @@ export const readFileTool: Tool = {
     if (selection.kind === "none") throw selectionError(selection.why);
     const read = await deps.documents.read(selection.path, FILE_CAP);
     if (read.kind === "none") throw new UserFixableError(readRefusal(read, selection.path));
+    await deps.working?.();
     const said = deps.instruction === undefined ? null : { words: deps.instruction, chained: deps.chained === true };
-    const answer = (await deps.llm.complete(READ_FILE_SYSTEM, fileMessage(ask, selection.path, read, said), "readFile")).trim();
+    const answer = (await deps.llm.complete(READ_FILE_SYSTEM, fileMessage(ask, selection.path, read, said), "readFile", null, deps.onText)).trim();
     return read.truncated ? `${answer}\n\n${FILE_FIRST_PART}` : answer;
   },
 };

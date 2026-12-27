@@ -1,7 +1,9 @@
 import type { RoutineKeeper } from "./routines/draft.ts";
 import { isForLater } from "./routines/request.ts";
 import { askAgain, TRANSLATE_TOOL } from "./askedAct.ts";
+import { EarlySpeech } from "./earlySpeech.ts";
 import { factToChange } from "./factRequest.ts";
+import { plainRequest } from "./plainRequest.ts";
 import { translatesInto } from "./translateRequest.ts";
 import { onlySendsTheReply } from "./messageWords.ts";
 import { ALONE, CREATE_ROUTINE, FOR_LATER, FOR_LATER_TOOLS, NOT_NOW } from "./tools/createRoutine.ts";
@@ -499,7 +501,7 @@ export class Planner {
     // and gate keeps `context` exactly as captured.
     const asked = this.clipboardFact(context, previousTurn);
     // A request code can tell by itself (`pick`) needs no planning call. It is disposed of like any other answer.
-    const picked = this.pick(instruction);
+    const picked = await this.pick(instruction);
     if (picked !== null) return { ...(await this.dispose(instruction, picked.choice, context, false)), picked: picked.why };
     let choice = await this.ask(
       instruction,
@@ -586,8 +588,11 @@ export class Planner {
 
   // The tool a request can only mean, read from her words alone. Which tool, and nothing after that: its checks, its dialog and its refusals are the
   // same as when a model picks it. Null for every other request, which the model plans.
-  private pick(instruction: string): { why: string; choice: Exclude<ToolChoice, { kind: "multiple" }> } | null {
-    const fact = this.registry.some((tool) => tool.name === REMEMBER) && !isForLater(instruction) ? this.factToChange(instruction) : null;
+  private async pick(instruction: string): Promise<{ why: string; choice: Exclude<ToolChoice, { kind: "multiple" }> } | null> {
+    if (isForLater(instruction)) return null;
+    const plain = await plainRequest(instruction, this.registry, () => this.frontKind());
+    if (plain !== null) return { why: "a plain request", choice: { kind: "tool", name: plain.tool, input: plain.input } };
+    const fact = this.registry.some((tool) => tool.name === REMEMBER) ? this.factToChange(instruction) : null;
     return fact === null ? null : { why: "a fact to change", choice: { kind: "tool", name: REMEMBER, input: fact } };
   }
 
@@ -1076,6 +1081,22 @@ export class Planner {
     //     the context, the model, and a memory that can only be read. Built here, key by key,
     //     rather than passed as a narrower VIEW of `classifying` — a type alone would let a tool
     //     reach the sender through a cast. With this object there is no sender to reach.
+    // A lone call whose answer is spoken says a few words while it works, and starts saying its answer while it is being written (core/earlySpeech.ts).
+    const aloud = step.speak && !step.chained;
+    const { saysWhile } = tool;
+    const working =
+      !aloud || saysWhile === undefined
+        ? undefined
+        : async (): Promise<void> => {
+            await this.shell.executeAction({ kind: "notify", payload: saysWhile });
+            await this.say(toSpokenNarration(saysWhile), saysWhile);
+          };
+    const early =
+      aloud && tool.spokenAsWritten === true && tool.speakResult === undefined
+        ? new EarlySpeech((text, shown) => this.shell.executeAction({ kind: "speak", payload: text, shown }))
+        : null;
+    let spokeAt: number | null = null;
+
     let args: ToolInput = resolved;
     if (tool.prepare) {
       const preparing: PrepareDeps = {
@@ -1095,6 +1116,7 @@ export class Planner {
         // M33. The sender's mode, and only when it is "bot": absent, these keys are unchanged.
         ...(this.sender.mode === "bot" ? { senderMode: "bot" as const } : {}),
         ...this.routineCheck(),
+        ...(working === undefined ? {} : { working }),
       };
       try {
         args = await tool.prepare(resolved, preparing);
@@ -1142,7 +1164,19 @@ export class Planner {
     // Everything downstream of the decision is told what it was. A handler whose tier was
     // decided by reading the world needs this to notice the world moving under it between the
     // classification and the act.
-    const deps: ToolDeps = { ...classifying, tier };
+    const deps: ToolDeps = {
+      ...classifying,
+      tier,
+      ...(working === undefined ? {} : { working }),
+      ...(early === null
+        ? {}
+        : {
+            onText: (soFar: string): void => {
+              early.hear(soFar);
+              if (early.started) spokeAt ??= this.now();
+            },
+          }),
+    };
 
     // 6a. Narration gate — a `caution` tool runs on its own, but must SAY what it is about to
     //     do first (core/risk.ts). Before M10 nothing needed this, because nothing acted inside
@@ -1262,6 +1296,7 @@ export class Planner {
       // The text is what is logged, spoken, and handed to a later step; the sources only go to the
       // notch, as the answer's Sources line.
       const result = typeof output === "string" ? output : output.text;
+      const finishedAt = this.now();
       const sources = typeof output === "string" ? [] : output.sources;
       // Worked out BEFORE the result is shown, so a tool whose speakResult throws fails the
       // run rather than leaving the screen and the voice disagreeing about what happened.
@@ -1294,8 +1329,8 @@ export class Planner {
       // so an "and the rest?" after the chain refers to the chain's actual answer.
       // M37 finding 3: the caption shows the result as written; a tool's own spoken form has no
       // written twin, so its captions are the spoken sentences.
-      if (step.speak) await this.say(spoken, tool.speakResult ? undefined : result);
-      return { status: "ok", tool: tool.name, result, tier };
+      if (step.speak) await this.say(early === null ? spoken : await early.rest(spoken), tool.speakResult ? undefined : result);
+      return { status: "ok", tool: tool.name, result, tier, ...(spokeAt === null ? {} : { spokeEarlyMs: finishedAt - spokeAt }) };
     } catch (error) {
       return await this.failOrRefuse(instruction, tool.name, args, error, step.report);
     }

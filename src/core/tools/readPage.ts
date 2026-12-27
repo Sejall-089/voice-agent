@@ -117,6 +117,8 @@ export const readPageTool: Tool = {
   planPhrase: "read the page in front",
   // Reads what the user is looking at (core/chain.ts, `checkUnreadContent`).
   readsContext: true,
+  saysWhile: "Reading the page…",
+  spokenAsWritten: true,
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const asked = typeof input["ask"] === "string" ? input["ask"].trim() : "";
     const ask = asked === "" ? "Summarize the page." : asked;
@@ -126,8 +128,9 @@ export const readPageTool: Tool = {
     }
     if (isPdfAddress(page.address)) throw new UserFixableError(PDF_IN_BROWSER);
     if (page.text.trim() === "") throw new UserFixableError(PAGE_EMPTY);
+    await deps.working?.();
     const said = deps.instruction === undefined ? null : { words: deps.instruction, chained: deps.chained === true };
-    const answer = (await deps.llm.complete(READ_PAGE_SYSTEM, pageMessage(ask, page, said), "readPage")).trim();
+    const answer = (await deps.llm.complete(READ_PAGE_SYSTEM, pageMessage(ask, page, said), "readPage", null, deps.onText)).trim();
     return page.truncated ? `${answer}\n\n${FIRST_PART}` : answer;
   },
 };

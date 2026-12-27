@@ -246,7 +246,7 @@ describe("the webSearch tool", () => {
     expect(search.queries).toEqual([]);
   });
 
-  it("shows 'Searching the web…' on the status line before it searches, and says nothing aloud", async () => {
+  it("shows 'Searching the web…' on the status line before it searches, and says nothing itself: the planner does", async () => {
     events.length = 0;
     await handle({ query: "weather" }, new FakeSearch({ text: "Sunny.", sources: [], searches: 1 }));
     expect(events).toEqual([`notify: ${SEARCHING}`, "search: weather"]);
@@ -512,11 +512,12 @@ describe("webSearch through the planner", () => {
     expect(log.getLast()?.result).toBe(outcome.result);
   });
 
-  it("says only the answer, not where it was found, and offers nothing more; the line stays on screen", async () => {
+  // It says what it is doing since the 50-task test's fixes (part D): 9.6 s of silence before.
+  it("says it is searching, then only the answer, not where it was found, and offers nothing more; the line stays on screen", async () => {
     const sources = [{ url: APPLE, site: "apple.com" }];
     const { planner, shell } = run(new FakeSearch({ text: "iOS 27.3 is out.", sources, searches: 1 }));
     const outcome = await planner.run("latest iPhone news");
-    expect(shell.spoken).toEqual(["iOS 27.3 is out."]);
+    expect(shell.spoken).toEqual(["Searching the web.", "iOS 27.3 is out."]);
     expect(outcome.result).toBe("iOS 27.3 is out.\n\nI found this on apple.com.");
   });
 

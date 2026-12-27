@@ -773,6 +773,21 @@ describe("words lit as they are spoken (M39b)", () => {
     expect(unlit()).toEqual([]);
   });
 
+  // Speech part D: the answer is drawn while its second sentence is being heard.
+  it("an answer already being spoken when it is drawn lights up to where the voice is", () => {
+    bridge.fire("caption", { text: "It runs for 45 minutes.", clipMs: 1900 });
+    advance(1900);
+    bridge.fire("caption", { text: "It starts Monday.", clipMs: 1500 });
+    advance(750);
+    bridge.fire("echo", echo("It runs for 45 minutes. It starts Monday. Bring slides.", { kind: "answer" }, { willSpeak: true }));
+    expect(litWords()).toEqual(["It", "runs", "for", "45", "minutes.", "It", "starts"]);
+    expect(unlit()).toEqual(["Monday.", "Bring", "slides."]);
+    advance(QUEUE_WAIT_MS * 2);
+    expect(unlit()).toEqual(["Bring", "slides."]);
+    bridge.fire("caption", null);
+    expect(allLit()).toBe(true);
+  });
+
   it("lit words stay lit, and everything lights when the voice stops", () => {
     bridge.fire("echo", echo("One. Two. Three.", { kind: "answer" }, { willSpeak: true }));
     bridge.fire("caption", { text: "One.", clipMs: 300 });

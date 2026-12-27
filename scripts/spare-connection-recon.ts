@@ -18,11 +18,17 @@ import WebSocket from "ws";
 import { ownKeys, realtimeUrl } from "../src/core/credentials.ts";
 import { realtimeAvailability } from "../src/core/llm/realtime/availability.ts";
 import { transcriptionSession } from "../src/core/llm/realtime/protocol.ts";
+import { realModelGate } from "../tests/eval/realModel.ts";
 
-if (process.env["REAL_MODEL"] !== "1") {
-  console.log("spare-connection-recon: opens two connections to OpenAI and says nothing on them (free). Run it with REAL_MODEL=1.");
-  process.exit(0);
-}
+const gate = realModelGate({
+  name: "spare-connection-recon",
+  plannedCalls: 0,
+  selected: true,
+  howToRun: "REAL_MODEL=1 npx vite-node scripts/spare-connection-recon.ts",
+  env: process.env as Record<string, string | undefined>,
+});
+console.log(gate.line);
+if (!gate.real) process.exit(0);
 const at = process.argv.indexOf("--minutes");
 const minutes = at >= 0 ? Number(process.argv[at + 1]) : 5;
 

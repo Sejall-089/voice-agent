@@ -217,9 +217,9 @@ describe("a job's [main] line carries its own timing (the job runner)", () => {
   it("a spoken instruction: the heard time it was handed, and the planner's own plan time", async () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
-    const w = jobWorld({ script: { "what's the time?": tool("tellTime") }, tools: [tellTime], timed: { planMs: 2500 } });
+    const w = jobWorld({ script: { "how late is it?": tool("tellTime") }, tools: [tellTime], timed: { planMs: 2500 } });
 
-    await w.run("what's the time?", "spoken", { heardMs: 640 });
+    await w.run("how late is it?", "spoken", { heardMs: 640 });
 
     const main = lines.filter((line) => line.startsWith("[main] ok"));
     expect(main).toHaveLength(1);
@@ -229,9 +229,9 @@ describe("a job's [main] line carries its own timing (the job runner)", () => {
   it("a typed instruction has no heard time", async () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
-    const w = jobWorld({ script: { "what's the time?": tool("tellTime") }, tools: [tellTime], timed: { planMs: 900 } });
+    const w = jobWorld({ script: { "how late is it?": tool("tellTime") }, tools: [tellTime], timed: { planMs: 900 } });
 
-    await w.run("what's the time?", "typed", {});
+    await w.run("how late is it?", "typed", {});
 
     const main = lines.filter((line) => line.startsWith("[main] ok"));
     expect(main[0]).toContain("[timing: plan 900 ms (1 call); run 900 ms]");

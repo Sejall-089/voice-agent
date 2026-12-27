@@ -94,8 +94,10 @@ export const createRoutineTool: Tool = {
   // Her words are kept as she said them: "the team" is looked up at each run.
   resolvesReferences: false,
   confirmLabel: "Save routine",
+  // Before it asks her, it works out what each run would do.
+  saysWhile: "Setting up the routine…",
   preflight: () => Promise.resolve(ONLY_A_ROUTINE),
-  prepare: async (args, { chained, instruction, routines }): Promise<ToolInput> => {
+  prepare: async (args, { chained, instruction, routines, working }): Promise<ToolInput> => {
     if (chained) throw new UserFixableError(ONLY_A_ROUTINE);
     if (routines === undefined) throw new UserFixableError(NO_ROUTINES_HERE);
     const asked = whatSheAsked(instruction);
@@ -105,6 +107,7 @@ export const createRoutineTool: Tool = {
     if (!agrees(asked, schedule, instruction, now)) throw new UserFixableError(WHEN_UNCLEAR);
     const what = whatToSave(String(args["what"] ?? ""), instruction, schedule, asked);
     if (what === null) throw new UserFixableError(NOT_HER_WORDS);
+    await working?.();
     const draft = await settleDraft(routines, { what, schedule }, null);
     return { ...args, what: draft.what, draft };
   },

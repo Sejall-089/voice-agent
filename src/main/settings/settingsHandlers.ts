@@ -117,6 +117,8 @@ export interface SettingsDeps {
   // `get`, so the window shows what was just saved.
   resolve: () => Resolved;
   packaged: boolean;
+  // Told at once, so a connection kept ready for the other choice doesn't wait (core/llm/realtime/spare.ts).
+  voiceModeChanged?: (mode: "realtime" | "local") => void;
   // Whether `relaunch` can work in this run (`canRelaunch` below). "Save and restart" is offered
   // only when it can.
   canRestart: boolean;
@@ -437,6 +439,7 @@ export function createSettingsIpc(
     "settings:set-voice-mode": guarded("set-voice-mode", async (mode) => {
       if (mode !== "realtime" && mode !== "local") return null;
       setVoiceMode(deps.store, mode);
+      deps.voiceModeChanged?.(mode);
       deps.log(`[settings] voice: ${mode === "realtime" ? "OpenAI Realtime" : "on this computer"}`);
       return { mode: voiceMode(deps.store) };
     }),

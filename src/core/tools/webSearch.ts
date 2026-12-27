@@ -18,8 +18,8 @@ import type { SearchCare, Tool, ToolInput, ToolResult } from "../types.ts";
 // `safe`, and `background: "ok"`: it reads the web and changes nothing, from only the query it was
 // given. It reads no clipboard and no screen.
 
-// The status line while it searches (6 to 15 s in the recon). Shown, not spoken: a safe tool is not
-// narrated, and a detached job's line goes to its record, never to the bar (core/jobs/JobShell.ts).
+// The line while it searches (6 to 15 s in the recon). Shown, and spoken too when it is a lone call (`saysWhile`; Sejal, 2026-12-27). In a plan
+// it is shown alone, and a detached job's line goes to its record, never to the bar (core/jobs/JobShell.ts).
 export const SEARCHING = "Searching the web…";
 
 // The empty answer, said plainly rather than shown blank.
@@ -84,10 +84,12 @@ export const webSearchTool: Tool = {
   planPhrase: "search the web",
   readsContext: false,
   speakResult: (result) => speakSearchResult(result),
+  saysWhile: SEARCHING,
   handler: async (input: ToolInput, deps): Promise<ToolResult> => {
     const query = typeof input["query"] === "string" ? input["query"].trim() : "";
     if (query.length === 0) throw new Error("There was nothing to search for.");
-    await deps.shell.executeAction({ kind: "notify", payload: SEARCHING });
+    if (deps.working === undefined) await deps.shell.executeAction({ kind: "notify", payload: SEARCHING });
+    else await deps.working();
     const care: SearchCare = input["care"] === "quick" ? "quick" : "careful";
     const answer = await deps.webSearch.search(query, care);
     if (answer.text.length === 0) return { text: SEARCH_SAID_NOTHING, sources: [] };

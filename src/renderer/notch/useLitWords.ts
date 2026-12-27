@@ -20,7 +20,8 @@ export const GIVE_UP_MS = 45_000;
 const TICK_MS = 33;
 
 export interface LitWordsApi {
-  onCaption(callback: (caption: NotchCaption | null) => void): () => void;
+  // `at`: when the sentence began, when that was before the listener was there.
+  onCaption(callback: (caption: NotchCaption | null, at?: number) => void): () => void;
   onSpeechQueued(callback: () => void): () => void;
 }
 
@@ -79,7 +80,7 @@ export function useLitWords(echo: NotchEcho | null, api: LitWordsApi): number | 
     const offQueued = api.onSpeechQueued(() => {
       s.queued = true;
     });
-    const offCaption = api.onCaption((caption) => {
+    const offCaption = api.onCaption((caption, at) => {
       if (!s.reading) return;
       if (caption === null) {
         lightAll();
@@ -93,7 +94,7 @@ export function useLitWords(echo: NotchEcho | null, api: LitWordsApi): number | 
       setLit((before) => Math.max(before ?? 0, range.start));
       s.cursor = range.end;
       const schedule = wordSchedule(s.words.slice(range.start, range.end), caption.clipMs ?? 0);
-      const started = Date.now();
+      const started = at ?? Date.now();
       const tick = (): boolean => {
         const count = litCount(range, schedule, Date.now() - started);
         setLit((before) => Math.max(before ?? 0, count));
@@ -123,11 +124,15 @@ export interface SpeechFeed extends LitWordsApi {
 }
 
 export function createSpeechFeed(): SpeechFeed {
-  const captions = new Set<(caption: NotchCaption | null) => void>();
+  const captions = new Set<(caption: NotchCaption | null, at?: number) => void>();
+  // The sentence being heard now. An answer can start being spoken before it is drawn (core/earlySpeech.ts), and then its words are lit from
+  // where the voice already is.
+  let heard: { caption: NotchCaption; at: number } | null = null;
   const queued = new Set<() => void>();
   return {
     onCaption(callback) {
       captions.add(callback);
+      if (heard !== null) callback(heard.caption, heard.at);
       return () => captions.delete(callback);
     },
     onSpeechQueued(callback) {
@@ -135,6 +140,7 @@ export function createSpeechFeed(): SpeechFeed {
       return () => queued.delete(callback);
     },
     caption(caption) {
+      heard = caption === null ? null : { caption, at: Date.now() };
       for (const callback of [...captions]) callback(caption);
     },
     queued() {

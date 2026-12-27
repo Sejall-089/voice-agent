@@ -166,19 +166,21 @@ describe("readerInsteadOfSummary (R3)", () => {
   });
 });
 
+// Re-justified for the 50-task test's fixes (part E, 2026-12-27): "summarize this page", said alone in a browser, no longer reaches the model
+// (core/plainRequest.ts), so these say a little more. The rule they hold is about what the model answers.
 describe("the planner: summarize this page in a browser reads the page (R3)", () => {
   it("readPage runs with her words as the ask, and the clipboard is not summarized", async () => {
     const w = world({ kind: "tool", name: "summarize", input: { style: "one sentence" } }, ARTICLE, true, "browser");
-    const outcome = await w.run("summarize this page");
+    const outcome = await w.run("summarize this page in one sentence");
     expect(outcome).toMatchObject({ status: "ok", tool: "readPage", summaryRead: true });
     expect(w.elements.pageReads).toEqual([PAGE_CAP]);
-    expect(w.log.entries.at(-1)).toMatchObject({ tool: "readPage", arguments: { ask: "summarize this page" } });
+    expect(w.log.entries.at(-1)).toMatchObject({ tool: "readPage", arguments: { ask: "summarize this page in one sentence" } });
     expect(w.llm.lastUserPrompt).not.toContain("npm run dev");
   });
 
   it("a one-step plan of summarize is judged the same", async () => {
     const w = world({ kind: "plan", steps: [{ tool: "summarize", arguments: {}, describe: "" }] }, ARTICLE, true, "browser");
-    expect(await w.run("summarize this page")).toMatchObject({ tool: "readPage", summaryRead: true });
+    expect(await w.run("summarize this page in one sentence")).toMatchObject({ tool: "readPage", summaryRead: true });
   });
 
   it("'summarize this' in a browser (no page words) still summarizes the clipboard", async () => {
@@ -258,7 +260,7 @@ describe("the planner: the reader for the window in front (M43c)", () => {
 
   it("Explorer in front, readPage chosen: readFile runs instead, and the outcome says so", async () => {
     const w = explorerWorld({ kind: "tool", name: "readPage", input: { ask: "summarize it" } });
-    const outcome = await w.run("summarize this pdf");
+    const outcome = await w.run("summarize this pdf in one sentence");
     expect(outcome).toMatchObject({ status: "ok", tool: "readFile", readerSwapped: true });
     expect(w.elements.pageReads).toEqual([]);
     expect(w.documents.reads).toBe(1);
@@ -271,7 +273,7 @@ describe("the planner: the reader for the window in front (M43c)", () => {
 
   it("Explorer in front, readPage as a ONE-STEP PLAN: the same swap (the planner's second path)", async () => {
     const w = explorerWorld({ kind: "plan", steps: [{ tool: "readPage", arguments: { ask: "summarize it" }, describe: "Read the page" }] });
-    const outcome = await w.run("summarize this pdf");
+    const outcome = await w.run("summarize this pdf in one sentence");
     expect(outcome).toMatchObject({ status: "ok", tool: "readFile", readerSwapped: true });
     expect(w.elements.pageReads).toEqual([]);
   });
@@ -294,7 +296,7 @@ describe("the planner: the reader for the window in front (M43c)", () => {
 
   it("Explorer in front, readFile chosen: left as it is", async () => {
     const w = explorerWorld({ kind: "tool", name: "readFile", input: { ask: "x" } });
-    const outcome = await w.run("summarize this pdf");
+    const outcome = await w.run("summarize this pdf in one sentence");
     expect(outcome).toMatchObject({ status: "ok", tool: "readFile" });
     expect(outcome.readerSwapped).toBeUndefined();
   });

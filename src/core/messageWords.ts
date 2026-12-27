@@ -47,7 +47,8 @@ export interface Word {
 export function wordsIn(instruction: string): Word[] {
   return [...instruction.matchAll(/\S+/g)]
     .map((match) => ({
-      text: match[0].toLowerCase().replace(/[‘’]/g, "'").replace(/^[^a-z0-9#']+|[^a-z0-9']+$/g, ""),
+      // Any alphabet's letters: what she says to her team may be in Hindi, and a word dropped here is a message lost.
+      text: match[0].toLowerCase().replace(/[‘’]/g, "'").replace(/^[^\p{L}\p{N}#']+|[^\p{L}\p{M}\p{N}']+$/gu, ""),
       start: match.index,
       end: match.index + match[0].length,
     }))

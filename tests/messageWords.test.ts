@@ -23,6 +23,9 @@ describe("the message she dictated, from her own words", () => {
     ["Please tell the team the build is fixed", "The build is fixed"],
     ["can you let my team know the build is fixed", "The build is fixed"],
     ["let #bugs know that this is fixed", "This is fixed"],
+    // Every word she says goes, whatever its alphabet.
+    ["tell my team कल छुट्टी है", "कल छुट्टी है"],
+    ["Tell my team the café is über full", "The café is über full"],
     ["Tell my team on Slack the build is fixed.", "The build is fixed."],
     ["tell my design team the build is fixed", "The build is fixed"],
     ["inform the design-team channel we ship Friday", "We ship Friday"],

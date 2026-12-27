@@ -78,12 +78,22 @@ export class RealtimeSession {
     }
     const session = new RealtimeSession(transport, timeouts);
     try {
-      await session.request("connect", [transcriptionSession(model, transcribeModel, transcribePrompt)], (e) => e.type === "session.updated", session.timeouts.connectMs);
+      await session.setUp(model, transcribeModel, transcribePrompt);
     } catch (error) {
       session.close();
       throw error;
     }
     return session;
+  }
+
+  // The settings of a press, sent when it opens, and again when a press takes a connection that was kept ready (spare.ts).
+  async setUp(model: string, transcribeModel: string, transcribePrompt: string | null, withinMs: number = this.timeouts.connectMs): Promise<void> {
+    await this.request("connect", [transcriptionSession(model, transcribeModel, transcribePrompt)], (e) => e.type === "session.updated", withinMs);
+  }
+
+  // Nothing has failed on it, and nobody has closed it.
+  get usable(): boolean {
+    return this.broken === null && !this.closed;
   }
 
   // Send the recording and wait for its words. "" when nothing was said. `usage` is tokens for the

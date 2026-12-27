@@ -271,6 +271,8 @@ describe("a day and a time first, and the model would do it now", () => {
 });
 
 describe("one that needs her screen", () => {
+  // The line shown while it is set up (speed and accuracy, part D), and nothing else.
+  const SETTING_UP = { kind: "notify", payload: "Setting up the routine…" };
   const step = { tool: "openApp", arguments: { app: "Spotify" } };
   const app = tool(step.tool, step.arguments);
   it.each<[string, ToolChoice, string]>([
@@ -284,14 +286,14 @@ describe("one that needs her screen", () => {
     await w.run(`every day at 9 ${what}`);
     expect(w.shell.confirmMessages).toEqual([`Save this routine?\nEvery weekday at 9:00 AM. ${asks}\n\n${what}`]);
     expect(w.store.list()).toMatchObject([{ what, needsYou: true }]);
-    expect([w.shell.actions, w.searches, w.sender.calls]).toEqual([[], [], []]);
+    expect([w.shell.actions, w.searches, w.sender.calls]).toEqual([[SETTING_UP], [], []]);
   });
 
   it("volume alone needs nobody, and no key is pressed by the check", async () => {
     const w = world({ "every night at 10 mute": create({ what: "mute", times: ["22:00"] }), mute: tool("systemVolume", { direction: "mute" }) });
     await w.run("every night at 10 mute");
     expect(w.store.list()).toMatchObject([{ what: "mute", needsYou: false }]);
-    expect(w.shell.actions).toEqual([]);
+    expect(w.shell.actions).toEqual([SETTING_UP]);
   });
 
   it("where the app can't do tasks, it says why, and saves nothing", async () => {

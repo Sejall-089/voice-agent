@@ -852,6 +852,10 @@ flowchart LR
   answers whatever the request ends with; without it, it answered the clipboard or the screenshot
   (Sejal's H1, M37b). Escape, typing over the
   recording, or nothing heard closes it with only the settings sent.
+- **One connection is kept ready for the next press** (`spare.ts`, 2026-12-27): opened when a press that had one is over, for 5 minutes, with the
+  app's settings and nothing of hers. A press takes it once and sets it up again with its own settings, which is also the check that it still
+  answers (0.7 s, else a new one; what she says meanwhile is kept in `stream.ts`). Measured with `scripts/spare-press-recon.ts`: about 0.3 s
+  until it can be used, against 1.4 to 2.5 s.
 - **The planner is unchanged.** `RealtimePlanningClient implements LLMClient`: `chooseTool` goes
   over the socket, `complete` (summaries, rewrites, the pointing chooser) to the chat model.
   Text beside a function call is dropped (`parseResponse.ts`), because the model announces a send

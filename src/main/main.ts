@@ -129,6 +129,7 @@ import { SubmitMark } from "../core/timing.ts";
 import { realtimeAvailability, describeVoice, type RealtimeAvailability } from "../core/llm/realtime/availability.ts";
 import { RealtimePress, RealtimeSlot } from "../core/llm/realtime/press.ts";
 import { RealtimeSession, CONNECT_TIMEOUT_MS } from "../core/llm/realtime/session.ts";
+import { SPARE_WAIT_MS, SpareSession } from "../core/llm/realtime/spare.ts";
 import { ConnectTiming } from "../core/llm/realtime/connectTiming.ts";
 import type { RealtimeTransport } from "../core/llm/realtime/protocol.ts";
 import { RealtimePlanningClient } from "../core/llm/realtime/RealtimePlanningClient.ts";
@@ -674,6 +675,8 @@ app.whenReady().then(async () => {
   // M37b. Whether OpenAI Realtime can be the voice here (OpenAI and a key). Throws, like the
   // other model settings, on an LLM_REALTIME_MODEL or (M40) LLM_TRANSCRIBE_MODEL it does not know.
   let realtime: RealtimeAvailability;
+  // Set where the connection kept ready is made, below.
+  let dropSpare: (why: string) => void = () => undefined;
   // M42e. Where every OpenAI request gets its key and address.
   const credentials = ownKeys(config);
   try {
@@ -1044,6 +1047,7 @@ app.whenReady().then(async () => {
     createSettingsIpc(
       {
         store: settings,
+        voiceModeChanged: (mode) => mode !== "realtime" && dropSpare("Realtime was turned off"),
         secrets: savedSecrets,
         resolve: resolveNow,
         // Does this run read .env? Restarting is a different question and keeps `app.isPackaged`.
@@ -1373,15 +1377,36 @@ app.whenReady().then(async () => {
     });
   };
 
+  // One connection kept ready for the next press, by the bar or dictation (core/llm/realtime/spare.ts, which has the rules).
+  const spare = new SpareSession({
+    open: () =>
+      realtime.available
+        ? RealtimeSession.start(() => openRealtime(realtime.model, credentials.openai()), realtime.model, realtime.transcribeModel)
+        : Promise.reject(new Error("Realtime isn't available")),
+    wanted: () => realtime.available && voiceMode(settings) === "realtime" && !spend.reached(),
+    log: (line) => console.log(line),
+  });
+  dropSpare = (why) => spare.drop(why);
+  powerMonitor.on("suspend", () => spare.drop("the PC is going to sleep"));
+  const pressSession = (timing: ConnectTiming, { model, transcribeModel }: { model: string; transcribeModel: string }) => (): Promise<RealtimeSession> => {
+    const vocabulary = vocabularyForPress();
+    return spare.takeOrOpen(
+      (session, withinMs) => session.setUp(model, transcribeModel, vocabulary, withinMs),
+      timedSession(timing, { model, transcribeModel }, vocabulary),
+    );
+  };
+  // A press waits for its connection as long as before, and for the one kept ready first.
+  const connectWithin = (): number => CONNECT_TIMEOUT_MS + (spare.ready ? SPARE_WAIT_MS : 0);
+
   const realtimeSlot = new RealtimeSlot(() => {
     if (!realtime.available || voiceMode(settings) !== "realtime") return null;
     const timing = new ConnectTiming(Date.now);
     return new RealtimePress(
-      timedSession(timing, realtime, vocabularyForPress()),
-      CONNECT_TIMEOUT_MS,
+      pressSession(timing, realtime),
+      connectWithin(),
       (code) => console.log(`[realtime] not connected ${timing.failed(code)}: this instruction uses whisper and the chat model`),
       // M41c. "Send while I speak", read at every press like the voice setting.
-      { stream: sendWhileSpeaking(settings) },
+      { stream: sendWhileSpeaking(settings), onOver: () => spare.prepare() },
     );
   });
 
@@ -1450,10 +1475,10 @@ app.whenReady().then(async () => {
     }
     const timing = new ConnectTiming(Date.now);
     return new RealtimePress(
-      timedSession(timing, realtime, vocabularyForPress()),
-      CONNECT_TIMEOUT_MS,
+      pressSession(timing, realtime),
+      connectWithin(),
       (code) => console.log(`[realtime] not connected ${timing.failed(code)}: this dictation uses whisper`),
-      { stream: sendWhileSpeaking(settings) },
+      { stream: sendWhileSpeaking(settings), onOver: () => spare.prepare() },
     );
   });
   const dictationTranscriber = realtime.available

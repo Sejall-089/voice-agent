@@ -56,7 +56,7 @@ describe("the job runner and a press", () => {
     const w = worldWithRealtime();
     const { press, transport } = fakePress({ responses: ["close"] });
 
-    await w.run("what's the time?", "spoken", {}, press);
+    await w.run("how late is it?", "spoken", {}, press);
 
     expect(w.shell.results).toEqual([RUN_FAILED]);
     expect(w.log.entries.at(-1)).toMatchObject({ status: "error", tool: null });
@@ -74,9 +74,10 @@ describe("the job runner and a press", () => {
     expect(transport.sentTypes()).toEqual(["session.update"]);
   });
 
+  // Not "what's the time?": since the 50-task test's fixes that one needs no model (core/plainRequest.ts).
   it("no press: the shared model plans, as before M37", async () => {
-    const w = jobWorld({ script: { "what's the time?": { kind: "tool", name: "tellTime", input: {} } }, tools: [tellTime] });
-    await w.run("what's the time?", "typed", {});
+    const w = jobWorld({ script: { "how late is it?": { kind: "tool", name: "tellTime", input: {} } }, tools: [tellTime] });
+    await w.run("how late is it?", "typed", {});
     expect(w.llm.chooseCalls).toBe(1);
     expect(w.shell.results).toEqual(["It's 2 PM."]);
   });

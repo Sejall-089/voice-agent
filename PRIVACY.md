@@ -154,6 +154,10 @@ With **How it hears you** set to **OpenAI Realtime** (**Voice and privacy**), an
   only its settings (the transcription model, `gpt-transcribe` unless `LLM_TRANSCRIBE_MODEL` says
   otherwise, and the audio format). Nothing you said or have on
   screen is in it.
+- **After each use**, the app opens one more connection of the same kind and keeps it ready for up
+  to 5 minutes, so your next request starts sooner. It carries the same settings and nothing of
+  yours, not even the list of names below. The next press uses it, or it is closed: after 5 minutes,
+  when the PC goes to sleep, when you choose **On this computer**, or when you quit.
 - **While you speak** (with **Send while I speak** on, the default), your voice goes over that
   connection as you talk, so the words are ready when you stop. **When you press Enter**, the app
   asks for the words of what was sent. Then the planning call above goes over the same

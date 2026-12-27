@@ -174,6 +174,7 @@ function world(
       },
       crashReports: { isOn: () => crashReportsOn, setOn: (on) => void (crashReportsOn = on) },
       store,
+      voiceModeChanged: (mode) => void calls.push(`voice:${mode}`),
       secrets,
       resolve: () =>
         resolveConfig({
@@ -754,6 +755,7 @@ describe("settings:set-voice-mode (M37b)", () => {
     expect(((await w.call("settings:get")) as SettingsPayload).voiceMode).toEqual({ mode: "realtime", unavailable: null });
     expect(await w.call("settings:set-voice-mode", "local")).toEqual({ mode: "local" });
     expect(voiceMode(w.store)).toBe("local");
+    expect(w.calls).toEqual(["voice:local"]); // told at once: a connection kept ready is let go (core/llm/realtime/spare.ts)
     expect(((await w.call("settings:get")) as SettingsPayload).voiceMode.mode).toBe("local");
     expect(await w.call("settings:set-voice-mode", "realtime")).toEqual({ mode: "realtime" });
     expect(voiceMode(w.store)).toBe("realtime");
@@ -763,6 +765,7 @@ describe("settings:set-voice-mode (M37b)", () => {
     const w = world();
     expect(await w.call("settings:set-voice-mode", "cloud")).toBeNull();
     expect(await w.call("settings:set-voice-mode", true)).toBeNull();
+    expect(w.calls).toEqual([]);
     expect(voiceMode(w.store)).toBe("realtime");
   });
 

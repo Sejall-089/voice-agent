@@ -79,6 +79,8 @@ export const readInboxTool: Tool = {
   strangersWords: true,
   // `ask` is her words ("my unread email"), not something to look up. `from` is looked up below.
   resolvesReferences: false,
+  saysWhile: "Checking your email…",
+  spokenAsWritten: true,
   handler: async (input: ToolInput, deps: ToolDeps): Promise<string> => {
     const said = words(input, "since");
     const since = said === "" ? null : Date.parse(said);
@@ -90,11 +92,15 @@ export const readInboxTool: Tool = {
     if (sender !== "" && from === null) throw new UserFixableError(FROM_UNCLEAR);
     const unread = input["unread"] === true;
 
+    await deps.working?.();
     const { emails, more } = await deps.inbox.read({ unread, since, from });
     if (emails.length === 0) return unread && since === null && from === null ? NO_UNREAD : NO_EMAIL;
     const own = deps.instruction === undefined ? null : { words: deps.instruction, chained: deps.chained };
     const ask = words(input, "ask") || "Summarize them.";
-    const answer = withoutLinks((await deps.llm.complete(READ_INBOX_SYSTEM, inboxMessage(ask, emails, Date.now(), own), "readInbox")).trim());
+    const { onText } = deps;
+    // What is said early has had its links taken out too.
+    const heard = onText === undefined ? undefined : (soFar: string): void => onText(withoutLinks(soFar));
+    const answer = withoutLinks((await deps.llm.complete(READ_INBOX_SYSTEM, inboxMessage(ask, emails, Date.now(), own), "readInbox", null, heard)).trim());
     return more ? `${answer}\n\n${MORE_EMAILS}` : answer;
   },
 };

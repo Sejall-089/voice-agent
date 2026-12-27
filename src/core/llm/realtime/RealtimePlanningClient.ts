@@ -1,4 +1,3 @@
-import type { Screenshot } from "../../screen/screenshot.ts";
 import type { ActionLogEntry, CapturedContext, LLMClient, ToolChoice, ToolSchema } from "../../types.ts";
 import { reportUsage, usageFromRealtime, type LLMPurpose, type UsageSink } from "../usage.ts";
 import { choiceFromRealtime } from "./parseResponse.ts";
@@ -53,7 +52,8 @@ export class RealtimePlanningClient implements LLMClient {
     return choiceFromRealtime(response);
   }
 
-  complete(system: string, user: string, purpose?: LLMPurpose, image?: Screenshot | null): Promise<string> {
-    return this.chat.complete(system, user, purpose, image);
+  // Passed whole, so that an argument added later can't be dropped here (CLAUDE.md, M45 R2).
+  complete(...asked: Parameters<LLMClient["complete"]>): Promise<string> {
+    return this.chat.complete(...asked);
   }
 }

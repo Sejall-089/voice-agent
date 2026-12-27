@@ -13,6 +13,8 @@ import { RealtimeStream } from "./stream.ts";
 export interface RealtimePressOptions {
   // M41c, "Send while I speak": the recording is streamed to the session as it is spoken.
   stream?: boolean;
+  // Called once, when a press that had a connection is over (spare.ts).
+  onOver?: () => void;
 }
 
 export class RealtimePress {
@@ -29,7 +31,7 @@ export class RealtimePress {
     timeoutMs: number,
     // Told why a connection was not made: a code, never a message.
     onUnavailable: (code: string) => void = () => undefined,
-    options: RealtimePressOptions = {},
+    private readonly options: RealtimePressOptions = {},
   ) {
     const stream = options.stream === true ? new RealtimeStream() : null;
     this.stream = stream;
@@ -97,8 +99,10 @@ export class RealtimePress {
     // An uncommitted recording is cleared before the socket goes (Escape mid-speech, M41c); after
     // Enter the stream has ended and this sends nothing.
     this.stream?.cancel();
+    const had = this.session !== null;
     this.session?.close();
     this.session = null;
+    if (had) this.options.onOver?.();
   }
 }
 

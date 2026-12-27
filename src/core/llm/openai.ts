@@ -97,6 +97,30 @@ export function readReply(
   };
 }
 
+// A streamed reply: `onText` hears the answer as it grows, and the finished response is returned, to be read like any other. A message marked
+// `commentary` is not the answer (`readReply`) and is not heard. A stream that ends without its response failed, whatever text came first.
+export async function readTextStream(
+  events: AsyncIterable<OpenAI.Responses.ResponseStreamEvent>,
+  onText: (soFar: string) => void,
+): Promise<OpenAI.Responses.Response> {
+  const commentary = new Set<number>();
+  let soFar = "";
+  for await (const event of events) {
+    if (event.type === "response.output_item.added") {
+      if (event.item.type === "message" && event.item.phase === "commentary") commentary.add(event.output_index);
+    } else if (event.type === "response.output_text.delta") {
+      if (commentary.has(event.output_index)) continue;
+      soFar += event.delta;
+      onText(soFar);
+    } else if (event.type === "response.completed" || event.type === "response.incomplete" || event.type === "response.failed") {
+      return event.response;
+    } else if (event.type === "error") {
+      throw new OpenAIResponseFailed(event.code ?? "error");
+    }
+  }
+  throw new OpenAIResponseFailed("the answer stopped coming");
+}
+
 // Real LLM client. The planner and handlers only see the LLMClient interface, so tests
 // swap in a fake with no network/API key.
 //
@@ -297,9 +321,10 @@ export class OpenAILLMClient implements LLMClient, TaskModel {
     user: string,
     purpose: LLMPurpose = "complete",
     image?: Screenshot | null,
+    onText?: (soFar: string) => void,
   ): Promise<string> {
     const fields = this.modelFields(purpose);
-    const response = await this.getClient().responses.create({
+    const body: OpenAI.Responses.ResponseCreateParamsNonStreaming = {
       ...fields,
       store: false,
       max_output_tokens: 4096,
@@ -307,7 +332,11 @@ export class OpenAILLMClient implements LLMClient, TaskModel {
         { role: "system", content: system },
         { role: "user", content: openAiUserContent(user, image) },
       ],
-    });
+    };
+    const responses = this.getClient().responses;
+    // The same request either way. As a stream it ends with the same whole response, and that is what is read: the pieces are only for the voice.
+    const response =
+      onText === undefined ? await responses.create(body) : await readTextStream(await responses.create({ ...body, stream: true }), onText);
     reportUsage(this.onUsage, usageFromOpenAI(purpose, fields.model, response.usage));
     return (readReply(response).text ?? "").trim();
   }

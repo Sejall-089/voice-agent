@@ -117,7 +117,10 @@ export interface LLMClient {
   //
   // M36. `image`: a screenshot to send with the request (the pointing chooser's look at the
   // screen). Absent or null sends text only, exactly as before.
-  complete(system: string, user: string, purpose?: LLMPurpose, image?: Screenshot | null): Promise<string>;
+  //
+  // `onText` hears the text while it is being written, from its beginning each time (core/earlySpeech.ts). It changes nothing about the
+  // request's words or the answer returned, and a client may ignore it: then the answer is spoken when it is whole.
+  complete(system: string, user: string, purpose?: LLMPurpose, image?: Screenshot | null, onText?: (soFar: string) => void): Promise<string>;
 }
 
 // --- The one external connector (spec §2), behind an interface like LLMClient ---
@@ -807,6 +810,11 @@ export interface InboxSurface {
 // Dependencies handed to every tool handler (injected, never global — spec §10).
 export interface ToolDeps {
   context: CapturedContext;
+  // Says this tool's `saysWhile` line. Called by the tool at the moment it knows there is something to wait for, so that a quick refusal is not
+  // announced as work. Present only for a lone call whose result is spoken; in a plan and on a task's step it is absent, and nothing is said.
+  working?: () => Promise<void>;
+  // Hands on the answer as it is written, for `spokenAsWritten`. Present on the same calls.
+  onText?: (soFar: string) => void;
   // M36 fix. The instruction as the user gave it, for a tool that must see their own words rather
   // than the model's paraphrase of them (pointAt's chooser). Optional: absent in tests that build
   // deps by hand.
@@ -951,6 +959,8 @@ export interface PrepareDeps {
   senderMode?: "bot";
   // M47d. Checks a routine's words, and saves nothing: `save` is the handler's, after her yes.
   routines?: Pick<RoutineKeeper, "now" | "noRoom" | "check">;
+  // As in ToolDeps, for a tool whose slow part is here. Present only when the tool has a `saysWhile`.
+  working?: () => Promise<void>;
 }
 
 // What a chain's pre-flight hands a tool's own checks (M22): the plan's steps as WRITTEN — before
@@ -1113,6 +1123,11 @@ export interface Tool extends ToolSchema {
   // 50-task test). Called once for each call and each step of a plan, before any check, and its answer replaces the arguments for everything after,
   // so the dialog shows what will be done. Her words and memory's look-up, and nothing else: it can't ask, read or do anything.
   putRight?: (args: ToolInput, deps: { instruction: string; memory: Pick<Memory, "resolve"> }) => ToolInput;
+  // A few fixed words, shown and spoken while this tool works ("Searching the web…"), so that a slow answer is not 6 to 10 s of silence. Written
+  // here and never by a model. The tool says when, through `working`.
+  saysWhile?: string;
+  // Its answer is a model's text, returned as it was written, so it can start being spoken before it is finished (core/earlySpeech.ts).
+  spokenAsWritten?: true;
   // A chain's own check of this step, run by the pre-flight AFTER every reference is settled and
   // BEFORE step 1 (M22). It sees the arguments as the plan wrote them — a `{stepN}` is still a
   // placeholder here, which it is nowhere later — and returns a refusal in the tool's words, or
@@ -1321,6 +1336,8 @@ export interface PlannerOutcome {
   translateAsked?: true;
   // Code picked the tool from her words, with no planning call, and why (core/planner.ts, `pick`).
   picked?: string;
+  // How long before the answer was finished its first words went to the voice, in ms (core/earlySpeech.ts).
+  spokeEarlyMs?: number;
   // M45 eval, R3. Present only when the model chose summarize (the clipboard) for the page in a browser, so readPage
   // ran instead (core/pageRequest.ts, readerInsteadOfSummary). The `[main]` line says "[page reader for summarize]".
   summaryRead?: true;
