@@ -4920,7 +4920,8 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
             - **Mutations** for these: 23. 19 were caught at once; three got a test and were caught; one line changed nothing and was taken out.
             - **Her re-watch (2026-12-27):** a run after a real sleep, by Windows' own record, and one after a changed time zone both worked. The first was 4 minutes late and
               didn't say so, since late began after 5: now from 2 (F4).
-            Owed: the word "Late" on her screen (4.1) and 5.1, both at the release.
+            - **The 1.0.0-beta.6 draft (2026-12-27):** she installed it; both Google sign-ins through the app's own project, the two readers and the word "Late" worked.
+            Owed: publishing it.
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's
         M47). Google sign-in moved to M47 part 2.

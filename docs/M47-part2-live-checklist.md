@@ -1,6 +1,6 @@
 # M47 part 2: live checklist (routines, finished)
 
-> **RUN 2026-12-27 by Sejal: 9 of 11 ticked. 4.1 was watched too, and is open for one word: "Late" (F4, fixed). 5.1 waits for the release.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
+> **RUN 2026-12-27 by Sejal: 12 of 12 ticked, 5.1 and 5.2 on the installed 1.0.0-beta.6 draft.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
 > tick. An open box means *not seen by a person*, not *failing*.
 >
 > Routines can now run up to once an hour, monthly or once only; use the calendar, your email and the volume by themselves; and wait for your
@@ -69,7 +69,7 @@ Stop and say so at once only if something is done that you didn't approve, or th
 
 ## 4. A sleeping PC, and another time zone
 
-- [ ] **4.1** Type: **"Today at [in four minutes], tell me the weather in Pune."** Save it, and **at once** put the PC to sleep (Start, Power, Sleep), before that time comes.
+- [x] **4.1** *(2026-12-27: the run after a real sleep; the word "Late" was seen in 5.2)* Type: **"Today at [in four minutes], tell me the weather in Pune."** Save it, and **at once** put the PC to sleep (Start, Power, Sleep), before that time comes.
       Leave it asleep until five minutes after that time, then wake it and sign in.
       **Expect:** within a minute it runs, and its row says "Late: this was for …". *(Log: `started as job-…, N minutes late`. Claude Code checks in Windows' own record that
       the PC was asleep at that time: last time it wasn't yet.)*
@@ -87,11 +87,11 @@ The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps i
 
 ## 5. At the release, not in this sitting
 
-- [ ] **5.1** Once GitHub has built the draft with the app's own Google project in it: install it, press **Sign in with Google**, and finish.
+- [x] **5.1** *(2026-12-27: "1 to 4 worked")* Once GitHub has built the draft with the app's own Google project in it: install it, press **Sign in with Google**, and finish.
       **Expect:** the same as 1.1, with the new project's name on Google's page. Do **Email** too: each needs its own part of Google turned on. Then ask **"what's on today?"** and **"summarise my
       unread email"**. *(Log: `calendar: signed in` and `email: signed in`, without "her own Google setup".)* Your own setup is only in `.env`, which an installed copy never reads.
       Quit the `npm run dev` one first. A sign-in works only with the setup it was made with, so after this the `npm run dev` one asks you to sign in again, and back.
-- [ ] **5.2** The word "Late" (4.1, F4), without putting the PC to sleep: save **"At [in two minutes], tell me a joke"**, quit Voice Agent from its **Status** page, and start it again
+- [x] **5.2** *(2026-12-27: "1 to 4 worked"; the log: due 5:15 PM, started 3 minutes late)* The word "Late" (4.1, F4), without putting the PC to sleep: save **"At [in two minutes], tell me a joke"**, quit Voice Agent from its **Status** page, and start it again
       four minutes later. **Expect:** it runs within a minute, and its row in the notch says "Late: this was for …".
 - Only then press **Publish**.
 
@@ -114,6 +114,11 @@ The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps i
 
 - **F4 (2026-12-27), box 4.1.** "nowhere late is mentioned". **Cause:** only a run more than 5 minutes late said so, and this one was 4. **Fixed:** two minutes or more is late. `routine-check`
   now reads "Late: this was for 7:00 AM." off the notch itself; before, it only read the log.
+
+- **Seen with 5.1 (2026-12-27), not a fault:** "it is not saying anything i can't hear it". The installed app had no voice files (the log: `voice output disabled`); the `npm run dev` one has them through
+  `.env`. **Download voice files** on the **Voice and privacy** page adds them. A routine's answer is shown with a chime and never spoken, as she chose.
+- **While a release is a draft, every installed copy's look for updates fails** (`ERR_UPDATER_CHANNEL_FILE_NOT_FOUND`): GitHub's list shows the tag before its files can be fetched. It ends when the
+  draft is published, and nothing is installed or lost meanwhile. So a draft shouldn't wait long.
 
 ## Re-watch, after the fix
 
