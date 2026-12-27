@@ -1490,6 +1490,10 @@ or a create waiting for a yes at every run. Plan `docs/M47-plan.md`; ARCHITECTUR
 routines' clock (only with `--data-dir`), and `--at-login` starts as Windows would, with no window.
 `node scripts/uninstall-check.mjs <installer>`, from an ordinary terminal, installs and removes a copy built under another name and checks the start entry goes with it.
 
+**Fixes and speed after the 50-task test (27 Dec 2026).** Plain requests picked by code, messages taken from her own words, a few words while it works, and one Realtime connection kept ready. Plan
+`docs/speed-and-accuracy-plan.md`; ARCHITECTURE.md §4s; numbers in `docs/milestones/speed-and-accuracy.md`. Two free scripts ask the real thing about the kept connection:
+`scripts/spare-connection-recon.ts` (5 minutes idle) and `scripts/spare-press-recon.ts` (a press on it). **8557 tests green across 312 files (248 skipped).**
+
 **To release a version:** change `version` in `package.json`, write what is new in `docs/releases/<version>.md`, commit and push, then
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
 Releases. Read it, then press **Publish**.

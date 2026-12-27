@@ -5,18 +5,15 @@ leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47 and its part 2, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.6 (2026-12-27), with all of these.
-**Tests:** 8,296 passed, 248 skipped, 306 files.
+**Tests:** 8,557 passed, 248 skipped, 312 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
 
 ## Next, in this order
 
-1. **What the 50-task measurement found (2026-12-27, beta.6): 126 of 150 tries right, 84%.** The kit and its results are outside this repo. To fix, on her say:
-   - "Tell my team the build is fixed" offers to send the copied text, 3 times in 3. The model copies the whole sentence into `notes`, and `sendMessage`'s `prepare` takes that as no message at all.
-   - Slack: "the social channel on Slack" is looked for by that whole name, and the voice model sometimes says there is no Slack tool.
-   - Filing an email on GitHub: the voice model sends `description` where the tool takes `body`, and is refused (5 of 6).
-   - "Change my team channel to general" (0 of 3), and "Translate what I copied into French" (1 of 3).
+1. **Fixes and speed after the 50-task test:** built 2026-12-27, and measured again: 145 of 150 right (126 before), first sound 2.4 s (3.0 before). Waiting for Sejal's sitting:
+   `docs/speed-and-accuracy-live-checklist.md`, 13 boxes, about 15 minutes. Then a new version, on her say. Record: `docs/milestones/speed-and-accuracy.md`.
 2. **Memory:** decide whether it gets forgetting and tidying (M34's list, below) or stops being called the differentiator.
 3. **M46, points from a screenshot** where UI Automation is blind, only if several apps she really uses need it. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
@@ -26,6 +23,7 @@ with the cost stated first.
 
 | What | Where |
 |---|---|
+| Fixes and speed: 13 boxes, one sitting | `docs/speed-and-accuracy-live-checklist.md` |
 | M40, the new hearing model: 8 boxes, none looked at. F7's last box goes with them | `docs/M40-live-checklist.md`, `docs/F7-live-checklist.md` |
 | M41, hear faster: 4.4, 5.3 to 5.5, 6.1, 6.2, 7.6, 7.8 | `docs/M41-live-checklist.md` |
 | The caption shows the sentence as written: 4 boxes | `docs/caption-live-checklist.md` |

@@ -587,7 +587,7 @@ at login out of the "Still out" lists of M23, M42 and M44. Each line holds from 
 from the part that builds it (A to E).
 - **A dictated message is taken from her words (A),** by code, when the model sends back her whole sentence as the message or none at all ("tell my team the build is fixed"). The
   clipboard goes into a message only when she didn't dictate one. A plan that reads something and then sends "it" must carry what was read. "Send the reply", said alone, only sends.
-- **Asked once more (A, B).** When she asked for a send or a translation and the model answered in words, or its plan lost what was read, it is asked once more with a fixed
+- **Asked once more (A, B).** When she asked for a send or a translation and the model answered in words, left the sending out, or its plan lost what was read, it is asked once more with a fixed
   sentence. Never more than two planning calls for one request, whichever rules apply.
 - **A saved fact changed by name (C).** "Change my team channel to general" is `remember`, picked by code, only for a fact the app already has. It asks before changing it, as before.
 - **A few fixed words while it works (D),** spoken for the tools that answer after a second model call; `pointAt` stays an icon. And the first sentence of an answer may be spoken
@@ -4899,6 +4899,7 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
         eval first, on her say.
   - [x] **M47 — routines and launch at login.** [Record](docs/milestones/M47.md)
   - [x] **M47 part 2 — routines, finished.** [Record](docs/milestones/M47-part2.md)
+  - [ ] **Fixes and speed after the 50-task test.** Built 2026-12-27; her sitting is left. [Record](docs/milestones/speed-and-accuracy.md)
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's
         M47). Google sign-in moved to M47 part 2.
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).

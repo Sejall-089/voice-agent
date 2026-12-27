@@ -9,7 +9,7 @@
 > **Nothing automated ever posts or files for real.** In this list only the boxes that say **Send** do, and you press it.
 
 **Already checked by script, so not in this list:** the 50 tasks three times each on the real models, a kept connection that waits 5 minutes, one that died, stopping
-the voice in the middle (within 5 ms of the key), and 58 rules broken on purpose.
+the voice in the middle (within 5 ms of the key), and 63 rules broken on purpose.
 
 About 15 minutes and a few cents, in one sitting. Do every box, then report them together, for example: "1.1 to 2.3 worked, 3.1 didn't: it said …".
 Stop and say so at once only if something is sent that you didn't approve, or the rest can't be done.
