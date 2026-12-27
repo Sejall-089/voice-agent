@@ -12,7 +12,11 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **The 50-task measurement**, paid (about $2), put off by her until M47 was done. The kit is ready, outside this repo. It gives the success rate of everyday tasks, and what fails most is fixed next.
+1. **What the 50-task measurement found (2026-12-27, beta.6): 126 of 150 tries right, 84%.** The kit and its results are outside this repo. To fix, on her say:
+   - "Tell my team the build is fixed" offers to send the copied text, 3 times in 3. The model copies the whole sentence into `notes`, and `sendMessage`'s `prepare` takes that as no message at all.
+   - Slack: "the social channel on Slack" is looked for by that whole name, and the voice model sometimes says there is no Slack tool.
+   - Filing an email on GitHub: the voice model sends `description` where the tool takes `body`, and is refused (5 of 6).
+   - "Change my team channel to general" (0 of 3), and "Translate what I copied into French" (1 of 3).
 2. **Memory:** decide whether it gets forgetting and tidying (M34's list, below) or stops being called the differentiator.
 3. **M46, points from a screenshot** where UI Automation is blind, only if several apps she really uses need it. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
