@@ -1,6 +1,6 @@
 # Fixes and speed after the 50-task test: the record
 
-Approved by Sejal 2026-12-27 (`docs/speed-and-accuracy-plan.md`; spec.md §2, "fixes and speed"). Built the same day. **Open:** box 3.4 of `docs/speed-and-accuracy-live-checklist.md`.
+Approved by Sejal 2026-12-27 (`docs/speed-and-accuracy-plan.md`; spec.md §2, "fixes and speed"). Built the same day. **Published in 1.0.0-beta.7** the same day, on her say. **Open:** box 3.4 of `docs/speed-and-accuracy-live-checklist.md`.
 How it works: ARCHITECTURE.md §4s and §4i.
 
 ## The result
@@ -41,6 +41,7 @@ Twelve tasks got better and three got worse (below). The kit has no web page, fi
 - **An unused connection** (`scripts/spare-connection-recon.ts`, free): two stayed open for 5 minutes, one pinged each minute and one left alone, and both still answered, in 286 to 311 ms. No event with tokens in it.
 - **A press on the kept one** (`scripts/spare-press-recon.ts`, free): usable in 244 to 306 ms, against 1,392 to 2,470 ms for its own; one that had died was replaced.
 - **What is said early is the start of what would have been said:** 1,500 made-up answers in the suite (6,000 once), each cut at every few letters.
+- **The release:** GitHub built it on a clean PC, ran the suite, installed it and passed the install test (the same two warnings as beta.6: no voice files there). The public file's SHA-256 is the one in the notes.
 - **The built app** (`scripts/routine-check.mjs`): all four parts passed. **The kit's free checks:** 0 of 100 wrong; Escape while it plans a send, 50 of 50 stopped and nothing sent; the voice is
   silent within 5.2 ms of a stop, 40 of 40.
 - **Mutations:** 63 rules broken. 55 caught at once. Seven had no test: they got one and were caught (at most two asks; only a summary becomes a translation; only a declared tool is spoken early; an email's links; a kept

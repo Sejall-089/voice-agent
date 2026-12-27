@@ -4899,7 +4899,7 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
         eval first, on her say.
   - [x] **M47 — routines and launch at login.** [Record](docs/milestones/M47.md)
   - [x] **M47 part 2 — routines, finished.** [Record](docs/milestones/M47-part2.md)
-  - [ ] **Fixes and speed after the 50-task test.** Built 2026-12-27; her sitting is left. [Record](docs/milestones/speed-and-accuracy.md)
+  - [ ] **Fixes and speed after the 50-task test.** Built 2026-12-27 and published in 1.0.0-beta.7; one box is left (3.4). [Record](docs/milestones/speed-and-accuracy.md)
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's
         M47). Google sign-in moved to M47 part 2.
   - [ ] **M49 — learning preferences, and "forget"** (v1's M48; takes M34's memory housekeeping).

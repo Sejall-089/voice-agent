@@ -4,7 +4,8 @@
 leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47 and its part 2, and the keys plan (a task asks only before a risky
-key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.6 (2026-12-27), with all of these.
+key: `docs/keys-plan.md`), old Windows dialogs (`docs/dialogs-plan.md`), and the fixes and speed after the 50-task test
+(145 of 150 right: `docs/milestones/speed-and-accuracy.md`). **Published:** 1.0.0-beta.7 (2026-12-27), with all of these.
 **Tests:** 8,557 passed, 248 skipped, 312 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
@@ -12,18 +13,16 @@ with the cost stated first.
 
 ## Next, in this order
 
-1. **Fixes and speed after the 50-task test:** built 2026-12-27, and measured again: 145 of 150 right (126 before), first sound 2.4 s (3.0 before). Her sitting, 2026-12-27: 1.3 and 2.1 ticked.
-   Left: 3.4, one question after the PC slept. 3.3 is a known gap she chose to leave: talking the moment the key goes down can lose the first word. Then a new version, on her say. Record: `docs/milestones/speed-and-accuracy.md`.
-2. **Memory:** decide whether it gets forgetting and tidying (M34's list, below) or stops being called the differentiator.
-3. **M46, points from a screenshot** where UI Automation is blind, only if several apps she really uses need it. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
+1. **Memory:** decide whether it gets forgetting and tidying (M34's list, below) or stops being called the differentiator.
+2. **M46, points from a screenshot** where UI Automation is blind, only if several apps she really uses need it. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
-4. M48 to M51 (`docs/capabilities-roadmap.md`).
+3. M48 to M51 (`docs/capabilities-roadmap.md`).
 
 ## Waiting for Sejal
 
 | What | Where |
 |---|---|
-| Fixes and speed: 3.4. The other ten are left unseen on purpose | `docs/speed-and-accuracy-live-checklist.md` |
+| Fixes and speed: 3.4, one question after the PC slept. 3.3 is a gap she chose to leave, and the other ten are left unseen on purpose | `docs/speed-and-accuracy-live-checklist.md` |
 | M40, the new hearing model: 8 boxes, none looked at. F7's last box goes with them | `docs/M40-live-checklist.md`, `docs/F7-live-checklist.md` |
 | M41, hear faster: 4.4, 5.3 to 5.5, 6.1, 6.2, 7.6, 7.8 | `docs/M41-live-checklist.md` |
 | The caption shows the sentence as written: 4 boxes | `docs/caption-live-checklist.md` |
