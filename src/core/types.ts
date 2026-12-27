@@ -1307,6 +1307,8 @@ export interface PlannerOutcome {
   readerSwapped?: true;
   // M47 part 2. A plan's one `createRoutine` was run alone, and its other steps were not.
   routineAlone?: true;
+  // M47 part 2, F3. She named a later time first and the model would have done it now, so it was asked once more.
+  askedForLater?: true;
   // M45 eval, R3. Present only when the model chose summarize (the clipboard) for the page in a browser, so readPage
   // ran instead (core/pageRequest.ts, readerInsteadOfSummary). The `[main]` line says "[page reader for summarize]".
   summaryRead?: true;

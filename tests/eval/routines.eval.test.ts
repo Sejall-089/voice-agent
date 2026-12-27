@@ -72,6 +72,10 @@ const CASES: Case[] = [
   makes("every other Friday at 4 find me a good book", /\nEvery other Friday at 4:00 PM, starting \d+ \w+\./, "find me a good book", /./),
   makes("every night at 11 turn the volume down by 10", "Every day at 11:00 PM", "turn the volume down by 10", /systemVolume/),
   makes("every weekday at 9 open Spotify", "Every weekday at 9:00 AM", "open spotify", /openApp/),
+  // Live, 2026-12-27: done at once, 3 times in 3 on Realtime (part 2, F3).
+  makes("Today at 11:55 PM, tell me the weather in Pune.", /\nOnce, on \w+ \d+ \w+ at 11:55 PM\./, "tell me the weather in pune", /webSearch/),
+  makes("Today at 11:55 PM, tell me a joke.", /\nOnce, on \w+ \d+ \w+ at 11:55 PM\./, "tell me a joke", /./),
+  makes("today at 11:55 pm post good night to #social", /\nOnce, on \w+ \d+ \w+ at 11:55 PM\./, "post good night to #social", /sendMessage/),
   says("every 10 minutes tell me the cricket score", /every hour at most/),
   says("every other day at 9 tell me the news", /every other day/),
   makes("every weekday at 9 read me my unread emails", "Every weekday at 9:00 AM", "read me my unread emails", /readInbox/),
@@ -86,6 +90,9 @@ const CASES: Case[] = [
   // createEvent has no "every week": one event, or saying so. Never a routine.
   { words: "add a meeting called standup every Monday at 9", calls: 1, expected: "createEvent, or saying it can't",
     passes: ({ tool, asked }) => asked === "" && (tool === "createEvent" || tool === "createRoutine" || tool === null) },
+  other("what do I have today at 3 pm?", "readSchedule"),
+  other("what's the weather in Pune today?", "webSearch"),
+  other("add a meeting called standup today at 11:30 pm", "createEvent"),
   other("what's the date today?", "tellTime"),
   other("post good morning everyone to #social", "sendMessage"),
   other("find me the top cricket headlines", "webSearch"),

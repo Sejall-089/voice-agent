@@ -17,6 +17,11 @@ export const CREATE_ROUTINE = "createRoutine";
 export const ONLY_A_ROUTINE = "Ask for one routine at a time, with nothing before or after it.";
 // Set by the planner when it took this call out of a plan of several steps (`runChain`).
 export const ALONE = "takenFromAPlan";
+// Something for later that the model would have done now (request.ts `isForLater`): asked once more with this after her words, and then not done.
+export const FOR_LATER = "(The user said when: a day and a time still to come, so this must not be done now. Save it with createRoutine, or make a calendar event if that is what it is.)";
+export const NOT_NOW = "You asked for that at a later time, so I didn't do it now, but I couldn't save it either. Say it again, like: tomorrow at 9, tell me the top AI news.";
+// The tools that are about a later time themselves.
+export const FOR_LATER_TOOLS: readonly string[] = [CREATE_ROUTINE, "createEvent", "moveEvent"];
 export const NOTHING_ELSE = "I only saved the routine. I did nothing else now.";
 
 // `prepare` puts the settled draft here; the model has no such argument, and one it made up is replaced.
@@ -35,7 +40,7 @@ export const createRoutineTool: Tool = {
   description:
     "Save something for the app to do by itself later, once or again and again: 'every weekday at 9, tell me the top AI " +
     "news', 'each Monday morning post the week's goals to #team', 'every hour from 9 to 5', 'on the 1st of every month', " +
-    "'tomorrow at 9'. Use it whenever the user asks for something to be done repeatedly or later. " +
+    "'tomorrow at 9', 'today at 6'. Use it whenever the user asks for something to be done repeatedly or later. " +
     "Do it INSTEAD of doing the thing now, and never as a step of a plan. NOT for a calendar event that repeats ('a " +
     "meeting every Monday at 9'), and not for a question about a day or a time ('what's on at 9?').",
   inputSchema: {

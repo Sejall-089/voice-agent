@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { isForLater,
   agrees, NO_WHEN, ONE_DAY_A_MONTH, TOO_OFTEN, TOO_RARE, whatSheAsked, whatToSave as save, withoutSchedule, type Asked,
 } from "../../src/core/routines/request.ts";
 import { readSchedule, readTime, weekly, type LocalNow, type Schedule } from "../../src/core/routines/schedule.ts";
@@ -229,4 +229,16 @@ describe("what is saved", () => {
     expect(whatToSave("post standup", "every weekday post standup at 10 to #social", "10:00")).toBeNull();
     expect(whatToSave("", "every day at 9", "09:00")).toBeNull();
   });
+});
+
+describe("for later, or now (part 2, F3)", () => {
+  it.each([
+    "Today at 1:48 PM, tell me the weather in Pune.", "today at 12:22 pm tell me a joke", "Tomorrow at 9, post good morning to #social",
+    "Please, tomorrow at half past 7, open Spotify", "tomorrow morning, give me the news", "On Friday at 5 pm, find me a film", "Tonight at 10, turn the volume down",
+  ])("later: %s", (words) => expect(isForLater(words)).toBe(true));
+
+  it.each([
+    "what's on today at 3?", "what's on tomorrow at 9, tell me", "tell me the weather tomorrow at 9", "today at 3, what do I have?", "Tomorrow at 9 I have a meeting", "tomorrow at 9, is it going to rain?",
+    "today, tell me the news", "tonight, find me a film", "tell me a joke", "add a meeting tomorrow at 9", "today's news at 9, tell me", "every day at 9 tell me the news", "Tomorrow at 9, tellers open",
+  ])("left to the model: %s", (words) => expect(isForLater(words)).toBe(false));
 });

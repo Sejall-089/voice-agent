@@ -1,5 +1,6 @@
 import type { RoutineKeeper } from "./routines/draft.ts";
-import { ALONE, CREATE_ROUTINE } from "./tools/createRoutine.ts";
+import { isForLater } from "./routines/request.ts";
+import { ALONE, CREATE_ROUTINE, FOR_LATER, FOR_LATER_TOOLS, NOT_NOW } from "./tools/createRoutine.ts";
 import { createHash } from "node:crypto";
 import { endSentence, runTask, startSentence, type TaskEnd, type TaskSetup, type TaskStepDeps } from "./task/engine.ts";
 import { decideMode } from "./task/mode.ts";
@@ -496,6 +497,17 @@ export class Planner {
       earlierTurns,
     );
 
+    // M47 part 2, F3 (core/routines/request.ts, `isForLater`): she gave a day and a time first, and the model would do it now. Asked
+    // once more, and still not saved for later, it isn't done at all. Before the retry below, so the model is asked twice at most.
+    if (this.routines !== undefined && isForLater(instruction) && !this.savesForLater(choice)) {
+      choice = await this.ask(`${instruction}\n\n${FOR_LATER}`, asked, this.menu(), previousTurn, "retry", earlierTurns);
+      if (choice.kind !== "incomplete" && !this.savesForLater(choice)) {
+        const sent = choice.kind === "tool" ? choice.name : choice.kind;
+        return { ...(await this.refuseLone(instruction, sent, NOT_NOW)), askedForLater: true };
+      }
+      return { ...(await this.dispose(instruction, choice as Exclude<ToolChoice, { kind: "multiple" }>, context, false)), askedForLater: true };
+    }
+
     // 2a. SEVERAL TOOL CALLS AT ONCE instead of one tool or one plan. Asked ONCE more, with a
     //     fixed sentence from code appended (core/llm/toolChoice.ts) — and only for this: a
     //     single tool, a plan, a decline and a truncation are all taken as they come.
@@ -549,6 +561,14 @@ export class Planner {
       context.selectedText,
     );
     return descriptions.length === 0 ? outcome : { ...outcome, descriptions };
+  }
+
+  // A plan too, when a routine is in it: `runChain` keeps that step alone.
+  private savesForLater(choice: ToolChoice): boolean {
+    const names = choice.kind === "tool" ? [choice.name] : choice.kind === "plan" ? choice.steps.map((step) => step.tool) : [];
+    const menu = this.menuNames();
+    const all = names.map((name) => canonicalToolName(name, menu));
+    return all.includes(CREATE_ROUTINE) || (all.length === 1 && FOR_LATER_TOOLS.includes(all[0]!));
   }
 
   // Step 3 onward: dispose of the one answer that came back — a decline, a plan or a lone call.

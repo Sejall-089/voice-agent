@@ -119,6 +119,20 @@ export function whatSheAsked(instruction: string): Asked | string {
   return has(ONE_DAY, instruction) && (has(AT, instruction) || has(`${PART}|tonight`, instruction)) ? { ...asked, kind: "once" } : NO_WHEN;
 }
 
+const DO_IT =
+  "tell|give|show|find|get|read|check|look|search|summari[sz]e|open|launch|start|close|play|pause|resume|stop|mute|unmute|turn|set|post|send|share|write|say";
+
+// "Today at 1:48 PM, tell me the weather in Pune": a day and a time first, then something to do. Not now, whatever the model makes of
+// it: live, the voice model did the thing at once, 3 times in 3 (part 2, F3). Only this order, since "what's on tomorrow at 9?", "tell me the
+// weather tomorrow at 9" and "add a meeting tomorrow at 9" are for now.
+export function isForLater(instruction: string): boolean {
+  const said = instruction.replace(OPENING, "");
+  const when = all(WHEN.once, said)[0];
+  if (when === undefined || when.index !== 0) return false;
+  const timed = has(AT, when[0]) || (has("tomorrow", when[0]) && has(PART, when[0]));
+  return timed && new RegExp(`^(?:${DO_IT})(?![\\p{L}\\p{N}])`, "iu").test(said.slice(when.index + when[0].length).replace(OPENING, ""));
+}
+
 // "Every day at 7", "every hour from 10 to 4": all seven days, with no day named anywhere. The voice model sometimes leaves the
 // days out of these (the part 2 eval), and her words say them.
 export const saysEveryDay = (instruction: string, { kind, weeks }: Asked): boolean =>

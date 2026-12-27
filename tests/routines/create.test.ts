@@ -8,7 +8,7 @@ import { KEY_NOT_PRESSED } from "../../src/core/task/keys.ts";
 import type { TaskOff } from "../../src/core/task/meta.ts";
 import type { CapturedContext, LLMClient, PrepareDeps, ToolChoice, ToolInput } from "../../src/core/types.ts";
 import { NOT_REACHED } from "../../src/main/routines/routineKeeper.ts";
-import { createRoutineTool, NOTHING_ELSE, ONLY_A_ROUTINE } from "../../src/core/tools/createRoutine.ts";
+import { createRoutineTool, FOR_LATER, NOT_NOW, NOTHING_ELSE, ONLY_A_ROUTINE } from "../../src/core/tools/createRoutine.ts";
 import { plan, tool } from "../jobWorld.ts";
 import { createWorld } from "./createWorld.ts";
 
@@ -138,6 +138,61 @@ describe("saving one", () => {
       const w = world({ [`${when} ${NEWS}`]: tool("createRoutine", noDays), [NEWS]: SEARCH });
       await w.run(`${when} ${NEWS}`);
       expect([w.shell.confirmMessages, w.store.list()]).toEqual([[], []]);
+  });
+});
+
+// Live, 2026-12-27: "Today at 1:48 PM, tell me the weather in Pune" was searched for at once, 3 times in 3 on the voice model.
+describe("a day and a time first, and the model would do it now", () => {
+  const WEATHER = "tell me the weather in Pune";
+  const said = `Today at 1:48 PM, ${WEATHER}.`;
+  const again = `${said}\n\n${FOR_LATER}`;
+  const once = create({ what: WEATHER, repeat: "once", days: undefined, date: "2026-12-28", times: ["13:48"] });
+  const search = tool("webSearch", { query: "weather in Pune", care: "quick" });
+  const joke: ToolChoice = { kind: "none", text: "Why did the scarecrow win an award?" };
+
+  it.each<[string, ToolChoice]>([["a search", search], ["an answer", joke], ["several at once", { kind: "multiple", tools: ["webSearch", "webSearch"] }]])(
+    "%s: asked once more, saved for later, and nothing is done now", async (_name, first) => {
+      const w = world({ [said]: first, [again]: once, [WEATHER]: search });
+      const outcome = await w.run(said);
+      expect([outcome.status, outcome.askedForLater, w.searches]).toEqual(["ok", true, []]);
+      expect(w.store.list()).toMatchObject([{ what: WEATHER, schedule: { rule: { kind: "once", date: "2026-12-28" }, times: [828] } }]);
+      expect(w.asked.map(({ words }) => words)).toEqual([said, again, WEATHER]);
+    });
+
+  it.each<[string, ToolChoice]>([["a search", search], ["an answer", joke], ["several at once", { kind: "multiple", tools: ["webSearch", "webSearch"] }]])(
+    "%s both times: not done, and she is told", async (_name, choice) => {
+      const w = world({ [said]: choice, [again]: choice });
+      const outcome = await w.run(said);
+      expect([outcome.status, outcome.result]).toEqual(["refused", NOT_NOW]);
+      expect([w.searches, w.store.list(), w.asked.length]).toEqual([[], [], 2]);
+    });
+
+  it("a message is not sent early either", async () => {
+    const post = "Tomorrow at 9, post good morning to #social";
+    const send = tool("sendMessage", { channel: "#social", notes: "good morning" });
+    const w = world({ [post]: send, [`${post}\n\n${FOR_LATER}`]: send });
+    expect((await w.run(post)).result).toBe(NOT_NOW);
+    expect([w.shell.confirmMessages, w.sender.calls]).toEqual([[], []]);
+  });
+
+  it("right the first time: asked once", async () => {
+    const w = world({ [said]: once, [WEATHER]: search });
+    expect((await w.run(said)).askedForLater).toBeUndefined();
+    expect(w.asked.map(({ words }) => words)).toEqual([said, WEATHER]);
+  });
+
+  it("a calendar event for later is one already", async () => {
+    const event = "Tomorrow at 9, set a meeting called standup";
+    const w = world({ [event]: tool("createEvent", { title: "standup", start: "2026-12-29T09:00" }) });
+    const outcome = await w.run(event);
+    expect([outcome.askedForLater, w.asked.length, outcome.result === NOT_NOW]).toEqual([undefined, 1, false]);
+  });
+
+  it("a question about a time is answered now", async () => {
+    const question = "What's the weather in Pune tomorrow at 9?";
+    const w = world({ [question]: search });
+    await w.run(question);
+    expect([w.searches.length, w.asked.length]).toEqual([1, 1]);
   });
 });
 

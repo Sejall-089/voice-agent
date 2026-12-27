@@ -1,6 +1,6 @@
 # M47 part 2: live checklist (routines, finished)
 
-> **NOT YET RUN.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
+> **RUN 2026-12-27 by Sejal: 8 of 11 ticked; 4.1 and 4.2 found one fault (F3), and are to be looked at again. 5.1 waits for the release.** A ticked box means **a person at the keyboard watched it happen in the running app**. No test, eval or script earns a
 > tick. An open box means *not seen by a person*, not *failing*.
 >
 > Routines can now run up to once an hour, monthly or once only; use the calendar, your email and the volume by themselves; and wait for your
@@ -42,29 +42,29 @@ Stop and say so at once only if something is done that you didn't approve, or th
 
 ## 1. Signing in with Google
 
-- [ ] **1.1** Open the window (the gear), **Accounts → Google**. Next to **Calendar**, press **Sign in with Google** and finish it in your browser.
+- [x] **1.1** *(2026-12-27: "all worked right")* Open the window (the gear), **Accounts → Google**. Next to **Calendar**, press **Sign in with Google** and finish it in your browser.
       **Expect:** Google says it hasn't verified the app (**Advanced**, then **Go to** its name). The browser then says you can close the tab, and the card says Calendar is
       signed in. What could be wrong: Google's real page, which only you can see.
       *(Log: `[google] calendar: waiting for the browser`, then signed in.)*
-- [ ] **1.2** The same next to **Email**.
+- [x] **1.2** *(2026-12-27: "all worked right")* The same next to **Email**.
       **Expect:** Google's page asks to **read** your email, and not to send or delete. The card then shows **Disconnect** on both.
-- [ ] **1.3** The card asks for a restart: close the app from the Status page and run `npm run dev` again. Then type: **"Summarise my unread email."**
+- [x] **1.3** *(2026-12-27: "all worked right")* The card asks for a restart: close the app from the Status page and run `npm run dev` again. Then type: **"Summarise my unread email."**
       **Expect:** a short summary that matches your inbox. The emails are still unread in Gmail afterwards. Its links, if it names any, can't be clicked.
 
 ## 2. Routines that look things up
 
-- [ ] **2.1** Type: **"Every hour from [in three minutes] to 11 PM, tell me what's on my calendar today."**
+- [x] **2.1** *(2026-12-27: "all worked right")* Type: **"Every hour from [in three minutes] to 11 PM, tell me what's on my calendar today."**
       **Expect:** the question names the hours, and says about how many runs a day and a month. Save it. At its time the notch shows it working, one chime, and today's
       events. *(Log: `[routines] checked: ok`, `saved`, `started as job-…`, `ended, done`.)*
-- [ ] **2.2** Say it, don't type: **"Every morning at 8, summarise my unread email."** Save it, then open **Routines** and press **Run now** (the triangle) on it.
+- [x] **2.2** *(2026-12-27: "all worked right")* Say it, don't type: **"Every morning at 8, summarise my unread email."** Save it, then open **Routines** and press **Run now** (the triangle) on it.
       **Expect:** "Every day at 8:00 AM", and your own words below. The summary comes to the notch with no question asked.
 
 ## 3. One that uses your screen
 
-- [ ] **3.1** Type: **"Today at [in three minutes], open Notepad."** (Notepad closed.)
+- [x] **3.1** *(2026-12-27: "all worked right")* Type: **"Today at [in three minutes], open Notepad."** (Notepad closed.)
       **Expect:** the question says "It will wait for you to press Start." Save it. At its time there is a chime and a row with **Start**, and **Notepad does not open**. Wait a
       little, then press **Start**: now it opens. *(Log: `checked: ok, sends with nothing, waits for Start`.)*
-- [ ] **3.2** Status page, **Quit**.
+- [x] **3.2** *(2026-12-27: "all worked right")* Status page, **Quit**.
       **Expect:** it says when your next routine is, and that it won't run while Voice Agent is closed. Press **Cancel**: the app stays open.
 
 ## 4. A sleeping PC, and another time zone
@@ -77,7 +77,7 @@ Stop and say so at once only if something is done that you didn't approve, or th
       your clock goes back an hour and a half. Look at **Routines**, then type: **"Today at [in three minutes, on the new clock], tell me a joke."** and save it.
       **Expect:** the question adds that it will only answer in words. It runs at that time on the new clock, and nothing that already ran today runs again because the clock went back. Then put your own time zone back.
       What could be wrong: the app keeping the old time zone until it is restarted.
-- [ ] **4.3** Last: look at the hourly routine from 2.1 on the **Routines** page. If an hour has gone by, it has run again by itself. Then delete the ones you don't want.
+- [x] **4.3** *(2026-12-27: "all worked right")* Last: look at the hourly routine from 2.1 on the **Routines** page. If an hour has gone by, it has run again by itself. Then delete the ones you don't want.
 
 The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps its own sign-in now.
 
@@ -95,3 +95,13 @@ The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps i
 ---
 
 **Findings**
+
+- **F3 (2026-12-27), boxes 4.1 and 4.2.** "it didn't set the routine instead answered directly as 'Pune is currently mostly sunny…'", and the same with the joke.
+  **Cause:** the voice model took "Today at 1:48 PM, tell me…" as something to do now, all three times (the action log: `webSearch` twice, then an answer in words). "Today at
+  1:46 pm, open Notepad" was saved. The paid check had "tomorrow at" and never "today at". **Fixed:** when a day and a time come first and then something to do, and the model
+  would do it now, code asks it once more, and after that does nothing and says so (`isForLater`). A message can't go out early that way either. The log says
+  `[asked again: for later]`. So nothing has yet been seen of what 4.1 and 4.2 were for: a real sleep, and another time zone.
+
+## Re-watch, after the fix
+
+About 15 minutes. Quit the app and start it again (`npm run dev`), then do **4.1** and **4.2** above once more, as they are written.
