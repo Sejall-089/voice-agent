@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimSingleInstance } from "../src/main/singleInstance.ts";
+import { ALREADY_RUNNING, claimSingleInstance } from "../src/main/singleInstance.ts";
 
 // One running instance (M23). The decision, behind a fake `app` — the real one cannot be
 // imported without booting electron.
@@ -9,9 +9,12 @@ import { claimSingleInstance } from "../src/main/singleInstance.ts";
 // another process, never during the call that registered it.
 function fakeApp(lockGranted: boolean) {
   const calls: string[] = [];
+  const said: string[] = [];
   let listener: ((event: unknown, argv: string[]) => void) | null = null;
   return {
     calls,
+    said,
+    say: (line: string) => void said.push(line),
     app: {
       requestSingleInstanceLock: () => {
         calls.push("lock");
@@ -34,7 +37,7 @@ describe("claimSingleInstance", () => {
   it("the first instance keeps running and does not quit", () => {
     const fake = fakeApp(true);
     let shown = 0;
-    expect(claimSingleInstance(fake.app, () => (shown += 1))).toBe(true);
+    expect(claimSingleInstance(fake.app, () => (shown += 1), fake.say)).toBe(true);
     expect(fake.calls).toEqual(["lock", "on:second-instance"]);
     // Nothing is shown until someone actually starts a second copy.
     expect(shown).toBe(0);
@@ -43,10 +46,11 @@ describe("claimSingleInstance", () => {
   it("the first instance makes itself known each time a second one is started", () => {
     const fake = fakeApp(true);
     let shown = 0;
-    claimSingleInstance(fake.app, () => (shown += 1));
+    claimSingleInstance(fake.app, () => (shown += 1), fake.say);
     fake.secondLaunch();
     fake.secondLaunch();
     expect(shown).toBe(2);
+    expect(fake.said).toEqual([]);
     expect(fake.calls).not.toContain("quit");
   });
 
@@ -54,7 +58,7 @@ describe("claimSingleInstance", () => {
   it("Windows starting it at sign-in while it runs shows nothing", () => {
     const fake = fakeApp(true);
     let shown = 0;
-    claimSingleInstance(fake.app, () => (shown += 1));
+    claimSingleInstance(fake.app, () => (shown += 1), fake.say);
     fake.secondLaunch("--at-login");
     expect(shown).toBe(0);
   });
@@ -62,9 +66,10 @@ describe("claimSingleInstance", () => {
   it("a second instance quits, reports false, and listens for nothing", () => {
     const fake = fakeApp(false);
     let shown = 0;
-    expect(claimSingleInstance(fake.app, () => (shown += 1))).toBe(false);
+    expect(claimSingleInstance(fake.app, () => (shown += 1), fake.say)).toBe(false);
     expect(fake.calls).toEqual(["lock", "quit"]);
     expect(fake.hasListener()).toBe(false);
+    expect(fake.said).toEqual([ALREADY_RUNNING]);
     expect(shown).toBe(0);
   });
 });

@@ -308,7 +308,7 @@ const resolveAsInstalled = app.isPackaged || launch.ignoreEnv;
 const smoke = parseSmokeArg(process.argv);
 
 let onSecondLaunch: (() => void) | null = null;
-const isPrimaryInstance = smoke !== null ? false : claimSingleInstance(app, () => onSecondLaunch?.());
+const isPrimaryInstance = smoke !== null ? false : claimSingleInstance(app, () => onSecondLaunch?.(), (line) => console.log(line));
 if (smoke !== null) {
   // M42 live finding F6. Run beside the open app, the smoke test found Chromium's caches in the data
   // folder taken and printed "Unable to move the cache" and "Gpu Cache Creation failed": harmless, and

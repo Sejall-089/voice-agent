@@ -22,6 +22,9 @@ Stop and say so at once only if something is sent that you didn't approve, or th
    npm run dev
    ```
 
+   The terminal must **stay busy**. If it says Voice Agent is already running, or you get the prompt back, the installed app is still open and you would be
+   testing the old version.
+
 2. **Say** the sentences, don't type them, and don't copy them from here: some of these look at what you copied last.
 3. Have a web page with a long article open in your browser.
 4. If the app doesn't know your team's channel yet, say: **"Remember that my team channel is social."**
@@ -72,4 +75,5 @@ Stop and say so at once only if something is sent that you didn't approve, or th
 
 ## Findings
 
-*(None yet.)*
+- **2026-12-27, first try: on the wrong copy, so nothing counts.** She reported "Slack not set up, shows steps". The installed beta.6 was still open, so `npm run dev` closed at once and said nothing;
+  the two requests in the log went to beta.6, which has no Slack key of its own (the key is in `.env`, which only the copy run from source reads). Fixed: the copy that closes now says why.
