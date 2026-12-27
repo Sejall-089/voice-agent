@@ -100,8 +100,9 @@ The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps i
   **Cause:** the voice model took "Today at 1:48 PM, tell me…" as something to do now, all three times (the action log: `webSearch` twice, then an answer in words). "Today at
   1:46 pm, open Notepad" was saved. The paid check had "tomorrow at" and never "today at". **Fixed:** when a day and a time come first and then something to do, and the model
   would do it now, code asks it once more, and after that does nothing and says so (`isForLater`). A message can't go out early that way either. The log says
-  `[asked again: for later]`. So nothing has yet been seen of what 4.1 and 4.2 were for: a real sleep, and another time zone.
+  `[asked again: for later]`. A paid check on the voice model the same day found that it then often gave the date in a form the app refused; code now takes the date
+  from her words. "At 5 PM, tell me…", with no day, works too: the next 5 PM. So nothing has yet been seen of what 4.1 and 4.2 were for: a real sleep, and another time zone.
 
 ## Re-watch, after the fix
 
-About 15 minutes. Quit the app and start it again (`npm run dev`), then do **4.1** and **4.2** above once more, as they are written.
+About 15 minutes. Quit the app and start it again (`npm run dev`), then do **4.1** and **4.2** above once more, as they are written. In 4.2, leave out "Today": **"At [in three minutes, on the new clock], tell me a joke."** Expect the question to show today's date.

@@ -104,8 +104,20 @@ describe("the kind of schedule she asked for", () => {
     ["on 3 January at 9 and 5 tell me the news", { kind: "once", runs: 2 }],
   ])("%s", (words, over) => expect(whatSheAsked(words)).toEqual({ ...WEEK, ...over }));
 
+  it.each<[string, string, number]>([
+    ["At 5 PM, tell me a joke.", "tell me a joke.", 1], ["please, at half past 7 open Spotify", "open Spotify", 1], ["At noon, please, turn the volume down", "turn the volume down", 1],
+    ["At 5 and at 6 PM, tell me the score", "tell me the score", 2], ["at 6 pm tell me what's on my calendar tomorrow", "tell me what's on my calendar tomorrow", 1],
+    ["At 5 PM, send the message standup at 9 and 10 to #social", "send the message standup at 9 and 10 to #social", 1],
+  ])("a time with no day: %s", (words, todo, runs) => {
+    expect(whatSheAsked(words)).toEqual({ ...WEEK, kind: "once", runs, todo });
+    expect(save("anything", words, weekly([1], 540), asked(words))).toBe(todo);
+  });
+
+  it.each(["at 9 tell me the news every weekday", "At 9 every morning, tell me the news", "At 9 tomorrow morning, tell me the weather"])(
+    "its day or its days are said too: %s", (words) => expect(asked(words).todo).toBeUndefined());
+
   it.each<[string, string]>([
-    ["at 9 tell me the news", NO_WHEN], ["what's on at 9?", NO_WHEN], ["remind me in an hour", NO_WHEN], ["what's on my calendar tomorrow?", NO_WHEN],
+    ["at 9 the news", NO_WHEN], ["by 5 PM tell me the news", NO_WHEN], ["At 9 I have a meeting", NO_WHEN], ["what's on at 9?", NO_WHEN], ["remind me in an hour", NO_WHEN], ["what's on my calendar tomorrow?", NO_WHEN],
     ["tell me tomorrow's weather at 9", NO_WHEN], ["what does this page say?", NO_WHEN],
     ["every half hour", TOO_OFTEN], ["every 15 minutes", TOO_OFTEN], ["every minute tell me the time", TOO_OFTEN], ["each second", TOO_OFTEN],
     ["every other day at 9", TOO_RARE], ["every 3 days", TOO_RARE], ["every year on 1 May", TOO_RARE], ["every 6 weeks", TOO_RARE], ["every other month", TOO_RARE],
@@ -136,6 +148,10 @@ describe("the model's schedule against her words", () => {
     ["tomorrow at 9 the news", once("2026-12-29")],
     ["today at 9 the news", once("2026-12-28")],
     ["the day after tomorrow at 9 the news", once("2026-12-30")],
+    // It is 8:00: 9:00 is still to come today, and 8:00 and 7:30 are tomorrow's.
+    ["at 9 tell me the news", once("2026-12-28")],
+    ["at 8 tell me the news", { ...once("2026-12-29"), times: ["08:00"] }],
+    ["at 7:30 and 9 tell me the news", { ...once("2026-12-29"), times: ["07:30", "09:00"] }],
     ["on Friday at 9 the news", once("2027-01-01")],
     ["on 3 January at 9 the news", once("2027-01-03")],
     ["on the 3rd at 9 the news", once("2027-01-03")],
@@ -235,10 +251,12 @@ describe("for later, or now (part 2, F3)", () => {
   it.each([
     "Today at 1:48 PM, tell me the weather in Pune.", "today at 12:22 pm tell me a joke", "Tomorrow at 9, post good morning to #social",
     "Please, tomorrow at half past 7, open Spotify", "tomorrow morning, give me the news", "On Friday at 5 pm, find me a film", "Tonight at 10, turn the volume down",
+    "At 5 PM, tell me a joke", "at 9 tell me the news every weekday", "At 5 PM, remind me to call the bank",
   ])("later: %s", (words) => expect(isForLater(words)).toBe(true));
 
   it.each([
     "what's on today at 3?", "what's on tomorrow at 9, tell me", "tell me the weather tomorrow at 9", "today at 3, what do I have?", "Tomorrow at 9 I have a meeting", "tomorrow at 9, is it going to rain?",
     "today, tell me the news", "tonight, find me a film", "tell me a joke", "add a meeting tomorrow at 9", "today's news at 9, tell me", "every day at 9 tell me the news", "Tomorrow at 9, tellers open",
+    "the show at 9 tell me about it", "at 9 what's on?", "At 5 PM I have a meeting", "tell me the news at 9", "By 5 PM, send the report", "at 9, 5 tips for sleep",
   ])("left to the model: %s", (words) => expect(isForLater(words)).toBe(false));
 });

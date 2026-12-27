@@ -111,11 +111,13 @@ export function tooClose(times: readonly number[]): boolean {
   return times.some((time, i) => (i === 0 ? time + 1440 - times[times.length - 1]! : time - times[i - 1]!) < LEAST_APART_MINUTES);
 }
 
-// "2027-02-28", when there is such a day, or null.
-export function readDate(value: unknown): string | null {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const at = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value ? value : null;
+// "2027-02-28", when there is such a day, or null. The voice model often writes the time after it ("2027-02-28T23:55:00+05:30"): taken only when
+// that is one of the routine's own `times`, so that a date given in another time zone isn't read as hers.
+export function readDate(value: unknown, times: readonly number[] = []): string | null {
+  const [, date, clock] = (typeof value === "string" ? /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(value) : null) ?? [];
+  if (date === undefined || (clock !== undefined && !times.includes(readTime(clock) ?? -1))) return null;
+  const at = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === date ? date : null;
 }
 
 // A schedule as a model or the Routines page sends it, and as the page gets it back. Codes from DAY_CODES, "HH:MM", "YYYY-MM-DD".
@@ -164,7 +166,7 @@ function readRule(given: Readonly<Record<string, unknown>>, times: readonly numb
       return day === null ? null : { kind: "month", day };
     }
     case "once": {
-      const date = readDate(given["date"]);
+      const date = readDate(given["date"], times);
       return date === null ? null : { kind: "once", date };
     }
     default:

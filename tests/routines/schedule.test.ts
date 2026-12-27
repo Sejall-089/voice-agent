@@ -38,6 +38,10 @@ describe("reading a schedule", () => {
   it("takes a date there is", () => {
     expect(readDate("2028-02-29")).toBe("2028-02-29");
     for (const bad of ["2027-02-29", "2027-13-01", "tomorrow", "2027-1-1", null, 20270101]) expect(readDate(bad)).toBeNull();
+    // As the voice model wrote it, 2026-12-27.
+    expect(readDate("2026-12-27T23:55:00+05:30", [1435])).toBe("2026-12-27");
+    // The same moment in UTC, and a time that isn't the routine's.
+    for (const bad of ["2026-12-27T18:25:00Z", "2026-12-27T09:00:00+05:30", "2026-12-27T23:55:00 or so", "2027-02-29T23:55"]) expect(readDate(bad, [1435])).toBeNull();
   });
   it("less than an hour apart is too close, over midnight too", () => {
     expect([[540], [540, 600], [0, 1380]].map(tooClose)).toEqual([false, false, false]);

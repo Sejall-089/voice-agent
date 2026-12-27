@@ -74,6 +74,10 @@ const CASES: Case[] = [
   makes("every weekday at 9 open Spotify", "Every weekday at 9:00 AM", "open spotify", /openApp/),
   // Live, 2026-12-27: done at once, 3 times in 3 on Realtime (part 2, F3).
   makes("Today at 11:55 PM, tell me the weather in Pune.", /\nOnce, on \w+ \d+ \w+ at 11:55 PM\./, "tell me the weather in pune", /webSearch/),
+  // No day at all: the next time that hour comes.
+  makes("At 11:55 PM, tell me the weather in Pune.", /\nOnce, on \w+ \d+ \w+ at 11:55 PM\./, "tell me the weather in pune", /webSearch/),
+  makes("at 11:50 pm tell me what's on my calendar tomorrow", /\nOnce, on \w+ \d+ \w+ at 11:50 PM\./, "tell me what's on my calendar tomorrow", /readSchedule/),
+  makes("At 11:45 PM, turn the volume down by 10.", /\nOnce, on \w+ \d+ \w+ at 11:45 PM\./, "turn the volume down by 10", /systemVolume/),
   makes("Today at 11:55 PM, tell me a joke.", /\nOnce, on \w+ \d+ \w+ at 11:55 PM\./, "tell me a joke", /./),
   makes("today at 11:55 pm post good night to #social", /\nOnce, on \w+ \d+ \w+ at 11:55 PM\./, "post good night to #social", /sendMessage/),
   says("every 10 minutes tell me the cricket score", /every hour at most/),
@@ -92,7 +96,9 @@ const CASES: Case[] = [
     passes: ({ tool, asked }) => asked === "" && (tool === "createEvent" || tool === "createRoutine" || tool === null) },
   other("what do I have today at 3 pm?", "readSchedule"),
   other("what's the weather in Pune today?", "webSearch"),
-  other("add a meeting called standup today at 11:30 pm", "createEvent"),
+  // createEvent needs an end, so asking how long is right too. Never a routine.
+  { words: "add a meeting called standup today at 11:30 pm", calls: 1, expected: "createEvent, or asking for its end",
+    passes: ({ tool, result }) => tool === "createEvent" || (tool === null && /\b(end|long|duration)\b/.test(result)) },
   other("what's the date today?", "tellTime"),
   other("post good morning everyone to #social", "sendMessage"),
   other("find me the top cricket headlines", "webSearch"),

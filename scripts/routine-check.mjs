@@ -29,8 +29,10 @@ if (half === undefined) {
       const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `--half=${which}`, ...process.argv.slice(2)], { stdio: ["ignore", "pipe", "inherit"] });
       let text = "";
       child.stdout.on("data", (data) => (text += data));
-      child.on("close", (code) => {
+      child.on("close", (code, signal) => {
         console.log(text.trimEnd());
+        // Every part ends with its verdict. One without it was cut off, and that must not look like a pass or a plain failure.
+        if (!/^(?:all passed|\d+ FAILED)$/m.test(text.trimEnd().split("\n").at(-1))) console.log(`CUT OFF: ${which} ended without a verdict (exit ${code}, signal ${signal}, ${new Date().toISOString()})`);
         resolve(code === 0);
       });
     });
@@ -75,7 +77,8 @@ function start(clock, ...more) {
 }
 const said = (text, ms) => until(() => started.output.includes(text), ms);
 function kill() {
-  // Its own process tree only.
+  // Its own process tree only, and only while it runs: Windows gives a dead program's number to the next one.
+  if (started === null || started.exitCode !== null || started.signalCode !== null) return;
   try {
     execFileSync("taskkill", ["/F", "/T", "/PID", String(started.pid)], { stdio: "ignore" });
   } catch {

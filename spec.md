@@ -4912,7 +4912,12 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
               still in "Testing", and publishing it needed links Google doesn't ask for: in `docs/google-setup.md` now.
             - **Her sitting (2026-12-27):** 8 of 11 boxes. One fault, F3: "Today at 1:48 PM, tell me…" was done at once by the voice model, 3 times in 3.
               Now, when a day and a time come first and then something to do (`isForLater`), the model is asked once more, and if it still would do it now,
-              nothing is done and it says so. Tested with a scripted model only. Not covered: "At 5 PM, tell me…", with no day.
+              nothing is done and it says so. "At 5 PM, tell me…", with no day, is for later too: the next 5 PM, today or tomorrow (`timeFirst`, `dateSaid`).
+            - **Second eval, on her say (2026-12-27; the voice model, 14 phrases twice each, about $0.25):** none of the 14 requests for a later time was done at once,
+              and nothing had to be asked twice. But 8 of the 14 were refused, because the model wrote the time after the date, gave no date, or gave the day she
+              asked about. Where her words settle the date, code now says it, and a date with the routine's own time after it is read. Tested with the
+              model's own replies, not yet with the model again.
+            - **Mutations** for these: 22. 18 were caught at once; three got a test and were caught; one line changed nothing and was taken out.
             Owed: boxes 4.1 (a real sleep) and 4.2 (another time zone) in `docs/M47-part2-live-checklist.md`; 5.1 at the release.
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's

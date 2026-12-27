@@ -77,6 +77,8 @@ export interface Asked {
   hours: number | null;
   // How many times a day, when it isn't.
   runs: number;
+  // "At 5 PM, tell me a joke": a time first and no day beside it. What is left of her words, which is what to do.
+  todo?: string;
 }
 
 const TOO_OFTEN_WORDS = "(?:every|each)\\s+(?:(?:\\S+\\s+)?(?:minutes?|mins?|seconds)|second(?!\\s+(?:\\S+day|day|week|month|year|hour)))|every\\s+half\\s+(?:an\\s+)?hour|half[\\s-]hourly";
@@ -115,22 +117,53 @@ export function whatSheAsked(instruction: string): Asked | string {
   const weeks = all(WEEKS, instruction)[0]?.[0];
   if (weeks !== undefined) return { ...asked, weeks: /fortnight|bi-?weekly/iu.test(weeks) ? 2 : numberOf(weeks.split(/\s+/)[1]!) };
   if (has(REPEATER, instruction)) return asked;
+  const first = timeFirst(instruction);
+  if (first !== null) return { ...asked, kind: "once", runs: all(TIME, first.at).length, todo: first.todo };
   // One day, and a time for it: "what's on tomorrow?" asks about a day, and has none.
   return has(ONE_DAY, instruction) && (has(AT, instruction) || has(`${PART}|tonight`, instruction)) ? { ...asked, kind: "once" } : NO_WHEN;
 }
 
 const DO_IT =
-  "tell|give|show|find|get|read|check|look|search|summari[sz]e|open|launch|start|close|play|pause|resume|stop|mute|unmute|turn|set|post|send|share|write|say";
+  "tell|give|show|remind|find|get|read|check|look|search|summari[sz]e|open|launch|start|close|play|pause|resume|stop|mute|unmute|turn|set|post|send|share|write|say";
+
+// "At 5 PM, tell me what's on tomorrow": the time, and after it what to do, days in it included. "At 9 tomorrow, tell me…" has a day of its own.
+function timeFirst(instruction: string): { at: string; todo: string } | null {
+  const said = instruction.replace(OPENING, "");
+  const at = all(AT_A_TIME, said)[0];
+  if (at === undefined || at.index !== 0 || /^by\b/iu.test(said)) return null;
+  const todo = tidy(said.slice(at[0].length));
+  return startsWithAnAct(todo) ? { at: at[0], todo } : null;
+}
+
+// The date of a time with no day: today while it is still to come, else tomorrow.
+export const nextDateOf = (times: readonly number[], now: LocalNow): string => (times[0]! > now.minutes ? now.date : moveDate(now.date, 1));
+
+// "What's on tomorrow" at 5 PM asks about a day; "post hello tomorrow" at 5 PM could mean either one, and is left to the model's date.
+const LOOKS_UP = "tell|give|show|find|get|read|check|look|search|summari[sz]e";
+
+// The date her words settle by themselves, or null: the next time of "at 5 PM, tell me…", and "today" or "tomorrow" when that is the one day she named.
+export function dateSaid(asked: Asked, instruction: string, times: readonly number[], now: LocalNow): string | null {
+  if (asked.todo !== undefined) {
+    const either = has(`${ONE_DAY}|${NAMED}|today|tomorrow`, asked.todo) && !new RegExp(`^(?:${LOOKS_UP})(?![\\p{L}\\p{N}])`, "iu").test(asked.todo);
+    return either ? null : nextDateOf(times, now);
+  }
+  const days = all(ONE_DAY, instruction).map(([day]) => day);
+  if (days.length !== 1) return null;
+  return [now.date, moveDate(now.date, 1), moveDate(now.date, 2)].find((date) => has("today|tonight|tomorrow|this", days[0]!) && isThatDay(days[0]!, date, now)) ?? null;
+}
+
+const startsWithAnAct = (text: string): boolean => new RegExp(`^(?:${DO_IT})(?![\\p{L}\\p{N}])`, "iu").test(text);
 
 // "Today at 1:48 PM, tell me the weather in Pune": a day and a time first, then something to do. Not now, whatever the model makes of
-// it: live, the voice model did the thing at once, 3 times in 3 (part 2, F3). Only this order, since "what's on tomorrow at 9?", "tell me the
+// it: live, the voice model did the thing at once, 3 times in 3 (part 2, F3). "At 5 PM, tell me…" too. Only this order, since "what's on tomorrow at 9?", "tell me the
 // weather tomorrow at 9" and "add a meeting tomorrow at 9" are for now.
 export function isForLater(instruction: string): boolean {
+  if (timeFirst(instruction) !== null) return true;
   const said = instruction.replace(OPENING, "");
   const when = all(WHEN.once, said)[0];
   if (when === undefined || when.index !== 0) return false;
   const timed = has(AT, when[0]) || (has("tomorrow", when[0]) && has(PART, when[0]));
-  return timed && new RegExp(`^(?:${DO_IT})(?![\\p{L}\\p{N}])`, "iu").test(said.slice(when.index + when[0].length).replace(OPENING, ""));
+  return timed && startsWithAnAct(said.slice(when.index + when[0].length).replace(OPENING, ""));
 }
 
 // "Every day at 7", "every hour from 10 to 4": all seven days, with no day named anywhere. The voice model sometimes leaves the
@@ -155,6 +188,7 @@ export function agrees(asked: Asked, { rule, times }: Schedule, instruction: str
       return (number(rule.day, 31) || (said.length === 0 && rule.day === 1)) && !has(`${ORDINAL}\\s+${NAMED}\\s+(?:of|in)`, instruction);
     }
     case "once":
+      if (asked.todo !== undefined) return rule.date === nextDateOf(times, now);
       return asked.kind === "once" && all(ONE_DAY, instruction).some(([day]) => isThatDay(day, rule.date, now));
   }
 }
@@ -245,6 +279,7 @@ function onlyScheduleMissing(what: string, instruction: string, { rule, times }:
 
 // The words to save, from the model's cut of what she said or from code's. Null: tell her to say it again.
 export function whatToSave(what: string, instruction: string, schedule: Schedule, asked: Asked): string | null {
+  if (asked.todo !== undefined) return asked.todo;
   const once = asked.kind === "once";
   // "Every morning, what do I have every day this week?" has two, and one of them stays.
   const said = (text: string): number => all(once ? WHEN.once : WHEN.repeats, text).length;

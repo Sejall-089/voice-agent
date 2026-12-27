@@ -1,7 +1,7 @@
 import { UserFixableError } from "../errors.ts";
 import { asksInWords, NO_ROUTINES_HERE, settleDraft, settleSchedule, type RoutineDraft } from "../routines/draft.ts";
-import { agrees, NOT_HER_WORDS, saysEveryDay, whatSheAsked, whatToSave, WHEN_UNCLEAR } from "../routines/request.ts";
-import { DAY_CODES, howManyInWords, scheduleInWords } from "../routines/schedule.ts";
+import { agrees, dateSaid, NOT_HER_WORDS, saysEveryDay, whatSheAsked, whatToSave, WHEN_UNCLEAR, type Asked } from "../routines/request.ts";
+import { DAY_CODES, howManyInWords, readDate, readTimes, scheduleInWords, type LocalNow } from "../routines/schedule.ts";
 import type { Tool, ToolInput } from "../types.ts";
 
 // "Every weekday at 9, tell me the top AI news" (M47d). What it saves runs by itself afterwards, so:
@@ -18,7 +18,7 @@ export const ONLY_A_ROUTINE = "Ask for one routine at a time, with nothing befor
 // Set by the planner when it took this call out of a plan of several steps (`runChain`).
 export const ALONE = "takenFromAPlan";
 // Something for later that the model would have done now (request.ts `isForLater`): asked once more with this after her words, and then not done.
-export const FOR_LATER = "(The user said when: a day and a time still to come, so this must not be done now. Save it with createRoutine, or make a calendar event if that is what it is.)";
+export const FOR_LATER = "(The user said when: a time still to come, so this must not be done now. Save it with createRoutine, or make a calendar event if that is what it is.)";
 export const NOT_NOW = "You asked for that at a later time, so I didn't do it now, but I couldn't save it either. Say it again, like: tomorrow at 9, tell me the top AI news.";
 // The tools that are about a later time themselves.
 export const FOR_LATER_TOOLS: readonly string[] = [CREATE_ROUTINE, "createEvent", "moveEvent"];
@@ -35,12 +35,23 @@ function everyDay(args: ToolInput): ToolInput {
   return { ...args, repeat: "weekly", days: listed ? args["days"] : DAY_CODES };
 }
 
+// The voice model gets the date of a once-only one wrong in its own ways (the second part 2 eval): none at all, a date with the time after it,
+// every day of the week for "at 5 PM, tell me…", or the day she asks ABOUT. Where her words settle it, the date is code's; a readable one
+// it gave for "today" or "tomorrow" is kept, and `agrees` refuses it when it is another day.
+function withDate(args: ToolInput, asked: Asked, instruction: string, now: LocalNow): ToolInput {
+  const times = readTimes(args["times"]);
+  if (times === null) return args;
+  const date = dateSaid(asked, instruction, times, now);
+  if (date === null || (asked.todo === undefined && (args["repeat"] !== "once" || readDate(args["date"], times) !== null))) return args;
+  return { ...args, repeat: "once", date };
+}
+
 export const createRoutineTool: Tool = {
   name: CREATE_ROUTINE,
   description:
     "Save something for the app to do by itself later, once or again and again: 'every weekday at 9, tell me the top AI " +
     "news', 'each Monday morning post the week's goals to #team', 'every hour from 9 to 5', 'on the 1st of every month', " +
-    "'tomorrow at 9', 'today at 6'. Use it whenever the user asks for something to be done repeatedly or later. " +
+    "'tomorrow at 9', 'today at 6', 'at 5 PM, open Spotify'. Use it whenever the user asks for something to be done repeatedly or later. " +
     "Do it INSTEAD of doing the thing now, and never as a step of a plan. NOT for a calendar event that repeats ('a " +
     "meeting every Monday at 9'), and not for a question about a day or a time ('what's on at 9?').",
   inputSchema: {
@@ -65,7 +76,7 @@ export const createRoutineTool: Tool = {
       everyWeeks: { type: "integer", minimum: 1, maximum: 4, description: "For weekly: 2 for 'every other week' or 'every other Monday'. Otherwise left out." },
       monthDay: { type: "integer", minimum: 1, maximum: 31, description: "For monthly: the day of the month, 31 for its last day." },
       monthWeek: { type: "integer", minimum: 1, maximum: 5, description: "For monthly by a weekday, instead of monthDay: 1 for 'the first Monday', 5 for the last." },
-      date: { type: "string", description: "For once: the date, 'YYYY-MM-DD'." },
+      date: { type: "string", description: "For once: the date, 'YYYY-MM-DD'. With no day said, the next time that hour comes: today, or tomorrow." },
       times: {
         type: "array",
         items: { type: "string" },
@@ -90,7 +101,7 @@ export const createRoutineTool: Tool = {
     const asked = whatSheAsked(instruction);
     if (typeof asked === "string") throw new UserFixableError(asked);
     const now = routines.now();
-    const schedule = settleSchedule(saysEveryDay(instruction, asked) ? everyDay(args) : args, now);
+    const schedule = settleSchedule(saysEveryDay(instruction, asked) ? everyDay(args) : withDate(args, asked, instruction, now), now);
     if (!agrees(asked, schedule, instruction, now)) throw new UserFixableError(WHEN_UNCLEAR);
     const what = whatToSave(String(args["what"] ?? ""), instruction, schedule, asked);
     if (what === null) throw new UserFixableError(NOT_HER_WORDS);
