@@ -4910,8 +4910,10 @@ Work strictly top to bottom. Build against `MockShell` until M0's real hotkey st
               the arrival time, is the sender's date, 7 of 99 out of order and by up to 15 hours. Gmail's list and `after:` go by arrival. The app sorted
               its emails, and told the model their times, by the wrong one; now by the first `Received` line (5 mutations, all caught). Her Google project was also
               still in "Testing", and publishing it needed links Google doesn't ask for: in `docs/google-setup.md` now.
-            Owed:
-            `docs/M47-part2-live-checklist.md`.
+            - **Her sitting (2026-12-27):** 8 of 11 boxes. One fault, F3: "Today at 1:48 PM, tell me…" was done at once by the voice model, 3 times in 3.
+              Now, when a day and a time come first and then something to do (`isForLater`), the model is asked once more, and if it still would do it now,
+              nothing is done and it says so. Tested with a scripted model only. Not covered: "At 5 PM, tell me…", with no day.
+            Owed: boxes 4.1 (a real sleep) and 4.2 (another time zone) in `docs/M47-part2-live-checklist.md`; 5.1 at the release.
       - [ ] **H. Release 1.0.0-beta.6**, which she publishes.
   - [ ] **M48 — more apps**: add an MCP server, sign-in for other services, several accounts (v1's
         M47). Google sign-in moved to M47 part 2.
