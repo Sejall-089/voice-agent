@@ -1,11 +1,11 @@
 # Where the project is
 
-**2026-12-25.** Read this first. It is the only page that says what is open, next and queued, and it stays one page: a finished item
+**2026-12-27.** Read this first. It is the only page that says what is open, next and queued, and it stays one page: a finished item
 leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), and old Windows dialogs (`docs/dialogs-plan.md`). **Published:** 1.0.0-beta.5. M43 to M45 and M47 came after it.
-**Tests:** 8,291 passed, 248 skipped, 305 files.
+**Tests:** 8,296 passed, 248 skipped, 306 files.
 **Runs on:** `gpt-6.1-terra` for planning and answers (spec.md §3f), OpenAI Realtime for voice, `gpt-transcribe` for hearing (OpenAI shuts
 the older `gpt-4o-mini-transcribe` down on 2027-02-26), and local Whisper and Piper. Each paid eval or recon runs only on Sejal's say,
 with the cost stated first.
@@ -13,7 +13,7 @@ with the cost stated first.
 ## Next, in this order
 
 1. **M47 part 2, routines finished: being built** (`docs/M47-part2-plan.md`; parts and ticks in spec.md §9). A to F are built, and G's scripts, mutations and checklist (`docs/M47-part2-live-checklist.md`) and the paid check are done. Her sitting (2026-12-27) found two faults,
-   F3 and F4, both fixed; the word "Late" (4.1) is to be seen with 5.1, at the release. Before it she makes the second Google project, for everyone else (`docs/google-setup.md`, and DEVELOPER.md, "The app's own Google project"). Then 1.0.0-beta.6.
+   F3 and F4, both fixed; the word "Late" (4.1) is to be seen at the release. She made the second Google project, for everyone else, and put its ID and secret on GitHub (2026-12-27). **1.0.0-beta.6 is a draft on GitHub:** she installs it, does 5.1 and 5.2, and presses Publish.
 2. **M46, points from a screenshot** where UI Automation is blind. It needs its own plan (Plan Mode), its spec.md §2 change, and recon and an eval first,
    on her say. Suggested first: count which of her apps need it (`docs/capabilities-roadmap.md`, M46).
 3. M48 to M51 (`docs/capabilities-roadmap.md`).

@@ -1490,7 +1490,7 @@ or a create waiting for a yes at every run. Plan `docs/M47-plan.md`; ARCHITECTUR
 routines' clock (only with `--data-dir`), and `--at-login` starts as Windows would, with no window.
 `node scripts/uninstall-check.mjs <installer>`, from an ordinary terminal, installs and removes a copy built under another name and checks the start entry goes with it.
 
-**To release a version:** change `version` in `package.json`, commit and push, then
+**To release a version:** change `version` in `package.json`, write what is new in `docs/releases/<version>.md`, commit and push, then
 `git tag v<version>` and `git push origin v<version>`. About five minutes later there is a draft under
 Releases. Read it, then press **Publish**.
 

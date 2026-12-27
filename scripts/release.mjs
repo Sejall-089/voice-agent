@@ -4,6 +4,7 @@
 //   2. npm test             5. electron-builder --win nsis  →  dist/Voice-Agent-Setup-<v>.exe
 //   3. npm run build        6. dist/Voice-Agent-Setup-<v>.exe.sha256, and dist/RELEASE_NOTES.md
 //   (and before 5, build/privacy.txt from PRIVACY.md: the installer's Privacy page)
+//   Before them all: docs/releases/<v>.md, what is new, must be there, and a Google project given to the build must be a real one.
 //
 // GitHub runs it for a version tag (M42f, .github/workflows/release.yml) and leaves a draft. It never
 // publishes anything itself.
@@ -33,6 +34,14 @@ function step(label, command) {
   }
 }
 
+const newsFile = join(root, "docs", "releases", `${version}.md`);
+if (!existsSync(newsFile)) {
+  console.error(`\ndocs/releases/${version}.md is missing: what is new in this version. Nothing was released.`);
+  process.exit(1);
+}
+const news = readFileSync(newsFile, "utf8").replaceAll("\r\n", "\n").trim();
+
+step("the app's own Google project", "node scripts/google-project-check.mjs");
 step("typecheck", "npm run typecheck");
 if (!skipTests) step("tests", "npm test");
 step("build", "npm run build");
@@ -65,6 +74,8 @@ writeFileSync(
 **Already have it?** It updates by itself. Press **Restart to update** when it offers, or quit it from its Status page.
 
 **New here?** Download \`${name}\` below and run it. The app isn't signed yet, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**. On a PC with Smart App Control on, Windows blocks it completely.
+
+${news}
 
 SHA-256: \`${sha}\`
 

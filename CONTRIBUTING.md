@@ -58,7 +58,8 @@ Check the result without installing it:
 
 Only the maintainer does this ([docs/SIGNING.md](docs/SIGNING.md)).
 
-1. Set `version` in `package.json` (for example `1.0.0-beta.2`), commit it on `master` and push.
+1. Set `version` in `package.json` (for example `1.0.0-beta.2`), write what is new in `docs/releases/<version>.md` (it goes into the notes; without it nothing is built),
+   commit both on `master` and push.
 2. Tag that commit `v<version>` and push the tag.
 3. `.github/workflows/release.yml` checks that the tag matches `package.json` and is on `master`, runs
    `npm run release` on GitHub's Windows, installs the result silently, runs `--smoke-test` on the installed

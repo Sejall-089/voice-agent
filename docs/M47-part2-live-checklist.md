@@ -88,7 +88,12 @@ The `GOOGLE_REFRESH_TOKEN` line in `.env` isn't needed any more: the app keeps i
 ## 5. At the release, not in this sitting
 
 - [ ] **5.1** Once GitHub has built the draft with the app's own Google project in it: install it, press **Sign in with Google**, and finish.
-      **Expect:** the same as 1.1, with the new project's name on Google's page. Only then press **Publish**.
+      **Expect:** the same as 1.1, with the new project's name on Google's page. Do **Email** too: each needs its own part of Google turned on. Then ask **"what's on today?"** and **"summarise my
+      unread email"**. *(Log: `calendar: signed in` and `email: signed in`, without "her own Google setup".)* Your own setup is only in `.env`, which an installed copy never reads.
+      Quit the `npm run dev` one first. A sign-in works only with the setup it was made with, so after this the `npm run dev` one asks you to sign in again, and back.
+- [ ] **5.2** The word "Late" (4.1, F4), without putting the PC to sleep: save **"At [in two minutes], tell me a joke"**, quit Voice Agent from its **Status** page, and start it again
+      four minutes later. **Expect:** it runs within a minute, and its row in the notch says "Late: this was for …".
+- Only then press **Publish**.
 
 ## Known gaps, so nobody mistakes them for failures while testing
 
