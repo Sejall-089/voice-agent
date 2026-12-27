@@ -226,10 +226,12 @@ describe("a day and a time first, and the model would do it now", () => {
     expect([w.shell.confirmMessages, w.store.list()]).toEqual([[], []]);
   });
 
-  // As the voice model gave them, 2026-12-27: with the time after the date, and with none.
+  // As the voice model gave them, 2026-12-27: with the time after the date, with none, and with the wrong day.
   it.each<[string, ToolInput, string]>([
     ["Today at 5 PM", { date: "2026-12-28T17:00:00+05:30" }, "Monday 28 Dec at 5:00 PM"],
     ["Today at 5 PM", {}, "Monday 28 Dec at 5:00 PM"],
+    ["Today at 5 PM", { date: "2026-12-29T17:00:00+05:30" }, "Monday 28 Dec at 5:00 PM"],
+    ["Tomorrow at 5 PM", { date: "2026-12-28" }, "Tuesday 29 Dec at 5:00 PM"],
     ["tonight at 9 pm", { times: ["21:00"] }, "Monday 28 Dec at 9:00 PM"],
     ["tomorrow at 7 in the morning", { times: ["07:00"], date: "2026-12-29T07:00:00+05:30" }, "Tuesday 29 Dec at 7:00 AM"],
     ["tomorrow at 7 in the morning", { times: ["07:00"] }, "Tuesday 29 Dec at 7:00 AM"],
@@ -240,7 +242,7 @@ describe("a day and a time first, and the model would do it now", () => {
     expect(w.shell.confirmMessages[0]).toBe(`Save this routine?\nOnce, on ${shown}.\n\n${WEATHER}`);
   });
 
-  it.each<[string, ToolInput]>([["Today at 5 PM", { date: "2026-12-29" }], ["Next Tuesday at 5 PM", {}], ["Tomorrow at 5 PM", { repeat: "weekly", days: ["tue"] }]])(
+  it.each<[string, ToolInput]>([["On Friday at 5 PM", { date: "2026-12-30" }], ["Next Tuesday at 5 PM", {}], ["Tomorrow at 5 PM", { repeat: "weekly", days: ["tue"] }]])(
     "nothing is guessed: %s, with %o", async (when, over) => {
       const w = world({ [`${when}, ${WEATHER}`]: create({ what: WEATHER, repeat: "once", days: undefined, times: ["17:00"], ...over }), [WEATHER]: search });
       await w.run(`${when}, ${WEATHER}`);

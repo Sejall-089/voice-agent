@@ -1,7 +1,7 @@
 import { UserFixableError } from "../errors.ts";
 import { asksInWords, NO_ROUTINES_HERE, settleDraft, settleSchedule, type RoutineDraft } from "../routines/draft.ts";
 import { agrees, dateSaid, NOT_HER_WORDS, saysEveryDay, whatSheAsked, whatToSave, WHEN_UNCLEAR, type Asked } from "../routines/request.ts";
-import { DAY_CODES, howManyInWords, readDate, readTimes, scheduleInWords, type LocalNow } from "../routines/schedule.ts";
+import { DAY_CODES, howManyInWords, readTimes, scheduleInWords, type LocalNow } from "../routines/schedule.ts";
 import type { Tool, ToolInput } from "../types.ts";
 
 // "Every weekday at 9, tell me the top AI news" (M47d). What it saves runs by itself afterwards, so:
@@ -36,13 +36,13 @@ function everyDay(args: ToolInput): ToolInput {
 }
 
 // The voice model gets the date of a once-only one wrong in its own ways (the second part 2 eval): none at all, a date with the time after it,
-// every day of the week for "at 5 PM, tell me…", or the day she asks ABOUT. Where her words settle it, the date is code's; a readable one
-// it gave for "today" or "tomorrow" is kept, and `agrees` refuses it when it is another day.
+// every day of the week for "at 5 PM, tell me…", the day she asks ABOUT, or tomorrow's date for "today". Where her words settle it, the date is
+// code's, whatever the model gave, and the window shows it.
 function withDate(args: ToolInput, asked: Asked, instruction: string, now: LocalNow): ToolInput {
   const times = readTimes(args["times"]);
   if (times === null) return args;
   const date = dateSaid(asked, instruction, times, now);
-  if (date === null || (asked.todo === undefined && (args["repeat"] !== "once" || readDate(args["date"], times) !== null))) return args;
+  if (date === null || (asked.todo === undefined && args["repeat"] !== "once")) return args;
   return { ...args, repeat: "once", date };
 }
 
