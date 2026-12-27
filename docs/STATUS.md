@@ -1,7 +1,7 @@
 # Where the project is
 
 **2026-12-27.** Read this first. It is the only page that says what is open, next and queued, and it stays one page: a finished item
-leaves it. The record of each finished milestone is in `docs/milestones/`. The prompt for a new session, her decisions and the traps: `docs/next-handover.md`.
+leaves it. The record of each finished milestone is in `docs/milestones/`.
 
 **Done:** M0 to M39, pointing at the taskbar, M42 to M45, M47 and its part 2, and the keys plan (a task asks only before a risky
 key: `docs/keys-plan.md`), old Windows dialogs (`docs/dialogs-plan.md`), and the fixes and speed after the 50-task test
