@@ -82,7 +82,7 @@ No paid run, and no recon that acts or installs, unless she says so, with the co
   tested from literal captures. A rule inside a script string can't be tested from node (M27).
 - **Show me** in any browser stays the UI Automation path (M44c), plus out-of-view entries and `scrollTo`.
 
-## Answers to the handover's questions (docs/M45-handover.md)
+## Answers to the questions M44 left
 
 1. **Which browser:** all of them, by the three tiers above (her answer).
 2. **The browser's own interface is never acted on, in any tier:** menus, toolbars, the address bar, `chrome://`,

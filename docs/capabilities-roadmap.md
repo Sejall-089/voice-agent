@@ -181,7 +181,7 @@ All three tools are `safe`, and their text is marked as data. P12 is folded in.
 - **Gmail and Notion** move onto the generic engine over time. Their own scripts stay until then.
 - **Carried from M44 (F12):** a walkthrough of a browser's own settings went round between the menu button and the
   address bar: the menu is taller than the screen, so its Settings item is out of view and never listed.
-- **Questions from M44 for M45's plan** (in full in `docs/M45-handover.md`):
+- **Questions from M44 for M45's plan** (answered in `docs/M45-plan.md`):
   - which browser: the app's own Chrome only, or also her own browser through UI Automation;
   - the browser's own menus and settings pages, or only web pages;
   - a scroll step for controls out of view;
